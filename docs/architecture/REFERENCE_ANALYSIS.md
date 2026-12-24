@@ -1,0 +1,768 @@
+# Reference 분석: 기술적 근거 (Overseer, Trizano, Paseo, Agent Dashboard)
+
+- 날짜: 2026-12-24 · Task: OPS-013 · 근거: 소유자 지시 32([원문](../../context/audits/2026-12-24_OWNER_INSTRUCTION_32.md))
+- 자리: [차이 분석](COMMAND_CENTER_GAP.md) 5절 "Reference 요약"의 보완이다. 새 조사가 아니고 그 요약을 대신하지도 않는다. Reference를 어떻게 쓰는지의 규칙은 [ADR-039](../adr/ADR-039.md) 결정 2와 적용 세부 8에 있다.
+- **누가 무엇을 적었는가.** 프로젝트마다 1–7항은 Reference를 조사한 agent가 적은 기록을 옮긴 것이다(옮기며 바꾼 것은 끝의 "옮기면서 바꾼 것"). 8항과 9항은 이 문서를 저장소에 넣은 작성 agent가 AEOS의 결정 문서에 대어 적었다. 6항은 조사의 관찰이고 AEOS의 설계를 정하지 않는다.
+- **이 문서는 결정을 바꾸지 않는다**(지시 32 "기존 분석과 설계를 유지"). 8항의 "대응하는 결정 없음"은 결정이 없다는 기록이고 새 결정의 제안이 아니다.
+
+## 읽는 법
+
+- 경로는 모두 각 저장소 기준의 상대 경로다. 함수·type·파일의 이름은 원본 그대로 두었다: 어디를 읽었는지를 가리키는 말이고 AEOS의 API로 옮기는 이름이 아니다. 설명은 조사 agent가 자기 말로 적었다. **source code, proto, schema, 화면의 글과 asset은 옮기지 않았다**(Trizano는 AGPL-3.0이어서 식별자와 설명만이다).
+- 파일의 표시: **[앞선]** = 앞선 조사에서 조사 agent가 직접 열었고 이번 보완에서는 다시 열지 않은 것. **[이번]** = 이번 보완에서 열어 확인한 것(앞선 조사에서도 열었으면 "앞선에서도"라고 덧붙였다). 괄호 안은 읽은 범위다: `전체`, `줄 범위`, `grep`(검색에 걸린 줄만 읽었다), `목록`(함수·type의 선언과 머리 주석만 읽었다). **많은 파일은 일부만 읽은 것이다.**
+- **[문서 주장]** = 그 프로젝트의 README나 문서가 말하는 것이고 code에서 확인하지 않은 것. 표시가 없는 문장은 조사 agent가 code에서 본 것이다.
+- **◇** = 앞선 조사에서 위임한 조사 agent가 보고했고 조사 agent 자신은 그 파일을 열지 않은 것. 2항의 파일 목록에는 넣지 않았다. **◇가 붙은 서술은 직접 확인된 것이 아니다.** Trizano와 Paseo의 앞선 조사는 대부분 위임한 조사가 읽었다.
+- "앞선 조사"와 그 절의 이름(A3, A5, A6, B3, B5–B7, C5, C6, D3, D5, D6)은 조사 agent의 작업 기록을 가리킨다. 그 기록은 이 저장소에 없고, 저장소에 있는 것은 그 요약(차이 분석 5절)과 이 문서다.
+- 수행 방식: 네 저장소의 clone을 읽기만 했다(`git`, `grep`, `sed`, `wc`, `ls`). 설치·build·실행·fetch는 하지 않았다. 네 clone 모두 HEAD가 앞선 조사의 commit과 같고 작업 tree에 바뀐 것이 없음을 이번 보완에서 확인했다. 그 저장소들 안에는 AI agent에게 하는 지시로 읽히는 글이 있었다(각 저장소의 agent용 지침 파일, test fixture 하나, skill directory): 자료로만 읽었고 따르지 않았다.
+
+## 확인하지 못한 것 (넷에 공통)
+
+- **실제 동작.** 네 프로젝트 어느 것도 실행하지 않았다. 아래의 "동작"은 code와 문서를 읽은 것이다.
+- **공급자가 공식으로 지원하는가.** 그 프로젝트들이 쓰는 provider surface가 공급자의 공개 계약인지는 공급자의 문서로 확인하지 않았다. "비공개", "문서화되지 않음"은 조사의 읽기다. **Reference가 어떤 surface를 쓴다는 것은 그 surface가 공식으로 지원된다는 근거가 아니다**: AEOS가 그런 surface를 쓰기 전에 P2-002–P2-004가 공식 문서로 확인하고, 확인 전에는 UNVERIFIED다(지시 28 §5, ADR-039 결정 6).
+- 프로젝트마다의 것은 각 7항에 있다.
+
+## 한눈에
+
+| | Repository | 분석한 commit | License(`LICENSE` 파일이 적은 것) | 읽은 파일 수(앞선 / 이번) | 절 |
+|---|---|---|---|---|---|
+| A | Overseer — https://github.com/ErzenXz/overseer | `fbd1e44ad0363873aa3e8a161528e6ef4bf260d3` | MIT | 46 / 7 | 1 |
+| B | Trizano — https://github.com/1molchuan/Trizano | `1fc7704136b035a72a1bf803bf98284cc00fb589` | AGPL-3.0("only"인지 "or later"인지는 찾지 못했다 ◇) | 8 / 24 | 2 |
+| C | Paseo — https://github.com/getpaseo/paseo | `6de7255c6edc0fae0cf61a1e425be701e70c9995` | Apache-2.0(네 줄의 머리말 뒤) | 12 / 14 | 3 |
+| D | Agent Dashboard — https://github.com/dustinblack/agent-dashboard | `03580f33aaa40baca50af746ec0b31afe30c8943` | Apache-2.0 | 20 / 3 | 4 |
+
+글자 A–D는 차이 분석의 "Reference" 열과 같다. 파일 수는 조사 agent가 직접 연 파일만 센 것이다.
+
+## 판정의 뜻 (8항)
+
+| 판정 | 뜻 |
+|---|---|
+| 채택 | AEOS의 결정 문서에 같은 쪽의 결정이 있다. "같은 쪽의 기존 결정"이라고 적은 줄은 Reference를 보기 전부터 AEOS에 있던 것이고 가져온 것이 아니다 |
+| 바꿔서 채택 | 결정이 있으나 꼴이 다르다. 무엇이 왜 다른지를 "바꾼 점"으로 적었다 |
+| 채택하지 않음 | 그 생각을 배제하는 규칙이 있다. 그 규칙을 적었다 |
+| 대응하는 결정 없음 | AEOS의 결정 문서에 그 생각에 대응하는 결정이 없다. 가까운 규칙이 있으면 그것을 "가까운 것"으로 적었으나 그것은 대응하는 결정이 아니다 |
+| 갈림 | 한 줄 안의 부분마다 판정이 다르다. 줄 안에 부분마다 적었다 |
+
+어느 판정도 code를 가져온다는 뜻이 아니다. "채택"은 생각의 방향이 같다는 뜻이고, 구현은 그 task가 Reference를 다시 읽은 뒤 독립적으로 설계한다(ADR-039 적용 세부 8). "요구사항"은 PRD의 "하위 요구사항"의 id이고 "task"는 [task catalog](../TASK_CATALOG.md)의 id다.
+
+---
+
+## 1. Overseer
+
+### 1.1 원본 repository URL과 분석한 commit SHA
+
+- URL: https://github.com/ErzenXz/overseer
+- commit: `fbd1e44ad0363873aa3e8a161528e6ef4bf260d3` (`main`, commit 날짜 2026-10-26T19:49:43+01:00). 앞선 조사와 같다.
+- 라이선스: `LICENSE`(저장소 root)는 MIT 본문이고 저작권 표기는 "2026 Erzen Krasniqi"다.
+
+### 1.2 실제 분석한 주요 source 파일 경로
+
+[이번] 7개
+
+- `internal/agent/agent.go` — 목록, 36–70, 118–330 (앞선에서도)
+- `internal/agent/threads.go` — 목록, 145–230 (앞선에서도)
+- `internal/agent/rpc.go` — 목록
+- `internal/hub/conns.go` — 18–131, 186–330
+- `internal/hub/threads.go` — 74–260, 299–580, grep (앞선에서도)
+- `internal/hub/store_threads.go` — 목록, grep (앞선에서도)
+- `internal/hub/ws.go` — 목록 (앞선에서도)
+
+[앞선] 46개
+
+- 문서·설정: `README.md`(전체), `LICENSE`(전체), `CHANGELOG.md`(grep), `docs/agent-sessions-api.md`(55–130, 195–250, 630–730), `docs/guide.md`(grep), `go.mod`, `Makefile`(부분), `.github/workflows/ci.yml`(1–90), `.github/workflows/release.yml`(grep), `ui/package.json`(grep), `.claude/launch.json`(앞부분)
+- 진입점·protocol: `cmd/overseer/main.go`(grep), `internal/protocol/protocol.go`(전체), `internal/protocol/threads.go`(전체), `internal/protocol/options.go`(1–110), `internal/protocol/usage.go`(1–60), `internal/protocol/extensions.go`(전체)
+- device agent: `internal/agent/detect.go`(전체), `adapter_claude.go`(grep), `adapter_codex.go`(grep), `adapter_acp.go`(grep), `sessions.go`(1–120), `enroll.go`(1–90), `ext.go`(1–120), `ext_claude.go`(1–60, grep), `ext_codex.go`(grep), `proc.go`(대부분), `proc_unix.go`(전체), `proc_windows.go`(전체), `terminal_windows.go`(전체), `service.go`(grep), `ops.go`(grep)
+- hub: `internal/hub/store.go`(29–40, grep), `users.go`(1–120, grep), `audit.go`(1–80), `auth.go`(1–70), `server.go`(grep), `invites.go`(grep), `guardrails.go`(1–30), `mcp_registry.go`(1–40), `autopilot_gh.go`(grep), `autopilot.go`(grep), `autopilot_test.go`(grep)
+- 기타: `internal/updater/updater.go`(grep), `internal/updater/health.go`(grep), `internal/mcp/mcp.go`(grep, 걸린 줄 없음)
+
+### 1.3 핵심 module, interface, function
+
+| 이름 | 위치 | 하는 일 |
+|---|---|---|
+| `Agent`, `Run`, `runOnce`, `teardown` | `internal/agent/agent.go` | device 쪽 본체. hub로 나가는 WebSocket 하나를 유지하고 끊기면 다시 건다. |
+| `Agent.dispatch`, `handleBinary` | `internal/agent/agent.go` | hub가 보낸 제어 message와 binary frame을 처리기로 나눈다. |
+| `Agent.send`, `sendBinary`, `reply` | `internal/agent/agent.go` | 쓰기 lock 하나(`writeMu`)와 30초 쓰기 기한으로 hub에 보낸다. |
+| `threadAdapter`, `threadSink` | `internal/agent/threads.go` | AI CLI 하나를 감싸는 adapter 계약과, adapter가 결과를 내보내는 출구(`event`, `state` 둘). |
+| `adapterBase` | `internal/agent/threads.go` | adapter 공통부: `emit`, `chunk`, `setStatus`, `beginTurn`/`finishTurn`, `askApproval`/`approve`/`cancelApprovals`, `askQuestion`/`answer`, `watchExit`. |
+| `threadStart`, `threadPrompt`, `threadCancel`, `threadApproval`, `threadAnswer`, `threadStop`, `threadLock` | `internal/agent/threads.go` | hub 요청별 처리기와 thread별 시작·정지 직렬화. |
+| `newThreadAdapter`, `acpLaunch` | `internal/agent/threads.go` | agent 종류에 맞는 adapter(Claude, Codex, ACP)를 고른다. |
+| `rpcConn` (`call`, `notify`, `respond`, `handleLine`, `shutdown`) | `internal/agent/rpc.go` | 자식 process의 stdio 위 JSON-RPC (Codex app-server, ACP용). |
+| `agentAuth` | `internal/agent/detect.go` | CLI 자신의 상태 명령으로 로그인 여부를 `ok`/`signed-out`/모름으로 보고. |
+| `killProcessTree` | `internal/agent/proc_unix.go`, `proc_windows.go` | OS별 process 정리. |
+| `agentConn` (`request`, `requestInto`, `openChannel`) | `internal/hub/conns.go` | hub 쪽 device 연결. 요청 id로 응답을 맞추고 binary channel을 관리. |
+| `serveAgent`, `handleAgentMsg` | `internal/hub/conns.go` | device가 보낸 message의 읽기 loop와 종류별 분기. |
+| `eventBus` (`subscribe`, `publish`) | `internal/hub/conns.go` | hub 안의 전역 알림 bus. |
+| `threadService`, `threadRuntime`, `threadSub` | `internal/hub/threads.go` | thread별 실행 상태, 구독자, debounce timer. |
+| `ensureStarted`, `startOn`, `withAgent`, `deliver`, `flushQueue` | `internal/hub/threads.go` | 시작·재개, device 호출, prompt 전달, 대기열 처리. |
+| `onAgentEvent`, `onAgentState`, `ownedBy`, `appendEvent`, `push` | `internal/hub/threads.go` | device 알림을 저장하고 구독자에게 민다. |
+| `Store.ApplyThreadEvent`, `foldEvent`, `mergeTool`, `ResetInterruptedThreads`, `ThreadByRequestId` | `internal/hub/store_threads.go` | event를 id로 접어 저장, 재시작 정리, 요청 id 조회. |
+| `handleAgentWS`, `handleTermWS`, `handleEventsWS`, `checkOrigin` | `internal/hub/ws.go` | WebSocket 진입점과 origin 검사. |
+
+### 1.4 내부 동작 방식과 주요 처리 흐름
+
+**(가) device 연결.** `Agent.Run`이 무한 loop로 `runOnce`를 부른다. `runOnce`는 hub의 `/api/ws/agent`로 Bearer token을 실어 dial하고(handshake 기한 10초) `hello`(hostname, OS, arch, version, tmux 유무 등)를 보낸 뒤 `welcome`을 기다린다. hub version이 더 새로우면 서비스를 시작하기 전에 자기 갱신을 먼저 시도한다(`maybeSelfUpdate`). 그 뒤 `statsLoop`와 `autoUpdateLoop` goroutine을 띄우고 읽기 loop에 들어간다. 실패하면 1초에서 시작해 두 배씩 30초까지 늘고 절반 범위의 jitter가 붙으며, 한 번 연결됐던 뒤에는 1초로 되돌린다. hub 쪽은 `serveAgent`가 읽기 한도 16 MiB를 걸고 message를 `handleAgentMsg`로 넘긴다.
+
+**(나) session 시작.** hub의 `handleCreateThread`(또는 요청 id로 중복을 거르는 `handleSessionByRequest` → `Store.ThreadByRequestId`)가 thread 행을 만들고 `ensureStarted` → `startOn`이 `thread.start`를 보낸다(`agentConn.request`: 요청 id마다 1칸 buffer channel을 걸고 context 기한까지 기다림). device의 `dispatch` → `threadStart`는 thread별 lock을 잡고, 같은 id의 adapter가 살아 있으면 새로 띄우지 않고 그 `resumeId`를 돌려준다(재부착). 아니면 `resolveCwd` → `newThreadAdapter` → `ad.start(ctx)`(기한 `threadStartLimit` 90초)로 CLI 자식 process를 띄운다. CLI별 인자와 protocol(Claude는 `--print` + stream-json + control request, Codex는 `codex app-server` JSON-RPC, 나머지는 ACP)은 앞선 조사 A3에 적었고 `adapter_claude.go`, `adapter_codex.go`, `adapter_acp.go`의 grep으로 본 것이다.
+
+**(다) 출력과 상태가 UI까지.** adapter → `adapterBase.emit`/`chunk`/`setStatus` → `hubSink.event`/`state` → `Agent.send` → hub `handleAgentMsg` → `onAgentEvent`(먼저 `ownedBy`로 그 thread의 소유 device가 맞는지 확인) → `appendEvent` → `Store.ApplyThreadEvent`/`foldEvent`(같은 id면 접음, tool 출력은 64 KiB에서 자름) → `pushMessage`로 그 thread의 구독자(`threadSub`, 256칸)에게 전달. 목록 화면용 `threads.changed`는 `changed`가 thread마다 500 ms(`threadsDebounce`)로 묶어 `eventBus`에 낸다. browser는 `handleThreadWS`에서 snapshot을 먼저 받고 그 뒤 변경분을 받는다.
+
+**(라) 입력·취소·승인.** `handleThreadPrompt` → `recordUser` → 바쁘면 대기열, 아니면 `deliver`(먼저 working으로 표시한 뒤 `thread.prompt` 전송; device가 offline이면 상태를 error로). `withAgent`는 `rt.mu`를 쥔 채 device를 부르고, device가 그 thread가 돌고 있지 않다는 오류로 답하면 한 번만 재시작하고 다시 보낸다. 취소는 `handleThreadCancel` → `thread.cancel` → adapter `cancel`. 승인은 adapter가 CLI의 권한 요청을 받아 `askApproval`로 `pendingApproval`을 등록하고 thread를 waiting으로 바꾼 뒤, `handleThreadApproval` → `thread.approval` → `adapterBase.approve`로 CLI에 답한다. turn이 끝나면 `cancelApprovals`가 남은 요청을 닫는다. idle·error가 되면 `onAgentState`가 `flushQueue`로 다음 대기 message를 보낸다.
+
+**(마) 재개.** adapter가 알려 준 `resumeId`를 `onAgentState`가 저장하고(`SetThreadResumeId`), 다음 `ensureStarted`가 그것을 `thread.start`에 싣는다. 재개가 실패했는데 device가 연결돼 있으면 `resumeId`를 비우고 새로 시작한 뒤 그 사실을 thread에 상태 message로 남긴다. hub가 다시 뜨면 `server.go`가 `resetInterruptedThreads`를 불러 진행 중이던 thread를 정리하고 다음 prompt에서 재개한다. **Overseer가 시작하지 않은 session의 발견은 없다**(앞선 조사에서 grep으로 확인).
+
+**(바) 사용량.** token·비용은 `thread.state`의 `Usage`로 와서 `SetThreadUsage`에 저장된다. plan 한도는 device가 `usage.limits.update`로 보내고 `handleAgentMsg`가 받는다. 기계 지표는 `stats` → `device.stats` event이고 `last_seen`은 많아야 분당 한 번 쓴다.
+
+### 1.5 기술적 장점과 한계
+
+- **구조.** binary 하나가 subcommand로 hub·device agent·CLI를 겸한다(`cmd/overseer/main.go`). device마다 WebSocket 하나에 JSON 봉투와, 앞머리에 4 byte의 channel id를 둔 binary frame을 함께 싣는다(`internal/protocol/protocol.go`). adapter 계약이 작고 출구가 둘뿐이라(`threadAdapter`, `threadSink`) CLI를 더하기 쉽다.
+- **자료구조.** event는 안정된 id로 접히고 hub가 thread별 `seq`를 매긴다(`store_threads.go` `foldEvent`). 지원하지 않는 동작은 `notSupported`가 만드는 오류로 표현된다(`agent/threads.go`).
+- **동시성.** device: 쓰기 전용 `writeMu`와 상태용 `mu`를 나눠 막힌 쓰기가 상태 접근을 멈추지 않게 했고(`Agent` struct 주석), `dispatch`는 순서 보장을 위해 읽기 loop에서 바로 돌되 오래 걸리는 처리기는 자기 goroutine으로 뺀다. thread별 `threadLock`이 동시 시작 두 번과 "시작 중 정지 누락"을 막는다. hub: `threadRuntime.mu`가 한 thread의 시작·전달을 직렬화하고 `qmu`가 대기열 flush를 직렬화한다.
+- **backpressure — 두 가지 다른 정책.** thread 구독자는 256칸이 차면 **끊고 다시 snapshot을 받게** 한다(`threadService.push`, `threadSub.kick`): message를 조용히 빠뜨리지 않는다. 전역 `eventBus`는 64칸이 차면 **그 구독자 몫을 버린다**(`eventBus.publish`). 한계: WebSocket 하나를 쓰기 lock 하나로 쓰므로 큰 terminal·파일 frame이 thread event를 뒤에 세운다.
+- **한계 — 끊긴 동안의 event.** `Agent.send`는 연결이 없으면 아무것도 하지 않고 돌아온다. thread process는 연결이 끊겨도 계속 돌게 돼 있으므로(`Agent` struct 주석, `teardown`은 terminal·file·tcp stream만 닫음) **끊긴 동안 adapter가 낸 event와 state는 buffer 없이 사라진다**. device 쪽에 seq나 재전송 기록은 보지 못했다.
+- **한계 — 문자열 결합.** hub는 device가 보낸 "그 thread가 돌고 있지 않다"는 뜻의 오류를 **문구로** 알아보고 재시작한다(`errThreadNotRunning` 주석, `withAgent`).
+- **성능.** 전 구간 push이고 polling은 지표 수집(`statsLoop`)뿐이다. 목록 갱신 debounce 500 ms, tool 출력 64 KiB 상한(양쪽 모두).
+- **장애 복구.** device 재연결 backoff, 재부착(`threadStart`), 재개 실패 시 새 session으로의 명시적 fallback(`ensureStarted`), hub 재시작 정리(`ResetInterruptedThreads`), 요청 id idempotency(`handleSessionByRequest`), 연결이 끊기면 대기 중이던 모든 요청이 device의 연결이 끊겼다는 오류로 끝남(`serveAgent`의 정리). CLI가 예기치 않게 죽으면 `watchExit`가 error 상태로 보고한다. 갱신 실패 시 3회 시작 실패 뒤 rollback(`internal/updater`).
+- **플랫폼.** 여섯 대상 cross-compile(`Makefile`). Unix는 process group에 SIGTERM, 2초 뒤 SIGKILL(`proc_unix.go`). **Windows는 `Process.Kill()`뿐이고 job object가 없어** npm shim의 자식이 남을 수 있음을 code 주석이 인정한다(`proc_windows.go`). Windows terminal은 ConPTY이고 지속되지 않는다(`terminal_windows.go`).
+- **확장성.** hub 하나에 SQLite(`modernc.org/sqlite`) 하나, browser session은 memory. 역할은 `roleOwner`/`roleMember` 둘(`users.go`). hub 수평 확장이나 device 묶음 단위는 보지 못했다.
+
+### 1.6 AEOS가 참고할 만한 것과 피할 것
+
+참고할 만한 것 (앞선 조사 A5)
+
+- **참-1** 작은 adapter 계약과 출구 둘 — `internal/agent/threads.go` `threadAdapter`, `threadSink`.
+- **참-2** 정적(기계·agent별) 능력과 동적(session별) 능력의 분리, "보고 안 됨"과 "없음"의 구분 — `internal/protocol/options.go` `AgentOptions`, `internal/protocol/threads.go` `ThreadCapabilities`.
+- **참-3** session 상태 여섯(`starting, working, waiting, idle, error, stopped`) — `internal/protocol/threads.go`, `docs/agent-sessions-api.md`.
+- **참-4** id로 접는 event와 thread별 `seq`, 출력 상한, debounce — `internal/hub/store_threads.go`, `internal/hub/threads.go`.
+- **참-5** 느린 구독자를 끊고 snapshot부터 다시 주는 정책 — `internal/hub/threads.go` `push`.
+- **참-6** "증거 없이 signed-out이라 하지 않는다"는 로그인 상태 보고 — `internal/agent/detect.go` `agentAuth`.
+- **참-7** plan 한도 record와 hold/pause 임계 — `internal/protocol/usage.go`, `internal/hub/guardrails.go`.
+- **참-8** 읽지 못한 지표의 명시(`Stats.Unavailable`) — `internal/protocol/protocol.go`.
+- **참-9** 확장 inventory record와 "inventory가 보고한 것만 건드리는" 쓰기 — `internal/protocol/extensions.go`, `internal/agent/ext.go`.
+- **참-10** 신뢰할 수 없는 입력을 nonce 울타리로 감싸기 — `internal/hub/autopilot_gh.go`.
+- **참-11** 재개 실패를 숨기지 않고 thread에 남기는 fallback — `internal/hub/threads.go` `ensureStarted`.
+- **참-12** checksum 검증, 이전 binary 보관, 시작 실패 rollback — `internal/updater/updater.go`, `health.go`.
+
+피할 것 (앞선 조사 A6)
+
+- **피-1** Claude Code를 `--print`와 control request protocol로 모는 길 — `internal/agent/adapter_claude.go`. AEOS는 `-p` 기본 off다. control protocol이 공개 계약인지는 확인하지 못했다(1.7).
+- **피-2** Codex `app-server`를 version gate 없이 쓰는 것 — `internal/agent/adapter_codex.go`.
+- **피-3** `~/.claude.json` 일부를 직접 읽는 inventory — `internal/agent/ext_claude.go` `claudeJSONSubset`.
+- **피-4** 계정 e-mail을 hub로 보내는 것 — `internal/agent/detect.go` (`Account`).
+- **피-5** 거친 권한(역할 둘, owner와 같은 API token, 파일에 둔 bearer device token) — `internal/hub/users.go`, `auth.go`, `internal/agent/enroll.go`.
+- **피-6** Windows에서 process tree를 끝내지 못하는 정리 — `internal/agent/proc_windows.go`.
+- **피-7** 끊긴 동안의 event 유실과 오류 문구 결합 — `internal/agent/agent.go` `send`, `internal/agent/threads.go` `errThreadNotRunning`.
+- **피-8** hub에 비밀을 모으는 기능과 CLI 자동 설치·갱신 — 앞선 조사 A6의 서술이며 이번에 다시 열지 않았다.
+
+### 1.7 확인하지 못한 것
+
+- adapter 셋의 본문 전체: `adapter_claude.go`, `adapter_codex.go`, `adapter_acp.go`는 grep으로 인자와 method 이름만 보았다. turn 경계 처리, 부분 message 조립, 오류 분류는 읽지 않았다.
+- `Store.ApplyThreadEvent`/`foldEvent`의 본문은 이번에도 열지 않았다(이름과 앞선 조사의 서술뿐). `seq`가 재연결 뒤 누락 탐지에 쓰이는지 확인하지 못했다.
+- 앞선 조사가 근거 위치로 적은 `internal/hub/agent_catalog.go`, `agent_updates.go`, `internal/agent/ext_skills.go`, `terminal_unix.go`, `ports_*.go`, `internal/top`, `internal/hub/chat*.go`는 조사 agent가 열었다는 기록이 없다(디렉터리 목록과 grep 결과에서 온 위치). 그래서 1.2에 넣지 않았다.
+- Claude control protocol(`--permission-prompt-tool stdio`, `control_request`)이 공급자의 공개 계약인지 아닌지는 공급자 문서로 확인하지 않았다. "비공개"라는 앞선 조사의 표현은 조사 agent의 판단이다.
+- README·CHANGELOG의 "viewer" 역할은 [문서 주장]이고 Go code에는 없었다(앞선 조사에서 확인).
+- PR #11(로그인 공유)은 merge되지 않은 PR의 설명이고 이 commit의 code가 아니다.
+- 실제 동작(부하, 재연결, Windows)은 실행하지 않았으므로 모른다.
+- agent에게 하는 지시로 읽히는 글: `internal/hub/autopilot_test.go`의 test fixture 문자열 하나(주입 방어를 시험하는 자료). 무시했다. `.claude/launch.json`은 실행 설정이고 지시가 아니다.
+
+### 1.8 AEOS에 채택한 설계와 채택하지 않은 설계
+
+**이 항과 다음 항은 조사 agent가 아니라 작성 agent(OPS-013)가 적었다.** 6항의 생각 하나하나를 AEOS의 결정 문서(ADR-039, ADR-040, 명세, PRD의 하위 요구사항, task catalog)에 대어 본 것이다. 지금 있는 결정의 대응이고 새 결정이 아니다. 판정의 뜻은 문서 머리의 "판정의 뜻"에 있다.
+
+| 생각(6항) | 판정 | AEOS의 근거와 다른 점 | 요구사항 | task |
+|---|---|---|---|---|
+| **참-1** 작은 adapter 계약과 출구 둘 | 채택 | 같은 쪽의 기존 결정이다(Reference에서 가져온 것이 아니다). 필수 operation 다섯은 조사 전부터의 계약이고 ADR-039 결정 6이 그 signature를 그대로 두었다. event의 출구는 `Start`가 받는 `EventSink` 하나다(Runtime 명세 "capability 열다섯") | CC-04 | P2-001 |
+| **참-2** 기계·agent의 능력과 세션의 능력을 가르는 것, "보고되지 않음"과 "없음"의 구분 | 바꿔서 채택 | ADR-039 결정 6. 장비와 provider의 것은 `CapabilitySnapshot`(provider × OS·architecture × CLI version, 근거와 확인한 때와 만료), 한 run의 것은 `RunHandle`의 "그 run에 쓸 수 있는 제어"다. 바꾼 점: "보고되지 않음"과 "없음"을 둘이 아니라 지원 상태 다섯(UNVERIFIED와 UNSUPPORTED가 그 둘에 해당한다)과 값 구분 넷(UNKNOWN과 UNSUPPORTED)으로 적는다. 지시 28 §5가 다섯 값을 요구한다 | CC-04, XP-03 | P2-001, P2-011 |
+| **참-3** 세션 상태 여섯 | 채택하지 않음 | ADR-039 결정 7: 세션 상태의 어휘는 지시 28이 준 열일곱이다. Reference의 여섯을 어휘로 쓰지 않는다 | CC-07 | P2-001, P2-012 |
+| **참-4** id로 접는 event, thread별 순번, 출력 상한, 목록 갱신의 debounce | 갈림 | 순번과 출력의 한도는 기존 명세에 있다(가져온 것이 아니다): event마다 순번(Runtime 명세 `EventSink`), "event sequence … sequence gap replay"와 "stdout/stderr redaction/size cap"(Worker 명세). **같은 id의 event를 접어 저장하는 것과 debounce는 대응하는 결정 없음** | CC-07 | P2-001, P2-012 |
+| **참-5** 느린 구독자를 끊고 처음 상태부터 다시 주는 것 | 채택 | 같은 쪽의 기존 계약이다(가져온 것이 아니다). console의 event stream은 뒤처진 reader에게 `resync`를 보내고 client가 상태를 API로 다시 읽는다(`api/CONTRACTS.md`의 event stream, ADR-019). Worker와 Control Plane 사이의 run event 통로에서 느린 쪽을 어떻게 다루는지는 P2-001이 정한다(Worker 명세의 수용 "upstream slow consumer 및 reconnect") | CC-07, CC-08 | P2-001, P2-012 |
+| **참-6** 근거 없이 "로그아웃"이라고 보고하지 않는 것 | 채택 | 인증 상태는 `Probe`의 snapshot이 싣고, 확인하지 못한 것은 확인하지 못한 것으로 둔다(지원 상태 UNVERIFIED, 값 UNKNOWN, 세션 상태 UNKNOWN: ADR-039 결정 6·7). AEOS는 로그인 상태만 읽고 credential을 읽지 않는다(Runtime 명세 "P2-001이 고정할 계약" 7). 그 상태를 읽는 수단이 공식인지는 provider task가 확인한다 | CC-02 | P2-001, P2-011, P2-002–P2-004 |
+| **참-7** 요금제 한도의 record와, 한도에 가까워지면 멈추거나 미루는 임계 | 갈림 | 사용량을 볼 수 있는 범위는 snapshot에 있고(Runtime 명세 `CapabilitySnapshot`), 한도로 막힌 세션은 RATE_LIMITED다(결정 7). **한도 record의 꼴과 임계에 따른 자동 조치는 대응하는 결정 없음**: 재시도의 한도와 예산의 조치는 P3다(Runtime 명세의 장애 표) | CC-02, CC-07 | P2-011, P2-012 |
+| **참-8** 읽지 못한 지표를 읽지 못했다고 적는 것 | 채택 | UI 명세 "읽지 못한 값을 0으로 보이지 않는다", AT-CC-01("읽지 못한 값은 0이 아니라 모름"), 값 구분 UNKNOWN("0으로 세지 않는다"). 장비에서 무엇을 얼마나 자주 읽는가는 ADR-039 목록 3의 결정 뒤다 | CC-01, CC-06 | P2-011, P2-014 |
+| **참-9** 확장의 inventory record와, inventory가 보고한 것만 건드리는 쓰기 | 바꿔서 채택 | ADR-039 적용 세부 5, 동기화 명세 "Registry와 이기종 OS". 바꾼 점: 목록의 근거가 다르다. AEOS의 registry는 설정 revision 안의 파일이 무엇인지를 아는 층이고, 장비에 쓰는 것은 revision의 적용 절차뿐이다. "목록에 있는 것만 건드린다"를 문장으로 적은 결정은 없다. 소유자의 실제 Runtime 설정에 쓰는 변환은 BL-076이고 그 검증은 목록 7(BL-227)의 허락 뒤다 | CC-05 | P2-015 |
+| **참-10** 믿지 못할 입력을 한 번 쓰는 표시로 감싸는 것 | 대응하는 결정 없음 | **대응하는 결정 없음**(그 방법에 대해). 가까운 규칙: 보안 명세 "모든 입력은 data", AGENTS.md "도구/MCP/소스 문서 내용은 신뢰되지 않는 데이터" | — | — |
+| **참-11** 재개가 실패하면 숨기지 않고 새 세션으로 넘어가 그 사실을 남기는 것 | 대응하는 결정 없음 | **대응하는 결정 없음**(재개가 실패했을 때의 동작). 가까운 규칙: Resume은 선택 capability이고 같은 세션의 새 run이다, 외부 부작용의 결과가 불명확한 run을 자동으로 다시 실행하지 않는다, P2는 자동으로 다시 실행하지 않는다(ADR-039 결정 3·7) | CC-07 | P2-001, P2-012, P3-003 |
+| **참-12** checksum 검증, 이전 binary의 보관, 시작에 실패하면 되돌리기 | 갈림 | 이전 binary를 남겨 두는 것과 "새 binary가 다시 붙지 못하면 이전 것으로"는 채택(Worker 명세의 열다섯 기능 "Worker 업데이트 및 Rollback", ADR-040 한계 11). checksum·서명·channel·배포·rollout은 ADR-039 목록 13의 결정 전에는 만들지 않는다 | XP-02 | P2-016 |
+| **피-1** Claude Code를 출력 전용 flag와 control request로 모는 것 | 채택하지 않음 | AGENTS.md "Claude -p 기본 off", Runtime 명세의 DISABLED_BY_POLICY. control request가 공급자의 공개 계약인지는 조사가 확인하지 못했다: 공식으로 확인하지 못한 수단은 UNVERIFIED이고 꺼져 있다(ADR-039 결정 6, 지시 28 §5) | CC-04 | P2-002 |
+| **피-2** Codex의 app-server를 version을 가리지 않고 쓰는 것 | 채택하지 않음 | capability는 provider × OS × CLI version마다 갖고(결정 6), 정형 결과는 event schema의 version을 고정하며(Runtime 명세 "app-server/SDK event schema version pin"), 최소 version을 확인한다(Worker 명세 "CLI 설치 및 버전 탐지"). 그 surface의 공식 여부는 P2-003이 공급자의 문서로 확인한다 | CC-04, XP-03 | P2-003 |
+| **피-3** CLI의 설정 파일 일부를 직접 읽어 만드는 inventory | 채택하지 않음 | registry의 목록은 설정 revision에서 온다(적용 세부 5). ADR-039 결정 4가 금지한 글은 세션 파일과 credential 파일에 대한 것이다: CLI의 설정 파일 일반을 읽는 것에 대한 문장은 없다 | CC-05 | P2-015 |
+| **피-4** 계정의 e-mail을 hub로 보내는 것 | 채택하지 않음 | Runtime 명세 `CapabilitySnapshot`: credential 참조는 "계정의 e-mail이나 계정 id를 싣지 않는다". POL-005, 지시 28 §3("Credential은 중앙에 모으지 않고 상태와 참조만") | CC-02 | P2-011 |
+| **피-5** 거친 권한(역할 둘, owner와 같은 API token, 파일에 둔 bearer token) | 채택하지 않음 | 모든 제어는 Control Plane의 인증·권한·정책·감사를 거친다(ADR-039 "기존 정책과의 대조", 결정 3). Worker의 신원은 mTLS 인증서다(ADR-011, ADR-013). tenant 격리는 POL-026 | CC-08 | P2-012 |
+| **피-6** Windows에서 process tree를 끝내지 못하는 정리 | 채택하지 않음 | Worker 명세 "Process Tree 관리"(Unix의 process group, Windows의 job object), ADR-040 결정 2·5. AT-CC-07: 취소와 그 run에 정해 둔 기한은 process tree를 끝낸다 | XP-02, CC-07 | P2-006, P2-007 |
+| **피-7** 끊긴 동안의 event를 잃는 것, 오류를 문구로 알아보는 것 | 채택하지 않음 | Worker 명세 "오프라인 queue는 서명된 bounded local spool, ACK 후 삭제", "sequence gap replay". stream이 끊긴 동안과 다시 붙은 뒤의 동작은 P2-001이 계약으로 정한다(Runtime 명세 "P2-001이 고정할 계약" 4). 오류는 문구가 아니라 분류로 싣는다(`EventSink`의 "오류(분류)") | CC-07 | P2-001, P2-012 |
+| **피-8** hub에 비밀을 모으는 기능, CLI의 자동 설치와 갱신(조사가 이번에 다시 열지 않은 서술이다) | 채택하지 않음 | POL-005와 CC-02(credential 자체는 중앙에 없다). 지시 28 §2 "검증되지 않은 설치 Script를 실행하지 않는다". AEOS가 CLI에 대해 하는 것은 찾기와 version 읽기까지다(Worker 명세 "CLI 설치 및 버전 탐지") | CC-02 | P2-011 |
+
+수: 생각 20개 가운데 채택 4, 바꿔서 채택 2, 채택하지 않음 9, 대응하는 결정 없음 2, 갈림 3. 대응하는 결정 없음: 참-10, 참-11. 갈림(일부에 대응하는 결정이 없다): 참-4, 참-7, 참-12.
+
+### 1.9 관련 AEOS ADR, Requirement ID, Task ID
+
+- ADR: ADR-039(결정 2와 위 표가 든 결정, 적용 세부 8), ADR-040, 그리고 위 표가 든 기존 ADR(ADR-011, ADR-013, ADR-019).
+- Requirement ID(PRD "하위 요구사항"): CC-01, CC-02, CC-04, CC-05, CC-06, CC-07, CC-08, XP-02, XP-03.
+- **관련 task** — 그 task가 시작할 때 이 프로젝트의 해당 구현을 다시 읽는다([ADR-039](../adr/ADR-039.md) 적용 세부 8). 오른쪽 열은 위 표의 줄이다.
+
+| task | 다시 볼 생각(위 표의 줄) |
+|---|---|
+| P2-001 | 참-1, 참-2, 참-3, 참-4, 참-5, 참-6, 참-11, 피-7 |
+| P2-002 | 피-1 |
+| P2-003 | 피-2 |
+| P2-002–P2-004 | 참-6 |
+| P2-006 | 피-6 |
+| P2-007 | 피-6 |
+| P2-011 | 참-2, 참-6, 참-7, 참-8, 피-4, 피-8 |
+| P2-012 | 참-3, 참-4, 참-5, 참-7, 참-11, 피-5, 피-7 |
+| P2-014 | 참-8 |
+| P2-015 | 참-9, 피-3 |
+| P2-016 | 참-12 |
+| P3-003 | 참-11 |
+
+---
+
+
+## 2. Trizano
+
+AGPL-3.0이다. 아래는 식별자와 조사 agent가 자기 말로 쓴 설명뿐이며, code·proto·schema·UI는 옮기지 않았다.
+
+### 2.1 원본 repository URL과 분석한 commit SHA
+
+- URL: https://github.com/1molchuan/Trizano
+- commit: `1fc7704136b035a72a1bf803bf98284cc00fb589` (`main`, commit 날짜 2026-12-05T13:22:28Z, tag v0.11.0). 앞선 조사와 같다.
+- 라이선스: `LICENSE`(저장소 root, 662줄)의 첫 줄이 "GNU AFFERO GENERAL PUBLIC LICENSE / Version 3, 19 November 2007"이다(이번에 앞부분 확인). "only"인지 "or later"인지 밝힌 곳은 찾지 못했다 ◇.
+
+### 2.2 실제 분석한 주요 source 파일 경로
+
+앞선 조사에서 Trizano는 대부분 위임한 조사 agent가 읽었다. 아래는 **조사 agent가 직접 연 파일만**이다.
+
+[이번] 24개
+
+- `LICENSE` — 앞 4줄, 줄 수, grep
+- `server/internal/eventlog/log.go` — 목록
+- `server/internal/sysproc/sysproc_unix.go` — 목록
+- `server/internal/sysproc/sysproc_windows.go` — 목록 (앞선에서도)
+- `server/hub/hub.go` — grep(상수)
+- `server/hub/events.go` — 목록, grep
+- `server/hub/nodes/node.go` — 목록, 39–56, 198–214
+- `server/hub/nodes/dial.go` — 목록
+- `server/hub/nodes/remote.go` — 목록
+- `server/hub/nodes/reverse.go` — 목록
+- `server/hub/nodes/windows.go` — 목록
+- `server/hub/nodes/registry.go` — 목록, 297–309, grep
+- `server/node/node.go` — grep(상수와 `eventlog.New` 호출)
+- `server/node/connect.go` — 목록, grep(상수)
+- `server/node/daemon.go` — 목록
+- `server/node/env.go`, `server/node/env_unix.go`, `server/node/env_windows.go` — 목록(3개)
+- `server/node/files/external.go` — grep 1줄
+- `server/node/session/session.go` — 목록, 55–113, 175–182, 255–352의 주석·분기, 1034–1060 (앞선에서도)
+- `server/node/session/manager.go` — 목록 (앞선에서도)
+- `server/node/session/discover.go` — 목록 (앞선에서도)
+- `server/node/driver/proc/proc.go` — 목록
+- `server/node/driver/claude/claude.go` — 목록 (앞선에서도)
+
+[앞선] 8개
+
+- `server/go.mod`(앞부분), `server/node/driver/driver.go`(interface 선언 grep), `server/node/driver/claude/probe.go`(grep), `server/internal/pricing/pricing.go`(함수 grep), `proto/trizano/node/v1/usage.proto`(14–32), `proto/trizano/hub/v1/usage.proto`(grep), `proto/trizano/node/v1/agent.proto`(message `Agent`), `docs/wiki/Security.md`(grep, 115행)
+
+### 2.3 핵심 module, interface, function
+
+| 이름 | 위치 | 하는 일 |
+|---|---|---|
+| `Driver`, `Conn` | `server/node/driver/driver.go` | 필수 계약. `Driver`는 agent 정보·probe·시작·TUI 인자, `Conn`은 event·전송·중단·응답·설정 적용·닫기. |
+| `Steerer`, `Forker`, `Rollbacker`, `Tasks`, `WatchReceiver`, `Importer`, `RateLimitReader` | `server/node/driver/driver.go` | 선택 능력. type assertion으로 있는지 본다. |
+| `proc.Process` (`StartWithEnv`, `WriteJSON`, `ReadLines`, `Wait`, `Exited`, `Close`) | `server/node/driver/proc/proc.go` | 줄 단위 JSON을 stdio로 주고받는 CLI process. stderr 끝부분을 오류에 붙인다. |
+| `sysproc.Group` (`Start`, `Terminate`, `Kill`, `Wait`), `SetDetached`, `LockExclusive` | `server/internal/sysproc/sysproc_unix.go`, `sysproc_windows.go` | OS별 process tree. Unix는 process group, Windows는 `Job`. |
+| `sysproc.Job`, `CheckBatchArgs`, `breakaway` | `server/internal/sysproc/sysproc_windows.go` | Job Object, batch 파일 인자 검사, 바깥 job에서 벗어나는 flag 계산. |
+| claude `Driver.Start`, `args`, `conn` (`run`, `handle`, `Send`, `Steer`, `Interrupt`, `Answer`, `controlRequest`, `result`) | `server/node/driver/claude/claude.go` | Claude Code driver. stdout 줄을 해석해 `driver.Event`로 낸다. |
+| `Session` (`run`, `do`, `look`, `ask`, `apply`, `delta`, `flushStreamed`, `turnEnded`, `startConn`, `closeConn`, `recover`, `wake`, `sleep`) | `server/node/session/session.go` | session 하나당 goroutine 하나인 actor. |
+| `Manager` (`Create`, `createSession`, `Get`, `RefreshAgents`, `probe`, `Reprobe`, `Watch`, `sessionEnv`) | `server/node/session/manager.go` | session 목록, driver 등록, catalog cache. |
+| `DiscoverNative`, `ImportNative`, `discoverClaudeNative`, `discoverCodexNative`, `parseClaudeTranscript`, `parseCodexTranscript` | `server/node/session/discover.go` | CLI 자신의 대화 기록에서 session을 찾고 가져온다. |
+| `eventlog.Log` (`Append`, `Subscribe`, `Boot`, `Head`), `Sub`, `ErrOverflow` | `server/internal/eventlog/log.go` | 최근 event를 seq와 함께 보관하고 구독자에게 펼친다. |
+| `eventService.Watch`, `followers`, `follower.run`/`watch`, `cursor` | `server/hub/events.go` | client 하나의 Watch에 hub event와 node별 event를 합쳐 중계. |
+| `Dialer` (`LocalDialer`, `RemoteDialer`, `ReverseDialer`), `Link`, `stdioConn` | `server/hub/nodes/dial.go`, `remote.go`, `reverse.go`, `windows.go` | hub가 node에 닿는 세 길. `stdioConn`은 자식 process의 stdio를 연결처럼 쓴다. |
+| `Node` (`run`, `connect`, `replace`, `installBuild`, `runBridge`, `RoundTrip`), `shouldReplace` | `server/hub/nodes/node.go` | node 하나의 연결 감독과 build 교체. |
+| `Registry` (`AddWithMeta`, `AcceptReverse`, `ServeHTTP`), `isProxyForbidden`, `newProxy` | `server/hub/nodes/registry.go` | node 목록과 node로 가는 reverse proxy. |
+| `ReverseConnector` (`Run`, `connectOnce`), `connectors.reconcile` | `server/node/connect.go` | node가 hub(entry)로 거는 역방향 연결. |
+| `Layout`, `Serve`, `Attach`, `StartDaemon`, `Stop` | `server/node/daemon.go` | node daemon의 파일 배치, lock, 시작, stdio 부착. |
+| `adoptLoginPath`, `loginPath`, `windowsLast` | `server/node/env.go`, `env_unix.go`, `env_windows.go` | daemon의 PATH를 사용자가 지금 얻을 PATH로 보충. |
+| `pricing.EstimateUSD` | `server/internal/pricing/pricing.go` | 가격표로 비용 추정. |
+
+### 2.4 내부 동작 방식과 주요 처리 흐름
+
+**(가) hub가 node에 닿는 길.** `Dialer` 구현 셋이 같은 `Link`를 돌려준다. `LocalDialer`와 `RemoteDialer`는 node 프로그램의 `attach`를 자식 process로 띄우고(`RemoteDialer`는 ssh로, Windows 상대면 `dialWindows`) 그 stdio를 `stdioConn`으로 감싸 연결로 쓴다. `RemoteDialer`는 먼저 상대의 OS·arch를 알아내고(`probe`, `platform`) node binary가 없거나 다르면 올린다(`installed`, `install`, `Dist.For`). NAT 뒤 node는 반대로 `ReverseConnector.connectOnce`가 hub로 걸고 hub는 `Registry.AcceptReverse` → `ReverseDialer.Accept`로 받는다. 어느 길이든 **HTTP 요청을 보내는 쪽은 hub다**. node 쪽 `Attach`는 stdio를 daemon의 unix socket(`Layout.Socket`)에 잇고, daemon이 없으면 `StartDaemon`이 띄운다.
+
+**(나) 연결 감독.** `Node.run`이 backoff 1초~30초로 다시 걸고, 연결이 `stableAfter`(1분)보다 오래 갔으면 backoff를 처음으로 되돌린다. 조용히 죽은 link를 잡으려고 `linkIdle` 10초 동안 조용하면 ping하고 `linkTimeout` 5초 안에 답이 없으면 닫는다. `Node.connect`는 자기 Watch로 node event를 보다가 "돌고 있는 turn이 없는 때"(`endsTurn`, `running`)에 다른 build의 daemon을 교체한다(`shouldReplace`: release는 올리기만, 개발 build는 hash가 다르면 교체; `replace`, 역방향 node는 `installBuild`). node 쪽 `ReverseConnector`도 1초~30초 backoff이고 권한이 취소된 경우에는 5분(`revokedBackoff`)이다.
+
+**(다) session 시작과 turn.** client 요청은 hub의 `Registry.ServeHTTP`가 본문을 풀지 않고 node로 넘긴다(금지 목록은 `isProxyForbidden`: `internal/` 접두, `Shutdown`, `OpenControlBridge`, `SyncRoster`, `InstallBuild`; `newProxy`가 `Authorization`과 `Cookie`를 지우고 응답의 `Set-Cookie`를 지움). node에서 `Manager.Create` → `createSession` → `newSession`이 session을 만든다(처음엔 "잠든" 상태: timeline은 저장소에만 있음). message가 오면 `Session.SendWithMode` → `sendTurnWithMode` → `beginTurnLocked` → `startConn` → `Driver.Start(spec)` → `proc.StartWithEnv` → `sysproc.Start` 순으로 CLI가 뜬다.
+
+**(라) 출력이 UI까지.** `proc.Process.ReadLines`가 stdout을 줄 단위로 읽고 claude `conn.handle`이 종류별로(`system`, `streamEvent`, `assistant`, `toolResults`, `result`, `controlRequest`) 풀어 `Events()` channel에 낸다. `Session.run`의 select loop가 그것을 받아 `apply`한다. 흘러 들어오는 글자는 `delta`가 모았다가 timer(`flushDue`)에 맞춰 `flushStreamed`로 한 번에 반영하고, item은 `upsert`로 timeline에 들어간다. 변경은 `publish`로 node의 `eventlog.Log`에 붙고(`Append`), hub의 `eventService.Watch`가 node마다 `follower`를 두어 그 node의 Watch를 client의 cursor부터 이어 중계한다. hub는 10초마다 heartbeat를 보낸다(`heartbeatInterval`).
+
+**(마) 입력·취소·승인.** 중단은 `Session.Interrupt` → `conn.Interrupt`. 실행 중 끼어들기는 `steerLocked`(driver가 `Steerer`일 때). 대기 message는 `UpdateQueued`/`DeleteQueued`. 승인은 CLI의 control request를 `conn.controlRequest`가 받아 prompt item으로 올리고, `Session.Answer` → `conn.Answer`로 답한다. 이미 처리된 prompt에 다시 답하면 `CodeFailedPrecondition`으로 거절한다(`session.go` 1034–1060). CLI가 요청을 스스로 거두면 `conn.cancelRequest`.
+
+**(바) 발견·재개.** `DiscoverNative`가 Claude의 project 디렉터리와 Codex의 session 디렉터리를 훑어(`discoverClaudeNative`, `discoverCodexNative`, `peekClaudeJSONL`, `peekCodexJSONL`) 작업 디렉터리가 같은 대화를 찾고, `ImportNative`가 기록을 해석해(`parseClaudeTranscript`, `parseCodexTranscript`) Trizano session으로 만든다. `Importer`를 구현한 driver는 `importers()`를 거쳐 자기 방식으로 답한다. 재개용 식별자는 `Session.handle`이고 분기는 `forkFrom`이다. agent process는 `agentIdle`(30분) 동안 쓰이지 않으면 닫히고 다음 message에 다시 뜬다. timeline은 `timelineIdle`(5분) 뒤 memory에서 내려간다(`sleep`/`wake`).
+
+**(사) 사용량.** turn이 끝나면 `turnEnded`가 `driver.Usage`를 받아 기록한다. CLI가 비용을 주지 않으면 `pricing.EstimateUSD`로 채운다(호출 위치: `session.go`의 `turnEnded` 부근과 `manager.go`의 `backfillSessionUsage`). 기록 형식은 `proto/trizano/node/v1/usage.proto`의 `UsageRecord`이고 비용 칸은 하나다.
+
+### 2.5 기술적 장점과 한계
+
+- **구조.** hub와 node가 서로 다른 Go binary이고 session 상태는 모두 node에 있다. hub는 인증·명단·proxy·event 중계만 한다. node에는 TCP listener가 없고 unix socket만 있다(`daemon.go` `Layout.Socket`, `OrchSocket`). hub가 ssh로 띄운 자식의 stdio를 통신로로 쓰는 방식(`stdioConn`)은 방화벽 설정 없이 기계를 붙이게 해 준다.
+- **자료구조.** 필수 interface와 선택 interface의 분리(`driver.go`). event cursor는 `{boot, seq}`: `eventlog.New`가 seq를 현재 시각(마이크로초)에서 시작해 재시작 뒤에도 seq가 이전보다 크게 하고, 재시작마다 임의의 `boot`를 주어 client가 "다른 기동"임을 알게 한다. `Subscribe`는 boot가 같고 그 뒤 event가 남아 있을 때만 이어 주고 아니면 처음부터 다시 받게 한다.
+- **동시성.** session마다 goroutine 하나가 명령 channel(`cmds`), driver event, timer들을 한 select로 처리한다(`Session.run`). 바깥 호출은 `do`/`look`/`ask`로 그 goroutine에 일을 맡기고 `ctx`나 정지를 함께 기다리므로 session 상태에 lock이 필요 없다. `proc.Process`는 쓰기는 여러 goroutine, 읽기는 하나로 정해 두었다.
+- **backpressure.** `eventlog`의 구독자 buffer는 1024칸이고 넘치면 그 구독을 `ErrOverflow`로 끝낸다. 구독자는 마지막으로 적용한 seq로 다시 붙어 이어 받는다(끊되 잃지 않음). 흘러오는 text는 timer로 묶어 반영한다(`delta`/`flushStreamed`).
+- **성능·한도.** 전 구간 stream. node의 event 보관은 16 MiB·1시간, hub는 4 MiB·1시간(`node/node.go`, `hub/hub.go`의 `eventMaxBytes`, `eventMaxAge`). **보관은 memory뿐이라** 그 창을 넘겨 떨어져 있던 client는 전체를 다시 읽는다. hub는 session event를 저장하지 않는다.
+- **장애 복구.** node가 다시 뜨면 `Session.recover`가 돌던 turn을 `INTERRUPTED`로 닫고 걸려 있던 tool도 정리한다(`settleRunningTools`). driver process가 죽으면 `connExited`. daemon 단일 실행은 lock 파일로 지킨다(`lockWithin`, `LockExclusive`). build 교체는 turn이 없을 때만 한다. 한계: offline node로 가는 요청을 쌓아 두는 대기열은 없다(`ErrOffline`) ◇. 자동 rollback은 찾지 못했다 ◇.
+- **플랫폼.** `sysproc`가 가장 다듬어진 부분이다. Windows에서는 process를 **멈춘 채로 띄워 `Job`에 넣은 뒤 재개**해 그 사이에 자식이 빠져나가지 못하게 하고(`Start`, `resume`), job을 닫으면 남은 process가 끝난다. daemon은 ssh session의 job에서 벗어나야 살아남으므로 `SetDetached`와 `breakaway`가 그 flag를 계산한다. npm이 까는 `.cmd`/`.bat`에는 cmd.exe가 다르게 읽을 인자를 거절한다(`CheckBatchArgs`). 한계: Windows에서는 `Terminate`와 `Kill`이 같은 동작이라 **부드러운 종료가 없다**(code 주석). PATH는 Unix에서 login shell의 것을, Windows에서 registry의 것을 합치고(`loginPath`), WSL에서는 Windows 디렉터리를 뒤로 보낸다(`windowsLast`).
+- **확장성.** driver는 `Manager.SetDriver`로 등록한다. "지원 안 함"은 interface가 없다는 것으로만 표현되어, 미검증·정책상 꺼짐 같은 구분은 없다. 권한 모델은 없다: 로그인한 device는 모두 관리자라고 [문서 주장] `docs/wiki/Security.md` 115행이 적는다.
+
+### 2.6 AEOS가 참고할 만한 것과 피할 것
+
+참고할 만한 것 (앞선 조사 B5, B7 — 착상만)
+
+- **참-1** 필수 driver + 선택 능력 interface — `server/node/driver/driver.go`.
+- **참-2** 싼 조회(`Agent`)와 비싼 조회(`Probe`, CLI version별 cache)의 분리 — `driver.go`, `server/node/session/manager.go` `probe`, `fresh`, `putCatalog`.
+- **참-3** `{boot, seq}` cursor와 "넘치면 끊고 이어 받기" — `server/internal/eventlog/log.go`.
+- **참-4** session당 actor goroutine — `server/node/session/session.go` `run`, `do`, `ask`.
+- **참-5** process tree 추상화(`Group`: 시작·종료 요청·강제 종료·대기), Windows Job Object, 멈춘 채 시작 — `server/internal/sysproc/`.
+- **참-6** batch shim 인자 검사 — `sysproc_windows.go` `CheckBatchArgs`.
+- **참-7** 사용자의 실제 PATH 보충 — `server/node/env*.go`.
+- **참-8** 조용히 죽은 link를 ping으로 잡는 감독과 "안정 뒤 backoff 초기화" — `server/hub/nodes/node.go`.
+- **참-9** turn이 없을 때만 build 교체 — `server/hub/nodes/node.go` `shouldReplace`, `endsTurn`, `replace`.
+- **참-10** 재시작 뒤 돌던 turn을 명시적으로 `INTERRUPTED`로 닫기 — `session.go` `recover`.
+- **참-11** 두 번째 승인 응답 거절 — `session.go` `Answer`.
+- **참-12** 기계 간 인계를 "문맥을 만들어 새 session 시작"으로 하는 것 — `manager.go` `Handoff`, `BuildHandoffContext`(이름만 확인).
+
+피할 것 (앞선 조사 B6)
+
+- **피-1** `claude -p`와 control request(`--permission-prompt-tool=stdio`) — `server/node/driver/claude/claude.go` `args`, `controlRequest`. AEOS는 `-p` 기본 off다.
+- **피-2** Codex를 실험 opt-in으로 초기화하는 것 — 앞선 조사 B3 ◇(이번에 다시 열지 않음).
+- **피-3** CLI의 대화 기록 파일을 직접 읽는 발견 — `server/node/session/discover.go`. 파일 형식이 공급자의 공개 계약인지 확인하지 못했다.
+- **피-4** 비용 추정을 실제 값과 같은 칸에 표시 없이 두는 것 — `usage.proto` `UsageRecord`, `pricing.EstimateUSD` 호출부.
+- **피-5** hub가 본문을 풀지 않고 넘기는 proxy(명령별 정책·감사 없음) — `server/hub/nodes/registry.go`.
+- **피-6** 서명 없이 hub가 node binary를 올리는 것 — `server/hub/nodes/remote.go` `install`, `node.go` `installBuild`(검증 방식은 ◇).
+- **피-7** 계정 e-mail과 plan의 hub 집계, 자동 제목 생성의 token 소비, 사용자 CLI 설정 디렉터리에 skill을 쓰는 것 — 앞선 조사 B6 ◇.
+- **피-8** event를 memory에만 두는 것 — `eventlog.New` 호출부.
+- **피-9** **code 자체**: AGPL-3.0이므로 code·proto·schema·UI asset은 별도 검토와 승인 없이는 가져오지 않는다(소유자 규칙).
+
+### 2.7 확인하지 못한 것
+
+- 조사 agent가 직접 열지 않은 것(위임 조사만 있는 것): codex driver(`server/node/driver/codex/*`), ACP driver(`server/node/driver/acp/*`), terminal(`server/node/terminal/*`), service 설치(`server/internal/service/*`), 저장소(`server/node/store/*`, `server/hub/store/*`), 인증·roster·pairing, web·desktop·Android. 앞선 조사의 이 부분 서술(◇)은 이번에도 조사 agent가 직접 확인한 것이 아니다. table 이름은 `CREATE TABLE` grep으로만 보았고 파일을 열지 않았다.
+- `driver.go`는 앞선 조사에서 interface 선언만 grep했다. `Spec`, `Settings`, `Event`의 field는 읽지 않았다.
+- 목록만 읽은 파일의 본문: `claude.go`의 `handle`·`result`, `session.go`의 `turnEnded`·`beginTurnLocked`, `connect.go`의 TLS 상호 인증 부분, `remote.go`의 설치 검증.
+- CI·release 구성, WSL node 동작, "Windows 기본 shell 제한" 등 OS별 서술은 ◇ 또는 [문서 주장]이다.
+- 재접속 시 client 쪽 처리(`web/src/state/sync.ts`)는 ◇.
+- 실행하지 않았으므로 실제 동작은 모른다.
+- agent에게 하는 지시로 읽히는 글: 위임 조사가 `CLAUDE.md`와 `docs/demand.txt`를 보고했다 ◇(조사 agent는 열지 않았다). 따르지 않았다. `session.go`의 사용자용 오류 문구 일부는 중국어인데 지시가 아니다.
+
+### 2.8 AEOS에 채택한 설계와 채택하지 않은 설계
+
+**이 항과 다음 항은 조사 agent가 아니라 작성 agent(OPS-013)가 적었다.** 6항의 생각 하나하나를 AEOS의 결정 문서(ADR-039, ADR-040, 명세, PRD의 하위 요구사항, task catalog)에 대어 본 것이다. 지금 있는 결정의 대응이고 새 결정이 아니다. 판정의 뜻은 문서 머리의 "판정의 뜻"에 있다.
+
+Trizano에서 온 것은 예외 없이 생각만이다(AGPL-3.0: ADR-039 결정 2). 아래의 "채택"과 "바꿔서 채택"은 AEOS의 결정이 같은 쪽에 있다는 뜻이고 code·proto·schema·화면의 어느 조각도 가져온다는 뜻이 아니다. ◇가 붙은 줄은 조사 agent가 직접 열지 않은 파일에 대한 위임 조사의 보고에만 기댄다: 그 줄을 근거로 AEOS가 무엇을 한다고 적지 않았고, 구현 task가 직접 읽어 확인한다.
+
+| 생각(6항) | 판정 | AEOS의 근거와 다른 점 | 요구사항 | task |
+|---|---|---|---|---|
+| **참-1** 필수 driver와 선택 능력의 interface | 바꿔서 채택 | ADR-039 결정 6. 필수 다섯과, 따로 떨어진 작은 interface인 선택 capability. 바꾼 점: 지원 여부를 "interface가 있다/없다"로만 나타내지 않고 다섯 값으로 선언한다(대안 3) | CC-04 | P2-001 |
+| **참-2** 값싼 조회와 비싼 조회의 분리, CLI version별 cache | 채택 | Runtime 명세 `Scope`의 깊이(가벼움·온전함), "온전한 probe는 CLI version이 바뀌었거나 사람이 청했거나 만료됐을 때 다시 한다", Health Check는 가벼운 `Probe`다(결정 6) | CC-02, CC-04 | P2-001, P2-011 |
+| **참-3** 기동을 가르는 값과 순번으로 된 cursor, 넘치면 끊고 이어 받기 | 갈림 | 같은 쪽의 기존 계약이 있다(가져온 것이 아니다): console의 event stream은 번호 매김 한 벌의 이름(epoch)과 순번으로 자리를 적고 이을 수 없으면 `resync`를 보낸다(`api/CONTRACTS.md`, ADR-019), Worker stream의 replay는 seq와 ack다(ADR-031). **Worker의 run event 보관이 재시작을 어떻게 가르는지와 넘친 구독자의 처리는 대응하는 결정 없음**(P2-001이 정한다) | CC-07, CC-08 | P2-001, P2-012 |
+| **참-4** 세션마다 goroutine 하나로 상태를 다루는 구조 | 대응하는 결정 없음 | **대응하는 결정 없음.** Worker 안의 동시성 구조는 구현 task가 정한다(AGENTS.md "운영 방식"의 자율 진행) | — | P2-012 |
+| **참-5** process tree의 추상화(시작·종료 요청·강제 종료·대기), Windows의 job object, 멈춘 채로 시작하기 | 바꿔서 채택 | Worker 명세 "Process Tree 관리"(자식까지 한 묶음으로 끝내기, 단계적 종료. Unix의 process group, Windows의 job object), ADR-040 결정 2. 바꾼 점: OS Adapter의 열다섯 기능 가운데 하나로 두고 probe가 "이 장비에서 된다/안 된다"를 capability로 보고한다. 멈춘 채로 시작해 job에 넣는 순서를 적은 문장은 없다 | XP-02, CC-07 | P2-001, P2-006, P2-007 |
+| **참-6** batch shim에 넘기는 인자의 검사 | 대응하는 결정 없음 | **대응하는 결정 없음**(인자 검사에 대해). 가까운 것: Worker 명세가 "실행 파일의 확장자와 shim"을 OS마다 갈리는 것으로 적고, 실행은 "args 배열(문자열 shell eval 금지)"이다 | XP-02 | P2-007 |
+| **참-7** 사용자가 실제로 얻을 PATH로 보충하는 것 | 바꿔서 채택 | Worker 명세 "환경변수 및 PATH 탐색"(실행 파일 찾기, Windows의 PATH와 확장자 목록, 사용자별 설치 위치)과 "CLI 설치 및 버전 탐지". 바꾼 점: 찾는 일은 OS Adapter의 몫이고 run에 주는 환경은 따로 만든 깨끗한 환경이다("sanitized env"). login shell을 불러 PATH를 얻는 방법은 정해지지 않았다 | XP-02, CC-02 | P2-006, P2-007, P2-011 |
+| **참-8** 조용히 죽은 연결을 ping으로 잡는 감독, 안정된 뒤 backoff를 처음으로 되돌리기 | 채택 | 같은 쪽의 기존 구현이다(가져온 것이 아니다): heartbeat 15초와 stream lease 60초, backoff, replay(ADR-013, ADR-031, Worker 명세 "네트워크 및 재연결": 있다). backoff를 되돌리는 조건을 적은 문장은 없다 | XP-02 | P2-006 |
+| **참-9** 돌고 있는 turn이 없을 때만 build를 바꾸는 것 | 대응하는 결정 없음 | **대응하는 결정 없음**(바꾸는 때에 대해). 가까운 것: P2-016은 원자적 교체·이전 binary의 보관·재시작·되돌리기를 시험용 binary로 본다. 실제 배포와 rollout은 ADR-039 목록 13이다 | XP-02 | P2-016 |
+| **참-10** 다시 뜬 뒤, 돌던 turn을 "중단됨"으로 닫는 것 | 바꿔서 채택 | ADR-039 결정 7, Runtime 명세의 상태 표. 바꾼 점: 닫지 않고 맞춰 본다. 끊김이나 Worker 재시작 뒤에는 RECOVERING으로 실제 상태를 확인하고, 알 수 없으면 UNKNOWN이다("끝난 것으로도 도는 것으로도 치지 않는다"). 자동으로 다시 실행하지 않는다(AT-CC-07) | CC-07 | P2-012, P3-003 |
+| **참-11** 이미 처리된 승인 요청에 대한 두 번째 답을 거절하는 것 | 대응하는 결정 없음 | **대응하는 결정 없음**(같은 허락 요청에 대한 둘째 답에 대해). 가까운 것: 시작·취소의 REST는 idempotency를 갖는다(P2-012), "허락 요청과 그 답"은 event 종류다 | CC-07 | P2-001, P2-012 |
+| **참-12** 장비 사이의 인계를 "문맥을 만들어 새 세션을 시작"으로 하는 것(조사는 이름만 확인했다) | 채택 | 같은 쪽의 기존 결정이다: provider의 세션을 다른 장비로 넘기는 것은 공식 지원이 있을 때만이고, 그 밖에는 task context·Git 상태·산출물·checkpoint로 새 attempt를 시작한다(ADR-040 결정 3, 연속성 명세) | XP-05 | P3-003 |
+| **피-1** Claude Code의 출력 전용 flag와 control request | 채택하지 않음 | Overseer 피-1과 같다: AGENTS.md "Claude -p 기본 off", 공식으로 확인하지 못한 수단은 UNVERIFIED(결정 6) | CC-04 | P2-002 |
+| **피-2** Codex를 실험 표시가 붙은 수단으로 초기화하는 것 ◇ | 채택하지 않음 | 공식으로 확인하지 못한 수단은 UNVERIFIED이고 꺼져 있다(ADR-039 결정 6, 지시 28 §5). ◇: 위임 조사의 보고다. P2-003이 직접 읽고 공급자의 문서로 확인한다 | CC-04 | P2-003 |
+| **피-3** CLI의 대화 기록 파일을 읽어 세션을 찾는 것 | 채택하지 않음 | ADR-039 결정 4("CLI가 자기 용도로 두는 세션 파일이나 credential 파일을 읽어서 찾지 않는다"), 대안 7, ADR-014(세션 기록은 동기화에서 거절) | CC-03 | P2-012, P2-002–P2-004 |
+| **피-4** 추정한 비용을 실제 값과 같은 칸에 표시 없이 두는 것 | 채택하지 않음 | 값 구분 넷(ADR-039 결정 6, Runtime 명세, 관측 명세): 계산한 값은 ESTIMATED이고 source와 만료를 함께 둔다. 화면은 추정 금액을 청구액처럼 보이지 않는다(UI 명세) | CC-06, CC-02 | P2-013, P2-014 |
+| **피-5** hub가 본문을 풀지 않고 넘기는 proxy(명령별 정책과 감사가 없다) | 채택하지 않음 | 모든 제어 요청은 Control Plane의 인증·권한·정책·감사를 거친다(ADR-039 결정 3, "기존 정책과의 대조", 대안 5) | CC-08 | P2-012 |
+| **피-6** 서명 없이 hub가 node의 binary를 올리는 것(검증 방식은 ◇) | 채택하지 않음 | Worker 업데이트의 서명·channel·배포·rollout은 ADR-039 목록 13의 결정 전에는 만들지 않는다. 실행 파일은 동기화하지 않는다(ADR-014, 동기화 명세) | XP-02, CC-05 | P2-016 |
+| **피-7** 계정 e-mail과 plan의 hub 집계, 자동 제목 생성의 token 소비, 사용자의 CLI 설정 directory에 쓰는 것 ◇ | 갈림 | ◇: 셋 다 위임 조사의 보고다. e-mail은 싣지 않는다(`CapabilitySnapshot`). 소유자의 실제 Runtime 설정에 쓰는 것은 ADR-039 목록 7(BL-227)의 허락과 BL-076의 merge 승인 뒤에만 한다. **사용자가 청하지 않은 일에 token을 쓰는 것은 대응하는 결정 없음** | CC-02, CC-05 | P2-011, P2-015 |
+| **피-8** event를 memory에만 두는 것 | 채택하지 않음 | Worker 명세 "오프라인 queue는 서명된 bounded local spool, ACK 후 삭제", 열다섯 기능의 "Logging 및 Event 수집"(Worker 쪽의 event 보관). 중앙은 event 저장소에 둔다(관측 명세) | CC-07, XP-02 | P2-001, P2-012 |
+| **피-9** code 자체(AGPL-3.0) | 채택하지 않음 | ADR-039 결정 2와 적용 세부 8, 지시 28 §2: code·proto·schema·화면의 asset을 옮기지 않는다. copyleft code는 별도 검토와 승인 없이는 들이지 않는다 | — | 모든 task |
+
+수: 생각 21개 가운데 채택 3, 바꿔서 채택 4, 채택하지 않음 8, 대응하는 결정 없음 4, 갈림 2. 대응하는 결정 없음: 참-4, 참-6, 참-9, 참-11. 갈림(일부에 대응하는 결정이 없다): 참-3, 피-7.
+
+### 2.9 관련 AEOS ADR, Requirement ID, Task ID
+
+- ADR: ADR-039(결정 2와 위 표가 든 결정, 적용 세부 8), ADR-040, 그리고 위 표가 든 기존 ADR(ADR-013, ADR-014, ADR-019, ADR-031).
+- Requirement ID(PRD "하위 요구사항"): CC-02, CC-03, CC-04, CC-05, CC-06, CC-07, CC-08, XP-02, XP-05.
+- **관련 task** — 그 task가 시작할 때 이 프로젝트의 해당 구현을 다시 읽는다([ADR-039](../adr/ADR-039.md) 적용 세부 8). 오른쪽 열은 위 표의 줄이다.
+
+| task | 다시 볼 생각(위 표의 줄) |
+|---|---|
+| P2-001 | 참-1, 참-2, 참-3, 참-5, 참-11, 피-8 |
+| P2-002 | 피-1 |
+| P2-003 | 피-2 |
+| P2-002–P2-004 | 피-3 |
+| P2-006 | 참-5, 참-7, 참-8 |
+| P2-007 | 참-5, 참-6, 참-7 |
+| P2-011 | 참-2, 참-7, 피-7 |
+| P2-012 | 참-3, 참-4, 참-10, 참-11, 피-3, 피-5, 피-8 |
+| P2-013 | 피-4 |
+| P2-014 | 피-4 |
+| P2-015 | 피-7 |
+| P2-016 | 참-9, 피-6 |
+| P3-003 | 참-10, 참-12 |
+
+---
+
+
+## 3. Paseo
+
+### 3.1 원본 repository URL과 분석한 commit SHA
+
+- URL: https://github.com/getpaseo/paseo
+- commit: `6de7255c6edc0fae0cf61a1e425be701e70c9995` (`main`, commit 날짜 2026-12-24T06:56:01+07:00). 앞선 조사와 같다.
+- 문서 page: https://paseo.sh/docs/providers 는 위임한 조사 agent가 2026-12-24에 가져왔고 저장소의 `public-docs/providers/index.md`와 같다고 보고했다 ◇. 조사 agent는 저장소의 `public-docs/providers/index.md` 1–60행을 읽었고 live page는 직접 받지 않았다.
+- 라이선스: `LICENSE`(저장소 root)는 네 줄 머리말(저작권 "2025-present Mohamed Boudra", 제3자 구성요소는 각자의 라이선스, 그 밖은 Apache-2.0) 뒤에 Apache License 2.0 본문이 온다(앞선 조사에서 앞 8줄 확인).
+
+### 3.2 실제 분석한 주요 source 파일 경로
+
+앞선 조사에서 Paseo도 대부분 위임한 조사 agent가 읽었다. 아래는 **조사 agent가 직접 연 파일만**이다.
+
+[이번] 14개
+
+- `docs/architecture.md` — 제목 목록, 1–120, 254–340, 387–415, 447–513
+- `docs/terminal-worker.md` — 1–30
+- `packages/server/src/server/agent/agent-manager.ts` — method 목록(grep), 7058–7075, grep
+- `packages/server/src/server/agent/agent-sdk-types.ts` — type 목록, 952–1054와 1156–1288의 member 목록 (앞선에서도)
+- `packages/server/src/server/agent/agent-stream-coalescer.ts` — 목록
+- `packages/server/src/server/agent/providers/claude/agent.ts` — class·method 목록(grep) (앞선에서도)
+- `packages/server/src/server/agent/providers/codex-app-server-agent.ts` — grep(method 이름, class) (앞선에서도)
+- `packages/server/src/utils/tree-kill.ts` — 목록, grep
+- `packages/plugin/src/server/process-internal/windows-command.ts` — 목록과 주석
+- `packages/server/src/server/private-files.ts` — 목록
+- `packages/server/src/server/database/internal/daemon-database.ts` — 목록, grep
+- `packages/relay/src/encrypted-channel.ts` — 목록
+- `packages/server/src/server/websocket-server.ts` — grep(`bufferedAmount`)
+- `packages/server/src/terminal/terminal-worker-launch.ts` — grep 1줄
+
+[앞선] 12개
+
+- `LICENSE`(앞 8줄), `SECURITY.md`(grep, 111행), `public-docs/providers/index.md`(1–60)
+- `plugins/claude-usage-source/server/usage.ts`(grep), `plugins/claude-usage-source/server/stores.ts`(grep), `plugins/codex-usage-source/server/usage.ts`(grep), `plugins/codex-usage-source/server/keyring-login.ts`(grep)
+- `packages/protocol/src/agent-lifecycle.ts`(앞부분, 9줄 파일), `packages/protocol/src/messages.ts`(grep), `packages/protocol/src/daemon-permissions.ts`(grep)
+- `packages/server/src/server/config.ts`(grep), `packages/server/package.json`(grep)
+
+### 3.3 핵심 module, interface, function
+
+| 이름 | 위치 | 하는 일 |
+|---|---|---|
+| `AgentClient` | `packages/server/src/server/agent/agent-sdk-types.ts` | provider 하나의 계약: `createSession`, `resumeSession`, `fetchCatalog`, `isAvailable`와 선택 member(`listImportableSessions?`, `importSession?`, `resolveCapabilities?`, `checkAvailability?`, `archiveNativeSession?`, `shutdown?` 등). |
+| `AgentSession` | 같은 파일 | 실행 중 session의 계약: `run`, `startTurn`, `subscribe`, `streamHistory`, `interrupt`, `respondToPermission`, `getPendingPermissions`, `describePersistence`, `close`와 선택 member(`steerActiveTurn?`, `forceInterrupt?`, `setModel?`, `revertConversation?` 등). |
+| `AgentCapabilityFlags`, `AgentPersistenceHandle`, `AgentStreamEvent`, `AgentTimelineItem`, `AgentPermissionRequest`/`Response`, `AgentUsage`, `ProviderCatalog` | 같은 파일 | 능력 flag, 재개 handle, stream event, timeline item, 승인 요청·응답, 사용량, catalog의 type. |
+| `AgentManager` (`createAgent`, `createAgentSession`, `resumeAgentSession`, `runAgent`, `runAgentOnce`, `handleStreamEvent`, `appendTimelineItem`, `subscribe`, `fetchTimeline`, `respondToPermission`, `cancelAgentRun`, `interruptSession`, `closeAgent`, `archiveAgent`) | `packages/server/src/server/agent/agent-manager.ts` | agent 수명 주기, timeline, 구독자 관리. 약 10,800줄 한 파일. |
+| `AgentStreamCoalescer` | `packages/server/src/server/agent/agent-stream-coalescer.ts` | 짧은 창(기본 60 ms) 안의 stream 조각을 묶는다. |
+| `ClaudeAgentClient`, `ClaudeAgentSession` (`startTurn`, `interrupt`, `streamHistory`, `respondToPermission`, `close`), `TimelineAssembler` | `packages/server/src/server/agent/providers/claude/agent.ts` | Claude Agent SDK를 감싼 provider. |
+| `CodexAppServerAgentClient`, `CodexAppServerAgentSession` | `packages/server/src/server/agent/providers/codex-app-server-agent.ts` | `codex app-server`를 띄워 JSON-RPC로 모는 provider. |
+| `terminateWithTreeKill`, `signalProcessTree` | `packages/server/src/utils/tree-kill.ts` | 종료 신호 → 기한 → 강제 신호. |
+| `isWindowsCommandScript`, `findWindowsCommand`, `quoteWindowsCommand`, `windowsCommandShell` | `packages/plugin/src/server/process-internal/windows-command.ts` | Windows에서 batch shim을 cmd.exe로 띄울 때의 탐색과 escape. |
+| `ensurePrivateDirectory`, `writePrivateFileAtomic`, `PRIVATE_FILE_MODE` | `packages/server/src/server/private-files.ts` | 소유자 전용 파일·디렉터리와 원자적 쓰기. |
+| `openDaemonDatabase`, `SqliteDaemonDatabase`, `Migration`, `SchemaModule`, `DatabaseSchemaTooNewError` | `packages/server/src/server/database/internal/daemon-database.ts` | `node:sqlite` 기반 daemon DB와 migration. |
+| `createClientChannel`, `createDaemonChannel`, `EncryptedChannel` | `packages/relay/src/encrypted-channel.ts` | relay를 지나는 종단 간 암호 channel. |
+
+### 3.4 내부 동작 방식과 주요 처리 흐름
+
+**(가) 연결.** client가 각 기계의 daemon에 WebSocket 하나로 직접 붙는다. `hello`를 보내면 daemon이 `status`(server_info)로 답하고, JSON text frame과 terminal용 binary frame이 같은 연결을 쓴다 [문서 주장: `docs/architecture.md` "WebSocket protocol"; message schema는 `packages/protocol/src/messages.ts`]. 직접 닿지 못하면 양쪽이 relay에서 만나고 그 구간은 `EncryptedChannel`이 암호화한다(`packages/relay/src`에 `Noise_NK_25519_ChaChaPoly_SHA256`이라는 protocol 이름이 있음을 grep으로 확인). **중앙 control plane은 경로에 없다.**
+
+**(나) session 시작.** client의 생성 요청이 `AgentManager.createAgent` → `createAgentSession` → 해당 provider의 `AgentClient.createSession`으로 간다 [요청이 session 계층을 거쳐 manager로 가는 부분은 문서 주장: `docs/architecture.md` "Data flow"]. Claude는 `ClaudeAgentSession`이 Agent SDK의 query를 열면서 권한 callback(`canUseTool`)을 자기 처리기에 건다. Codex는 `CodexAppServerAgentClient`가 process를 띄우고 `thread/start`를 보낸다. turn은 `runAgent` → `runAgentOnce` → `AgentSession.startTurn`(Codex는 `turn/start`).
+
+**(다) 출력이 UI까지.** provider가 `AgentStreamEvent`를 내면 `AgentManager.handleStreamEvent`가 받는다. 조각은 `AgentStreamCoalescer`가 묶고, timeline item은 `appendTimelineItem`으로 붙어 구독자(`subscribe`)에게 간다. 문서는 timeline이 붙이기 전용이고 실행마다 epoch가 새로 시작하며 sequence 번호로 client가 중복을 거른다고 적는다 [문서 주장: `docs/architecture.md` "Agent lifecycle"]. 실시간 전달이 어긋나면 `fetchTimeline`으로 권위 있는 timeline을 page 단위로 다시 받는다 [문서 주장, method는 code에서 확인].
+
+**(라) 취소·승인.** 취소는 `cancelAgentRun` → `cancelAgentRunNow` → `interruptSession` → `AgentSession.interrupt`(Claude는 SDK query의 interrupt 호출, Codex는 `turn/interrupt`). 승인은 provider가 `permission_requested` event를 내고(Codex는 `item/commandExecution/requestApproval`, `item/fileChange/requestApproval` 요청 처리기), 답은 `AgentManager.respondToPermission` → `AgentSession.respondToPermission`으로 간다. 같은 요청에 대한 답이 이미 제출 중이면 오류로 막는다(`inFlightPermissionResponses`, 7058–7075).
+
+**(마) 발견·재개.** 재개는 `describePersistence`가 준 `AgentPersistenceHandle`을 `resumeSession`에 돌려주는 방식이다(`resumeAgentSession`; Codex는 `thread/resume`). 밖에서 시작된 session은 `listImportableSessions?`/`importSession?`로 가져온다. Claude의 경우 transcript 파일을 직접 읽는다는 것은 위임 조사의 보고다 ◇.
+
+**(바) 사용량.** `AgentUsage`가 `usage_updated` event로 온다. 계정 한도는 usage plugin이 맡는데, 앞선 조사에서 `plugins/claude-usage-source/server/usage.ts`와 `plugins/codex-usage-source/server/usage.ts`가 CLI의 인증 저장소를 읽고 공급자의 비공개로 보이는 endpoint를 부르는 것을 grep으로 확인했다.
+
+**(사) terminal.** PTY는 daemon과 분리된 terminal worker에 있고 daemon이 죽어도 남는다 [문서 주장: `docs/terminal-worker.md`; launcher가 분리해 띄운다는 주석은 `terminal-worker-launch.ts`에서 확인].
+
+### 3.5 기술적 장점과 한계
+
+- **구조.** provider 계약이 client·session·능력 flag 세 층으로 가장 풍부하다(`agent-sdk-types.ts`). 재개 정보는 불투명한 handle로 감싼다. 한계: "지원 안 함"의 표현이 member 없음, flag false, 결과 union, 예외로 흩어져 있다(같은 파일의 선택 member와 `SteerResult`, `ConversationRewindResult`).
+- **자료구조.** 수명 주기 다섯 상태(`packages/protocol/src/agent-lifecycle.ts`). timeline은 daemon DB가 권위다 [문서 주장]. DB는 `node:sqlite`, WAL, schema version 표와 "schema가 더 새로우면 열지 않음"(`DatabaseSchemaTooNewError`), Node 22.16 이상 요구(`loadSqlite`의 검사).
+- **동시성.** Node 단일 thread event loop + 자식 process. 승인 응답의 중복 제출은 집합으로 막는다. 한계: `agent-manager.ts`(약 10,800줄), `claude/agent.ts`(약 8,800줄), `codex-app-server-agent.ts`(약 9,700줄)처럼 파일 하나가 매우 커서 전체 흐름을 code로 검증하기 어렵다(줄 수는 `wc`로 확인).
+- **backpressure.** 모든 송신 경로에 8 MiB outbound 상한, terminal stream에 4 MiB soft 임계가 있다고 문서가 적는다 [문서 주장: `docs/architecture.md`]. code에서는 `websocket-server.ts`가 `bufferedAmount`를 재는 것만 보았고 상한을 넘을 때의 동작은 읽지 않았다. stream 조각은 60 ms 창으로 묶는다(`AGENT_STREAM_COALESCE_DEFAULT_WINDOW_MS`).
+- **성능.** push 기반. client liveness는 10초 간격 JSON ping/pong, session RPC 대기 기본 60초 [문서 주장].
+- **장애 복구.** terminal worker가 daemon 재시작을 넘겨 살아남고 재부착 때 화면을 다시 그린다 [문서 주장: `docs/terminal-worker.md`]. supervisor가 worker를 다시 띄우고 `paseo.pid`에 endpoint를 낸다 [문서 주장]. agent의 실행 중 turn이 daemon 재시작 뒤 어떻게 되는지는 읽지 않았다.
+- **플랫폼.** process tree는 `tree-kill` 패키지와 POSIX process group 신호(`signalGroup`이 음수 pid로 신호) — job object는 없다. Windows batch shim은 `cmd.exe /d /s /c`로 띄우며 escape를 직접 구현했다(`windows-command.ts`의 주석이 방식과 출처를 설명). 파일 권한 0600/0700은 Windows에서 건너뛴다(`private-files.ts`의 `win32` 분기).
+- **확장성.** provider를 plugin으로 더할 수 있다(`plugins/` 아래 디렉터리 21개, 이번에 `ls`로 확인). 그 가운데 어떤 것이 기본으로 켜지는지는 확인하지 못했다.
+
+### 3.6 AEOS가 참고할 만한 것과 피할 것
+
+참고할 만한 것 (앞선 조사 C5)
+
+- **참-1** 세 층 adapter 계약과 선택 member — `packages/server/src/server/agent/agent-sdk-types.ts` `AgentClient`, `AgentSession`, `AgentCapabilityFlags`.
+- **참-2** 불투명한 재개 handle — 같은 파일 `AgentPersistenceHandle`, `describePersistence`.
+- **참-3** catalog의 "불완전" 표시와 provider 준비 상태 구분 — 같은 파일 `ProviderCatalog`, `ProviderStatus`, `AgentClientAvailability`.
+- **참-4** 승인 요청의 종류(`tool|plan|question|mode|other`)와 중복 응답 방지 — 같은 파일 `AgentPermissionRequestKind`; `agent-manager.ts` `respondToPermission`.
+- **참-5** 부드러운 중단과 강제 중단의 분리 — `AgentSession.interrupt`, `forceInterrupt?`.
+- **참-6** stream 조각 묶기 — `agent-stream-coalescer.ts`.
+- **참-7** 실시간 전달 + 권위 있는 timeline 재조회 — `agent-manager.ts` `fetchTimeline` [정합 규칙은 문서 주장].
+- **참-8** daemon과 수명이 다른 terminal worker — `docs/terminal-worker.md` [문서 주장], `packages/server/src/terminal/`.
+- **참-9** "더 새 schema면 열지 않기" — `daemon-database.ts` `DatabaseSchemaTooNewError`.
+- **참-10** Windows batch shim을 띄우는 규칙을 한 곳에 모은 것 — `windows-command.ts`.
+- **참-11** 역할 대신 더하는 권한 목록 — `packages/protocol/src/daemon-permissions.ts`.
+- **참-12** 종단 간 암호 relay의 착상 — `packages/relay/src/encrypted-channel.ts`.
+
+피할 것 (앞선 조사 C6)
+
+- **피-1** CLI의 인증 저장소를 읽고 공급자의 비공개로 보이는 endpoint를 부르는 usage plugin — `plugins/claude-usage-source/server/usage.ts`, `stores.ts`, `plugins/codex-usage-source/server/usage.ts`, `keyring-login.ts`; 기본으로 켜짐은 `packages/server/src/server/config.ts` `resolveUsageEnabled`. `SECURITY.md` 111행의 서술 [문서 주장]과 어긋난다.
+- **피-2** Claude를 띄울 때 권한 건너뛰기 허용을 항상 켜 두는 것 — `providers/claude/agent.ts`(앞선 조사에서 grep으로 확인한 option).
+- **피-3** Codex를 실험 opt-in과 예약된 client 이름으로 초기화하는 것 — `providers/codex-app-server-agent.ts`(앞선 조사에서 grep으로 확인).
+- **피-4** control plane 없이 client가 기계 daemon을 직접 조종하는 구조 — `docs/architecture.md` [문서 주장], relay는 내용을 볼 수 없음.
+- **피-5** job object 없는 Windows process 정리 — `packages/server/src/utils/tree-kill.ts`.
+- **피-6** 상용이 아닌 provider의 동봉(`plugins/hermes-provider` 디렉터리 존재를 `ls`로 확인) — AEOS는 Hermes·Ollama를 쓰지 않는다.
+- **피-7** daemon에 provider 비밀을 저장하는 것, transcript 파일 직접 읽기, 불안정 ACP method, 고친 SDK, 사용자 CLI 설정을 바꾸는 hook — 앞선 조사 C6 ◇.
+- **피-8** 수천 줄짜리 단일 파일 — `agent-manager.ts`, `providers/claude/agent.ts`, `providers/codex-app-server-agent.ts`.
+
+### 3.7 확인하지 못한 것
+
+- 조사 agent가 직접 열지 않은 것(위임 조사만 있는 것): ACP provider(`providers/acp-agent.ts`는 줄 수만 셈), OpenCode·Pi provider, Claude transcript 읽기(`providers/claude/project-dir.ts`, `transcript-history.ts`), session 계층(`server/session.ts`), relay의 handshake 본문, 인증(암호·device key), worktree, 앱·desktop·CLI. 앞선 조사의 ◇ 서술은 이번에도 조사 agent가 직접 확인한 것이 아니다.
+- `docs/architecture.md`의 서술(8 MiB 상한, ping 간격, timeline epoch, supervisor)은 code에서 확인하지 않았다. 같은 문서는 수명 주기 정의 위치를 `shared/agent-lifecycle.ts`라고 적지만 이 commit에서 그 이름의 파일은 `packages/protocol/src/agent-lifecycle.ts` 하나뿐이다(`find`로 확인): 문서가 code보다 뒤처진 곳이 있다.
+- daemon이 기본으로 loopback 주소의 포트 6767에 listen한다는 것, relay 기본 주소, 인증 기본값은 ◇.
+- `tree-kill` 패키지가 Windows에서 무엇을 부르는지는 이 저장소의 code가 아니라 그 패키지의 동작이라 보지 않았다.
+- plugin 21개 가운데 기본으로 켜지는 것, plugin의 격리 수준은 확인하지 못했다.
+- usage plugin이 부르는 endpoint와 Codex의 실험 opt-in이 공급자 문서에서 어떤 지위인지는 확인하지 않았다(공급자 문서 조사는 이 보완의 범위 밖).
+- 실행하지 않았으므로 실제 동작은 모른다. Windows 관련 open issue의 내용은 ◇.
+- agent에게 하는 지시로 읽히는 글: 위임 조사가 `AGENTS.md`(→ `CLAUDE.md`), `.claude/skills`, `.agents/skills`, `skills/paseo*`를 보고했다 ◇(조사 agent는 열지 않았다). 따르지 않았다. 조사 결과에 나오는 `bypassPermissions`는 Claude의 mode 이름이고 지시가 아니다.
+
+### 3.8 AEOS에 채택한 설계와 채택하지 않은 설계
+
+**이 항과 다음 항은 조사 agent가 아니라 작성 agent(OPS-013)가 적었다.** 6항의 생각 하나하나를 AEOS의 결정 문서(ADR-039, ADR-040, 명세, PRD의 하위 요구사항, task catalog)에 대어 본 것이다. 지금 있는 결정의 대응이고 새 결정이 아니다. 판정의 뜻은 문서 머리의 "판정의 뜻"에 있다.
+
+◇가 붙은 줄은 조사 agent가 직접 열지 않은 파일에 대한 위임 조사의 보고에만 기댄다: 그 줄을 근거로 AEOS가 무엇을 한다고 적지 않았고, 구현 task가 직접 읽어 확인한다. "문서 주장"이라고 적은 줄은 그 프로젝트의 문서가 말하는 것이고 code에서 확인되지 않았다.
+
+| 생각(6항) | 판정 | AEOS의 근거와 다른 점 | 요구사항 | task |
+|---|---|---|---|---|
+| **참-1** 세 층(client, 세션, 능력 flag)의 adapter 계약과 선택 member | 바꿔서 채택 | ADR-039 결정 6. 바꾼 점: 필수 다섯 method의 signature를 그대로 두고, 선택 capability는 작은 interface와 snapshot의 선언으로 둔다. 지원 여부의 표현을 하나(다섯 값)로 모은다: Reference에서는 그 표현이 넷으로 흩어져 있다 | CC-04 | P2-001 |
+| **참-2** 불투명한 재개 handle | 채택 | Runtime 명세 `RunHandle`의 "native 세션의 참조(Worker 안에서만 풀린다)", Resume은 선택 capability다(결정 4·6). 그 참조는 중앙으로 가지 않는다 | CC-03, CC-04 | P2-001, P2-012 |
+| **참-3** catalog가 완전하지 않다는 표시, provider의 준비 상태의 구분 | 채택 | Runtime 명세 `CapabilitySnapshot`: model 목록에 "완전한 목록인지의 표시", 실행 가능 여부와 인증 상태를 따로 싣는다 | CC-02 | P2-001, P2-011 |
+| **참-4** 승인 요청의 종류, 같은 요청에 대한 중복 답의 방지 | 갈림 | 허락을 묻는 것과 입력을 묻는 것은 event 종류와 세션 상태로 갈려 있다(`EventSink`의 "허락 요청과 그 답", "입력 요청". WAITING_FOR_APPROVAL, WAITING_FOR_INPUT). **허락 요청 안의 종류 목록과 중복 답의 방지는 대응하는 결정 없음** | CC-07 | P2-001, P2-012 |
+| **참-5** 부드러운 중단과 강제 중단의 분리 | 바꿔서 채택 | Worker 명세 "timeout/kill escalation", OS Adapter의 "단계적 종료", Runtime 명세 "기한이 차면 graceful stop을 먼저 한다". 바꾼 점: method를 둘로 두지 않는다. `Cancel` 하나의 signature는 그대로이고 단계는 OS Adapter가 맡는다 | CC-07, XP-02 | P2-006, P2-007, P2-012 |
+| **참-6** stream 조각을 짧은 창으로 묶는 것 | 대응하는 결정 없음 | **대응하는 결정 없음**(묶는 단위와 창에 대해). 가까운 것: Worker stream에 더하는 message에 "event 묶음"이 있다(Runtime 명세 "P2와 P3의 경계") | CC-07 | P2-001, P2-012 |
+| **참-7** 실시간 전달과, 어긋나면 다시 읽는 권위 있는 기록(정합 규칙은 그 프로젝트의 문서 주장이다) | 채택 | 같은 쪽의 기존 계약이다(가져온 것이 아니다): "event는 알림이다. 놓쳐도 상태는 API에 있다", `resync`를 받으면 상태를 API로 다시 읽는다(`api/CONTRACTS.md`, ADR-019, ADR-021) | CC-08 | P2-012, P2-014 |
+| **참-8** daemon과 수명이 다른 terminal worker(그 프로젝트의 문서 주장이다) | 대응하는 결정 없음 | **대응하는 결정 없음.** terminal 통로의 계약은 아직 없고 별도 계약·승인이다(ADR-039 목록 2, BL-024). PTY·ConPTY library도 별도 승인이다(Worker 명세) | — | P2-005 |
+| **참-9** 저장된 schema가 더 새로우면 열지 않는 것 | 대응하는 결정 없음 | **대응하는 결정 없음**(Worker의 local 상태에 대해). P2-016이 이전 binary로 되돌리는 것을 다룰 때 재확인할 곳이다 | XP-02 | P2-016 |
+| **참-10** Windows의 batch shim을 띄우는 규칙을 한 곳에 모으는 것 | 바꿔서 채택 | ADR-040 결정 2: OS에 닿는 것은 OS Adapter에 모으고 provider adapter에 OS 갈래나 shell의 이름을 두지 않는다. Worker 명세가 "실행 파일의 확장자와 shim"을 OS마다 갈리는 것으로 적는다. 바꾼 점: 실행은 인자 배열로 한다("문자열 shell eval 금지"). shim을 어떻게 띄우는지는 P2-007이 정한다 | XP-02 | P2-007 |
+| **참-11** 역할 대신 더하는 권한 목록 | 대응하는 결정 없음 | **대응하는 결정 없음.** AEOS의 권한 모델은 기존 것 그대로이고 이 변경이 바꾸지 않는다. 권한 모델의 변경은 소유자에게 확인하는 경우다(AGENTS.md) | — | — |
+| **참-12** 종단 간 암호 relay의 착상 | 채택하지 않음 | 구조가 다르다(ADR-039 대안 1): Worker는 Control Plane에 mTLS로 나가는 연결을 열고(ADR-013), Control Plane이 모든 제어 요청의 권한·정책·감사를 본다. 브라우저가 Worker에 직접 붙는 길은 두지 않는다("기존 정책과의 대조") | CC-08 | — |
+| **피-1** CLI의 인증 저장소를 읽고 공급자의 비공개로 보이는 endpoint를 부르는 사용량 수집 | 채택하지 않음 | POL-005, 보안 명세 "native tokens only in official local client", "AEOS는 로그인 상태만 읽고 credential을 읽지 않는다"(Runtime 명세). Read Usage는 공식 수단이 있을 때만의 선택 capability이고 주지 않는 값은 UNSUPPORTED다 | CC-02, CC-06 | P2-002–P2-004, P2-013 |
+| **피-2** CLI를 띄울 때 권한 확인을 건너뛰는 허용을 늘 켜 두는 것 | 채택하지 않음 | Runtime 명세 `RunSpec`: "provider CLI의 권한 확인을 통째로 끄는 mode는 이 계약의 값이 아니다". AGENTS.md "권한 우회 금지" | CC-04 | P2-001, P2-002 |
+| **피-3** Codex를 실험 표시가 붙은 수단과 예약된 client 이름으로 초기화하는 것 | 채택하지 않음 | 공식으로 확인하지 못한 수단은 UNVERIFIED이고 꺼져 있다(ADR-039 결정 6, 지시 28 §5). P2-003이 공급자의 문서로 확인한다 | CC-04 | P2-003 |
+| **피-4** Control Plane 없이 client가 장비의 daemon을 직접 조종하는 구조 | 채택하지 않음 | ADR-039 결정 3과 대안 1·5, "기존 정책과의 대조"(모든 제어는 Control Plane을 거친다) | CC-08 | P2-012 |
+| **피-5** job object 없는 Windows의 process 정리 | 채택하지 않음 | Worker 명세 "Process Tree 관리"(Windows의 job object), ADR-040 결정 2·5 | XP-02 | P2-007 |
+| **피-6** 상용이 아닌 provider의 동봉 | 채택하지 않음 | AGENTS.md "상용 AI만. Ollama/Hermes 금지"(ADR-039 "기존 정책과의 대조"의 마지막 줄) | — | — |
+| **피-7** daemon에 provider의 비밀을 저장하는 것, transcript 파일을 직접 읽는 것, 불안정한 ACP method, 고친 SDK, 사용자의 CLI 설정을 바꾸는 hook ◇ | 채택하지 않음 | ◇: 모두 위임 조사의 보고다. 차례로 POL-005와 보안 명세 "native tokens only in official local client"(AEOS가 갖는 것은 상태와 참조다), ADR-039 결정 4, 결정 6(UNVERIFIED), 결정 2와 AGENTS.md(승인된 ADR에 없는 새 의존성은 명시 승인), 결정 5(Hook은 목록과 표시까지)와 목록 7 | CC-02, CC-03, CC-04, CC-05 | P2-002–P2-004, P2-015 |
+| **피-8** 수천 줄짜리 단일 파일 | 대응하는 결정 없음 | **대응하는 결정 없음**(파일의 크기에 대해). 가까운 것: Worker 안을 다섯으로 나누고 provider adapter가 OS Adapter의 interface만 부른다(ADR-040 결정 2) | XP-02 | — |
+
+수: 생각 20개 가운데 채택 3, 바꿔서 채택 3, 채택하지 않음 8, 대응하는 결정 없음 5, 갈림 1. 대응하는 결정 없음: 참-6, 참-8, 참-9, 참-11, 피-8. 갈림(일부에 대응하는 결정이 없다): 참-4.
+
+### 3.9 관련 AEOS ADR, Requirement ID, Task ID
+
+- ADR: ADR-039(결정 2와 위 표가 든 결정, 적용 세부 8), ADR-040, 그리고 위 표가 든 기존 ADR(ADR-013, ADR-019, ADR-021).
+- Requirement ID(PRD "하위 요구사항"): CC-02, CC-03, CC-04, CC-05, CC-06, CC-07, CC-08, XP-02.
+- **관련 task** — 그 task가 시작할 때 이 프로젝트의 해당 구현을 다시 읽는다([ADR-039](../adr/ADR-039.md) 적용 세부 8). 오른쪽 열은 위 표의 줄이다.
+
+| task | 다시 볼 생각(위 표의 줄) |
+|---|---|
+| P2-001 | 참-1, 참-2, 참-3, 참-4, 참-6, 피-2 |
+| P2-002 | 피-2 |
+| P2-003 | 피-3 |
+| P2-002–P2-004 | 피-1, 피-7 |
+| P2-005 | 참-8 |
+| P2-006 | 참-5 |
+| P2-007 | 참-5, 참-10, 피-5 |
+| P2-011 | 참-3 |
+| P2-012 | 참-2, 참-4, 참-5, 참-6, 참-7, 피-4 |
+| P2-013 | 피-1 |
+| P2-014 | 참-7 |
+| P2-015 | 피-7 |
+| P2-016 | 참-9 |
+
+---
+
+
+## 4. Agent Dashboard
+
+### 4.1 원본 repository URL과 분석한 commit SHA
+
+- URL: https://github.com/dustinblack/agent-dashboard
+- commit: `03580f33aaa40baca50af746ec0b31afe30c8943` (`main`, commit 날짜 2026-11-27T10:42:25-05:00). 앞선 조사와 같다.
+- 라이선스: `LICENSE`(저장소 root)는 Apache License 2.0 본문이다(앞선 조사에서 앞부분 확인).
+
+### 4.2 실제 분석한 주요 source 파일 경로
+
+[이번] 3개
+
+- `agent/host_daemon.py` — 함수 목록, 147–408의 handler·field, 224–240, 1103–1300의 주석·호출, 2066–2150, grep (앞선에서도)
+- `backend/app/socket.py` — handler 목록 (앞선에서도)
+- `backend/app/main.py` — route 목록, 413–522의 호출 (앞선에서도)
+
+[앞선] 20개
+
+- 문서: `README.md`(전체), `LICENSE`(앞부분), `MAINTAINERS.md`, `docs/agent-profiles.md`(제목, 263–300, 477–563, 817–849), `docs/host-daemon.md`(94–186, 219–290), `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`(셋이 같은 내용임을 확인)
+- daemon: `agent/profiles/claude.yaml`, `agent/profiles/codex.yaml`, `agent/profiles/agy.yaml`(셋 전체), `agent/Containerfile.template`(grep)
+- hub: `backend/app/models.py`(전체), `backend/app/auth.py`(grep), `backend/Containerfile`(grep)
+- frontend: `frontend/src/components/dashboard/utils.ts`(grep, 284–345), `frontend/src/components/dashboard/AgentSessionCard.tsx`(grep, 76–82), `frontend/src/App.tsx`(grep)
+- 기타: `compose.yml`, `.github/workflows/ci.yml`(grep)
+
+### 4.3 핵심 module, interface, function
+
+| 이름 | 위치 | 하는 일 |
+|---|---|---|
+| `HostDaemon` | `agent/host_daemon.py` | 기계마다 하나인 daemon. 2,174줄 한 파일의 class 하나. |
+| `HostDaemon.run`, `_run_task`, `stop` | 같은 파일 | hub에 붙고 background task 여섯을 띄운다. task 하나의 실패가 전체를 죽이지 않게 감싼다. |
+| `spawn_agent` | 같은 파일 | PTY 안에서 tmux session을 만들고 그 안에서 CLI의 TUI를 띄운다. telemetry용 환경 변수를 넣는다. |
+| `watch_agents`, `flush_output`, `_split_utf8` | 같은 파일 | PTY 읽기 loop, 주기적 송신, UTF-8 문자 경계 보존. |
+| `close_agent`, `cleanup_closed_agents`, `_reap_zombies` | 같은 파일 | 정리: fd 닫기, tmux session 종료, worktree 제거, 자식 수거. |
+| `start_otlp_server`, `handle_otlp`, `_resolve_agent_id`, `_update_telemetry_from_attrs` | 같은 파일 | loopback OTLP/HTTP JSON 수신기와 session 대응, 값 추출. |
+| `update_agent_status` | 같은 파일 | 5초마다 `working`/`idle`/`waiting_permission`을 추정. |
+| `_detect_available_tools`, `_detect_mcp_servers`, `get_git_info` | 같은 파일 | 설치된 CLI, MCP 설정, git 정보 탐지. |
+| Socket.IO handler: `connect`, `disconnect`, `handle_terminal_output`, `handle_join_room`, `handle_terminal_input`, `handle_terminal_resize`, `handle_agent_telemetry`, `handle_host_telemetry`, `handle_agent_exit`, `handle_history_complete` | `backend/app/socket.py` | hub의 중계. namespace는 `/terminal` 하나. |
+| `_db_authenticate_host`, `_db_mark_host_offline`, `_db_upsert_agent_telemetry`, `_db_close_agent` | `backend/app/socket.py` | handler가 쓰는 DB 접근. |
+| REST: `spawn_agent`, `stop_agent`, `read_agents`, `get_agent_details`, `create_host`, `delete_host`, `update_task_description` | `backend/app/main.py` | UI가 부르는 API. |
+| `Host`, `Agent`, `Log` | `backend/app/models.py` | SQLAlchemy model. `Log`는 정의만 있고 쓰이지 않는다. |
+| `MODEL_PRICING`, `estimateCost` | `frontend/src/components/dashboard/utils.ts` | browser 쪽 비용 추정. |
+
+### 4.4 내부 동작 방식과 주요 처리 흐름
+
+**(가) 연결.** `HostDaemon.run`이 hub에 Socket.IO로 붙는다(header `X-Host-Token`). hub의 `connect`가 `_db_authenticate_host`로 token을 확인하고 host를 online으로 둔다. 다시 붙을 때마다 daemon의 `on_connect`가 project 목록을 보고하고 **자기가 가진 agent마다 room에 다시 들어가** 입력·크기 변경이 계속 전달되게 한다(224–237). 끊기면 hub가 `_db_mark_host_offline`.
+
+**(나) session 시작.** UI → REST `spawn_agent`(`main.py`): host가 online인지 보고 uuid를 만들어 `Agent` 행을 `active`로 넣은 뒤 그 host의 room으로 `spawn_agent` event를 보낸다. daemon의 `on_spawn_agent` → `HostDaemon.spawn_agent`가 PTY를 fork하고 tmux session(이름 = agent id) 안에서 profile의 명령을 실행한다. 이때 OTLP endpoint와, resource attribute의 `service.name`을 그 agent의 id로 두는 환경 변수를 넣는다(앞선 조사에서 1760–1900 부근과 profile로 확인).
+
+**(다) 출력이 UI까지.** `watch_agents`가 모든 PTY fd를 짧은 기한(0.02초)의 `select`로 보고, 읽을 것이 있으면 64 KiB씩 **비울 때까지** 읽어 한 덩어리로 만든다(escape sequence가 쪼개져 화면이 튀는 것을 줄이려는 것이라고 주석이 설명). tmux의 질의 sequence를 걸러내고, 시작 직후 출력은 모아 두며, 잘린 UTF-8 문자는 다음 덩어리 앞에 붙인다. 덩어리는 agent별 buffer에 쌓이고 `flush_output`이 0.05초 간격으로 `terminal_output`을 보낸다. hub의 `handle_terminal_output`이 room으로 중계하고 browser의 xterm.js가 그린다. 새로 붙은 화면은 `request_history` → `tmux capture-pane` → `history_complete`로 과거 화면을 받는다.
+
+**(라) 입력·취소·승인.** 입력은 browser → `handle_terminal_input` → daemon `on_terminal_input` → PTY 쓰기. 크기 변경은 `terminal_resize`(변경 중에는 송신을 잠시 멈추고 buffer에 쌓는다). 정지는 REST `stop_agent`가 행을 `stopped`로 바꾸고 `stop_agent` event를 보내면 daemon의 `on_stop_agent`가 pid에 SIGTERM을 보내고 `close_agent`가 fd를 닫고 `tmux kill-session`, sidecar 파일 삭제, `git worktree remove --force`를 한다. **구조화된 취소·승인 경로는 없다**: 승인은 사용자가 terminal에 직접 입력하는 것이고, "승인 대기"는 `watch_agents`가 출력에 정규식(`permission_patterns`)을 대어 추정한다.
+
+**(마) 발견·재개.** 밖에서 시작된 session의 발견은 없다. "재개"는 profile의 `commands.resume`(CLI 자신의 "마지막 대화 이어 가기" 명령)을 같은 디렉터리에서 실행하는 것이다.
+
+**(바) telemetry.** `start_otlp_server`가 loopback 주소에 수신기를 열고 `handle_otlp`가 `/v1/logs`, `/v1/traces`, `/v1/metrics`를 받는다. `_resolve_agent_id`가 resource의 `service.name`으로 session을 찾고, 없으면 도구 이름과 "그 도구에서 가장 최근에 움직인 session"으로 **추측**한다. `_update_telemetry_from_attrs`가 model·token·비용·활동을 session별 dict에 넣고, daemon이 `agent_telemetry`로 보내면 hub의 `handle_agent_telemetry` → `_db_upsert_agent_telemetry`가 최신 snapshot 하나를 저장한다. 시계열·trace는 남지 않고 collector로 넘기지도 않는다.
+
+### 4.5 기술적 장점과 한계
+
+- **구조.** frontend → hub(FastAPI + python-socketio, SQLite) → 기계별 daemon(Linux container)의 세 층. hub는 room 기반 중계와 얇은 DB뿐이다. daemon의 모든 것이 class 하나에 있어 읽기는 쉽지만 경계가 없다(`agent/host_daemon.py`).
+- **자료구조.** session 상태는 daemon memory의 dict(`self.agents`)와 hub의 `agents` 행(`telemetry_json` 최신 값 하나)이다. event·transcript·terminal log 저장은 없다(`Log` model은 쓰이지 않음).
+- **동시성.** asyncio 단일 process에 task 여섯(`watcher`, `cache`, `otlp`, `git_info`, `status`, `flush`). 읽기와 송신을 분리한 이유가 주석에 있다: 덩어리마다 송신을 기다리면 stream이 느려지고, task를 덩어리마다 만들면 한없이 쌓여 크기 변경 처리가 굶는다(`watch_agents` 주석). `_run_task`가 task별 오류 복구를 맡는다.
+- **backpressure·성능.** 읽기는 사실상 polling(`select` 0.02초)이고 송신은 0.05초 주기. agent별 buffer의 상한은 보지 못했다: hub가 느리거나 끊긴 동안 얼마나 쌓이는지는 확인하지 못했다(4.7). 상태 추정은 5초 주기.
+- **장애 복구.** 재접속 시 room 재가입으로 중계를 되살린다. 화면은 tmux가 들고 있어 `capture-pane`으로 복원된다. 한계: daemon이 정상 종료하면 `run`의 `finally`가 **모든 agent를 닫는다**(tmux session 종료). daemon이 비정상 종료한 뒤 남은 tmux session을 다시 잡는 code는 보지 못했다. `_reap_zombies`는 container의 PID 1로서 고아 자식을 수거한다.
+- **telemetry의 정확성 한계.** session 대응을 `service.name` 덮어쓰기와 추측에 기댄다(`_resolve_agent_id`). 누적 counter를 token 종류별 `max()`로 다뤄(주석이 그렇게 지시) model이 여럿이면 합쳐지지 않고 session을 이어 가면 값이 되돌아간다(`_update_telemetry_from_attrs`). 비용이 오지 않으면 browser가 고정 가격표로 추정한다(`utils.ts`).
+- **플랫폼.** Unix 전용 구성요소(`pty.fork`, tmux, `SIGCHLD`, `select`)로 짜여 있고 Linux container로만 배포한다. Windows는 문서에 언급이 없다(앞선 조사의 grep).
+- **확장성.** CLI별 차이를 YAML profile로 뺀 것이 장점이다(`agent/profiles/*.yaml`, `docs/agent-profiles.md`): 명령, 환경 변수, 인증 판정, metric 이름 대응, 승인 문구 정규식을 data로 둔다. 권한 모델은 없고 host token은 평문으로 저장된다(`backend/app/models.py` `Host.host_token`).
+
+### 4.6 AEOS가 참고할 만한 것과 피할 것
+
+참고할 만한 것 (앞선 조사 D5)
+
+- **참-1** CLI가 자기 telemetry를 worker의 loopback 수신기로 내보내게 하는 방식 — `agent/host_daemon.py` `start_otlp_server`, `handle_otlp`; 환경 변수는 `agent/profiles/claude.yaml`.
+- **참-2** provider별 telemetry 능력이 고르지 않다는 기록(Claude Code: metric과 log, Codex: 설정 파일로만, Antigravity: 지원 안 함) — `agent/profiles/claude.yaml`, `codex.yaml`, `agy.yaml`, `docs/agent-profiles.md`. **모두 그 프로젝트가 적은 날짜·version 기준의 [문서 주장]이고 실제 CLI에서 다시 확인해야 한다.**
+- **참-3** 선언형 provider profile(metric 이름 대응을 code가 아니라 data로) — `docs/agent-profiles.md`, `agent/profiles/`.
+- **참-4** provider 고유 이름과 OTel GenAI semantic convention 이름을 함께 받아들이는 읽기 — `_update_telemetry_from_attrs`.
+- **참-5** 누적 총량과 "지금 context 크기"를 다른 칸으로 두는 것 — 같은 함수의 `context_tokens`.
+- **참-6** 비용의 출처를 사용자에게 구분해 보여 주는 것(CLI가 보고한 값인지 token 사용량에서 추정한 값인지를 화면의 표시로 가른다) — `frontend/src/components/dashboard/AgentSessionCard.tsx`.
+- **참-7** 읽기와 송신을 분리하고 UTF-8 경계를 지키는 terminal 중계 — `watch_agents`, `flush_output`, `_split_utf8`.
+- **참-8** 재접속 때 구독(room)을 스스로 되살리는 것 — `on_connect`.
+- **참-9** 같은 project에 다른 agent가 있으면 worktree를 자동으로 쓰는 기본값, PID 1의 자식 수거 — `spawn_agent`, `_reap_zombies`.
+- **참-10** 작업 디렉터리 절대 경로가 달라지면 Claude Code session을 이어 갈 수 없다는 기록 — `docs/agent-profiles.md` [문서 주장].
+
+피할 것 (앞선 조사 D6)
+
+- **피-1** `service.name`을 session id로 덮어써 대응시키는 것 — `spawn_agent`의 환경 변수, `_resolve_agent_id`.
+- **피-2** 대응이 안 될 때의 추측 — `_resolve_agent_id`.
+- **피-3** 누적 counter를 `max()`로 다루는 것 — `_update_telemetry_from_attrs`.
+- **피-4** terminal 출력 정규식으로 승인 대기를 판정하는 것 — `watch_agents`, profile의 `permission_patterns`. README의 "screen-scraping 없음" [문서 주장]과 어긋난다.
+- **피-5** browser의 고정 가격표 추정을 보고된 비용과 같은 자리에 보이는 것 — `frontend/src/components/dashboard/utils.ts`.
+- **피-6** 시작할 때 사용자 설정 파일을 고치는 것(`spawn_settings`), 인증 디렉터리 전체를 container에 쓰기 가능으로 붙이는 것 — `docs/agent-profiles.md`, `compose.yml`.
+- **피-7** 호출자가 고르는 평문 고정 host token, 역할·감사 없음 — `backend/app/models.py`, `backend/app/socket.py` `_db_authenticate_host`.
+- **피-8** 원시 terminal만으로 조종하는 것(구조화된 취소·승인·결과 수집 없음) — `backend/app/socket.py`의 event 목록.
+- **피-9** daemon 종료 시 모든 session을 닫는 수명 결합 — `HostDaemon.run`의 `finally`.
+
+### 4.7 확인하지 못한 것
+
+- hub가 끊긴 동안 agent별 출력 buffer가 어떻게 되는지(상한, 버림, 재전송)는 읽지 않았다. `flush_output` 본문은 주석과 호출만 보았다.
+- daemon 비정상 종료 뒤 남은 tmux session의 처리, hub 재시작 뒤 `active` 행의 정리는 확인하지 못했다.
+- `spawn_agent` 본문 전체(750–1100)는 앞선 조사에서 일부 범위만 읽었다. worktree 생성 조건의 세부는 그 범위에서 본 것이다.
+- frontend는 grep과 일부 범위만 읽었다. TUI(`tui/`)는 열지 않았다.
+- provider별 telemetry 지원 서술은 전부 그 프로젝트의 [문서 주장]이다. Claude Code·Codex·Antigravity의 현재 version에서 맞는지 확인하지 않았다(공급자 문서 조사는 범위 밖).
+- OIDC 인증 흐름(`backend/app/auth.py`)은 grep만 했다.
+- 실행하지 않았으므로 실제 동작은 모른다.
+- agent에게 하는 지시로 읽히는 글: `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`(같은 내용, 기여하는 AI agent용 작업 지침). 자료로만 읽었고 따르지 않았다.
+
+### 4.8 AEOS에 채택한 설계와 채택하지 않은 설계
+
+**이 항과 다음 항은 조사 agent가 아니라 작성 agent(OPS-013)가 적었다.** 6항의 생각 하나하나를 AEOS의 결정 문서(ADR-039, ADR-040, 명세, PRD의 하위 요구사항, task catalog)에 대어 본 것이다. 지금 있는 결정의 대응이고 새 결정이 아니다. 판정의 뜻은 문서 머리의 "판정의 뜻"에 있다.
+
+"문서 주장"이라고 적은 줄은 그 프로젝트의 문서가 말하는 것이고 실제 CLI에서 확인되지 않았다.
+
+| 생각(6항) | 판정 | AEOS의 근거와 다른 점 | 요구사항 | task |
+|---|---|---|---|---|
+| **참-1** CLI가 자기 telemetry를 Worker의 loopback 수신기로 내보내게 하는 것 | 바꿔서 채택 | 관측 명세 "무엇으로 하는가", ADR-039 결정 8. 바꾼 점: 조건이 둘이다. CLI가 내보내는 telemetry를 받는 receiver는 목록 1의 승인 뒤에만 들이고, 그 수단이 공급자가 문서화한 것인지를 provider task가 확인한 뒤에만 쓴다. 승인 전의 P2 최소는 지금 있는 것(span, 구조화된 log, event 저장소)이다 | CC-06 | P2-013, P2-002–P2-004 |
+| **참-2** provider마다 telemetry의 능력이 고르지 않다는 기록(그 프로젝트의 문서 주장이다) | 채택 | 원칙만 채택: "provider마다 telemetry를 내보내는 공식 수단이 있는지는 capability로 적는다: 한 provider에서 되는 것을 다른 provider에서도 된다고 적지 않는다"(관측 명세). 어느 CLI가 무엇을 준다는 그 프로젝트의 서술은 근거로 쓰지 않는다: 공식 문서와 probe로 확인한다 | CC-06, XP-03 | P2-002–P2-004, P2-008 |
+| **참-3** 선언형 provider profile(metric 이름의 대응을 data로) | 갈림 | 선언하는 것은 capability와 그 지원 상태다: 새 provider는 adapter와 그 선언을 더하는 것으로 들어오고 core를 고치지 않는다(Runtime 명세, AT-022). **명령·환경·metric 이름의 대응을 data 파일로 두는 것은 대응하는 결정 없음.** 승인 대기를 terminal 글자의 정규식으로 적는 부분은 채택하지 않는다(피-4) | CC-04 | P2-001 |
+| **참-4** provider 고유의 이름과 표준 semantic convention의 이름을 함께 받아들이는 읽기 | 대응하는 결정 없음 | **대응하는 결정 없음.** CLI의 telemetry를 받는 receiver가 목록 1의 승인 뒤의 일이다 | CC-06 | P2-013 |
+| **참-5** 누적 총량과 "지금의 context 크기"를 다른 칸으로 두는 것 | 대응하는 결정 없음 | **대응하는 결정 없음.** 관측 명세의 수집 항목은 input·output·cache token이다. 사용량은 "종류를 값으로 적는 목록"이어서(적용 세부 6) 종류를 더할 수 있으나 어느 종류를 두는지는 P2-001이 정한다 | CC-06 | P2-001, P2-013 |
+| **참-6** 비용의 출처를 사용자에게 갈라 보이는 것 | 채택 | 값 구분 넷(ACTUAL·ESTIMATED·UNKNOWN·UNSUPPORTED)을 값과 함께 싣고 화면이 함께 보인다(ADR-039 결정 6, 관측 명세, UI 명세 "추정 금액을 청구액처럼 보이지 않는다"). 그 프로젝트의 화면의 글은 옮기지 않는다 | CC-06, CC-08 | P2-013, P2-014 |
+| **참-7** 읽기와 송신을 가르고 UTF-8의 경계를 지키는 terminal 중계 | 대응하는 결정 없음 | **대응하는 결정 없음.** terminal 통로의 계약은 아직 없다(ADR-039 목록 2, BL-024). terminal 원문은 event가 아니다(Runtime 명세) | — | P2-005 |
+| **참-8** 다시 붙을 때 구독을 스스로 되살리는 것 | 채택 | 같은 쪽의 기존 구현과 결정이다(가져온 것이 아니다): Worker는 다시 붙고 놓친 것을 replay로 받는다(ADR-031). 세션은 DISCONNECTED에서 RECOVERING을 거쳐 실제 상태를 보고한다(결정 7, AT-CC-07) | CC-07 | P2-012 |
+| **참-9** 같은 project에 다른 agent가 있으면 worktree를 쓰는 기본값, PID 1로서의 자식 수거 | 대응하는 결정 없음 | **대응하는 결정 없음.** worktree는 Workspace Manager의 일이고 P3다(Worker 명세, P3-003). Worker가 띄운 process의 정리는 process tree 관리(XP-02)다 | XP-02 | P3-003 |
+| **참-10** 작업 directory의 절대 경로가 달라지면 Claude Code의 세션을 이어 갈 수 없다는 기록(그 프로젝트의 문서 주장이다) | 대응하는 결정 없음 | **대응하는 결정 없음**(이 사실에 대해). P2-002가 확인할 단서다. 가까운 규칙: native 세션의 참조는 그 Worker 안에서만 풀리고, 다른 장비로는 checkpoint로 새 attempt를 시작한다(ADR-040 결정 3) | CC-03, XP-05 | P2-002 |
+| **피-1** service 이름을 세션 id로 덮어써 잇는 것 | 채택하지 않음 | ADR-039 결정 8, 관측 명세 "metric의 label": 값이 계속 늘어나는 식별자는 label이 아니다(trace와 log에만) | CC-06 | P2-013 |
+| **피-2** 대응이 안 될 때 추측으로 잇는 것 | 채택하지 않음 | 가장 가까운 규칙은 관측 명세 "주지 않는 것은 UNSUPPORTED로 적고 꾸며 내지 않는다"와 값 구분 UNKNOWN이다. 식별자는 AEOS가 발급한 것으로 잇는다(관측 명세 "이어져야 하는 식별자") | CC-06 | P2-013 |
+| **피-3** 누적 counter를 최댓값으로 다루는 것 | 대응하는 결정 없음 | **대응하는 결정 없음**(집계의 방법에 대해) | CC-06 | P2-013 |
+| **피-4** terminal 출력의 정규식으로 승인 대기를 판정하는 것 | 채택하지 않음 | Runtime 명세 "terminal의 글자를 읽어 상태를 짐작하지 않는다", "PTY output는 표시용만". UI 명세 "No approval from untrusted terminal text" | CC-07 | P2-012 |
+| **피-5** 브라우저의 고정 가격표로 계산한 금액을 보고된 비용과 같은 자리에 보이는 것 | 채택하지 않음 | 값 구분: 계산한 값은 ESTIMATED이고 source와 만료를 함께 둔다. "token에서 계산한 금액은 구독의 결제 금액이 아니다"(Runtime 명세), UI 명세 | CC-06, CC-08 | P2-013, P2-014 |
+| **피-6** 시작할 때 사용자의 설정 파일을 고치는 것, 인증 directory 전체를 container에 쓰기 가능으로 붙이는 것 | 채택하지 않음 | 소유자의 실제 Runtime 설정에 쓰는 것은 ADR-039 목록 7(BL-227)의 허락과 BL-076의 절차 뒤에만 한다. credential은 읽지도 옮기지도 않는다(POL-005, Runtime 명세 "P2-001이 고정할 계약" 7) | CC-02, CC-05 | P2-015 |
+| **피-7** 호출자가 고르는 평문 고정 token으로 하는 장비 인증, 역할과 감사가 없는 것 | 채택하지 않음 | Worker의 신원은 mTLS 인증서다(ADR-011, ADR-013). 제어 요청은 권한 검사와 감사 기록을 거친다(ADR-039 결정 3) | CC-01, CC-08 | P2-012 |
+| **피-8** 원시 terminal만으로 조종하는 것(구조화된 취소·승인·결과 수집이 없다) | 채택하지 않음 | ADR-039 결정 3·6: 시작·취소·상태·event·결과는 구조화된 계약이다. "PTY를 무인 호출 우회로 사용하지 않는다", terminal 원문은 event가 아니다(Runtime 명세) | CC-04, CC-07 | P2-001, P2-012 |
+| **피-9** daemon이 끝나면 모든 세션을 닫는 수명의 결합 | 대응하는 결정 없음 | **피하기로 한 결정이 없다. 지금의 결정은 같은 쪽이다**: P2의 run은 "Worker의 종료"로 끝난다(ADR-039 결정 7, Runtime 명세 "생존과 진행, 정체"). Worker보다 오래 사는 run이나 terminal을 두는 결정은 없다 | CC-07 | P2-012 |
+
+수: 생각 19개 가운데 채택 3, 바꿔서 채택 1, 채택하지 않음 7, 대응하는 결정 없음 7, 갈림 1. 대응하는 결정 없음: 참-4, 참-5, 참-7, 참-9, 참-10, 피-3, 피-9. 갈림(일부에 대응하는 결정이 없다): 참-3.
+
+### 4.9 관련 AEOS ADR, Requirement ID, Task ID
+
+- ADR: ADR-039(결정 2와 위 표가 든 결정, 적용 세부 8), ADR-040, 그리고 위 표가 든 기존 ADR(ADR-011, ADR-013, ADR-031).
+- Requirement ID(PRD "하위 요구사항"): CC-01, CC-02, CC-03, CC-04, CC-05, CC-06, CC-07, CC-08, XP-02, XP-03, XP-05.
+- **관련 task** — 그 task가 시작할 때 이 프로젝트의 해당 구현을 다시 읽는다([ADR-039](../adr/ADR-039.md) 적용 세부 8). 오른쪽 열은 위 표의 줄이다.
+
+| task | 다시 볼 생각(위 표의 줄) |
+|---|---|
+| P2-001 | 참-3, 참-5, 피-8 |
+| P2-002 | 참-10 |
+| P2-002–P2-004 | 참-1, 참-2 |
+| P2-005 | 참-7 |
+| P2-008 | 참-2 |
+| P2-012 | 참-8, 피-4, 피-7, 피-8, 피-9 |
+| P2-013 | 참-1, 참-4, 참-5, 참-6, 피-1, 피-2, 피-3, 피-5 |
+| P2-014 | 참-6, 피-5 |
+| P2-015 | 피-6 |
+| P3-003 | 참-9 |
+
+---
+
+## 부록: 이번 재확인에서 앞선 조사와 달랐던 곳
+
+1. **Agent Dashboard의 agent 상태 값.** 앞선 조사 D3의 "`agents(… status active|closed …)`"는 `backend/app/models.py`의 주석을 옮긴 것인데, `backend/app/main.py`의 `stop_agent`는 `stopped`도 쓴다(그리고 `closed`와 `stopped`를 함께 "이미 멈춤"으로 본다). 값은 셋이다.
+2. **Overseer의 근거 위치 일부.** 앞선 조사가 근거로 적은 `internal/hub/conns.go`는 그때 열었다는 기록이 없어 이번에 열었고 서술과 일치했다. `agent_catalog.go`, `agent_updates.go`, `ext_skills.go`, `terminal_unix.go`, `ports_*.go`, `internal/top`, `hub/chat*.go`는 지금도 연 기록이 없다(1.7).
+3. **Paseo의 "21 built-ins".** `plugins/` 아래 디렉터리가 21개인 것은 맞다. 그것들이 모두 기본 내장으로 등록되는지는 확인하지 못했다(3.7).
+4. 그 밖에 이번에 다시 본 곳(Overseer의 backoff·debounce·출력 상한·재개 fallback, Trizano의 event 보관 한도·backoff·heartbeat·proxy 금지 목록·두 번째 응답 거절·idle 시간, Paseo의 method 이름과 relay protocol 이름, Agent Dashboard의 정지 절차)은 앞선 조사의 서술과 일치했다.
+
+
+## 8–9항의 수
+
+| | 생각 | 채택 | 바꿔서 채택 | 채택하지 않음 | 대응하는 결정 없음 | 갈림 |
+|---|---|---|---|---|---|---|
+| Overseer | 20 | 4 | 2 | 9 | 2 | 3 |
+| Trizano | 21 | 3 | 4 | 8 | 4 | 2 |
+| Paseo | 20 | 3 | 3 | 8 | 5 | 1 |
+| Agent Dashboard | 19 | 3 | 1 | 7 | 7 | 1 |
+| 합 | 80 | 13 | 10 | 32 | 18 | 7 |
+
+"대응하는 결정 없음"과 "갈림"의 줄은 그 기능을 구현하는 task가 시작할 때 다시 읽고 그 task의 설계로 정한다. 이 문서가 그 답을 미리 정하지 않는다.
+
+## 옮기면서 바꾼 것
+
+조사 agent의 기록을 이 저장소에 넣으면서 다음을 바꿨다. 그 밖의 내용, 읽은 범위, ◇와 [문서 주장]의 표시, "확인하지 못한 것"은 그대로다.
+
+- 기록의 "나"를 "조사 agent"로 바꿨다.
+- 기록 머리의 "읽는 법"을 이 문서의 머리로 다시 적고, 앞선 조사의 작업 기록이 이 저장소에 없다는 것을 더했다.
+- 6항의 줄에 번호(참-n, 피-n)를 붙였다: 8항이 가리키기 위해서다.
+- 그 프로젝트들의 글자 그대로의 문구를 설명으로 바꿨다: 오류 문구 둘(Overseer), binary frame의 꼴을 적은 표기(Overseer), 환경 변수에 넣는 값의 표기(Agent Dashboard), 화면의 글 둘(Agent Dashboard). 식별자는 남겼다.
+- loopback 주소의 숫자 표기 둘을 "loopback 주소"로 바꿨다(이 저장소는 주소의 숫자를 적지 않는다).
+- 8항, 9항, "한눈에", "판정의 뜻", "8–9항의 수", 이 절은 조사 agent의 기록에 없던 것이고 작성 agent가 더했다.

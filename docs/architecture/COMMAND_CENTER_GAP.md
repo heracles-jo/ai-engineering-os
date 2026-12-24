@@ -1,7 +1,7 @@
 # Command Center·Cross-Platform: 차이 분석과 플랫폼 검증 상태
 
 - 소유자 지시 28(Architecture Enhancement v1.2), 29(Cross-Platform), 30(검증 상태와 gate)에 대한 최초 비교 결과다. 결정과 근거는 [ADR-039](../adr/ADR-039.md)와 [ADR-040](../adr/ADR-040.md), task는 [task catalog](../TASK_CATALOG.md), 요구사항 id는 [PRD](../PRD.md) "하위 요구사항"에 있다. 이 문서는 그것들을 되풀이하지 않는다.
-- **1–3절과 5절은 2026-12-24, main `cb37a8b`의 시점 기록이다.** 고쳐 쓰지 않는다: 달라진 것은 task의 기록이 말한다. **4절(플랫폼 검증 상태)만 살아 있는 표다**: Phase의 gate 보고서가 그때의 값으로 갱신한다.
+- **1–3절과 5절은 2026-12-24, main `cb37a8b`의 시점 기록이다.** 고쳐 쓰지 않는다: 달라진 것은 task의 기록이 말한다. (5절은 같은 날 소유자 지시 32로 보완했다: 분석한 commit과 license의 표를 더하고 재확인에서 달랐던 곳을 고쳤다. source 수준의 근거는 [Reference 분석](REFERENCE_ANALYSIS.md)에 있다.) **4절(플랫폼 검증 상태)만 살아 있는 표다**: Phase의 gate 보고서가 그때의 값으로 갱신한다.
 - 상태의 낱말은 지시 28 §3의 여섯이다: `IMPLEMENTED_AND_VERIFIED`(code와 그것을 보는 test나 실제 실행이 있다), `PARTIALLY_IMPLEMENTED`, `SPECIFIED_NOT_IMPLEMENTED`(명세에 문장이 있고 code가 없다), `MISSING`(명세에도 없다), `REQUIRES_DECISION`, `NOT_APPLICABLE`. 명세에 있다는 것만으로 구현으로 치지 않았다.
 
 ## 1. 어떻게 보았고 무엇을 확인했는가
@@ -32,9 +32,9 @@
 
 ## 2. 차이 표
 
-Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자는 "조사가 그 프로젝트에서 그 기능을 code나 문서로 보았다고 보고했다"는 뜻이고, "—"는 "조사가 넷 어디에서도 보지 못했다"는 뜻이다: 없다는 증명이 아니다. 조사가 읽은 revision과 출처의 위치는 이 저장소에 기록되어 있지 않다(5절). 상태가 같은 기능은 한 줄로 묶었다.
+Reference 열: A = Overseer, B = Trizano, C = Paseo, D = Agent Dashboard. 글자는 "조사가 그 프로젝트에서 그 기능을 code나 문서로 보았다고 보고했다"는 뜻이고, "—"는 "조사가 넷 어디에서도 보지 못했다"는 뜻이다: 없다는 증명이 아니다. 조사가 분석한 commit과 읽은 파일은 [Reference 분석](REFERENCE_ANALYSIS.md)에 있다: 이 열의 글자 하나하나를 그 파일 목록에 대어 다시 확인한 것은 아니다(5절). 상태가 같은 기능은 한 줄로 묶었다.
 
-**"추가 승인" 열.** 번호는 ADR-039 "별도 승인으로 남는 것"의 번호다(7은 실제 provider 호출과 실제 로그인의 허락·BL-227, 11은 사람 없는 실행의 결정·BL-164, 12는 terminal 내용의 기록, 13은 업데이트의 서명·배포, 14는 밖에서 시작된 세션의 제어). "[결정] BL-nnn"은 구현하기 전에 그 항목에 대한 소유자의 결정이 있어야 한다는 뜻이다. "아니오"는 이 줄의 일이 승인된 범위의 설계·구현 작업이고 새 결정이 필요 없다는 뜻일 뿐이다: merge 때의 명시 승인(migration, 인증·권한, gate 파일)은 그 변경의 종류로 정해지고 이 열이 면제하지 않는다. task마다의 네 구분([설계]·[결정]·[허락]·[merge])은 [task catalog](../TASK_CATALOG.md)에 있다.
+**"추가 승인" 열.** 번호는 ADR-039 "별도 승인으로 남는 것"의 번호다(7은 실제 환경에 대한 허락·BL-227 — 실제 provider 호출과 실제 로그인, 소유자의 실제 Runtime 설정에 쓰는 검증의 두 꼴, 11은 사람 없는 실행의 결정·BL-164, 12는 terminal 내용의 기록, 13은 업데이트의 서명·배포, 14는 밖에서 시작된 세션의 제어, 15는 run의 event의 내용을 PC 밖으로 싣는 것). "[결정] BL-nnn"은 구현하기 전에 그 항목에 대한 소유자의 결정이 있어야 한다는 뜻이다. "아니오"는 이 줄의 일이 승인된 범위의 설계·구현 작업이고 새 결정이 필요 없다는 뜻일 뿐이다: merge 때의 명시 승인(migration, 인증·권한, gate 파일)은 그 변경의 종류로 정해지고 이 열이 면제하지 않는다. task마다의 네 구분([설계]·[결정]·[허락]·[merge])은 [task catalog](../TASK_CATALOG.md)에 있다.
 
 ### 장비 관리 (지시 28 §4)
 
@@ -251,7 +251,8 @@ BUILD_VERIFIED의 증거(여섯 대상 모두): `GOOS=<os> GOARCH=<arch> CGO_ENA
 | 실제 NAT·LAN을 거친 직접 연결 | 가진 Mac으로 할 수 있다. LAN에 listener를 여는 단계는 소유자 결정 | BL-048, BL-184 | BL-184는 소유자의 답 |
 | macOS arm64의 console을 Safari·Firefox에서 | 가진 Mac으로 할 수 있다. 소유자 결정 | BL-110 | 소유자의 답 |
 | Linux arm64 Worker를 VM에서 | 가진 환경으로 할 수 있다(Mac의 Docker Desktop이 돌리는 Linux VM). 장비 대기 앞의 단계다 | N-19 | P2-006이 끝난 뒤, P2-008 |
-| Linux 실장비의 Worker(desktop의 Secret Service, 세션 없는 Linux의 0600 보관) | **장비 대기**(Linux 실장비가 없다) | BL-047의 장비 부분, BL-045의 Linux 부분 | 장비가 생길 때. 늦어도 P7-005 |
+| desktop이 있는 Linux 실장비의 Worker(Secret Service) | **장비 대기**(desktop이 있는 Linux 실장비가 없다) | BL-047의 장비 부분, BL-045의 Linux 부분 | 장비가 생길 때. 늦어도 P7-005 |
+| 세션 없는 Linux amd64에서의 Worker(0600 보관, 등록, 접속, 설정 적용)를 실제 장비에서 | **장비는 기록되어 있다**: ADR-022가 NAS를 Linux x64 장비로 적는다(appliance OS, kernel 4.4, runner는 그 위의 container에서 돌았다). 그 장비가 이 검증에 맞는지와 써도 되는지는 열려 있고 소유자의 결정이다. 장비 대기로 적지 않는다: 맞지 않거나 쓰지 않기로 하면 그때 장비 대기가 된다. hosted runner에서의 실행(CI_VERIFIED)이 그 앞의 단계다 | BL-047의 세션 없는 Linux 부분, N-11의 (다) | 소유자의 답 |
 | Linux arm64 실장비의 Worker와 Control Plane, Linux arm64에서의 web build와 브라우저 | hosted runner에 label이 있으면 CI가 먼저다(P2-010이 확인). 실장비는 **장비 대기**(Linux arm64 실장비가 없다) | N-09 | P2-010의 확인. 실장비는 장비가 생길 때 |
 | macOS amd64(Intel)에서의 실행과 console의 세 칸 | hosted runner에 label이 있으면 CI가 먼저다(P2-010이 확인). 실장비는 **장비 대기**(Intel Mac이 없다) | N-09 | P2-010의 확인. 실장비는 장비가 생길 때 |
 | Windows amd64: Worker의 구현과 hosted runner에서의 실행 | 가진 환경으로 할 수 있다(구현과 CI). 장비 대기가 아니다 | BL-035의 구현 부분, N-02·N-03·N-06, N-13 | P2-007, P2-010 |
@@ -262,16 +263,23 @@ BUILD_VERIFIED의 증거(여섯 대상 모두): `GOOS=<os> GOARCH=<arch> CGO_ENA
 | Podman에서의 Control Plane | **software다. 장비 대기가 아니다**: 가진 Mac이나 hosted runner에 설치하면 된다. 새 도구를 들이는 일이어서 그 task가 승인을 청한다 | N-11의 Podman 부분 | Podman을 배포 대상으로 내세우기로 할 때. 늦어도 P7-005. gate를 막는 조건은 아니다(지시 29 §1 "고려한다") |
 | Synology NAS에서의 Control Plane | **장비는 있다**(소유자 지시 26과 ADR-022가 NAS를 기록한다). 그 장비를 이 검증에 써도 되는지가 소유자의 결정이다: 사전 허락이 필요하다. 장비 대기가 아니다 | N-11의 NAS 부분 | 소유자의 답 |
 | Windows의 Docker Desktop에서의 Control Plane | **장비 대기**(Windows 장비가 없다) | N-15 | 장비가 생길 때 |
-| OS가 다른 실제 두 장비 사이의 동기화·routing·failover·인계 | **장비 대기**(macOS가 아닌 실장비가 없다). hosted runner의 fixture가 먼저다(P2-009) | N-16 | 장비가 생길 때 |
+| OS가 다른 실제 두 장비 사이의 동기화·routing·failover·인계 | **장비 대기**(macOS와 다른 desktop OS의 실장비가 없다). hosted runner의 fixture가 먼저다(P2-009) | N-16 | 장비가 생길 때 |
 | mobile·tablet viewport에서의 화면 | 가진 환경으로 할 수 있다(e2e의 viewport) | N-14 | P2-014 |
 | 실제 mobile·tablet 기기에서의 화면 | 시험에 쓸 수 있는 기기가 있는지 이 저장소에 기록이 없다. 있으면 장비 대기가 아니고 소유자가 쓸 기기를 정해 주는 일이다. 없으면 장비 대기다 | N-17 | 소유자가 기기를 정할 때 |
 | 두 Mac에서의 실제 provider smoke | 가진 Mac으로 한다. P2 gate의 필수 기준이다. 실제 호출의 허락이 먼저다 | BL-020, BL-227 | 소유자의 답(BL-227) |
 
-**장비가 없는 것은 다음뿐이다**: Linux amd64·arm64 실장비, Intel Mac, Windows amd64·arm64 장비(WSL2와 Windows의 Docker Desktop이 여기에 딸린다), macOS가 아닌 장비와의 조합. NAS는 있고, Podman은 장비가 아니다. mobile·tablet 기기는 있는지 기록이 없다.
+**장비가 없는 것은 다음뿐이다**: desktop이 있는 Linux 실장비, Linux arm64 실장비, Intel Mac, Windows amd64·arm64 장비(WSL2와 Windows의 Docker Desktop이 여기에 딸린다), macOS와 다른 desktop OS의 장비와의 조합. NAS는 있고(Linux x64 장비로 기록되어 있다: Control Plane의 container 검증과 세션 없는 Linux의 Worker 검증에 그것이 맞는지와 써도 되는지는 소유자의 결정이다), Podman은 장비가 아니다. mobile·tablet 기기는 있는지 기록이 없다.
 
 ## 5. Reference 요약
 
-네 저장소를 2026-12-24에 받아 읽기만 했다. 설치·build·실행하지 않았고, 저장소 안의 AI용 지시 파일은 따르지 않았다. **아래는 조사의 보고를 받아 적은 것이다.** 읽은 revision, 출처의 위치, license 원문의 발췌는 이 저장소에 없다: "없는 것"은 "조사가 보지 못한 것"이고, license의 표기는 조사 때 저장소가 적은 것이며 재사용하기 전에 따로 확인한다(우리는 어느 code도 가져오지 않는다). 읽은 revision을 기록하는 일은 backlog에 더할 항목이다(N-21). CLI의 어느 수단이 공급자가 공식으로 지원하는 것인지는 이 조사에서 공급자의 문서로 다시 확인하지 않았다: 아래의 그런 말은 P2가 확인할 단서다. **어느 프로젝트의 code, 식별자, 화면의 글, asset도 이 저장소에 넣지 않는다.**
+네 저장소를 2026-12-24에 받아 읽기만 했다. 설치·build·실행하지 않았고, 저장소 안의 AI용 지시 파일은 따르지 않았다. **아래는 조사의 보고를 받아 적은 것이다.** 분석한 commit, 읽은 파일과 읽은 범위, 내부 동작, 장점과 한계, 생각마다 AEOS가 채택했는지와 그 근거는 [Reference 분석](REFERENCE_ANALYSIS.md)에 있다(소유자 지시 32의 보완). "없는 것"은 "조사가 보지 못한 것"이고, license의 표기는 분석한 commit의 `LICENSE` 파일이 적은 것이며 재사용하기 전에 따로 확인한다(우리는 어느 code도 가져오지 않는다). 아무것도 실행하지 않았다: 아래의 "돈다", "한다"는 code와 문서를 읽은 것이다. CLI의 어느 수단이 공급자가 공식으로 지원하는 것인지는 이 조사에서 공급자의 문서로 다시 확인하지 않았다: 아래의 그런 말은 P2가 확인할 단서이고, Reference가 어떤 수단을 쓴다는 것은 그것이 공식이라는 근거가 아니다. **어느 프로젝트의 code, 식별자, 화면의 글, asset도 이 저장소에 넣지 않는다.**
+
+| | Repository | 분석한 commit | License(`LICENSE` 파일이 적은 것) | 상세 |
+|---|---|---|---|---|
+| A. Overseer | https://github.com/ErzenXz/overseer | `fbd1e44ad0363873aa3e8a161528e6ef4bf260d3` | MIT | [Reference 분석](REFERENCE_ANALYSIS.md) 1절 |
+| B. Trizano | https://github.com/1molchuan/Trizano | `1fc7704136b035a72a1bf803bf98284cc00fb589` | AGPL-3.0("only"인지 "or later"인지는 조사가 찾지 못했다) | 같은 문서 2절 |
+| C. Paseo | https://github.com/getpaseo/paseo | `6de7255c6edc0fae0cf61a1e425be701e70c9995` | Apache-2.0(네 줄의 머리말 뒤) | 같은 문서 3절 |
+| D. Agent Dashboard | https://github.com/dustinblack/agent-dashboard | `03580f33aaa40baca50af746ec0b31afe30c8943` | Apache-2.0 | 같은 문서 4절 |
 
 | | 실제로 있는 것 | License | 가져오는 생각 | 하지 않는 것과 까닭 |
 |---|---|---|---|---|
@@ -280,4 +288,9 @@ BUILD_VERIFIED의 증거(여섯 대상 모두): `GOOS=<os> GOARCH=<arch> CGO_ENA
 | **C. Paseo** | TypeScript의 장비 daemon과 app(Go 없음). provider마다의 adapter(필수 method, 선택 method, capability flag), 완전하지 않음을 표시하는 model 목록, 불투명한 재개 handle, event 종류와 timeline 항목, 종류가 있는 허락 요청, provider를 설정으로 더하는 꼴, 덧붙이는 권한 아홉, 저장소가 선언하는 worktree의 준비와 정리. 조사의 관찰로는 넷 가운데 저장소의 활동이 가장 많았다(기준과 수치는 기록하지 않았다). 없는 것: Control Plane(client가 장비 daemon에 직접 명령한다), tenant, OpenTelemetry | Apache-2.0(머리말이 붙어 있다) | capability를 flag로 선언하는 것, "목록이 완전하지 않다"는 표시, 재개 정보를 불투명한 handle로 다루는 것, 허락 요청에 종류를 두는 것, core를 고치지 않고 provider를 더하는 설정의 꼴, mode는 provider의 id 그대로 두고 그 위에 중립적인 종류를 얹는 것 | **CLI의 credential 보관소를 읽어 공급자의 문서화되지 않은 endpoint를 부르는 것**(우리 정책의 정반대다). provider 비밀을 daemon에 저장하는 것. 권한 확인을 건너뛰는 설정으로 CLI를 띄우는 것. Control Plane을 거치지 않는 명령. 지원 여부의 표현이 넷으로 갈린 것. 상용이 아닌 provider의 동봉 |
 | **D. Agent Dashboard** | Python의 hub와 host daemon. OpenTelemetry pipeline이 아니라 **daemon마다의 작은 OTLP 수신기**이고 저장하거나 내보내지 않는다. CLI마다 telemetry가 실제로 무엇을 주는지의 기록(그들의 조사: Claude Code는 token·비용·활동 시간의 metric을 내보낸다, Codex는 설정 파일로만 켠다, Antigravity CLI는 내보내지 않는다), provider를 선언으로 적는 profile, 비용이 "CLI가 보고한 것"인지 "token에서 추정한 것"인지를 화면에서 가르는 것, terminal(PTY)로 TUI를 돌리는 것. 없는 것: 역할, 감사, 구조화된 취소·승인·결과 수집, Windows | Apache-2.0 | CLI가 스스로 내보내는 telemetry를 Worker의 loopback에서 받는 길(공급자가 문서화한 수단인지 확인한 뒤), provider마다 telemetry capability를 따로 적어야 한다는 것, 누적 값과 "지금의 context 크기"를 가르는 것, 보고된 비용과 추정 비용을 가르는 것 | 세션 id를 service 이름에 넣어 잇는 것(끝없이 늘어나는 값이 metric의 차원이 된다). terminal 글자를 정규식으로 읽어 승인 대기를 아는 것. 브라우저에서 고정 가격표로 계산한 금액을 보고된 비용과 같은 자리에 보이는 것. 사용자의 설정 파일을 고치는 것. 평문 token으로 하는 장비 인증 |
 
-**넷을 함께 보아 얻은 것.** (1) 쓸 만한 셋(A·B·C)은 CLI를 terminal 글자가 아니라 표준 입출력의 구조화된 통신으로 다룬다. (2) 그 셋 모두 어딘가에서 공식이 아닌 것에 기댄다: 우리 adapter는 수단마다 공식 여부를 확인하고 확인 전에는 UNVERIFIED로 둔다. (3) "외부에서 시작한 세션을 공식 수단으로 지켜보기만 하는" 기능은 넷 어디에도 없다. (4) 다섯 지원 상태와 "실제 값인가 추정인가"를 저장하는 표시는 넷 어디에도 없다: AEOS가 새로 만든다. (5) Windows native는 A·B·C가 WSL2 없이 돈다. arm64를 CI에서 실제로 돌리는 곳은 없고, 자기 비밀을 OS 보관소에 두는 곳도, 진짜 Windows service를 설치하는 곳도 없다.
+**재확인으로 고친 것과 이 표의 한계**(소유자 지시 32의 보완. 조사가 네 저장소를 같은 commit에서 다시 읽었다).
+- 조사의 작업 기록에서 재확인과 달랐던 곳은 셋이고 [Reference 분석](REFERENCE_ANALYSIS.md)의 부록에 있다. 그 셋을 위 표에 대어 보았다: 표가 그대로 되풀이한 문장은 없어서 표의 글은 고치지 않았고, 여기에 적어 둔다. (1) Agent Dashboard의 agent 상태 값은 둘이 아니라 셋이다(`active`, `closed`, `stopped`). (2) Overseer에 대해 조사가 근거의 위치로 적은 파일 가운데 연 기록이 없는 것이 있다(목록은 그 문서 1.7). A 줄의 서술 가운데 어느 것이 그 파일들에 기대는지는 이 저장소의 기록으로 가릴 수 없다: 그 기능을 구현하는 task가 다시 읽는다. (3) Paseo의 `plugins/` 아래 directory는 21개이나 그것들이 모두 기본 내장인지는 확인되지 않았다. 위 표는 그 수를 적지 않았다: "provider를 설정으로 더하는 꼴"만 적었다.
+- **B와 C의 줄은 대부분 위임한 조사의 보고에 기댄다**(조사 agent가 직접 열지 않은 파일. 그 문서의 ◇). B 줄의 "세션 상태 셋과 '주의' 표시", "WSL2 배포판을 별도 node로 다루는 것", "실제 Windows node를 CI에서 끝까지 돌리는 것"과 C 줄의 "저장소가 선언하는 worktree의 준비와 정리"가 그런 서술이다: 직접 확인된 것으로 읽지 않는다.
+- 재확인이 새로 적은 관찰 둘(고친 것이 아니다): Overseer의 장비 쪽은 hub와의 연결이 끊긴 동안 생긴 event를 buffer 없이 버린다(그 문서 1.5). Paseo의 architecture 문서는 code보다 뒤처진 곳이 있다(그 문서 3.7).
+
+**넷을 함께 보아 얻은 것.** (1) 쓸 만한 셋(A·B·C)은 CLI를 terminal 글자가 아니라 표준 입출력의 구조화된 통신으로 다룬다. (2) 그 셋 모두 어딘가에서 공식이 아닌 것에 기댄다: 우리 adapter는 수단마다 공식 여부를 확인하고 확인 전에는 UNVERIFIED로 둔다. (3) "외부에서 시작한 세션을 공식 수단으로 지켜보기만 하는" 기능은 넷 어디에도 없다. (4) 다섯 지원 상태와 "실제 값인가 추정인가"를 저장하는 표시는 넷 어디에도 없다: AEOS가 새로 만든다. (5) Windows native는 A·B·C가 WSL2 없이 돈다. arm64를 CI에서 실제로 돌리는 곳은 없고, 자기 비밀을 OS 보관소에 두는 곳도, 진짜 Windows service를 설치하는 곳도 없다. (다섯 모두 조사가 code와 문서에서 읽은 것이다: 실행해 본 것이 아니고, "없다"는 조사가 보지 못했다는 뜻이다.)

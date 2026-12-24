@@ -1,12 +1,14 @@
 # OPS-013 증거 — Command Center, Runtime 계약, Cross-Platform (ADR-039, ADR-040)
 
-모두 작성한 세션(Claude Code, 조정 agent가 띄운 작성 agent)이 돌리고 적은 것이다. **작성자의 기록이고 독립 리뷰가 아니다.** 독립 리뷰의 결과는 PR(#52)에 있고, 1차의 결함마다 한 일은 아래 "1차 독립 리뷰의 결함과 한 일"에 적었다. 이 작업은 문서와 계획이다: 제품 code와 test를 쓰지 않았다.
+모두 작성한 세션(Claude Code, 조정 agent가 띄운 작성 agent)이 돌리고 적은 것이다. **작성자의 기록이고 독립 리뷰가 아니다.** 독립 리뷰의 결과는 PR(#52)에 있고, 1차의 결함마다 한 일은 아래 "1차 독립 리뷰의 결함과 한 일"에, 2차의 것은 "2차 독립 리뷰의 결함과 한 일"에 적었다. 소유자 지시 32(Reference 분석의 보완)로 한 일은 "소유자 지시 32"에 있다. 이 작업은 문서와 계획이다: 제품 code와 test를 쓰지 않았다.
 
 ## 지시와 승인의 근거
 
-- 소유자 지시 28, 29, 30(2026-12-24). 원문의 기록은 `context/audits/2026-12-24_OWNER_INSTRUCTION_28.md`, `…_29.md`, `…_30.md`이고 다른 task(OPS-012)가 더한다: 이 branch에는 아직 없다.
+- 소유자 지시 28, 29, 30(2026-12-24). 원문의 기록은 `context/audits/2026-12-24_OWNER_INSTRUCTION_28.md`, `…_29.md`, `…_30.md`이고 다른 task(OPS-012)가 더했다. 처음에는 이 branch에 없었고, main을 들인 merge(`6b17280`) 뒤로 있다.
+- 소유자 지시 32(2026-12-24, 2차 독립 리뷰 중에 받았다). 원문의 기록은 `context/audits/2026-12-24_OWNER_INSTRUCTION_32.md`이고 이 branch가 더했다(조정 agent가 준 원문을 28–31의 기록과 같은 꼴로 옮겼다. 원문에 제목 줄이 없어서 제목은 기록하면서 붙였다).
 - 읽은 승인: 지시 28 §12("기존 승인 정책과 충돌하지 않는 범위의 설계 구체화, 문서 변경, Task 편입, Commit, Push, PR 및 검증 후 Merge를 승인한다. 기존 Q1~Q30의 변경, 신규 외부 의존성 도입, 새로운 과금, 보안 경계 변경 또는 Breaking Change는 별도 승인 대상으로 유지한다."), 지시 29 §5(BL-035의 Windows 작업을 P7에서 P2로, "해당 지시 범위의 아키텍처 및 요구사항 변경을 승인한다")와 §8(PRD, Architecture, ADR, Roadmap, Task Catalog, Backlog, AGENTS.md, CLAUDE.md, Phase Prompt, Traceability에 "필요한 범위만" 반영), 지시 30의 10("관련 문서, ADR, Roadmap, Backlog 및 Phase별 검증 기준에 반영").
 - 이 승인들이 gate 파일의 변경을 merge 때의 명시 승인에서 빼 주는지는 작성자가 정하지 않았다: 아래 "gate 파일에서 바꾼 줄"을 그대로 내고 조정 agent와 소유자가 본다.
+- 2차 독립 리뷰에서 조정 agent가 이것을 Codex CLI에게 물었고 답을 받았다: 이 변경이 AGENTS.md, CLAUDE.md, `prompts/phases/P2.md`–`P7.md`에 더한 줄은 소유자가 글로 준 승인(지시 28 §12, 지시 29 §5·§8, 지시 30)의 범위 안이고 따로 승인이 필요한 줄은 찾지 못했다는 것이다. **이것은 reviewer의 판단이고 소유자를 대신한 승인이 아니다**(그 reviewer가 그렇게 적었다). merge를 누가 언제 하는지는 이 기록이 정하지 않는다. 2차 리뷰 뒤에 gate 파일에 더한 줄(아래)은 그 reviewer가 본 것이 아니다: 재리뷰가 본다.
 
 ## commit
 
@@ -17,7 +19,10 @@
 | `5d76796` | 작성자가 리뷰 전에 스스로 고친 것 둘. (1) 로드맵의 P2·P3 절에 더한 줄의 자리를 Gate 줄 바로 뒤로 옮겼다: 다른 열린 branch(OPS-012)가 고치는 "개발 방식" 줄과 붙어 있어 merge가 부딪쳤다(`git merge-tree`로 확인). (2) 이 작업이 새로 쓴 문장 가운데 Phase를 넘어가는 절차를 말하던 셋(로드맵의 대조 절 둘, 인계 하나)을 그 절차를 말하지 않게 고쳤다: 그 절차는 이 task의 범위가 아니고 OPS-012(ADR-038)가 다룬다. `e754973`에서 다시 돌린 것: `make check` exit 0, `validate_bundle.py` PASS, `git diff --check` 출력 없음 |
 | `31946b1` | 이 README의 개인 정보 검사 줄을 고쳤다(넓힌 정규식에 걸리는 한 줄이 기존 PRD 문장의 인용이라는 것). 조정 agent가 이 commit을 그대로 올려 PR #52가 되었고 1차 독립 리뷰가 이 commit을 보았다 |
 | `0750c9a` | 1차 독립 리뷰의 결함을 한 번에 고친 것(문서 23개: 계약의 문장, 기록, 증거). 아래 "전달과 독립 리뷰"와 "1차 독립 리뷰의 결함과 한 일" |
-| 그 뒤의 commit(이 줄을 담았다) | `0750c9a`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 두 줄). 아래 "1차 독립 리뷰 뒤에 돌린 검사" |
+| `409a1e9` | `0750c9a`에서 돌린 검사의 결과를 적었다(이 README와 ACTIVE_TASKS의 두 줄). 아래 "1차 독립 리뷰 뒤에 돌린 검사" |
+| `d7a17c7` | backlog 변경 목록을 registry의 `2f77ec3`과 다시 견준 것, main이 움직였다는 기록 |
+| `6b17280` | **조정 agent의 merge commit**(작성 agent의 것이 아니다): main `05edcbb`(OPS-012)를 이 branch에 들였다. 충돌은 `context/PROJECT_STATUS.md` 하나였고 두 줄을 다 두었다. 2차 독립 리뷰가 이 commit을 보았다 |
+| 2차 독립 리뷰 뒤의 첫 commit(이 줄을 담았다) | 2차의 결함을 한 번에 고친 것과 소유자 지시 32의 보완(Reference 분석, 구현 때의 재확인 규칙, 지시 32의 기록). 아래 "2차 독립 리뷰의 결함과 한 일"과 "소유자 지시 32" |
 
 ## 돌린 명령과 결과
 
@@ -84,7 +89,7 @@
 
 **받아 쓴 것(직접 확인하지 않았다)**:
 - 지시 28의 기능 180개와 지시 29의 열다섯 기능을 code에 대어 본 상태 분류의 대부분(12/27/104/31/4/2와 1/8/6/0/0/0): 조정 agent가 준 분석의 결과다. 위에 적은 것만 내가 다시 보았다.
-- Reference 프로젝트 넷의 내용과 license: 조정 agent가 준 요약이다. 그 저장소를 내가 읽지 않았다. 그 프로젝트의 code, 식별자, 화면의 글, asset은 이 저장소에 넣지 않았다.
+- Reference 프로젝트 넷의 내용과 license: 조정 agent가 준 요약이다. 그 저장소를 내가 읽지 않았다(지시 32의 보완도 같다: 조사 agent의 기록을 받아 옮겼다. 아래 "소유자 지시 32"). 그 프로젝트의 code, 식별자, 화면의 글, asset은 이 저장소에 넣지 않았다.
 - provider마다의 공식 surface(세션 목록, 인증 상태 조회, 구조화된 event, 사용량, telemetry): 공급자의 문서를 이 세션에서 읽지 않았다. 그래서 명세에 사실로 적지 않고 UNVERIFIED와 "P2-002–P2-004가 확인한다"로 적었다.
 - GitHub-hosted runner의 label과 비용: 읽지 않았다(P2-010의 일로 적었다).
 - Linux arm64 Control Plane의 VM_VERIFIED: "linux/arm64"라고 적은 기록은 없다. Compose의 build가 host의 architecture를 쓴다는 것(Makefile)과 두 Mac의 환경 기록이 arm64라는 것에서 얻은 것이다.
@@ -95,6 +100,10 @@
 - CI(`31946b1`): 다섯 job 모두 통과 — `linux amd64 (go, web, docs)` 3분 32초, `linux amd64 (integration)` 12분 43초, `linux amd64 (e2e)` 2분 36초, `linux amd64 (compose)` 1분 13초, `macos arm64 (go)` 6분 35초. 작성자는 CI를 직접 보지 않았다: 조정 agent가 전한 값이다.
 - **독립 리뷰 1차(`31946b1`)**: Codex CLI — **FAIL**(high 2, medium 9, low 4). 새 문맥의 Claude reviewer — **PASS**(low 16). 둘 다 `31946b1`을 보았다. **이 task는 독립 리뷰를 지나지 않았다**: 고친 commit을 같은 reviewer들이 다시 본다. 판정과 등급은 reviewer의 것 그대로 적었고 작성자가 바꾸거나 뺀 것이 없다.
 - 리뷰 보고서의 원문은 조정 agent가 가지고 있다(저장소에 넣을지는 조정 agent가 정한다).
+- 1차 리뷰 뒤의 commit 셋(`0750c9a`, `409a1e9`, `d7a17c7`)을 조정 agent가 올렸고, main(`05edcbb`)을 들인 merge commit `6b17280`을 만들어 올렸다. PR #52의 head는 `6b17280`이 되었다.
+- CI(`6b17280`, run 51511857204, pull_request): 다섯 job 모두 통과 — `linux amd64 (go, web, docs)` 3분 47초, `linux amd64 (integration)` 14분 50초, `linux amd64 (e2e)` 2분 36초, `linux amd64 (compose)` 1분 4초, `macos arm64 (go)` 7분 38초. 작성 agent가 2차 리뷰 뒤에 `gh pr checks 52`와 `gh run view`로 직접 본 값이다(그 run의 head가 `6b17280`이고 결론이 success라는 것까지).
+- **독립 리뷰 2차(`6b17280`)**: Codex CLI — **FAIL**(새 결함 medium 2: M10, M11. low 2: L5, L6. 1차의 high 2와 medium 9는 모두 닫혔고 L1–L4도 닫혔다고 판정했다). 새 문맥의 Claude reviewer — **PASS**(1차의 L1–L16은 닫혔다고 판정했다. 새 결함 low 6: N1–N6). 둘 다 `6b17280`을 보았다. **이 task는 독립 리뷰를 지나지 않았다**: 한 reviewer의 판정이 FAIL이다. 2차의 결함을 한 번에 고쳤고 고친 commit을 같은 reviewer들이 다시 본다. 판정과 등급은 reviewer의 것 그대로 적었고 작성자가 바꾸거나 뺀 것이 없다.
+- 2차 리뷰 뒤의 commit은 올라가지 않았다(작성 agent는 push하지 않는다). 그 commit의 CI와 재리뷰는 아직 없다.
 
 ## 1차 독립 리뷰의 결함과 한 일
 
@@ -148,11 +157,91 @@
 
 1차 리뷰 뒤의 commit은 OPS-012 branch가 새로 건드린 줄(개발 방식 전환의 문서들, ADR-020, ADR-029, P1 계획, P5 prompt)이 있는 파일을 하나도 바꾸지 않았다(`git diff 31946b1..0750c9a`에 그 파일들이 없다).
 
-**위 검사 뒤에 main이 움직였다.** OPS-012가 main에 들어와(PR #51) `origin/main`이 `cb37a8b`에서 `05edcbb`가 되었다. 이 branch의 base는 `cb37a8b` 그대로다(작성 agent는 rebase도 main의 merge도 하지 않았다). `409a1e9`에서 다시 본 것: `git merge-tree --write-tree --name-only HEAD origin/main`(`05edcbb`)의 충돌은 하나, `context/PROJECT_STATUS.md`다(main의 OPS-012 줄과 이 branch의 OPS-013 줄이 파일 끝의 같은 자리에 더해졌다: 두 줄을 다 두면 된다). 그 밖의 파일은 자동으로 합쳐지고 합쳐진 `context/ACTIVE_TASKS.yaml`은 JSON으로 읽힌다. `origin/agent/OPS-009-1`(`2f77ec3`)과의 충돌도 그 파일 하나다. main이 움직인 뒤의 diff는 base에서 잰다(`git diff origin/main...HEAD`): 위 표의 수(더한 줄, 지운 줄, gate 파일의 numstat)는 base `cb37a8b`에서 잰 것이다. merge 조건의 "base가 지금의 main"은 아직 아니다: main을 이 branch에 들이는 일과 그 뒤의 CI가 남았다. 소유자 지시 28·29·30의 기록(ADR-039·040의 link 셋)은 이제 main에 있다.
+**위 검사 뒤에 main이 움직였다.** OPS-012가 main에 들어와(PR #51) `origin/main`이 `cb37a8b`에서 `05edcbb`가 되었다. 이 branch의 base는 `cb37a8b` 그대로다(작성 agent는 rebase도 main의 merge도 하지 않았다). `409a1e9`에서 다시 본 것: `git merge-tree --write-tree --name-only HEAD origin/main`(`05edcbb`)의 충돌은 하나, `context/PROJECT_STATUS.md`다(main의 OPS-012 줄과 이 branch의 OPS-013 줄이 파일 끝의 같은 자리에 더해졌다: 두 줄을 다 두면 된다). 그 밖의 파일은 자동으로 합쳐지고 합쳐진 `context/ACTIVE_TASKS.yaml`은 JSON으로 읽힌다. `origin/agent/OPS-009-1`(`2f77ec3`)과의 충돌도 그 파일 하나다. main이 움직인 뒤의 diff는 base에서 잰다(`git diff origin/main...HEAD`): 위 표의 수(더한 줄, 지운 줄, gate 파일의 numstat)는 base `cb37a8b`에서 잰 것이다. merge 조건의 "base가 지금의 main"은 아직 아니다: main을 이 branch에 들이는 일과 그 뒤의 CI가 남았다. (그 뒤: 조정 agent가 main을 이 branch에 들였다 — merge commit `6b17280`. 그 commit의 CI는 다섯 job 모두 통과했다. 위 "전달과 독립 리뷰".) 소유자 지시 28·29·30의 기록(ADR-039·040의 link 셋)은 이제 main에 있다.
+
+## 2차 독립 리뷰의 결함과 한 일 (`6b17280`을 본 리뷰)
+
+"한 일"은 작성자의 주장이다. 닫혔는지는 reviewer가 판정한다. 결함마다의 방향은 조정 agent가 정했다. 등급은 reviewer의 것이다.
+
+| reviewer의 결함(등급은 reviewer의 것) | 한 일 | 있는 곳 |
+|---|---|---|
+| Codex M10 (medium) — 고친 허락의 모델이 BL-227의 한 꼴을 뺐다: 소유자의 실제 Runtime 설정에 쓰는 검증 | 선행 조건 (나)와 목록 7을 두 꼴로 적었다: 실제 provider 호출과 실제 로그인, 그리고 소유자의 실제 Runtime 설정에 쓰는 검증(써도 되는 directory의 범위와 되돌리는 방법이 정해진 뒤). P2-015에 그 선행과 [허락]을 적고, 실제 설정에 쓰는 어느 task에나 해당한다고 적었다. BL-076의 merge 승인의 구분은 그대로 두었다. 임시 directory에서의 변환과 fake fixture는 그 허락 없이 한다. registry의 글은 `origin/agent/OPS-009-1`의 `2f77ec3`에서 직접 읽었다 | ADR-039 목록 7과 선행 조건 (나), task catalog의 머리와 P2-015·P2-002–004, Runtime 명세 "P2-001이 고정할 계약" 9, `prompts/phases/P2.md`의 별도 승인 줄, backlog 변경 목록의 BL-227·BL-076 줄, 차이 분석 2절의 "추가 승인" 열의 설명 |
+| Codex M11 (medium) — event의 내용을 내보내는 허락이 backlog의 제안에만 있다 (Claude N3과 같은 것) | event의 schema를 정하는 것은 그 내용을 PC 밖으로 내보내도 된다는 허가가 아니라고 계약에 적었다: 기본은 metadata만이고, 어느 종류든 내용이 PC를 떠나는 것은 소유자가 그 범위를 정한 뒤다. **목록에 새 항목 15로 더했다**(기존 항목의 확장이 아니다. 1–14의 번호는 바뀌지 않아 다른 문서의 번호를 고칠 것이 없다). 계약과 fake test는 실제 내용 없이 한다. credential, redaction, terminal 내용(12), 장비 밖 telemetry(1), Discovered metadata(6), console로 가는 API event의 한계는 그대로다 | Runtime 명세 `EventSink`와 "P2와 P3의 경계", ADR-039 결정 8과 목록 15, task catalog P2-001·P2-012의 승인 칸, PRD CC-06과 AT-CC-06, `prompts/phases/P2.md`, backlog 변경 목록 N-24 |
+| Codex L5 (low) — BL-038의 처분이 그 대상을 범위에서 뺀 task를 가리킨다 | member 18(Control Plane의 CA 파일)을 P2-007로 옮기지 않는다고 고쳤다: Windows native의 Control Plane이 범위에 드는지의 결정(ADR-040 한계 9)에 딸린 조건부 항목이다. Worker의 key와 state 보호는 N-02로 P2-007에 그대로 있다 | backlog 변경 목록 2절의 BL-038 member 18 줄 |
+| Codex L6 (low) — catalog가 mobile 기기가 없다는 것을 정해진 사실처럼 적는다 | P7-005의 의존 칸에서 mobile·tablet을 "없는 것"에서 빼고 "있는지 저장소에 기록이 없다"로 적었다(N-17, 플랫폼 표와 같게). viewport test는 P2-014에 그대로 있다 | task catalog P7-005 |
+| Claude N1 (low) — "승인 전에 만들지 않는다"와 [merge]의 어긋남 | 한 구절을 더했다: [결정]·[허락]은 그 결정이나 허락 전에 만들거나 하지 않고, [merge]인 변경은 그 task의 branch에서 만들어 리뷰와 CI를 마치고 main에 들어가기 전에 승인을 기다린다 | `prompts/phases/P2.md`의 별도 승인 줄 |
+| Claude N2 (low) — 실행 중인 run이 있는 동안의 철회: P2에 장치도 task도 수용 시험도 없다 | 계약 4에 그 경우를 넣었다. lease가 없는 P2에서 지금 있는 것은 둘(폐기된 인증서의 stream이 다음 heartbeat에서 닫히는 것, 취소 message)이고, P2-001이 그 둘을 넘는 장치 없이 길을 정한다(Control Plane이 무엇을 보내는가, 다시 붙지 못하는 Worker가 자기 run을 어떻게 하는가, 기록이 어떻게 닫히는가). 수용 시험 AT-CC-12를 더했고 필수이며 P2-012가 가진다. 새 항목 N-25 | Runtime 명세 "P2-001이 고정할 계약" 4와 "생존과 진행, 정체", PRD CC-10, task catalog P2-001·P2-012, ADR-039 한계 14, backlog 변경 목록 N-25 |
+| Claude N3 (low) — 어느 event 종류가 내용을 싣는지를 누가 정하는가 | Codex M11과 같이 고쳤다 | 위 M11의 줄 |
+| Claude N4 (low) — Discovered 세션이 보이는 상태가 정해져 있지 않다 | 계약 3에 넣었다: run이 없어 `RunStatus`가 없으므로 어느 상태를 무엇을 근거로 보이는지(공식 목록 수단의 metadata뿐)와 근거가 없을 때의 값(UNKNOWN)을 P2-001이 정한다. 새 항목 N-26 | Runtime 명세 "P2-001이 고정할 계약" 3, task catalog P2-001·P2-012, backlog 변경 목록 N-26 |
+| Claude N5 (low) — "Linux amd64 장비가 없다"고 적었으나 저장소가 NAS를 Linux x64 장비로 기록한다 | N-11의 NAS와 같은 꼴로 고쳤다: 장비는 기록되어 있고, 세션 없는 Linux의 Worker 검증에 맞는지와 써도 되는지는 열려 있으며 소유자의 결정이다. 장비 대기로 적지 않는다. desktop의 Secret Service 부분은 장비 대기 그대로다 | 차이 분석 4절의 남은 검증 표와 그 아래 문장, ADR-040 한계 6, task catalog P7-005, backlog 변경 목록의 머리·BL-047·N-11·4절의 요약 |
+| Claude N6 (low) — merge 뒤의 기록이 한 걸음 늦다 | 두 ADR의 머리에서 "이 branch에는 아직 없다"를 뺐다. commit 표에 `409a1e9`, `d7a17c7`, merge `6b17280`을 적었다. 2차 리뷰와 `6b17280`의 CI를 적었다 | ADR-039와 ADR-040의 머리, 이 README, ACTIVE_TASKS의 `delivery`, HANDOFF, PROJECT_STATUS |
+
+Claude reviewer가 결함이 아니라고 적고 남긴 것 둘: (1) BL-112의 목표 Phase가 registry(P2)와 이 목록(P7-001의 설계 선행)에서 다르다 — backlog 변경 목록의 그 줄에 맞춰야 한다는 주를 더했다. (2) `prompts/phases/P2.md`의 "모으지 않는다"는 telemetry의 뜻이고 Runtime 명세의 기존 credential 참조(vault 경로)를 말하지 않는다 — 고치지 않았다(그 reviewer도 결함으로 적지 않았다).
+
+Codex의 보고서가 M10과 함께 적은 것: `prompts/phases/P2.md`의 별도 승인 줄을 M10에 맞출 것 — 맞췄다(gate 파일이고 더하기만 했다: 아래 "2차 독립 리뷰 뒤에 gate 파일에 더한 것").
+
+### 2차 독립 리뷰 뒤에 gate 파일에 더한 것
+
+main(`05edcbb`)에 대해 더하기만 했다(삭제 0). 이 변경이 전에 더한 줄 안에 구절을 더한 것과 새 줄이다. **2차 reviewer들은 아래를 보지 않았다.**
+
+| 파일 | 더한 것 |
+|---|---|
+| `prompts/phases/P2.md` | 머리 줄에 Reference 재확인의 구절(지시 32, ADR-039 적용 세부 8). 별도 승인 줄에 [결정]·[허락]·[merge]의 구절(N1), 소유자의 실제 Runtime 설정에 쓰는 검증(M10), run의 event의 내용을 PC 밖으로 싣는 것(M11) |
+| `prompts/phases/P3.md`–`P7.md` | 파일마다 한 줄: Reference의 재확인(지시 32, ADR-039 적용 세부 8)을 가리킨다. P2의 줄에 기대지 않고 파일마다 둔 까닭: Phase의 prompt는 그 Phase에서 따로 읽힌다 |
+| AGENTS.md, CLAUDE.md | 2차 리뷰 뒤에 바꾼 것 없음 |
+
+## 소유자 지시 32 — Reference 분석의 기술적 근거 보완
+
+지시는 2차 독립 리뷰 중에 왔다. 요구: 넷 각각에 대해 URL과 commit, 읽은 파일, 핵심 module·interface·function, 내부 동작과 흐름, 장점과 한계, AEOS가 채택한 설계와 채택하지 않은 설계, 관련 ADR·Requirement ID·Task ID를 기존 Reference 분석 문서에 보완한다. 처음부터 다시 조사하지 않는다. 기록으로 확인되지 않는 분석 이력을 추정해 적지 않는다. P2부터의 구현 때 Reference를 다시 확인하고 독립적으로 설계·구현한다. license와 보안 정책은 그대로다. P1을 늦추지 않는다.
+
+**한 일**
+
+- **지시의 기록**: `context/audits/2026-12-24_OWNER_INSTRUCTION_32.md`.
+- **[Reference 분석](../../../docs/architecture/REFERENCE_ANALYSIS.md)**(새 문서)을 차이 분석 5절의 보완으로 두었다. 5절 안에 넣지 않은 까닭: 5절은 한 화면의 요약 표이고 보완은 프로젝트마다 일곱 항(파일 목록과 읽은 범위 포함)이어서 5절에 넣으면 차이 분석의 대부분이 Reference의 내부가 된다. 5절에는 프로젝트별 표(URL, commit, `LICENSE`가 적은 것, 가리키는 곳)와 재확인으로 달랐던 곳을 더했다.
+- **프로젝트마다 1–7항**은 조사 agent의 기록을 옮긴 것이다. 작성 agent는 네 저장소를 읽지 않았다.
+- **프로젝트마다 8항과 9항**(AEOS에 채택한 설계와 채택하지 않은 설계, 관련 ADR·Requirement ID·Task ID)은 작성 agent가 적었다: 6항의 생각 80개를 ADR-039, ADR-040, 명세, PRD의 하위 요구사항, task catalog에 대어 보았다. 지금 있는 결정의 대응이고 설계를 바꾸지 않았다.
+
+  | | 생각 | 채택 | 바꿔서 채택 | 채택하지 않음 | 대응하는 결정 없음 | 갈림 |
+  |---|---|---|---|---|---|---|
+  | Overseer | 20 | 4 | 2 | 9 | 2 | 3 |
+  | Trizano | 21 | 3 | 4 | 8 | 4 | 2 |
+  | Paseo | 20 | 3 | 3 | 8 | 5 | 1 |
+  | Agent Dashboard | 19 | 3 | 1 | 7 | 7 | 1 |
+  | 합 | 80 | 13 | 10 | 32 | 18 | 7 |
+
+  "채택" 13 가운데 여섯은 Reference를 보기 전부터 AEOS에 있던 같은 쪽의 결정이나 구현이고 가져온 것이 아니다(그 줄에 그렇게 적었다). 나머지 일곱은 차이 분석 5절이 "가져오는 생각"으로 적었던 것이다. "대응하는 결정 없음" 18과 "갈림" 7은 그 문서에 줄마다 있다: 그 기능을 구현하는 task가 다시 읽고 정한다. 그 가운데 하나는 "피할 것"인데 지금의 결정이 같은 쪽인 것이다: Agent Dashboard의 "daemon이 끝나면 모든 세션을 닫는다"에 대해 P2의 run은 "Worker의 종료"로 끝난다(ADR-039 결정 7). 그것을 피하기로 한 결정은 없다.
+- **구현 때의 재확인 규칙**을 ADR-039 적용 세부 8로 한 번 적고, task catalog의 P2+ 머리, Reference 분석의 프로젝트별 "관련 task"(9항), P2–P7 prompt에서 가리켰다.
+- **backlog의 N-21**(조사의 출처가 저장소에 없다)은 대부분 풀렸다고 고치고 남은 부분만 항목으로 두었다(조사가 열지 않은 파일과 ◇의 서술, provider surface의 공식 여부, 실제 동작).
+- ADR-039 결정 2의 "읽은 revision과 license 원문의 발췌는 이 저장소에 없다"를 그 문서를 가리키게 고쳤고, 한계 13(분석의 근거의 한계)을 더했다.
+
+**지금 다시 확인한 것과 받아 쓴 것**
+
+- 조사 agent가 이번 보완에서 다시 연 파일은 Overseer 7, Trizano 24, Paseo 14, Agent Dashboard 3개다. 앞선 조사에서만 연 파일은 46, 8, 12, 20개다(조사 agent가 직접 연 것만 센 수). 많은 파일은 일부만 읽었고 읽은 범위가 파일마다 적혀 있다.
+- Trizano와 Paseo의 앞선 조사는 대부분 위임한 조사가 읽었다. 그것에만 기댄 서술은 ◇이고 직접 확인된 것이 아니다. 8항에서 ◇의 줄은 그렇게 적었고 그 줄을 근거로 "AEOS가 채택했다"고 적지 않았다.
+- 작성 agent가 다시 확인한 것은 AEOS 쪽뿐이다: 8항의 근거로 든 결정과 명세의 문장을 이 branch의 글에서 읽었다. Reference 쪽의 어느 문장도 작성 agent가 확인한 것이 아니다.
+
+**부록의 세 곳(재확인이 앞선 조사와 달랐던 곳)**
+
+1. Agent Dashboard의 agent 상태 값은 둘이 아니라 셋이다(`active`, `closed`, `stopped`).
+2. Overseer에 대해 근거의 위치로 적혔던 파일 가운데 연 기록이 없는 것이 있다(목록은 그 문서 1.7). 그 파일들은 "읽은 파일"에 넣지 않았다.
+3. Paseo의 `plugins/` 아래 directory는 21개이나 모두 기본 내장인지는 확인되지 않았다.
+
+차이 분석 5절의 표는 이 셋을 그대로 되풀이한 문장을 갖고 있지 않아서 표의 글은 고치지 않았고, 5절에 "재확인으로 고친 것과 이 표의 한계"를 더해 셋을 적었다. B와 C의 줄 가운데 위임 조사에 기댄 서술이 어느 것인지도 거기에 적었다.
+
+**확인되지 않은 채로 남은 것**
+
+- 넷의 실제 동작: 아무것도 실행하지 않았다.
+- 그 프로젝트들이 쓰는 provider surface가 공급자가 공식으로 지원하는 것인지: 공급자의 문서를 보지 않았다. Reference가 그 surface를 쓴다는 것을 공식 지원의 근거로 적지 않았다(P2-002–P2-004가 확인한다).
+- 조사가 열지 않은 파일과 일부만 읽은 파일의 나머지(프로젝트마다 7항).
+- 새로 적힌 관찰 둘(고친 것이 아니다): Overseer의 장비 쪽은 연결이 끊긴 동안의 event를 버린다, Paseo의 architecture 문서는 code보다 뒤처진 곳이 있다.
+
+**옮기면서 바꾼 것**(그 문서의 끝에도 있다): "나"를 "조사 agent"로, 머리의 "읽는 법"을 다시 적음, 6항에 번호, 그 프로젝트들의 글자 그대로의 문구 여섯(오류 문구 둘, frame의 표기, 환경 변수 값의 표기, 화면의 글 둘)을 설명으로, loopback 주소의 숫자 표기 둘을 말로. 뺀 내용은 없다. 그 저장소들 안의 AI용 지시는 조사 agent가 따르지 않았다고 보고했고 그 문장을 수행 방식에 두었다.
+
+**하지 않은 것**: 설계의 변경, 새 task, P1의 일, Reference 저장소의 재조사. `LICENSE`의 저작권 표기(사람의 이름 둘)는 그 파일이 적은 그대로 옮겼다: license의 표기다.
 
 ## 별도 승인 목록의 번호
 
-ADR-039 "별도 승인으로 남는 것"은 열에서 열넷이 되었다. 1–6과 8–10은 번호와 내용이 그대로다. 7은 둘로 갈랐다: 7은 실제 provider 호출과 실제 로그인의 허락(BL-227), 11은 ADR-020 C2(BL-164). 더한 것: 12 terminal 내용의 기록, 13 Worker 업데이트의 서명·channel·배포·rollout, 14 밖에서 시작된 세션의 제어. **어느 것도 승인된 것이 아니다.** credential·secret·API key·OAuth token의 수집은 이 목록에 없다: 승인으로도 열지 않는다.
+ADR-039 "별도 승인으로 남는 것"은 열에서 열넷이 되었고, 2차 독립 리뷰 뒤에 열다섯이 되었다(더한 것: 15 Managed 세션의 run이 내는 event의 내용을 PC 밖으로 싣는 것. 1–14의 번호는 그대로다. 7에는 BL-227의 둘째 꼴 — 소유자의 실제 Runtime 설정에 쓰는 검증 — 을 적어 넣었다: 새 항목이 아니라 그 항목이 처음부터 가진 것이다). 아래는 1차 리뷰 뒤의 기록이다. 열넷이 된 때: 1–6과 8–10은 번호와 내용이 그대로다. 7은 둘로 갈랐다: 7은 실제 provider 호출과 실제 로그인의 허락(BL-227), 11은 ADR-020 C2(BL-164). 더한 것: 12 terminal 내용의 기록, 13 Worker 업데이트의 서명·channel·배포·rollout, 14 밖에서 시작된 세션의 제어. **어느 것도 승인된 것이 아니다.** credential·secret·API key·OAuth token의 수집은 이 목록에 없다: 승인으로도 열지 않는다.
 
 ## 소유자에게 확인을 구하는 읽기 (승인 요청과 함께)
 
@@ -166,7 +255,9 @@ ADR-039 "별도 승인으로 남는 것"은 열에서 열넷이 되었다. 1–6
 6. **"SSH 연결 종료"를 해당 없음으로 읽었다**(Runtime 명세의 장애 표, N-22). 지시 28 §8의 장애 열 가지의 하나다.
 7. **P1 gate 보고서의 D2**(Linux·Windows Worker의 실제 기기 smoke 없음을 받아들이는가)에 지시 30의 6·9항이 같은 답이 된다고 읽었다. 이것은 P1 gate 보고서가 확인할 일이고 이 작업은 그 보고서를 고치지 않았다(backlog 변경 목록 BL-211).
 8. **Windows native에서 도는 Control Plane은 P2-007의 범위에 넣지 않았다**(ADR-040 한계 9).
-9. **가진 NAS를 Control Plane의 container 검증에 써도 되는가**(N-11의 NAS 부분). 장비는 있다: 쓰는 것이 소유자의 결정이다.
+9. **가진 NAS를 Control Plane의 container 검증에 써도 되는가**(N-11의 NAS 부분). 장비는 있다: 쓰는 것이 소유자의 결정이다. 2차 리뷰 뒤에 더한 것: 같은 NAS는 Linux amd64 장비로 기록되어 있다(ADR-022). 세션 없는 Linux에서의 Worker 검증에 그것이 맞는지와 써도 되는지도 같은 물음이다(N-11의 (다)). 맞지 않거나 쓰지 않기로 하면 그 부분은 장비 대기가 된다.
+10. **run의 event의 내용을 PC 밖으로 싣는 범위**(ADR-039 목록 15, N-24). 읽기가 아니라 결정이다: 소유자가 정하기 전에는 어느 종류도 metadata만 싣는다.
+11. **BL-112의 Phase**(backlog 변경 목록). registry는 P2로 적고 이 목록은 P7-001에 이었다. 소유자가 범위와 Phase를 정하면 그 답대로 한다.
 
 ## 문장마다 다시 읽은 결과 (조정 agent의 결정 14)
 
@@ -175,12 +266,12 @@ ADR-039 전부, Runtime 명세의 "Command Center 계약" 절, 관측 명세의 
 - 위 표의 결함들이 그 물음에 걸린 문장이었다(credential의 예외, 사람 없는 입력의 상태, 조건부 제어, 통제 없이 보내는 run, 기본 기한으로 읽힐 수 있는 문장, terminal 통로를 "예외 후보"라고 한 문장). 모두 좁히는 쪽으로 고쳤다.
 - 그 밖에 이 읽기에서 더 좁힌 문장 다섯(reviewer의 결함이 아니다. 작성자가 더했고 조정 agent가 뺄 수 있다): (1) APPROVAL_REQUIRED의 예에 "자동으로 넘어가는 전환은 없다"를 적었다(기존 "유료 fallback 거부"). (2) `CapabilitySnapshot`의 credential 참조는 계정의 e-mail이나 계정 id를 싣지 않는다. (3) `RunSpec`의 권한 mode에 provider CLI의 권한 확인을 통째로 끄는 값은 없다. (4) 수집 항목의 CPU·memory 사용량은 사용자의 PC에서 읽는 범위의 결정(목록 3) 뒤에만 읽는다. (5) "수집이 멈춰도 실행은 멈추지 않는다"는 telemetry에 대한 문장이고 감사 기록에는 해당하지 않는다.
 - 남겨 둔 것(허락으로 읽힐 수 있으나 기존 글이 이미 정한 것): 그 run에 정한 기한으로 끝내는 것(위 읽기 1), 유료 profile로의 전환이 승인 기록이 있으면 되는 것(Runtime 명세의 기존 문장 "유료 전환은 명시적 profile/예산 승인"), 사람의 Attach와 Send Input(Worker 명세의 기존 문장 "raw 입력은 사용자 행위·scope·TTL 승인": 계약은 별도 승인).
-- 이 문서들이 여는 것으로 읽은 것은 없다: 별도 승인 열넷은 모두 "승인 전에 만들지 않는다"이고, credential류의 수집, 브라우저가 Worker에 직접 붙는 길, CLI의 세션·credential 파일을 읽는 것, 서명 없는 업데이트를 시키는 길은 승인 대상에도 두지 않았다.
+- 이 문서들이 여는 것으로 읽은 것은 없다: 별도 승인 열넷(2차 리뷰 뒤로 열다섯)은 모두 "승인 전에 만들지 않는다"이고([merge]로 적힌 변경은 branch에서 만들어 merge 때 승인을 기다린다: 2차의 N1), credential류의 수집, 브라우저가 Worker에 직접 붙는 길, CLI의 세션·credential 파일을 읽는 것, 서명 없는 업데이트를 시키는 길은 승인 대상에도 두지 않았다.
 
 ## 알려진 한계
 
 - 계약은 글이다. P2-001이 code로 고정하면서 바뀔 수 있다(ADR-039 한계 1).
-- 소유자 지시의 기록 link는 OPS-012가 main에 들어올 때까지 죽어 있다.
+- 소유자 지시의 기록 link는 OPS-012가 main에 들어올 때까지 죽어 있다. (그 뒤: main을 들인 merge `6b17280`부터 살아 있다.)
 - backlog registry는 고치지 않았다: [backlog_changes.md](backlog_changes.md).
 - P2의 기간(3–4주)은 다시 추정하지 않았다. 1차 리뷰 뒤에 task가 하나 더 늘었다(P2-016).
 - backlog 변경 목록은 OPS-009 branch의 registry와 견준 것이다: 견준 commit은 그 파일의 머리에 있다. registry가 main에 들어오기 전에 더 바뀌면 다시 견준다.
