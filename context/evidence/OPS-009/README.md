@@ -13,7 +13,7 @@
 | `named_checks.txt` | 지시 23 §2가 이름한 항목마다 `main`에서 돌린 명령과 출력, GitHub의 지금 상태(runner 등록, 공개 여부, `main`의 보호 규칙, ruleset, fork run의 승인 설정), `main` 끝의 CI run. 끝의 "증분 확인" 절은 2026-12-24에 `main` dde676b에서 돌린 것이고, 그 뒤의 절들은 소유자 지시 26 때의 조회와 PR #37이 들어온 뒤(`main` cb37a8b)의 조회다(runner 등록의 수, `main`의 `context/audits/`와 `context/evidence/OPS-007/`의 목록, `main`의 CI run) |
 | `instruction22_reach.py`, `instruction22_reach.txt` | 소유자 지시 22 §2가 backlog마다 적으라고 한 것이 registry의 모든 항목에 있는지(관련 요구사항의 ID는 `docs/TRACEABILITY.csv`에 있는 것인지, 없으면 까닭이 있는지), task와 항목이 서로를 가리키는지 보는 작은 확인과 그 출력. 값이 옳은지는 보지 않는다. 처음에는 P1-003F·G·H만 보았다(그 출력은 `named_checks.txt`의 끝) |
 | `adr_limits_check.py`, `adr_limits_check.txt` | ADR마다 승인이 가리키는 commit과 지금의 `main`에서 한계·위험·미검증의 줄을 **줄의 글 전체로** 견준 것과 그 출력: 같다, 고쳐졌다(같은 번호, 다른 글), 더해졌다, 없어졌다. ref나 파일을 읽지 못하면 종료 code 2로 멈춘다. 보이는 것은 줄의 글이 승인 commit과 같은지까지다: 승인이 그 한계를 덮는지, 고쳐진 글이 뜻을 바꿨는지는 보지 않는다(앞의 판은 줄의 첫 25자만 견주고 git의 실패를 넘겼다: 독립 리뷰 2차의 L5) |
-| `registry_rules_check.py`, `registry_rules_check_before.txt`, `registry_rules_check_before4.txt`, `registry_rules_check.txt` | registry의 `rules`와 ADR-036 적용 세부 가운데 기계로 볼 수 있는 것 스물둘(R01–R22: 3차에 열여덟, 4차에 R19–R22를 더했다)을 모든 항목과 task에 대어 본다. 읽기만 한다. `_before.txt`는 3차에서 고치기 전(commit a7925df의 두 파일과 문서)에 그때의 script로 돌린 출력, `_before4.txt`는 4차에서 고치기 전(commit 4bad3f6의 기록)에 더한 검사를 돌린 출력이고 `.txt`는 고친 뒤의 출력이다. 출력의 끝에 R19의 문장(`protected_reading`)이 항목마다 그대로 나온다. 감사 보고·HANDOFF·PROJECT_STATUS가 적는 registry의 수도 여기서 다시 세어 견준다(R15). 규칙에 어긋나는 기록을 그대로 두는 경우는 registry 머리의 `exceptions`에 있어야 하고 출력에 그대로 나온다 |
+| `registry_rules_check.py`, `registry_rules_check_before.txt`, `registry_rules_check_before4.txt`, `registry_rules_check_before5.txt`, `registry_rules_check.txt` | registry의 `rules`와 ADR-036 적용 세부 가운데 기계로 볼 수 있는 것 스물둘(R01–R22: 3차에 열여덟, 4차에 R19–R22를 더했다)을 모든 항목과 task에 대어 본다. 읽기만 한다. `_before.txt`는 3차에서 고치기 전(commit a7925df의 두 파일과 문서)에 그때의 script로 돌린 출력, `_before4.txt`는 4차에서 고치기 전(commit 4bad3f6의 기록)에 더한 검사를 돌린 출력이고 `.txt`는 고친 뒤의 출력이다. 출력의 끝에 R19의 문장(`protected_reading`)이 항목마다 그대로 나온다. 감사 보고·HANDOFF·PROJECT_STATUS가 적는 registry의 수도 여기서 다시 세어 견준다(R15). 규칙에 어긋나는 기록을 그대로 두는 경우는 registry 머리의 `exceptions`에 있어야 하고 출력에 그대로 나온다 |
 | `conservation_check.py`, `conservation_map.json`, `conservation_check_before4.txt`, `conservation_check.txt`, `conservation_table.json` | 보존 대조. A: 후보의 수용 기준이 항목의 `acceptance_criteria`에 글자 그대로 있거나 `source_acceptance`에 실려 있는가. B: 후보의 줄(`members`)이 어느 항목에 있는가(후보의 key로 맞춘다). E: 줄이 여러 항목에 있는 후보마다 구절의 주인이 적혀 있는가(`moved`나 손으로 적은 글). C: 앞의 네 상태(최초 감사 8fcc080, 1차 리뷰가 읽은 0788a4f, 2차의 a7925df, 3차의 4bad3f6)의 수용 기준의 구절이 지금 어디에 있는가. D: 제목이 바뀐 항목. `_before4.txt`는 4차에서 고치기 전의 출력이다. `conservation_map.json`은 글이 달라져 손으로 적은 자리이고, `conservation_table.json`이 전체 표다 |
 | `pr_audit_124cfa4.txt` | `scripts/pr-audit.py`(ADR-029 결정 6의 감사 도구)를 `main` 124cfa4에서 읽기 전용으로 돌린 출력. P1-006E의 `main_verified`가 가리킨다(PR #34 `MERGED_INTO_MAIN`). 저장소의 주소는 `<repository>`로 가렸다 |
 | `pr_audit_cb37a8b.txt` | 같은 도구를 PR #37이 들어온 뒤의 `main` cb37a8b에서 읽기 전용으로 돌린 출력(이 branch의 commit 6d17a72에서). PR #37이 `MERGED_INTO_MAIN`(head 53eb69b, merge cb37a8b)임을 보인다: BL-150을 닫은 근거 가운데 하나다. 저장소의 주소와 이 PC의 경로는 가렸다 |
@@ -97,6 +97,37 @@ python3 context/evidence/OPS-009/conservation_check.py --table /tmp/conservation
 **PR #37의 merge(`main` cb37a8b).** 고치는 동안 들어와 합쳤다(merge commit 3d7c796). 이 변경과 `main`이 둘 다 더한 `context/audits/2026-12-24_OWNER_INSTRUCTION_26.md`는 같은 blob이다. BL-150을 닫은 근거(merge commit, `main`의 CI run 51471885521, `main`의 `context/evidence/OPS-007/runner_unregistration.txt`, 등록 0의 재조회)는 `named_checks.txt`의 끝에 있다. task P1-006E의 기록은 두 쪽이 달라 이 변경의 꼴을 두고 `main`의 글을 note에 옮겼다.
 
 **총괄 agent의 읽기와 달리 한 것.** (1) R19는 `no`인 열린 항목 모두에 문장을 요구한다(이름이 나온 항목만이 아니다): 이름이 없는 항목도 무엇을 고치는지를 적어야 "이름이 없어서 지나간 것"과 "읽어서 `no`인 것"이 갈린다. (2) READY의 조건을 글자 그대로 적용해 task OPS-010·OPS-011의 항목 아홉과 gate의 재판정을 기다리는 셋을 BLOCKED로 적었다. OPS-009가 DONE으로 기록되는 변경에서 다시 가른다. (3) BL-142의 비밀번호 구절은 `decision`이 아니라 `merge` 항목(BL-208)으로 나눴다: 일은 기존 구현의 결함 수정이고 닿는 것은 검증 script의 경로다. BL-057은 새 항목을 만들지 않고 좁혔다(승인된 ADR-013을 code에 맞춰 고치는 갈래를 지웠다). (4) 다시 연 것에 BL-104(검사가 찾았다)와 BL-154(ADR-032의 한계: PR #37이 들어와 가를 때가 되었고 가를 근거가 없었다)가 더 있다.
+
+## 5차: 원인과 바꾼 방법
+
+4차 수정(d8727b5)의 독립 리뷰도 통과가 아니었다: Codex CLI FAIL(1차의 M2·M5와 3차의 M17·M19가 일부 열림, 새 medium M21–M23, low L12–L16. M18·M20과 L7–L11은 닫혔다), 새 문맥 Claude PASS(3차의 R3-1–R3-8 닫힘, 새 low R4-1–R4-7, 관찰 O1–O3). 다섯 번째 회차 앞에서 고치기 전에 원인을 다시 보았다(ADR-035 결정 7). 이 절의 "고치기 전"의 수는 d8727b5의 registry에 이 commit의 검사를 돌린 것이다(`registry_rules_check_before5.txt`: 걸린 것 275건, 이 절과 함께 commit했다). 판정과 심각도는 reviewer가 낸 그대로 `review_findings.json`에 적었다.
+
+총괄 agent가 낸 읽기: 4차는 **항목마다** 글 하나(보호 경로의 읽기), 인용 하나(닫은 근거), 갈 곳 하나(목표 시점)를 싣게 하고 그것이 **있는지**를 검사했다. 글이 덮어야 하는 것은 항목 안의 의무 하나하나인데, 묶음은 좋은 근거 하나, 좋은 읽기 하나, 좋은 목표 하나로 모든 줄이 통과했다. 그래서 같은 종류가 한 단계 아래에서 다시 나왔다. 이 읽기를 지적과 고치기 전의 출력에 대어 보았다: 맞다. Codex CLI의 4차 보고도 같은 것을 적는다("권한이나 책임의 단위가 묶인 기록 안의 의무 하나인 경우가 많다").
+
+분류(결정 7의 일곱 가운데): **잘못된 설계**(공통 원인: 검사의 단위가 항목이었다), **수정이 만든 새 결함**(M21: 4차가 "문서를 code에 맞춘다"는 갈래 둘을 빼자, 남은 두 후보의 구절이 서로 다른 기준 시점을 요구하게 되었다. M22: 4차가 BL-056의 제품 code 수정을 알아보고 `merge`로 올리면서 그 일을 task의 범위(test만)와 맞추지 않았다. M23: PR #37이 main에 들어온 뒤 BL-151을 그 task에 잇지 않았다), **첫 리뷰의 누락**(닫아 둔 묶음 안의 한계가 아닌 줄들은 최초 감사에서 묶을 때부터 그랬다), 그리고 **reviewer 사이의 기준 불일치**: 같은 종류를 두 reviewer가 다르게 매겼다.
+
+| 종류 | Codex CLI | 새 문맥 Claude |
+|---|---|---|
+| 닫은 묶음 안에서 근거가 닿지 않는 줄 | M5 (medium, 일부 열림) | R4-2 (low) |
+| READY인 항목에 반영되지 않은 선행 조건 | M19 (medium, 일부 열림) | R4-3 (low) |
+| 승인의 범위를 넘는 구절을 가진 `no`·`merge` 항목 | M2 (medium, 일부 열림) | R4-1 (low) |
+
+어느 쪽의 심각도도 바꾸지 않았다. 무엇이 merge를 막는지는 총괄 agent가 medium으로 매긴 reviewer에게 묻는다(ADR-035 적용 세부 4): 이 변경은 두 reviewer가 든 기록을 심각도와 무관하게 같은 불변조건으로 고친다.
+
+**공통 원인.** registry의 항목은 묶음이다: 열린 항목과 닫힌 항목 214개에 줄(members)이 1282개, 실은 수용 기준(source_acceptance)의 글이 215개 있다. 4차의 불변조건(R19–R22, 보존 대조 E)은 항목 하나에 글·인용·의존이 **하나 있으면** 통과했다. 권한(이 일을 승인 없이 해도 되는가), 근거(이 한계를 소유자가 받아들였는가), 시점(이 일을 그 Phase까지 할 수 있는가), 시작(오늘 시작할 수 있는가)은 줄 하나, 구절 하나의 성질이다. 같은 원인이 4차에 이어 되풀이되었으므로 검사의 단위를 줄과 구절로 내린다. 기계가 닫을 수 없는 것(승인의 범위)은 한 번 전부 읽고 그 읽기를 항목마다 적는다: 그것은 검사가 아니라 작성한 쪽의 읽기이고 그렇게 적는다.
+
+| 원인 | 그 증거 (고치기 전, d8727b5) | 바꾼 방법 |
+|---|---|---|
+| (가) 닫은 근거를 항목 단위로 보았다(R20: 근거 하나가 소유자의 글이나 승인 목록에 있으면 통과) | Codex M5(BL-090의 ADR-014 한계 7·8과 `internal/tenant` test 실패, BL-092의 한계 5 나머지와 12), Claude R4-2(BL-006·BL-096의 넓게 적은 `covers`). R23: 닫아 둔 한계·제외 17개의 줄 124개 가운데 자기 근거를 가진 줄은 없다. 줄이 든 번호를 항목의 어느 근거가 이름하는 것이 92줄, 번호는 있으나 어느 근거도 이름하지 않는 것이 8줄, 한계의 번호가 없는 줄이 24줄이다(조사하지 않은 의심, test가 없는 경로, 고치지 않은 test 실패가 여기에 있다). 줄이 없는 항목 셋은 무엇을 닫았는지의 목록이 없다 | R23: 닫은 항목의 줄마다 자기 근거(`basis`)를 둔다. 근거는 소유자의 글이나 승인된 ADR의 승인 목록에 있고(상태 줄은 아니다) 그 줄의 한계나 결정을 번호로, 그것을 담는 범위나 개수로, "한계들" 전체로, 또는 옮겨 적은 낱말로 이름한다. 닿는 근거가 없는 줄은 닫아 두지 않는다: 소유자에게 묻는 항목이나 결함 항목으로 옮긴다 |
+| (나) 목표 시점을 항목 하나의 값으로만 두었다 | Codex M17(BL-014, BL-017, BL-024, BL-036, BL-116). R24: 목표가 Phase인 열린 항목 가운데 20개가 시작 조건·수용 기준·줄에서 목표보다 뒤의 Phase나 task를 이름한다(`decision` 9, 그 밖 11) | R24: 뒤 Phase의 이름마다 옮긴 구절이거나(`moved`) 그것이 이 항목의 의무가 아닌 까닭과 의무가 있는 항목을 적은 글(`phase_reading`)이 있어야 한다. 걸린 것을 읽어, 뒤 Phase의 구현은 그 Phase의 항목으로 나누고 지금의 몫(계획, 검증)만 남긴다 |
+| (다) "오늘 시작할 수 있다"를 항목이 적은 의존과 task의 상태로만 보았다(R21) | Codex M19, Claude R4-3. R25: 다른 항목(BL-123)이 적은 순서가 닿는 시작 가능한 항목 넷(BL-084, BL-120, BL-121, BL-122)이 그것을 의존으로 적지 않는다. 시작 가능한 항목 일곱이 수용 기준이나 줄에 지금 없는 환경이나 동의의 낱말(실제 keychain, Windows, 실제 장비, 계정, 소유자)을 두고 그것이 지금 있는지 적은 글이 없다 | R25: registry 어디에든 적힌 순서는 기다리는 항목의 `dependencies`에 비친다. 시작 가능한 항목은 환경과 동의의 낱말마다 지금 있다는 글(`start_reading`)을 두거나 그 구절을 그것을 기다리는 항목으로 옮긴다 |
+| (라) 항목과 task의 link를 있는 것만 보았다(R06) | Codex M23(BL-151). R06을 수용 기준 쪽에서 보면 1건 | R06: 결정이 필요 없는 열린 항목의 수용 기준이 끝나지 않은 task를 이름하면 그 task에 이어져 있거나 그 task를 의존으로 적는다 |
+| (마) 승인의 범위를 항목의 글 하나(`approval_reason`, `protected_reading`)로 적었다. 이름이 없는 의무(승인된 값을 바꾸는 일, 실제 provider 실행, 다른 곳에서 기다리는 결정에 달린 일)는 R19가 볼 수 없다 | Codex M2(BL-177, BL-020, BL-192, BL-168), Claude R4-1(BL-037)·R4-4(BL-085, BL-036). R26: `no` 44개와 `merge` 48개 가운데 그 읽기를 적은 항목은 없다. 그 가운데 28개가 실제 실행·계정·keychain의 낱말이나 의존에 없는 결정 항목을 이름한다 | 기계로 닫을 수 없다. `no`·`merge` 92개의 구절과 줄을 한 번 전부 읽고 항목마다 적는다(`authorization_reading`): 승인된 값·결정을 바꾸는가, 실제 인증·실행·계정이 필요한가, 기다리는 결정에 달려 있는가. 해당하는 구절은 그 결정 항목으로 옮기거나, 답이 오기 전에는 그 부분을 시작하지 않는다는 문장과 함께 `dependencies`로 묶는다. R26은 그 기록이 있는지와 앞뒤가 맞는지만 본다 |
+| (바) 이 증거의 검사가 스스로 느슨했다 | Codex L13(R19가 `make test-e2e`를 `make test-e`로 읽고, `task_paths`는 비어 있지만 않으면 통과), L14(BLOCKED인데 `dependencies`가 빈 것 둘, 빈 장부와 앞선 회차의 "닫힘"을 받는 R22). 고친 검사로: R19 1건, R21 2건, R22 21건(4차의 새 지적과 관찰, 다시 열린 넷) | R19·R21·R22를 고친다. 옮긴 구절이 떠난 항목의 수용 기준에 그대로 다시 적히는 것을 R27이 본다(Codex가 변형으로 보인 것) |
+
+**읽기와 달랐던 것.** (가) reviewer가 든 줄은 넷이고 검사가 든 것은 서른둘이다(번호가 닿지 않는 8줄과 번호가 없는 24줄): 고칠 때 줄마다 읽어 승인 목록이 낱말로 이름하는 것을 가린다. (마) M21은 이 읽기의 종류이지만 어느 검사도 볼 수 없다: 실은 글 둘이 한 항목 안에서 서로 어긋나는지는 읽어야 안다. 4차는 보존(구절이 어디 있는가)을 검사했고 구절끼리 양립하는지는 보지 않았다. (바)는 지적이 low이지만 같은 원인이다: 검사가 "있다"만 보았다.
+
+**구조를 다시 본 결과.** 묶음을 없애지 않는다: 묶음은 지시 22가 요구한 관리 단위이고 줄 1282개를 항목으로 풀면 gate 보고가 읽을 수 없게 된다. 묶음 안의 줄과 구절이 자기 근거·시점·시작 조건·권한을 따로 갖게 하고, 그것을 갖지 못하는 줄은 묶음에서 꺼낸다. 이 회차 뒤에도 남는 것은 "이 증거가 보이지 않는 것"과 ADR-036 한계에 적는다: 줄마다 적은 글이 참인지는 여전히 읽는 일이다.
 
 ## 이 증거가 보이지 않는 것
 

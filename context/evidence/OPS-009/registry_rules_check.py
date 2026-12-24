@@ -58,6 +58,7 @@ def check(cid, rule):
     return deco
 
 def is_open(i): return i['status'] in OPEN
+TASK_ID = re.compile(r'(?<![A-Za-z0-9-])((?:P\d|OPS)-(?:\d{3}[A-Z]?|GATE))(?![0-9A-Za-z])')
 def group_lines(i): return [m for m in i.get('members') or [] if 'status' in m]
 
 @check('R01', 'ids are BL-001… in order, unique, never reused; status, priority, approval and phase take the values the header lists')
@@ -110,7 +111,7 @@ def _(flag):
             if b in BY and BY[b]['status'] == 'NEEDS_APPROVAL' and BY[b].get('related_task') != t['id']:
                 flag(b, 'task %s lists it, the item is NEEDS_APPROVAL and does not name that task' % t['id'])
 
-@check('R06', 'a READY item names a task that exists; item.related_task and task.backlog_ids point at each other (registry rules 2 and 3)')
+@check('R06', 'a READY item names a task that exists; item.related_task and task.backlog_ids point at each other; an open item that needs no decision and whose acceptance criteria name a task that is not DONE is linked to that task or lists it as a dependency (registry rules 2 and 3)')
 def _(flag):
     for i in ITEMS:
         rt = i.get('related_task')
@@ -122,6 +123,15 @@ def _(flag):
         for b in t.get('backlog_ids') or []:
             if b not in BY: flag(t['id'], 'backlog id %s does not exist' % b)
             elif BY[b].get('related_task') != t['id'] and BY[b]['status'] != 'DUPLICATE': flag(t['id'], '%s names task %s' % (b, BY[b].get('related_task')))
+    # fifth round: from the acceptance side. An open item that needs no decision, names no task, and whose own
+    # acceptance criteria name a task that exists and is not DONE, either is that task's work (then the two are linked)
+    # or waits for it (then `dependencies` names the task).
+    for i in ITEMS:
+        if is_open(i) and i['approval_required'] != 'decision' and not i.get('related_task'):
+            deps = ' '.join(i.get('dependencies') or [])
+            for t in sorted(set(TASK_ID.findall(i.get('acceptance_criteria') or ''))):
+                if t in T and T[t]['status'] != 'DONE' and t not in deps:
+                    flag(i['id'], 'its acceptance criteria name task %s (%s); the item names no task and does not list that task as a dependency' % (t, T[t]['status']))
 
 @check('R07', 'nothing is closed as done before its task is DONE, and no open item is left on a DONE task (registry rule 3)')
 def _(flag):
@@ -326,7 +336,7 @@ def _(flag):
 # ---------------------------------------------------------------- fourth round (2026-12-24): invariants over every record
 # R19  what an item that needs no decision names. Not a verb pattern: every mention of an ADR, a policy, a gate file,
 #      a verification target or script, a migration or the public contract has to be accounted for, item by item.
-MENTION = re.compile(r'ADR-\d{3}|ADR(?!-\d)|POL-\d{3}|policies/|POLICY_REGISTRY|PROJECT_CONSTITUTION|헌법|AGENTS\.md|CLAUDE\.md|GEMINI\.md|prompts/|\.github/|scripts/|Makefile|validate_bundle|make [a-z][a-z-]+|db/migrations|migration|goose|api/|OpenAPI|\.proto|CONTRACTS')
+MENTION = re.compile(r'ADR-\d{3}|ADR(?!-\d)|POL-\d{3}|policies/|POLICY_REGISTRY|PROJECT_CONSTITUTION|헌법|AGENTS\.md|CLAUDE\.md|GEMINI\.md|prompts/|\.github/|scripts/|Makefile|validate_bundle|make [a-z][a-z0-9-]+|db/migrations|migration|goose|api/|OpenAPI|\.proto|CONTRACTS')
 def members_text(i):
     return ' '.join('%s %s' % (m['id'], m.get('gist') or '') for m in i.get('members') or [])
 TASK_PATH = re.compile(r'^(db/migrations|policies/|docs/PROJECT_CONSTITUTION|AGENTS\.md|CLAUDE\.md|GEMINI\.md|prompts/|\.github/|scripts/|Makefile|docs/adr/|api/)')
@@ -355,6 +365,8 @@ def _(flag):
         if no and any(m.get('touch') == 'edit' for m in ment): why.append('`no` with a statement whose touch is edit')
         tp = sorted(f for f in (T.get(i.get('related_task')) or {}).get('expected_files') or [] if TASK_PATH.match(f)) if no else []
         if tp and not pr.get('task_paths'): why.append('its task %s lists protected paths and the item does not say which item carries them: %s' % (i['related_task'], ', '.join(tp)))
+        unnamed = [f for f in tp if f not in (pr.get('task_paths') or '')] if pr.get('task_paths') else []
+        if unnamed: why.append('task_paths does not name these protected paths of task %s: %s' % (i['related_task'], ', '.join(unnamed)))
         if pr.get('task_paths') and not tp: why.append('task_paths is stated and the task lists no protected path')
         if why: flag(i['id'], '%s (%s): %s' % (i['approval_required'], i['status'], '; '.join(why)))
         if pr: READINGS.append((i['id'], i['approval_required'], pr))
@@ -396,7 +408,7 @@ def _(flag):
         if why: flag(i['id'], '%s: %s' % (i['status'], '; '.join(sorted(set(why)))))
 
 # R21  READY means the work can start today.
-@check('R21', 'a READY item can start now: its task is TODO, IN_PROGRESS or IN_REVIEW, every task that task depends on is DONE, the task has no blocked_on, the item names no dependency, and its activation_condition starts with "지금 할 수 있다" or "시작했다". An item with an unmet precondition is SCHEDULED or BLOCKED and names the precondition in dependencies')
+@check('R21', 'a READY item can start now: its task is TODO, IN_PROGRESS or IN_REVIEW, every task that task depends on is DONE, the task has no blocked_on, the item names no dependency, and its activation_condition starts with "지금 할 수 있다" or "시작했다". A BLOCKED item names what blocks it in `dependencies`. An item with an unmet precondition is SCHEDULED or BLOCKED and names the precondition in dependencies')
 def _(flag):
     for i in ITEMS:
         if i['status'] != 'READY': continue
@@ -410,16 +422,36 @@ def _(flag):
         if i.get('dependencies'): why.append('names a dependency: %s' % '; '.join(i['dependencies'])[:90])
         if not re.match(r'^(지금 할 수 있다|시작했다)', i.get('activation_condition') or ''): why.append('activation_condition does not say it can start now: "%s"' % (i.get('activation_condition') or '')[:60])
         if why: flag(i['id'], '; '.join(why))
+    # fifth round: what blocks a BLOCKED item is in `dependencies`, not only in the prose of its activation condition
+    for i in ITEMS:
+        if i['status'] == 'BLOCKED' and not i.get('dependencies'):
+            flag(i['id'], 'BLOCKED and `dependencies` is empty: "%s"' % (i.get('activation_condition') or '')[:70])
 
 # R22  this change's own review findings (registry rule: what a review leaves open is registered).
 LEDGER = 'context/evidence/OPS-009/review_findings.json'
-@check('R22', 'every finding of every independent review round of this change (context/evidence/OPS-009/review_findings.json: round, reviewer, id, severity as the reviewer gave it) has a disposition: closed by that reviewer in a later round, fixed in a named commit range and waiting for that reviewer, or registered as a registry item that exists and is open; a finding without one is flagged')
+@check('R22', 'every finding of every independent review round of this change (context/evidence/OPS-009/review_findings.json: round, reviewer, id, severity as the reviewer gave it) has a disposition: closed by that reviewer in a round later than the last one that reported it open, fixed after that last round in a named commit range and waiting for that reviewer, or registered as a registry item that exists and is open; a finding without one is flagged')
 def _(flag):
     f = ROOT / LEDGER
     if not f.is_file(): flag(LEDGER, 'no ledger of this change\'s review findings'); return
     seen = set()
-    for e in json.loads(f.read_text(encoding='utf-8'))['findings']:
+    doc = json.loads(f.read_text(encoding='utf-8'))
+    rounds = {r_.get('round'): r_ for r_ in doc.get('rounds') or []}
+    if not doc.get('findings'): flag(LEDGER, 'the ledger lists no finding')
+    if not rounds: flag(LEDGER, 'the ledger lists no round')
+    for n_, r_ in sorted(rounds.items()):
+        for who, verdict in sorted((r_.get('verdicts') or {}).items()):
+            mine = [e for e in doc.get('findings') or [] if e.get('round') == n_ and e.get('reviewer') == who]
+            still = [e for e in doc.get('findings') or [] if e.get('reviewer') == who and n_ in (e.get('open_in') or [])]
+            if verdict == 'FAIL' and not mine and not still: flag('round %s %s' % (n_, who), 'verdict FAIL and the ledger has no finding of that round')
+    last = max(rounds) if rounds else 0
+    for o in doc.get('observations') or []:
+        okey = 'round %s %s %s (observation)' % (o.get('round'), o.get('reviewer'), o.get('id'))
+        if not (o.get('disposition') or {}).get('what'): flag(okey, 'an observation without what was done about it')
+    for e in doc.get('findings') or []:
         key = 'round %s %s %s' % (e.get('round'), e.get('reviewer'), e.get('id'))
+        if e.get('round') not in rounds or e.get('reviewer') not in (rounds.get(e.get('round')) or {}).get('verdicts', {}):
+            flag(key, 'its round or reviewer is not in the list of rounds')
+        reported = max([e.get('round') or 0] + list(e.get('open_in') or []))
         if key in seen: flag(key, 'listed twice')
         seen.add(key)
         if e.get('severity') not in ('high', 'medium', 'low'): flag(key, 'severity %r' % e.get('severity'))
@@ -427,8 +459,11 @@ def _(flag):
         k = d.get('kind')
         if k == 'closed_by_reviewer':
             if not d.get('round'): flag(key, 'closed_by_reviewer without the round')
+            elif d['round'] <= reported: flag(key, 'closed_by_reviewer in round %s, and the reviewer reported it open in round %s' % (d['round'], reported))
+            elif d['round'] not in rounds or e.get('reviewer') not in (rounds[d['round']].get('verdicts') or {}): flag(key, 'closed in round %s, which has no verdict of that reviewer' % d['round'])
         elif k == 'fixed':
             if not d.get('where'): flag(key, 'fixed without where')
+            if d.get('after_round') != reported: flag(key, 'fixed after round %s, and the reviewer last reported it open in round %s: the fix that answers that round is not recorded' % (d.get('after_round'), reported))
         elif k == 'item':
             its = d.get('items') or []
             if not its: flag(key, 'registered without an item')
@@ -437,6 +472,226 @@ def _(flag):
                 elif not is_open(BY[b]): flag(key, 'registered as %s, which is %s' % (b, BY[b]['status']))
             if not d.get('trigger'): flag(key, 'registered without its trigger')
         else: flag(key, '%s (%s): no disposition' % (e.get('severity'), (e.get('about') or '')[:70]))
+
+# ---------------------------------------------------------------- fifth round (2026-12-24): the unit is the obligation
+# The fourth round made every item carry a statement, a quotation or a destination and checked that it is there.
+# What a statement has to cover is each obligation inside the item: a member line, a clause. R23–R27 check per line
+# and per clause what R19–R21 checked per item.
+
+# R23  the basis of a closure, line by line (registry rule 4).
+LINE_SUMMARY = collections.Counter()
+LINE_NOTES = []
+def limit_lines(path):
+    """{number: line number} of the numbered lines under a heading that names limits (## 한계 …)."""
+    out = {}; on = False
+    for n, l in enumerate(adr_lines(path) or [], 1):
+        if l.startswith('## '): on = ('한계' in l) and ('승인' not in l)
+        m = re.match(r'^(\d+)\. ', l)
+        if on and m: out[int(m.group(1))] = n
+    return out
+def names_number(text, n, word, total=None):
+    """How `text` names number n of `word` (한계 or 결정): 'number', 'range', 'count', 'all' or None."""
+    for m in re.finditer(r'(\d+)\s*[–~-]\s*(\d+)', text):
+        if int(m.group(1)) <= n <= int(m.group(2)) and word in text[max(0, m.start() - 12):m.start()]: return 'range'
+    for m in re.finditer(r'%s\s*((?:\d+번?)(?:\s*[·,]\s*\d+번?)*)' % word, text):
+        if n in [int(x) for x in re.findall(r'\d+', m.group(1))]: return 'number'
+    for m in re.finditer(r'((?:\d+번)(?:\s*[·,과와]\s*\d+번)*)', text):
+        if n in [int(x) for x in re.findall(r'\d+', m.group(1))]: return 'number'
+    if word == '한계':
+        m = re.search(r'위 한계 (\d+)개', text)
+        if m: return 'count' if n <= int(m.group(1)) else None
+        if re.search(r'한계들|위 한계', text): return 'all'
+    return None
+def strong_entry(e):
+    """The entry stands in a record of the owner's own words or in the approval list of an ADR (not its status line)."""
+    m = re.match(r'^(.+):(\d+)$', (e or {}).get('source') or '')
+    if not m: return None
+    path, line = m.group(1), int(m.group(2))
+    if OWNER_FILE.match(path): return (path, line)
+    if path.startswith('docs/adr/'):
+        ls = adr_lines(path)
+        if ls and line != 3 and in_approval_section(ls, line): return (path, line)
+    return None
+def closure_lines(i):
+    ms = i.get('members') or []
+    if not ms: return [(x.get('id'), x) for x in i.get('closure_lines') or []]
+    ids = [m['id'] for m in ms]
+    return [(m['id'], m) for m in ms if not ('status' in m and any(x.startswith(m['id'] + ' / ') for x in ids))]
+def line_numbers(mid, gist):
+    """Limit numbers a member line names, for the diagnosis of a line without its own basis."""
+    out = [int(x) for g in re.findall(r'한계\s*((?:\d+)(?:\s*[·,]\s*\d+)*)', mid + ' ' + (gist or '')) for x in re.findall(r'\d+', g)]
+    m = re.match(r'^(\d+)(?: |$)', mid)
+    if m: out.append(int(m.group(1)))
+    return sorted(set(out))
+@check('R23', 'every line of an ACCEPTED_LIMITATION or REJECTED item (each member line; a group line stands for itself only when it has no lines under it; an item without members lists its lines in `closure_lines`) carries its own `basis`: an `approval_basis` entry of the item that stands in a record of the owner\'s own words or in the approval list of an approved ADR (never its status line), and whose cited line names that line\'s limit or decision by number, by a range or count that contains it, by "the limits" as a whole ("한계들", "위 한계"), or by words the line quotes (`names`). A line no such entry reaches is not closed: it is moved to an open item (registry rule 4)')
+def _(flag):
+    for i in ITEMS:
+        if i['status'] not in ('ACCEPTED_LIMITATION', 'REJECTED'): continue
+        lines = closure_lines(i)
+        if not lines: flag(i['id'], 'no member line and no `closure_lines`: nothing says what the closure covers')
+        ab = i.get('approval_basis') or []
+        for mid, m in lines:
+            LINE_SUMMARY['lines'] += 1
+            b = m.get('basis')
+            if not b:
+                nums = line_numbers(mid or '', m.get('gist'))
+                reach = []
+                for e in ab:
+                    se = strong_entry(e)
+                    if not se: continue
+                    full = (adr_lines(se[0]) or [''] * se[1])[se[1] - 1] if se[0].startswith('docs/adr/') else e.get('words') or ''
+                    reach += [names_number(full, n, '한계') for n in nums]
+                how = 'some entry of the item names a number the line carries' if nums and any(reach) else 'no entry of the item names it' if nums else 'the line carries no limit number'
+                LINE_SUMMARY['without its own basis: ' + how] += 1
+                flag('%s line "%s"' % (i['id'], mid), 'no basis of its own (%s)' % how); continue
+            k = b.get('entry')
+            if not isinstance(k, int) or not 1 <= k <= len(ab): flag('%s line "%s"' % (i['id'], mid), 'basis names entry %r, and the item has %d' % (k, len(ab))); continue
+            se = strong_entry(ab[k - 1])
+            if not se: flag('%s line "%s"' % (i['id'], mid), 'its basis is approval_basis %d (%s): not the owner\'s words and not an approval list (a status line or other text)' % (k, ab[k - 1].get('source'))); continue
+            path, line = se
+            src = (ROOT / path).read_text(encoding='utf-8').split('\n') if (ROOT / path).is_file() else []
+            full = src[line - 1] if 0 < line <= len(src) else ''
+            hows = []
+            for word, key in (('한계', 'limit'), ('결정', 'decision')):
+                v = b.get(key)
+                for n in ([v] if isinstance(v, int) else list(v or [])):
+                    if key == 'limit' and path.startswith('docs/adr/') and n not in limit_lines(path): flag('%s line "%s"' % (i['id'], mid), '%s has no limit %d' % (path, n))
+                    h = names_number(full, n, word)
+                    if not h: flag('%s line "%s"' % (i['id'], mid), '%s:%d does not name %s %d' % (path, line, word, n))
+                    else: hows.append(h)
+            if b.get('names'):
+                if b['names'] not in full: flag('%s line "%s"' % (i['id'], mid), 'the words it quotes are not on %s:%d' % (path, line))
+                else: hows.append('words')
+            if not hows and not (b.get('limit') or b.get('decision') or b.get('names')): flag('%s line "%s"' % (i['id'], mid), 'its basis says neither which limit or decision nor which words name it')
+            for h in sorted(set(hows)): LINE_SUMMARY['named by ' + h] += 1
+            LINE_NOTES.append('%s "%s" <- %s:%d by %s' % (i['id'], mid, path, line, '+'.join(sorted(set(hows))) or '?'))
+
+# R24  the Phase of every obligation. A clause or a member line that names a later Phase than the item's target cannot be met by the item's milestone.
+LATER = re.compile(r'P([2-7])-\d{3}[A-Z]?|P([2-7])-GATE|(?<![A-Za-z0-9-])P([2-7])(?![0-9A-Za-z-])|도입 Phase마다|Phase마다|뒤 Phase|각 Phase|이후 Phase')
+def later_names(text, ph):
+    out = set()
+    for x in LATER.finditer(text):
+        d = [g for g in x.groups() if g]
+        if d and int(d[0]) <= ph: continue
+        if not d and ph >= 7: continue
+        out.add(x.group(0))
+    return out
+PHASE_READINGS = []
+def accounted(i, key, found, flagwhy):
+    st = i.get(key) or []
+    named = set(n for m in st for n in m.get('names') or [])
+    miss = sorted(found - named)
+    if miss: flagwhy.append('names without a statement in `%s`: %s' % (key, ', '.join(miss)))
+    stale = sorted(named - found)
+    if stale: flagwhy.append('`%s` names what the item does not mention: %s' % (key, ', '.join(stale)))
+    if any(not m.get('use') for m in st): flagwhy.append('a `%s` statement without `use`' % key)
+@check('R24', 'an open item whose target is a Phase names no later Phase or later task (P3-…, "P4", "뒤 Phase", "각 Phase", "Phase마다" …) in its activation condition, its effective acceptance (acceptance_criteria and the source_acceptance that is not moved) or its member lines, unless `phase_reading` says for that name why it is not an obligation of this item (where the obligation is, by item). A clause moved to another item is moved to one whose target is not earlier than the Phase the clause names (registry rule 10)')
+def _(flag):
+    for i in ITEMS:
+        if not is_open(i): continue
+        m = re.match(r'P(\d)', i.get('target_phase') or '')
+        why = []
+        if m:
+            ph = int(m.group(1))
+            found = later_names(' '.join([i.get('activation_condition') or '', binding(i), members_text(i)]), ph)
+            accounted(i, 'phase_reading', found, why)
+            if i.get('phase_reading'): PHASE_READINGS.append((i['id'], i['target_phase'], i['phase_reading']))
+        elif i.get('phase_reading'): why.append('`phase_reading` on an item whose target is not a Phase')
+        for e in i.get('source_acceptance') or []:
+            for mv in e.get('moved') or []:
+                to = BY.get(mv.get('to') or '')
+                tm = re.match(r'P(\d)', (to or {}).get('target_phase') or '')
+                if to and tm:
+                    late = later_names(mv['clause'], int(tm.group(1)))
+                    if late: why.append('a clause moved to %s (target %s) names %s' % (to['id'], to['target_phase'], ', '.join(sorted(late))))
+        if why: flag(i['id'], '%s target %s: %s' % (i['status'], i.get('target_phase'), '; '.join(why)))
+
+# R25  what "can start today" has to mean for every clause: an ordering written anywhere is mirrored, and no clause waits for an environment or a consent that is not there.
+ORDER = re.compile(r'전에|먼저|앞서')
+ENV = re.compile(r'실제 keychain|실제 Keychain|Secret Service|keychain|Keychain|Windows|Linux|실제 기기|실제 장비|실제 Mac|두 Mac|두 PC|두 대|provider 계정|계정|동의|소유자가|소유자의|공인 인증서|production|운영 환경')
+def task_ids(s):
+    out = set(TASK_ID.findall(s))
+    for m in re.finditer(r'((?:P\d|OPS)-\d{3})([A-Z])((?:·[A-Z])+)', s):
+        for ch in [m.group(2)] + m.group(3).split('·')[1:]: out.add(m.group(1) + ch)
+    return out
+def starts_now(i):
+    return i['status'] == 'READY' or (i['status'] == 'PARTIALLY_IMPLEMENTED' and re.match(r'^(지금 할 수 있다|시작했다)', i.get('activation_condition') or ''))
+START_READINGS = []
+@check('R25', 'for every item that can start today (READY, or PARTIALLY_IMPLEMENTED with an activation condition that says so): (i) a sentence in any open item\'s activation condition, acceptance criteria, dependencies or description that puts that item, or the task it belongs to, after something ("…전에", "먼저", "앞서") is mirrored in the waiting item\'s `dependencies` (or the item that wrote the sentence says in `ordering_reading` why it does not bind), and (ii) every word in its effective acceptance or member lines that names an environment or a consent (a real keychain, Windows, Linux, real machines, an account, the owner) has a statement in `start_reading` saying that it is present today, or the clause is moved to an item that waits for it (registry rule 3)')
+def _(flag):
+    for x in ITEMS:
+        if not is_open(x): continue
+        named_away = set(n for m in x.get('ordering_reading') or [] for n in m.get('names') or [])
+        seen_y = set()
+        for f in ('activation_condition', 'acceptance_criteria', 'description'):
+            for s_ in re.split(r'(?<=[다.])\s', x.get(f) or ''):
+                if not ORDER.search(s_): continue
+                ys = set()
+                for t in task_ids(s_):
+                    if t in T and t != x.get('related_task'): ys |= set(b for b in T[t].get('backlog_ids') or [] if b in BY)
+                ys |= set(b for b in re.findall(r'BL-\d{3}', s_) if b in BY and b != x['id'])
+                for b in sorted(ys):
+                    y = BY[b]
+                    if not starts_now(y): continue
+                    seen_y.add(b)
+                    if x['id'] in ' '.join(y.get('dependencies') or []) or b in named_away: continue
+                    flag(b, '%s says in its %s "%s" and %s (%s) does not list %s as a dependency' % (x['id'], f, s_.strip()[:80], b, y['status'], x['id']))
+        stale = sorted(named_away - seen_y)
+        if stale: flag(x['id'], '`ordering_reading` names what no ordering sentence of the item reaches: %s' % ', '.join(stale))
+    for i in ITEMS:
+        if not is_open(i): continue
+        if not starts_now(i):
+            if i.get('start_reading'): flag(i['id'], '`start_reading` on an item that does not say it can start today')
+            continue
+        why = []
+        accounted(i, 'start_reading', set(ENV.findall(binding(i) + ' ' + members_text(i))), why)
+        if why: flag(i['id'], '%s: %s' % (i['status'], '; '.join(why)))
+        if i.get('start_reading'): START_READINGS.append((i['id'], i['status'], i['start_reading']))
+
+# R26  authorization inside the items that need no decision. No program can close this: the reading is done once, completely, and recorded.
+REAL = re.compile(r'실제 (?:provider|호출|실행|로그인|계정|keychain|Keychain|기기|장비|Mac|PC|공인|smoke)|로그인|OAuth|계정|production|운영 환경|소유자의 PC|두 Mac|두 PC|두 대|smoke|Keychain|keychain|Windows')
+PENDING = re.compile(r'(?<![A-Za-z0-9])C[1-8](?![0-9A-Za-z])|BL-\d{3}')
+AUTH_KEYS = ('approved_value', 'real_execution', 'pending_decision')
+AUTH_READINGS = []
+@check('R26', 'every open item that needs no decision (`no` or `merge`) carries `authorization_reading`: what the author read, clause by clause and line by line, about (approved_value) a value or decision an approved ADR lists as approved, (real_execution) real provider authentication, login, session or execution, a real keychain, production or the owner\'s accounts, and (pending_decision) a decision recorded as pending elsewhere. Every word of that kind in its activation condition, effective acceptance or member lines, and every `decision` item or pending question (C1–C8) it names outside its `dependencies`, has a statement (`names`). A portion bound to a decision (`bound`) names an open item that the item lists in `dependencies` with the sentence that the portion does not start before the answer (registry rule 13). This checks that the reading is recorded and consistent, not that it is right')
+def _(flag):
+    for i in ITEMS:
+        if not is_open(i) or i['approval_required'] == 'decision': continue
+        ar = i.get('authorization_reading')
+        if not ar: flag(i['id'], '%s (%s): no authorization_reading' % (i['approval_required'], i['status'])); continue
+        why = []
+        for k in AUTH_KEYS:
+            if not ar.get(k): why.append('authorization_reading.%s is empty' % k)
+        text = ' '.join([i.get('activation_condition') or '', binding(i), members_text(i)])
+        deps = ' '.join(i.get('dependencies') or [])
+        found = set(REAL.findall(text))
+        found |= set(x for x in PENDING.findall(text) if (not x.startswith('BL-') or (x in BY and BY[x]['status'] == 'NEEDS_APPROVAL' and x != i['id'])) and x not in deps)
+        st = ar.get('names') or []
+        named = set(n for m in st for n in m.get('names') or [])
+        if sorted(found - named): why.append('names without a statement: ' + ', '.join(sorted(found - named)))
+        if sorted(named - found): why.append('a statement names what the item does not mention: ' + ', '.join(sorted(named - found)))
+        if any(not m.get('use') for m in st): why.append('a statement without `use`')
+        for bd in ar.get('bound') or []:
+            to = BY.get(bd.get('to') or '')
+            if not to or not is_open(to): why.append('bound to %s, which is not an open item' % bd.get('to'))
+            elif not any(to['id'] in d and '시작하지 않는다' in d for d in i.get('dependencies') or []): why.append('bound to %s, and no dependency names it with "시작하지 않는다"' % to['id'])
+            if not bd.get('portion'): why.append('a bound portion without its text')
+        if why: flag(i['id'], '%s (%s): %s' % (i['approval_required'], i['status'], '; '.join(why)))
+        AUTH_READINGS.append((i['id'], i['approval_required'], ar))
+
+# R27  a clause that left an item is not restated in it (registry rule 10: one item per clause).
+@check('R27', 'a clause recorded as moved to another item (`moved` with `to`) does not stand in the acceptance criteria of the item it left, and neither do the words it has in its new home (`home_words`); the item it went to is open')
+def _(flag):
+    for i in ITEMS:
+        if not is_open(i): continue
+        acc = i.get('acceptance_criteria') or ''
+        for e in i.get('source_acceptance') or []:
+            for mv in e.get('moved') or []:
+                if not mv.get('to'): continue
+                if mv['clause'] in acc: flag(i['id'], 'the clause moved to %s still stands in its acceptance criteria: "%s"' % (mv['to'], mv['clause'][:60]))
+                elif mv.get('home_words') and mv['home_words'] in acc: flag(i['id'], 'the words the clause has in %s stand in this item\'s acceptance criteria too: "%s"' % (mv['to'], mv['home_words'][:60]))
+                if mv['to'] in BY and not is_open(BY[mv['to']]): flag(i['id'], 'a clause is moved to %s, which is %s' % (mv['to'], BY[mv['to']]['status']))
+
 
 total = 0
 print('registry_rules_check: %d items, %d tasks' % (len(ITEMS), len(TASKS['tasks'])))
@@ -451,6 +706,20 @@ for bid, cls, pr in READINGS:
     for m in pr.get('mentions') or []:
         print('          %s [%s]: %s' % (', '.join(m.get('names') or []), m.get('touch'), m.get('use')))
     if pr.get('task_paths'): print('          task paths: %s' % pr['task_paths'])
+print('R23 lines of closed limitations and rejections: %d' % LINE_SUMMARY.pop('lines', 0))
+for k, v in sorted(LINE_SUMMARY.items()): print('      %5d  %s' % (v, k))
+for l in LINE_NOTES: print('      - ' + l)
+print('R24 statements (phase_reading), as the items carry them: %d' % len(PHASE_READINGS))
+for bid, ph, st in PHASE_READINGS:
+    for m in st: print('      - %s (target %s) %s: %s' % (bid, ph, ', '.join(m.get('names') or []), m.get('use')))
+print('R25 statements (start_reading), as the items carry them: %d' % len(START_READINGS))
+for bid, stt, st in START_READINGS:
+    for m in st: print('      - %s (%s) %s: %s' % (bid, stt, ', '.join(m.get('names') or []), m.get('use')))
+print('R26 readings (authorization_reading), as the items carry them: %d' % len(AUTH_READINGS))
+for bid, cls, ar in AUTH_READINGS:
+    print('      - %s (%s) approved value: %s | real execution: %s | pending decision: %s' % (bid, cls, ar.get('approved_value'), ar.get('real_execution'), ar.get('pending_decision')))
+    for m in ar.get('names') or []: print('          %s: %s' % (', '.join(m.get('names') or []), m.get('use')))
+    for bd in ar.get('bound') or []: print('          bound to %s: %s' % (bd.get('to'), bd.get('portion')))
 print('exceptions used: %d' % len(USED_EXC))
 for cid, rec, e in USED_EXC:
     print('      - %s %s: %s%s' % (cid, rec, e['reason'], (' [tracked by %s]' % e['tracked_by']) if e.get('tracked_by') else ''))
@@ -467,6 +736,10 @@ print('      - whether an R19 statement is true (the check sees that every name 
 print('      - whether an approval list was answered item by item where the record does not say (R20 flags the records that say it was not)')
 print('      - whether an activation condition that says "지금 할 수 있다" is true (R21 checks the task, its dependencies and the wording)')
 print('      - whether related_requirements names the right ids (R10 checks presence)')
+print('      - whether a `basis` of a closed line is the right reading of the approval (R23 checks that the cited line stands in an approval list or the owner\'s record and names the number or the quoted words; "the limits" as a whole is taken to reach every numbered limit of that ADR, a status line is not)')
+print('      - whether a `phase_reading` or `start_reading` statement is true, and a later Phase or a missing environment that the item describes in words the two patterns do not hold (R24, R25)')
+print('      - whether an `authorization_reading` is right: it is the author\'s complete reading at the commit that recorded it, not a check (R26 sees that it is there, that the listed words have a statement and that a bound portion is in `dependencies`)')
+print('      - whether a clause that left an item is restated in it in other words (R27 compares the exact clause and its home words)')
 print('total flagged: %d' % total)
 if '--counts' in sys.argv:
     pathlib.Path(sys.argv[sys.argv.index('--counts') + 1]).write_text(json.dumps(C, ensure_ascii=False, indent=1) + '\n')
