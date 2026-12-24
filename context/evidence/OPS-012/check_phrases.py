@@ -108,7 +108,7 @@ def main():
     print()
     print('-- allow.json entries and how many lines each covers')
     for k, entry in enumerate(allow):
-        sel = entry['path'] + (' ~ ' + entry['line'] if 'line' in entry else '')
+        sel = entry['path'] + (' ~ /%s/' % entry['line'] if 'line' in entry else '')
         print('[%d] %d  %s' % (k, used[k], sel))
         if verbose:
             for path, no, ids, kk in allowed:

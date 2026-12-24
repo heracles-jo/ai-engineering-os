@@ -65,7 +65,31 @@ PASS: REMAINS 0, lists not in one place 0
 
 ## 실행한 명령과 결과
 
-이 절은 내용을 담은 commit에서 실행한 뒤에 채운다.
+내용을 담은 commit `acd3655`의 깨끗한 worktree에서 실행했다(macOS, 개발 장비). 그 뒤의 commit은 이 절과 저장한 출력의 줄 끝 공백, OPS-012의 `delivery`만 바꾼다: 마지막 commit에서의 실행과 PR의 CI는 PR에 적는다.
+
+| 명령 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | exit 0(`make check` 안에서 `acd3655`로 실행되었고, commit 직전의 같은 내용에서 따로도 실행했다). `PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references. Acceptance status: 18 NOT_RUN, 11 PARTIAL, 1 PASSED.` |
+| `mise exec -- make docs-check` | exit 0(같다: `make check` 안에서, 그리고 commit 직전에 따로). 위 검사와 `scripts/test_pr_audit.py`: `Ran 66 tests … OK`(출력의 `pr-audit: … nothing can be concluded` 줄들은 그 test가 일부러 만든 실패 입력이다) |
+| `mise exec -- make check` | exit 0 (2026-12-24T02:46:55Z–02:49:28Z, Go test는 대부분 cache). web: lint, `Tests 77 passed (77)`, build. Go: fmt-check, vet, test(`ok` 23 package, 실패 없음), build, linux build. docs-check(위). compose-check: `Ran 67 tests … OK`. contract-check: `buf` generate·format·lint·build, `go test ./api/...` |
+| `python3 -c 'import json;json.load(open("context/ACTIVE_TASKS.yaml"))'` | exit 0 |
+| `python3 context/evidence/OPS-012/check_phrases.py -v` | exit 0, `PASS: REMAINS 0, lists not in one place 0` |
+| `python3 context/evidence/OPS-012/check_survey.py` | exit 0, 넓은 검색 248줄 가운데 표에 없는 것 0 |
+| `git diff --check origin/main..HEAD` | **`acd3655`에서는 exit 2였다**: 저장한 출력 셋(`raw_matches_main_cb37a8b.txt`, `named_docs_matches_main_cb37a8b.txt`, `check_phrases_output.txt`)의 열일곱 줄에 줄 끝 공백이 있었다(240자에서 자른 자리가 공백이거나, 끝이 공백인 정규식을 그대로 찍었다). 다음 commit에서 두 검색 script가 줄 끝 공백을 지우고 점검이 정규식을 `/…/` 사이에 찍게 고쳐 출력을 다시 만들었다. 문서와 정책 파일에는 없었다 |
+| 추가된 줄의 비공개 정보 검사 (`git diff origin/main..HEAD`의 `+` 줄에서 IP 주소, home directory 경로, 임시 directory 경로, e-mail 주소, 계정 이름, 장비 이름, ssh 명령) | 걸린 줄 0 |
+| `cmp`로 지시 28–31의 네 파일을 받은 파일과 비교 | 넷 다 byte가 같다 |
+| AGENTS.md의 금지 문장(`- 금지 그대로: 자기 변경의 승인, … 이 지침을 바꿔 자기 권한을 넓히는 것.`)이 main과 HEAD에 한 번씩 있는가 | 있다(1, 1). main의 13–20행(자율 진행부터 전달 상태까지)은 HEAD에 그대로 있다. `git diff -U0 origin/main -- AGENTS.md`의 hunk는 3 |
+| ACTIVE_TASKS에서 바뀐 기존 task 기록 | P1-GATE 하나, 바뀐 key는 `acceptance`와 `note`. `status`는 `BLOCKED`. 맨 위의 `phase`·`gate` 기록은 main과 같다. 새 기록은 OPS-012 하나 |
+| `git diff origin/main..HEAD --name-only`에 `.github/`, `scripts/`, `Makefile`, `policies/`, `db/`, `internal/`, `cmd/`, `web/`, `api/`, 헌법, `evals/`, `docs/TRACEABILITY.csv`, GEMINI.md가 있는가 | 없다 |
+| `git status --short` | 빈 출력 |
+
+실행하지 않은 것: `make test-integration`, `make test-compose`, e2e(문서 변경이라 닿지 않는다. PR의 CI가 돌린다), 독립 리뷰.
+
+### 열려 있는 PR #48과의 병합 (읽기만 했다)
+
+`git merge-tree --write-tree --name-only HEAD origin/agent/OPS-009-1`(`acd3655`와 `880a61b`, 공통 조상 `cb37a8b`): 충돌은 AGENTS.md와 `context/PROJECT_STATUS.md` 둘이다. 나머지(CLAUDE.md, `prompts/MASTER_PROMPT.md`, `docs/ROADMAP.md`, `docs/SELF_DEVELOPMENT_RUNBOOK.md`, `docs/TASK_CATALOG.md`, `context/HANDOFF.md`, `context/ACTIVE_TASKS.yaml`)는 저절로 합쳐지고, 합쳐진 `context/ACTIVE_TASKS.yaml`은 JSON으로 읽힌다(task 60개).
+
+PR #48이 더하는 글에는 지시 31 전의 규칙을 적은 문장이 있다(`phrases.json`으로 그 PR의 더한 줄을 보았다): ADR-036의 두 곳("Phase 전환이 사람의 승인이라는 것은 그대로다(AGENTS.md)", 대조표의 AGENTS.md "다음 Phase 진입은 사람 gate 승인" 행), `context/BACKLOG.yaml`의 몇 항목("P4 진입 자체는 소유자의 Phase 승인이다", "P4 진입의 승인은 사람 gate다", 활성화 조건 "P1 gate 승인 때"), 2026-12-23 backlog 감사 기록과 그 PR의 증거. 이 변경의 범위 밖이다(main에 없는 파일). 두 PR이 다 들어간 뒤에 ADR-036에 날짜가 있는 주를 달고 BL-102와 그 항목들을 갱신해야 새 규칙과 어긋나는 문장이 남지 않는다(ADR-038 한계 9).
 
 ## ADR-035 결정 2의 자체 점검
 

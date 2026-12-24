@@ -9,4 +9,4 @@ git grep -nE '승인|[Aa]pprov|operator (accept|review)' "$REV" -- \
   docs/PROJECT_CONSTITUTION.md policies/POLICY_REGISTRY.yaml \
   docs/ROADMAP.md docs/specifications/ROADMAP.md docs/specifications/EVOLUTION.md docs/specifications/SDLC.md \
   docs/DEVELOPMENT_TRANSITION.md docs/MULTI_AI_DEVELOPMENT_POLICY.md docs/SELF_DEVELOPMENT_RUNBOOK.md docs/TASK_CATALOG.md |
-  sed -e "s|^$REV:||" | cut -c1-240
+  sed -e "s|^$REV:||" | cut -c1-240 | sed -e 's/[[:space:]]*$//'

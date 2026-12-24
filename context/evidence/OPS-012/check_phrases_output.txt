@@ -90,7 +90,7 @@ prompts/phases/P6.md:12 [no-auto-entry]
       context/gates/P1_GATE.md:408 [human-gate,report-then-approval]
       context/gates/P1_GATE.md:413 [p2-waits-for-answer]
       context/gates/P1_GATE.md:421 [phase-approval]
-[5] 7  context/PROJECT_STATUS.md ~ ^- 2026-12-(19|2[0-4])( [가-힣]+)?: 
+[5] 7  context/PROJECT_STATUS.md ~ /^- 2026-12-(19|2[0-4])( [가-힣]+)?: /
       context/PROJECT_STATUS.md:12 [gate-then-human]
       context/PROJECT_STATUS.md:13 [human-gate]
       context/PROJECT_STATUS.md:57 [p4-approval]
@@ -98,33 +98,33 @@ prompts/phases/P6.md:12 [no-auto-entry]
       context/PROJECT_STATUS.md:108 [gate-then-human]
       context/PROJECT_STATUS.md:109 [gate-then-human]
       context/PROJECT_STATUS.md:121 [p2-waits-for-answer]
-[6] 1  context/HANDOFF.md ~ ^- \*\*2026-12-24 \(gate 보고서, 독립 리뷰 1차 뒤\)\*\*
+[6] 1  context/HANDOFF.md ~ /^- \*\*2026-12-24 \(gate 보고서, 독립 리뷰 1차 뒤\)\*\*/
       context/HANDOFF.md:52 [p2-waits-for-answer]
-[7] 1  context/HANDOFF.md ~ ^- \*\*P1 gate는 통과하지 않았다: 준비만 main에 있다\.\*\*
+[7] 1  context/HANDOFF.md ~ /^- \*\*P1 gate는 통과하지 않았다: 준비만 main에 있다\.\*\*/
       context/HANDOFF.md:57 [gate-then-human]
-[8] 1  context/HANDOFF.md ~ ^- 고친 binary\(main `9bac5d1`\)로 실제 두 대 실행을 다시 했다
+[8] 1  context/HANDOFF.md ~ /^- 고친 binary\(main `9bac5d1`\)로 실제 두 대 실행을 다시 했다/
       context/HANDOFF.md:60 [gate-then-human]
-[9] 1  context/HANDOFF.md ~ ^- \*\*다음\.\*\* P1-001D의 5차 리뷰
+[9] 1  context/HANDOFF.md ~ /^- \*\*다음\.\*\* P1-001D의 5차 리뷰/
       context/HANDOFF.md:71 [human-gate,not-before-approval]
-[10] 1  context/HANDOFF.md ~ ^- #21과 #23의 CI는 각각
+[10] 1  context/HANDOFF.md ~ /^- #21과 #23의 CI는 각각/
       context/HANDOFF.md:162 [not-before-approval]
-[11] 1  context/HANDOFF.md ~ ^- 보고서의 결정 사항 세 가지\(gate 승인,
+[11] 1  context/HANDOFF.md ~ /^- 보고서의 결정 사항 세 가지\(gate 승인,/
       context/HANDOFF.md:489 [human-gate]
-[12] 1  context/HANDOFF.md ~ P1은 사람 승인 전 착수하지 않는다
+[12] 1  context/HANDOFF.md ~ /P1은 사람 승인 전 착수하지 않는다/
       context/HANDOFF.md:507 [not-before-approval]
 [13] 3  docs/P0_PLAN.md
       docs/P0_PLAN.md:4 [no-auto-entry]
       docs/P0_PLAN.md:23 [human-gate]
       docs/P0_PLAN.md:48 [not-before-approval]
-[14] 1  prompts/phases/P0.md ~ 다음 P1로 자동 진입 금지
+[14] 1  prompts/phases/P0.md ~ /다음 P1로 자동 진입 금지/
       prompts/phases/P0.md:12 [no-auto-entry]
-[15] 1  prompts/phases/P7.md ~ 다음 release로 자동 진입 금지
+[15] 1  prompts/phases/P7.md ~ /다음 release로 자동 진입 금지/
       prompts/phases/P7.md:12 [no-auto-entry]
-[16] 1  docs/security/THREAT_MODEL.md ~ T-19
+[16] 1  docs/security/THREAT_MODEL.md ~ /T-19/
       docs/security/THREAT_MODEL.md:53 [human-gate]
-[17] 1  docs/specifications/ROADMAP.md ~ ^Phase gates: 
+[17] 1  docs/specifications/ROADMAP.md ~ /^Phase gates: /
       docs/specifications/ROADMAP.md:2 [operator-review]
-[18] 1  docs/runbooks/P1_GATE_SMOKE.md ~ 이 절차로 Phase 전환을 승인하지 않는다
+[18] 1  docs/runbooks/P1_GATE_SMOKE.md ~ /이 절차로 Phase 전환을 승인하지 않는다/
       docs/runbooks/P1_GATE_SMOKE.md:3 [smoke-does-not-approve]
 
 -- REMAINS (old phrasing, no note on the line, not in allow.json)

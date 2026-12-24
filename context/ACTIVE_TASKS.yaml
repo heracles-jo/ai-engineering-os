@@ -644,8 +644,8 @@
       "evidence": "context/evidence/OPS-012/",
       "note": "문서 변경뿐이다. gate 자체(AGENTS.md, CLAUDE.md, prompts/)를 고치므로 명시 승인이 필요한 변경이고, 소유자가 지시 31 §7로 이 범위의 정책 변경·문서 변경·검증 절차 변경과 그 PR의 merge를 승인했다(\"기존 독립 리뷰, CI, 보호 규칙 및 품질 기준은 준수한다\"). 헌법, 정책 registry, docs/TRACEABILITY.csv, evals/CASES.json, GEMINI.md는 고치지 않았다: 까닭은 survey.md에 있다(POL-029의 글은 gate 미충족 시 착수 금지이고 수동 승인을 말하지 않는다. GEMINI.md에는 수동 전환을 말하는 문장이 없고 AGENTS.md를 그대로 읽는다). 지시의 글이 정하지 않아 agent가 정한 것은 ADR-038 \"적용 세부\" 1–9와 \"적용 시점\"이다. backlog registry(context/BACKLOG.yaml)는 PR #48에 있고 main에 없다: BL-102의 갱신은 그 PR에서나 그 뒤에 한다. 구현은 Claude Code이므로 첫 reviewer는 Codex CLI다(ADR-027)",
       "delivery": {
-        "implemented": "YES branch agent/OPS-012-1의 commit(ADR-038, AGENTS.md 등 문서, 소유자 지시 28–31의 원문, 조사 기록과 이 기록). push 전이다",
-        "tested": "PENDING 실행한 명령과 결과는 context/evidence/OPS-012/README.md에 적는다",
+        "implemented": "YES branch agent/OPS-012-1의 commit acd3655(ADR-038, AGENTS.md 등 문서, 소유자 지시 28–31의 원문, 조사 기록과 이 기록)와 그 뒤의 commit(증거의 실행 기록, 저장한 출력의 줄 끝 공백, 이 delivery). push 전이다",
+        "tested": "YES acd3655에서(개발 장비): python3 scripts/validate_bundle.py PASS, mise exec -- make docs-check 성공(66 tests), mise exec -- make check exit 0(web 77 tests, Go ok 23 package, compose 67 tests, contract-check), 조사 점검 둘 PASS. git diff --check는 acd3655에서 저장한 출력의 줄 끝 공백으로 실패했고 다음 commit에서 고쳤다. 문서 변경이라 make test-integration·test-compose·e2e는 실행하지 않았다(PR의 CI가 돌린다). 기록: context/evidence/OPS-012/README.md. 마지막 commit에서의 실행은 PR에 적는다",
         "pr": "NO 아직 없다",
         "ci": "PENDING PR이 없다",
         "review": "PENDING 두 독립 리뷰(Codex CLI, 새 문맥의 reviewer)는 아직 없다",
