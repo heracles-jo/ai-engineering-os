@@ -1,5 +1,48 @@
 # OPS-013: backlog registry에 할 변경의 목록
 
+## 적용됨 (2026-12-24, task OPS-014)
+
+- **이 목록은 registry(`context/BACKLOG.yaml`)에 반영되었고, 이제 지난 기록이다.** 아래의 글은 PR #52의 5차 독립 리뷰가 본 그대로 두었다(이 머리만 더했다). 항목의 지금 값은 registry에 있다: 이 목록과 registry가 다르면 registry가 맞다. 반영하며 항목마다 [ADR-036](../../../docs/adr/ADR-036.md)의 정의에 다시 대어 보았고, 이 목록의 제안과 다르게 적은 것과 그 까닭은 [OPS-014의 증거](../OPS-014/README.md)에 있다.
+- 아래의 "N-번호"는 이 목록 안의 이름이었다. registry의 id와의 대응은 아래 표다. [task catalog](../../../docs/TASK_CATALOG.md), [차이 분석](../../../docs/architecture/COMMAND_CENTER_GAP.md), ADR-039에 남은 N-번호는 이 표로 읽는다(catalog와 차이 분석의 것을 id로 고치는 일은 BL-265).
+- 5차 독립 리뷰의 low 셋을 이렇게 닫았다. T1: N-18(BL-250)의 수용 기준 가운데 Windows의 CI에서 보는 부분을 BL-245의 답에 조건으로 걸었다(그 답 전에는 그 부분을 시작하지 않는다고 registry의 그 항목이 적는다). T2: 아래 머리의 "이 목록의 글이 그것과 다르면 그쪽이 맞다"는 이 목록이 원본보다 가볍게 적은 곳에 대한 문장으로 읽는다: 이 목록이 task catalog의 칸보다 일부러 엄하게 적은 줄(N-07, N-09, N-10, N-20, BL-225의 (가))은 registry가 그 엄한 쪽이나 그보다 무거운 쪽으로 적었다. T3: 아래 머리가 세 구분을 풀어 적은 글은 작성자의 말이고 정의가 아니다: 정의는 ADR-036 결정 6과 적용 세부 3이고 registry에는 그 정의로 적었다. 목록을 지난 기록으로 두었으므로 그 두 문장을 고쳐 쓰지 않고 여기에 읽는 법을 적었다.
+
+| 이 목록의 이름 | registry의 항목 | 구분·상태 (반영한 때) | 비고 |
+|---|---|---|---|
+| N-01 | BL-235 | `merge`·SCHEDULED |  |
+| N-02 | BL-236 | `decision`·NEEDS_APPROVAL |  |
+| N-03 | BL-237 | `merge`·SCHEDULED |  |
+| N-04, N-05 | — | — | 목록이 만들지 않은 번호다(BL-049, BL-045에 든다) |
+| N-06 | BL-238 | `merge`·BLOCKED | P2-007과 P2-010이 기다리는 답(BL-236, BL-245) 뒤여서 BLOCKED |
+| N-07 | BL-239 | `merge`·SCHEDULED |  |
+| N-08 | BL-240 | `no`·SCHEDULED |  |
+| N-09 | BL-241 | `no`·SCHEDULED | 실장비의 몫은 BL-264 |
+| N-10 | BL-242 | `no`·SCHEDULED | 실장비의 몫은 BL-264 |
+| N-11 | BL-243, BL-260 | `decision`·NEEDS_APPROVAL / `decision`·NEEDS_APPROVAL | (가)·(나)는 BL-243(P7), (다)는 BL-260(P2): BL-047(P2)이 (다)의 답을 기다리고 한 항목은 뒤 Phase의 항목을 기다릴 수 없다 |
+| N-12 | BL-244 | `no`·SCHEDULED |  |
+| N-13 | BL-245 | `decision`·NEEDS_APPROVAL |  |
+| N-14 | BL-246 | `no`·SCHEDULED |  |
+| N-15 | BL-247 | `no`·BLOCKED |  |
+| N-16 | BL-248 | `no`·BLOCKED |  |
+| N-17 | BL-249 | `decision`·NEEDS_APPROVAL |  |
+| N-18 | BL-250 | `merge`·SCHEDULED | 수용 기준의 Windows CI 부분을 BL-245의 답에 조건으로 걸었다(5차 리뷰의 T1) |
+| N-19 | BL-251 | `no`·SCHEDULED |  |
+| N-20 | BL-252 | `decision`·NEEDS_APPROVAL |  |
+| N-21 | BL-253 | `no`·SCHEDULED | target은 P7(끝나는 때), task마다의 몫은 P2부터 |
+| N-22 | BL-254 | `decision`·NEEDS_APPROVAL |  |
+| N-23 | BL-255 | `decision`·NEEDS_APPROVAL |  |
+| N-24 | BL-256 | `decision`·NEEDS_APPROVAL |  |
+| N-25 | BL-257 | `merge`·SCHEDULED |  |
+| N-26 | BL-258 | `no`·SCHEDULED |  |
+| N-27 | BL-259 | `decision`·NEEDS_APPROVAL |  |
+| 1절 BL-225의 (가)와 BL-126의 P2의 몫 | BL-261 | `merge`·SCHEDULED | 한 항목으로 묶고 무거운 쪽(`merge`)으로 적었다: 목록은 (가)를 `없음`으로 제안했다 |
+| 1절 BL-044의 (가) | BL-262 | `merge`·SCHEDULED |  |
+| 1절 BL-050의 (가) | BL-263 | `merge`·SCHEDULED |  |
+| (목록에 없다) 장비 대기: Intel Mac, Linux arm64, arm64의 Windows | BL-264 | `no`·BLOCKED | N-09·N-10과 BL-035의 실장비의 몫 |
+| (목록에 없다) 문서의 N-번호를 registry의 id로 | BL-265 | `no`·SCHEDULED |  |
+| (목록에 없다) 소유자 지시 11–18의 기록 | BL-266 | `decision`·NEEDS_APPROVAL |  |
+
+1–3절이 든 기존 항목은 id가 그대로다: BL-035는 (가)가 그 항목에 남았고(`merge`, BLOCKED: BL-236과 BL-245의 답 뒤), (나)는 BL-247, (다)의 Intel Mac은 BL-241과 BL-264, 실제 Linux 기기는 BL-047이다. (가)의 범위에서 뺀 key와 state 파일을 지키는 방식은 BL-236이다.
+
 - 이 파일은 **목록**이다. **registry(`context/BACKLOG.yaml`)는 2026-12-24부터 main에 있다**(OPS-009, PR #48의 squash merge `1053caa`. 항목 234). 이 목록을 쓸 때에는 main에 없었고(이 branch의 base는 main `cb37a8b`였다) OPS-009의 branch에만 있었다: 그래서 registry를 여기서 만들거나 고치지 않았다. **지금도 이 변경은 registry를 고치지 않는다**: 이 목록은 적용할 변경의 목록으로 남고, 적용은 이 변경이 main에 들어간 뒤의 따로 하는 변경이 ADR-036의 절차로 한다. main을 들인 뒤(merge `bcf9fd9`) 이 목록이 든 항목 54개를 main의 registry와 다시 견주었다: `14c2664`와 main 사이에 바뀐 항목은 BL-102의 note 하나이고 이 목록이 든 항목이 아니다. 아래 줄의 "OPS-009 branch"는 견준 때의 자리를 적은 기록이다.
 - 견준 registry: OPS-009 branch의 commit `2f77ec3`의 `context/BACKLOG.yaml`(항목 233). 처음에는 `880a61b`(항목 229)와 견주었고, 1차 독립 리뷰 뒤에 `e6614b6`(항목 231)과, 이어서 `2f77ec3`과 다시 견주었다: 그 사이에 더해진 것은 BL-230–BL-233이고(이 목록이 바꿀 것이 없다: 3절), 이 목록이 든 항목의 제목·상태·우선순위·target·승인 구분은 바뀌지 않았다. `e6614b6`과 `2f77ec3` 사이에 이 목록이 든 항목 가운데 글이 바뀐 것은 BL-024(수용 기준에서 BL-220으로 옮긴 구절을 뺐다), BL-048(읽기의 문장 부호), BL-227(주가 더해졌다: 그때 이 목록이 적었던 "실제 CLI 검증 단계에만 선행한다"와 어긋나지 않는다고 보았으나 그 글은 BL-227의 둘째 꼴을 빠뜨린 것이었고 2차 리뷰 뒤에 3절의 줄을 두 꼴로 고쳤다), BL-230이다. 표 머리의 "880a61b의 상태"는 그 뒤에도 같다. 2차 독립 리뷰 뒤에 다시 보았을 때도 그 branch는 `2f77ec3`이었다: BL-227과 BL-076의 글(실제 Runtime 설정에 쓰는 검증의 선행)을 그 commit의 registry에서 직접 읽고 3절의 두 줄을 고쳤다. 3차 독립 리뷰 뒤(2026-12-24)에 그 branch는 `14c2664`였다(항목 234: BL-234가 더해졌다. ADR-038의 다음 수정 때 볼 것이고 이 목록이 바꿀 것이 없다). 이 목록이 든 항목 54개를 그 commit의 registry와 다시 견주었다: 없는 id가 없고, 제목·상태·우선순위·target·승인 구분이 바뀐 것이 없다. 글이 바뀐 것은 BL-076 하나다(활성화 조건의 "P2 진입 승인 뒤"가 ADR-038에 맞춰 "P2에 들어간 뒤의"로 고쳐지고 주가 더해졌다: 의존 — BL-227 전에는 소유자의 실제 Runtime 설정에 쓰는 검증을 시작하지 않는다 — 과 승인 구분 merge는 그대로다). 1절의 괄호 안 상태 열다섯과 3절의 승인 구분 스물둘도 그 registry와 같다. 그 뒤에 registry가 바뀌면 아래의 id와 상태를 다시 대어 본다.
 - 근거: 소유자 지시 28 §6("BL-076, BL-077 등 기존 관련 Backlog와 연결하고 중복 Task를 생성하지 않는다.")과 §12("기존에 설계된 기능에 대해 새로운 중복 Task를 생성하지 않는다."), 지시 29 §5("중복 없이 재분류한다". BL-035의 Windows 작업을 P7에서 P2로 — 명시 승인. BL-047은 P2 유지. OS 종속성 항목의 재분류), 지시 30의 5·6(장비가 없어 못 하는 검증은 별도 backlog, BL-035와 BL-047은 구현과 실장비 검증을 가른다, 장비 대기는 gate를 막지 않는다). 결정은 [ADR-039](../../../docs/adr/ADR-039.md), [ADR-040](../../../docs/adr/ADR-040.md).
