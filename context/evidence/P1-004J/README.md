@@ -407,7 +407,7 @@ macOS arm64, Go 1.27.5, Git 2.54.0. 임시 `GOCACHE`와 `GOPROXY=off GOTOOLCHAIN
 
 기록을 쓴 agent(새 문맥의 Claude Code subagent)가 이 문서, PR #57, 두 reviewer의 보고서 여섯을 읽고 적었다. 구현자도 reviewer도 아니다. `216b5a6` 위에 `main`(`e0dfb15`: PR #53이 들어온 것)을 합쳤고(`8dbd59f`, 충돌 없음) 그 위에 이 commit을 쌓았다. 바꾼 것은 기록뿐이다: `context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, `context/audits/2026-12-23_BACKLOG_AUDIT.md`, 이 파일. code, test, ADR, runbook은 `216b5a6` 그대로다. 두 reviewer는 `216b5a6`도 이 commit도 아직 보지 않았다: 위 표의 지적은 그 reviewer가 닫을 때까지 열려 있다.
 
-**넣은 것.** task P1-004J의 기록(상태 IN_REVIEW, 구절마다의 `acceptance_result`, `expected_files`에 runbook과 증거 directory, `delivery` 여덟 칸), BL-141과 BL-182(READY 그대로. `related_pr`, `verification_evidence`, 실제 diff에 맞춘 `approval_reason`, 줄마다의 처분을 적은 `note`. 2026-12-25의 자기 점검: 두 칸은 `main`에 있는 대로 다시 비웠다. 맨 아래 "기록의 자기 점검".), 새 항목 둘(BL-271, BL-272), 상태 문서 둘과 감사 보고의 수. 추적성 표(`docs/TRACEABILITY.csv`)는 고치지 않았다: 그 표의 행은 정책마다이고 이 task가 그 행의 상태(PARTIAL)를 바꾸는 증거를 더하지 않는다.
+**넣은 것.** task P1-004J의 기록(상태 IN_REVIEW, 구절마다의 `acceptance_result`, `expected_files`에 runbook과 증거 directory, `delivery` 여덟 칸), BL-141과 BL-182(READY 그대로. `related_pr`, `verification_evidence`, 실제 diff에 맞춘 `approval_reason`, 줄마다의 처분을 적은 `note`. 2026-12-25의 자기 점검: 두 칸은 `main`에 있는 대로 다시 비웠다. 맨 아래 "기록의 자기 점검".), 새 항목 둘(BL-279, BL-280), 상태 문서 둘과 감사 보고의 수. 추적성 표(`docs/TRACEABILITY.csv`)는 고치지 않았다: 그 표의 행은 정책마다이고 이 task가 그 행의 상태(PARTIAL)를 바꾸는 증거를 더하지 않는다.
 
 **하지 않은 것.** BL-141과 BL-182를 VERIFIED_DONE으로 고치지 않았다: registry의 상태는 진행을 따라 적지 않고, task가 DONE이 되는 변경(merge와 `main`에서의 확인을 적는 변경)에서 고친다(ADR-036 적용 세부 2, registry 규칙 3). `related_commit`은 비워 두었다(`main`의 commit이 아직 없다). `verification_evidence`에는 그것이 닫는 근거가 아니라는 말과 이 문서의 자리를 적었다 (2026-12-25의 자기 점검: 두 칸은 `main`에 있는 대로 다시 비웠다. 맨 아래 "기록의 자기 점검".). 승인은 필요하고 아직 없다고 적었다: 승인으로 적은 것은 없다.
 
@@ -415,39 +415,39 @@ macOS arm64, Go 1.27.5, Git 2.54.0. 임시 `GOCACHE`와 `GOPROXY=off GOTOOLCHAIN
 
 | 위 표의 id | reviewer가 준 구분 | 간 곳 |
 |---|---|---|
-| A-L5 (c) | 관찰(L5는 low) | BL-271 `P1-004J 1차 / reviewer A L5 (c)` |
-| A-L6 | low | BL-271 `P1-004J 1차 / reviewer A L6` |
-| A-B1, 구현자의 범위 밖 발견(`createFailed`) | 범위 밖 등록 대상(심각도 미지정) | BL-271 `P1-004J 1차 / reviewer A B1` |
-| A-B2 | 범위 밖 등록 대상(심각도 미지정) | BL-271 `P1-004J 1차 / reviewer A B2` |
-| A-B3 | 범위 밖 등록 대상(심각도 미지정) | BL-271 `P1-004J 1차 / reviewer A B3` |
-| A-B4 | 범위 밖 등록 대상(심각도 미지정) | BL-271 `P1-004J 1차 / reviewer A B4` |
-| A-B5 | 범위 밖 등록 대상(심각도 미지정) | BL-272 `P1-004J 1차 / reviewer A B5` |
-| B-L2의 뒷부분 | low | BL-271 `P1-004J 1차 / reviewer B L2의 뒷부분` |
-| B-L4 | low | BL-271 `P1-004J 1차 / reviewer B L4` |
-| B-L6의 남는 test | low | BL-271 `P1-004J 1차 / reviewer B L6의 남는 test` |
-| B-L8 | low | BL-271 `P1-004J 1차 / reviewer B L8` |
-| B-L10 | low | BL-271 `P1-004J 1차 / reviewer B L10` |
-| B-N4 (1차) | 관찰(결함 아님) | BL-271 `P1-004J 1차 / reviewer B N4` |
-| A-O2 | 관찰 | BL-271 `P1-004J 2차 / reviewer A O2` |
-| A-O3 | 관찰 | BL-271 `P1-004J 2차 / reviewer A O3` |
-| B-N3 (2차) | note | BL-271 `P1-004J 2차 / reviewer B N3` |
-| B-R2-2의 나머지(시작하지 못한 git) | low | BL-271 `P1-004J 2차 / reviewer B R2-2의 나머지` |
-| B-N6 | note | BL-271 `P1-004J 2차 / reviewer B N6` |
-| A-R3-2 (Windows) | low | BL-272 `P1-004J 3차 / reviewer A R3-2`. 문서의 몫은 `216b5a6` |
-| B-R3-1 (Windows) | low | BL-272 `P1-004J 3차 / reviewer B R3-1`. 문서의 몫은 `216b5a6` |
-| B-N2 (3차) | note | BL-271 `P1-004J 3차 / reviewer B N2` |
-| B-N4 (3차) | note | BL-271 `P1-004J 3차 / reviewer B N4`(reviewer가 등록을 요구한 것은 아니다) |
-| B-N5 (3차) | note | BL-271 `P1-004J 3차 / reviewer B N5` |
-| A의 3차 관찰 둘 | 관찰 | BL-271 `P1-004J 3차 / reviewer A 관찰 1`, `관찰 2` |
-| 구현자, 조정 agent, 두 reviewer가 "확인하지 않았다"고 적은 것 | 결함이 아니다 | BL-271 `P1-004J / 확인하지 않은 것` |
+| A-L5 (c) | 관찰(L5는 low) | BL-279 `P1-004J 1차 / reviewer A L5 (c)` |
+| A-L6 | low | BL-279 `P1-004J 1차 / reviewer A L6` |
+| A-B1, 구현자의 범위 밖 발견(`createFailed`) | 범위 밖 등록 대상(심각도 미지정) | BL-279 `P1-004J 1차 / reviewer A B1` |
+| A-B2 | 범위 밖 등록 대상(심각도 미지정) | BL-279 `P1-004J 1차 / reviewer A B2` |
+| A-B3 | 범위 밖 등록 대상(심각도 미지정) | BL-279 `P1-004J 1차 / reviewer A B3` |
+| A-B4 | 범위 밖 등록 대상(심각도 미지정) | BL-279 `P1-004J 1차 / reviewer A B4` |
+| A-B5 | 범위 밖 등록 대상(심각도 미지정) | BL-280 `P1-004J 1차 / reviewer A B5` |
+| B-L2의 뒷부분 | low | BL-279 `P1-004J 1차 / reviewer B L2의 뒷부분` |
+| B-L4 | low | BL-279 `P1-004J 1차 / reviewer B L4` |
+| B-L6의 남는 test | low | BL-279 `P1-004J 1차 / reviewer B L6의 남는 test` |
+| B-L8 | low | BL-279 `P1-004J 1차 / reviewer B L8` |
+| B-L10 | low | BL-279 `P1-004J 1차 / reviewer B L10` |
+| B-N4 (1차) | 관찰(결함 아님) | BL-279 `P1-004J 1차 / reviewer B N4` |
+| A-O2 | 관찰 | BL-279 `P1-004J 2차 / reviewer A O2` |
+| A-O3 | 관찰 | BL-279 `P1-004J 2차 / reviewer A O3` |
+| B-N3 (2차) | note | BL-279 `P1-004J 2차 / reviewer B N3` |
+| B-R2-2의 나머지(시작하지 못한 git) | low | BL-279 `P1-004J 2차 / reviewer B R2-2의 나머지` |
+| B-N6 | note | BL-279 `P1-004J 2차 / reviewer B N6` |
+| A-R3-2 (Windows) | low | BL-280 `P1-004J 3차 / reviewer A R3-2`. 문서의 몫은 `216b5a6` |
+| B-R3-1 (Windows) | low | BL-280 `P1-004J 3차 / reviewer B R3-1`. 문서의 몫은 `216b5a6` |
+| B-N2 (3차) | note | BL-279 `P1-004J 3차 / reviewer B N2` |
+| B-N4 (3차) | note | BL-279 `P1-004J 3차 / reviewer B N4`(reviewer가 등록을 요구한 것은 아니다) |
+| B-N5 (3차) | note | BL-279 `P1-004J 3차 / reviewer B N5` |
+| A의 3차 관찰 둘 | 관찰 | BL-279 `P1-004J 3차 / reviewer A 관찰 1`, `관찰 2` |
+| 구현자, 조정 agent, 두 reviewer가 "확인하지 않았다"고 적은 것 | 결함이 아니다 | BL-279 `P1-004J / 확인하지 않은 것` |
 | A-L7, A-N3 | low | 이 commit의 기록(task 기록, `expected_files`, BL-141·BL-182, 상태 문서, 승인의 까닭 넷). reviewer A가 닫는다 |
 | B-L11, B-R2-4 | low | 이 commit의 기록(위와 같다. `context/HANDOFF.md`의 P1-004C 인계에 남아 있던 옛 문장 둘에는 날짜를 단 주를 더했다). reviewer B가 닫는다 |
-| A-R3-1, B-R3-2 (스스로 죽은 git), B-N1·B-N3 (3차) | low, note | `216b5a6`의 문서. registry에 넣지 않았다: 그 reviewer들이 닫지 않으면 BL-271의 줄로 더한다 |
+| A-R3-1, B-R3-2 (스스로 죽은 git), B-N1·B-N3 (3차) | low, note | `216b5a6`의 문서. registry에 넣지 않았다: 그 reviewer들이 닫지 않으면 BL-279의 줄로 더한다 |
 | B-N1 (1차), B-N4 (2차) | note | 등록하지 않았다: reviewer가 선택이라고 적었거나(1차 N1) 까닭이 적힌 것을 보고 받아들였다(2차 N4) |
 
-ADR-026이 "(backlog에 적는다)"로 약속한 네 곳: 운영자가 준 경로와 운영 체제의 오류에 든 경로는 BL-271, Windows에서 신호로 끝난 git은 BL-272, 시작하지 못한 git은 BL-271, schema의 inventory를 고정해 두고 대조하는 test는 BL-271이다.
+ADR-026이 "(backlog에 적는다)"로 약속한 네 곳: 운영자가 준 경로와 운영 체제의 오류에 든 경로는 BL-279, Windows에서 신호로 끝난 git은 BL-280, 시작하지 못한 git은 BL-279, schema의 inventory를 고정해 두고 대조하는 test는 BL-279이다.
 
-위 "어느 오류를 남겼는가"의 줄 번호는 그 절을 쓴 commit의 것이다. `0f0b487`(과 지금)에서 운영자가 준 경로를 그대로 싣는 두 문장은 `internal/backup/backup.go`의 290행(`exists already`)과 510행(`is not a directory`)이다(`234c3dc`에서는 283·503행). BL-271의 줄은 두 번호를 다 적는다.
+위 "어느 오류를 남겼는가"의 줄 번호는 그 절을 쓴 commit의 것이다. `0f0b487`(과 지금)에서 운영자가 준 경로를 그대로 싣는 두 문장은 `internal/backup/backup.go`의 290행(`exists already`)과 510행(`is not a directory`)이다(`234c3dc`에서는 283·503행). BL-279의 줄은 두 번호를 다 적는다.
 
 **이 commit에서 돌린 것**(기록과 registry의 검사다. 제품 test는 돌리지 않았다: 이 commit은 `context/` 아래의 기록만 바꾼다. macOS, 시스템의 python3 3.9).
 
@@ -462,7 +462,7 @@ ADR-026이 "(backlog에 적는다)"로 약속한 네 곳: 운영자가 준 경�
 | registry를 `origin/main`의 것과 field마다 견줌 | 아래 |
 | 이 commit이 더한 줄의 개인 정보 검사(home 경로, e-mail 주소, IP 주소, 접속 문자열, host와 계정의 이름, 임시 경로) | 걸린 것 0 |
 
-**번호는 옮겨질 수 있다.** 새 항목의 번호는 이 branch의 tree에서 270 다음의 둘이다(번호가 파일의 순서대로 이어지는지를 R01이 본다). 조정 agent가 알렸다: 열려 있는 다른 PR(#55)도 같은 첫 번호의 항목을 만들고 먼저 merge될 것이어서, 그 `main`을 다시 합칠 때 이 두 항목의 번호를 그 뒤의 번호로 옮긴다. 옮길 때 고칠 곳: registry의 두 항목과 BL-141·BL-182의 `note`, `incremental_checks`의 줄, task P1-004J의 기록(`acceptance_result`, `note`, `delivery`), `context/HANDOFF.md`와 `context/PROJECT_STATUS.md`의 P1-004J의 글, 감사 보고의 "task P1-004J의 기록"과 두 표의 줄, 이 문서. 그 뒤에 수를 registry에서 다시 센다.
+**번호는 옮겨질 수 있다.** 이 기록을 쓸 때 새 항목의 번호는 이 branch의 tree에서 270 다음의 둘이었다(번호가 파일의 순서대로 이어지는지를 R01이 본다). 2026-12-26에 옮겼다: 옮기기 전과 뒤의 번호는 이 문서 끝의 "번호를 옮김 (2026-12-26)"에 있고, 이 문서의 다른 자리는 두 항목을 옮긴 뒤의 번호로 적는다. 조정 agent가 알렸다: 열려 있는 다른 PR(#55)도 같은 첫 번호의 항목을 만들고 먼저 merge될 것이어서, 그 `main`을 다시 합칠 때 이 두 항목의 번호를 그 뒤의 번호로 옮긴다. 옮길 때 고칠 곳: registry의 두 항목과 BL-141·BL-182의 `note`, `incremental_checks`의 줄, task P1-004J의 기록(`acceptance_result`, `note`, `delivery`), `context/HANDOFF.md`와 `context/PROJECT_STATUS.md`의 P1-004J의 글, 감사 보고의 "task P1-004J의 기록"과 두 표의 줄, 이 문서. 그 뒤에 수를 registry에서 다시 센다.
 
 **registry에서 `origin/main`(`e0dfb15`)과 다른 것은 아래가 전부다**(도구로 견준 것이다: 항목 270개의 순서와 나머지 268개의 모든 칸, 맨 위의 다른 칸은 같다).
 
@@ -470,14 +470,14 @@ ADR-026이 "(backlog에 적는다)"로 약속한 네 곳: 운영자가 준 경�
 - BL-141: `activation_condition`(바꿈), `approval_reason`(뒤에 더함), `related_pr`(null → 57), `verification_evidence`(null → 글), `updated_at`, `authorization_reading.approved_value`(뒤에 더함), `approval_basis`의 둘째의 `covers`(바꿈: B-M4를 "default ACL의 inventory"로 잘못 풀어 적은 것을 고쳤다. 그것은 B-M5다), `note`(뒤에 더함).
 - BL-182: `activation_condition`(바꿈), `approval_reason`(뒤에 더함), `related_pr`(null → 57), `verification_evidence`(null → 글), `updated_at`, `authorization_reading.approved_value`(뒤에 더함), `note`(뒤에 더함).
 - 2026-12-25의 자기 점검: 두 칸은 `main`에 있는 대로 다시 비웠다. 맨 아래 "기록의 자기 점검". 두 항목 모두다. `activation_condition`은 시작한 것만 남겼다.
-- 새 항목: BL-271(줄 23), BL-272(줄 3).
+- 새 항목: BL-279(줄 23), BL-280(줄 3).
 - 두 항목의 상태, 우선순위, 목표, 승인 구분, 수용 기준, 옮겨 실은 글, 줄은 바뀌지 않았다.
 
 **수.** 항목 270 → 272, 열린 것 225 → 227, SCHEDULED 73 → 74, BLOCKED 22 → 23, 열린 `merge` 64 → 66, Low 88 → 90, 목표 P2 103 → 104, "관련 모듈 변경 시" 17 → 18, 묶인 줄 1361 → 1387. READY 27, NEEDS_APPROVAL 100, 개발 task를 가리키는 열린 항목 44는 그대로다(`python3 context/evidence/OPS-014/totals.py`).
 
 **이 기록이 보지 못한 것과 조정 agent가 볼 것.**
 - 열려 있는 다른 PR(조정 agent가 알린 것: #55, #56)도 `context/BACKLOG.yaml`의 끝과 `incremental_checks`, 감사 보고의 수, `context/HANDOFF.md`와 `context/PROJECT_STATUS.md`의 수를 적은 문장을 고친다: 합칠 때 그 수를 registry에서 다시 세어야 한다(R15가 본다).
-- Windows native에서 도는 Control Plane을 바라는지(ADR-040 한계 9)를 묻는 항목이 registry에 없다. BL-272의 `gitStopReason`의 줄을 고칠지가 그 답에 달려 있다. 이 기록의 범위 밖이어서 만들지 않았다.
+- Windows native에서 도는 Control Plane을 바라는지(ADR-040 한계 9)를 묻는 항목이 registry에 없다. BL-280의 `gitStopReason`의 줄을 고칠지가 그 답에 달려 있다. 이 기록의 범위 밖이어서 만들지 않았다.
 - BL-141의 `risk`의 글은 B-M5(BL-183)에 관한 것이다: 나눌 때 남은 글이고 고치지 않았다.
 - PR의 본문("merge 전에 남은 것", "승인")은 이 기록 전의 글이다: 조정 agent가 고친다.
 
@@ -491,16 +491,16 @@ ADR-026이 "(backlog에 적는다)"로 약속한 네 곳: 운영자가 준 경�
 |---|---|---|
 | `closed_by_reviewer` | 18 | 그 자리의 뒤 회차 보고서가 닫았다고 적었다 |
 | `fixed` | 6 | 고친 commit이 있고 그 reviewer의 확인 전이다: A의 1차 L7과 2차 N3, B의 1차 L11과 2차 R2-4(기록의 commit), A의 3차 R3-1과 B의 3차 R3-2(`216b5a6`) |
-| `registered` | 10 | 고치지 않고 registry의 줄로 등록했다(BL-271에 8, BL-272에 2). 등록은 닫는 것이 아니다 |
+| `registered` | 10 | 고치지 않고 registry의 줄로 등록했다(BL-279에 8, BL-280에 2). 등록은 닫는 것이 아니다 |
 
-심각도 없이 적힌 26개 가운데 15개는 registry의 줄이 되었고(BL-271에 14, BL-272에 1), 6개는 고쳐졌고 reviewer가 뒤 회차에 끝났다고 적었으며, 2개는 `216b5a6`이 고쳤고 확인 전이며(B의 3차 N1·N3), 3개는 바꾸지 않았다(B의 1차 N1·N3, 2차 N4: reviewer가 선택이라고 적었거나 그대로 둔 것을 받아들였다). 처분이 없는 것은 없다. BL-271의 줄 23개 가운데 22개와 BL-272의 줄 3개가 장부의 한 줄에 대응한다(만든 script가 대어 보았다). 남는 한 줄("확인하지 않은 것")은 지적이 아니다.
+심각도 없이 적힌 26개 가운데 15개는 registry의 줄이 되었고(BL-279에 14, BL-280에 1), 6개는 고쳐졌고 reviewer가 뒤 회차에 끝났다고 적었으며, 2개는 `216b5a6`이 고쳤고 확인 전이며(B의 3차 N1·N3), 3개는 바꾸지 않았다(B의 1차 N1·N3, 2차 N4: reviewer가 선택이라고 적었거나 그대로 둔 것을 받아들였다). 처분이 없는 것은 없다. BL-279의 줄 23개 가운데 22개와 BL-280의 줄 3개가 장부의 한 줄에 대응한다(만든 script가 대어 보았다). 남는 한 줄("확인하지 않은 것")은 지적이 아니다.
 
 **2. 검사의 출력을 둔다.** 이 tree에서 돌린 두 검사의 출력이 [`registry_rules_check.txt`](registry_rules_check.txt)와 [`conservation_check.txt`](conservation_check.txt)다(둘 다 종료 상태 0, 걸린 것 0. 예외를 더하지 않았다). 위 "기록의 commit"의 표는 결과만 적고 출력을 두지 않았다: 이제 둔다. 번호를 옮긴 뒤에 다시 만든다.
 
 **3. 옮긴 줄과 고쳐 쓴 수용 기준을 출처에 대어 본 것.**
-- 견준 것: BL-141과 BL-182의 `acceptance_criteria`와 `source_acceptance`를 `main`(`e0dfb15`)의 것과(기록의 commit은 둘을 고치지 않았다: 도구로 견주었다), BL-271과 BL-272의 `acceptance_criteria`와 줄 26개를 두 reviewer의 보고서의 그 지적의 글과(줄마다: module, 조건, reviewer가 적은 근거와 고칠 방향, 구분), BL-182의 `note`가 BL-271로 넘겼다고 적은 구절을 그 옮겨 실은 글과.
-- 찾은 것 하나: "고쳤거나 하지 않는 까닭을 적는다"의 갈래는 reviewer가 low로 적은 줄에만 쓴다(registry 규칙 10). BL-271과 BL-272의 처음의 글은 그 갈래를 모든 줄에 주었다. reviewer A가 심각도를 매기지 않은 줄 다섯(1차의 B1–B4는 BL-271, B5는 BL-272)에서 그 갈래를 뺐다: 그 줄은 고쳐야 채워지고, 고칠 수 없으면 닫지 않고 소유자의 결정을 묻는 항목으로 올린다. reviewer가 결함이 아니라고 적은 줄(관찰, note)과 "확인하지 않은 것"의 줄에는 남겼다(low보다 가볍게 적힌 것이다: 이 읽기는 작성자의 것이고 독립 리뷰가 본다).
-- 찾은 것 둘: BL-182가 옮겨 실은 글의 구절 "거부 문장이 줄바꿈이 든 경로를 한 줄로 낸다"에는 까닭의 갈래가 없다. 기록의 commit은 그 구절의 남은 부분(운영자가 준 경로)이 BL-271에 있다고 `note`에만 적었고 BL-271의 그 줄들은 low의 갈래를 가졌다: 갈래가 생긴 것이다. 구절을 나눠 BL-182의 `source_acceptance`의 `moved`에 적었다. 세트 안에서 온 경로를 싣는 거부 문장은 BL-182가 맡고(수용 기준의 끝 문장), 운영자가 명령에 준 경로를 싣는 거부 문장 둘(`… is not a directory`, `… exists already`)은 BL-271이 그 글 그대로, 까닭의 갈래 없이 맡는다. `home_words`는 BL-271의 수용 기준에 글자 그대로 있다(script가 보았고 R27이 떠난 항목 쪽을 본다). 운영 체제의 오류는 거부 문장이 아니어서 그 구절의 것이 아니다: reviewer B가 "고치거나, 까닭을 적고 등록한다"로 준 low 줄 그대로다.
+- 견준 것: BL-141과 BL-182의 `acceptance_criteria`와 `source_acceptance`를 `main`(`e0dfb15`)의 것과(기록의 commit은 둘을 고치지 않았다: 도구로 견주었다), BL-279와 BL-280의 `acceptance_criteria`와 줄 26개를 두 reviewer의 보고서의 그 지적의 글과(줄마다: module, 조건, reviewer가 적은 근거와 고칠 방향, 구분), BL-182의 `note`가 BL-279로 넘겼다고 적은 구절을 그 옮겨 실은 글과.
+- 찾은 것 하나: "고쳤거나 하지 않는 까닭을 적는다"의 갈래는 reviewer가 low로 적은 줄에만 쓴다(registry 규칙 10). BL-279와 BL-280의 처음의 글은 그 갈래를 모든 줄에 주었다. reviewer A가 심각도를 매기지 않은 줄 다섯(1차의 B1–B4는 BL-279, B5는 BL-280)에서 그 갈래를 뺐다: 그 줄은 고쳐야 채워지고, 고칠 수 없으면 닫지 않고 소유자의 결정을 묻는 항목으로 올린다. reviewer가 결함이 아니라고 적은 줄(관찰, note)과 "확인하지 않은 것"의 줄에는 남겼다(low보다 가볍게 적힌 것이다: 이 읽기는 작성자의 것이고 독립 리뷰가 본다).
+- 찾은 것 둘: BL-182가 옮겨 실은 글의 구절 "거부 문장이 줄바꿈이 든 경로를 한 줄로 낸다"에는 까닭의 갈래가 없다. 기록의 commit은 그 구절의 남은 부분(운영자가 준 경로)이 BL-279에 있다고 `note`에만 적었고 BL-279의 그 줄들은 low의 갈래를 가졌다: 갈래가 생긴 것이다. 구절을 나눠 BL-182의 `source_acceptance`의 `moved`에 적었다. 세트 안에서 온 경로를 싣는 거부 문장은 BL-182가 맡고(수용 기준의 끝 문장), 운영자가 명령에 준 경로를 싣는 거부 문장 둘(`… is not a directory`, `… exists already`)은 BL-279가 그 글 그대로, 까닭의 갈래 없이 맡는다. `home_words`는 BL-279의 수용 기준에 글자 그대로 있다(script가 보았고 R27이 떠난 항목 쪽을 본다). 운영 체제의 오류는 거부 문장이 아니어서 그 구절의 것이 아니다: reviewer B가 "고치거나, 까닭을 적고 등록한다"로 준 low 줄 그대로다.
 - 바꿀 것이 없던 것: BL-141의 글(옮긴 구절 둘의 `home_words`는 `main`에서 온 것이고 BL-183과 BL-182의 수용 기준에 글자 그대로 있다), 줄 26개의 글(빠진 조건이나 더해진 갈래를 찾지 못했다. 부하나 반복 실행의 출력을 요구하는 구절은 이 줄들에 없다), task의 `acceptance`(고치지 않았다). task의 `acceptance_result`와 `context/HANDOFF.md`에는 나눈 구절을 따라 문장을 더했다.
 
 **4. commit 범위마다의 리뷰 기록**(ADR-027 적용 세부 1과 7). 구현 provider는 조정 agent의 기록이다. reviewer의 도구와 model은 조정 agent가 읽은 것이다: 두 자리 모두 새 문맥의 Claude Code subagent이고 model은 claude-fable-5-2다(그 transcript의 model 칸). 판정은 기록 작성 agent가 여섯 보고서의 머리에서 읽었다.
@@ -518,7 +518,7 @@ ADR-026이 "(backlog에 적는다)"로 약속한 네 곳: 운영자가 준 경�
 **5. 시작 전의 다시 읽기**(registry 규칙 13, ADR-036 적용 세부 11). task의 `note`가 그것을 시작한 뒤인 2026-12-25에 한 것으로 적는다(기록의 commit). 보충에서 BL-182의 수용 기준에 더한 끝 문장과 나눈 구절까지 지시 23 §6의 목록에 다시 대어 읽었다: 명시 승인으로 남긴 것에 드는 구절이 없고 `merge` 그대로다.
 
 **6. 글이 바뀐 항목의 읽기**(적용 세부 12).
-- 다시 하고 적은 것: BL-182, BL-271, BL-272의 `authorization_reading`(보충에서 수용 기준이 바뀌었다). 세 칸을 모두 다시 읽었고 결과는 같다: 값을 바꾸는 것 없음, 실제 실행이 있어야 하는 것 없음, 미정의 결정은 BL-272가 BL-245에 묶인 것 하나.
+- 다시 하고 적은 것: BL-182, BL-279, BL-280의 `authorization_reading`(보충에서 수용 기준이 바뀌었다). 세 칸을 모두 다시 읽었고 결과는 같다: 값을 바꾸는 것 없음, 실제 실행이 있어야 하는 것 없음, 미정의 결정은 BL-280이 BL-245에 묶인 것 하나.
 - 다시 읽고 그대로 참이라고 본 것: BL-141의 `authorization_reading`(기록의 commit이 `activation_condition`, `approval_reason`, `verification_evidence`, `note`를 고쳤고 수용 기준은 고치지 않았다: 2026-12-25의 읽기가 그 글에 맞는다). (2026-12-25의 자기 점검: 두 칸은 `main`에 있는 대로 다시 비웠다. 맨 아래 "기록의 자기 점검".)
 - `protected_reading`은 네 항목에 없다: `merge` 항목은 `approval_reason`이 들지 않은 이름만 그 꼴로 적고(registry 규칙 13) R19가 건 이름이 없다.
 - 감사 보고의 승인 표: 네 항목의 줄이 registry의 우선순위, 상태, 제목, `approval_reason`과 글자 그대로 같다(도구로 견주었다). 보충은 그 칸들을 바꾸지 않았다.
@@ -534,21 +534,21 @@ ADR-026이 "(backlog에 적는다)"로 약속한 네 곳: 운영자가 준 경�
 | `python3 scripts/validate_bundle.py` | 종료 상태 0, `PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references.` |
 | `mise exec -- make docs-check` | 종료 상태 0, `Ran 66 tests`, `OK` |
 | `python3 context/evidence/OPS-009/registry_rules_check.py` | 종료 상태 0, `registry_rules_check: 272 items, 62 tasks`, `total flagged: 0`. 출력: `registry_rules_check.txt` |
-| `python3 context/evidence/OPS-009/conservation_check.py` | 종료 상태 0, `flagged: 0`. `96c2c09`의 출력과 다른 것은 옮긴 구절의 수(55 → 56, 다른 항목으로 32 → 33)와 그 한 줄(BL-182의 구절 → BL-271)이다. 출력: `conservation_check.txt` |
+| `python3 context/evidence/OPS-009/conservation_check.py` | 종료 상태 0, `flagged: 0`. `96c2c09`의 출력과 다른 것은 옮긴 구절의 수(55 → 56, 다른 항목으로 32 → 33)와 그 한 줄(BL-182의 구절 → BL-279)이다. 출력: `conservation_check.txt` |
 | `git diff --check`(commit 전), `git diff --check origin/main..HEAD`(commit 뒤) | 종료 상태 0, 출력 없음 |
 | 세 JSON 파일(`context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `review_findings.json`)의 읽기(겹친 key를 오류로 보는 읽기) | 모두 읽히고 겹친 key가 없다 |
 | registry를 앞의 head(`96c2c09`)의 것과 field마다 견줌 | 아래 |
 | 이 commit이 더한 줄의 개인 정보 검사(home 경로, e-mail 주소, IP 주소, 접속 문자열, host와 계정의 이름, 임시 경로) | 더한 줄 1748개에 개인 정보가 없다. home 경로의 틀이 건 것이 하나 있다: 둔 검사의 출력에 실린 BL-076의 읽기의 글(실제 Runtime 설정 directory를 가리키는 일반적인 꼴이고 `main`의 registry에 있는 글이다). 누구의 경로도 아니다 |
 
 **registry에서 `96c2c09`와 다른 것은 아래가 전부다**(도구로 견주었다: 항목 272개의 순서, 나머지 269개의 모든 칸, 맨 위의 칸은 같다).
-- BL-182: `acceptance_criteria`(끝에 한 문장을 더함), `source_acceptance`의 첫째의 `moved`(새로: 구절 하나를 BL-271로), `authorization_reading.approved_value`(뒤에 더함), `note`(뒤에 더함).
-- BL-271: `acceptance_criteria`(첫 문장을 셋으로 고쳐 씀: 갈래의 범위를 좁히고 나눠 온 구절을 더함. 뒤의 문장들은 그대로), `authorization_reading.approved_value`(뒤에 더함), `note`(뒤에 더함).
-- BL-272: `acceptance_criteria`(앞의 두 문장을 고쳐 씀: 갈래의 범위를 좁힘. 뒤의 문장은 그대로), `authorization_reading.pending_decision`(뒤에 더함), `note`(뒤에 더함).
+- BL-182: `acceptance_criteria`(끝에 한 문장을 더함), `source_acceptance`의 첫째의 `moved`(새로: 구절 하나를 BL-279로), `authorization_reading.approved_value`(뒤에 더함), `note`(뒤에 더함).
+- BL-279: `acceptance_criteria`(첫 문장을 셋으로 고쳐 씀: 갈래의 범위를 좁히고 나눠 온 구절을 더함. 뒤의 문장들은 그대로), `authorization_reading.approved_value`(뒤에 더함), `note`(뒤에 더함).
+- BL-280: `acceptance_criteria`(앞의 두 문장을 고쳐 씀: 갈래의 범위를 좁힘. 뒤의 문장은 그대로), `authorization_reading.pending_decision`(뒤에 더함), `note`(뒤에 더함).
 - 상태, 우선순위, 목표, 승인 구분, `approval_reason`, `approval_basis`, 줄, 수는 바뀌지 않았다.
 
 ### 기록의 자기 점검 (2026-12-25)
 
-조정 agent가 전한 지시다: 다른 PR(#56)의 기록에서 다른 공급자의 reviewer(Codex CLI)가 결함으로 낸 두 꼴이 이 기록의 두 commit(`96c2c09`, `14d4b8a`)에 있는지 스스로 보고, 있으면 commit 하나로 고친다. `main`은 다시 합치지 않았고 번호도 옮기지 않았다(이 PR의 차례에 한다). 기록을 쓴 agent의 점검이고 독립 리뷰가 아니다. 바꾼 것은 기록뿐이다: `context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `context/audits/2026-12-23_BACKLOG_AUDIT.md`, 이 파일, 장부의 `note`, 둔 검사의 출력 하나(`registry_rules_check.txt`: BL-271의 읽기를 찍는 한 줄. `conservation_check.txt`는 다시 만들어도 같다).
+조정 agent가 전한 지시다: 다른 PR(#56)의 기록에서 다른 공급자의 reviewer(Codex CLI)가 결함으로 낸 두 꼴이 이 기록의 두 commit(`96c2c09`, `14d4b8a`)에 있는지 스스로 보고, 있으면 commit 하나로 고친다. `main`은 다시 합치지 않았고 번호도 옮기지 않았다(이 PR의 차례에 한다). 기록을 쓴 agent의 점검이고 독립 리뷰가 아니다. 바꾼 것은 기록뿐이다: `context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `context/audits/2026-12-23_BACKLOG_AUDIT.md`, 이 파일, 장부의 `note`, 둔 검사의 출력 하나(`registry_rules_check.txt`: BL-279의 읽기를 찍는 한 줄. `conservation_check.txt`는 다시 만들어도 같다).
 
 **꼴 2 — registry의 `related_pr`, `related_commit`, `verification_evidence`를 task가 IN_REVIEW인 동안 채운 것: 있었고 고쳤다.** ADR-036 적용 세부 2는 그 세 칸을 task가 DONE이 되는 변경에서 채운다. `96c2c09`가 두 칸을 채웠다.
 
@@ -568,11 +568,11 @@ ADR-026이 "(backlog에 적는다)"로 약속한 네 곳: 운영자가 준 경�
 | 항목 | 상태, 선행 조건 | 본 것 | 결과 |
 |---|---|---|---|
 | BL-141 | READY, 없음 | 수용 기준의 두 문장, 줄 셋(묶음의 줄, J-1, 중복으로 적힌 줄) | 기다리는 것 없음: 모두 이 PR의 code와 test의 일이다. 환경이나 동의를 이름하는 낱말이 없다(R25가 건 것 0) |
-| BL-182 | READY, 없음 | 수용 기준의 네 문장, 줄 열 | 기다리는 것 없음: 같다. Windows의 줄은 처음부터 BL-272에 두었다 |
-| BL-271 | SCHEDULED, 없음 | 수용 기준의 문장들, 줄 스물셋 | 기다리는 줄 없음. "확인하지 않은 것"의 줄은 아래 표. `authorization_reading.real_execution`의 틀린 글 하나를 고쳤다 |
-| BL-272 | BLOCKED, BL-245 | 줄 셋 | 이 꼴이 아니다: 시작할 수 있다고 적힌 항목이 아니고 막는 것이 `dependencies`에 있다 |
+| BL-182 | READY, 없음 | 수용 기준의 네 문장, 줄 열 | 기다리는 것 없음: 같다. Windows의 줄은 처음부터 BL-280에 두었다 |
+| BL-279 | SCHEDULED, 없음 | 수용 기준의 문장들, 줄 스물셋 | 기다리는 줄 없음. "확인하지 않은 것"의 줄은 아래 표. `authorization_reading.real_execution`의 틀린 글 하나를 고쳤다 |
+| BL-280 | BLOCKED, BL-245 | 줄 셋 | 이 꼴이 아니다: 시작할 수 있다고 적힌 항목이 아니고 막는 것이 `dependencies`에 있다 |
 
-BL-271의 줄 가운데 "확인하지 않은 것"을 뺀 스물둘은 code, test, 문서의 글을 고치는 일이다. database가 있어야 하는 줄(reviewer A의 1차 B3·B4와 3차 관찰 1, reviewer B의 1차 L8·N4·L6의 남는 test)은 통합 test가 쓰는 일회용 database로 한다. 줄이 가리키는 code는 PR #57이 `main`에 들어갈 때 이 항목과 함께 들어가므로 다른 PR을 기다리는 줄이 없다.
+BL-279의 줄 가운데 "확인하지 않은 것"을 뺀 스물둘은 code, test, 문서의 글을 고치는 일이다. database가 있어야 하는 줄(reviewer A의 1차 B3·B4와 3차 관찰 1, reviewer B의 1차 L8·N4·L6의 남는 test)은 통합 test가 쓰는 일회용 database로 한다. 줄이 가리키는 code는 PR #57이 `main`에 들어갈 때 이 항목과 함께 들어가므로 다른 PR을 기다리는 줄이 없다.
 
 "확인하지 않은 것"의 줄(돌려 보지 않은 것의 목록이고 결함으로 적힌 것이 아니다)은 부분마다 보았다.
 
@@ -613,18 +613,18 @@ child ended after 0.00s: signaled=True signal=2 (SIGINT is 2)
 처음에 돌린 꼴(shell이 background로 띄운 sleep을 기다리게 하고, master를 읽지 않은 채 끝나기를 기다린 것)은 2분 안에 끝나지 않아 그 process를 끝냈다. 원인은 재지 않았다. 위는 둘째 꼴이다. 이 측정이 보인 것은 개발 장비에서 pty를 열 수 있고 0x03이 SIGINT가 된다는 것까지다: `backup` 명령을 pty에서 돌린 것이 아니다(그것은 그 줄을 맡는 task의 일이다).
 
 **고치지 않고 적어 두는 것.**
-- BL-272의 줄 가운데 reviewer A의 1차 B5(Windows에서 만들 수 없는 이름과 `sh` 대역이 있어야 하는 test)는, test에 건너뛰는 까닭을 적는 부분만 보면 Windows의 job 없이도 쓸 수 있다(돌려서 확인하는 것은 그 job이 있어야 한다). reviewer A가 Windows의 CI 항목과 함께 두라고 적어 그대로 두었다. 이 점검이 본 꼴의 반대 방향이다(기다리는 항목 안의, 일부는 지금 할 수 있는 줄).
+- BL-280의 줄 가운데 reviewer A의 1차 B5(Windows에서 만들 수 없는 이름과 `sh` 대역이 있어야 하는 test)는, test에 건너뛰는 까닭을 적는 부분만 보면 Windows의 job 없이도 쓸 수 있다(돌려서 확인하는 것은 그 job이 있어야 한다). reviewer A가 Windows의 CI 항목과 함께 두라고 적어 그대로 두었다. 이 점검이 본 꼴의 반대 방향이다(기다리는 항목 안의, 일부는 지금 할 수 있는 줄).
 - BL-141의 첫 줄(묶음의 줄)에 적힌 `status` NEEDS_APPROVAL은 최초 감사 때의 후보의 분류이고 `main`에 있는 글이다: 이 기록이 적은 것이 아니고 고치지 않았다.
 - `context/HANDOFF.md`와 `context/PROJECT_STATUS.md`의 P1-004J의 글은 고치지 않았다(두 칸이나 그 줄의 볼 곳을 말하지 않는다. CI는 `96c2c09`의 run까지 적혀 있다). 지금의 값은 task의 `delivery`에 있다: 올라가 있는 head `14d4b8a`의 run 51641415096은 success이고, PR은 `main`(b02e29b: PR #55가 들어온 것)과 conflict가 있다(읽기만 하는 gh). `incremental_checks`의 줄도 그대로다.
 
 **registry에서 `14d4b8a`와 다른 것은 아래가 전부다**(도구로 견주었다: 항목 272개의 순서, 나머지 269개의 모든 칸, 맨 위의 칸은 같다).
 - BL-141, BL-182: `activation_condition`(뒷부분을 뺌), `related_pr`(57 → null), `verification_evidence`(글 → null), `note`(뒤에 더함).
-- BL-271: `authorization_reading.real_execution`(마지막 문장을 고쳐 씀), `authorization_reading.pending_decision`(뒤에 더함), `note`(뒤에 더함).
-- BL-272는 그대로다. 상태, 우선순위, 목표, 승인 구분, `approval_reason`, `approval_basis`, 수용 기준, 줄, 수는 어느 항목에서도 바뀌지 않았다.
+- BL-279: `authorization_reading.real_execution`(마지막 문장을 고쳐 씀), `authorization_reading.pending_decision`(뒤에 더함), `note`(뒤에 더함).
+- BL-280은 그대로다. 상태, 우선순위, 목표, 승인 구분, `approval_reason`, `approval_basis`, 수용 기준, 줄, 수는 어느 항목에서도 바뀌지 않았다.
 
 task P1-004J의 기록에서는 `delivery.pr`(올라가 있는 head와 conflict)과 `delivery.ci`(`14d4b8a`의 run)만 고쳤다. 장부(`review_findings.json`)에서 바뀐 것은 `note`의 끝에 더한 문단뿐이다(도구로 견주었다: `rounds`, `findings`, `observations`는 같다).
 
-**번호를 옮길 때 고칠 곳에 더한다**: 감사 보고의 "자기 점검", 이 절, BL-141·BL-182·BL-271의 `note`와 BL-271의 `authorization_reading`에 이 점검이 더한 글.
+**번호를 옮길 때 고칠 곳에 더한다**: 감사 보고의 "자기 점검", 이 절, BL-141·BL-182·BL-279의 `note`와 BL-279의 `authorization_reading`에 이 점검이 더한 글.
 
 **이 점검에서 돌린 것**(기록과 registry의 검사다. 제품 test는 돌리지 않았다. macOS, 시스템의 python3 3.9).
 
@@ -638,3 +638,16 @@ task P1-004J의 기록에서는 `delivery.pr`(올라가 있는 head와 conflict)
 | 세 JSON 파일(`context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `review_findings.json`)의 읽기(겹친 key를 오류로 보는 읽기) | 모두 읽히고 겹친 key가 없다 |
 | registry와 장부를 앞의 head(`14d4b8a`)의 것과 field마다 견줌 | 위 |
 | 이 commit이 더한 줄의 개인 정보 검사(home 경로, e-mail 주소, IP 주소, 접속 문자열, host와 계정의 이름, 임시 경로) | 더한 줄 120개에 개인 정보가 없다(일곱 틀 모두 건 것 0) |
+
+### 번호를 옮김 (2026-12-26)
+
+조정 agent가 정한 번호다(merge 순서 #56, #59, #57, #58에 따라). 이 branch가 만든 두 항목의 번호를 옮겼다. 내용, 상태, 승인 구분, 등급, 수용 기준, 줄은 그대로다.
+
+| 옮기기 전(이 branch에서만 쓴 임시 번호) | 옮긴 뒤 | 항목 |
+|---|---|---|
+| BL-271 | BL-279 | backup 명령의 진단 문장과 inventory session에 남은 것 |
+| BL-272 | BL-280 | backup 명령의 git 확인을 Windows native에서 돌릴 때 |
+
+- **까닭.** 이 branch가 갈라진 뒤에 `main`이 같은 두 번호를 다른 항목에 썼다(PR #55와 #54의 merge). `main`의 그 번호는 그대로다. 위 표의 왼쪽 칸을 빼면 이 문서와 이 branch의 기록에서 옛 번호는 이 branch의 항목을 가리키지 않는다.
+- **고친 자리.** `main`을 합치기 전에, 이 branch가 갈라진 자리(`e0dfb15`)에 없던 두 번호가 적힌 곳을 모두 고쳤다(그 자리에는 BL-270보다 큰 번호가 없으므로 이 branch의 두 번호는 모두 이 branch의 항목이다): `context/BACKLOG.yaml`(두 항목의 id, BL-141·BL-182의 글, `incremental_checks`의 줄), `context/ACTIVE_TASKS.yaml`(task P1-004J), `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, 감사 보고, 이 문서, `review_findings.json`. 일곱 파일에서 BL-279가 131곳, BL-280이 53곳이다. 번호 뒤의 조사를 새 번호의 읽기에 맞췄다(열다섯 곳). 날짜를 단 앞 절들이 적은 그때의 수(항목 270 → 272 등)와 그때의 일("번호를 옮기지 않았다")은 그때의 기록이어서 그대로 두었다.
+- **검사의 출력 둘**(`registry_rules_check.txt`, `conservation_check.txt`)은 손으로 고치지 않았다: 합친 tree에서 명령으로 다시 만든다.

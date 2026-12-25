@@ -1,5 +1,5 @@
 {
- "note": "task P1-004J(PR #57)의 독립 리뷰가 낸 지적의 장부다(ADR-036 적용 세부 5). 꼴은 context/evidence/OPS-014/review_findings.json과 같다. 기록 작성 agent가 두 자리(A, B)의 보고서 여섯(회차 1–3)을 읽고 적었다: 보고서의 원문은 저장소에 없다. 심각도와 판정은 reviewer가 낸 그대로다. 자리마다 reviewer는 구현 provider(Codex CLI)가 아닌 provider의 새 문맥의 Claude Code subagent다. 1차의 두 세션은 끝났고, 2차는 자리마다 새 문맥의 reviewer가 그 자리의 1차 보고서 하나를 받아 보았으며, 3차(바뀐 범위)는 2차의 그 reviewer가 보았다(조정 agent가 PR에 적은 것이고 reviewer B의 2차·3차 보고서가 같은 말을 적는다). \"그 reviewer가 닫았다\"는 그 자리의 뒤 회차 보고서가 닫았다고 적은 것이다. findings는 reviewer가 심각도를 준 것이다(모두 low. high와 medium은 세 회차의 어느 보고서에도 없다). observations는 reviewer가 심각도 없이 적은 것이고 label이 그 reviewer의 구분이다(관찰, note, 범위 밖 등록 대상). 한 id를 reviewer가 뒤 회차에 부분으로 나눠 처분한 것은 부분마다 줄을 두었다(reviewer A의 1차 L5 (a)(b)(c), reviewer B의 1차 L2·L6, 2차 R2-2): id와 심각도는 그 지적의 것이다. disposition의 closed_by_reviewer는 그 reviewer가 그 회차의 보고서에서 닫았다고 적은 것이고 fixed_where는 그 수정이 든 commit이다. fixed는 고친 commit이고 그 reviewer의 확인을 기다린다는 뜻이다: 닫는 것은 그 reviewer다. after_round는 그 reviewer가 그것을 열려 있다고 적은 마지막 회차다. registered는 고치지 않고 registry의 줄로 등록한 것이다(항목, 줄의 이름, 계기): 등록은 닫는 것이 아니다. open_in은 그 reviewer가 뒤 회차에도 열려 있다고(넘겼다고) 적은 회차이고 round_N은 그 회차에 그 reviewer가 적은 말이다. 기록의 commit(96c2c09)과 그 보충, commit 216b5a6은 어느 reviewer도 아직 읽지 않았다: fixed와 registered의 줄은 그 확인 전이다. registry의 줄 \"P1-004J / 확인하지 않은 것\"은 지적이 아니라 구현자·조정 agent·두 reviewer가 돌려 보지 않았다고 적은 것을 모은 줄이어서 여기에 없다. 이 파일은 registry의 id(BL-271, BL-272)를 이름한다: main을 다시 합쳐 그 번호를 옮길 때 이 파일도 고친다. context/evidence/OPS-009/registry_rules_check.py의 R22는 OPS-009의 장부만 읽는다: 이 파일은 그 검사가 읽지 않는다. 2026-12-25의 자기 점검(조정 agent가 전한 지시): 이 파일에서 바꾼 것은 이 문단뿐이다. 기록의 commit 96c2c09가 채운 BL-141·BL-182의 related_pr과 verification_evidence를 main에 있는 대로 다시 비웠다(ADR-036 적용 세부 2: task가 DONE이 되는 변경에서 채운다). 그래서 reviewer A의 1차 L7과 2차 N3, reviewer B의 1차 L11과 2차 R2-4의 disposition이 fixed로 적는 것 가운데 \"BL-141·BL-182의 related_pr·verification_evidence\"의 부분은 고친 것이 아니다: 그 부분의 답은 하지 않는 까닭(그 조항)이고 그 칸들은 DONE이 되는 변경이 채운다. 그 줄들의 다른 부분(task의 기록, approval_reason, 상태 문서, 등록)은 적힌 그대로다. 어느 쪽이든 닫는 것은 그 reviewer이고 심각도와 판정은 바뀌지 않았다.",
+ "note": "task P1-004J(PR #57)의 독립 리뷰가 낸 지적의 장부다(ADR-036 적용 세부 5). 꼴은 context/evidence/OPS-014/review_findings.json과 같다. 기록 작성 agent가 두 자리(A, B)의 보고서 여섯(회차 1–3)을 읽고 적었다: 보고서의 원문은 저장소에 없다. 심각도와 판정은 reviewer가 낸 그대로다. 자리마다 reviewer는 구현 provider(Codex CLI)가 아닌 provider의 새 문맥의 Claude Code subagent다. 1차의 두 세션은 끝났고, 2차는 자리마다 새 문맥의 reviewer가 그 자리의 1차 보고서 하나를 받아 보았으며, 3차(바뀐 범위)는 2차의 그 reviewer가 보았다(조정 agent가 PR에 적은 것이고 reviewer B의 2차·3차 보고서가 같은 말을 적는다). \"그 reviewer가 닫았다\"는 그 자리의 뒤 회차 보고서가 닫았다고 적은 것이다. findings는 reviewer가 심각도를 준 것이다(모두 low. high와 medium은 세 회차의 어느 보고서에도 없다). observations는 reviewer가 심각도 없이 적은 것이고 label이 그 reviewer의 구분이다(관찰, note, 범위 밖 등록 대상). 한 id를 reviewer가 뒤 회차에 부분으로 나눠 처분한 것은 부분마다 줄을 두었다(reviewer A의 1차 L5 (a)(b)(c), reviewer B의 1차 L2·L6, 2차 R2-2): id와 심각도는 그 지적의 것이다. disposition의 closed_by_reviewer는 그 reviewer가 그 회차의 보고서에서 닫았다고 적은 것이고 fixed_where는 그 수정이 든 commit이다. fixed는 고친 commit이고 그 reviewer의 확인을 기다린다는 뜻이다: 닫는 것은 그 reviewer다. after_round는 그 reviewer가 그것을 열려 있다고 적은 마지막 회차다. registered는 고치지 않고 registry의 줄로 등록한 것이다(항목, 줄의 이름, 계기): 등록은 닫는 것이 아니다. open_in은 그 reviewer가 뒤 회차에도 열려 있다고(넘겼다고) 적은 회차이고 round_N은 그 회차에 그 reviewer가 적은 말이다. 기록의 commit(96c2c09)과 그 보충, commit 216b5a6은 어느 reviewer도 아직 읽지 않았다: fixed와 registered의 줄은 그 확인 전이다. registry의 줄 \"P1-004J / 확인하지 않은 것\"은 지적이 아니라 구현자·조정 agent·두 reviewer가 돌려 보지 않았다고 적은 것을 모은 줄이어서 여기에 없다. 이 파일은 registry의 id(BL-279, BL-280)를 이름한다: main을 다시 합쳐 그 번호를 옮길 때 이 파일도 고친다. context/evidence/OPS-009/registry_rules_check.py의 R22는 OPS-009의 장부만 읽는다: 이 파일은 그 검사가 읽지 않는다. 2026-12-25의 자기 점검(조정 agent가 전한 지시): 이 파일에서 바꾼 것은 이 문단뿐이다. 기록의 commit 96c2c09가 채운 BL-141·BL-182의 related_pr과 verification_evidence를 main에 있는 대로 다시 비웠다(ADR-036 적용 세부 2: task가 DONE이 되는 변경에서 채운다). 그래서 reviewer A의 1차 L7과 2차 N3, reviewer B의 1차 L11과 2차 R2-4의 disposition이 fixed로 적는 것 가운데 \"BL-141·BL-182의 related_pr·verification_evidence\"의 부분은 고친 것이 아니다: 그 부분의 답은 하지 않는 까닭(그 조항)이고 그 칸들은 DONE이 되는 변경이 채운다. 그 줄들의 다른 부분(task의 기록, approval_reason, 상태 문서, 등록)은 적힌 그대로다. 어느 쪽이든 닫는 것은 그 reviewer이고 심각도와 판정은 바뀌지 않았다.",
  "rounds": [
   {
    "round": 1,
@@ -116,9 +116,9 @@
    "about": "뒤의 변경이 catalog 출력의 줄이나 순서를 앞서 봉인한 세트에 대어 바꾸어도 실패하는 test가 저장소에 없다(앞선 code와의 대조는 증거의 한 번의 실행뿐이다). reviewer: 이 PR에는 그 증명으로 충분하고 앞날을 지키지는 않는다",
    "disposition": {
     "kind": "registered",
-    "item": "BL-271",
+    "item": "BL-279",
     "member": "P1-004J 1차 / reviewer A L5 (c) (관찰, 결함 아님)",
-    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-271의 activation_condition)",
+    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-279의 activation_condition)",
     "where": "고치지 않고 등록했다(기록의 commit 96c2c09: ADR-036 적용 세부 5). 줄의 이름과 구분은 reviewer가 준 그대로다. ADR-026 한계 25가 그 대조가 한 번의 실행이고 남는 test가 없다고 적는다(commit 234c3dc(1차 뒤의 문서: 조정 agent))",
     "after_round": 2
    },
@@ -138,9 +138,9 @@
    "about": "고정 문장의 \"RECOVERY.md step 3\"이 하나를 가리키지 않는다(그 파일 맨 위의 목록에도 \"3.\"이 있다). 그 문장은 code, 글자 그대로 견주는 test, ADR-026에 고정되어 있다. reviewer: 지금 정하거나 둔다, 필수가 아니다",
    "disposition": {
     "kind": "registered",
-    "item": "BL-271",
+    "item": "BL-279",
     "member": "P1-004J 1차 / reviewer A L6 (low)",
-    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-271의 activation_condition)",
+    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-279의 activation_condition)",
     "where": "고치지 않고 등록했다(기록의 commit 96c2c09: ADR-036 적용 세부 5). 줄의 이름과 구분은 reviewer가 준 그대로다",
     "after_round": 2
    },
@@ -159,7 +159,7 @@
    "about": "기록: 증거의 마지막 항이 명시 승인의 까닭을 둘만 든다(BL-182의 approval_reason이 드는 셋째인 거부 문장, 그리고 RECOVERY.md 3단계가 바뀐다는 것이 빠졌다). docs/runbooks/RECOVERY.md가 task의 expected_files에 없다. task의 status와 delivery, BL-141·BL-182의 상태(related_pr, verification_evidence), 추적성과 상태 문서, 등록이 아직 PR에 없다",
    "disposition": {
     "kind": "fixed",
-    "where": "기록의 commit 96c2c09와 그 보충(branch agent/P1-004J-1). 3차가 본 0f0b487의 뒤에 만들었다: task P1-004J의 기록(status IN_REVIEW, acceptance_result, expected_files에 runbook과 증거 directory, delivery의 여덟 칸과 승인의 까닭 넷), BL-141·BL-182의 related_pr·verification_evidence·approval_reason, HANDOFF와 PROJECT_STATUS, 등록(BL-271, BL-272). 추적성 표는 고치지 않았고 까닭을 task의 acceptance_result에 적었다. reviewer A의 확인을 기다린다",
+    "where": "기록의 commit 96c2c09와 그 보충(branch agent/P1-004J-1). 3차가 본 0f0b487의 뒤에 만들었다: task P1-004J의 기록(status IN_REVIEW, acceptance_result, expected_files에 runbook과 증거 directory, delivery의 여덟 칸과 승인의 까닭 넷), BL-141·BL-182의 related_pr·verification_evidence·approval_reason, HANDOFF와 PROJECT_STATUS, 등록(BL-279, BL-280). 추적성 표는 고치지 않았고 까닭을 task의 acceptance_result에 적었다. reviewer A의 확인을 기다린다",
     "after_round": 2
    },
    "open_in": [
@@ -205,9 +205,9 @@
    "about": "같은 지적의 나머지: WalkDir, os.Mkdir, m.add, os.Open이 돌려주는 운영 체제의 오류가 줄바꿈이 든 경로를 그대로 싣는다(읽을 수 없는 항목: 두 줄의 `open …: permission denied`). reviewer: 고치거나, 까닭을 적고 등록한다",
    "disposition": {
     "kind": "registered",
-    "item": "BL-271",
+    "item": "BL-279",
     "member": "P1-004J 1차 / reviewer B L2의 뒷부분 (low)",
-    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-271의 activation_condition)",
+    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-279의 activation_condition)",
     "where": "고치지 않고 등록했다(기록의 commit 96c2c09: ADR-036 적용 세부 5). 줄의 이름과 구분은 reviewer가 준 그대로다. 까닭은 증거의 \"어느 오류를 남겼는가\"와 ADR-026의 문장에 있다(commit 5fd2407(독립 리뷰 1차 뒤의 수정: 구현 Codex CLI), commit 234c3dc(1차 뒤의 문서: 조정 agent))",
     "after_round": 2
    },
@@ -239,9 +239,9 @@
    "about": "이스케이프한 꼴이 모호하다: `extra<LF>file`과, 인용 부호·역슬래시·n을 글자 그대로 쓴 이름이 같은 문장이 된다. reviewer: backlog",
    "disposition": {
     "kind": "registered",
-    "item": "BL-271",
+    "item": "BL-279",
     "member": "P1-004J 1차 / reviewer B L4 (low)",
-    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-271의 activation_condition)",
+    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-279의 activation_condition)",
     "where": "고치지 않고 등록했다(기록의 commit 96c2c09: ADR-036 적용 세부 5). 줄의 이름과 구분은 reviewer가 준 그대로다",
     "after_round": 2
    },
@@ -286,9 +286,9 @@
    "about": "같은 지적의 나머지: schema를 모두 올린 database의 inventory를 기준값으로 고정해 두는 test가 남는 지킴이다. reviewer: backlog",
    "disposition": {
     "kind": "registered",
-    "item": "BL-271",
+    "item": "BL-279",
     "member": "P1-004J 1차 / reviewer B L6의 남는 test (low)",
-    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-271의 activation_condition)",
+    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-279의 activation_condition)",
     "where": "고치지 않고 등록했다(기록의 commit 96c2c09: ADR-036 적용 세부 5). 줄의 이름과 구분은 reviewer가 준 그대로다",
     "after_round": 2
    },
@@ -320,9 +320,9 @@
    "about": "inventory session이 standard_conforming_strings를 고정하지 않는다(schema를 올린 database에서 쟀다: 꺼진 session은 `events_type_check`의 제약식을 다르게 찍는다. 시험한 설정 21개 가운데 줄을 바꾼 것은 이것 하나다). origin/main에 있던 것이다. reviewer: backlog, 고침은 SET LOCAL 한 줄",
    "disposition": {
     "kind": "registered",
-    "item": "BL-271",
+    "item": "BL-279",
     "member": "P1-004J 1차 / reviewer B L8 (low)",
-    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-271의 activation_condition)",
+    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-279의 activation_condition)",
     "where": "고치지 않고 등록했다(기록의 commit 96c2c09: ADR-036 적용 세부 5). 줄의 이름과 구분은 reviewer가 준 그대로다",
     "after_round": 2
    },
@@ -354,10 +354,10 @@
    "about": "운영자가 준 경로가 그대로 실린다: cmd/controlplane/backup.go 108·110행(createFailed의 left.Dir), internal/backup/backup.go의 `… exists already`와 `… is not a directory`. 새 세트의 경로에 줄바꿈이 있으면 무엇을 지울지 말하는 마지막 줄이 갈라진다. reviewer: registry",
    "disposition": {
     "kind": "registered",
-    "item": "BL-271",
+    "item": "BL-279",
     "member": "P1-004J 1차 / reviewer B L10 (low)",
-    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-271의 activation_condition)",
-    "where": "고치지 않고 등록했다(기록의 commit 96c2c09: ADR-036 적용 세부 5). 줄의 이름과 구분은 reviewer가 준 그대로다. 보충에서 그 가운데 거부 문장 둘(`… is not a directory`, `… exists already`)은 BL-182가 옮겨 실은 글의 구절로 BL-271의 수용 기준에 까닭의 갈래 없이 적었다",
+    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-279의 activation_condition)",
+    "where": "고치지 않고 등록했다(기록의 commit 96c2c09: ADR-036 적용 세부 5). 줄의 이름과 구분은 reviewer가 준 그대로다. 보충에서 그 가운데 거부 문장 둘(`… is not a directory`, `… exists already`)은 BL-182가 옮겨 실은 글의 구절로 BL-279의 수용 기준에 까닭의 갈래 없이 적었다",
     "after_round": 2
    },
    "open_in": [
@@ -375,7 +375,7 @@
    "about": "이 PR에 merge 전에 있어야 하는 기록: context/ACTIVE_TASKS.yaml(P1-004J가 아직 TODO), BL-141과 BL-182(related_pr, verification_evidence, 상태), L2–L10의 등록, context/HANDOFF.md의 \"in that repository\"가 \"보고했다\"로 남은 문장",
    "disposition": {
     "kind": "fixed",
-    "where": "기록의 commit 96c2c09와 그 보충(branch agent/P1-004J-1). 3차가 본 0f0b487의 뒤에 만들었다: task의 기록, BL-141·BL-182의 related_pr·verification_evidence(상태는 READY 그대로이고 까닭을 note에 적었다), 등록(BL-271, BL-272), context/HANDOFF.md의 P1-004C 인계의 두 옛 문장에 날짜를 단 주. reviewer B의 확인을 기다린다",
+    "where": "기록의 commit 96c2c09와 그 보충(branch agent/P1-004J-1). 3차가 본 0f0b487의 뒤에 만들었다: task의 기록, BL-141·BL-182의 related_pr·verification_evidence(상태는 READY 그대로이고 까닭을 note에 적었다), 등록(BL-279, BL-280), context/HANDOFF.md의 P1-004C 인계의 두 옛 문장에 날짜를 단 주. reviewer B의 확인을 기다린다",
     "after_round": 2
    },
    "open_in": [
@@ -465,9 +465,9 @@
    "about": "같은 지적의 나머지: 시작하지 못한 git(interpreter가 없다, 찾은 뒤 없어졌다, fork 실패)이 확인이 실패한 것으로 읽힌다. config에서는 돌지도 않은 git을 두고 저장소의 설정을 탓한다. module: internal/backup(gitStopReason), internal/gitexec(Error의 주석)",
    "disposition": {
     "kind": "registered",
-    "item": "BL-271",
+    "item": "BL-279",
     "member": "P1-004J 2차 / reviewer B R2-2의 나머지 (low)",
-    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-271의 activation_condition)",
+    "trigger": "internal/backup이나 cmd/controlplane/backup.go를 다음에 고치는 task가 생길 때(BL-279의 activation_condition)",
     "where": "고치지 않고 등록했다(기록의 commit 96c2c09: ADR-036 적용 세부 5). 줄의 이름과 구분은 reviewer가 준 그대로다. ADR-026이 시작하지 못한 git이 실패 문장으로 남는다고 적는다(commit 0f0b487(2차 뒤의 문서: 조정 agent))",
     "after_round": 3
    },
@@ -499,7 +499,7 @@
    "about": "merge 전에 있어야 하는 것의 목록이 셋만큼 짧다: expected_files에 runbook(과 증거 directory), 추적성 표와 상태 문서, BL-141·BL-182의 related_pr과 verification_evidence. ADR이 \"(backlog에 적는다)\"로 약속한 줄과 이 회차의 R2-1–R2-3도 어디에도 없다. 1차 L11에서 이어진 것이다",
    "disposition": {
     "kind": "fixed",
-    "where": "기록의 commit 96c2c09와 그 보충(branch agent/P1-004J-1). 3차가 본 0f0b487의 뒤에 만들었다: 1차 L11의 처분과 같은 변경이다. ADR-026이 \"(backlog에 적는다)\"로 약속한 네 곳은 BL-271(셋)과 BL-272(하나)에 있다. reviewer B의 확인을 기다린다(3차의 보고서: \"Still open, handed to the coordinator's record commit in this PR\")",
+    "where": "기록의 commit 96c2c09와 그 보충(branch agent/P1-004J-1). 3차가 본 0f0b487의 뒤에 만들었다: 1차 L11의 처분과 같은 변경이다. ADR-026이 \"(backlog에 적는다)\"로 약속한 네 곳은 BL-279(셋)과 BL-280(하나)에 있다. reviewer B의 확인을 기다린다(3차의 보고서: \"Still open, handed to the coordinator's record commit in this PR\")",
     "after_round": 3
    },
    "open_in": [
@@ -517,7 +517,7 @@
    "about": "제 잘못으로 죽은 git(SIGSEGV, SIGBUS, SIGABRT: 매체가 주지 못하는 data나 상한 data에서 만난 git의 결함)이 이제 멈춘 것으로 읽히고, runbook은 신호를 보낸 쪽만 찾으라고 한다. 234c3dc에서는 \"failed\"(상한 세트의 문장)였다. 세트는 여전히 거부된다. reviewer: 이 task(runbook 3단계의 한 구절). 막지 않는다. runbook을 다시 고치지 않으면 등록한다",
    "disposition": {
     "kind": "fixed",
-    "where": "commit 216b5a6(문서: docs/adr/ADR-026.md의 (3)에 날짜를 단 문장, docs/runbooks/RECOVERY.md 3단계). 3차가 본 0f0b487의 뒤에 만들었다: runbook 3단계에 \"신호를 보낸 것이 없으면 git이 그 저장소를 읽다가 스스로 죽은 것일 수 있다 … 그 세트를 쓰지 않는다\"를, ADR-026 (3)에 그 경우를 적었다. reviewer A의 확인을 기다린다: 닫지 않으면 BL-271의 줄로 더한다",
+    "where": "commit 216b5a6(문서: docs/adr/ADR-026.md의 (3)에 날짜를 단 문장, docs/runbooks/RECOVERY.md 3단계). 3차가 본 0f0b487의 뒤에 만들었다: runbook 3단계에 \"신호를 보낸 것이 없으면 git이 그 저장소를 읽다가 스스로 죽은 것일 수 있다 … 그 세트를 쓰지 않는다\"를, ADR-026 (3)에 그 경우를 적었다. reviewer A의 확인을 기다린다: 닫지 않으면 BL-279의 줄로 더한다",
     "after_round": 3
    }
   },
@@ -529,9 +529,9 @@
    "about": "Windows에서는 신호의 문장이 나올 수 없는데 문서가 그것을 말하지 않는다(backup.go 116행의 ExitCode() == -1, backup_test.go 1213행의 건너뜀, ADR-026과 runbook의 Ctrl-C 문장). Go source의 읽기이고 Windows에서 돌리지 않았다. reviewer: backlog(Windows의 항목들과 함께). 이 task에 필수가 아니다",
    "disposition": {
     "kind": "registered",
-    "item": "BL-272",
+    "item": "BL-280",
     "member": "P1-004J 3차 / reviewer A R3-2 (low)",
-    "trigger": "BL-245의 답 뒤, Windows의 job에 internal/backup의 test를 넣는 때(BL-272의 activation_condition과 dependencies)",
+    "trigger": "BL-245의 답 뒤, Windows의 job에 internal/backup의 test를 넣는 때(BL-280의 activation_condition과 dependencies)",
     "where": "고치지 않고 등록했다(기록의 commit 96c2c09: ADR-036 적용 세부 5). 줄의 이름과 구분은 reviewer가 준 그대로다. 문서의 몫은 commit 216b5a6(문서: docs/adr/ADR-026.md의 (3)에 날짜를 단 문장, docs/runbooks/RECOVERY.md 3단계). 3차가 본 0f0b487의 뒤에 만들었다이 \"POSIX의 것\"이라고 적어 답했다(reviewer A의 확인을 기다린다)",
     "after_round": 3
    }
@@ -544,9 +544,9 @@
    "about": "Windows에서는 신호의 갈래를 탈 수 없어 R2-1과 R2-3이 거기서는 닫히지 않았다(ExitCode가 int(uint32)여서 64 bit build에서 −1이 되지 않는다). ADR-026과 runbook의 문장에는 조건이 없다. 2차 때의 동작이고 회귀가 아니다. 읽기이고 돌려 보지 않았다. reviewer: registry(Windows의 항목들과 함께)",
    "disposition": {
     "kind": "registered",
-    "item": "BL-272",
+    "item": "BL-280",
     "member": "P1-004J 3차 / reviewer B R3-1 (low)",
-    "trigger": "BL-245의 답 뒤, Windows의 job에 internal/backup의 test를 넣는 때(BL-272의 activation_condition과 dependencies)",
+    "trigger": "BL-245의 답 뒤, Windows의 job에 internal/backup의 test를 넣는 때(BL-280의 activation_condition과 dependencies)",
     "where": "고치지 않고 등록했다(기록의 commit 96c2c09: ADR-036 적용 세부 5). 줄의 이름과 구분은 reviewer가 준 그대로다. 문서의 몫은 commit 216b5a6(문서: docs/adr/ADR-026.md의 (3)에 날짜를 단 문장, docs/runbooks/RECOVERY.md 3단계). 3차가 본 0f0b487의 뒤에 만들었다이 \"POSIX의 것\"이라고 적어 답했다(reviewer B의 확인을 기다린다)",
     "after_round": 3
    }
@@ -559,7 +559,7 @@
    "about": "죽은 git이 \"멈췄다\"로 읽히고 runbook의 되풀이될 때의 안내가 그 경우를 이름하지 않는다(SEGV, BUS, ABRT: 상한 객체나 상한 매체가 부를 수 있다). 234c3dc에서는 확인이 실패한 것으로 읽혔다. 세트는 매번 거부된다. reviewer: 조정 agent가 한 구절을 받으면 이 task, 아니면 registry",
    "disposition": {
     "kind": "fixed",
-    "where": "commit 216b5a6(문서: docs/adr/ADR-026.md의 (3)에 날짜를 단 문장, docs/runbooks/RECOVERY.md 3단계). 3차가 본 0f0b487의 뒤에 만들었다: reviewer A의 3차 R3-1의 처분과 같은 변경이다(runbook 3단계의 구절과 ADR-026 (3)의 문장). reviewer B의 확인을 기다린다: 닫지 않으면 BL-271의 줄로 더한다",
+    "where": "commit 216b5a6(문서: docs/adr/ADR-026.md의 (3)에 날짜를 단 문장, docs/runbooks/RECOVERY.md 3단계). 3차가 본 0f0b487의 뒤에 만들었다: reviewer A의 3차 R3-1의 처분과 같은 변경이다(runbook 3단계의 구절과 ADR-026 (3)의 문장). reviewer B의 확인을 기다린다: 닫지 않으면 BL-279의 줄로 더한다",
     "after_round": 3
    }
   }
@@ -572,8 +572,8 @@
    "label": "범위 밖 등록 대상(reviewer가 심각도를 매기지 않았다: \"To register (outside this task's scope)\")",
    "about": "cmd/controlplane/backup.go 108·110행(createFailed)의 left.Dir과 internal/backup/backup.go의 `… exists already`·`… is not a directory`가 운영자가 준 경로를 그대로 싣는다(증거가 적은 구현자의 발견을 reviewer가 읽기와 probe로 확인했다)",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 1차 / reviewer A B1 (범위 밖 등록 대상, 심각도 미지정)\"(기록의 commit 96c2c09). 보충에서 그 항목의 수용 기준이 이 줄을 까닭의 갈래 없이 고치는 것으로 적는다. reviewer는 2차에 \"handed on: registry, 아직 등록되지 않았다\"고 적었다",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 1차 / reviewer A B1 (범위 밖 등록 대상, 심각도 미지정)\"(기록의 commit 96c2c09). 보충에서 그 항목의 수용 기준이 이 줄을 까닭의 갈래 없이 고치는 것으로 적는다. reviewer는 2차에 \"handed on: registry, 아직 등록되지 않았다\"고 적었다",
+    "item": "BL-279"
    }
   },
   {
@@ -583,8 +583,8 @@
    "label": "범위 밖 등록 대상(reviewer가 심각도를 매기지 않았다: \"To register (outside this task's scope)\")",
    "about": "거부가 아닌 운영 체제의 오류가 항목의 이름을 그대로 싣는다(줄바꿈이 든 이름의 닫힌 directory: 두 줄의 `open …: permission denied`)",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 1차 / reviewer A B2 (범위 밖 등록 대상, 심각도 미지정)\"(96c2c09). reviewer는 2차에 \"handed on: registry\"로 적었다",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 1차 / reviewer A B2 (범위 밖 등록 대상, 심각도 미지정)\"(96c2c09). reviewer는 2차에 \"handed on: registry\"로 적었다",
+    "item": "BL-279"
    }
   },
   {
@@ -594,8 +594,8 @@
    "label": "범위 밖 등록 대상(reviewer가 심각도를 매기지 않았다: \"To register (outside this task's scope)\")",
    "about": "database에서 온 이름이 거부 문장에 실린다(internal/backup/inventory.go의 표 이름, abbreviate가 접지 않는 제어 문자). 읽기만 했다",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 1차 / reviewer A B3 (범위 밖 등록 대상, 심각도 미지정)\"(96c2c09). reviewer는 2차에 \"handed on: registry\"로 적었다",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 1차 / reviewer A B3 (범위 밖 등록 대상, 심각도 미지정)\"(96c2c09). reviewer는 2차에 \"handed on: registry\"로 적었다",
+    "item": "BL-279"
    }
   },
   {
@@ -605,8 +605,8 @@
    "label": "범위 밖 등록 대상(reviewer가 심각도를 매기지 않았다: \"To register (outside this task's scope)\")",
    "about": "inventory session이 standard_conforming_strings를 고정하지 않는다(PostgreSQL 18.7에서 쟀다: 꺼져 있으면 columns·policies의 줄이 달라지고 대조가 충실한 복원을 거부한다). 재지 않은 것: lc_monetary, xmloption, xmlbinary",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 1차 / reviewer A B4 (범위 밖 등록 대상, 심각도 미지정)\"(96c2c09). reviewer는 2차에 \"handed on: registry\"로 적었다",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 1차 / reviewer A B4 (범위 밖 등록 대상, 심각도 미지정)\"(96c2c09). reviewer는 2차에 \"handed on: registry\"로 적었다",
+    "item": "BL-279"
    }
   },
   {
@@ -616,8 +616,8 @@
    "label": "범위 밖 등록 대상(reviewer가 심각도를 매기지 않았다: \"To register (outside this task's scope)\")",
    "about": "TestGitSettingPathOnOneLine이 줄바꿈이 든 이름의 directory를 만든다: Windows에는 있을 수 없는 이름이다. Windows의 CI 항목과 함께 둔다",
    "disposition": {
-    "what": "등록했다: BL-272의 줄 \"P1-004J 1차 / reviewer A B5 (범위 밖 등록 대상, 심각도 미지정)\"(96c2c09). reviewer는 2차에 \"handed on: registry\"로 적고 증거의 행이 새 test로 넓힌 것이 맞다고 적었다",
-    "item": "BL-272"
+    "what": "등록했다: BL-280의 줄 \"P1-004J 1차 / reviewer A B5 (범위 밖 등록 대상, 심각도 미지정)\"(96c2c09). reviewer는 2차에 \"handed on: registry\"로 적고 증거의 행이 새 test로 넓힌 것이 맞다고 적었다",
+    "item": "BL-280"
    }
   },
   {
@@ -657,8 +657,8 @@
    "label": "note(결함 아님: \"Notes (not defects)\")",
    "about": "database의 role·표 이름이 abbreviate를 거쳐 거부 문장에 닿는다: 줄바꿈은 접어도 다른 제어 문자는 접지 않는다. origin/main에 있던 것이다",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 1차 / reviewer B N4 (관찰, 결함 아님)\"(96c2c09). reviewer가 2차에 \"handed to the registry\"로 적었다",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 1차 / reviewer B N4 (관찰, 결함 아님)\"(96c2c09). reviewer가 2차에 \"handed to the registry\"로 적었다",
+    "item": "BL-279"
    }
   },
   {
@@ -678,8 +678,8 @@
    "label": "관찰(결함 아님)",
    "about": "TestGitFailures는 gitexec의 것과 같은 꼴의 오류를 손으로 넣는다: 실제 gitexec.Git.Run이 돌려주는 것을 문장에 묶는 남는 test가 없다",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 2차 / reviewer A O2 (관찰)\"(96c2c09). reviewer가 3차에 \"handed on: registry(허용된다). 아직 등록되지 않았다\"고 적었다",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 2차 / reviewer A O2 (관찰)\"(96c2c09). reviewer가 3차에 \"handed on: registry(허용된다). 아직 등록되지 않았다\"고 적었다",
+    "item": "BL-279"
    }
   },
   {
@@ -689,8 +689,8 @@
    "label": "관찰(결함 아님)",
    "about": "증거의 줄 목록에 없는 자리의 운영 체제 오류에도 운영자 자신의 경로가 그대로 나온다. registry의 줄은 줄 번호가 아니라 부류로 적어야 한다",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 2차 / reviewer A O3 (관찰)\"(96c2c09, 부류로 적었다). reviewer가 3차에 \"handed on: registry\"로 적었다",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 2차 / reviewer A O3 (관찰)\"(96c2c09, 부류로 적었다). reviewer가 3차에 \"handed on: registry\"로 적었다",
+    "item": "BL-279"
    }
   },
   {
@@ -730,8 +730,8 @@
    "label": "note(결함 아님)",
    "about": "운영자의 경로만 싣는 운영 체제 오류는 증거의 두 줄 목록 어디에도 없다. 줄이 아니라 부류로 등록한다",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 2차 / reviewer B N3 (note)\"(96c2c09, 부류로 적었다). reviewer가 3차에 \"handed to the registry, by class\"로 적었다",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 2차 / reviewer B N3 (note)\"(96c2c09, 부류로 적었다). reviewer가 3차에 \"handed to the registry, by class\"로 적었다",
+    "item": "BL-279"
    }
   },
   {
@@ -761,8 +761,8 @@
    "label": "note(결함 아님)",
    "about": "fileDigest가 절대 경로 전체를 이스케이프해 그 한 문장에서는 운영자가 준 앞부분도 이스케이프된다",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 2차 / reviewer B N6 (note)\"(96c2c09). reviewer가 3차에 \"handed to the registry\"로 적었다",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 2차 / reviewer B N6 (note)\"(96c2c09). reviewer가 3차에 \"handed to the registry\"로 적었다",
+    "item": "BL-279"
    }
   },
   {
@@ -772,8 +772,8 @@
    "label": "관찰(결함 아님)",
    "about": "config_revisions에는 SELECT가 있고 config_scopes에는 없는 role은 \"행 없음\"이 아니라 `permission denied for table config_scopes`를 받는다. runbook의 문장은 해당하는 role에서 맞고 안내는 어느 쪽이든 같다",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 3차 / reviewer A 관찰 1 (관찰)\"(96c2c09). reviewer가 등록을 요구한 것은 아니다",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 3차 / reviewer A 관찰 1 (관찰)\"(96c2c09). reviewer가 등록을 요구한 것은 아니다",
+    "item": "BL-279"
    }
   },
   {
@@ -783,8 +783,8 @@
    "label": "관찰(결함 아님)",
    "about": "cat-file의 멈춤 문장은 저장소를 이름하고 revision은 이름하지 않는다. 여기에 달린 것은 없다",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 3차 / reviewer A 관찰 2 (관찰)\"(96c2c09). reviewer가 등록을 요구한 것은 아니다",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 3차 / reviewer A 관찰 2 (관찰)\"(96c2c09). reviewer가 등록을 요구한 것은 아니다",
+    "item": "BL-279"
    }
   },
   {
@@ -804,8 +804,8 @@
    "label": "note(결함 아님)",
    "about": "PATH의 git이 exec하지 않는 wrapper script이면 신호가 종료 상태 128+n으로 바뀌어 실패로 읽힌다. 환경에 따른 것이고 본 적이 없다",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 3차 / reviewer B N2 (note)\"(96c2c09)",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 3차 / reviewer B N2 (note)\"(96c2c09)",
+    "item": "BL-279"
    }
   },
   {
@@ -825,8 +825,8 @@
    "label": "note(결함 아님)",
    "about": "cat-file의 멈춤 문장의 displayPath를 쥐는 test가 없다(reviewer의 변형이 살아남는다). 그 경로는 UUID 둘이어서 틀릴 것이 없다",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 3차 / reviewer B N4 (note)\"(96c2c09). reviewer가 등록을 요구한 것은 아니다",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 3차 / reviewer B N4 (note)\"(96c2c09). reviewer가 등록을 요구한 것은 아니다",
+    "item": "BL-279"
    }
   },
   {
@@ -836,8 +836,8 @@
    "label": "note(결함 아님)",
    "about": "남는 test는 runGit의 이음매에 오류를 넣는다: 실제 실행기가 그 꼴을 돌려준다는 것을 쥐는 남는 test가 없다(reviewer A의 2차 O2와 같고, registry의 일이라는 데 동의한다)",
    "disposition": {
-    "what": "등록했다: BL-271의 줄 \"P1-004J 3차 / reviewer B N5 (note)\"(96c2c09)",
-    "item": "BL-271"
+    "what": "등록했다: BL-279의 줄 \"P1-004J 3차 / reviewer B N5 (note)\"(96c2c09)",
+    "item": "BL-279"
    }
   }
  ]

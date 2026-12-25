@@ -692,7 +692,7 @@ R1: ADR-038 적용 세부 8은 유효한 전환 뒤의 실패 가운데 "판정�
 | 개발 task를 가리키는 열린 항목 | 45 | 45 |
 | 항목 안에 묶인 줄 | 1301 | 1303 |
 
-전체가 233개에서 234개가 된 것은 새 항목 하나(BL-234)다. 있던 항목 가운데 글이 바뀐 것은 10개(BL-015, BL-028, BL-076, BL-102, BL-123, BL-140, BL-189, BL-193, BL-202, BL-210)이고 상태·우선순위·목표·승인 필요 여부가 바뀐 것은 없다(BL-102도 그대로다: 바뀐 것은 그 안의 줄 하나의 상태다). 묶인 줄이 1301개에서 1303개로 는 것은 새 항목의 줄 둘이다. 지금 ACCEPTED_LIMITATION 16, REJECTED 1, 열린 `merge` 66개마다 `approval_basis`가 기대는 글을 자리와 함께 옮겨 적고 있고(R17), 닫힌 항목의 줄마다 `basis`가 그 가운데 어느 글인지 적는다(R23). (이 문장의 수는 task P1-004J의 기록 뒤의 것이다: 이 절을 쓴 때에는 열린 `merge`가 52개였고 task OPS-014의 반영 뒤에는 64개였다.) `authorization_reading`은 이 절을 쓴 때 101개에 있었고 그 가운데 13개가 `decision` 항목에 묶인 부분을 적었다(지금은 열린 `no`·`merge` 127개 모두와 닫힌 BL-151에 있고 25개가 묶인 부분을 적는다: 묶인 부분은 43개다. task P1-004J의 기록이 새 항목 둘의 읽기와 BL-272의 묶인 부분 하나를 더했다. 이 문장은 task OPS-014의 독립 리뷰 4차 뒤까지 "23개"로 적고 있었다: 3차 뒤에 BL-253의 한 부분을 BL-227에 묶어 24개가 된 것을 따라 고치지 않았다).
+전체가 233개에서 234개가 된 것은 새 항목 하나(BL-234)다. 있던 항목 가운데 글이 바뀐 것은 10개(BL-015, BL-028, BL-076, BL-102, BL-123, BL-140, BL-189, BL-193, BL-202, BL-210)이고 상태·우선순위·목표·승인 필요 여부가 바뀐 것은 없다(BL-102도 그대로다: 바뀐 것은 그 안의 줄 하나의 상태다). 묶인 줄이 1301개에서 1303개로 는 것은 새 항목의 줄 둘이다. 지금 ACCEPTED_LIMITATION 16, REJECTED 1, 열린 `merge` 66개마다 `approval_basis`가 기대는 글을 자리와 함께 옮겨 적고 있고(R17), 닫힌 항목의 줄마다 `basis`가 그 가운데 어느 글인지 적는다(R23). (이 문장의 수는 task P1-004J의 기록 뒤의 것이다: 이 절을 쓴 때에는 열린 `merge`가 52개였고 task OPS-014의 반영 뒤에는 64개였다.) `authorization_reading`은 이 절을 쓴 때 101개에 있었고 그 가운데 13개가 `decision` 항목에 묶인 부분을 적었다(지금은 열린 `no`·`merge` 127개 모두와 닫힌 BL-151에 있고 25개가 묶인 부분을 적는다: 묶인 부분은 43개다. task P1-004J의 기록이 새 항목 둘의 읽기와 BL-280의 묶인 부분 하나를 더했다. 이 문장은 task OPS-014의 독립 리뷰 4차 뒤까지 "23개"로 적고 있었다: 3차 뒤에 BL-253의 한 부분을 BL-227에 묶어 24개가 된 것을 따라 고치지 않았다).
 
 ### 검사와 검사가 보지 못하는 것 (병합 뒤)
 
@@ -821,10 +821,10 @@ PR #53(task OPS-014)이 `main`에 들어온 뒤(e0dfb15) task P1-004J(PR #57: ba
 
 | ID | 내용 | 승인 | 상태 | 우선순위 | 목표 Phase | 줄 |
 |---|---|---|---|---|---|---|
-| BL-271 | backup 명령의 진단 문장과 inventory session에 남은 것: 운영자의 경로, 운영 체제 오류, 시작하지 못한 git, 남는 test | `merge` | SCHEDULED | Low | 관련 모듈 변경 시 | 23 |
-| BL-272 | backup 명령의 git 확인을 Windows native에서 돌릴 때: 신호로 끝난 git을 가르지 못하고 일부 test가 돌지 못한다 | `merge` | BLOCKED | Low | P2 | 3 |
+| BL-279 | backup 명령의 진단 문장과 inventory session에 남은 것: 운영자의 경로, 운영 체제 오류, 시작하지 못한 git, 남는 test | `merge` | SCHEDULED | Low | 관련 모듈 변경 시 | 23 |
+| BL-280 | backup 명령의 git 확인을 Windows native에서 돌릴 때: 신호로 끝난 git을 가르지 못하고 일부 test가 돌지 못한다 | `merge` | BLOCKED | Low | P2 | 3 |
 
-- BL-272가 BLOCKED인 까닭: 그 줄들은 Windows native에서 돌려야 확인되고, Windows의 job은 BL-245의 답 뒤에 생긴다(`dependencies`). 이 명령(Control Plane의 `backup`)을 Windows native에서 돌리는 것이 지원 범위인지는 ADR-040 한계 9가 열어 둔 것이고 **그것을 묻는 항목은 registry에 없다**: 이 기록의 범위 밖이어서 만들지 않았다.
+- BL-280이 BLOCKED인 까닭: 그 줄들은 Windows native에서 돌려야 확인되고, Windows의 job은 BL-245의 답 뒤에 생긴다(`dependencies`). 이 명령(Control Plane의 `backup`)을 Windows native에서 돌리는 것이 지원 범위인지는 ADR-040 한계 9가 열어 둔 것이고 **그것을 묻는 항목은 registry에 없다**: 이 기록의 범위 밖이어서 만들지 않았다.
 
 ### 수의 변화 (e0dfb15 → 지금)
 
@@ -845,7 +845,7 @@ PR #53(task OPS-014)이 `main`에 들어온 뒤(e0dfb15) task P1-004J(PR #57: ba
 | 개발 task를 가리키는 열린 항목 | 44 | 44 |
 | 항목 안에 묶인 줄 | 1361 | 1387 |
 
-바뀐 수는 모두 새 항목 둘의 것이다(SCHEDULED·module 변경 때의 하나는 BL-271, BLOCKED·P2의 하나는 BL-272, 묶인 줄은 23과 3). 있던 항목 가운데 글이 바뀐 것은 BL-141과 BL-182 둘이고 그 상태·우선순위·목표·승인 구분은 바뀌지 않았다. 위 "통계"의 "그 밖의 수"의 줄은 `main`에서 49와 16으로 적혀 있다(registry가 준 수는 `main`에서 50과 17이고 이 branch에서 50과 18이다: 위 표). 그 줄은 이 PR에서 고치지 않는다(아래 "보충").
+바뀐 수는 모두 새 항목 둘의 것이다(SCHEDULED·module 변경 때의 하나는 BL-279, BLOCKED·P2의 하나는 BL-280, 묶인 줄은 23과 3). 있던 항목 가운데 글이 바뀐 것은 BL-141과 BL-182 둘이고 그 상태·우선순위·목표·승인 구분은 바뀌지 않았다. 위 "통계"의 "그 밖의 수"의 줄은 `main`에서 49와 16으로 적혀 있다(registry가 준 수는 `main`에서 50과 17이고 이 branch에서 50과 18이다: 위 표). 그 줄은 이 PR에서 고치지 않는다(아래 "보충").
 
 ### 검사와 검사가 보지 못하는 것 (P1-004J)
 
@@ -857,7 +857,7 @@ PR #53(task OPS-014)이 `main`에 들어온 뒤(e0dfb15) task P1-004J(PR #57: ba
 조정 agent가 전한 보충 지시(다른 PR의 기록의 commit을 본 세 reviewer의 지적 가운데 모든 기록의 commit에 해당하는 것)를 따라 더했다. 전체를 다시 조사한 것이 아니다.
 
 - **지적의 장부.** `context/evidence/P1-004J/review_findings.json`(ADR-036 적용 세부 5): 세 회차, 두 자리의 reviewer, 지적의 id와 reviewer가 준 심각도, 그 reviewer가 닫았는지와 어느 회차인지, 어디서 고쳤는지(그 reviewer의 확인 전), 어느 항목의 어느 줄로 등록했는지. 심각도가 있는 지적 29개(모두 low. 부분으로 나눠 처분된 것을 부분마다 적어 34줄)와 심각도 없이 적힌 것 26개다. 처분이 없는 것은 없다.
-- **수용 기준.** "고쳤거나 하지 않는 까닭을 적는다"의 갈래는 reviewer가 low로 적은 줄에만 쓴다(registry 규칙 10). BL-271과 BL-272의 처음의 글은 그 갈래를 모든 줄에 주었다: reviewer A가 심각도를 매기지 않은 줄 다섯(1차의 B1–B5)에서 그 갈래를 뺐다. BL-182가 옮겨 실은 글의 구절 "거부 문장이 줄바꿈이 든 경로를 한 줄로 낸다"를 나눴다: 세트 안에서 온 경로를 싣는 거부 문장은 BL-182가, 운영자가 명령에 준 경로를 싣는 거부 문장 둘은 BL-271이 그 글 그대로(까닭의 갈래 없이) 맡는다(`source_acceptance`의 `moved`). 세 항목의 `authorization_reading`을 다시 했다. 상태, 우선순위, 목표, 승인 구분, `approval_reason`, 줄은 그대로여서 위 두 표의 줄과 수는 바뀌지 않았다.
+- **수용 기준.** "고쳤거나 하지 않는 까닭을 적는다"의 갈래는 reviewer가 low로 적은 줄에만 쓴다(registry 규칙 10). BL-279와 BL-280의 처음의 글은 그 갈래를 모든 줄에 주었다: reviewer A가 심각도를 매기지 않은 줄 다섯(1차의 B1–B5)에서 그 갈래를 뺐다. BL-182가 옮겨 실은 글의 구절 "거부 문장이 줄바꿈이 든 경로를 한 줄로 낸다"를 나눴다: 세트 안에서 온 경로를 싣는 거부 문장은 BL-182가, 운영자가 명령에 준 경로를 싣는 거부 문장 둘은 BL-279가 그 글 그대로(까닭의 갈래 없이) 맡는다(`source_acceptance`의 `moved`). 세 항목의 `authorization_reading`을 다시 했다. 상태, 우선순위, 목표, 승인 구분, `approval_reason`, 줄은 그대로여서 위 두 표의 줄과 수는 바뀌지 않았다.
 - **수.** 위 "통계"의 수를 registry에 대어 모두 다시 세었다(검사가 찍는 수와 손으로 센 것): 맞다. 한 줄은 예외다: "그 밖의 수"의 줄은 `main`의 글(49와 16) 그대로 두었다. registry가 주는 수는 이 branch에서 50과 18이고 `main`에서 50과 17이다. 그 줄은 다른 PR(#55)이 고치므로 충돌을 피하려고 이 PR에서는 건드리지 않는다(이 기록의 처음 commit이 50과 18로 고쳤던 것을 되돌렸다): `main`을 다시 합칠 때 registry에서 다시 센다.
 - **검사의 출력.** 이 tree에서 돌린 두 검사의 출력을 `context/evidence/P1-004J/registry_rules_check.txt`와 `conservation_check.txt`에 두었다(둘 다 걸린 것 0). 번호를 옮긴 뒤에 다시 만든다.
 
@@ -866,7 +866,7 @@ PR #53(task OPS-014)이 `main`에 들어온 뒤(e0dfb15) task P1-004J(PR #57: ba
 조정 agent가 전한 지시를 따라, 다른 PR의 기록에서 다른 공급자의 reviewer가 결함으로 낸 두 꼴이 이 기록의 두 commit(`96c2c09`와 그 보충 `14d4b8a`)에 있는지 보았다. 전체를 다시 조사한 것이 아니다. 이 절도 기록을 쓴 agent의 일이고 독립 리뷰는 따로 받는다.
 
 - **DONE 전에 채운 칸: 있었고 고쳤다.** BL-141과 BL-182의 `related_pr`(57)과 `verification_evidence`를 `main`에 있는 대로 비웠다. ADR-036 적용 세부 2는 그 두 칸과 `related_commit`을 task가 DONE이 되는 변경에서 채운다. PR은 task P1-004J의 `delivery.pr`과 증거에 있다. 같은 까닭으로 두 항목의 `activation_condition`에서 진행을 적은 뒷부분(리뷰의 회차와 PR이 열려 있다는 말)을 빼고 시작한 것만 남겼다. 두 reviewer는 그 두 칸을 merge 전에 있어야 하는 기록으로 들었다(reviewer A의 1차 L7과 2차 N3, reviewer B의 1차 L11과 2차 R2-4의 그 부분): 그 부분에는 고친 것이 아니라 이 까닭으로 답하고, 닫는 것은 그 reviewer다(장부의 `note`).
-- **시작할 수 있다고 적힌 항목 안의 기다리는 구절과 줄: 찾지 못했다. 틀린 읽기 하나를 고쳤다.** 네 항목의 구절과 줄을 하나씩 다시 읽었다(ADR-036 적용 세부 4와 12 (다), registry 규칙 3). BL-141과 BL-182(READY)의 줄은 모두 그 PR에서 고쳤거나 까닭을 적은 것이고, 지금 없는 환경이나 다른 PR·task를 기다리는 것이 없다. BL-272(BLOCKED)는 막는 것(BL-245)을 `dependencies`가 든다. BL-271(선행 조건 없는 SCHEDULED)에서도 기다리는 줄을 찾지 못했다. 다만 그 항목의 `authorization_reading.real_execution`이 "확인하지 않은 것"의 줄을 모두 개발 장비에서 본다고 적은 것은 틀렸다(그 줄이 스스로, 올바르지 않은 UTF-8 이름의 파일은 개발 장비의 파일 system이 거절한다고 적는다): 부분마다 볼 곳으로 고쳐 적었다. terminal의 Ctrl-C는 pty로 본다(개발 장비에서 pty를 열 수 있다는 것은 재었다. pty가 그 부분이 묻는 길을 낸다는 것은 작성자의 읽기다). 올바르지 않은 UTF-8 이름은 CI의 Linux job에서 본다(그 job의 파일 system이 그런 이름을 받는지는 재지 않았다). 줄의 글, 수용 기준, 상태는 고치지 않았고 새 항목은 만들지 않았다.
+- **시작할 수 있다고 적힌 항목 안의 기다리는 구절과 줄: 찾지 못했다. 틀린 읽기 하나를 고쳤다.** 네 항목의 구절과 줄을 하나씩 다시 읽었다(ADR-036 적용 세부 4와 12 (다), registry 규칙 3). BL-141과 BL-182(READY)의 줄은 모두 그 PR에서 고쳤거나 까닭을 적은 것이고, 지금 없는 환경이나 다른 PR·task를 기다리는 것이 없다. BL-280(BLOCKED)는 막는 것(BL-245)을 `dependencies`가 든다. BL-279(선행 조건 없는 SCHEDULED)에서도 기다리는 줄을 찾지 못했다. 다만 그 항목의 `authorization_reading.real_execution`이 "확인하지 않은 것"의 줄을 모두 개발 장비에서 본다고 적은 것은 틀렸다(그 줄이 스스로, 올바르지 않은 UTF-8 이름의 파일은 개발 장비의 파일 system이 거절한다고 적는다): 부분마다 볼 곳으로 고쳐 적었다. terminal의 Ctrl-C는 pty로 본다(개발 장비에서 pty를 열 수 있다는 것은 재었다. pty가 그 부분이 묻는 길을 낸다는 것은 작성자의 읽기다). 올바르지 않은 UTF-8 이름은 CI의 Linux job에서 본다(그 job의 파일 system이 그런 이름을 받는지는 재지 않았다). 줄의 글, 수용 기준, 상태는 고치지 않았고 새 항목은 만들지 않았다.
 - 위 두 표의 줄과 수, 승인 표의 네 줄은 바뀌지 않았다(상태, 우선순위, 제목, `approval_reason`, 줄의 수가 그대로다). 두 검사의 출력을 다시 만들었다(둘 다 걸린 것 0). 잰 것과 명령은 증거(`context/evidence/P1-004J/README.md`의 "기록의 자기 점검")에 있다.
 
 ## 이름으로 확인한 것 (지시 23 §2)
@@ -1076,8 +1076,8 @@ PR #53(task OPS-014)이 `main`에 들어온 뒤(e0dfb15) task P1-004J(PR #57: ba
 | BL-233 | Low | SCHEDULED | registry의 실제 수용 기준이 세 곳에서 모인다(acceptance_criteria, 옮긴 구절을 뺀 source_acceptance, 줄의 글): 한 곳에서 읽히게 단순하게 할지 (PR … | 이미 승인된 내용: test와 검증의 보완이다(지시 23 §6): registry의 수용 기준을 한 곳에서 읽히게 해 검증이 실제로 걸리는 글을 보게 한다. 소유자가 이 정책의 문서 반영을 승인했다(지시 23 §12) / 닿는 보호 경로: 그 결과를 ADR-036의 적용 세부에 적는다(승인된 ADR의 글). 증거 directory의 검사 script는 gate 파일이 아니다 |
 | BL-268 | Low | BLOCKED | P1-004B·P1-004C의 열린 low 가운데 읽을 리뷰 보고서가 저장소에 없는 셋: 증거 README의 일곱째 round 출처(A-L10), ADR-026 한계 26의 fixture … | 이미 승인된 내용: 문서와 실제 구현의 불일치 해소다(지시 23 §6): 정밀하지 않은 문장을 리뷰 보고서가 적은 사실에 맞춘다 / 닿는 보호 경로: 승인된 ADR-026 한계 26의 글(승인된 ADR의 글: PR #28·#32의 선례). 증거 README와 runbook만 고치는 부분은 해당 없다 |
 | BL-269 | Low | SCHEDULED | internal/enrollment의 통합 test의 주석 둘이 없앤 rollback 분류를 가리킨다 (P1-001D 8차의 low R8-L2 가운데 code 주석의 몫) | 이미 승인된 내용: 문서와 실제 구현의 불일치 해소다(지시 23 §6): 주석을 지금의 설계와 runbook에 맞춘다. code와 test의 동작은 바꾸지 않는다 / 닿는 보호 경로: internal/enrollment의 통합 test 파일(인증서 갱신을 다루는 package다. 주석만 고치지만 애매해서 무거운 쪽으로 적었다) |
-| BL-271 | Low | SCHEDULED | backup 명령의 진단 문장과 inventory session에 남은 것: 운영자의 경로, 운영 체제 오류, 시작하지 못한 git, 남는 test | 이미 승인된 내용: 기존 구현의 결함 수정과 test의 보완, 문서와 실제 구현의 불일치 해소다(지시 23 §6) / 닿는 보호 경로: internal/backup이 DB role과 권한의 inventory를 읽는 code(inventory.go의 session 설정과 거부 문장: 권한 처리), 명령이 내는 거부·진단 문장(비밀이 출력에 실리는 길에 닿는다: 애매해서 넣었다), 문장을 고치면 그것을 글자 그대로 적은 승인된 ADR-026의 글과 복구 runbook(docs/runbooks/RECOVERY.md)의 3단계도 맞춰 고친다. test만 더하는 줄은 해당 없다. 이미 승인된 내용에 들지 않는 것은 이 항목에서 뺐다: 앞서 봉인한 세트를 거부하게 되는 변경(inventory의 형식이나 줄이 달라지는 것: BL-183과 같은 꼴), 새 의존성, 검증 script나 workflow의 변경. 그런 것이 필요하다고 나오면 `decision` 항목으로 따로 올린다 |
-| BL-272 | Low | BLOCKED | backup 명령의 git 확인을 Windows native에서 돌릴 때: 신호로 끝난 git을 가르지 못하고 일부 test가 돌지 못한다 | 이미 승인된 내용: 기존 구현의 결함 수정과 test의 보완이다(지시 23 §6) / 닿는 보호 경로: 명령이 내는 거부 문장을 가르는 code(internal/backup의 gitStopReason: 비밀이 출력에 실리는 길에 닿는다. 애매해서 넣었다), 문장이 바뀌면 승인된 ADR-026의 글과 복구 runbook(docs/runbooks/RECOVERY.md)의 3단계도 맞춘다. test만 고치는 줄은 해당 없다. 이미 승인된 내용에 들지 않는 것은 이 항목에서 뺐다: Windows의 job을 workflow에 더하는 것과 그 비용(BL-245), 이 명령을 Windows native에서 돌리는 것을 지원 범위에 넣는 결정(ADR-040 한계 9). 그런 것이 필요하다고 나오면 `decision` 항목으로 따로 올린다 |
+| BL-279 | Low | SCHEDULED | backup 명령의 진단 문장과 inventory session에 남은 것: 운영자의 경로, 운영 체제 오류, 시작하지 못한 git, 남는 test | 이미 승인된 내용: 기존 구현의 결함 수정과 test의 보완, 문서와 실제 구현의 불일치 해소다(지시 23 §6) / 닿는 보호 경로: internal/backup이 DB role과 권한의 inventory를 읽는 code(inventory.go의 session 설정과 거부 문장: 권한 처리), 명령이 내는 거부·진단 문장(비밀이 출력에 실리는 길에 닿는다: 애매해서 넣었다), 문장을 고치면 그것을 글자 그대로 적은 승인된 ADR-026의 글과 복구 runbook(docs/runbooks/RECOVERY.md)의 3단계도 맞춰 고친다. test만 더하는 줄은 해당 없다. 이미 승인된 내용에 들지 않는 것은 이 항목에서 뺐다: 앞서 봉인한 세트를 거부하게 되는 변경(inventory의 형식이나 줄이 달라지는 것: BL-183과 같은 꼴), 새 의존성, 검증 script나 workflow의 변경. 그런 것이 필요하다고 나오면 `decision` 항목으로 따로 올린다 |
+| BL-280 | Low | BLOCKED | backup 명령의 git 확인을 Windows native에서 돌릴 때: 신호로 끝난 git을 가르지 못하고 일부 test가 돌지 못한다 | 이미 승인된 내용: 기존 구현의 결함 수정과 test의 보완이다(지시 23 §6) / 닿는 보호 경로: 명령이 내는 거부 문장을 가르는 code(internal/backup의 gitStopReason: 비밀이 출력에 실리는 길에 닿는다. 애매해서 넣었다), 문장이 바뀌면 승인된 ADR-026의 글과 복구 runbook(docs/runbooks/RECOVERY.md)의 3단계도 맞춘다. test만 고치는 줄은 해당 없다. 이미 승인된 내용에 들지 않는 것은 이 항목에서 뺐다: Windows의 job을 workflow에 더하는 것과 그 비용(BL-245), 이 명령을 Windows native에서 돌리는 것을 지원 범위에 넣는 결정(ADR-040 한계 9). 그런 것이 필요하다고 나오면 `decision` 항목으로 따로 올린다 |
 
 ## 자동 개발에 편입한 것
 
@@ -1117,7 +1117,7 @@ P1-006E는 할 일이 없어 DONE으로 닫았다(BL-128). "제안(승인 전)"�
 
 새 task는 모두 TODO다(OPS-011은 P1 gate의 PR #49를 기다려 BLOCKED였고, 그 PR이 2026-12-24에 `main`에 들어와 풀렸다). 순서는 우선순위와 의존성으로 정한다(ADR-036 결정 5·8): Critical·High를 다루는 P1-003J(진행 중)와 P1-001G, PR #45가 들어와 시작할 수 있게 된 P1-003I, P1 gate의 재판정 보고 전에 하는 OPS-010이 먼저다. OPS-011은 2026-12-24의 증분 확인에서 더했다. OPS-010과 OPS-011은 OPS-009가 `main`에 들어와 DONE으로 기록된 뒤에 시작한다(task의 `depends_on`): 그때까지 그 task의 항목은 BLOCKED다(4차 수정). 시작하기 전에 항목의 수용 기준 전체를 지시 23 §6의 목록에 다시 대어 그 결과를 task 기록에 적는다(registry 규칙 13). 목표는 핵심 기능 80, backlog 20이다(고정 비율이 아니다).
 
-SCHEDULED 74개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼고) 지금 task로 만들지 않았다(이 절을 쓴 때에는 55개였다. task OPS-014의 반영이 더한 열여덟 가운데 열일곱은 task catalog의 P2–P7의 줄을 가리키고, 하나(BL-269)는 그 code 파일을 다음에 고치는 변경을 기다린다. task P1-004J의 기록이 더한 하나(BL-271)는 internal/backup을 다음에 고치는 task를 기다린다): 목표 Phase의 개발 계획을 세울 때 task 목록에 넣는다(ADR-036 적용 세부 4). 모두 `approval_required`가 `no`나 `merge`다: 결정이 필요한 것은 SCHEDULED에 없다.
+SCHEDULED 74개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼고) 지금 task로 만들지 않았다(이 절을 쓴 때에는 55개였다. task OPS-014의 반영이 더한 열여덟 가운데 열일곱은 task catalog의 P2–P7의 줄을 가리키고, 하나(BL-269)는 그 code 파일을 다음에 고치는 변경을 기다린다. task P1-004J의 기록이 더한 하나(BL-279)는 internal/backup을 다음에 고치는 task를 기다린다): 목표 Phase의 개발 계획을 세울 때 task 목록에 넣는다(ADR-036 적용 세부 4). 모두 `approval_required`가 `no`나 `merge`다: 결정이 필요한 것은 SCHEDULED에 없다.
 
 ## 판단이 갈린 것
 
@@ -1427,8 +1427,8 @@ SCHEDULED 74개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼�
 | BL-268 | P1 | P1-004B·P1-004C의 열린 low 가운데 읽을 리뷰 보고서가 저장소에 없는 셋: 증거 README의 일곱째 round 출처(A-L10), ADR-026 한계 26의 fixture 비밀번호(A7), 복구 … | Low | BLOCKED | P2 | merge 때 |
 | BL-269 | P1 | internal/enrollment의 통합 test의 주석 둘이 없앤 rollback 분류를 가리킨다 (P1-001D 8차의 low R8-L2 가운데 code 주석의 몫) | Low | SCHEDULED | 관련 모듈 변경 시 | merge 때 |
 | BL-270 | P1 | HANDOFF의 미병합·승인 대기 PR의 지금 상태(BL-156에서 옮겼다)는 GitHub의 PR 기록을 소유자의 로그인으로 읽어야 적을 수 있다: 오늘 시작할 수 있는 항목이 읽는 것을 정한 글(registry … | Low | NEEDS_APPROVAL | P1 | 결정 필요 |
-| BL-271 | P1 | backup 명령의 진단 문장과 inventory session에 남은 것: 운영자의 경로, 운영 체제 오류, 시작하지 못한 git, 남는 test | Low | SCHEDULED | 관련 모듈 변경 시 | merge 때 |
-| BL-272 | P1 | backup 명령의 git 확인을 Windows native에서 돌릴 때: 신호로 끝난 git을 가르지 못하고 일부 test가 돌지 못한다 | Low | BLOCKED | P2 | merge 때 |
+| BL-279 | P1 | backup 명령의 진단 문장과 inventory session에 남은 것: 운영자의 경로, 운영 체제 오류, 시작하지 못한 git, 남는 test | Low | SCHEDULED | 관련 모듈 변경 시 | merge 때 |
+| BL-280 | P1 | backup 명령의 git 확인을 Windows native에서 돌릴 때: 신호로 끝난 git을 가르지 못하고 일부 test가 돌지 못한다 | Low | BLOCKED | P2 | merge 때 |
 
 ## 감사를 어떻게 했는가
 
