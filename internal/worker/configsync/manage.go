@@ -557,13 +557,14 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 }
 
 // unresolved is what the command says when its writing at p failed (err):
-// what is true whatever the failure was. The path is not resolved (the
-// record's entry of it is ended only after the writing, settled). What
+// what is true whatever the failure was, and for a path that waited as
+// for one that did not. The path is not resolved (the record's entry of
+// it is ended only after the writing, settled; a mark it had, it has). What
 // was at the path is there, or is kept; and what the command's journal
 // still tells of, if it stays, the Worker ends when it looks next (the
 // commands refuse a journal that is left, and end none).
 func unresolved(p string, err error) error {
-	return fmt.Errorf("configsync: %s is not resolved, and waits as 'config status' shows it: the writing failed before it ended. What was at the path is still there or is kept under %s, and what is left to finish the Worker finishes when it looks next; run the Worker, then try again: %w", p, asideDir, err)
+	return fmt.Errorf("configsync: %s is not resolved: the writing failed before it ended, and 'config status' shows the path as it is now. What was at the path is still there or is kept under %s, and what is left to finish the Worker finishes when it looks next; run the Worker, then try again: %w", p, asideDir, err)
 }
 
 // theirs returns what the applied revision has at p. It is read from the
