@@ -207,9 +207,9 @@ func TestDescribeConfig(t *testing.T) {
 	}
 	out.Reset()
 	describeChanges(&out, scopes)
-	want = "  conflict, in personal: a.md (this PC changed it, the configuration changed it)\n" +
-		"  conflict, in personal: gone.md (this PC changed it, the configuration removed it)\n" +
-		"  conflict, in personal: new.md (this PC added it, the configuration added it)\n" +
+	want = "  conflict: a.md (this PC changed it, the configuration changed it)\n" +
+		"  conflict: gone.md (this PC changed it, the configuration removed it)\n" +
+		"  conflict: new.md (this PC added it, the configuration added it)\n" +
 		"  not sent: big.bin (file.binary)\n" +
 		"  not sent: old.md (was here before; 'config add' publishes it)\n" +
 		"  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.\n"

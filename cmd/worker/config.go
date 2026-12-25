@@ -357,7 +357,9 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 				continue
 			}
 			conflicts++
-			fmt.Fprintf(out, "  conflict, in %s: %s (this PC %s, the configuration %s)\n", sc.Name, c.Path, side(c.Mine, c.Base), side(c.Theirs, c.Base))
+			// The line as it was before uncertain paths were listed: a
+			// conflict of two changes is of the owner's own scope only.
+			fmt.Fprintf(out, "  conflict: %s (this PC %s, the configuration %s)\n", c.Path, side(c.Mine, c.Base), side(c.Theirs, c.Base))
 		}
 		paths := make([]string, 0, len(sc.Unsynced))
 		for p := range sc.Unsynced {
