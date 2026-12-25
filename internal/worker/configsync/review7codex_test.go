@@ -1,0 +1,117 @@
+//go:build darwin || linux
+
+package configsync
+
+import (
+	"os"
+	"syscall"
+	"testing"
+)
+
+// The reproductions of Codex's seventh review that are the engine's
+// (R7-M1, and R5-M2, R5-M1, R5-M5 continued), written from the steps the
+// review gives.
+
+// dirIno is the inode number of the directory or file at name, 0 where
+// there is none.
+func dirIno(t *testing.T, name string) uint64 {
+	t.Helper()
+	fi, err := os.Lstat(name)
+	if err != nil {
+		return 0
+	}
+	return fi.Sys().(*syscall.Stat_t).Ino
+}
+
+// replaceDir moves the directory at name away (to name+"-away") and makes
+// an empty one in its place, returning the inode of the new one.
+func replaceDir(t *testing.T, name string) uint64 {
+	t.Helper()
+	if err := os.Rename(name, name+"-away"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(name, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return dirIno(t, name)
+}
+
+// Codex R7-M1. A revision whose removal of the last file empties two
+// directories (d/a and d), and whose new files fill both again (d/a/y.md
+// and d/b.md): the Worker's own rebuilding of the directories is no
+// change of anybody else, at either level, and the revision is applied.
+func TestR7CodexM1ANestedDirectoryEmptiedAndFilledAgainIsApplied(t *testing.T) {
+	t.Parallel()
+	e, _, two := atFirstOwn(t,
+		map[string]string{"d/a/x.md": "x\n"},
+		map[string]string{"d/a/y.md": "y\n", "d/b.md": "b\n"})
+	e.looks(4)
+	if l := e.onDisk(e.personal); l.RevisionID != two.ID {
+		t.Fatalf("not applied: %+v", e.last(e.personal))
+	}
+	e.holds("personal/d/a/y.md", "y\n")
+	e.holds("personal/d/b.md", "b\n")
+}
+
+// Codex R5-M2, continued in the seventh review: a directory on the way
+// replaced by the user at a later moment than the move, or the Worker's
+// own new directory moved away. In each, the directory that is there
+// after is not the Worker's: it is not removed, nothing is put in it, the
+// Worker does not make one again in its place, and the revision is not
+// recorded as applied.
+func TestR7CodexM2ALaterParentSubstitutionIsNoActOfTheWorker(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name          string
+		first, second map[string]string
+		at            string
+		// moved: the user moves the directory away and makes none.
+		moved bool
+	}{
+		{"a new file, at place", map[string]string{"d/b.md": "b\n"}, map[string]string{"d/b.md": "b\n", "d/a.md": "A\n"}, "place", false},
+		{"a removal, after the move", map[string]string{"d/a.md": "A\n"}, map[string]string{"x.md": "x\n"}, "after", false},
+		{"a removal, once read", map[string]string{"d/a.md": "A\n"}, map[string]string{"x.md": "x\n"}, "held", false},
+		{"a creation, at the exchange", map[string]string{"x.md": "x\n"}, map[string]string{"x.md": "x\n", "d/a.md": "A\n"}, "exchange", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e, one, _ := atFirstOwn(t, c.first, c.second)
+			var replacement uint64
+			done := false
+			e.syncer.fault = func(step, p string) error {
+				if step == c.at && p == "d/a.md" && !done {
+					done = true
+					if c.moved {
+						if err := os.Rename(e.path("personal/d"), e.path("personal/d-away")); err != nil {
+							t.Fatal(err)
+						}
+						return nil
+					}
+					replacement = replaceDir(t, e.path("personal/d"))
+				}
+				return nil
+			}
+			_ = e.once()
+			e.syncer.fault = nil
+			if !done {
+				t.Fatalf("the step %s of d/a.md was not reached: the test does not run what it names", c.at)
+			}
+			if l := e.onDisk(e.personal); l.RevisionID != one.ID {
+				t.Fatalf("the revision was recorded as applied (record %s)", l.RevisionID)
+			}
+			if c.moved {
+				if _, err := os.Lstat(e.path("personal/d")); err == nil {
+					t.Fatal("the Worker made again the directory the user moved away")
+				}
+				return
+			}
+			if got := dirIno(t, e.path("personal/d")); got != replacement {
+				t.Fatalf("the directory the user made is gone or another (inode %d, the user's %d)", got, replacement)
+			}
+			ents, err := os.ReadDir(e.path("personal/d"))
+			if err != nil || len(ents) != 0 {
+				t.Fatalf("something was put in the user's directory: %v, %v", ents, err)
+			}
+		})
+	}
+}
