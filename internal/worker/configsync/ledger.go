@@ -117,6 +117,15 @@ type ledger struct {
 	// from it, until the user resolves it (resolve). Unlike a conflict, no
 	// look ends one by what the file holds, and neither does a restart.
 	Uncertain map[string]conflict `json:"uncertain,omitempty"`
+	// Bound is which directory (its identity: device and inode where the
+	// system has them, tree.identity) the Worker found what Uncertain
+	// says a path holds in, at its last look (bindTo). A command that
+	// acts on that finding (resolve) acts only in that directory: equal
+	// content in another one is no proof of the same file (Codex round
+	// 6, R5-H7B). "" before any look recorded it. An addition to the
+	// PROPOSED version 3 of this record, awaiting the owner's approval
+	// with it (ADR-018 decision 5).
+	Bound string `json:"bound,omitempty"`
 	// RefusedFiles are the files the Control Plane would not take, by
 	// path, with the content it refused: they are left out while they
 	// hold it.
@@ -177,6 +186,16 @@ type proposed struct {
 // maxUnanswered is how many sent proposals whose answer did not come the
 // ledger of a scope keeps, the last (Proposed) included, while no bundle
 // of a proposal is kept to be sent again (publish).
+//
+// A bundle that is kept need not be the bundle of a proposal that still
+// waits (Codex round 6 §5): a later proposal's stays after that one was
+// refused, and names a commit no proposal of the record holds. Then the
+// limit is not used (keptBundle) and the last is not sent again
+// (sentBundle): one new proposal is made for the event, kept with its
+// bundle and sent again until an answer. The ones before it are never
+// sent again; they stay, one more for each such event, until a revision
+// is applied (the next record drops them). TestR6RAKeptBundleNeedNotBeOfAProposalThatWaits
+// pins the distinction.
 const maxUnanswered = 8
 
 // proposals are the proposals of l whose answer is not known, the last
@@ -219,7 +238,7 @@ type refusedProposal struct {
 func (l ledger) carry() ledger {
 	return ledger{
 		Version: ledgerVersion, ScopeID: l.ScopeID, Kind: l.Kind,
-		Dir: l.Dir, Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, Uncertain: l.Uncertain, RefusedFiles: l.RefusedFiles,
+		Dir: l.Dir, Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, Uncertain: l.Uncertain, Bound: l.Bound, RefusedFiles: l.RefusedFiles,
 		Proposed: l.Proposed, Unanswered: l.Unanswered,
 	}
 }
