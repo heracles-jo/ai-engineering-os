@@ -750,7 +750,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	}
 
 	report := Report{ScopeID: sc.ID, AppliedRevisionID: l.RevisionID}
-	// unfinished says err is an application that was not undone though
+	// halfLeft says err is an application that was not undone though
 	// the record was read back (errNotUndone.reread; stale ends the look
 	// where it was not): the journal stays, and the directory holds part
 	// of a revision the record does not name. leave then ends the look of
@@ -762,7 +762,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	// failure is remembered (stateOf reports it): a count, which nothing
 	// publishes or places from. The next look after the retry time takes
 	// the journal up first.
-	unfinished := func(err error) bool {
+	halfLeft := func(err error) bool {
 		var notUndone *errNotUndone
 		return errors.As(err, &notUndone) && notUndone.reread
 	}
@@ -813,7 +813,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		default:
 			failed = true
 			s.applyFailed(&report, sc.ID, *head, err)
-			if unfinished(err) {
+			if halfLeft(err) {
 				return leave()
 			}
 		}
@@ -855,7 +855,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
 				s.writeFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
 				current = false
-				if unfinished(err) {
+				if halfLeft(err) {
 					return leave()
 				}
 			}
@@ -913,7 +913,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				// The revision the changes became was not applied.
 				current, failed = false, true
 				s.applyFailed(&report, sc.ID, became, err)
-				if unfinished(err) {
+				if halfLeft(err) {
 					return leave()
 				}
 			default:
@@ -981,7 +981,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			failed = true
 			s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			s.writeFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
-			if unfinished(err) {
+			if halfLeft(err) {
 				return leave()
 			}
 		}
