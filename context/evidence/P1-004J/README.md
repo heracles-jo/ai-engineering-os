@@ -651,3 +651,22 @@ task P1-004J의 기록에서는 `delivery.pr`(올라가 있는 head와 conflict)
 - **까닭.** 이 branch가 갈라진 뒤에 `main`이 같은 두 번호를 다른 항목에 썼다(PR #55와 #54의 merge). `main`의 그 번호는 그대로다. 위 표의 왼쪽 칸을 빼면 이 문서와 이 branch의 기록에서 옛 번호는 이 branch의 항목을 가리키지 않는다.
 - **고친 자리.** `main`을 합치기 전에, 이 branch가 갈라진 자리(`e0dfb15`)에 없던 두 번호가 적힌 곳을 모두 고쳤다(그 자리에는 BL-270보다 큰 번호가 없으므로 이 branch의 두 번호는 모두 이 branch의 항목이다): `context/BACKLOG.yaml`(두 항목의 id, BL-141·BL-182의 글, `incremental_checks`의 줄), `context/ACTIVE_TASKS.yaml`(task P1-004J), `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, 감사 보고, 이 문서, `review_findings.json`. 일곱 파일에서 BL-279가 131곳, BL-280이 53곳이다. 번호 뒤의 조사를 새 번호의 읽기에 맞췄다(열다섯 곳). 날짜를 단 앞 절들이 적은 그때의 수(항목 270 → 272 등)와 그때의 일("번호를 옮기지 않았다")은 그때의 기록이어서 그대로 두었다.
 - **검사의 출력 둘**(`registry_rules_check.txt`, `conservation_check.txt`)은 손으로 고치지 않았다: 합친 tree에서 명령으로 다시 만든다.
+
+**PR #59의 branch를 합쳤다**(같은 날, merge commit `efe254f`). 조정 agent의 결정이다: 번호는 자리 순서대로 이어져야 하고(규칙 검사 R01) BL-275–BL-278은 PR #56과 #59의 branch에만 있어서, `main`(`61699d7`)이 아니라 PR #59의 branch(`agent/P1-004M-1`, `b8e3929`: PR #56의 branch와 `main` `61699d7`을 담고 있다)를 합쳤다. `main`만 합친 tree에서는 BL-274 다음이 BL-279여서 R01이 두 항목을 건다(번호만 옮긴 commit `4a8e61a`의 tree에서 돌려 본 것: 종료 상태 1, `BL-279: expected BL-271 at this place`, `BL-280: expected BL-272 at this place`). PR #57은 PR #59 위에 쌓여 있고 base는 `agent/P1-004M-1`이다.
+
+- **충돌**은 context의 네 파일이고 모두 양쪽이 같은 자리에 더한 것이다. 둘 다 두었다: registry의 항목은 그 branch의 278개 뒤에 이 branch의 둘, `incremental_checks`는 그 branch의 줄들 뒤에 이 branch의 줄, 감사 보고의 절은 그 branch의 것들 뒤에 "task P1-004J의 기록", 표의 행은 번호 순서, PROJECT_STATUS는 그 branch의 줄들 뒤에 이 branch의 줄, HANDOFF는 "P1-004J 인계"를 그 branch의 절들 앞에. `context/ACTIVE_TASKS.yaml`과 `docs/runbooks/RECOVERY.md`는 git이 충돌 없이 합쳤다.
+- **registry를 도구로 견주었다**: 앞의 270개의 칸마다 한쪽만 고친 값이 들어 있고(이 branch: BL-141, BL-182. 그 branch: BL-048, BL-056, BL-057, BL-086, BL-109. 양쪽이 함께 고친 칸은 없다), BL-271–BL-278은 그 branch의 것과, BL-279·BL-280은 이 branch의 것과 같다. 세 문서에서 어느 쪽이 쓴 줄도 빠지지 않았다(빠진 것은 지금의 수를 적는 줄뿐이고 그 줄은 아래처럼 다시 적었다).
+- **수를 다시 세었다**(규칙 검사의 `--counts`와 손으로 센 것): 항목 280, 열린 것 235(READY 26, PARTIALLY_IMPLEMENTED 4, SCHEDULED 75, BLOCKED 27, NEEDS_APPROVAL 103), 우선순위 2 / 42 / 90 / 93 / 8, 열린 `merge` 71, `no` 61, 목표 P1 51, P2 109, P3 24, "관련 모듈 변경 시" 18, 묶인 줄 1426, 개발 task를 가리키는 열린 항목 46(그 task 26), `authorization_reading` 132와 닫힌 BL-151, 묶인 부분을 적는 것 25(부분 43). 고친 자리: 감사 보고의 "통계"의 표와 "그 밖의 수"의 줄(위 "기록의 commit"과 "기록의 보충"이 `main`을 다시 합칠 때 다시 센다고 한 줄이다: 17이 18이 되었다), 그 보고의 문장 둘과 제목 하나, HANDOFF의 "OPS-009 인계"의 두 줄. 이 문서의 앞 절들과 감사 보고의 "수의 변화"가 적은 수는 그때의 것이어서 그대로다.
+- **더한 기록**: registry의 `incremental_checks`의 줄 하나, PROJECT_STATUS의 줄 하나, HANDOFF "P1-004J 인계"의 맨 위 줄, 감사 보고의 "PR #59의 branch를 합친 뒤: 번호를 옮김", task P1-004J의 `delivery.pr`에 덧붙인 문장, 장부의 `note`의 한 문장.
+- **하지 않은 것**: 제품 code, test, ADR, runbook은 건드리지 않았다. 독립 리뷰가 아니다: 번호를 옮긴 commit과 합친 commit, 이 기록은 어느 reviewer도 읽지 않았다. PR의 본문은 조정 agent의 것이다.
+- **남은 일**: PR #56과 #59가 `main`에 들어간 뒤에 `origin/main`을 이 branch에 한 번 더 합치고 PR의 base를 `main`으로 되돌린다. base인 branch를 그 전에 지우면 이 PR이 merge 없이 닫힌다.
+
+**돌린 것**(합친 tree, commit 전. macOS arm64, 시스템의 python3, mise의 Go 1.27.5).
+
+| 명령 | 결과 |
+|---|---|
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | 종료 상태 0, `registry_rules_check: 280 items, 66 tasks`, `total flagged: 0`(R01 포함 규칙 스물일곱 모두 ok, 쓴 예외 넷). 출력을 다시 만들었다: `registry_rules_check.txt` |
+| `python3 context/evidence/OPS-009/conservation_check.py` | 종료 상태 0, `flagged: 0`. 출력을 다시 만들었다: `conservation_check.txt` |
+| `python3 scripts/validate_bundle.py` | 종료 상태 0, `PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references.` |
+| `mise exec -- make check` | 종료 상태 0(351초. Go test의 package 25개 ok, 실패 없음) |
+| `git diff --check` | 종료 상태 0, 출력 없음 |

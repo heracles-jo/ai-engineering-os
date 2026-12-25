@@ -140,6 +140,12 @@
    "main": "e0dfb15",
    "why": "PR #53(OPS-014)이 main에 들어온 뒤 task P1-004J(PR #57: 열려 있고 merge 전이다)의 기록을 registry에 적었다. BL-141·BL-182를 그 PR의 실제 diff에 맞췄다(상태는 READY 그대로: ADR-036 적용 세부 2). 그 task의 독립 리뷰 세 회차가 남긴 low·관찰·note와 범위 밖의 발견을 새 항목 둘로 등록했다(BL-279: internal/backup과 cmd/controlplane의 진단 문장·session 설정·남는 test, BL-280: Windows native에서 돌릴 때의 줄. ADR-036 적용 세부 5).",
    "record": "context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"task P1-004J의 기록\"과 context/evidence/P1-004J/README.md의 \"기록의 commit\""
+  },
+  {
+   "date": "2026-12-26",
+   "main": "61699d7",
+   "why": "task P1-004J(PR #57)의 merge의 차례의 준비. 조정 agent의 결정으로 이 task의 기록이 만든 항목 둘의 번호를 BL-279, BL-280으로 옮기고(4a8e61a. 옮기기 전의 번호는 이 branch에서만 쓴 임시 번호이고 증거 README의 \"번호를 옮김\"에 있다) PR #59의 branch(agent/P1-004M-1, b8e3929: PR #56의 branch와 main 61699d7을 담고 있다)를 합쳤다(merge commit efe254f). 그 branch의 BL-271–BL-278은 그 branch 그대로이고 이 task의 둘이 그 뒤에 이어진다. 바뀐 것은 번호와 그것을 적은 자리, 그리고 지금의 수를 적는 문장이다: 항목의 내용, 상태, 승인 구분, 우선순위, 수용 기준, 줄은 그대로다. 양쪽이 함께 고친 항목은 없다(이 task는 BL-141·BL-182를, 그 branch는 BL-048·BL-056·BL-057·BL-086·BL-109를 고쳤다). 새 항목, 새 검사, 새 field는 없고 보존 검사의 손으로 적는 표는 고치지 않았다. 합친 뒤의 수(그 branch / 합친 것): 항목 278 / 280, 열린 것 233 / 235, SCHEDULED 74 / 75, BLOCKED 26 / 27, 열린 Low 91 / 93, 열린 `merge` 69 / 71, 목표 P2 108 / 109, \"관련 모듈 변경 시\" 17 / 18, 묶인 줄 1400 / 1426. PR #57은 PR #59 위에 쌓여 있다: PR #56과 #59가 main에 들어간 뒤에 main을 한 번 더 합친다",
+   "record": "context/evidence/P1-004J/README.md의 \"번호를 옮김 (2026-12-26)\"과 context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"task P1-004J의 기록\"의 \"PR #59의 branch를 합친 뒤\""
   }
  ],
  "rules": [
