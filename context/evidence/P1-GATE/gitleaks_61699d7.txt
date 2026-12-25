@@ -1,0 +1,49 @@
+date: 2026-12-26 (commit 61699d7 = origin/main, 61699d702788c2d526760d35084ebd9b2dc8ea40)
+tool: 8.30.1 (mise.toml pin)
+
+$ gitleaks git --no-banner --redact=100 --report-format json --report-path <tmp>   (whole history reachable from HEAD)
+exit status: 1 (gitleaks exits 1 when it finds something)
+result: 927 commits scanned, ~62.19 MB, 148 findings, all rule generic-api-key
+
+$ gitleaks dir --no-banner --redact=100 --report-format json --report-path <tmp> .   (working tree of the same checkout)
+exit status: 1; ~22.44 MB, 74 findings, all rule generic-api-key
+
+Values are not kept here (--redact=100). Rule, file, line count, commits only.
+
+== history scan: findings per file (count | commits) ==
+context/evidence/OPS-009/candidates/audit_trace.json | 8 | 1053caa,5daa5ef
+context/evidence/OPS-009/candidates/backup.json | 10 | 1053caa,5daa5ef
+context/evidence/OPS-009/candidates/compose.json | 8 | 1053caa,5daa5ef
+context/evidence/OPS-009/candidates/config.json | 22 | 1053caa,5daa5ef
+context/evidence/OPS-009/candidates/ops.json | 20 | 1053caa,5daa5ef
+context/evidence/OPS-009/candidates/p0.json | 14 | 1053caa,5daa5ef
+context/evidence/OPS-009/candidates/sync_gate.json | 22 | 1053caa,5daa5ef
+context/evidence/OPS-009/candidates/ui_events.json | 12 | 1053caa,5daa5ef
+context/evidence/OPS-009/candidates/worker_abc.json | 12 | 1053caa,5daa5ef
+context/evidence/OPS-009/candidates/worker_d.json | 10 | 1053caa,5daa5ef
+internal/controlplane/auth_test.go | 4 | d26149f,dd748be,f64c08c,fdd9383
+internal/controlplane/tenants_test.go | 2 | dd748be,fdd9383
+internal/gateway/wss_limits_test.go | 2 | 3248dc2,b9f7638
+internal/tenant/service_integration_test.go | 2 | dd748be,fdd9383
+
+== working-tree scan: findings per file (count) ==
+context/evidence/OPS-009/candidates/audit_trace.json | 4
+context/evidence/OPS-009/candidates/backup.json | 5
+context/evidence/OPS-009/candidates/compose.json | 4
+context/evidence/OPS-009/candidates/config.json | 11
+context/evidence/OPS-009/candidates/ops.json | 10
+context/evidence/OPS-009/candidates/p0.json | 7
+context/evidence/OPS-009/candidates/sync_gate.json | 11
+context/evidence/OPS-009/candidates/ui_events.json | 6
+context/evidence/OPS-009/candidates/worker_abc.json | 6
+context/evidence/OPS-009/candidates/worker_d.json | 5
+internal/controlplane/auth_test.go | 2
+internal/controlplane/tenants_test.go | 1
+internal/gateway/wss_limits_test.go | 1
+internal/tenant/service_integration_test.go | 1
+
+== classification (by the author of this record; not a reviewer's ruling) ==
+- context/evidence/OPS-009/candidates/*.json (138 history findings in commits 1053caa and 5daa5ef, 69 working-tree): the matched text is the value of a field named "key" whose value is a 26- or 36-character non-hex identifier string of a backlog candidate; the file is an audit record. Judged a false positive by shape (not a credential format). Commits: 5daa5ef, 1053caa (OPS-009).
+- internal/controlplane/auth_test.go, tenants_test.go, internal/tenant/service_integration_test.go (8 history findings, commits d26149f f64c08c dd748be fdd9383): test constants; the same eight findings as context/evidence/OPS-007/gitleaks_history.txt (2026-12-22). Working tree: 4 findings in the same three files (auth_test.go lines 24 and 25 in the working tree; the earlier history scan lists lines 21 and 23 of older versions of that file).
+- internal/gateway/wss_limits_test.go (2 history findings, commits b9f7638 and 3248dc2; 1 working tree): new since the 2026-12-22 scan. The matched line sets the HTTP header `Sec-WebSocket-Key` to a fixed handshake value in an upgrade test; that header is a public protocol nonce, not a secret. Judged a false positive by shape.
+- Not covered: no allowlist (.gitleaks.toml) or baseline exists, so the scan reports these every time. Judging them false positives is the record author's reading of the matched lines; an independent reviewer has not confirmed it.

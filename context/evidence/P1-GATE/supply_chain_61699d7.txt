@@ -1,0 +1,34 @@
+date: 2026-12-26, commit 61699d7 (origin/main), macOS arm64 (CI runs it on Linux amd64)
+$ make supply-chain   (= bash scripts/supply-chain.sh; same as ci.yml job linux, step "Linux binaries and supply chain checks")
+tools: Version:       1.58.0, osv-scanner osv-scanner version: 2.8.0, govulncheck v1.11.0 and go-licenses v2.0.1 (pinned in the script), go version go1.27.5 darwin/arm64
+exit status: 0
+findings: 0 (govulncheck: No vulnerabilities found; osv-scanner printed no vulnerability line)
+inventory: 34 Go and 501 npm components in the SBOM; web/pnpm-lock.yaml 501 packages and go.mod 35 packages seen by osv-scanner
+note: web license list contains LGPL-3.0-or-later and MPL-2.0 (listed, not judged here); go-licenses warned about non-Go (assembly) files in three modules.
+--- output ---
+bash scripts/supply-chain.sh
+Supply chain reports: bin/scan.xZlRda3Q
+No vulnerabilities found.
+W1226 02:41:29.236259   92678 library.go:141] "github.com/cespare/xxhash/v2" contains non-Go code that can't be inspected for further dependencies:
+~/go/pkg/mod/github.com/cespare/xxhash/v2@v2.3.0/xxhash_arm64.s
+W1226 02:41:29.236379   92678 library.go:141] "golang.org/x/sys/unix" contains non-Go code that can't be inspected for further dependencies:
+~/go/pkg/mod/golang.org/x/sys@v0.51.0/unix/asm_bsd_arm64.s
+~/go/pkg/mod/golang.org/x/sys@v0.51.0/unix/zsyscall_darwin_arm64.s
+W1226 02:41:29.236473   92678 library.go:141] "github.com/coder/websocket" contains non-Go code that can't be inspected for further dependencies:
+~/go/pkg/mod/github.com/coder/websocket@v1.8.17/mask_arm64.s
+Starting filesystem walk for root: /
+Scanned ~/project/ai-engineering-os/.claude/worktrees/P1-GATE-5/web/pnpm-lock.yaml file and found 501 packages
+Scanned ~/project/ai-engineering-os/.claude/worktrees/P1-GATE-5/go.mod file and found 35 packages
+End status: 0 dirs visited, 2 inodes visited, 2 Extract calls, 7.69575ms elapsed, 7.696ms wall time
+Loaded npm local db from ~/Library/Caches/osv-scalibr/npm/all.zip
+Loaded Go local db from ~/Library/Caches/osv-scalibr/Go/all.zip
+pkg:golang/ 34
+pkg:npm/ 501
+Go licenses: ['Apache-2.0', 'BSD-3-Clause', 'ISC', 'MIT']
+Web licenses: ['Apache-2.0', 'BSD-2-Clause', 'BSD-3-Clause', 'BlueOak-1.0.0', 'CC-BY-4.0', 'CC0-1.0', 'ISC', 'LGPL-3.0-or-later', 'MIT', 'MPL-2.0']
+govulncheck.txt 3016e51e4eac0d421674d2128bbbdefb2924b4646e0c14a1ab034977ad73fae5
+licenses.csv fb3a83112aa01dc243e6af97fea6521f919a040359a60c3025be27bbd51af9a8
+osv.json 54345d5194d238b6017d0f3181f392109ce35023cc6b4bdfa8c134943dcb578e
+sbom.json 7b476b1f06618e6c6c6cb022b47b546da92a3c74dfab2ac2a98a384cc360562e
+web-licenses.json 39fab7c5dc7e0158a43bd186aba7414bba9a4bbc09d6e9222c2ea6c52dd42ce8
+exit 0
