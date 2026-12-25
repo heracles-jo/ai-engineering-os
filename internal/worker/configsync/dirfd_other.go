@@ -77,6 +77,11 @@ func (t tree) identity(name string) (string, error) {
 
 func (t tree) openFile(name string) (*os.File, error) { return t.root.Open(name) }
 
+// self is the identity of the scope's directory itself (dirIdentity: on
+// Windows the volume serial number and the file index), "" where the
+// system gives none: a journal then is not bound to a directory.
+func (t tree) self() (string, error) { return dirIdentity(t.root.Name()) }
+
 func identityOf(f *os.File) (string, error) {
 	info, err := f.Stat()
 	if err != nil {

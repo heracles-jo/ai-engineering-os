@@ -282,6 +282,10 @@ type journal struct {
 	// Gen is the mark of this journal, made anew for each: a record of
 	// the log is this journal's only if it carries it (ADR-037 A 10).
 	Gen string `json:"gen,omitempty"`
+	// Root is the identity of the scope's directory the journal is of
+	// (tree.self): a recovery takes the journal up only in that
+	// directory. "" where the system gives none.
+	Root string `json:"root,omitempty"`
 	// Stage is the identity of the staging directory the Worker made,
 	// and Steps say, by path, what the Worker did there (ADR-037 A 6):
 	// both are read from the log (logFile), not from the head.

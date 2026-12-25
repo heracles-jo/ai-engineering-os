@@ -191,6 +191,11 @@ func (t tree) identity(name string) (string, error) {
 	return strconv.FormatUint(uint64(st.Dev), 10) + ":" + strconv.FormatUint(uint64(st.Ino), 10), nil
 }
 
+// self is the identity of the scope's directory itself, from the handle
+// the tree holds (device and inode): what a journal is bound to, and what
+// a recovery compares before it takes the journal up (ADR-037 A 6).
+func (t tree) self() (string, error) { return t.identity(".") }
+
 // openFile opens the file name of the scope to read, not following a
 // link at it or on its way.
 func (t tree) openFile(name string) (*os.File, error) {

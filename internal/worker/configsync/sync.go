@@ -2510,8 +2510,24 @@ func (t tree) takeUp(a application) error {
 		dropKept(a.dir)
 		return t.sweep()
 	}
+	if j.Root != "" {
+		// The journal is of one directory: another given at the same
+		// path (another sync directory, a volume not mounted, the
+		// directory made anew) holds nothing it tells of. Nothing of it
+		// is done here, and it stays, until its directory is back
+		// (Codex R6-H1).
+		if self, err := t.self(); err != nil {
+			return err
+		} else if self != j.Root {
+			return errOtherDirectory
+		}
+	}
 	return t.recover(a, j, j.ToCommit == l.GitCommit || j.Kind == "put")
 }
+
+// errOtherDirectory: an application that did not end was made in another
+// directory than the one the scope has now; it is left for that one.
+var errOtherDirectory = errors.New("configsync: an application that did not end was made in another directory than the one given for this scope: nothing is done in this scope until that directory is back (docs/runbooks/RECOVERY.md)")
 
 // started writes the head of the journal j under dir, starts its log, and
 // begins placing (tree.begin). Where it cannot begin, nothing of the
@@ -2522,6 +2538,9 @@ func (t tree) started(dir string, j *journal) (*placer, *fileLog, error) {
 		return nil, nil, err
 	}
 	j.Gen = gen
+	if j.Root, err = t.self(); err != nil {
+		return nil, nil, err
+	}
 	if err := j.save(dir); err != nil {
 		return nil, nil, err
 	}
