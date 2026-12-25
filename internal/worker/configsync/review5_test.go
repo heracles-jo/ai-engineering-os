@@ -306,3 +306,50 @@ func TestR5CodexM1EveryEndingFlushesWhatItChangedBeforeTheJournalGoes(t *testing
 		})
 	}
 }
+
+// Codex R5-H1. A revision removes a.md; right before the Worker takes the
+// file out, the user saves it by rename, so the save comes out, and goes
+// back into the path, which is empty then, by a move that replaces
+// nothing. Right after that move another program makes a file at the name
+// the save left in the staging directory. Nothing can have come out of a
+// move that replaces nothing: that file is no later save. The user's save
+// stays in place, the other file is kept, and it is never published.
+func TestR5CodexH1NothingComesOutOfAMoveIntoAnEmptyPath(t *testing.T) {
+	t.Parallel()
+	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
+	saved, afters, planted := false, 0, false
+	e.syncer.fault = func(step, p string) error {
+		if p != "a.md" {
+			return nil
+		}
+		switch {
+		case step == "rename" && !saved:
+			saved = true
+			saveByRename(t, e.path("personal/a.md"), "mine\n")
+		case step == justMoved && saved:
+			// The second move at the path: the save going back.
+			if afters++; afters == 2 {
+				for _, name := range e.stagedHolding("personal", "mine\n") {
+					t.Fatalf("the save is still in the staging directory at %s", name)
+				}
+				// The name the save had: the take's held-<i>-<n>.
+				name := e.path("personal/" + tmpDir + "/held-0-1")
+				if err := os.WriteFile(name, []byte("foreign\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				planted = true
+			}
+		}
+		return nil
+	}
+	_ = e.once()
+	if !planted {
+		t.Fatalf("the run did not go as the reproduction says (saved %v, %d moves)", saved, afters)
+	}
+	e.restart()
+	e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "b.md": "b3\n"})
+	e.someLooks(4)
+	e.holds("personal/a.md", "mine\n")
+	e.neverPublished("a.md", "foreign\n")
+	e.keeps("personal", "a.md", "foreign\n")
+}
