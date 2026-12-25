@@ -53,12 +53,16 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"way, in the scope status names for it: --personal for <sync-dir>/personal,\n" +
 			"--shared for <sync-dir>/shared. The shared directory is only received: there\n" +
 			"--mine leaves the file as it is here and publishes nothing, and only a path\n" +
-			"that is uncertain can be resolved.\n\n" +
+			"that is uncertain can be resolved. --theirs replaces a shared file only while\n" +
+			"it holds what the Worker found at its last look (what status shows): a file\n" +
+			"saved since, or in a directory the Worker has not looked at yet, is left as it\n" +
+			"is until the Worker has looked again.\n\n" +
 			"Without --personal or --shared the path says which scope is meant: the one in\n" +
 			"which it is in conflict or uncertain. A path that is so in both is not\n" +
-			"resolved, and nothing is changed, until the scope is named; a path that is so\n" +
-			"in neither is one of the personal directory. With a scope named, only that\n" +
-			"scope is read and worked on: what fails there is the answer.",
+			"resolved, and nothing is changed, until the scope is named; nor is one while a\n" +
+			"record of either scope cannot be read; a path that is so in neither is one of\n" +
+			"the personal directory. With a scope named, only that scope is read and worked\n" +
+			"on: what fails there is the answer.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := requireDir(); err != nil {
@@ -357,7 +361,9 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 				continue
 			}
 			conflicts++
-			fmt.Fprintf(out, "  conflict, in %s: %s (this PC %s, the configuration %s)\n", sc.Name, c.Path, side(c.Mine, c.Base), side(c.Theirs, c.Base))
+			// The line as it was before uncertain paths were listed: a
+			// conflict of two changes is of the owner's own scope only.
+			fmt.Fprintf(out, "  conflict: %s (this PC %s, the configuration %s)\n", c.Path, side(c.Mine, c.Base), side(c.Theirs, c.Base))
 		}
 		paths := make([]string, 0, len(sc.Unsynced))
 		for p := range sc.Unsynced {

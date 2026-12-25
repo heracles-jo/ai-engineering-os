@@ -602,7 +602,35 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err != nil {
 		return err
 	}
+	if l.forward() {
+		// A record a Worker of before wrote is written as this one's
+		// before anything is done in the scope: whatever this Worker
+		// leaves here from now on (a path that waits for the user, a
+		// proposal not answered, a journal), a Worker of before finds
+		// under a version it does not read, and leaves the scope alone
+		// (ledgerVersion).
+		if err := l.save(dir); err != nil {
+			return err
+		}
+	}
 	known = &l
+	// stale ends the look of this scope at once when err says the record
+	// must be read again (errStateReread): the recovery ran from the disk,
+	// and l is what this look held of the record from before. Nothing of
+	// it is written after (no save, no survey that saves) and nothing is
+	// reported from it (known: the deferred report). The failure is
+	// remembered as a failed application of rev, as any other (stall):
+	// the next look reads the record again and reports from what it says.
+	stale := func(err error, rev string) bool {
+		if !errors.Is(err, errStateReread) {
+			return false
+		}
+		known, failed = nil, true
+		if ctx.Err() == nil {
+			s.stall(sc.ID, rev, "apply.failed")
+		}
+		return true
+	}
 	target := filepath.Join(s.o.SyncDir, name)
 	if err := realDir(target); err != nil {
 		return err
@@ -646,6 +674,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return errors.Join(errUnfinished, err)
 		}
 	} else if err := s.recover(ctx, dir, t, r, &l); err != nil {
+		if errors.Is(err, errStateReread) {
+			// Nothing is reported from l (stale); the stall below is as
+			// for any failure of the recovery.
+			known = nil
+		}
 		if ctx.Err() == nil {
 			if wasRemembered {
 				// The same failure, tried again: remembered as it was.
@@ -734,6 +767,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		switch {
 		case err == nil:
 			current = true
+		case stale(err, head.ID):
+			return err
 		case ctx.Err() != nil:
 			return err
 		default:
@@ -768,6 +803,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		} else if len(lc.missing) > 0 {
 			// Files of the revision that were never put here.
 			if err := s.place(ctx, dir, t, r, &l, lc.missing); err != nil {
+				if stale(err, l.RevisionID) {
+					return err
+				}
 				failed = true
 				if ctx.Err() != nil {
 					return err
@@ -797,6 +835,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// look, whether or not anything changed here (publish).
 		if _, waits := s.failed[sc.ID]; current && (len(sub.changes) > 0 || len(l.proposals()) > 0) && !waits {
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
+			rev := became.ID
+			if rev == "" {
+				rev = l.RevisionID
+			}
+			if stale(err, rev) {
+				return err
+			}
 			if err != nil && became.ID == "" && ctx.Err() == nil {
 				// Not sent: the Control Plane could not be reached, or an
 				// operation of this look ran out of its own time (its
@@ -880,6 +925,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 					return err
 				}
 			}
+		} else if stale(err, l.RevisionID) {
+			return err
 		} else if ctx.Err() != nil {
 			return err
 		} else {
@@ -1630,12 +1677,11 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 			at = p.At
 		}
 	}
-	if at == 0 && len(l.Unanswered) >= maxUnanswered {
-		// (Only a ledger of an older Worker, whose last proposal has no
-		// bundle to send again, comes here.) None is let go to make
-		// room: nothing new is sent until one of them is known to be in
-		// the line of the head or no longer able to be published (a
-		// revision applied, an answer).
+	if at == 0 && awaited(*l, l.Unanswered) >= maxUnanswered {
+		// (Only a ledger whose last proposal has no bundle to send again
+		// comes here.) None is let go to make room: nothing new is sent
+		// until one of them is known to be in the line of the head or no
+		// longer able to be published (a revision applied, an answer).
 		if !s.crowded[l.ScopeID] {
 			s.crowded[l.ScopeID] = true
 			s.log.Warn("changes are not sent: proposals sent before were not answered", "scope", l.ScopeID, "proposals", len(l.Unanswered))
@@ -1732,6 +1778,26 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	s.log.Warn("files were refused and are left out", "scope", l.ScopeID, "files", named)
 	l.Proposed = nil
 	return Revision{}, l.save(dir)
+}
+
+// awaited counts the proposals of ps that are waited on: sent and not
+// answered, and to be sent again (resend). One that changes a path that
+// waits for the user is not sent again (Codex R4-H6) and does not count:
+// it is kept only as the evidence of what may have landed (accepted), and
+// the next change is sent beside it. Counted, eight of them kept every
+// other change from being sent with the Control Plane answering, until a
+// revision was applied (Codex R5-M3). How many such are kept is bounded by
+// the paths that wait: each changes one that came to wait after it was
+// made, since nothing is proposed for a path that waits; a path resolved
+// makes its proposal count again.
+func awaited(l ledger, ps []proposed) int {
+	n := 0
+	for _, p := range ps {
+		if len(l.waitingAmong(p.Changes)) == 0 {
+			n++
+		}
+	}
+	return n
 }
 
 // forbidden is the rule of a refusal the Control Plane gives before it

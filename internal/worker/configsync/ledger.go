@@ -40,11 +40,17 @@ const (
 	// whereFile, in the directory of all scopes, names the directory
 	// configuration is applied to, for the commands a person runs.
 	whereFile = "where.json"
-	// ledgerVersion is the form of the ledger. Version 1 was that of
-	// ADR-015: it is read and brought forward. A Worker of that version
-	// does not read this one, and so does not follow with a record it
-	// would misread.
-	ledgerVersion = 2
+	// ledgerVersion is the form of the ledger this Worker writes. Versions
+	// 1 (ADR-015) and 2 (ADR-016) are read and brought forward (readLedger,
+	// ledger.forward). A Worker of either of them reads no other version
+	// than its own and the one before, so it does nothing in a scope whose
+	// record is of this one: it does not rewrite the record without what it
+	// does not know of it (the paths that wait for the user, the proposals
+	// not answered: Codex R5-H9).
+	//
+	// PROPOSED, not approved: raising the version changes a stored format
+	// (ADR-018 decision 5) and waits for the owner's approval.
+	ledgerVersion = 3
 	// journalVersion is the form of the journal: 4 is a head written once
 	// (journalFile), with the mark of this journal (Gen), and what was
 	// done at each path appended to it (logFile), every record with that
@@ -137,8 +143,10 @@ type ledger struct {
 	// commit that cannot land is answered (publish). Making the directory
 	// the record's again (rebind) does not drop it. A ledger without it
 	// (written before P1-003J's second round) has none. With Proposed,
-	// at most maxUnanswered in all: while any is not answered, the last
-	// is sent again and nothing new is made (publish).
+	// at most maxUnanswered that are waited on (awaited): while any is
+	// not answered, the last is sent again and nothing new is made
+	// (publish). One that changes a path that waits for the user is kept
+	// and not counted.
 	Unanswered []proposed `json:"unanswered,omitempty"`
 	// Pending and Unsynced are how many changes waited to be published
 	// and how many files were not sent, at the last look. Why is the
@@ -167,8 +175,9 @@ type proposed struct {
 	At int64 `json:"at,omitempty"`
 }
 
-// maxUnanswered is how many sent proposals whose answer did not come the
-// ledger of a scope keeps, the last (Proposed) included.
+// maxUnanswered is how many sent proposals whose answer did not come, and
+// that are to be sent again (awaited), the ledger of a scope keeps, the
+// last (Proposed) included.
 const maxUnanswered = 8
 
 // proposals are the proposals of l whose answer is not known, the last
@@ -525,23 +534,100 @@ func writeJSON(path string, v any) error {
 	return syncDir(filepath.Dir(path))
 }
 
+// readLedger is the one reader of a scope's record: the Syncer
+// (loadLedger), the commands (records) and the status all read through it,
+// so that none of them takes for "no record" what another refuses. It
+// reads state.json under dir, the directory of the records of the scope
+// scopeID, and returns it as it is written (its version too); found is
+// false when there is none yet. A record is an error, and the caller does
+// nothing in its scope, when it
+//
+//   - is no JSON, or is of the version this Worker writes and holds an
+//     entry this Worker does not know (a Worker that rewrote it would drop
+//     the entry: the record was written by a newer one, or changed);
+//   - is of a version this Worker does not read;
+//   - says it is of another scope than its directory is of, or of a kind
+//     that is none;
+//   - is of the version this Worker writes and contradicts itself: files,
+//     a number or a commit of a revision where none is applied, or, in the
+//     shared scope, what only the owner's own scope has.
+//
+// A record of version 1 or 2 was written by another build: it is held to
+// what that build's own loader held it to (version, scope, kind), and no
+// more.
+func readLedger(dir, scopeID string) (l ledger, found bool, err error) {
+	raw, err := keyfile.Read(filepath.Join(dir, ledgerFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return ledger{}, false, nil
+	}
+	if err != nil {
+		return ledger{}, false, err
+	}
+	invalid := func(why string) (ledger, bool, error) {
+		return ledger{}, false, fmt.Errorf("configsync: the record of the scope %s %s: nothing is done in this scope until it is dealt with (docs/runbooks/RECOVERY.md)", scopeID, why)
+	}
+	var head struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(raw, &head); err != nil {
+		return invalid("is not what this Worker wrote (" + err.Error() + ")")
+	}
+	in := json.NewDecoder(bytes.NewReader(raw))
+	switch head.Version {
+	case ledgerVersion:
+		in.DisallowUnknownFields()
+	case 1, 2:
+	default:
+		return invalid(fmt.Sprintf("is of version %d, which this Worker does not read", head.Version))
+	}
+	if err := in.Decode(&l); err != nil {
+		return invalid("is not what this Worker wrote (" + err.Error() + ")")
+	}
+	_, kind := kindDirs[l.Kind]
+	switch {
+	case l.ScopeID != scopeID:
+		return invalid("says it is of another scope")
+	case !kind:
+		return invalid("is of a kind this Worker does not know")
+	case l.Version != ledgerVersion:
+		return l, true, nil
+	case l.RevisionID == "" && (l.GitCommit != "" || l.Seq != 0 || len(l.Files) > 0):
+		return invalid("holds files of a revision and names none")
+	case l.Kind != "user" && (l.Dir != "" || l.Surveyed || len(l.Unplaced)+len(l.Held)+len(l.Conflicts)+len(l.RefusedFiles)+len(l.Unanswered) > 0 || l.RefusedProposal != nil || l.Proposed != nil):
+		return invalid("is of the shared scope and holds what only the owner's own scope has")
+	}
+	return l, true, nil
+}
+
+// loadLedger is the record of the scope scopeID, of kind, as the Syncer
+// follows it: the one in dir (readLedger), or a new one when there is none.
+// The kind is the one the Control Plane names for the scope: a record of
+// another is not this scope's.
 func loadLedger(dir, scopeID, kind string) (ledger, error) {
-	var l ledger
-	found, err := readJSON(filepath.Join(dir, ledgerFile), &l)
+	l, found, err := readLedger(dir, scopeID)
 	if err != nil {
 		return ledger{}, err
 	}
 	if !found {
 		return ledger{Version: ledgerVersion, ScopeID: scopeID, Kind: kind}, nil
 	}
-	if (l.Version != ledgerVersion && l.Version != 1) || l.ScopeID != scopeID || l.Kind != kind {
-		return ledger{}, errors.New("configsync: the record of this scope is of another scope or another version")
+	if l.Kind != kind {
+		return ledger{}, fmt.Errorf("configsync: the record of the scope %s is of another kind than the Control Plane names for it: nothing is done in this scope until it is dealt with (docs/runbooks/RECOVERY.md)", scopeID)
 	}
-	// A record of version 1 says nothing of what version 2 added, and
-	// that reads here as "not yet": the directory is surveyed at the
-	// next look, as it is for a new record.
-	l.Version = ledgerVersion
 	return l, nil
+}
+
+// forward makes a record of an older version one of the version this
+// Worker writes, and says whether it was older. A record of version 1 says
+// nothing of what version 2 added, and that reads as "not yet": the
+// directory is surveyed at the next look, as it is for a new record.
+// Version 3 added nothing a record of version 2 lacks: only the number.
+func (l *ledger) forward() bool {
+	if l.Version == ledgerVersion {
+		return false
+	}
+	l.Version = ledgerVersion
+	return true
 }
 
 func (l ledger) save(dir string) error { return writeJSON(filepath.Join(dir, ledgerFile), l) }
