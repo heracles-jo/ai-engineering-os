@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -588,26 +589,55 @@ func serve(ctx context.Context, o serveOptions) error {
 		Logger:       logger,
 		CookieSecure: cookieSecure,
 	})
-	// Every request of the browser API lives in this context, so that
-	// what is left when the server has stopped waiting can be given up.
-	requests, cutRequests := context.WithCancel(context.Background())
-	defer cutRequests()
-	servers := []*http.Server{browserServer(requests, addr, api, browserTLS, logger)}
-	servers[0].RegisterOnShutdown(hub.Close)
-	errCh := make(chan error, 2)
-	go func() { errCh <- serveBrowser(servers[0], net.Listen, o.listening) }()
+	// Finish setup before starting either listener. A gateway setup
+	// failure must not leave a browser request running against the pool.
+	var worker *http.Server
 	var gw *gateway.Server
 	if gatewayID != nil {
 		if gw, err = gateway.New(gateway.Options{Registry: registry, Config: workerConfig, Logger: logger, EnableWSS: o.gatewayWSS,
 			GatewayPin: gatewayPin, NextGatewayPin: nextGatewayPin}); err != nil {
 			return err
 		}
-		srv := gw.HTTPServer(o.gatewayAddr, gatewayID, ca.Pool(), api)
-		servers = append(servers, srv)
-		go func() { errCh <- srv.ListenAndServeTLS("", "") }()
+		worker = gw.HTTPServer(o.gatewayAddr, gatewayID, ca.Pool(), api)
 	}
-	logger.Info("control plane listening", "addr", addr, "version", version.Version, "cookieSecure", cookieSecure,
-		"workerEnrollment", workers != nil, "configuration", config != nil, "gatewayAddr", o.gatewayAddr, "gatewayPinned", gatewayPin != "", "gatewayNextPrepared", nextGatewayPin != "")
+	browser := browserServer(addr, api, browserTLS, logger)
+	browser.RegisterOnShutdown(hub.Close)
+	return runListeners(ctx, browser, worker, gw, logger, func(errCh chan<- error) {
+		go func() { errCh <- serveBrowser(browser, net.Listen, o.listening) }()
+		if worker != nil {
+			go func() { errCh <- worker.ListenAndServeTLS("", "") }()
+		}
+		logger.Info("control plane listening", "addr", addr, "version", version.Version, "cookieSecure", cookieSecure,
+			"workerEnrollment", workers != nil, "configuration", config != nil, "gatewayAddr", o.gatewayAddr, "gatewayPinned", gatewayPin != "", "gatewayNextPrepared", nextGatewayPin != "")
+	})
+}
+
+// The two listeners stop at different times. Bind both before starting
+// either, and always publish the reason before closing any connection.
+func bindRequests(srv *http.Server) context.CancelCauseFunc {
+	requests, cut := context.WithCancelCause(context.Background())
+	srv.BaseContext = func(net.Listener) context.Context { return requests }
+	return cut
+}
+
+func runListeners(ctx context.Context, browser, worker *http.Server, gw *gateway.Server, logger *slog.Logger, start func(chan<- error)) error {
+	cutRequests := bindRequests(browser)
+	var cutGateway context.CancelCauseFunc
+	if worker != nil {
+		cutGateway = bindRequests(worker)
+		// Observe the deadline set by the gateway itself. Leave RPC and
+		// upgraded connections with the original ResponseWriter.
+		next := worker.Handler
+		worker.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPost && r.URL.Path == gateway.EnrollPath && !strings.HasPrefix(r.Header.Get("Content-Type"), "application/grpc") {
+				controlplane.TrackWriteLimit(w, r, next)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+	errCh := make(chan error, 2)
+	start(errCh)
 
 	var failed error
 	select {
@@ -621,10 +651,9 @@ func serve(ctx context.Context, o serveOptions) error {
 	// again. An enrollment in flight there is cut off with them (its
 	// Worker must enroll again). Requests of the browser API get time to
 	// finish.
-	for _, srv := range servers[1:] {
-		_ = srv.Close()
-	}
-	if gw != nil {
+	if worker != nil {
+		cutGateway(http.ErrServerClosed)
+		_ = worker.Close()
 		gw.CloseWSS()
 		// Each stream that ends records that its Worker is disconnected.
 		// The database stays open until they have: otherwise those Workers
@@ -636,9 +665,20 @@ func serve(ctx context.Context, o serveOptions) error {
 			logger.Warn("worker sessions were left open", "errorClass", telemetry.Class(err))
 		}
 	}
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	if err := shutdownBrowser(browser, cutRequests); err != nil {
+		return err
+	}
+	if failed != nil && !errors.Is(failed, http.ErrServerClosed) {
+		return failed
+	}
+	logger.Info("control plane stopped")
+	return nil
+}
+
+func shutdownBrowser(srv *http.Server, cutRequests context.CancelCauseFunc) error {
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), controlplane.BrowserShutdownTimeout)
 	defer cancel()
-	if err := servers[0].Shutdown(shutdownCtx); err != nil {
+	if err := srv.Shutdown(shutdownCtx); err != nil {
 		// What did not end in time is cut off. A request that waits on
 		// the database (a stream of events that is still being let in,
 		// like any other) would keep its database connection, and the
@@ -647,13 +687,9 @@ func serve(ctx context.Context, o serveOptions) error {
 		// notices a closed connection once it has read the request's
 		// body, and a handler that waits has often not read it. So the
 		// context of every request is cancelled as well.
-		cutRequests()
-		_ = servers[0].Close()
+		cutRequests(http.ErrServerClosed)
+		_ = srv.Close()
 		return fmt.Errorf("shutdown: %w", err)
 	}
-	if failed != nil && !errors.Is(failed, http.ErrServerClosed) {
-		return failed
-	}
-	logger.Info("control plane stopped")
 	return nil
 }

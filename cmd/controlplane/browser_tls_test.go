@@ -162,7 +162,7 @@ func TestBrowserTLSRefusesACertificateNotYetValid(t *testing.T) {
 // and serveBrowser) on a loopback port and returns host:port.
 func startBrowser(t *testing.T, cfg *tls.Config, handler http.Handler) string {
 	t.Helper()
-	srv := browserServer(context.Background(), "127.0.0.1:0", handler, cfg, slog.New(slog.DiscardHandler))
+	srv := browserServer("127.0.0.1:0", handler, cfg, slog.New(slog.DiscardHandler))
 	bound, done := make(chan net.Addr, 1), make(chan error, 1)
 	go func() { done <- serveBrowser(srv, net.Listen, func(addr net.Addr) { bound <- addr }) }()
 	t.Cleanup(func() {

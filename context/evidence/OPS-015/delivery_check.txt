@@ -1,0 +1,73 @@
+task OPS-015의 delivery(ci, merged, main_verified)의 근거를 돌리고 조회한 기록
+2026-12-25(KST. UTC로는 2026-12-24T21:11–21:12), task OPS-015의 작성 agent. branch agent/P1-004K-1의 worktree에서 돌렸다(그 branch는 main 61699d7을 합친 commit 위에 있다. origin/main은 61699d7). 모두 읽기만 한다.
+ADR-029 결정 5가 YES의 근거로 적는 것: ci는 PR의 최신 commit의 run id. main_verified는 점검 도구의 MERGED_INTO_MAIN, merge 뒤 main의 CI run, 그 뒤에 되돌려지지 않았다는 확인.
+PR #54는 자기 delivery의 merged와 main_verified를 채울 수 없다(merge 뒤의 사실이다): 그래서 그 뒤에 merge되는 PR(#56, branch agent/P1-004K-1)이 싣는다. task P1-001E의 merge 기록을 PR #54가 실은 것과 같다.
+꼴은 context/evidence/P1-001E/delivery_check.txt와 같다.
+
+## 1. PR #54의 최신 commit의 CI run (ci)
+
+$ gh pr view 54 --json state,mergedAt,mergeCommit,headRefOid,baseRefName,headRefName   (2026-12-24T21:11:45Z. 값만 옮겼다)
+state MERGED, mergedAt 2026-12-24T20:42:35Z, mergeCommit 61699d702788c2d526760d35084ebd9b2dc8ea40, headRefOid cbfa42061225913e2f99e74c0fd04c888275005f, baseRefName main, headRefName agent/OPS-015-1
+$ gh run list --commit cbfa42061225913e2f99e74c0fd04c888275005f --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt   (2026-12-24T21:11:46Z)
+[{"conclusion":"success","createdAt":"2026-12-24T20:27:37Z","databaseId":51661541015,"event":"pull_request","headBranch":"agent/OPS-015-1","status":"completed","updatedAt":"2026-12-24T20:41:33Z"}]
+$ gh run view 51661541015 --json headSha,event,status,conclusion,jobs   (2026-12-24T21:11:47Z. job마다 이름, 결과, 시작과 끝만 옮겼다)
+headSha cbfa42061225913e2f99e74c0fd04c888275005f, event pull_request, status completed, conclusion success
+linux amd64 (go, web, docs)   success   20:27:40Z–20:31:12Z
+linux amd64 (integration)     success   20:27:41Z–20:41:32Z
+linux amd64 (e2e)             success   20:27:40Z–20:30:17Z
+linux amd64 (compose)         success   20:27:41Z–20:29:01Z
+macos arm64 (go)              success   20:27:41Z–20:35:14Z
+그 commit의 run은 이 하나다. 이것은 PR의 run이다: 아래 2의 main의 run과 다른 run이다.
+
+## 2. merge 뒤 main의 CI run (main_verified)
+
+$ gh run list --commit 61699d702788c2d526760d35084ebd9b2dc8ea40 --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt   (2026-12-24T21:11:49Z)
+[{"conclusion":"success","createdAt":"2026-12-24T20:42:37Z","databaseId":51663670329,"event":"push","headBranch":"main","status":"completed","updatedAt":"2026-12-24T20:55:30Z"}]
+$ gh run view 51663670329 --json headSha,event,status,conclusion,jobs   (2026-12-24T21:11:50Z. job마다 이름, 결과, 시작과 끝만 옮겼다)
+headSha 61699d702788c2d526760d35084ebd9b2dc8ea40, event push, status completed, conclusion success
+linux amd64 (go, web, docs)   success   20:42:40Z–20:45:39Z
+linux amd64 (integration)     success   20:42:40Z–20:55:29Z
+linux amd64 (e2e)             success   20:42:40Z–20:45:19Z
+linux amd64 (compose)         success   20:42:40Z–20:43:53Z
+macos arm64 (go)              skipped
+macos job은 push의 run에서 돌지 않는다(.github/workflows/ci.yml의 그 job: if: github.event_name == 'pull_request'). skipped는 통과가 아니라 돌지 않은 것이다. 같은 tree의 PR run(위 1)에서는 success였다.
+
+## 3. 점검 도구의 판정 (main_verified)
+
+$ python3 scripts/pr-audit.py   (2026-12-24T21:11:53Z. origin/main은 61699d7)
+출력 84줄 가운데 아래 넷만 보관한다. 첫 줄은 저장소의 주소를 적고, 끝 쪽의 줄들은 이 장비의 worktree 경로와 올리지 않은 local branch를 적는다: 그래서 나머지는 싣지 않았다.
+origin/main 61699d7, 59 pull requests
+#54 agent/OPS-015-1 -> main head cbfa420 merge 61699d7 MERGED_INTO_MAIN
+commits on origin/main that call themselves a revert (read them before a phase gate):
+merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 3
+exit 1
+"commits on origin/main that call themselves a revert"의 줄 바로 다음이 끝 줄이다: 그 목록은 비어 있다.
+exit 1은 끝 줄의 수 3 때문이고 PR #54 때문이 아니다. 그 셋은 merge된 PR #24, #26, #32의 NOT_VERIFIED다. 앞서부터 있던 기록이다: 같은 셋이 context/evidence/P1-001E/delivery_check.txt와 context/evidence/OPS-014/delivery_check.txt에 있다.
+
+## 4. 그 뒤에 되돌려지지 않았다는 확인 (merged, main_verified)
+
+$ git rev-parse origin/main   (2026-12-24T21:12:24Z)
+61699d702788c2d526760d35084ebd9b2dc8ea40
+$ git ls-remote origin refs/heads/main | cut -f1
+61699d702788c2d526760d35084ebd9b2dc8ea40
+$ git log --oneline 61699d7..origin/main | wc -l
+0
+$ git rev-parse '61699d7^{tree}' 'cbfa420^{tree}'
+fd423e2dda57d064858f4da1c25e989948db96b3
+fd423e2dda57d064858f4da1c25e989948db96b3
+$ git rev-list --parents -n 1 61699d7
+61699d702788c2d526760d35084ebd9b2dc8ea40 b02e29bb0788c580f891e234304cff5c6584b98f
+$ git log --oneline b1daf78..cbfa420
+cbfa420 OPS-015: 8차 리뷰 뒤 — 장부에 8차, R8-L1이 든 두 자리, 둔 출력을 다시 냄
+b5cc64e P1-001E: merge 기록의 독립 리뷰 뒤 — BL-056의 남은 몫을 뒤를 잇는 task P1-001H에 이음 (R8-M1, N13)
+merge 뒤에 main에 들어온 commit이 없다: 그 변경을 되돌릴 수 있는 것이 없다. main의 끝의 tree가 리뷰와 CI를 지난 PR head의 tree와 같다. squash merge가 b02e29b(PR #55의 merge) 바로 위에 놓였다. 마지막 확인의 범위(b1daf78..cbfa420)는 commit 둘이다.
+이번에는 git fetch를 돌리지 않았다: 원격의 refs/heads/main을 git ls-remote로 읽어 local의 origin/main과 같은 것을 보았다.
+이것은 적은 때의 확인이다. 이 기록을 실은 PR을 merge하기 전에 main이 움직였으면 그때 다시 본다.
+
+## 5. 마지막 commit의 확인이 적힌 자리 (review)
+
+$ gh pr view 54 --json comments   (2026-12-24T21:12:24Z. 댓글의 시각과 id만 옮겼다)
+2026-12-24T20:42:32Z issuecomment-8045793050
+PR #54의 댓글은 이 하나다. 조정 agent가 적었다. 제목은 "마지막 commit의 확인 (`cbfa420`)"이고 표가 reviewer 둘의 판정을 적는다: Codex CLI(v0.179.0, gpt-6.3-astra, effort high) PASS(R8-M1, R8-L1을 닫았다. 새 low 하나 R9-L1: merge를 막지 않는다고 적었다), 새 문맥의 Claude reviewer PASS(N13을 닫았다. O-n은 답해졌다. 관찰 O-o). 댓글의 글은 싣지 않았다(PR에 있다): 장부 review_findings.json의 9차와 last_confirmation이 옮겨 적는다.
+그 댓글은 "R9-L1과 O-o는 merge 기록에서 고친다"고 적는다. merge 기록의 commit은 R9-L1의 문장을 고쳤고, O-o에는 지금 고친 것이 없다(장부의 그 관찰의 disposition).
+댓글(20:42:32Z)은 PR head의 CI run이 끝난 것(20:41:33Z)보다 뒤이고 merge(20:42:35Z)보다 앞이다.
