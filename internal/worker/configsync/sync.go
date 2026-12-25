@@ -1664,6 +1664,10 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	// What a failure below leaves of l is what it was (M3): the
 	// proposal is written down only once its bundle is kept.
 	wasUnanswered, wasProposed := slices.Clone(l.Unanswered), l.Proposed
+	// lost: no bundle of a proposal is kept to be sent again (a ledger of
+	// an older Worker, which kept none, or the file went or cannot be
+	// read). Only then does the limit stop a new proposal (below).
+	lost := !keptBundle(dir)
 	// What was sent before and not answered stays (ledger.Unanswered):
 	// until a revision is applied, any of it may still be published.
 	// The same changes sent again are the same commit, made at the same
@@ -1677,11 +1681,21 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 			at = p.At
 		}
 	}
-	if at == 0 && awaited(*l, l.Unanswered) >= maxUnanswered {
-		// (Only a ledger whose last proposal has no bundle to send again
-		// comes here.) None is let go to make room: nothing new is sent
-		// until one of them is known to be in the line of the head or no
-		// longer able to be published (a revision applied, an answer).
+	if at == 0 && lost && len(l.Unanswered) >= maxUnanswered {
+		// Only the last proposal is ever sent again (above). When it
+		// cannot be because it waits for the user (Codex R4-H6), or
+		// because a later one replaced its bundle and was answered (a
+		// refusal of what it holds), a new one is made: kept with its
+		// bundle first, it is the last, sent again until an answer, and
+		// nothing more is made meanwhile. One event, one proposal; the
+		// limit does not stop it (Codex R5-M3, and its follow-up: the
+		// ones before the last are never sent again, waiting or not).
+		// What the limit stops is the case it was set for (ADR-037 B5):
+		// no bundle is kept at all, so that every look would make
+		// another. None is let go to make room: nothing
+		// new is sent until one of them is known to be in the line of
+		// the head or no longer able to be published (a revision
+		// applied, an answer).
 		if !s.crowded[l.ScopeID] {
 			s.crowded[l.ScopeID] = true
 			s.log.Warn("changes are not sent: proposals sent before were not answered", "scope", l.ScopeID, "proposals", len(l.Unanswered))
@@ -1780,26 +1794,6 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	return Revision{}, l.save(dir)
 }
 
-// awaited counts the proposals of ps that are waited on: sent and not
-// answered, and to be sent again (resend). One that changes a path that
-// waits for the user is not sent again (Codex R4-H6) and does not count:
-// it is kept only as the evidence of what may have landed (accepted), and
-// the next change is sent beside it. Counted, eight of them kept every
-// other change from being sent with the Control Plane answering, until a
-// revision was applied (Codex R5-M3). How many such are kept is bounded by
-// the paths that wait: each changes one that came to wait after it was
-// made, since nothing is proposed for a path that waits; a path resolved
-// makes its proposal count again.
-func awaited(l ledger, ps []proposed) int {
-	n := 0
-	for _, p := range ps {
-		if len(l.waitingAmong(p.Changes)) == 0 {
-			n++
-		}
-	}
-	return n
-}
-
 // forbidden is the rule of a refusal the Control Plane gives before it
 // looks at the head or at the commit: the owner may not publish to the
 // scope, or it is gone (internal/worker/config.go).
@@ -1837,6 +1831,17 @@ func dropSent(dir string) {
 	if info, err := os.Lstat(at); err == nil && info.Mode().IsRegular() {
 		_ = os.Remove(at)
 	}
+}
+
+// keptBundle says whether a bundle of a proposal is kept (sentFile) and
+// can be read: the one of the newest proposal this Worker made.
+func keptBundle(dir string) bool {
+	raw, err := keyfile.Read(filepath.Join(dir, sentFile))
+	if err != nil {
+		return false
+	}
+	_, _, found := bytes.Cut(raw, []byte("\n\n"))
+	return found
 }
 
 // sentBundle is the bundle kept of the proposal commit, when it is the one
