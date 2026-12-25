@@ -156,6 +156,159 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## `9a1f65f` 사전 검증의 수정: 한 단계의 기록 규약 (10회차 리뷰 전)
+
+2026-12-26. 총괄 agent가 `9a1f65f`를 정식 리뷰 전에 미리 점검했다(네 관점의 점검과, finding마다 그것을 반박하려 한 둘째 agent의 재확인. 정식 리뷰가 아니고, 이 절도 판정이 아니다). directory 기록의 규약에서 결함이 확인되었다: B-1–B-4, FR-1–FR-5, PRE-1–PRE-12, PRE-COMPAT-1–4. 이 절은 구현자의 기록이고 독립 검증이 아니다. 먼저 Syncer 쪽을 합쳤다(`8c15c41`: `862c851`). 이 회차부터 이 branch의 구현자는 하나이고, Syncer 쪽의 파일(RECOVERY)도 여기서 고쳤다.
+
+이 장치가 점 규칙으로 실패한 것이 네 번째라(R5-M2 → R7-M1 → R8-H1·H2 → 이번) 점을 고치지 않았다(소유자의 지시 v1.1 §5). code 전에 한 단계의 기록 규약을 상태 기계로 적었고(`0e04c00`: ADR-037 "한 단계의 기록 규약" — 기록의 다섯 상태, 전이, 내리는 순서 D1–D6, 복구가 (log × disk)의 모든 쌍에서 결론짓는 것의 표, Worker 혼자의 멈춤이 닿는 쌍), 그 표를 test로 썼고(`0cdbf7b`, 고치기 전에 실패), 그 다음에 code를 썼다.
+
+| commit | 한 일 |
+|---|---|
+| `8c15c41` | Syncer 쪽(`862c851`)을 합쳤다 |
+| `0e04c00` | ADR-037 "한 단계의 기록 규약"(code 전) |
+| `0cdbf7b` | 규약의 test, 고치기 전: 묶음 × 모든 경계 × 죽음·오류·기계의 멈춤(`protocol_test.go`), 보고된 경우를 그것이 보고된 입구로(`protocol_cases_test.go`) |
+| `b0e54ee` | 규약의 구현: 기록의 상태(`making`·`made`·`removing`·`removed`·`not`), 판정 `placer.level`, 의도의 결론 `placer.settle`, 지운 단계 밑의 옮기기 `placer.goneFor`, 이름에 대고 지우는 `tree.removeLevel`, 끝난 적용·명령의 journal에서 다시 증명하는 `placer.again`, 기다리는 경로의 기록 하나 `placer.told`, 놓지 못한 파일을 위해 만든 directory를 되돌리기가 치움. 쌍의 표 test(`level_test.go`), 내리는 순서의 test(`protocol_order_test.go`), 사전 검증이 없다고 한 칸들(`ways_test.go`) |
+| `45948a0` | matrix의 판정이 멈춘 칸의 표시를 말한다(PRE-7) |
+| 이 기록의 commit | ADR-037, RECOVERY, 이 절, task 기록 |
+
+### finding마다: 닫은 곳, test, 고치기 전의 실패
+
+"고치기 전"은 `0cdbf7b`의 제품 code다(= `9a1f65f`의 엔진에 Syncer 쪽을 합친 것). 새 test를 그 code에 `go test -overlay`로 대어 돌렸다(작업 tree는 건드리지 않았다).
+
+| finding | 닫은 곳 (`b0e54ee`, 달리 적지 않으면) | test | 고치기 전 |
+|---|---|---|---|
+| **A.** B-1 (high), FR-1, PRE-1 (high), PRE-COMPAT-1: directory를 비우고 다시 채우는 revision에서 Worker 자신의 지움과 다시 만듦 사이의 멈춤이나 기록 실패 하나 뒤, 아무도 건드리지 않았는데 scope가 끝없이 기다린다 | 만들기와 지우기는 의도를 먼저 내리고 결과를 뒤에 쓴다. 결과가 없는 의도는 그 자리의 directory로 결론짓는다(`settle`). Worker 혼자의 멈춤이 닿는 쌍은 모두 결론이 있고 기다리지 않는다(ADR의 표) | `TestTheDirectoryProtocolEndsByItself`(2,634칸), `TestTheDirectoryProtocolEndsAfterASecondStop`(2,722칸), `TestTheSyncerDoesNotWaitAfterItsOwnInterruptionInADirectoryMadeAgain`(Syncer를 지나: 죽음·기록 실패·내리기 실패 × d의 기록 넷), `TestWhatTheJournalAndTheDiskSayOfALevel` | 실패: 152칸 "journal이 남는다", 212칸 "빈 directory가 남는다". Syncer의 test는 죽음/2, 기록 실패/2, 내리기 실패/1 |
+| B-4, PRE-2: 다시 만든 directory의 `Made` 기록이 그 안으로 파일을 옮기기 전에 disk에 없다(한계 17과 `makeWay`의 주석은 있다고 했다) | `made`는 쓸 때 내린다(D2). `making`은 이름을 주기 전에 내린다(D1) | `TestWhatIsOnTheDiskBeforeEachActOfTheProtocol`(파일을 옮기는 순간마다 그 길의 모든 단계의 마지막 기록이 disk에 있다), 위 표의 "기계가 멈춤" 칸 | 그 test는 새 경계 `rmdir`와 `state`를 써서 옛 code에서 build되지 않는다. mutation P1·P2·P18이 실패시킨다(아래) |
+| PRE-COMPAT-4: 실패의 표 두 줄과 한계 17 (가)가 code와 다르다 | `0e04c00`: 그 두 줄과 한계 17에 날짜 붙은 고침 | — | — |
+| **B.** B-3, FR-2: "지웠다"를 지우기 전에 쓰고, 지우지 않았을 때도 그 단계의 마지막 말로 남는다: 되돌리기가 사용자가 옮겨 간 자리에 directory를 만들거나 남의 directory 안으로 되돌린다(기다림도 표시도 없이) | 지우기 전의 기록은 의도(`removing`)다. 지우지 않았으면 `not`을 내린다. 한 step이 아는 directory는 Worker가 **그 directory에** 한 일로만 바뀐다(`knows`) | `TestARemovalTheWorkerDidNotMakeIsNotBelieved`(옮겨 감, 다른 directory, 그 경로에 파일이 있는 다른 directory × 의도 전·의도와 지움 사이: 기다리고, 돌려주면 끝난다) | 실패: 여섯 모두 |
+| FR-5: 그대로 있던 directory를 Worker가 만든 것으로 적는다 | 하지 못한 지움은 `not`이다: 사실을 더하지 않는다. Worker가 만든 것만 지우는 호출은 그 단계의 마지막 사실이 `made` 그 directory일 때만이다(`madeHere`) | `TestADirectoryThatStayedIsNotOfTheWorkersMaking` | 실패: 두 순간 모두 |
+| **C.** B-2, FR-4: `removeLevel`이 그 단계의 이름을 staging으로 가져간다: 파일이 든 사용자의 directory가 scope 밖으로 나가고, 되돌릴 수 없으면 표시 없이 보관되며, 멈춘 뒤 그 경로가 더 옛 내용을 받는다 | 방법 (i): 증명한 윗 handle에서 그 이름에 `unlinkat(AT_REMOVEDIR)`. 사용자의 것은 제 이름을 떠나지 않는다. 두 방법의 견줌과 남는 것은 ADR-037(남는 것은 소유자에게 묻는 것으로 적었다) | `TestAFileSavedIntoADirectoryAboutToBeRemovedStaysAtItsName`(그 뒤의 모든 경계에서 죽음), `TestAFilePutIntoADirectoryAboutToBeRemovedIsNotTakenOutOfTheScope`(그 이름을 계속 만드는 프로그램, 20번) | 실패: 둘 다(첫째는 새 경계에 닿지 못해, 둘째는 파일이 없어져) |
+| **D.** PRE-COMPAT-2, PRE-3: 명령의 journal(`kind` "put")에 `unproven`으로 남은 경로는 directory가 돌아와도 다시 증명되지 않는다 | `recover`의 끝난 적용 갈래가 기다리던 경로를 다시 증명한다(`placer.again`) | `TestAPathLeftWaitingByACommandEndsWhenItsWayIsBack`(실제 `desk.resolve`를 지나), `TestACommandsJournalEndsByItself`(두 묶음 × 모든 경계 × 셋) | 실패: 두 변경 모두 |
+| **E.** PRE-4: 단계가 link나 파일로 바뀐 칸이 없다(mutation L3) | — (code는 옳았다) | `TestTheWayInvariants`에 바뀌는 방법 셋을 더했다(180칸 → 360칸) | 통과(고정하는 test다). L3가 72칸을 실패시킨다 |
+| PRE-5: 사용자의 저장이 걸린 칸이 없다(L11) | — | `TestASaveToGoBackWaitsForItsWay`(24칸) | 통과. L11이 6칸을 실패시킨다 |
+| PRE-6: R8-M1이 지움의 기록에만 고정되어 있다(H) | — | `TestARecordOfADirectoryThatFailsStopsTheBatch`(directory의 기록 여덟이 차례로 실패: 그 뒤에 만들기·지우기·옮기기가 없다) | H가 실패시킨다 |
+| PRE-7: matrix의 판정이 멈춘 4,834칸에서 뒤집은 표시를 받아들인다(R5-M5 이어서) | `45948a0`: 아래 "matrix" | matrix가 칸마다 제 판정을 본다(표시를 뒤집은 같은 결과를 거절해야 한다) | 고치기 전의 판정은 그 확인에서 41,990칸 가운데 5,194칸이 실패한다 |
+| PRE-8: 사용자의 빈 directory(L13) | — | `TestAnEmptyDirectoryOfTheUsersStaysAfterTheUndoing` | L13이 실패시킨다 |
+| PRE-9: `judged`의 증명 방향(L7), 되돌린 뒤 이름으로 읽기(L18), W1의 줄이 단위 test 하나에만 있다 | — | `TestTheUndoingOfARemovalThatEmptiedItsDirectories`(Worker가 지운 directory 뒤의 되돌리기를 사용자가 보는 결과로), 표의 link 칸 | L6 19칸, L18 3칸. L7은 아래 |
+| PRE-10: 내리지 않은 기록을 잃는 test가 없다(E2, E3, G4, N3) | — | 기계가 멈추는 칸(log를 마지막으로 내린 길이로 자른다), `TestWhatIsOnTheDiskBeforeEachActOfTheProtocol`, `TestAPathThatWaitsSaysSoOnTheDiskBeforeAnythingElse`, `TestTheNameOfAKeepingIsOnTheDiskBeforeTheKeeping` | 아래 mutation의 표 |
+| PRE-11: 효과가 작거나 보이지 않은 mutation | 대상이 없어진 것(G6, L17의 옮기기)과 아래 표의 E8·L12·L14·L17 | — | — |
+| PRE-12: `TestTheWayInvariants`가 보지 않는 것 | 위 PRE-4·5·9와 묶음의 표. 적용으로 적힌 칸에서 revision의 파일이 있는지를 더 본다 | — | — |
+| **F.** FR-3: 기다리는 동안 복구마다 한 줄을 더 쓰고 내린다 | `placer.unproven`은 journal의 그 경로의 마지막 기록이 지금의 step과 같으면 쓰지 않는다(`told`) | `TestAPathThatWaitsAddsNothingToTheLogAtEachStart`(다섯 번의 시작에 log의 크기가 같다) | 실패 |
+| PRE-COMPAT-3: 변경 없는 "put" journal이 다른 directory를 막는다 | 고치지 않았다. 까닭은 ADR-037 "구현하며 더 정한 것"(ㄷ): 그 journal이 빚진 일은 그것을 쓴 directory 안에서만 할 수 있고, journal을 directory에 묶는 규칙(R6-H1)을 한 경우에 풀지 않았다. RECOVERY에 그 경우를 적었다 | — | — |
+
+### Mutation (이 절의 마지막 code에 하나씩, `go test -overlay`로. 괄호는 실패한 test나 칸의 수)
+
+돌린 test: 표·규약·재현·순서의 test와 R7·R8의 이름한 test(matrix는 뺐다. D1·D2만 matrix에 대었다). 사전 검증이 "잡히지 않는다"고 한 것이 수용 목록이다.
+
+| | mutation | 잡는가 |
+|---|---|---|
+| L3 (PRE-4) | link나 파일로 바뀐 단계를 증명 실패로 보지 않는다 | 잡는다(72): `TestTheWayInvariants`, `TestASaveToGoBackWaitsForItsWay` |
+| L11 (PRE-5) | `give`가 경로를 이름으로 본다 | 잡는다(6): `TestASaveToGoBackWaitsForItsWay` |
+| H (PRE-6) | directory의 기록이 실패한 뒤 `makeWay`가 이어 간다 | 잡는다(8): `TestARecordOfADirectoryThatFailsStopsTheBatch`, 묶음의 표 |
+| L13 (PRE-8) | `clearWay`가 Worker가 만들지 않은 빈 directory를 지운다 | 잡는다(6): `TestADirectoryThatStayedIsNotOfTheWorkersMaking`, `TestAnEmptyDirectoryOfTheUsersStaysAfterTheUndoing` |
+| L6 (PRE-9) | `judged`가 늘 적용의 방향으로 증명한다 | 잡는다(19): `TestTheUndoingOfARemovalThatEmptiedItsDirectories` |
+| L7 (PRE-9) | `judged`가 늘 되돌리기의 방향으로 증명한다 | **잡지 못한다. 같은 동작으로 본다**(구현자의 판단): 방향이 뜻을 갖는 것은 step이 없어졌다고 아는 단계에 무엇이 있을 때뿐인데, 살아 있는 적용의 옮기기는 그 단계를 증명하고 지났으므로 그 단계는 없어진 것이 아니고, 멈춘 뒤의 것은 `goneFor`가 먼저 답한다(그것을 뺀 P7은 잡힌다) |
+| L18 (PRE-9) | 되돌리는 옮기기 뒤 그 경로를 이름으로 읽는다 | 잡는다(3): `TestTheWayInvariants`의 link 칸 |
+| E2 (PRE-10) | 기다린다는 기록을 내리지 않는다 | **잡지 못한다. 같은 동작으로 본다**: 그 기록 뒤에 하는 모든 일(옮기기, directory의 의도, 표시를 쓰기 전)이 제 기록을 먼저 내리고, log는 파일 하나라 그때 함께 내려간다. `TestAPathThatWaitsSaysSoOnTheDiskBeforeAnythingElse`는 그 뒤의 경계에서 그 기록이 disk에 있음을 보고, 이 mutation에서도 통과한다. "durable하게 적는다"(W4)는 그 호출 하나가 아니라 순서 전체가 지킨다 |
+| E3 (PRE-10) | 기다린다는 기록을 쓰지 않는다 | 잡는다(3): `TestAPathLeftWaitingByACommandEndsWhenItsWayIsBack` |
+| G4 (PRE-10) | 지움의 의도를 내리지 않는다 | 잡는다(36): `TestWhatIsOnTheDiskBeforeEachActOfTheProtocol`, 묶음의 표의 기계가 멈추는 칸 |
+| N3 (PRE-10) | 보관의 기록 뒤에 내리지 않는다 | 잡는다(1): `TestTheNameOfAKeepingIsOnTheDiskBeforeTheKeeping`(이 mutation이 드러낸 빈 곳에 더한 test) |
+| E8 (PRE-11) | `retire`가 `unproven`을 보지 않는다 | 잡지 못한다(사전 검증도 효과를 보이지 못했다) |
+| L12 (PRE-11) | 치울 때 journal이 아는 directory를 따로 보지 않는다 | 잡지 못한다: 이름을 얻지 못한 Worker의 빈 directory가 지워지는 대신 보관된다. 묶음의 표는 보관된 것을 세지 않는다 |
+| L14 (PRE-11) | `unmade`가 증명 실패에 기다린다 | 잡는다(2): `TestAJournalOfTheBuildBeforeTheStatesDoesNotWaitUnderADirectoryItRemoved` |
+| L17 (PRE-11) | 지우기 전에 비었는지 보지 않는다 | 잡지 못한다. 결과는 같다: 빈 것이 아니면 지우는 호출이 실패하고 `not`이 적힌다. 그 확인이 아끼는 것은 기록 둘이다 |
+
+8회차의 열여덟(`59d39c7`의 표)을 지금의 code에 다시 넣었다. M12는 그때 code를 지워 대상이 없다.
+
+| | mutation | 잡는가 |
+|---|---|---|
+| M1b | 가장 깊은 단계만 판정한다 | 잡는다(19) |
+| M2 | 반응이 기다리지 않는다 | 잡는다(263) |
+| M3 | `untake`가 증명하지 못한 옮기기를 "되돌렸다"로 읽는다 | 잡는다(11) |
+| M4 | Worker가 지운 것을 없어졌다고 알지 않는다 | 잡는다(45) |
+| M5 | 증명하지 못한 길을 "안전하지 않은 객체"로 읽는다 | 잡는다(81) |
+| M6 | 지우는 호출 바로 전에 그 이름을 다시 보지 않는다(8회차의 "staging으로 옮겨 온 것을 보지 않는다"의 지금 꼴) | 잡는다(2) |
+| M7 | `clearWay`가 log의 오류를 삼킨다 | 잡는다(2) |
+| M8 | `unfinished`가 `unproven`을 보지 않는다 | 잡는다(1) |
+| M9 | 지움 뒤의 치우기가 증명하지 못한 단계를 지나친다 | 잡는다(7) |
+| M10 | `makeLevel`이 그 이름에 있는 것을 대신한다 | 잡는다(2) |
+| M11 | `seen`이 기다리던 경로를 풀지 않는다 | 잡는다(278) |
+| M13 | `unplace`가 경로를 이름으로 읽는다 | 잡는다(32) |
+| M14 | `prepare`가 이름으로 붙든다 | 잡지 못한다. 8회차와 같다(같은 동작으로 본다) |
+| M15 | 없는 단계를 언제나 Worker가 지운 것으로 본다 | 잡는다(27) |
+| M16 | 되돌리기가 아무 directory나 받는다 | 잡는다(25) |
+| M17 | 지움을 하기 전에 적지 않는다 | 잡는다(54). 첫 실행에서는 test 하나(`TestAFilePutIntoADirectoryAboutToBeRemovedIsNotTakenOutOfTheScope`)가 실패하지 않고 멈춰 있었다: 지움의 첫 기록이 지움 뒤에 오면 기다리던 goroutine이 시작되지 않았다. 그 test를 실패하게 고쳤다 |
+| M18 | `uncertainties`가 기다리는 경로를 빼놓는다 | 잡는다(278) |
+
+규약의 것(이 회차에 든 code).
+
+| | mutation | 잡는가 |
+|---|---|---|
+| P1 | `made`를 내리지 않는다 | 잡는다(7) |
+| P2 | `making`을 내리지 않는다 | 잡는다(22) |
+| P3 | 복구가 결론지은 `made`를 내리지 않는다 | 잡는다(1): 쌍의 표 |
+| P4 | 결과 없는 `removing`을 그 directory가 있어도 "지웠다"로 읽는다 | 잡는다(5) |
+| P5 | 복구가 결론지은 "지우지 않았다"를 내리지 않는다 | 잡는다(1): 쌍의 표 |
+| P5b | 하지 못한 지움의 `not`을 내리지 않는다 | 잡는다(3): 순서의 test에 더한 칸(지우는 순간에 파일이 들어온 directory를 지나는 옮기기). 처음에는 잡히지 않았다 |
+| P6 | 다른 directory의 `removed`도 그 step에게 "없어졌다"가 된다 | 잡는다(1): 쌍의 표 |
+| P7 | 멈춘 뒤 지운 단계 밑의 적힌 옮기기를 log로 결론짓지 않는다 | 잡는다(3): `TestAJournalOfTheBuildBeforeTheStatesDoesNotWaitUnderADirectoryItRemoved`. 처음에는 잡히지 않았다: 이 규약대로 쓴 journal에서는 그 상태가 생기지 않고, 그 전 build의 journal에서만 생긴다. 그 journal을 만드는 test를 더했다 |
+| P8 | 그 적용의 것이 없는 경로에서 Worker가 만든 directory를 치우지 않는다 | 잡는다(7) |
+| P10 | 기다리는 경로가 시작마다 기록을 쓴다 | 잡는다(1) |
+| P11 | 끝난 적용의 갈래가 다시 증명하지 않는다 | 잡는다(3) |
+| P12 | `clearWay`가 없는 단계에서 멈춘다 | 잡는다(3) |
+| P13 | 지우지 못해도 `removed`를 쓴다 | 잡는다(9) |
+| P14 | 치울 때 journal이 말한 아무 directory나 Worker의 것으로 본다 | 잡지 못한다: 다른 프로그램이 scope의 directory를 staging 안으로 옮겨야 닿는다(행 12). 차이는 빈 directory 하나가 보관되는 대신 지워지는 것이다 |
+| P15 | 결과 없는 `making`을 그 directory가 없어도 "만들었다"로 읽는다 | 잡는다(23) |
+| P16 | 판정이 의도를 결론짓지 않는다 | 잡는다(26) |
+| P17 | 의도 전에 그 이름을 보지 않는다 | 잡지 못한다. 결과는 같다: 의도 뒤의 확인이 같은 것을 본다. 앞의 확인이 아끼는 것은 기록 둘이다 |
+| P18 | `made`를 이름을 주기 전에 쓴다(8회차가 스스로 찾은 결함의 꼴) | 잡는다(39) |
+| P19 | 실패한 지움 뒤에 그 이름을 다시 보지 않는다 | 잡는다(2) |
+| D1 | 엔진이 멈춘 뒤 찾은 저장을 표시하지 않는다 | matrix가 잡는다: 340칸(사전 검증이 "표시를 빼도 통과한다"고 센 바로 그 수) |
+| D2 | 엔진이 멈추지 않고 찾은 저장도 표시한다 | matrix가 잡는다: 2,819칸 |
+
+합쳐 쉰셋 가운데 마흔다섯이 잡힌다. 잡히지 않는 여덟(L7, E2, E8, L12, L17, M14, P14, P17) 가운데 수용 목록의 것은 L7과 E2 둘이고, 둘 다 위에 적은 까닭으로 같은 동작으로 본다: 그 판단은 구현자의 것이고 reviewer가 보아야 한다.
+
+### matrix (`TestPlacementInterleavings`)
+
+fault 경계 `rmdir`와 directory마다 는 기록(`note`)으로 칸은 38,084에서 41,990이 되었다. `45948a0`에서 29,560칸을 세고 12,430칸은 한 일이 없는 칸이다(한 번의 실행). 실패 0, 멈춘 칸 0.
+
+판정(PRE-7). 전에는 멈춘 칸에서 "옮기기가 사용자의 행동 뒤에 왔다"(`displaced`)나 "행동이 옮기기 뒤에 왔다"(`unread`)면 표시가 있든 없든 받아들였고, 뒤의 것은 되돌리기의 옮기기 뒤에 꺼지지 않았다. 이제 staging에 한 일이 없는 칸에서는 판정이 표시를 **말한다**: 표시가 있어야 하는 것은 셋뿐이다 — 놓은 직후 Worker가 읽기 전에 사용자가 그 경로를 바꿨다(결정 28), 사용자의 것을 그 경로에서 꺼낸 옮기기가 journal에 판정되지 않은 채 실행이 멈췄다(`doubt`: 다음 시작이 그 저장을 찾아 되돌려 놓고 표시한다, J3), 지움의 옮기기가 적히고 되지 않았는데 disk가 그것을 말하지 못한다(`unmade`). 그 밖의 표시는 틀린 것이고, 있어야 할 표시가 없는 것도 틀린 것이다. `doubt`는 재서 세웠다: 멈춘 칸 13,397개에서(경계 `rmdir`를 옮기기 전의 tree에서 쟀다: 그 뒤의 칸 수는 조금 다르다) 엔진의 표시가 이 셋과 한 칸도 어긋나지 않았다. `doubt`의 줄은 지금의 code가 하는 것을 고정한다: 같은 저장을 멈춤 없이 찾으면 보통 변경이라는 것이 옳은가는 소유자에게 물은 Q-A이고, 주석이 그렇게 말한다.
+
+matrix는 이제 제 판정을 칸마다 본다: staging에 한 일이 없는 모든 칸에서, 받아들인 결과의 표시만 뒤집어 다시 물어 거절하는지. 그 확인을 고치기 전의 판정에 넣으면 41,990칸 가운데 5,194칸이 실패한다("the oracle accepts this outcome with the mark of the path inverted"). 고친 판정에서는 0이다. staging에 행동이 있는 칸의 표시는 여전히 두 줄(결정 28이 정한 것)만 본다: 그 밖은 행 12의 답을 기다린다.
+
+### 제품 code의 줄
+
+같은 잣대(package의 `_test.go`가 아닌 `.go` 전부, `wc -l`과 빈 줄·주석만인 줄을 뺀 것). `9a1f65f`: 12,338줄, 8,617줄. Syncer 쪽을 합친 `0cdbf7b`: 12,384줄, 8,629줄. `45948a0`: 12,727줄, 8,855줄. **줄었다는 잣대는 이번에도 채우지 못했다**(+343줄, 주석과 빈 줄을 빼면 +226줄). 는 곳: `owndirs.go` 325 → 554줄(기록의 상태, 한 step이 아는 것, 의도의 결론, 판정의 표, 그리고 그것을 적은 주석), `placement.go` 2,780 → 2,840줄, `dirfd_unix.go` 711 → 731줄, `dirfd_other.go` 384 → 409줄, `sync.go` 2,921 → 2,931줄. 준 것: staging을 거치는 지우기와 `lastAt`(ADR-037 "지운 것"). test는 `0cdbf7b` 뒤 +1,111줄 −98줄이다.
+
+### 사용자가 보는 것이 달라지는 점
+
+ADR-037 "한 단계의 기록 규약"의 끝 두 문단이 원본이다. 줄이면: (1) Worker 혼자의 멈춤(죽음, 기록 실패, 기계의 멈춤)은 scope를 기다리게 하지 않는다. (2) 놓지 못한 파일을 위해 만든 빈 directory가 되돌린 뒤 남지 않는다. (3) Worker가 빈 directory를 지우는 바로 그 순간 남이 그것을 옮겨 가면 그 경로는 그 directory를 기다린다(전에는 지운 것으로 보았다). (4) 파일이 든 사용자의 directory가 제 이름을 떠나는 일이 없다. (5) 기다리는 경로는 log에 줄 하나다. (6) `config resolve`의 journal에서 기다리던 경로도 directory가 돌아오면 끝난다. (7) 비용: 만든 directory마다 log를 두 번, 지운 directory마다 한 번 더 내린다.
+
+### 남는 것 (수용된 한계가 아니다)
+
+- **소유자에게 물을 것**: 빈 directory를 지우는 순간 그 이름이 다른 **빈** directory로 바뀌면 그것이 지워진다(이어진 두 호출 사이). 행 12·Q-B와 같은 종류이고 scope 안의 일이다. ADR-037 "그 밖에 정해지지 않은 것"의 첫 항목. 정하지 않았다.
+- matrix의 판정은 멈춘 뒤 찾은 저장의 표시(Q-A)를 지금의 code대로 고정한다. 소유자의 답이 다르면 그 줄과 code가 함께 바뀐다. staging에 행동이 있는 칸의 표시는 여전히 판정하지 않는다(행 12).
+- identity를 곧 다시 쓰는 file system(ext4)에서 가를 수 없는 두 쌍(ADR-037 "멈춘 뒤에는 가를 수 없는 쌍").
+- staging에 directory를 만든 것과 `making` 사이의 멈춤은 staging에 빈 directory를 남기고 끝에 통째로 보관된다(전과 같다. staging 안의 것을 Worker의 것으로 믿는 일은 행 12다).
+- 명령의 journal이 비운 directory를 치우기 전에 멈추면 빈 directory가 남는다. 적용이 첫 기록을 내리지 못하면 빈 `.aeos-tmp`가 남는다(둘 다 전과 같다).
+- PRE-COMPAT-3(위).
+- handle이 없는 OS(Windows)의 길(`dirfd_other.go`)은 같은 규약을 이름으로 한다: vet만 했고 실행하지 않았다.
+
+### 실행한 명령과 결과 (macOS arm64, 구현한 agent의 실행: 독립 검증이 아니다)
+
+| 명령 | 결과 |
+|---|---|
+| 새 test를 고치기 전의 제품 code에 (`go test -overlay`, `0cdbf7b`의 제품 파일) | FAIL: 위 표의 "고치기 전". 묶음의 표 152칸·212칸, 이름한 재현 일곱 |
+| `gofmt -l internal cmd`, `go vet ./internal/worker/... ./cmd/worker/...` (darwin, linux, windows, freebsd) | 출력 없음, 넷 다 exit 0 |
+| `go test -count=1 -timeout 60m ./internal/worker/configsync/` | ok, 497 s (load 28–32) |
+| `go test -count=1 -v -run 'TestPlacementInterleavings\|TestTheMatrix' ./internal/worker/configsync/` | ok 147 s: 29,560칸을 세고 12,430칸은 한 일이 없는 칸 |
+| 같은 matrix, 고치기 전의 판정에 제 확인을 넣어 (`-overlay`) | FAIL: 41,990칸 가운데 5,194칸 |
+| 표·규약·재현·순서의 test와 R7·R8의 이름한 test (`-v`) | ok 44 s, top-level 38개. `TestTheDirectoryProtocolEndsByItself` 2,634칸(스무 표: 묶음 열 × 기록의 성공·실패, 표마다 경계 25–78개 × 셋), 모든 칸에서 journal은 시작 0번이나 1번에 끝났다. `TestTheDirectoryProtocolEndsAfterASecondStop` 2,722칸. `TestTheWayInvariants` 360칸 가운데 348 통과, 12칸 건너뜀(지우기의 되돌리기는 `undo after` 경계를 지나지 않는다). `TestASaveToGoBackWaitsForItsWay` 24칸, `TestTheUndoingOfARemovalThatEmptiedItsDirectories` 30칸, `TestWhatIsOnTheDiskBeforeEachActOfTheProtocol` 22칸 |
+| mutation 쉰셋 (`-overlay`, 위 표) | 마흔다섯 잡힘 |
+| `git diff --check`, 사적인 것의 검사(더한 줄과 commit message), `python3 scripts/validate_bundle.py` | 출력 없음(exit 0), 걸린 것 없음, `PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases` (기록을 고친 tree에서) |
+
+돌리지 않은 것(이 PC에서): `-race`, `make check`, `make test-integration`, Linux·Windows·FreeBSD에서의 실행(vet만), 전원을 끊는 내구성. 총괄 agent가 `45948a0`을 둘째 Mac에서 돌린다(vet, unit, configsync의 `-race`): 그 결과는 그쪽의 기록이다.
+
 ## 리뷰 8차의 수정, 엔진 쪽 (9회차: `851c537` 뒤의 commit, 10회차 리뷰 전)
 
 2026-12-26. 리뷰 8차는 `851c537`(CI run 51813334654, 다섯 job 통과)을 보았다. Codex CLI는 FAIL: 7차에 더한 윗 directory의 code에서 새 high 둘(R8-H1, R8-H2), medium은 R5-M2(이어서), R8-M1, R5-M1(이어서), R5-M5(이어서), R5-M6(이어서, Syncer 쪽). 새 문맥 Claude는 7차의 finding을 모두 닫고 low N11–N15를 냈다. 이 절은 엔진 쪽(Claude Code의 agent) 구현자의 기록이고 독립 검증이 아니다. finding을 닫는 것은 그것을 낸 reviewer다. R5-M6, N11, N14는 Syncer 쪽이 맡았고 이 절에 없다.
