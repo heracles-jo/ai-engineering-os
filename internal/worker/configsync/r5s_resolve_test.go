@@ -33,7 +33,7 @@ func (e *env) uncertainAt(sc *Scope, p, content string) {
 	e.write(kindDirs[sc.Kind]+"/"+p, content)
 	l := e.ledger(sc)
 	was := l.Files[p]
-	if err := mark(map[string]conflict{p: {Base: was, Mine: sha256Hex([]byte(content)), Theirs: was}}, &l, filepath.Join(e.stateDir, ledgerDir, sc.ID)); err != nil {
+	if err := e.mark(sc, map[string]conflict{p: {Base: was, Mine: sha256Hex([]byte(content)), Theirs: was}}, &l); err != nil {
 		e.t.Fatal(err)
 	}
 }

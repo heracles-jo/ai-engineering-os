@@ -2573,26 +2573,6 @@ func (p *placer) durable(changes []change) error {
 	return p.t.flushDirs(paths)
 }
 
-// mark records in l the paths that ended uncertain (ADR-037 A 2), at once
-// and durably: in either kind of scope, no look publishes such a path,
-// puts anything there or takes anything from it before the user resolves
-// it.
-func mark(u map[string]conflict, l *ledger, dir string) error {
-	if len(u) == 0 {
-		return nil
-	}
-	if l.Uncertain == nil {
-		l.Uncertain = map[string]conflict{}
-	}
-	for p, c := range u {
-		if before, already := l.Uncertain[p]; already {
-			c.Base = before.Base
-		}
-		l.Uncertain[p] = c
-	}
-	return l.save(dir)
-}
-
 // undo undoes what the journal of p says the Worker did, from the
 // revision of from where nothing of it is left to put back.
 func (s *Syncer) undo(ctx context.Context, dir string, p *placer, r repo, from ledger) error {
@@ -2746,7 +2726,7 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 	}
 	defer p.close()
 	if err := p.settleAll(); err != nil {
-		return errors.Join(err, mark(p.uncertainties(), a.l, a.dir))
+		return errors.Join(err, t.markUncertain(p.uncertainties(), a.l, a.dir))
 	}
 	var left error
 	switch {

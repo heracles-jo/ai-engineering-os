@@ -383,19 +383,13 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 	}
 	// A path that waits for the user stays marked whatever it holds; what
-	// it holds now is what the status and the report say of it. What it
-	// holds was found in this directory: the record is bound to it in the
-	// same save (bindTo, R5-H7B), not when the tree is opened, so that a
-	// look that stopped before this does not bind another directory to
-	// what was found in the one before.
-	if l.sees(found) {
-		changed = true
-	}
-	bound, err := t.bindTo(l)
+	// it holds now, and the directory it was found in, is what the status,
+	// the report and resolve go by: both in the same save (sees).
+	in, err := t.self()
 	if err != nil {
 		return local{}, false, err
 	}
-	if bound {
+	if l.sees(found, in) {
 		changed = true
 	}
 

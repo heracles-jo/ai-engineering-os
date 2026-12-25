@@ -5,7 +5,6 @@ package configsync
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -26,7 +25,7 @@ func TestR6S5SharedMineOfAPathWithNoFileIsRefused(t *testing.T) {
 	e.remove("shared/a.md")
 	l := e.ledger(e.shared)
 	was := l.Files["a.md"]
-	if err := mark(map[string]conflict{"a.md": {Base: was, Mine: absent, Theirs: was}}, &l, filepath.Join(e.stateDir, ledgerDir, e.shared.ID)); err != nil {
+	if err := e.mark(e.shared, map[string]conflict{"a.md": {Base: was, Mine: absent, Theirs: was}}, &l); err != nil {
 		t.Fatal(err)
 	}
 	e.someLooks(2)
@@ -60,7 +59,7 @@ func TestR6S5SharedMineOfAFileLeavesIt(t *testing.T) {
 	e.write("shared/a.md", "mine\n")
 	l := e.ledger(e.shared)
 	was := l.Files["a.md"]
-	if err := mark(map[string]conflict{"a.md": {Base: was, Mine: sha256Hex([]byte("mine\n")), Theirs: was}}, &l, filepath.Join(e.stateDir, ledgerDir, e.shared.ID)); err != nil {
+	if err := e.mark(e.shared, map[string]conflict{"a.md": {Base: was, Mine: sha256Hex([]byte("mine\n")), Theirs: was}}, &l); err != nil {
 		t.Fatal(err)
 	}
 	e.someLooks(2)

@@ -2,7 +2,6 @@ package configsync
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 )
 
@@ -104,7 +103,7 @@ func TestR5S3AMarkOfAPathThatHoldsNoFileIsShown(t *testing.T) {
 	}
 	l := e.ledger(e.personal)
 	was := l.Files["a.md"]
-	if err := mark(map[string]conflict{"a.md": {Base: was, Mine: unsafe, Theirs: was}}, &l, filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+	if err := e.mark(e.personal, map[string]conflict{"a.md": {Base: was, Mine: unsafe, Theirs: was}}, &l); err != nil {
 		t.Fatal(err)
 	}
 	e.someLooks(3)

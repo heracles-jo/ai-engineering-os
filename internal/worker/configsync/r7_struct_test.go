@@ -266,3 +266,81 @@ func TestR7DirChangesOnlyInRebind(t *testing.T) {
 		}
 	}
 }
+
+// marksOutOfPlace is what TestR7EveryMarkCarriesItsDirectory finds: a
+// mark written (an element of ledger.Uncertain assigned) other than in
+// markUncertain and sees, or in one of them without the directory it was
+// found in (conflict.In assigned in the same function); a record made
+// with marks other than by carry, which copies them as they are; and the
+// map of marks replaced whole.
+func marksOutOfPlace(t *testing.T, c checked) []string {
+	t.Helper()
+	uncertain, in := c.member(t, "ledger", "Uncertain"), c.member(t, "conflict", "In")
+	writers := map[string]bool{"uncertain.go markUncertain": true, "uncertain.go sees": true}
+	var wrong []string
+	setsIn := map[string]bool{}
+	c.each(func(at string, _ ast.Decl, n ast.Node) {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, lhs := range n.Lhs {
+				switch lhs := lhs.(type) {
+				case *ast.IndexExpr:
+					sel, ok := lhs.X.(*ast.SelectorExpr)
+					if !ok {
+						continue
+					}
+					if s, ok := c.info.Selections[sel]; ok && s.Obj() == uncertain && !writers[at] {
+						wrong = append(wrong, "writes a mark: "+at)
+					}
+				case *ast.SelectorExpr:
+					s, ok := c.info.Selections[lhs]
+					if !ok {
+						continue
+					}
+					if s.Obj() == in {
+						setsIn[at] = true
+					}
+					if s.Obj() == uncertain && n.Tok == token.ASSIGN {
+						if _, made := n.Rhs[0].(*ast.CompositeLit); !made || len(n.Rhs) != 1 || len(n.Lhs) != 1 {
+							wrong = append(wrong, "replaces the marks: "+at)
+						} else if lit := n.Rhs[0].(*ast.CompositeLit); len(lit.Elts) > 0 {
+							wrong = append(wrong, "replaces the marks: "+at)
+						}
+					}
+				}
+			}
+		case *ast.KeyValueExpr:
+			if id, ok := n.Key.(*ast.Ident); ok && c.info.Uses[id] == uncertain && at != "ledger.go carry" {
+				wrong = append(wrong, "makes a record with marks: "+at)
+			}
+		}
+	})
+	for at := range writers {
+		if !setsIn[at] {
+			wrong = append(wrong, "writes a mark without the directory it was found in: "+at)
+		}
+	}
+	sort.Strings(wrong)
+	return wrong
+}
+
+func TestR7EveryMarkCarriesItsDirectory(t *testing.T) {
+	t.Parallel()
+	for _, goos := range r7Systems {
+		fset, files := sourcesFor(t, goos)
+		for _, wrong := range marksOutOfPlace(t, checkPackage(t, fset, files)) {
+			t.Errorf("%s: %s", goos, wrong)
+		}
+	}
+	for name, src := range map[string]string{
+		"a mark written by itself":    `func zz(l *ledger) { l.Uncertain["a.md"] = conflict{Mine: "x"} }`,
+		"a record made with marks":    `func zz() ledger { return ledger{Uncertain: map[string]conflict{"a.md": {}}} }`,
+		"the marks replaced":          `func zz(l *ledger, m map[string]conflict) { l.Uncertain = m }`,
+		"a mark through another name": `func zz(l *ledger) { u := l; u.Uncertain["a.md"] = conflict{} }`,
+	} {
+		wrong := structuralBad(t, src, marksOutOfPlace)
+		if len(wrong) != 1 || !strings.Contains(wrong[0], "zz_bad.go") {
+			t.Errorf("%s: found %v, want the one in zz_bad.go", name, wrong)
+		}
+	}
+}
