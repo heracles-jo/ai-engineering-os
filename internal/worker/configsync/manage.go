@@ -178,36 +178,71 @@ func lockState(ctx context.Context, stateDir string) (root string, unlock func()
 	}
 }
 
-// recordOf finds the record of the scope of kind ("user": the owner's own;
-// "tenant": the shared one) under root, the directory of all scopes: its
-// directory and what it says. found is false when there is none. A record
-// that cannot be read is of a kind that is not known: it is an error when
-// no record of kind is found besides it (it may be the one), and is
-// nothing to a caller whose record is found, whatever the order the
-// directories are read in.
-func recordOf(root, kind string) (dir string, l ledger, found bool, err error) {
+// scopeRecord is the record of one scope under the directory of all
+// scopes, with the directory it is in.
+type scopeRecord struct {
+	dir string
+	l   ledger
+}
+
+// records reads the record of every scope under root, the directory of all
+// scopes, each through the one reader (readLedger). bad joins what is wrong
+// with the ones that are not valid: such a record is of a scope and a kind
+// that are not known, so it is never "no record" to a caller that has to
+// know what every scope says (scopeOf, the status). A directory with no
+// record yet is none.
+func records(root string) (valid []scopeRecord, bad error, err error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
-		return "", ledger{}, false, err
+		return nil, nil, err
 	}
-	var unread error
 	for _, e := range entries {
 		if !e.IsDir() || !uuidText.MatchString(e.Name()) {
 			continue
 		}
 		dir := filepath.Join(root, e.Name())
-		var l ledger
-		if found, err := readJSON(filepath.Join(dir, ledgerFile), &l); err != nil {
-			if unread == nil {
-				unread = err
-			}
-			continue
-		} else if !found || l.ScopeID != e.Name() || l.Kind != kind {
+		l, found, err := readLedger(dir, e.Name())
+		switch {
+		case err != nil:
+			bad = errors.Join(bad, err)
+		case found:
+			valid = append(valid, scopeRecord{dir: dir, l: l})
+		}
+	}
+	return valid, bad, nil
+}
+
+// errTwoRecords says two records under the state directory are of one
+// kind of scope: which of them the directory follows is not known.
+func errTwoRecords(kind string) error {
+	return fmt.Errorf("configsync: two records of the %s scope are kept here, and which of them the directory follows is not known: nothing is changed (docs/runbooks/RECOVERY.md: the record of a scope that is no longer followed is removed)", kindDirs[kind])
+}
+
+// recordOf finds the record of the scope of kind ("user": the owner's own;
+// "tenant": the shared one) under root, the directory of all scopes: its
+// directory and what it says. found is false when there is none. Two
+// records of the kind are an error (errTwoRecords). A record that is not
+// valid is of a kind that is not known: it is an error when no record of
+// kind is found besides it (it may be the one), and is nothing to a caller
+// that named the scope and whose record is found.
+func recordOf(root, kind string) (dir string, l ledger, found bool, err error) {
+	valid, bad, err := records(root)
+	if err != nil {
+		return "", ledger{}, false, err
+	}
+	for _, r := range valid {
+		if r.l.Kind != kind {
 			continue
 		}
-		return dir, l, true, nil
+		if found {
+			return "", ledger{}, false, errTwoRecords(kind)
+		}
+		dir, l, found = r.dir, r.l, true
 	}
-	return "", ledger{}, false, unread
+	if !found {
+		return "", ledger{}, false, bad
+	}
+	return dir, l, true, nil
 }
 
 // openLocked opens the scope of kind under root as a command works with
@@ -386,29 +421,37 @@ func ResolveIn(ctx context.Context, stateDir, scope, name string, mine bool) (st
 // scopeOf says which scope a path given without one is of, from what the
 // records under root say (the caller holds the lock): the one scope in
 // which p is in conflict or uncertain. In both, it names neither: that is
-// an error, and so is a record that cannot be read (what it says of p is
-// not known). In neither, it is a path of the owner's own scope, the only
-// one in which a path that waits for nothing can be worked on (taking back
-// a change of this PC: ADR-016 decision 7).
+// an error. So is any record that is not valid (what it says of p is not
+// known, and neither is which scope it is of), and so are two records of
+// one kind: the path names a scope only when every record under root was
+// read and each kind has at most one. In neither, it is a path of the
+// owner's own scope, the only one in which a path that waits for nothing
+// can be worked on (taking back a change of this PC: ADR-016 decision 7).
 func scopeOf(root, p string) (string, error) {
+	valid, bad, err := records(root)
+	if err == nil {
+		err = bad
+	}
+	if err != nil {
+		return "", fmt.Errorf("configsync: a record cannot be read, so %s names no scope by itself, and nothing is changed (name the scope, %s, to work in one whose record is read): %w", p, scopeNames(), err)
+	}
+	seen := map[string]bool{}
 	var in []string
-	for _, kind := range []string{"user", "tenant"} {
-		_, l, found, err := recordOf(root, kind)
-		if err != nil {
-			return "", fmt.Errorf("configsync: a record cannot be read, so %s names no scope by itself (name the scope: %s): %w", p, scopeNames(), err)
+	for _, r := range valid {
+		if seen[r.l.Kind] {
+			return "", errTwoRecords(r.l.Kind)
 		}
-		if !found {
-			continue
-		}
-		if _, conflicting := l.Conflicts[p]; conflicting || l.waits(p) {
-			in = append(in, kind)
+		seen[r.l.Kind] = true
+		if _, conflicting := r.l.Conflicts[p]; conflicting || r.l.waits(p) {
+			in = append(in, r.l.Kind)
 		}
 	}
+	sort.Strings(in)
 	switch len(in) {
 	case 1:
 		return in[0], nil
 	case 2:
-		return "", fmt.Errorf("configsync: %s waits in both the %s and the %s directory: name the scope to resolve it in", p, kindDirs[in[0]], kindDirs[in[1]])
+		return "", fmt.Errorf("configsync: %s waits in both the %s and the %s directory: name the scope to resolve it in", p, kindDirs[in[1]], kindDirs[in[0]])
 	}
 	return "user", nil
 }

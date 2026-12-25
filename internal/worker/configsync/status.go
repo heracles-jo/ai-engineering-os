@@ -3,7 +3,6 @@ package configsync
 import (
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"sort"
 )
@@ -65,27 +64,21 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 	if err != nil {
 		return nil, err
 	}
-	root := filepath.Join(stateDir, ledgerDir)
-	entries, err := os.ReadDir(root)
+	valid, bad, err := records(filepath.Join(stateDir, ledgerDir))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
+	}
+	if err == nil {
+		// A record that is not valid is not left out: what waits in its
+		// scope would be missing from a status that looked whole.
+		err = bad
 	}
 	if err != nil {
 		return nil, err
 	}
 	var out []ScopeStatus
-	for _, e := range entries {
-		if !e.IsDir() || !uuidText.MatchString(e.Name()) {
-			continue
-		}
-		var l ledger
-		found, err := readJSON(filepath.Join(root, e.Name(), ledgerFile), &l)
-		if err != nil {
-			return nil, err
-		}
-		if !found || l.ScopeID != e.Name() {
-			continue
-		}
+	for _, r := range valid {
+		l := r.l
 		st := ScopeStatus{ScopeID: l.ScopeID, Name: kindDirs[l.Kind], Seq: l.Seq, Files: len(l.Files), Drift: l.Drift}
 		if l.Refused != nil {
 			st.RefusedReason = l.Refused.Reason

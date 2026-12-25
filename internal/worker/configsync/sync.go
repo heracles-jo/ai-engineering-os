@@ -602,6 +602,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err != nil {
 		return err
 	}
+	l.forward()
 	known = &l
 	target := filepath.Join(s.o.SyncDir, name)
 	if err := realDir(target); err != nil {
