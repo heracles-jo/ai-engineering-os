@@ -622,6 +622,13 @@ func writeJSON(path string, v any) error {
 // A record of version 1 or 2 was written by another build: it is held to
 // what that build's own loader held it to (version, scope, kind), and no
 // more.
+//
+// A record of this version with an entry this Worker does not know is not
+// read, whatever the entry: also "bound", which development builds wrote
+// while it was proposed and which was withdrawn before any release. To
+// read it and drop the entry would be to write another build's record
+// again without a word of what it meant (Codex R5-H9); such a record is
+// dealt with by a person (TestR8ARecordWithTheWithdrawnEntryIsNotRead).
 func readLedger(dir, scopeID string) (l ledger, found bool, err error) {
 	raw, err := keyfile.Read(filepath.Join(dir, ledgerFile))
 	if errors.Is(err, fs.ErrNotExist) {
