@@ -305,6 +305,11 @@ type journal struct {
 	// (tree.self): a recovery takes the journal up only in that
 	// directory. "" where the system gives none.
 	Root string `json:"root,omitempty"`
+	// Dir is the mark of the owner's own directory the journal is of
+	// (tree.mark), "" for the shared one: what binds the journal where
+	// the system gives no identity (owns). An addition to the PROPOSED
+	// journal version 4, awaiting the owner's approval with it.
+	Dir string `json:"dir,omitempty"`
 	// Stage is the identity of the staging directory the Worker made,
 	// and Steps say, by path, what the Worker did there (ADR-037 A 6):
 	// both are read from the log (logFile), not from the head.

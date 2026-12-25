@@ -1,0 +1,178 @@
+//go:build darwin || linux
+
+package configsync
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+// The binding of an application that did not end to its directory
+// (ADR-037 J5/J7; Codex R7-H1): a journal is acted on only through
+// ownJournal, on every branch of a look.
+
+// stateBytes is what the record and the journal of sc hold on disk, byte
+// for byte.
+func (e *env) stateBytes(sc *Scope) []byte {
+	e.t.Helper()
+	var all []byte
+	for _, name := range []string{ledgerFile, journalFile, logFile} {
+		raw, err := os.ReadFile(filepath.Join(e.stateDir, ledgerDir, sc.ID, name))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			e.t.Fatal(err)
+		}
+		all = append(append(all, name...), raw...)
+	}
+	return all
+}
+
+// untouched says that nothing of the Worker's is in the personal
+// directory given now: no mark, no staging directory, no file.
+func (e *env) untouched() {
+	e.t.Helper()
+	entries, err := os.ReadDir(e.path("personal"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		e.t.Fatal(err)
+	}
+	for _, entry := range entries {
+		e.t.Errorf("the Worker wrote %s in a directory the journal is not of", entry.Name())
+	}
+}
+
+// stoppedAfterARemovalOfAVerifiedPlacement is the R7-H1 situation: a
+// personal revision followed, the personal directory made anew, the
+// revision's file written there (put) and verified, the user's removal of
+// it right after, and a stop: a put journal of that directory stays.
+func stoppedAfterARemovalOfAVerifiedPlacement(t *testing.T) *env {
+	t.Helper()
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "b.md": "b\n"})
+	e.looks(2)
+	if err := os.RemoveAll(e.path("personal")); err != nil {
+		t.Fatal(err)
+	}
+	removed := false
+	e.crashWhere(func(step, p string) error {
+		if step == "held" && p == "a.md" && !removed && fileHolds(t, e.path("personal/a.md")) == "A\n" {
+			removed = true
+			e.remove("personal/a.md")
+			panic(crash{})
+		}
+		return nil
+	})
+	if !removed || !e.journalLeft(e.personal) {
+		t.Fatalf("removed %v, journal %v: the test does not run what it names", removed, e.journalLeft(e.personal))
+	}
+	return e
+}
+
+// lookTwiceWithinTheRetry looks, and looks again 2.1 s later while the
+// failure of the first is remembered for 3.2 s: the second look is the
+// stalled branch of follow.
+func (e *env) lookTwiceWithinTheRetry(check func(look int)) {
+	e.t.Helper()
+	c := &clock{at: time.Now()}
+	e.syncer.now, e.syncer.retryAfter = c.now, 3200*time.Millisecond
+	for look := range 2 {
+		_ = e.once()
+		check(look)
+		c.pass(2100 * time.Millisecond)
+	}
+}
+
+// The deletion stands: in the personal directory of the Worker, and for
+// another PC once it was published.
+func (e *env) deletionStands() {
+	e.t.Helper()
+	e.someLooks(4)
+	if got := fileHolds(e.t, e.path("personal/a.md")); got != "" {
+		e.t.Fatalf("a.md was written again after the user removed it: %q", got)
+	}
+	e.holds("personal/b.md", "b\n")
+	other := e.peer()
+	other.plane.scopes = e.plane.scopes
+	other.looks(2)
+	if got := fileHolds(e.t, other.path("personal/a.md")); got != "" {
+		e.t.Fatalf("the removal was not published: another PC has a.md %q", got)
+	}
+	other.holds("personal/b.md", "b\n")
+}
+
+// Codex R7-H1 (TestZZAfterVerified/stall). With the same state directory
+// and another sync directory, the first look refuses the journal (another
+// directory) and the second, within the retry time, took the stalled
+// branch, which compared only the journal's revision: it rebound the
+// record while the journal stayed, and back in the first directory the
+// removed file was written again. Now neither look writes the record,
+// the journal or the other directory, and the removal stands.
+func TestR7CodexH1AStalledLookInAnotherSyncDirLeavesJournalAndRecord(t *testing.T) {
+	t.Parallel()
+	e := stoppedAfterARemovalOfAVerifiedPlacement(t)
+	before := e.stateBytes(e.personal)
+	first := e.syncDir
+	e.syncDir = filepath.Join(t.TempDir(), "sync")
+	e.restart()
+	e.lookTwiceWithinTheRetry(func(look int) {
+		if !bytes.Equal(e.stateBytes(e.personal), before) {
+			t.Fatalf("look %d in another sync directory wrote the record or the journal", look)
+		}
+		e.untouched()
+	})
+	e.syncDir = first
+	e.restart()
+	e.deletionStands()
+}
+
+// The same in one sync directory: the personal directory with the journal
+// is moved aside and another made at its path, two looks 2.1 s apart, and
+// the first moved back.
+func TestR7H1SameRootPersonalMovedAsideWhileAJournalWaits(t *testing.T) {
+	t.Parallel()
+	e := stoppedAfterARemovalOfAVerifiedPlacement(t)
+	before := e.stateBytes(e.personal)
+	aside := e.path("personal-aside")
+	if err := os.Rename(e.path("personal"), aside); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(e.path("personal"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	e.restart()
+	e.lookTwiceWithinTheRetry(func(look int) {
+		if !bytes.Equal(e.stateBytes(e.personal), before) {
+			t.Fatalf("look %d in a directory made anew wrote the record or the journal", look)
+		}
+		e.untouched()
+	})
+	if err := os.Remove(e.path("personal")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(aside, e.path("personal")); err != nil {
+		t.Fatal(err)
+	}
+	e.restart()
+	e.deletionStands()
+}
+
+// The journal is bound by its directory's identity, not by the mark in
+// it: the mark removed in place while a journal waits leaves the journal
+// to be taken up (a binding by the mark would stop the scope for good).
+func TestR7DeletedMarkInPlaceStillTakesUpItsJournal(t *testing.T) {
+	t.Parallel()
+	e := stoppedAfterARemovalOfAVerifiedPlacement(t)
+	if err := os.Remove(e.path("personal/" + markFile)); err != nil {
+		t.Fatal(err)
+	}
+	e.someLooks(4)
+	if e.journalLeft(e.personal) {
+		t.Fatal("the journal of this very directory was not taken up")
+	}
+	if got := fileHolds(t, e.path("personal/a.md")); got == "A\n" && e.ledger(e.personal).Unplaced["a.md"] {
+		t.Fatal("the removal was taken back")
+	}
+}

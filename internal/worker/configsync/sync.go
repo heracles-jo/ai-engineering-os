@@ -676,7 +676,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		delete(s.stalled, sc.ID)
 	}
 	if _, waits := s.stalled[sc.ID]; waits {
-		if j, err := loadJournal(dir); err != nil || (j != nil && j.ToCommit != l.GitCommit) {
+		// The journal is judged here as in takeUp (ownJournal): one of
+		// another directory stops the look before anything is written in
+		// the scope or its record (Codex R7-H1).
+		if j, err := t.ownJournal(dir); err != nil || (j != nil && j.ToCommit != l.GitCommit) {
 			return errors.Join(errUnfinished, err)
 		}
 	} else if err := s.recover(ctx, dir, t, r, &l); err != nil {
@@ -2500,7 +2503,11 @@ func (t tree) takeUp(a application) error {
 		return &errUnread{err}
 	}
 	*a.l = l
-	j, err := loadJournal(a.dir)
+	// The journal is of one directory: another given at the same path
+	// (another sync directory, a volume not mounted, the directory made
+	// anew) holds nothing it tells of. Nothing of it is done here, and it
+	// stays, until its directory is back (ownJournal; Codex R6-H1).
+	j, err := t.ownJournal(a.dir)
 	if err != nil {
 		return err
 	}
@@ -2509,18 +2516,6 @@ func (t tree) takeUp(a application) error {
 		// none; a staging directory left is of none either.
 		dropKept(a.dir)
 		return t.sweep()
-	}
-	if j.Root != "" {
-		// The journal is of one directory: another given at the same
-		// path (another sync directory, a volume not mounted, the
-		// directory made anew) holds nothing it tells of. Nothing of it
-		// is done here, and it stays, until its directory is back
-		// (Codex R6-H1).
-		if self, err := t.self(); err != nil {
-			return err
-		} else if self != j.Root {
-			return errOtherDirectory
-		}
 	}
 	return t.recover(a, j, j.ToCommit == l.GitCommit || j.Kind == "put")
 }
@@ -2539,6 +2534,9 @@ func (t tree) started(dir string, j *journal) (*placer, *fileLog, error) {
 	}
 	j.Gen = gen
 	if j.Root, err = t.self(); err != nil {
+		return nil, nil, err
+	}
+	if j.Dir, err = t.mark(); err != nil {
 		return nil, nil, err
 	}
 	if err := j.save(dir); err != nil {
