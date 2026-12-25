@@ -65,13 +65,19 @@ func (e *env) versionOf(sc *Scope) int {
 }
 
 // invalidRecords are the three records of the reviewer's reproduction
-// (Codex R5-H7A, TestZZScope): each is JSON a Worker could have written,
+// (Codex R5-H7A, TestZZScope) and one more (bound): each is JSON a Worker could have written,
 // and is not the valid record of the scope its directory is of.
 var invalidRecords = map[string]func(entries map[string]any){
 	"another scope id":    func(m map[string]any) { m["scopeId"] = spectest.ID('s', 9) },
 	"a kind that is none": func(m map[string]any) { m["kind"] = "group" },
 	"an entry this Worker does not know, under its version": func(m map[string]any) {
 		m["waitingPaths"] = map[string]any{"a.md": map[string]any{}}
+	},
+	// Claude review 8, N14: the entry "bound" of the development builds
+	// between the sixth and seventh reviews, withdrawn before any release
+	// (TestR8ARecordWithTheWithdrawnEntryIsNotRead).
+	"the withdrawn entry of a development build, under its version": func(m map[string]any) {
+		m["bound"] = "16777229:42"
 	},
 	"a version not read with no entry known to wait": func(m map[string]any) {
 		m["version"] = 9
@@ -254,5 +260,54 @@ func TestR6S3ARecordOfBeforeIsWrittenForward(t *testing.T) {
 				t.Fatalf("version %d: the %s record is of version %d after a look", version, sc.Kind, v)
 			}
 		}
+	}
+}
+
+// Claude review 8, N14. A record of version 3 that holds "bound" was
+// written by a development build between the sixth and seventh reviews:
+// that entry (the directory the whole record was bound to) was proposed,
+// never approved or released, and withdrawn for the mark's own "in". This
+// Worker does not read such a record, as it reads no record of its
+// version with an entry it does not know: it would write it again without
+// the entry, and what another build meant by it would be gone without a
+// word (the reason version 3 is read strictly, Codex R5-H9). It does not
+// take it for no record either. The refusal names the entry, so that the
+// record is told from a damaged one, and nothing is written in either
+// scope's record or directory; the runbook says what to do (RECOVERY,
+// "Worker의 장부를 버린다").
+func TestR8ARecordWithTheWithdrawnEntryIsNotRead(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"user", "tenant"} {
+		t.Run(kindDirs[kind], func(t *testing.T) {
+			t.Parallel()
+			e := r5Both(t)
+			sc := e.personal
+			if kind == "tenant" {
+				sc = e.shared
+			}
+			e.uncertainAt(sc, "a.md", "unknown\n")
+			raw := e.editRecord(sc, func(m map[string]any) { m["bound"] = "16777229:42" })
+			dir := filepath.Join(e.stateDir, ledgerDir, sc.ID)
+			if _, found, err := readLedger(dir, sc.ID); err == nil || found || !strings.Contains(err.Error(), `unknown field "bound"`) {
+				t.Fatalf("the record was read (found %v): %v, want a refusal that names the entry", found, err)
+			}
+			in := ScopePersonal
+			if kind == "tenant" {
+				in = ScopeShared
+			}
+			for _, mine := range []bool{false, true} {
+				if _, err := ResolveIn(context.Background(), e.stateDir, in, "a.md", mine); err == nil {
+					t.Fatalf("mine=%v: resolved with a record this Worker does not read", mine)
+				}
+			}
+			e.restart()
+			if err := e.once(); err == nil || !strings.Contains(err.Error(), `unknown field "bound"`) {
+				t.Fatalf("the look: %v, want it to name the entry", err)
+			}
+			e.holds(kindDirs[kind]+"/a.md", "unknown\n")
+			if !bytes.Equal(e.rawRecord(sc), raw) {
+				t.Fatal("the record was written again without the entry")
+			}
+		})
 	}
 }
