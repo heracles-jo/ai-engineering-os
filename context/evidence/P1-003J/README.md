@@ -168,6 +168,17 @@
 | `9342088` | 고침: staging directory를 통째로 남기는 일마다 기록하거나 내린다 |
 | `167fac9` | R5-M5(이어서): matrix의 판정이 받아들이던 틀린 결과 셋의 test, 고치기 전 |
 | `dd9b89a` | 판정 고침: 적고 하지 않은 옮기기(`unmade`)를 작업과 기록으로 가른다 |
+| `6e63d6e` | 이 회차 엔진 쪽의 기록 |
+| `bcc51e7` (Syncer 쪽) | `ea32584`를 합침(--no-ff. message에 Co-Authored-By 줄이 없다: git의 기본 message, amend 금지라 그대로) |
+| `22c1d5a`, `d820682` (Syncer 쪽) | R5-M4 이어서: `pack.invalid`는 검증된 inflate 뒤에 닿은 git의 진단과 줄 전체가 맞을 때만 |
+| `de8c0d6` (Syncer 쪽) | R5-M6 이어서(문서): RECOVERY 4a와 journal 읽기 |
+| `747bac6` (Syncer 쪽) | R7-H1: journal의 판정 한 곳(`binding.go`의 `ownJournal`, 순수 함수 `owns`), `takeUp`과 멈춘 look의 갈래가 함께 쓴다. journal 머리의 `dir` |
+| `8e7f51a` (Syncer 쪽) | `rebind`는 journal이 있으면 하지 않는다(`errUnfinished`) |
+| `1cf52a9` (Syncer 쪽) | R7-H2: 표시마다 찾은 directory(`conflict.In`, `markUncertain`, `sees(found, in)`), `resolve`는 그 directory에서만(`foundHere`). `Bound`·`bindTo`·`boundHere` 지움 |
+| `883ff76` (Syncer 쪽) | N10: Windows의 `self()`를 Worker가 연 handle에서 읽는다(`dirIdentity(*os.File)`) |
+| `25ede48` (Syncer 쪽) | RECOVERY "journal이 다른 directory의 것이다"를 다시 씀, 충돌 5항, resolve 도움말 |
+| `bd3202f` (Syncer 쪽) | test 하나 더(`TestR7H1StalledLookInACopyWithTheMark`) |
+| `2ea1eab` | Syncer 쪽 `bd3202f`를 합침(--no-ff). 글의 충돌 없음. 뜻의 충돌 하나: `dirIdentity`가 이름 대신 연 directory를 받게 되어, 엔진의 `dirID`(Windows)가 root를 통해 열고 본 directory인지 확인한 handle로 부른다 |
 
 | finding | code | test | 고치기 전의 실패 |
 |---|---|---|---|
@@ -182,14 +193,15 @@ reviewer가 말한 (나)의 칸은 "멈춤"이었지만, 옮기기 직전에 오
 
 ### 6회차 기록 가운데 R7-H1이 틀렸다고 보인 것 (Codex §9)
 
-- 6회차 절의 "사용자가 보는 것 (R6-H1)"과 RECOVERY.md 97행: 다른 directory의 journal은 이어 하지 않는다고 적었다. R7-H1은 멈춘 look의 갈래가 그 묶음을 지나친다는 것을 보였다. 그 말은 R7-H1의 고침(Syncer 쪽)까지 **닫힌 것이 아니다**. RECOVERY.md는 Syncer 쪽의 파일이라 이 회차에 고치지 않았다.
+- 6회차 절의 "사용자가 보는 것 (R6-H1)"과 RECOVERY.md 97행: 다른 directory의 journal은 이어 하지 않는다고 적었다. R7-H1은 멈춘 look의 갈래가 그 묶음을 지나친다는 것을 보였다. 그 말은 R7-H1의 고침(Syncer 쪽)까지 **닫힌 것이 아니다**. RECOVERY.md는 Syncer 쪽의 파일이라 이 회차에 고치지 않았다. (합친 뒤: Syncer 쪽 `747bac6`이 고치고 `25ede48`이 RECOVERY의 그 절을 다시 썼다. 6회차 절의 문단에 바로잡는 말을 붙였다.)
 - 같은 절의 "(`config status`도 그 실패)"는 틀렸다: `config status`(`ReadStatus`)는 장부만 읽는다. journal을 이어 하지 못한 look의 실패는 장부에 쓰이지 않으므로 status에 나오지 않고, 그 look의 log에만 있다. 장부에 남는 거절(`refused`)과 그 look만의 실패는 다르다.
 
 ### 남는 것 (수용된 한계가 아니다)
 
 - ADR-037 "남는 한계" 17(2026-12-25 추가): Worker의 directory 기록은 쓴 직후 내리지 않는다(그 사이의 멈춤은 빈 directory가 남거나 그 경로가 실패·대기가 되는 쪽이다). 빈 directory를 지우는 호출은 이름에 한다(행 12의 종류). identity를 다시 쓰는 file system. identity가 없는 OS.
 - Claude N6 Y15(`conclude`가 남은 `Save`에서 끝내기를 거절하는 곳)는 여전히 하지 않았다: 새 seam이 있어야 한다.
-- R7-H1, R7-H2, N9, N10: 위.
+- R7-H1, R7-H2, N9, N10: Syncer 쪽이 고쳤다(위 표, 그 쪽의 test와 mutation은 그 쪽의 보고). 이 절의 앞 문단은 합치기 전에 쓴 것이다. 고친 것도 reviewer가 닫기 전에는 닫힌 것이 아니다.
+- 설계로 열어 둔 것(2026-12-25 추가, 합친 뒤): (가) journal 없이 X→Y→X(다른 directory로 갔다가 돌아옴)에서 X에서 아직 게시하지 않은 지움이 다시 써진다. ADR-016 결정 11이 두 번 다시 묶기 때문이다. 소유자의 선택지는 다른 `--sync-dir`면 모든 것을 멈추는 root gate이고, 승인된 결정 11을 고치는 일이라 정해지지 않았다. (나) N9, journal이 기다리는 동안 다시 mount해 device 번호가 바뀐 경우: Worker는 멈추고(fail-safe) 사람이 RECOVERY의 절차로 맞춘다. (다) identity가 없는 OS에서 `shared/`는 directory에 묶이지 않는다(`--theirs`의 내용 확인만).
 
 ### 제품 code의 줄
 
@@ -232,7 +244,7 @@ package의 `_test.go`가 아닌 `.go` 전부, `wc -l`과 빈 줄·주석만인 �
 | `ed0d666` | 판정 고침, 죽은 칸에도 복구의 행동을 넣는다 |
 | `aa9055d` | Claude N6의 Y14 test |
 | `e815a73` | Codex §8의 단순화(쓰지 않던 field·wrapper·index), `errStateReread`의 주석 |
-| `8957992` (Syncer 쪽) | R5-H7B 이어서: 기다리는 경로가 지닌다고 장부가 말하는 것을 찾은 directory에 묶는다(`bound`, `shared/`), `resolve`가 그 directory에서만 한다 |
+| `8957992` (Syncer 쪽) | R5-H7B 이어서: 기다리는 경로가 지닌다고 장부가 말하는 것을 찾은 directory에 묶는다(`bound`, `shared/`), `resolve`가 그 directory에서만 한다 (2026-12-25 추가, 리뷰 7차 뒤: Syncer 쪽 `1cf52a9`가 바꾸었다. `bound`·`bindTo`·`boundHere`를 지웠고, 표시마다 찾은 directory(`in`)를 지닌다.) |
 | `6fb5c3d` (Syncer 쪽) | R5-M4 이어서: git이 그 pack의 데이터가 나쁘다고 말할 때만 거절한다(`badBytes`) |
 | `b568ad5` (Syncer 쪽) | R5-M6 이어서(문서): RECOVERY의 맞춰 보기가 journal version마다의 꼴과 답을 받지 못한 제안 하나하나를 본다 |
 | `9bbd3e2` (Syncer 쪽) | Codex §9: `--mine`이 보류된 파일은 `config add` 뒤에야 올라간다고 말한다 |
@@ -240,7 +252,7 @@ package의 `_test.go`가 아닌 `.go` 전부, `wc -l`과 빈 줄·주석만인 �
 | `45406c4` (Syncer 쪽) | 따르는 것도 표시도 없는 `shared/` 장부는 묶으려고 쓰지 않는다(`TestOneProcessAtATime`의 회귀) |
 | `0c73510` | Syncer 쪽 `45406c4`를 합침(--no-ff). RECOVERY.md의 겹친 두 곳은 Syncer 쪽의 글(이 branch는 `ad319a7` 뒤 그 파일을 바꾸지 않았다) |
 | `46af33b` | `personal/`의 묶음의 재현, 고치기 전 |
-| `1ed3754` | `survey`가 `personal/` 장부를 본 directory에 묶는다(`bindTo`를 `sees` 바로 뒤, 찾은 것과 같은 저장) |
+| `1ed3754` | `survey`가 `personal/` 장부를 본 directory에 묶는다(`bindTo`를 `sees` 바로 뒤, 찾은 것과 같은 저장) (2026-12-25 추가, 리뷰 7차 뒤: Syncer 쪽 `1cf52a9`가 바꾸었다. `bound`·`bindTo`·`boundHere`를 지웠고, 표시마다 찾은 directory(`in`)를 지닌다.) |
 | `0f7d5a2` | RECOVERY: directory가 맞지 않아 남은 journal(R6-H1). 총괄 agent의 허락으로 합친 뒤 따로 더했다 |
 
 | finding | 찾은 이 | code | test | 고치기 전의 실패 |
@@ -251,7 +263,7 @@ package의 `_test.go`가 아닌 `.go` 전부, `wc -l`과 빈 줄·주석만인 �
 | 위 고침의 회귀 | package 실행(구현자) | `9d6c40b` 뒤 한 revision이 directory의 마지막 파일을 지우고 새 파일 둘을 넣으면 둘째가 `apply.changed_meanwhile`이었다(`TestMoreContentThanARevisionHolds`, `TestMoreFilesThanARevisionHolds`가 실패). `putNew`는 그 run에서 다시 만든 directory의 identity를 경로별로 기억하고 같은 directory면 그것을 지난다 | `TestR6CodexM2ADirectoryEmptiedAndFilledAgainIsApplied` | 보았다 (`23d57c9`: "not applied: … Reason:apply.changed_meanwhile") |
 | R5-M1 이어서 (medium) 끝의 `.aeos-kept` 목록이 메모리에만 있어, 그것을 내리기 전에 멈추면 다음 끝이 내리지 않는다 | Codex 6차 | 보관 directory마다 옮기기 전에 `kept` 기록(`record.Kept`)을 log에 쓰고 flush한다. `replay`가 그것을 `journal.Kept`로 모으고, `conclude`의 `flushDirs`가 그것을 모두 내린다 | `TestR6CodexM1WhatWasKeptIsFlushedAfterAStop` | 보았다 (`cfc63db`: 내린 directory가 `["." ".aeos-tmp" "." "."]`, `.aeos-kept/…` 없음). 첫 `flushdir`에서 죽는 seam(`fault`)이 있어야 실패할 수 있다 |
 | R5-M5 이어서 (medium) matrix의 판정이 틀린 결과 둘을 받아들였다: 늦은 죽음 뒤 제자리에 바르게 둔 저장에 붙은 까닭 없는 표시, 결정 28의 불일치 뒤 전의 파일을 되돌리고 표시를 지운 것 | Codex 6차 §3 | `matrix_test.go`: (가) `nothing`이 칸의 `acted`를 바꾸지 않고 그 판정에서만 없는 행동으로 본다. (나) 멈춘 칸의 표시는 Worker의 옮기기가 늦은 사용자의 행동을 밀어냈거나(`displaced`), 옮긴 뒤 읽기 전에 사용자가 바꿨거나(`unread`), 늦은 행동 뒤 적고 하지 않은 옮기기에서 멈췄거나(`unmade`: 꺼내기는 어느 쪽이든 staging에 아무것도 남기지 않아 journal이 순서를 가를 수 없다), staging에 무엇을 한 칸에서만 받아들인다. (다) 밖의 행동이 staging에 만든 객체가 옮기기로 경로에 가고 그 뒤 아무도 그 경로에서 행동하지 않았으면 그것이 표시와 함께 남아야 한다(결정 28). `decided28`의 staging 면제는 그대로다: 놓은 직후 staging에 남은 밀려난 저장은 정당하다. 죽은 칸에도 멈춘 칸처럼 복구의 모든 경계에 행동을 넣는다(작은 변경이었다: 한 줄) | `TestTheMatrixRejectsAMarkOnASaveNothingDisplacedAfterACrash`, `TestTheMatrixRejectsAnOutcomeOwnerDecision28Declined` | 보았다 (`4ca4eba`: 둘 다 "… is accepted") |
-| R5-H7B 이어서, `personal/` (high의 이어짐) Syncer 쪽이 `shared/`에 둔 묶음을 `personal/`에도 | Codex 6차, Syncer 쪽의 요청 | `survey`가 `bindTo`를 부른다 | `TestThePersonalRecordIsBoundToTheDirectoryLookedAt`(새로 만든 `personal/`에 표식과 같은 내용을 복사해 넣어도 다른 directory다) | 보았다 (`46af33b`: "the look did not bind the personal record to its directory") |
+| R5-H7B 이어서, `personal/` (high의 이어짐) Syncer 쪽이 `shared/`에 둔 묶음을 `personal/`에도 | Codex 6차, Syncer 쪽의 요청 | `survey`가 `bindTo`를 부른다 (2026-12-25 추가: `1cf52a9` 뒤 이 test는 `uncertain.a.md.in`을 본다. 같은 동작이다) | `TestThePersonalRecordIsBoundToTheDirectoryLookedAt`(새로 만든 `personal/`에 표식과 같은 내용을 복사해 넣어도 다른 directory다) | 보았다 (`46af33b`: "the look did not bind the personal record to its directory") |
 | N6 Y14 (low, test의 빈 곳) `settleAll`이 실패하면 표시를 하지 않아도 test가 통과했다 | Claude 6차 | 바꾸지 않았다 | `TestAFailedSettlingMarksWhatItFoundUncertain`(장부를 journal의 `Uncertain`과 견준다: 어느 줄이 불확실인지는 정하지 않는다) | mutation(`sync.go`의 `errors.Join(err, mark(…))`를 `err`로, overlay)에서 실패("a.md is uncertain in the journal and not marked in the ledger"), 없이 통과 |
 | N6 Y15 (low, test의 빈 곳) `conclude`가 남은 `Save`가 있을 때 끝내기를 거절하는 곳 | Claude 6차 | 하지 않았다: 그곳에 닿으려면 `Save`가 남은 채 `conclude`를 부르는 seam이 새로 있어야 한다(싼 test가 아니다) | — | — |
 
@@ -261,7 +273,7 @@ Codex §6의 matrix 한계 2(옮긴 직후 staging의 바꿔치기는 Q-A의 답
 
 ### 사용자가 보는 것 (R6-H1)과 runbook이 말해야 하는 것
 
-같은 state directory로 다른 `--sync-dir`을 주어 Worker를 띄우면, 끝나지 않은 journal이 있는 scope는 look마다 "a scope was not followed this time" log와 함께 `apply.not_undone`으로 보고되고(`config status`도 그 실패), 그 directory에는 아무것도 쓰이지 않으며 장부도 쓰이지 않는다. 원래 directory를 다시 주면 다음 look이 journal을 이어 끝낸다. RECOVERY.md(Syncer 쪽의 파일)가 말해야 하는 것: 원래 directory를 돌려주거나, 그럴 수 없으면 journal을 손으로 다룬다(그 절차는 RECOVERY의 거절된 journal의 것). 그 글은 합친 뒤 `0f7d5a2`로 RECOVERY.md의 "journal이 남았다, 거절되었다"에 더했다(그 파일의 나머지는 Syncer 쪽의 것이다). 명령은 그동안 `an application did not end`로 거절한다.
+같은 state directory로 다른 `--sync-dir`을 주어 Worker를 띄우면, 끝나지 않은 journal이 있는 scope는 look마다 "a scope was not followed this time" log와 함께 `apply.not_undone`으로 보고되고(`config status`도 그 실패), 그 directory에는 아무것도 쓰이지 않으며 장부도 쓰이지 않는다. 원래 directory를 다시 주면 다음 look이 journal을 이어 끝낸다. RECOVERY.md(Syncer 쪽의 파일)가 말해야 하는 것: 원래 directory를 돌려주거나, 그럴 수 없으면 journal을 손으로 다룬다(그 절차는 RECOVERY의 거절된 journal의 것). 그 글은 합친 뒤 `0f7d5a2`로 RECOVERY.md의 "journal이 남았다, 거절되었다"에 더했다(그 파일의 나머지는 Syncer 쪽의 것이다). 명령은 그동안 `an application did not end`로 거절한다. (2026-12-25 추가, 리뷰 7차 뒤: 이 문단의 "아무것도 쓰이지 않으며"는 맞지 않았다. 바르게는: journal을 판정하기 전에 그 scope의 장부·journal과 scope directory 안의 것은 쓰이지 않는다. 다만 없는 scope directory를 만드는 `realDir`(mount되지 않은 자리에도), `where.json`, 옛 version 장부를 앞으로 옮겨 쓰는 저장은 그 판정보다 앞선다. 멈춘 look의 갈래가 판정을 지나친 것은 R7-H1이었고 Syncer 쪽 `747bac6`이 고쳤다. RECOVERY의 그 절은 `25ede48`이 다시 썼다.)
 
 ### 실행한 명령과 결과 (code `e815a73`)
 
