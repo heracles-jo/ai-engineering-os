@@ -570,8 +570,8 @@ func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 // made and holds. In the instant between the making and the move (the
 // seam "mkdir"), the directory at its name in the staging directory is
 // exchanged for another, with a file in it. That one does not become a
-// directory of the scope: it goes back to the staging directory and is
-// kept as what is not known, and the Worker makes the level again.
+// directory of the scope: it is not moved, stays in the staging directory
+// and is kept as what is not known, and the Worker makes the level again.
 //
 // (Another program acting inside the staging directory is row 12 of the
 // fault model, whose answer is awaited. This pins what the code does now

@@ -100,6 +100,17 @@ func (t tree) reach(dir string) error {
 // fs.ErrExist then, and the Worker's own, which never had the name, is
 // removed where it was made.
 //
+// What is moved is the directory held: where its name in the staging
+// directory has another object right before the move (it was exchanged
+// there), nothing is moved; that object stays where it is, is kept as
+// what is not known when the journal ends, and the level is looked at
+// again (fs.ErrExist). And the record is made only where the name of the
+// level has the directory held after the move. Where it has another, by
+// then, nothing is moved back by name: that one is somebody's directory
+// at the level (the user's, put there in that instant, or what was
+// exchanged in the staging directory between the look and the move), and
+// it is judged as any directory found there (fs.ErrExist).
+//
 // A stop between the move and the record leaves a directory the journal
 // does not tell of (empty; it stays). Where the system has no rename that
 // replaces nothing, the directory is moved by a plain rename: an empty
@@ -124,29 +135,26 @@ func (t tree) makeLevel(d *staging, name, level string, made func(id string) err
 		return err
 	}
 	id, base := idOf(&st), path.Base(level)
-	move := func(fromDir int, from string, toDir int, to string) error {
-		err := renameAt(fromDir, from, toDir, to, noReplace)
-		if errors.Is(err, errNoSwap) {
-			err = renameAt(fromDir, from, toDir, to, plain)
-		}
-		return err
+	holds := func(dir int, at string) bool {
+		var got unix.Stat_t
+		return unix.Fstatat(dir, at, &got, unix.AT_SYMLINK_NOFOLLOW) == nil && idOf(&got) == id
 	}
 	// The seam, between the making and the name.
 	err = t.check("mkdir", level)
 	if err == nil {
-		err = move(d.fd, name, parent, base)
+		if !holds(d.fd, name) {
+			return fs.ErrExist
+		}
+		err = renameAt(d.fd, name, parent, base, noReplace)
+		if errors.Is(err, errNoSwap) {
+			err = renameAt(d.fd, name, parent, base, plain)
+		}
 	}
 	if err == nil {
-		var got unix.Stat_t
-		if unix.Fstatat(parent, base, &got, unix.AT_SYMLINK_NOFOLLOW) == nil && idOf(&got) == id {
-			return made(id)
+		if !holds(parent, base) {
+			return fs.ErrExist
 		}
-		// What was moved is not the directory held: something was put
-		// at its name in the staging directory in that instant. It goes
-		// back there, where what is not known is kept; the level is
-		// looked at again.
-		_ = move(parent, base, d.fd, name)
-		return fs.ErrExist
+		return made(id)
 	}
 	_ = d.rmdir(name)
 	if errors.Is(err, fs.ErrExist) || errors.Is(err, unix.ENOTEMPTY) || errors.Is(err, errUnsafePath) {
