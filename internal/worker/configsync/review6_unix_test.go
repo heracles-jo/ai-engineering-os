@@ -6,6 +6,7 @@
 package configsync
 
 import (
+	"errors"
 	"os"
 	"testing"
 )
@@ -121,5 +122,67 @@ func TestR6MutHARecordOnDiskThenAFlushFailedIsNoFailure(t *testing.T) {
 	}
 	if !sent {
 		t.Error("the look sent no report of the scope")
+	}
+}
+
+// Pre-review check MUT-L (a test gap). J6: once a flush of the journal's
+// log failed, the placer records and moves nothing more (placer.broken):
+// what the log holds at its end is not known. The undoing of an
+// application that failed at its record meets a failing flush of the log;
+// no record is written, and nothing moved, after it in that look. No seam
+// made the log's flush fail before (logSyncFaults). The looks after take
+// the journal up from the disk and end with the record and the directory
+// of one revision.
+func TestR6MutLAFailedFlushOfTheLogStopsTheMoves(t *testing.T) {
+	t.Parallel()
+	e, one, _ := atFirstOwn(t,
+		map[string]string{"a.md": "A\n", "b.md": "b\n", "c.md": "c\n"},
+		map[string]string{"a.md": "A2\n", "b.md": "b2\n", "c.md": "c2\n"})
+	dir := e.recordsOf(e.personal)
+	recorded, undoing, flushFailed, after := false, false, false, []string{}
+	logSyncFaults.Store(dir, func() error {
+		if undoing && !flushFailed {
+			flushFailed = true
+			return errors.New("the journal's log could not be flushed")
+		}
+		return nil
+	})
+	t.Cleanup(func() { logSyncFaults.Delete(dir) })
+	e.syncer.fault = func(step, p string) error {
+		switch {
+		case step == "record" && !recorded:
+			recorded = true
+			return errors.New("the disk said no")
+		case step == "undo":
+			undoing = true
+		}
+		if flushFailed {
+			switch step {
+			case "journal", "rename", "link", "unlink", "aside", "kept":
+				after = append(after, step+" "+p)
+			}
+		}
+		return nil
+	}
+	_ = e.once()
+	if !flushFailed {
+		t.Fatal("no flush of the log failed in the undoing: the test does not run what it names")
+	}
+	if len(after) > 0 {
+		t.Fatalf("recorded or moved after the log's flush failed: %v", after)
+	}
+	e.syncer.fault = nil
+	logSyncFaults.Delete(dir)
+	e.someLooks(4)
+	if e.journalLeft(e.personal) {
+		t.Fatal("the journal is still there")
+	}
+	l := e.onDisk(e.personal)
+	want := map[string]string{"a.md": "A\n", "b.md": "b\n", "c.md": "c\n"}
+	if l.RevisionID != one.ID {
+		want = map[string]string{"a.md": "A2\n", "b.md": "b2\n", "c.md": "c2\n"}
+	}
+	for p, content := range want {
+		e.holds("personal/"+p, content)
 	}
 }

@@ -323,6 +323,8 @@ type journalLog interface {
 // fileLog is the journal's log in the directory of a scope's records.
 type fileLog struct {
 	f *os.File
+	// dir is the directory of the scope's records (logSyncFaults).
+	dir string
 	// gen is the mark of the journal: every record added carries it.
 	gen string
 	// nosync leaves out the flush to the disk (the tests that stop no
@@ -339,7 +341,7 @@ func createLog(dir, gen string) (*fileLog, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &fileLog{f: f, gen: gen, nosync: !synced(dir)}
+	l := &fileLog{f: f, dir: dir, gen: gen, nosync: !synced(dir)}
 	if err = l.sync(); err == nil {
 		err = syncDir(dir)
 	}
@@ -367,7 +369,7 @@ func openLog(dir string) (*fileLog, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &fileLog{f: f, gen: gen, nosync: !synced(dir)}
+	l := &fileLog{f: f, dir: dir, gen: gen, nosync: !synced(dir)}
 	info, err := f.Stat()
 	if err == nil && info.Size() != keep {
 		err = f.Truncate(keep)
@@ -396,11 +398,21 @@ func (l *fileLog) add(r record) error {
 }
 
 func (l *fileLog) sync() error {
+	if fault, ok := logSyncFaults.Load(l.dir); ok {
+		if err := fault.(func() error)(); err != nil {
+			return err
+		}
+	}
 	if l.nosync {
 		return nil
 	}
 	return l.f.Sync()
 }
+
+// logSyncFaults, in tests, holds for a directory of records what flushing
+// the journal's log there returns (a func() error), before it is flushed.
+// In the Worker it is empty.
+var logSyncFaults sync.Map
 
 func (l *fileLog) close() {
 	if l != nil {
