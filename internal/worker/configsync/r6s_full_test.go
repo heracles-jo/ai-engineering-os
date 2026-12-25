@@ -91,11 +91,10 @@ func TestR6S7AFullDiskIsNoRefusalOfARevision(t *testing.T) {
 		{"no message at all", "", ""},
 		// Codex round 7, R5-M4 continued (TestZZGitReRead): words of a
 		// diagnostic inside a path git quotes are not the diagnostic;
-		// and what index-pack says when it reads its own written pack
-		// again (pread: premature end, an inflate that does not agree,
-		// a delta that does not apply, objects checked after their
-		// deltas are resolved) may be a fault of this PC's file, not of
-		// the bytes received.
+		// and what index-pack says when its reading again of the pack it
+		// wrote fails (pread: premature end; an inflate that does not
+		// agree) may be a fault of this PC's file, not of the bytes
+		// received.
 		{"diagnostic words in a quoted path",
 			"fatal: Unable to create temporary file 'pack version cache/objects/pack/tmp_pack_XXXXXX': Resource temporarily unavailable",
 			"fatal: Unable to create temporary file 'pack version cache/objects/pack/tmp_pack_XXXXXX': Resource temporarily unavailable"},
@@ -105,12 +104,6 @@ func TestR6S7AFullDiskIsNoRefusalOfARevision(t *testing.T) {
 		{"the written pack read again does not inflate as before",
 			"fatal: serious inflate inconsistency",
 			"fatal: serious inflate inconsistency"},
-		{"a delta read again does not apply",
-			"fatal: pack has bad object at offset 12: failed to apply delta",
-			"fatal: pack has bad object at offset 12: failed to apply delta"},
-		{"an object checked after its delta was read again",
-			"error: object 0123456789abcdef0123456789abcdef01234567: badTree: invalid tree\nfatal: fsck error in packed object",
-			"error: object 0123456789abcdef0123456789abcdef01234567: badTree: invalid tree\nfatal: fsck error in packed object"},
 		{"a diagnostic's words not on git's line",
 			"warning: early EOF",
 			"warning: early EOF"},
@@ -152,6 +145,11 @@ func TestR6S7ABytesGitDoesNotTakeAreStillRefused(t *testing.T) {
 		"fatal: pack has bad object at offset 37: unknown object type 5",
 		"fatal: pack has bad object at offset 37: delta base offset is out of bound",
 		"fatal: pack is corrupted (SHA1 mismatch)",
+		// Reached after the data was inflated again with its zlib
+		// checksum verified: about the bytes received (badBytes).
+		"fatal: pack has bad object at offset 12: failed to apply delta",
+		"error: object 0123456789abcdef0123456789abcdef01234567: badTree: invalid tree\nfatal: fsck error in packed object",
+		"fatal: pack has 1 unresolved delta",
 	} {
 		t.Run(bad, func(t *testing.T) {
 			e := newEnv(t)

@@ -169,22 +169,23 @@ func (r repo) takenElsewhere(ctx context.Context, pack []byte) error {
 // fixed words, in the C locale gitexec sets): words of a message inside
 // a path git quotes, or on a line of another kind, are no diagnostic.
 //
-// Only diagnostics that index-pack gives while it reads the bytes it is
-// given, on its input, are kept (builtin/index-pack.c of git 2.56.1:
-// fill and use, parse_pack_header, unpack_raw_entry and
-// unpack_entry_data, and the trailer check of parse_pack_objects; each
-// message also checked in the installed binary). Its second pass reads
-// the pack it wrote to this PC's disk again (unpack_data, through
-// pread), so what it says there may be of that file and not of the
-// bytes: "premature end of pack file", "serious inflate inconsistency",
-// "failed to apply delta", and the checks of objects made after their
-// deltas are resolved from that file ("fsck error in packed object",
-// "unresolved delta", "Not all child objects"), are not kept; nor are
-// messages about the repository's own objects ("SHA1 COLLISION"), the
-// platform ("off_t", "object size too large for this platform") or a
-// file given as input ("junk at the end": the input here is a pipe).
-// A pack refused by those is retried at every look instead (an error of
-// the look), which is safe.
+// Kept are the diagnostics that index-pack gives about the bytes it
+// was given (builtin/index-pack.c of git 2.56.1; each message also
+// checked in the installed binary): those of its first pass over its
+// input (fill and use, parse_pack_header, unpack_raw_entry and
+// unpack_entry_data, and the trailer check of parse_pack_objects), and
+// those of its second pass that come after the data was read again from
+// the pack it wrote and inflated with its zlib checksum (Adler-32)
+// verified (unpack_data dies unless the stream ends whole and as long as
+// before): a delta that does not apply, the fsck of objects, unresolved
+// deltas. What that reading again says when it fails is not kept, for
+// it may be of this PC's file and not of the bytes: "premature end of
+// pack file" (pread found less), "serious inflate inconsistency" (the
+// bytes read again did not inflate as before); "cannot pread pack file"
+// names its reason (faultOfThisPC or none: an error of the look). Nor
+// are messages about the repository's own objects ("SHA1 COLLISION"),
+// the platform ("off_t", "object size too large for this platform") or
+// a file given as input ("junk at the end": the input here is a pipe).
 //
 // Anything else (a fault of this PC, whether git names it or not, a
 // message of another git, none at all) is no evidence against the pack:
@@ -216,7 +217,13 @@ var receivedBad = regexp.MustCompile(`^fatal: (` +
 	`inflate returned -?[0-9]+` +
 	`|offset value overflow for delta base object` +
 	`|delta base offset is out of bound` +
-	`|unknown object type -?[0-9]+))$`)
+	`|unknown object type -?[0-9]+` +
+	`|failed to apply delta)` +
+	`|pack has [0-9]+ unresolved deltas?` +
+	`|fsck error in packed object` +
+	`|invalid blob object [0-9a-f]+` +
+	`|invalid (commit|tree|tag)` +
+	`|Not all child objects of [0-9a-f]+ are reachable)$`)
 
 // faultOfThisPC reports whether git, ending with a status that is not
 // success, said that a call to the system failed for a reason of this PC
