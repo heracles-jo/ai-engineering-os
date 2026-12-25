@@ -229,3 +229,31 @@ func (t tree) flushDirs([]string) error { return nil }
 
 // flushAll makes what was written to files durable, one by one.
 func (t tree) flushAll(files []*os.File) error { return syncEach(files, 1) }
+
+// dirID is the identity of the directory at name of the scope where the
+// system gives one that stays while the directory exists (Windows: its
+// volume and file index), else "": fs.ErrNotExist where nothing is, and
+// errUnsafePath where something that is no directory is (ownDirs).
+func (t tree) dirID(name string) (string, error) {
+	info, err := t.root.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fs.ErrNotExist
+	}
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", errUnsafePath
+	}
+	// Read from a handle opened through the root, as self is; the handle
+	// must be on the directory looked at (not a link put there since).
+	f, err := t.root.Open(name)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	if now, err := f.Stat(); err != nil || !os.SameFile(info, now) {
+		return "", errUnsafePath
+	}
+	return dirIdentity(f)
+}

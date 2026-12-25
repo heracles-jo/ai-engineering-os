@@ -203,12 +203,21 @@ type matrixCell struct {
 	// action of the user there (it took what the user put there out of
 	// its place); unread, that the user acted at the path after a move
 	// there and before the Worker read what the move left ("held");
-	// unmade, that the run stopped while a move at the path was recorded
-	// and not made, with an action of the user there since the look (the
-	// journal cannot tell their order: a take-out leaves nothing in the
-	// staging directory either way). actedSince, pending and recorded are
-	// what these are reckoned from.
-	displaced, unread, unmade, actedSince, pending, recorded bool
+	// unmade, that the run stopped while a move that takes the path's
+	// file into the staging directory (a removal, or the undoing of a new
+	// file) was recorded and not made, with an action of the user at the
+	// path since the look: the name the file goes to is empty either way,
+	// and the journal cannot tell whether the move was made. Of a move
+	// that puts the staged file at the path, the staged file is at its
+	// name until the move (nothing was done in the staging directory), and
+	// the journal tells it was not made: no such case (Codex R5-M5, the
+	// seventh review). unmadeGone, that the user's action then was a
+	// removal and the process died after the move's record was written:
+	// neither end holds anything, and the path must be marked where nobody
+	// acted after the stop (did is stopDid). actedSince,
+	// pending, recorded and undoing are what these are reckoned from.
+	displaced, unread, unmade, unmadeGone, actedSince, pending, recorded, undoing bool
+	stopDid                                                                       int
 	// stagingMade are the contents an outside action made in the staging
 	// directory; into28 is one of them that a move of the Worker put at
 	// the path, with no action of the user at the path after (owner
@@ -548,6 +557,9 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 				m.pending, m.recorded = false, false
 			}
 		}
+		if step == "undo" {
+			m.undoing = true
+		}
 		a, ok := acts[i]
 		if !ok {
 			return nil
@@ -563,8 +575,14 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 			}
 		}
 		if a.name == "stop" || a.name == "crash" {
-			if m.actedSince && m.recorded {
+			takes := (run.op.then == "" && !m.undoing) || (run.op.before == "" && m.undoing)
+			if m.actedSince && m.recorded && !m.pending && takes {
 				m.unmade = true
+				// The record of the move is written after its hook: a
+				// death there leaves it unwritten. An error returned at
+				// the move tells the run it was not made.
+				written := step != "journal" || p != matrixPath
+				m.unmadeGone, m.stopDid = m.latest == "" && written && a.name == "crash", m.did
 			}
 			stop = a.name + " at " + step + " " + p
 			return a.do(m)
@@ -801,8 +819,24 @@ func (res matrixResult) check(run matrixRun) []string {
 		// action of the user after the look excused a mark).
 		bad = append(bad, "marked after a stop, and nothing the user did was displaced or left unread by the Worker")
 	}
+	// The mark that must be there after a stop: a move that takes the
+	// path's file away was recorded and not made, and the user removed the
+	// file; neither end holds anything, and nobody can tell whether the
+	// move was made. Where the record says the path holds nothing (the
+	// undoing of a new file), both readings agree with it and no mark is
+	// needed (Codex R5-M5, the seventh review).
+	if res.stopped && m.unmadeGone && m.did == m.stopDid && !m.staged && !uncertain && recorded != "" {
+		bad = append(bad, "neither end of a move recorded and not made holds anything after a stop, and the path is not marked")
+	}
 	if run.fail != failNone && res.ledger.GitCommit == matrixTo {
 		bad = append(bad, "recorded as applied")
+	}
+	// I5 after owner decision 28: where what a move of the Worker put at
+	// the path was not what it made, or the user changed the path right
+	// after such a move, the revision is not recorded as applied (Codex
+	// R5-M5, the seventh review).
+	if (m.into28 != "" || m.afterInto) && res.ledger.GitCommit == matrixTo {
+		bad = append(bad, "recorded as applied, though what a move put at the path was not found as the Worker made it")
 	}
 	// I5: an application nothing disturbed is recorded, and one that
 	// failed leaves nothing of the revision.

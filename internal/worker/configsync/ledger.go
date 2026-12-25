@@ -331,6 +331,9 @@ type journal struct {
 	// (tree.keeping): what is flushed before the journal goes, also by
 	// the recovery after a stop (Codex R5-M1). Read from the log.
 	Kept []string `json:"-"`
+	// Dirs are the directories the Worker made or removed in this
+	// application, in order (ownDirs). Read from the log.
+	Dirs []dirEvent `json:"-"`
 	// logLen is how much of the log is whole records of this journal:
 	// what follows is cut before anything is added (openLog).
 	logLen int64
@@ -347,6 +350,8 @@ type record struct {
 	Path  string `json:"path,omitempty"`
 	Step  *step  `json:"step,omitempty"`
 	Kept  string `json:"kept,omitempty"`
+	// Way is a directory the Worker made or removed (ownDirs).
+	Way *dirEvent `json:"way,omitempty"`
 }
 
 // newGen makes the mark of a journal.
@@ -514,13 +519,13 @@ var errDamaged = errors.New("configsync: the journal's log is damaged: it is not
 // it stands, with a record of j after it is damage (errDamaged): what j
 // recorded is not read as nothing.
 func (j *journal) replay(raw []byte) (int, error) {
-	j.Stage, j.Steps, j.Kept = "", map[string]*step{}, nil
+	j.Stage, j.Steps, j.Kept, j.Dirs = "", map[string]*step{}, nil, nil
 	read := func(line []byte) (record, bool) {
 		var r record
 		if json.Unmarshal(line, &r) != nil {
 			return r, false
 		}
-		return r, r.Stage != "" || (r.Path != "" && r.Step != nil) || r.Kept != ""
+		return r, r.Stage != "" || (r.Path != "" && r.Step != nil) || r.Kept != "" || (r.Way != nil && r.Way.Path != "")
 	}
 	n := 0
 	for n < len(raw) {
@@ -553,6 +558,8 @@ func (j *journal) replay(raw []byte) (int, error) {
 			j.Stage = r.Stage
 		case r.Kept != "":
 			j.Kept = append(j.Kept, r.Kept)
+		case r.Way != nil:
+			j.Dirs = append(j.Dirs, *r.Way)
 		default:
 			j.Steps[r.Path] = r.Step
 		}

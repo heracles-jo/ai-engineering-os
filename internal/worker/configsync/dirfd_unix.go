@@ -515,3 +515,25 @@ func (t tree) flushDirs(paths []string) error {
 	}
 	return t.flushAll(dirs)
 }
+
+// dirID is the identity of the directory at name of the scope (device and
+// inode), not following a link: fs.ErrNotExist where nothing is, and
+// errUnsafePath where something that is no directory is (ownDirs).
+func (t tree) dirID(name string) (string, error) {
+	dir, err := t.dirAt(path.Dir(name))
+	if err != nil {
+		return "", err
+	}
+	defer unix.Close(dir)
+	var st unix.Stat_t
+	if err := unix.Fstatat(dir, path.Base(name), &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+		if errors.Is(err, unix.ENOENT) {
+			return "", fs.ErrNotExist
+		}
+		return "", pathErr(err)
+	}
+	if st.Mode&unix.S_IFMT != unix.S_IFDIR {
+		return "", errUnsafePath
+	}
+	return idOf(&st), nil
+}
