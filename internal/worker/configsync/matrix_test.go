@@ -186,8 +186,10 @@ type matrixCell struct {
 	// boundary "place" passed); late, that the user acted after that.
 	looked, late bool
 	// moved says the Worker moved something at the path (the boundary
-	// "after" was reached); afterMove, that the user acted from then on.
-	moved, afterMove bool
+	// "after" was reached); afterMove, that the user acted from then on;
+	// afterLast, that the user acted after the last move at the path
+	// (from its boundary "after" on).
+	moved, afterMove, afterLast bool
 	// parent says an outside action moved the path's directory away and
 	// put a link in its place.
 	parent bool
@@ -232,7 +234,7 @@ func (m *matrixCell) acts() {
 		m.late = true
 	}
 	if m.moved {
-		m.afterMove = true
+		m.afterMove, m.afterLast = true, true
 	}
 	data, err := os.ReadFile(m.abs(matrixPath))
 	if err != nil {
@@ -505,7 +507,7 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 			m.looked = true
 		}
 		if step == "after" && p == matrixPath {
-			m.moved = true
+			m.moved, m.afterLast = true, false
 		}
 		a, ok := acts[i]
 		if !ok {
@@ -702,7 +704,12 @@ func (res matrixResult) check(run matrixRun) []string {
 	// the path then holds something else than the user's latest. A stop
 	// alone is no such case, and neither is what the user did at the path:
 	// after either, the path holds the user's latest (I1).
-	decided28 := uncertain && m.staged
+	// That holds only of a save a move of the Worker displaced: one the
+	// user made before the last move at the path (of the application or
+	// of its undoing). A save made after that move is the latest at the
+	// path, whatever was done in the staging directory, and a mark does
+	// not excuse its going (Codex R5-M5, the second false pass).
+	decided28 := uncertain && m.staged && !m.afterLast
 	switch {
 	case asBefore:
 		// The path's content is not judged; the mark and the record are.
@@ -724,8 +731,13 @@ func (res matrixResult) check(run matrixRun) []string {
 	if m.afterInto && !uncertain {
 		bad = append(bad, "the path was changed right after a move put a file there, and is not marked")
 	}
-	// I2, the mark that must not be there.
-	if run.fail == failNone && !res.stopped && !m.staged && !res.after && uncertain {
+	// I2, the mark that must not be there. With no stop and nothing done
+	// in the staging directory, the one thing that makes a path
+	// uncertain is the user changing it right after a move put a file
+	// there (afterInto). Any other mark is wrong, whatever else the user
+	// did and whether the application failed (Codex R5-M5, the first
+	// false pass: a save given back in a failing application, marked).
+	if !res.stopped && !m.staged && !m.afterInto && uncertain {
 		bad = append(bad, "marked where nothing could make it uncertain")
 	}
 	if res.stopped && !m.staged && !m.late && uncertain {
@@ -733,11 +745,6 @@ func (res matrixResult) check(run matrixRun) []string {
 		// look at it on, or in the staging directory: every move is found
 		// made or not made as the journal recorded it.
 		bad = append(bad, "marked after a stop, and nobody acted at the path or in the staging directory")
-	}
-	if run.fail != failNone && !res.stopped && !m.staged && !m.afterMove && uncertain {
-		// A save made before the Worker's move was given its place back,
-		// and is an ordinary change (Codex N1).
-		bad = append(bad, "marked, and nobody acted after the Worker moved anything there")
 	}
 	if run.fail != failNone && res.ledger.GitCommit == matrixTo {
 		bad = append(bad, "recorded as applied")
@@ -909,7 +916,9 @@ func TestPlacementInterleavings(t *testing.T) {
 		t.Fatalf("the run did not end: %s", strings.Join(hung, "; "))
 	}
 	sort.Strings(failed)
-	t.Logf("%d cells: in %d every action did something; in %d an action did nothing (they are judged all the same, and show nothing of what they name)", len(cells), len(cells)-inertCells, inertCells)
+	// A cell whose injected action did nothing shows nothing of what it
+	// names: it is judged all the same, and not counted.
+	t.Logf("%d cells counted (every action in them did something); %d more ran an action that did nothing, and are not counted", len(cells)-inertCells, inertCells)
 	kinds := make([]string, 0, len(inert))
 	for k := range inert {
 		kinds = append(kinds, k)

@@ -488,3 +488,60 @@ func TestR5CodexM2ARecreatedParentIsNoRemoval(t *testing.T) {
 	}
 }
 
+// Codex R5-M5. Two results the oracle of the matrix let pass, each made
+// from a real cell's result by the change the reviewer described: the
+// oracle must reject both. (1) A save given back in a failing application
+// is an ordinary change; the result is given a mark. (2) The staging
+// directory was changed before the exchange, and the user saved right
+// after it; the result has that save moved from the path into the kept
+// directory, the mark left.
+func TestR5CodexM5TheOracleRejectsBothFalsePasses(t *testing.T) {
+	t.Parallel()
+	op := matrixOps[0]
+	trace := runMatrix(t, matrixRun{op: op, fail: failMid}).trace
+	index := func(b string) int {
+		for i, x := range trace {
+			if x == b+" "+matrixPath {
+				return i
+			}
+		}
+		t.Fatalf("no boundary %q in %v", b, trace)
+		return -1
+	}
+	t.Run("a mark where nothing made the path uncertain", func(t *testing.T) {
+		run := matrixRun{op: op, fail: failMid, at: map[int]action{index("held"): actionNamed("save by rename")}}
+		res := runMatrix(t, run)
+		if bad := res.check(run); len(bad) > 0 || len(res.cell.made) == 0 {
+			t.Fatalf("the cell itself: %v (made %v)", bad, res.cell.made)
+		}
+		res.ledger.Uncertain = map[string]conflict{matrixPath: {}}
+		if bad := res.check(run); len(bad) == 0 {
+			t.Error("a mark nothing justifies passed the oracle")
+		}
+	})
+	t.Run("the latest save displaced, the mark left", func(t *testing.T) {
+		run := matrixRun{op: op, fail: failMid, at: map[int]action{
+			index("rename"): actionNamed("staged replaced by rename"),
+			index("after"):  actionNamed("save by rename"),
+		}}
+		res := runMatrix(t, run)
+		if bad := res.check(run); len(bad) > 0 {
+			t.Fatalf("the cell itself: %v", bad)
+		}
+		latest := res.files[matrixPath]
+		if _, u := res.ledger.Uncertain[matrixPath]; !u || latest == "" || latest != res.cell.latest {
+			t.Fatalf("the cell is not as the reviewer described: marked %v, the path holds %q, the latest is %q", u, latest, res.cell.latest)
+		}
+		files := map[string]string{}
+		for p, c := range res.files {
+			if p != matrixPath {
+				files[p] = c
+			}
+		}
+		files[asideDir+"/1-0/"+matrixPath] = latest
+		res.files = files
+		if bad := res.check(run); len(bad) == 0 {
+			t.Error("the latest save, displaced into the kept directory with the mark left, passed the oracle")
+		}
+	})
+}
