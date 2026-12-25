@@ -202,3 +202,107 @@ func TestR5CodexH3BAForeignRecordBeforeThisJournalsIsDamage(t *testing.T) {
 		t.Fatal("what the Worker took out of the path is gone from the staging directory")
 	}
 }
+
+// Codex R5-M1, first part. The flush that makes a new log durable fails:
+// createLog says so (its error was lost to a shadowed variable).
+func TestR5CodexM1ALogWhoseFlushFailedIsNoLog(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	syncFaults.Store(dir, func() error { return errors.New("the names of the directory could not be flushed") })
+	t.Cleanup(func() { syncFaults.Delete(dir) })
+	l, err := createLog(dir, "0123456789abcdef")
+	if err == nil {
+		l.close()
+		t.Fatal("a log whose directory could not be flushed was returned as durable")
+	}
+}
+
+// Codex R5-M1, second part. Every ending of a journal makes the names it
+// changed durable before the journal goes: of the paths' directories and
+// of the kept directory. Two endings: (a) the undoing of an application
+// whose record could not be written puts what the path held back, and a
+// save made right before the undoing's exchange goes back after it: the
+// directory of the path is flushed after the last move there; (b) a save
+// that came out of the Worker's exchange cannot go back, because the user
+// removed the file the Worker put there: it is kept, and the kept
+// directory is flushed. Each flush is seen while the journal's head is
+// still on the disk.
+func TestR5CodexM1EveryEndingFlushesWhatItChangedBeforeTheJournalGoes(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		want []string
+		// fault is the outside action at a boundary of d/a.md; it returns
+		// whether the last move at the path was just made.
+		fault func(e *env, step string) (error, bool)
+	}{
+		{"an undoing and a save given back", []string{"d"}, func() func(e *env, step string) (error, bool) {
+			failed, renames := false, 0
+			return func(e *env, step string) (error, bool) {
+				switch {
+				case step == "record" && !failed:
+					failed = true
+					return errors.New("the record could not be written"), false
+				case step == "rename":
+					// The second exchange at the path is the undoing's.
+					if renames++; renames == 2 {
+						saveByRename(e.t, e.path("personal/d/a.md"), "mine\n")
+					}
+				case step == justMoved && renames >= 2:
+					return nil, true
+				}
+				return nil, false
+			}
+		}()},
+		{"a save kept", []string{"d", asideDir}, func() func(e *env, step string) (error, bool) {
+			saved := false
+			return func(e *env, step string) (error, bool) {
+				switch {
+				case step == "exchange" && !saved:
+					saved = true
+					saveByRename(e.t, e.path("personal/d/a.md"), "mine\n")
+				case step == "held" && saved:
+					if err := os.Remove(e.path("personal/d/a.md")); err == nil {
+						return nil, true
+					}
+				}
+				return nil, false
+			}
+		}()},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e, _, _ := atFirstOwn(t, map[string]string{"d/a.md": "A\n", "b.md": "b1\n"}, map[string]string{"d/a.md": "B\n", "b.md": "b1\n"})
+			head := filepath.Join(e.recordsOf(e.personal), journalFile)
+			last := false
+			flushed := map[string]bool{}
+			e.syncer.fault = func(step, p string) error {
+				if p == "d/a.md" || step == "record" {
+					err, now := c.fault(e, step)
+					if now {
+						last = true
+						// What was flushed before does not count.
+						clear(flushed)
+					}
+					return err
+				}
+				if _, err := os.Stat(head); err == nil && step == "flushdir" && last {
+					flushed[p] = true
+				}
+				return nil
+			}
+			_ = e.once()
+			if !last {
+				t.Fatal("the run did not go as the test says")
+			}
+			if j := e.journalOf(e.personal); j != nil {
+				t.Fatal("the journal is left")
+			}
+			for _, dir := range c.want {
+				if !flushed[dir] {
+					t.Errorf("%s was not flushed after the last move and before the journal went (flushed: %v)", dir, flushed)
+				}
+			}
+		})
+	}
+}

@@ -332,7 +332,7 @@ func createLog(dir, gen string) (*fileLog, error) {
 		return nil, err
 	}
 	l := &fileLog{f: f, gen: gen, nosync: !synced(dir)}
-	if err := l.sync(); err == nil {
+	if err = l.sync(); err == nil {
 		err = syncDir(dir)
 	}
 	if err != nil {

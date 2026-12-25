@@ -1534,8 +1534,26 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 	if p.unfinished() {
 		return &errJournalStays{errLeftToDo}
 	}
-	if _, err := p.clean(); err != nil {
+	var kept []string
+	p.t.keptAt = func(at string) { kept = append(kept, at) }
+	_, err := p.clean()
+	p.t.keptAt = nil
+	if err != nil {
 		return &errJournalStays{err}
+	}
+	// What the journal's moves changed, and what was kept, is durable
+	// before the journal goes: else a stop of the machine could leave the
+	// journal gone and a name it told of not yet on the disk (Codex
+	// R5-M1). One flush for every ending: an application, its undoing,
+	// the recovery's corrections, the clean-up.
+	if !p.t.unsynced {
+		paths := kept
+		for _, c := range p.j.Changes {
+			paths = append(paths, c.Path)
+		}
+		if err := p.t.flushDirs(paths); err != nil {
+			return &errJournalStays{err}
+		}
 	}
 	return removeJournal(dir)
 }
@@ -2291,6 +2309,9 @@ func (t tree) setAside(d *staging, name, at string) error {
 		case err != nil:
 			return fmt.Errorf("configsync: keep what was left in the staging directory: %w", err)
 		}
+		if t.keptAt != nil {
+			t.keptAt(to)
+		}
 		return nil
 	}
 	return errors.New("configsync: keep what was left in the staging directory: no name is free")
@@ -2326,6 +2347,9 @@ func (t tree) setAsidePath(from, at string) error {
 		}
 		if t.kept != nil {
 			t.kept(1)
+		}
+		if t.keptAt != nil {
+			t.keptAt(to + "/x")
 		}
 		return nil
 	}

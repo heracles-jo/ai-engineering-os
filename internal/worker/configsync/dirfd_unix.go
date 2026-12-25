@@ -470,6 +470,13 @@ func (t tree) flushDirs(paths []string) error {
 			}
 			seen[dir] = true
 			fd, err := t.dirAt(dir)
+			if err == nil {
+				// The seam, for tests of the order of the endings.
+				if cerr := t.check("flushdir", dir); cerr != nil {
+					unix.Close(fd)
+					return cerr
+				}
+			}
 			switch {
 			case err == nil:
 				dirs = append(dirs, os.NewFile(uintptr(fd), dir))

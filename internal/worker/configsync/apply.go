@@ -54,6 +54,9 @@ type tree struct {
 	// kept, when set, is told how many files a clean-up of the staging
 	// directory kept (clean).
 	kept func(n int)
+	// keptAt, when set, is told where in the kept directory each entry
+	// was kept (the ending flushes those names: conclude).
+	keptAt func(p string)
 	// unsynced leaves out the flush to the disk of what is written into
 	// the staging directory: only for tests of the order of the steps,
 	// which do not stop the machine.
