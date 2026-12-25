@@ -477,6 +477,14 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		return fmt.Errorf("configsync: the scope has no file at %s, and none is in conflict there", p)
 	case now == unsafe:
 		return fmt.Errorf("configsync: %s is a link, a directory, something that cannot be read, or there under another spelling of its name: it is left as it is", p)
+	case d.l.Kind == "tenant" && waits && !d.l.lastFound(p, now):
+		// The shared directory carries no mark of its own (the owner's
+		// does: openLocked), so this is what ties the record to the
+		// file: what the Worker found there at its last look, and the
+		// status showed. Another file there (a save since, or the
+		// directory of another --sync-dir the Worker has not looked at
+		// yet: Codex R5-H7B) is not put over.
+		return fmt.Errorf("configsync: %s in the shared directory is not what the Worker found there at its last look (it was saved since, or the directory is another than the one the Worker looked at): it is left as it is; run the Worker so that it looks at it, see 'config status', then try again", p)
 	}
 	if now != want {
 		c := []change{{Path: p, Before: now, After: want}}

@@ -36,6 +36,14 @@ func (l ledger) waits(p string) bool {
 	return waits
 }
 
+// lastFound says whether the path p, which waits for the user in l, holds
+// now what the Worker's last look found there (sees, seesWaiting): what
+// the status showed of it.
+func (l ledger) lastFound(p, now string) bool {
+	c, waits := l.Uncertain[p]
+	return waits && c.Mine == now
+}
+
 // waiting returns the paths that wait for the user in l.
 func (l ledger) waiting() map[string]bool { return keys(l.Uncertain) }
 
