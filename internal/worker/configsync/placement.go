@@ -425,13 +425,13 @@ func (p *placer) ensure() error {
 // directory left without a journal is kept whole (nothing in it is known),
 // and records it in log. j's head is written already.
 func (t tree) begin(j *journal, log journalLog) (*placer, error) {
-	if err := t.sweep(); err != nil {
-		return nil, err
-	}
 	if j.Steps == nil {
 		j.Steps = map[string]*step{}
 	}
-	p := &placer{t: t, j: j, log: log}
+	p := newPlacer(t, j, log)
+	if err := p.t.sweep(); err != nil {
+		return nil, err
+	}
 	if err := p.ensure(); err != nil {
 		p.close()
 		return nil, err
@@ -444,14 +444,14 @@ func (t tree) begin(j *journal, log journalLog) (*placer, error) {
 // or in one the journal did not record, is not known to be the Worker's,
 // and is kept whole).
 func (t tree) resume(j *journal, log journalLog) (*placer, error) {
-	p := &placer{t: t, j: j, log: log}
 	if j.Steps == nil {
 		j.Steps = map[string]*step{}
 	}
+	p := newPlacer(t, j, log)
 	d, err := t.openStaging()
 	switch {
 	case errors.Is(err, errUnsafePath):
-		if err := t.sweep(); err != nil {
+		if err := p.t.sweep(); err != nil {
 			return nil, err
 		}
 	case err != nil:
@@ -460,11 +460,33 @@ func (t tree) resume(j *journal, log journalLog) (*placer, error) {
 		p.d = d
 	case d != nil:
 		d.close()
-		if err := t.sweep(); err != nil {
+		if err := p.t.sweep(); err != nil {
 			return nil, err
 		}
 	}
 	return p, nil
+}
+
+// newPlacer is the placer of the application j. Each name something is
+// kept as in the kept directory is recorded in the journal, durably,
+// before it is used, from the start: by the clean-up, and by every
+// keeping of a staging directory whole, whatever the journal's version
+// and wherever the keeping happens (resume, recheck, clean). The ending
+// flushes every one before the journal goes, also after a stop (Codex
+// R5-M1, the sixth and seventh reviews).
+func newPlacer(t tree, j *journal, log journalLog) *placer {
+	p := &placer{t: t, j: j, log: log}
+	p.t.keeping = func(at string) error {
+		if err := p.write("", record{Kept: at}); err != nil {
+			return err
+		}
+		if err := p.sync(); err != nil {
+			return err
+		}
+		p.j.Kept = append(p.j.Kept, at)
+		return nil
+	}
+	return p
 }
 
 // fromVersion1 judges a journal an older Worker wrote (version 1), of an
@@ -1637,22 +1659,9 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 	if p.unfinished() {
 		return &errJournalStays{errLeftToDo}
 	}
-	// Each name something is kept as is recorded, durably, before it is
-	// used: a recovery after a stop flushes it too (Codex R5-M1, the
-	// sixth review).
-	p.t.keeping = func(at string) error {
-		if err := p.write("", record{Kept: at}); err != nil {
-			return err
-		}
-		if err := p.sync(); err != nil {
-			return err
-		}
-		p.j.Kept = append(p.j.Kept, at)
-		return nil
-	}
-	_, err := p.clean()
-	p.t.keeping = nil
-	if err != nil {
+	// Each name something is kept as is recorded before it is used
+	// (newPlacer).
+	if _, err := p.clean(); err != nil {
 		return &errJournalStays{err}
 	}
 	// What the journal's moves changed, and what was kept, is durable
@@ -2483,7 +2492,23 @@ func (t tree) sweep() error {
 	} else if err != nil {
 		return err
 	}
-	return t.setAsidePath(tmpDir, tmpDir)
+	if t.keeping != nil {
+		// A placer's: recorded in its journal, flushed by its ending.
+		return t.setAsidePath(tmpDir, tmpDir)
+	}
+	// No journal: the keeping is made durable here.
+	var kept []string
+	t.keeping = func(at string) error {
+		kept = append(kept, at)
+		return nil
+	}
+	if err := t.setAsidePath(tmpDir, tmpDir); err != nil {
+		return err
+	}
+	if t.unsynced {
+		return nil
+	}
+	return t.flushDirs(kept)
 }
 
 // keptTries bounds the names tried for one kept file: a name is taken only
