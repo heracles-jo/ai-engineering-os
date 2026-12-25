@@ -635,6 +635,10 @@ type prepared struct {
 	now   *pin // what the path holds (From)
 	cand  *pin // what goes there
 	moves bool
+	// dir is the identity of the path's directory at the look, for a
+	// removal ("" for the top): the file is taken out of that directory
+	// or not at all (takeOut).
+	dir string
 }
 
 func (pr *prepared) close() {
@@ -763,6 +767,16 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 		if err := p.ensure(); err != nil {
 			pr.close()
 			return nil, err
+		}
+		if dir := path.Dir(c.Path); dir != "." {
+			// The directory looked at. Held open it is not: an identity
+			// cannot be another directory's while this one exists, and a
+			// directory that went away took the file with it or left it
+			// where it went (takeOut).
+			if pr.dir, err = p.t.identity(dir); err != nil {
+				pr.close()
+				return nil, refuse("apply.changed_meanwhile")
+			}
 		}
 		st.Moving, st.Kind, st.From, st.To = &now.o, moveTake, &now.o, st.fresh("held")
 	default:
@@ -1260,8 +1274,9 @@ func (p *placer) takeOut(pr *prepared) error {
 			return refuse("apply.changed_meanwhile")
 		case errors.Is(err, fs.ErrNotExist):
 			if dir := path.Dir(at); dir != "." {
-				if _, derr := p.t.identity(dir); derr != nil {
-					// Its directory is not there: moved away, or replaced.
+				if id, derr := p.t.identity(dir); derr != nil || id != pr.dir {
+					// Its directory is not the one looked at: moved
+					// away, or moved away and made again (Codex R5-M2).
 					return refuse("apply.changed_meanwhile")
 				}
 			}

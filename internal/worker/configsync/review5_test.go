@@ -452,3 +452,39 @@ func TestR5CodexH2ASecondStopKeepsTheMark(t *testing.T) {
 	}
 	e.neverPublished("a.md", "foreign\n")
 }
+
+// Codex R5-M2 (TestZZParent). The directory of a file the revision removes
+// is moved away right before the Worker takes the file out, and an empty
+// directory is made at its name. The directory the Worker took the file
+// from is not the one it looked at: no removal somebody else made of the
+// file. The revision is not recorded as applied (apply.changed_meanwhile),
+// and the file is where its directory went.
+func TestR5CodexM2ARecreatedParentIsNoRemoval(t *testing.T) {
+	t.Parallel()
+	e, one, _ := atFirstOwn(t, map[string]string{"d/a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b2\n"})
+	hit := false
+	e.syncer.fault = func(step, p string) error {
+		if step == "rename" && p == "d/a.md" && !hit {
+			hit = true
+			if err := os.Rename(e.path("personal/d"), e.path("personal/other")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(e.path("personal/d"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return nil
+	}
+	_ = e.once()
+	if !hit {
+		t.Fatal("the path was not moved")
+	}
+	e.holds("personal/other/a.md", "A\n")
+	if l := e.onDisk(e.personal); l.RevisionID != one.ID {
+		t.Fatalf("the record names %s: the revision is recorded as applied", l.RevisionID)
+	}
+	if r := e.last(e.personal); !r.Failed || r.Reason != "apply.changed_meanwhile" {
+		t.Fatalf("reported %+v", r)
+	}
+}
+
