@@ -203,21 +203,32 @@ type matrixCell struct {
 	// action of the user there (it took what the user put there out of
 	// its place); unread, that the user acted at the path after a move
 	// there and before the Worker read what the move left ("held");
-	// unmade, that the run stopped while a move that takes the path's
-	// file into the staging directory (a removal, or the undoing of a new
-	// file) was recorded and not made, with an action of the user at the
-	// path since the look: the name the file goes to is empty either way,
-	// and the journal cannot tell whether the move was made. Of a move
-	// that puts the staged file at the path, the staged file is at its
-	// name until the move (nothing was done in the staging directory), and
-	// the journal tells it was not made: no such case (Codex R5-M5, the
-	// seventh review). unmadeGone, that the user's action then was a
-	// removal and the process died after the move's record was written:
-	// neither end holds anything, and the path must be marked where nobody
-	// acted after the stop (did is stopDid). actedSince,
-	// pending, recorded and undoing are what these are reckoned from.
-	displaced, unread, unmade, unmadeGone, actedSince, pending, recorded, undoing bool
-	stopDid                                                                       int
+	// unmade, that the run ended while the move of a removal (the path's
+	// file into the staging directory) was recorded and not made, with an
+	// action of the user at the path since the look, and with nothing on
+	// the disk to tell that the move was not made: the process died, or
+	// the log could not be written any more (the stop is the error of a
+	// record: of any path, or of a directory), so that the record "not
+	// made" is not there. The name the file goes to is empty either way,
+	// the path does not hold what the Worker read, and nobody can tell
+	// from the disk whether the move was made. The path must be marked
+	// then, where nobody acted after the stop (did is stopDid), whatever
+	// the user's action was (a removal: neither end holds anything; a
+	// save: the path holds another object). It is not so where the
+	// move's call returned an error and the run recorded that the move
+	// was not made, or where the move's own record was not written: the
+	// user's action is an ordinary change then, and a mark is wrong
+	// (Codex R5-M5, the eighth review: before, any stop there excused a
+	// mark, and only the removal required one). Of a move that puts the
+	// staged file at the path, the staged file is at its name until the
+	// move (nothing was done in the staging directory), and the journal
+	// tells it was not made; of the undoing of a new file, both readings
+	// leave the path as the record says: no such case in either (the
+	// seventh review). actedSince, pending, recorded, first and undoing
+	// are what these are reckoned from (first: the boundary is the record
+	// of the move itself).
+	displaced, unread, unmade, actedSince, pending, recorded, first, undoing bool
+	stopDid                                                                  int
 	// stagingMade are the contents an outside action made in the staging
 	// directory; into28 is one of them that a move of the Worker put at
 	// the path, with no action of the user at the path after (owner
@@ -538,12 +549,13 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 	at := func(trace *[]string, acts map[int]action, step, p string) error {
 		i := len(*trace)
 		*trace = append(*trace, step+" "+p)
+		m.first = false
 		if p == matrixPath {
 			switch step {
 			case "place":
 				m.looked = true
 			case "journal":
-				m.recorded = true
+				m.first, m.recorded = !m.recorded, true
 			case "after":
 				m.moved, m.afterLast, m.pending = true, false, true
 				if m.actedSince {
@@ -575,14 +587,17 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 			}
 		}
 		if a.name == "stop" || a.name == "crash" {
-			takes := (run.op.then == "" && !m.undoing) || (run.op.before == "" && m.undoing)
-			if m.actedSince && m.recorded && !m.pending && takes {
-				m.unmade = true
-				// The record of the move is written after its hook: a
-				// death there leaves it unwritten. An error returned at
-				// the move tells the run it was not made.
-				written := step != "journal" || p != matrixPath
-				m.unmadeGone, m.stopDid = m.latest == "" && written && a.name == "crash", m.did
+			// The record of the move is written after its hook: an end
+			// there leaves it unwritten (first). A death, or an error of
+			// a record (the log is written no more), leaves the disk
+			// without the word that the move was not made; any other
+			// error returned is followed by that word.
+			untold := a.name == "crash" || step == "journal" || step == "note"
+			// The removal's own move is the first at the path: a later
+			// one puts a save back (its file is at its name in the
+			// staging directory until it is made, and the journal tells).
+			if m.actedSince && m.recorded && !m.pending && run.op.then == "" && !m.undoing && !m.moved && !m.first && untold {
+				m.unmade, m.stopDid = true, m.did
 			}
 			stop = a.name + " at " + step + " " + p
 			return a.do(m)
@@ -819,14 +834,11 @@ func (res matrixResult) check(run matrixRun) []string {
 		// action of the user after the look excused a mark).
 		bad = append(bad, "marked after a stop, and nothing the user did was displaced or left unread by the Worker")
 	}
-	// The mark that must be there after a stop: a move that takes the
-	// path's file away was recorded and not made, and the user removed the
-	// file; neither end holds anything, and nobody can tell whether the
-	// move was made. Where the record says the path holds nothing (the
-	// undoing of a new file), both readings agree with it and no mark is
-	// needed (Codex R5-M5, the seventh review).
-	if res.stopped && m.unmadeGone && m.did == m.stopDid && !m.staged && !uncertain && recorded != "" {
-		bad = append(bad, "neither end of a move recorded and not made holds anything after a stop, and the path is not marked")
+	// The mark that must be there after such an end: the move of a
+	// removal was recorded and not made, the user acted at the path, and
+	// the disk does not tell that the move was not made (unmade).
+	if res.stopped && m.unmade && m.did == m.stopDid && !m.staged && !uncertain && recorded != "" {
+		bad = append(bad, "a removal recorded was not made, the disk does not tell so, the user had acted at the path, and the path is not marked")
 	}
 	if run.fail != failNone && res.ledger.GitCommit == matrixTo {
 		bad = append(bad, "recorded as applied")

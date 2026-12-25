@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"strings"
 )
 
 // Where the system gives the Worker no directory handles (Windows), the
@@ -34,6 +35,9 @@ func (t tree) link(from, to, at string) error {
 }
 
 func (t tree) removeFile(name string) error {
+	if err := t.proven(name); err != nil {
+		return err
+	}
 	info, err := t.root.Lstat(name)
 	if err != nil {
 		return err
@@ -57,6 +61,95 @@ func (t tree) removeDir(name string) error {
 
 func (t tree) makeDirAlone(name string) error { return t.root.Mkdir(name, 0o755) }
 
+// reach proves the way to the directory dir of the scope (through): by
+// name here, level by level, right before the operation it is for. The
+// system gives no handle to do the operation by, so a directory changed
+// between this proof and the operation is not seen (ADR-037 W6).
+func (t tree) reach(dir string) error {
+	if dir == "." || dir == "" {
+		return nil
+	}
+	w := t.proves(dir)
+	level := ""
+	for k, name := range strings.Split(dir, "/") {
+		level = path.Join(level, name)
+		id, err := t.dirID(level)
+		switch {
+		case w == nil:
+			if err != nil {
+				return err
+			}
+		case errors.Is(err, fs.ErrNotExist):
+			if w.gone(level) {
+				return fs.ErrNotExist
+			}
+			return errUnproven
+		case errors.Is(err, errUnsafePath):
+			return errUnproven
+		case err != nil:
+			return err
+		case !w.ok(k, level, id):
+			return errUnproven
+		}
+	}
+	return nil
+}
+
+// proven proves the way to the path p, where t has one to prove.
+func (t tree) proven(p string) error {
+	if t.way == nil {
+		return nil
+	}
+	return t.reach(path.Dir(p))
+}
+
+// makeLevel makes the directory level of the scope where nothing has the
+// name, and gives made its identity: read by name after the making here
+// (W6).
+func (t tree) makeLevel(_ *staging, _, level string, made func(id string) error) error {
+	if err := t.reach(path.Dir(level)); err != nil {
+		return err
+	}
+	if err := t.check("mkdir", level); err != nil {
+		return err
+	}
+	if err := t.root.Mkdir(level, 0o755); err != nil {
+		return err
+	}
+	id, err := t.dirID(level)
+	if err != nil {
+		return err
+	}
+	return made(id)
+}
+
+// errStays is what the intent of removeLevel returns for a directory that
+// is to stay.
+var errStays = errors.New("configsync: the directory stays")
+
+// removeLevel removes the directory level of the scope when it is empty
+// and the one t proves, and says whether it did: by name here, after the
+// proof and intent (W6).
+func (t tree) removeLevel(_ *staging, _, level string, intent func(id string) error, note func(id string, made bool) error) (bool, error) {
+	if err := t.reach(level); err != nil {
+		return false, err
+	}
+	id, err := t.dirID(level)
+	if err != nil {
+		return false, err
+	}
+	if entries, err := fs.ReadDir(t.root.FS(), level); err != nil || len(entries) > 0 {
+		return false, err
+	}
+	if err := intent(id); err != nil {
+		return false, err
+	}
+	if t.root.Remove(level) != nil {
+		return false, note(id, true)
+	}
+	return true, nil
+}
+
 func (t tree) makeDirs(dir string) error {
 	_, err := t.madeDirs(dir)
 	return err
@@ -72,6 +165,9 @@ func (t tree) madeDirs(dir string) (bool, error) {
 }
 
 func (t tree) identity(name string) (string, error) {
+	if err := t.proven(name); err != nil {
+		return "", err
+	}
 	info, err := t.root.Lstat(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", fs.ErrNotExist
@@ -82,7 +178,12 @@ func (t tree) identity(name string) (string, error) {
 	return path.Base(name) + ":" + info.ModTime().String() + ":" + info.Mode().String(), nil
 }
 
-func (t tree) openFile(name string) (*os.File, error) { return t.root.Open(name) }
+func (t tree) openFile(name string) (*os.File, error) {
+	if err := t.proven(name); err != nil {
+		return nil, err
+	}
+	return t.root.Open(name)
+}
 
 // self is the identity of the scope's directory itself (dirIdentity: on
 // Windows the volume serial number and the file index), "" where the
@@ -169,6 +270,18 @@ func (d *staging) unlink(name string) error {
 	return d.r.Remove(name)
 }
 
+// rmdir removes the entry name when it is an empty directory.
+func (d *staging) rmdir(name string) error {
+	info, err := d.r.Lstat(name)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return &os.PathError{Op: "remove", Path: name, Err: errUnsafePath}
+	}
+	return d.r.Remove(name)
+}
+
 func (d *staging) link(from, to string) error { return d.r.Link(from, to) }
 
 func (d *staging) names() ([]string, error) {
@@ -187,6 +300,9 @@ func (t tree) move(d *staging, name, p string, how renameHow, out bool) error {
 	if how != plain {
 		return errNoSwap
 	}
+	if err := t.proven(p); err != nil {
+		return err
+	}
 	if out {
 		return t.root.Rename(p, tmpDir+"/"+name)
 	}
@@ -197,11 +313,17 @@ func (t tree) linkIn(d *staging, name, p string) error {
 	if err := t.check("link", p); err != nil {
 		return err
 	}
+	if err := t.proven(p); err != nil {
+		return err
+	}
 	return t.root.Link(tmpDir+"/"+name, p)
 }
 
 func (t tree) linkOut(d *staging, p, name string) error {
 	if err := t.check("link", p); err != nil {
+		return err
+	}
+	if err := t.proven(p); err != nil {
 		return err
 	}
 	return t.root.Link(p, tmpDir+"/"+name)
@@ -221,6 +343,9 @@ func (t tree) moveIn(d *staging, from, to string) error {
 }
 
 func (t tree) createFile(p string) (*os.File, error) {
+	if err := t.proven(p); err != nil {
+		return nil, err
+	}
 	return t.root.OpenFile(p, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
 }
 

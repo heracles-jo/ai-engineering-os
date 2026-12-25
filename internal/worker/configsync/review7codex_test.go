@@ -61,8 +61,10 @@ func TestR7CodexM1ANestedDirectoryEmptiedAndFilledAgainIsApplied(t *testing.T) {
 // own new directory moved away. In each, the directory that is there
 // after is not the Worker's: it is not removed, no file of the revision is
 // put in it, the Worker does not make one again in its place, and the
-// revision is not recorded as applied. An undoing puts back what the path
-// held before.
+// revision is not recorded as applied. Since the eighth review (ADR-037
+// W4) an undoing puts nothing in such a directory either: the file taken
+// out waits in the staging directory, the journal stays and the path is
+// marked, until the directory the Worker knows is back; then the file is.
 func TestR7CodexM2ALaterParentSubstitutionIsNoActOfTheWorker(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -122,11 +124,38 @@ func TestR7CodexM2ALaterParentSubstitutionIsNoActOfTheWorker(t *testing.T) {
 				}
 				return
 			}
-			// The undoing puts back what the path held before, in the
-			// directory that is at the path now (the path's state before
-			// the application): the record says so, and nothing of the
-			// user's is published as a removal.
+			// Nothing is put in the user's directory, and nothing is
+			// concluded: the path waits (each look says so).
+			for range 2 {
+				_ = e.once()
+			}
+			if len(ents) != 0 {
+				t.Fatalf("something was put in the user's directory: %v", ents)
+			}
+			if !e.journalLeft(e.personal) {
+				t.Fatal("the journal is gone, with the file taken out not back")
+			}
+			e.waits(e.personal, "d/a.md")
+			if !holdsAnywhere(t, e.path("personal/"+tmpDir), "A\n") {
+				t.Fatal("the file taken out is not in the staging directory")
+			}
+			if len(e.plane.published) != 0 {
+				t.Fatal("something was published while the path waits")
+			}
+			// The directory the Worker knows is back: so is the file.
+			if err := os.Remove(e.path("personal/d")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(e.path("personal/d-away"), e.path("personal/d")); err != nil {
+				t.Fatal(err)
+			}
+			for range 2 {
+				_ = e.once()
+			}
 			e.holds("personal/d/a.md", "A\n")
+			if e.journalLeft(e.personal) {
+				t.Fatalf("the directory is back, and the journal stays: %+v", e.last(e.personal))
+			}
 		})
 	}
 }
@@ -196,36 +225,29 @@ func TestR7CodexM1AVersionOneJournalFlushesWhatItKept(t *testing.T) {
 }
 
 // The same rule where no journal is: a staging directory left without one
-// is kept whole, and the keeping is flushed there and then (sweep).
+// is kept whole at the start, and the keeping is flushed before the start
+// is over (since the eighth review under a journal of its own, which is
+// gone again then: tree.keepLeft).
 func TestR7AStagingDirectoryKeptWithoutAJournalIsFlushed(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, tmpDir), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, tmpDir, "0"), []byte("B\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer root.Close()
+	dir, state, l, tr := keptScope(t)
 	var flushed []string
-	tr := tree{root: root, fault: func(step, p string) error {
+	err := tr(func(step, p string) error {
 		if step == "flushdir" {
 			flushed = append(flushed, p)
 		}
 		return nil
-	}}
-	if err := tr.sweep(); err != nil {
+	}).takeUp(application{dir: state, l: l})
+	if err != nil {
 		t.Fatal(err)
 	}
-	keptDir := false
-	for _, p := range flushed {
-		keptDir = keptDir || strings.HasPrefix(p, asideDir+"/")
+	if len(keptAside(t, dir)) != 1 {
+		t.Fatalf("kept: %q", keptAside(t, dir))
 	}
-	if !keptDir {
+	if !keptFlushed(flushed) {
 		t.Fatalf("the directory that kept the staging directory was not flushed: %q", flushed)
+	}
+	if _, err := os.Stat(filepath.Join(state, journalFile)); err == nil {
+		t.Fatal("a journal stays")
 	}
 }

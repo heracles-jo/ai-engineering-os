@@ -63,18 +63,51 @@ type tree struct {
 	// the staging directory: only for tests of the order of the steps,
 	// which do not stop the machine.
 	unsynced bool
-	// parent, when set, is the identity of the directory a move goes
-	// through, as the Worker looked at it (prepared.dir): the move is
-	// made through that directory or not at all (errUnsafePath). Only
-	// where the system gives directory handles (move).
-	parent string
+	// way, when set, is the proof every operation at a path under way.dir
+	// makes of the directories it goes through, at the time it is made
+	// (through; ADR-037 W2).
+	way *way
 }
 
-// through returns t whose moves go through the directory whose identity
-// is id ("" for any: the top of the scope, or no identity known).
-func (t tree) through(id string) tree {
-	t.parent = id
+// way is how the directories on the way to the paths of one directory of
+// the scope are proven (ADR-037 W1, W2). Each level is opened from the
+// handle of the one above, following no link, and what that handle is on
+// is judged by ok; where the system gives no directory handles, by name,
+// right before the operation (W6).
+type way struct {
+	// dir is the directory the paths are in.
+	dir string
+	// ok says whether the directory with the identity id at level, the
+	// k-th on the way, is the one the Worker knows.
+	ok func(k int, level, id string) bool
+	// gone says whether nothing at level is as the Worker knows it: it
+	// removed the directory there itself, or looks at the level for the
+	// first time. Missing so, the level is missing (fs.ErrNotExist);
+	// missing otherwise, somebody else moved it away (errUnproven).
+	gone func(level string) bool
+}
+
+// errUnproven: a directory on the way to a path is not the one the Worker
+// knows, or is no directory now, or is gone and the Worker did not remove
+// it. Nothing is done through it and nothing is concluded from what is
+// read through it (ADR-037 W2, W4). It is an errUnsafePath.
+var errUnproven = fmt.Errorf("%w, or not the one the Worker knows", errUnsafePath)
+
+// through returns t whose operations at the paths of w.dir are made
+// through the directories w proves, or not at all (errUnproven); nil for
+// no proof (the top of the scope).
+func (t tree) through(w *way) tree {
+	t.way = w
 	return t
+}
+
+// proves returns the way that judges the levels of dir, nil where t has
+// none for it: dir is the way's directory, or one above it.
+func (t tree) proves(dir string) *way {
+	if t.way == nil || (dir != t.way.dir && !strings.HasPrefix(t.way.dir, dir+"/")) {
+		return nil
+	}
+	return t.way
 }
 
 // flush makes what was written to f last on the disk (fsync), unless t
