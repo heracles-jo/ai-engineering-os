@@ -150,3 +150,87 @@ func TestR6CodexH2ARemovalAfterAVerifiedPlacementStands(t *testing.T) {
 		})
 	}
 }
+
+// Codex R5-M2 (continued in the sixth review). Right before the move of
+// d/a.md (the "rename" boundary) its directory is moved away and another
+// made in its place; for a replacement and a removal the file the Worker
+// looked at is moved into the new directory. The Worker moves nothing
+// through a directory other than the one it looked at: the revision is
+// not recorded as applied, and the failure is apply.changed_meanwhile.
+func TestR6CodexM2AMoveGoesThroughTheDirectoryLookedAt(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name          string
+		first, second map[string]string
+		carry         bool
+	}{
+		{"a new file", map[string]string{"d/b.md": "b\n"}, map[string]string{"d/b.md": "b\n", "d/a.md": "A\n"}, false},
+		{"a removal", map[string]string{"d/a.md": "A\n", "d/b.md": "b\n"}, map[string]string{"d/b.md": "b\n"}, true},
+		{"a replacement", map[string]string{"d/a.md": "A\n"}, map[string]string{"d/a.md": "B\n"}, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e, one, _ := atFirstOwn(t, c.first, c.second)
+			swapped := false
+			e.syncer.fault = func(step, p string) error {
+				if step == "rename" && p == "d/a.md" && !swapped {
+					swapped = true
+					if err := os.Rename(e.path("personal/d"), e.path("personal/other")); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.Mkdir(e.path("personal/d"), 0o755); err != nil {
+						t.Fatal(err)
+					}
+					if c.carry {
+						if err := os.Rename(e.path("personal/other/a.md"), e.path("personal/d/a.md")); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+				return nil
+			}
+			_ = e.once()
+			e.syncer.fault = nil
+			if !swapped {
+				t.Fatal("the move of d/a.md was not reached: the test does not run what it names")
+			}
+			if l := e.onDisk(e.personal); l.RevisionID != one.ID {
+				t.Fatalf("the revision was recorded as applied through another directory (record %s)", l.RevisionID)
+			}
+			if r := e.last(e.personal); !r.Failed || r.Reason != "apply.changed_meanwhile" {
+				t.Fatalf("reported %+v", r)
+			}
+		})
+	}
+}
+
+// Codex R5-M2 (continued). The move of an earlier file of a batch fails
+// after the directory made for a later new file was moved away and an
+// empty one made in its place by the user: cancelling the later file does
+// not remove the user's directory.
+func TestR6CodexM2CancellingLeavesADirectoryThatIsNotTheOneMade(t *testing.T) {
+	t.Parallel()
+	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n"}, map[string]string{"a.md": "B\n", "d/n.md": "N\n"})
+	failed := false
+	e.syncer.fault = func(step, p string) error {
+		if step == "rename" && p == "a.md" && !failed {
+			failed = true
+			if err := os.Rename(e.path("personal/d"), e.path("personal/other")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(e.path("personal/d"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			return errors.New("the move failed")
+		}
+		return nil
+	}
+	_ = e.once()
+	e.syncer.fault = nil
+	if !failed {
+		t.Fatal("the move of a.md was not reached: the test does not run what it names")
+	}
+	if fi, err := os.Stat(e.path("personal/d")); err != nil || !fi.IsDir() {
+		t.Fatalf("the directory the user made is gone: %v", err)
+	}
+}
