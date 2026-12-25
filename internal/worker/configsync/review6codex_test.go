@@ -3,6 +3,7 @@
 package configsync
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -363,5 +364,43 @@ func TestAFailedSettlingMarksWhatItFoundUncertain(t *testing.T) {
 	}
 	if uncertain == 0 {
 		t.Fatal("nothing uncertain: the test does not run what it names")
+	}
+}
+
+// The binding of the Syncer side's R5-H7B fix, for the personal scope:
+// the survey records the identity of the directory it found the marks in
+// (ledger.Bound), in the same save as what it found. A personal directory
+// made anew under the same name, with the mark of the directory (.aeos-dir)
+// and the same bytes copied in, is another: a command there changes
+// nothing and the mark stays, until the Worker looked at it.
+func TestThePersonalRecordIsBoundToTheDirectoryLookedAt(t *testing.T) {
+	t.Parallel()
+	e := r5Both(t)
+	e.uncertainAt(e.personal, "a.md", "same\n")
+	if l := e.onDisk(e.personal); l.Bound == "" {
+		t.Fatal("the look did not bind the personal record to its directory")
+	}
+	mark, err := os.ReadFile(e.path("personal/" + markFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(e.path("personal"), e.path("personal-before")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(e.path("personal"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	e.write("personal/"+markFile, string(mark))
+	e.write("personal/a.md", "same\n")
+	for _, mine := range []bool{false, true} {
+		if in, err := ResolveIn(context.Background(), e.stateDir, ScopePersonal, "a.md", mine); err == nil {
+			t.Fatalf("mine %v: resolved in %q in a personal directory the Worker never looked at", mine, in)
+		}
+		e.holds("personal/a.md", "same\n")
+		e.waits(e.personal, "a.md")
+	}
+	e.mustOnce()
+	if _, err := ResolveIn(context.Background(), e.stateDir, ScopePersonal, "a.md", true); err != nil {
+		t.Fatal(err)
 	}
 }
