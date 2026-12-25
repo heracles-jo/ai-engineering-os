@@ -53,7 +53,7 @@ type object struct {
 // The moves the journal records before they are made (step.Moving, Kind).
 const (
 	movePlace = "place" // the Worker's staged file into the path
-	moveGive  = "give"  // a save of the path back into it (correct)
+	moveGive  = "give"  // a save of the path back into it
 	moveBack  = "back"  // what stood at the path back into it (undo)
 	moveTake  = "take"  // the path's file into the staging directory
 	moveDraw  = "draw"  // the Worker's file out of the path again (withdraw)
@@ -88,7 +88,7 @@ type step struct {
 	Out   *object `json:"out,omitempty"`
 	Taken bool    `json:"taken,omitempty"`
 	// Save is a save of the path that came out when the Worker moved
-	// something there, and is to go back in place (correct). Over is what
+	// something there, and is to go back in place (give). Over is what
 	// the Worker left at the path when it came out: the save goes back
 	// only over that (an object with no identity: over nothing), and
 	// anything else at the path is what the user did later. OverOwn says
@@ -632,12 +632,10 @@ const freshTries = 16
 // prepared is one change of a batch, ready to be made: what the path
 // holds and what goes there, held, the move recorded.
 type prepared struct {
-	i     int
-	c     change
-	st    *step
-	now   *pin // what the path holds (From)
-	cand  *pin // what goes there
-	moves bool
+	c    change
+	st   *step
+	now  *pin // what the path holds (From)
+	cand *pin // what goes there
 	// dir is the identity of the path's directory at the look ("" for
 	// the top): the file is moved through that directory or not at all
 	// (tree.through), and a directory made for it is removed when it is
@@ -801,7 +799,7 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 			return nil, refuse("apply.changed_meanwhile")
 		}
 	}
-	pr := &prepared{i: i, c: c, st: st, now: now, dir: parent}
+	pr := &prepared{c: c, st: st, now: now, dir: parent}
 	switch {
 	case c.After == absent:
 		if err := p.ensure(); err != nil {
@@ -834,7 +832,6 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 		}
 		st.Moving, st.Kind, st.From = &cand.o, movePlace, &now.o
 	}
-	pr.moves = true
 	if err := p.rec(c.Path, false); err != nil {
 		pr.close()
 		return nil, err
@@ -900,7 +897,7 @@ func (p *placer) replace(pr *prepared) error {
 // afterJudged goes on after a move judged live. A path that ended
 // uncertain makes the application changed meanwhile (the rest is undone
 // from the disk: apply); so does one the user changed since, and a save
-// that came out, which goes back first (correct). forward says the move
+// that came out, which goes back first (give). forward says the move
 // was the application's own (the seam is asked at "held" then, as before
 // a correction), not an undoing's.
 func (p *placer) afterJudged(at string, st *step, forward bool, x, there *pin) error {
@@ -922,7 +919,7 @@ func (p *placer) afterJudged(at string, st *step, forward bool, x, there *pin) e
 		// Not the object judged (a copy's save: recorded, not held).
 		x, there = nil, nil
 	}
-	if err := p.correct(at, st, x, there); err != nil {
+	if err := p.give(at, st, x, there); err != nil {
 		return err
 	}
 	return refuse("apply.changed_meanwhile")
@@ -945,7 +942,7 @@ func (p *placer) ends(at, name string) (there, out *pin, err error) {
 // is made only because the user saved once more in the instant before.
 const correctTries = 64
 
-// correct is the one way a save of the path at that came out of it goes
+// give is the one way a save of the path at that came out of it goes
 // back in place (ADR-037 A 1), whoever finds it: an application, its
 // undoing, a command, or the recovery after a stop. What it does is in the
 // journal before it is done, and it is taken up from the journal alone:
@@ -968,10 +965,6 @@ const correctTries = 64
 // only by identity and content, and a save that is not is kept, the path
 // left as it is, uncertain. A save found after a stop (st.Doubt) goes back
 // in the same way; its mark is not made here (uncertainties).
-func (p *placer) correct(at string, st *step, save, over *pin) error {
-	return p.give(at, st, save, over)
-}
-
 func (p *placer) give(at string, st *step, save, over *pin) error {
 	var held []*pin
 	defer func() {
@@ -1104,7 +1097,7 @@ func overIs(o *object, now, over *pin) bool {
 	return now.is(o)
 }
 
-// giveHeld is the move of correct where nothing is exchanged (ADR-037 A 8,
+// giveHeld is the move of give where nothing is exchanged (ADR-037 A 8,
 // the limit owner decision 27 accepted): an earlier save at the path gets
 // a second name in the staging directory first (kept), and the save is
 // renamed over the path. A save made at the path between the look and the
@@ -1290,7 +1283,7 @@ func (p *placer) noLinks(err error, own string) bool {
 // staging directory in one step, replacing nothing, and read there at
 // once. One that is not the file the Worker read, with the content it
 // read, is a save made right before: it goes back in place, replacing
-// nothing (correct). A file that is gone already, in a directory that is
+// nothing (give). A file that is gone already, in a directory that is
 // still there, was removed by somebody else; where its directory is gone
 // too, the path was moved away, and the application is refused. Where
 // nothing is at the name the file was moved to, nobody can tell what was
@@ -1545,13 +1538,13 @@ func (p *placer) placeHeld(pr *prepared) error {
 	}
 	// Written in place since it was read: that save goes back over the
 	// Worker's file, unless the path was saved again since (the latest
-	// save stays then, and the earlier one is kept): correct.
+	// save stays then, and the earlier one is kept): give.
 	held.o.Sum = sum
 	st.Save, st.Over, st.OverOwn = &held.o, &pr.cand.o, true
 	if err := p.rec(at, true); err != nil {
 		return err
 	}
-	if err := p.correct(at, st, held, there); err != nil {
+	if err := p.give(at, st, held, there); err != nil {
 		return err
 	}
 	return refuse("apply.changed_meanwhile")
@@ -1585,7 +1578,7 @@ func (p *placer) undo() error {
 	}
 	var first error
 	for i := len(p.j.Changes) - 1; i >= 0; i-- {
-		if err := p.undoOne(i, p.j.Changes[i]); err != nil && first == nil && ruleOf(err) != "apply.changed_meanwhile" {
+		if err := p.undoOne(p.j.Changes[i]); err != nil && first == nil && ruleOf(err) != "apply.changed_meanwhile" {
 			first = fmt.Errorf("configsync: put %s back: %w", p.j.Changes[i].Path, err)
 		}
 	}
@@ -1778,7 +1771,7 @@ func (p *placer) judge(at string, st *step, live bool) error {
 
 // judged is judge, and gives the caller the two ends it judged by, still
 // held (the caller closes them): a save that came out goes back as the
-// object held, whatever was written into it since (correct).
+// object held, whatever was written into it since (give).
 func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err error) {
 	m := *st.Moving
 	kind := st.Kind
@@ -1923,8 +1916,8 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 	return there, x, nil
 }
 
-// undoOne undoes the i-th change c.
-func (p *placer) undoOne(i int, c change) error {
+// undoOne undoes the change c.
+func (p *placer) undoOne(c change) error {
 	st := p.j.Steps[c.Path]
 	if st == nil {
 		return nil
@@ -1939,9 +1932,9 @@ func (p *placer) undoOne(i int, c change) error {
 	}
 	switch st.state() {
 	case stateSave:
-		return p.correct(c.Path, st, nil, nil)
+		return p.give(c.Path, st, nil, nil)
 	case stateTaken:
-		return p.untake(i, c, st)
+		return p.untake(c, st)
 	case statePlaced:
 		if c.Before == absent {
 			return p.withdraw(c, st)
@@ -1967,7 +1960,7 @@ func (p *placer) uncertainNow(at string, st *step) error {
 // came since. What goes back is what was taken out, where it is still the
 // object recorded with the content recorded (verified on the very object
 // moved); else the content the path held before, from the revision before.
-func (p *placer) untake(i int, c change, st *step) error {
+func (p *placer) untake(c change, st *step) error {
 	now, err := p.t.at(c.Path)
 	if err != nil {
 		return err
@@ -2065,7 +2058,7 @@ const undoTries = 3
 // path still holds that very file with its content. The Worker found it
 // there as it made it (Placed): anything else there now is what the user
 // did since (a save, or a removal), an ordinary change of this PC, and
-// stays, as it does while a save is given its place back (correct).
+// stays, as it does while a save is given its place back (give).
 //
 // What stood at the path goes back by an exchange, and both ends are read
 // at once. Where the exchange finds one of the two gone, the path is

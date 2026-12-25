@@ -2753,14 +2753,14 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 	case ended:
 		// A save that came out when a file was put, and was to go back
 		// in place when the stop came, goes back now, as it does while
-		// the Worker runs (correct): it is the user's latest (ADR-037 A
+		// the Worker runs (give): it is the user's latest (ADR-037 A
 		// 1).
 		for _, c := range j.Changes {
 			st := j.Steps[c.Path]
 			if st == nil || st.Save == nil || st.Uncertain {
 				continue
 			}
-			if err := p.correct(c.Path, st, nil, nil); err != nil && ruleOf(err) != "apply.changed_meanwhile" {
+			if err := p.give(c.Path, st, nil, nil); err != nil && ruleOf(err) != "apply.changed_meanwhile" {
 				left = errors.Join(left, err)
 			}
 		}
