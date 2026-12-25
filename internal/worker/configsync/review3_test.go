@@ -152,7 +152,7 @@ func TestCodexH1VersionOneJournalStates(t *testing.T) {
 					}
 					return sha256Hex([]byte(s))
 				}
-				l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", GitCommit: matrixFrom}
+				l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", RevisionID: "r-from", GitCommit: matrixFrom}
 				if err := l.save(state); err != nil {
 					t.Fatal(err)
 				}

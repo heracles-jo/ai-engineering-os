@@ -485,7 +485,7 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 	}
 	contents := map[string][]byte{sum(matrixNext): []byte(matrixNext), sum("z\n"): []byte("z\n"), sum(matrixPrev): []byte(matrixPrev)}
 	content := func(s string) ([]byte, bool) { d, ok := contents[s]; return d, ok }
-	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", GitCommit: matrixFrom}
+	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", RevisionID: "r-from", GitCommit: matrixFrom}
 	if err := l.save(state); err != nil {
 		t.Fatal(err)
 	}
@@ -558,7 +558,7 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 			undo: func(p *placer) error { p.old = content; return p.undo() },
 			record: func() error {
 				next := l.carry()
-				next.GitCommit = matrixTo
+				next.RevisionID, next.GitCommit = "r-to", matrixTo
 				return next.save(state)
 			},
 		}

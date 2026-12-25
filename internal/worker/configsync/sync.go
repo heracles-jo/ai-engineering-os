@@ -615,19 +615,28 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	}
 	known = &l
 	// stale ends the look of this scope at once when err says the record
-	// must be read again (errStateReread): the recovery ran from the disk,
-	// and l is what this look held of the record from before. Nothing of
-	// it is written after (no save, no survey that saves) and nothing is
-	// reported from it (known: the deferred report). The failure is
-	// remembered as a failed application of rev, as any other (stall):
-	// the next look reads the record again and reports from what it says.
-	stale := func(err error, rev string) bool {
+	// must be read again (errStateReread): the recovery ran from the disk.
+	// Nothing this look derived from the record before is written after
+	// (no save, no survey that saves). Where the recovery ended, it read
+	// the record again into l (takeUp), and the deferred report is of
+	// that record, failed as the caller says (reason: an application's
+	// rule as applyFailed says it, apply.failed for files written, as
+	// writeFailed says it). Where it did not
+	// (apply.not_undone: the record could not be read again, or the
+	// recovery did not end), l may be what this look held from before,
+	// and nothing is reported from it (known). The failure is remembered
+	// as a failed application of rev, as any other (stall): the next look
+	// reads the record again.
+	stale := func(err error, rev, reason string) bool {
 		if !errors.Is(err, errStateReread) {
 			return false
 		}
-		known, failed = nil, true
+		failed = true
+		if ruleOf(err) == "apply.not_undone" {
+			known = nil
+		}
 		if ctx.Err() == nil {
-			s.stall(sc.ID, rev, "apply.failed")
+			s.stall(sc.ID, rev, reason)
 		}
 		return true
 	}
@@ -767,7 +776,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		switch {
 		case err == nil:
 			current = true
-		case stale(err, head.ID):
+		case stale(err, head.ID, appliedRule(err)):
 			return err
 		case ctx.Err() != nil:
 			return err
@@ -803,7 +812,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		} else if len(lc.missing) > 0 {
 			// Files of the revision that were never put here.
 			if err := s.place(ctx, dir, t, r, &l, lc.missing); err != nil {
-				if stale(err, l.RevisionID) {
+				if stale(err, l.RevisionID, "apply.failed") {
 					return err
 				}
 				failed = true
@@ -839,7 +848,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			if rev == "" {
 				rev = l.RevisionID
 			}
-			if stale(err, rev) {
+			if stale(err, rev, appliedRule(err)) {
 				return err
 			}
 			if err != nil && became.ID == "" && ctx.Err() == nil {
@@ -925,7 +934,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 					return err
 				}
 			}
-		} else if stale(err, l.RevisionID) {
+		} else if stale(err, l.RevisionID, "apply.failed") {
 			return err
 		} else if ctx.Err() != nil {
 			return err
@@ -1404,12 +1413,17 @@ func refusedByVerification(err error) bool {
 func (s *Syncer) applyFailed(report *Report, scopeID string, head Revision, err error) {
 	s.fail(report, scopeID, head, err)
 	if !refusedByVerification(err) {
-		rule := ruleOf(err)
-		if rule == "" {
-			rule = "apply.failed"
-		}
-		s.stall(scopeID, head.ID, rule)
+		s.stall(scopeID, head.ID, appliedRule(err))
 	}
+}
+
+// appliedRule is the rule a failed application of a revision is
+// remembered by: the one err names, apply.failed for none.
+func appliedRule(err error) string {
+	if rule := ruleOf(err); rule != "" {
+		return rule
+	}
+	return "apply.failed"
 }
 
 // writeFailed reports that files of the revision followed (rev) could not

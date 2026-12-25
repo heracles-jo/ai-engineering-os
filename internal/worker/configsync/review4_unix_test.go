@@ -62,7 +62,7 @@ func TestR4AVersionOneJournalWhosePathCannotBeReadStays(t *testing.T) {
 	if err := head.save(state); err != nil {
 		t.Fatal(err)
 	}
-	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", GitCommit: "from"}
+	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", RevisionID: "r-from", GitCommit: "from"}
 	if err := l.save(state); err != nil {
 		t.Fatal(err)
 	}
