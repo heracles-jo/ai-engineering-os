@@ -46,18 +46,23 @@ func ruleOf(err error) string {
 
 func (r repo) view() gitexec.View { return gitexec.View{GitDir: r.dir} }
 
-// saidNo reports whether err is git's own answer to what it was asked: git
-// ran to its end and ended with a status that says no (an object it does
-// not have, a pack it does not take). Only that may become a verdict on a
-// revision or a pack, and a refusal that is remembered (refusalRetry).
+// saidNo reports whether err is a git that ran to its end and ended with a
+// status that is not success. That is not by itself git's answer to what
+// it was asked: git ends with 128 for an object it does not have and for a
+// fault of this PC alike (a directory it cannot read, an index it cannot
+// parse: git help cat-file, rev-list and index-pack promise no status that
+// tells them apart). So no verdict on a revision or a pack, and no refusal
+// that is remembered (refusalRetry), is read from it alone (Codex R5-M4):
+// what is missing is read from what git writes (absent, whole: "missing",
+// "?<id>") and confirmed by what the repository holds (unheld); a pack
+// git does not take is one it does not take in a new repository either
+// (ingest).
 //
-// Any other failure says nothing of what git was asked about: git could
-// not be started, was killed, the caller gave up, or git ended well and
-// what it wrote could not be read to its end within the time gitexec gives
-// it (exec.ErrWaitDelay, on a machine that is busy). It is an error of the
-// look, which the ordinary retry takes up (Codex R4-M9). Every place of
-// this package that reads a judgement out of a failed git command asks
-// here (has, ingest, whole, files).
+// Any other failure says nothing at all of what git was asked about: git
+// could not be started, was killed, the caller gave up, or git ended well
+// and what it wrote could not be read to its end within the time gitexec
+// gives it (exec.ErrWaitDelay, on a machine that is busy). It is an error
+// of the look, which the ordinary retry takes up (Codex R4-M9).
 func saidNo(ctx context.Context, err error) bool {
 	var failed *gitexec.Error
 	var exit *exec.ExitError
@@ -105,12 +110,17 @@ func (r repo) ingest(ctx context.Context, pack []byte) (string, error) {
 	}
 	out, err := r.git.Run(ctx, r.view(), bytes.NewReader(pack), "index-pack", "--stdin", "--fsck-objects")
 	if saidNo(ctx, err) {
-		// git said no. That is its judgement of the pack only if the
-		// repository can be written: a full or read-only disk fails the
-		// same way and says nothing about the pack. (A git that was
-		// killed, or could not be heard, is no answer: saidNo.)
+		// git did not take it. That is its judgement of the pack only if
+		// the repository can be written (a full or read-only disk fails
+		// the same way) and if the same git does not take the same bytes
+		// in a repository of nothing else either: what failed here may be
+		// of this repository (Codex R5-M4). (A git that was killed, or
+		// could not be heard, is no answer: saidNo.)
 		if probeErr := r.writable(); probeErr != nil {
 			return "", fmt.Errorf("configsync: the Worker's repository cannot be written: %w", probeErr)
+		}
+		if elsewhere := r.takenElsewhere(ctx, pack); elsewhere != nil {
+			return "", errors.Join(err, elsewhere)
 		}
 		return "", refuse("pack.invalid")
 	}
@@ -123,6 +133,146 @@ func (r repo) ingest(ctx context.Context, pack []byte) (string, error) {
 		return "", errors.New("configsync: git did not name the pack it stored")
 	}
 	return name, nil
+}
+
+// takenElsewhere is nil when git does not take pack in a new, empty
+// repository beside this one either: then the pack is what git refuses.
+// It is an error when git takes it there (what failed is of this
+// repository), or when that cannot be found out.
+func (r repo) takenElsewhere(ctx context.Context, pack []byte) error {
+	tmp, err := os.MkdirTemp(filepath.Dir(r.dir), ".check-")
+	if err != nil {
+		return fmt.Errorf("configsync: check a pack git did not take: %w", err)
+	}
+	defer os.RemoveAll(tmp)
+	if _, err := r.git.Run(ctx, gitexec.View{}, nil, "init", "--bare", "--quiet", tmp); err != nil {
+		return err
+	}
+	_, err = r.git.Run(ctx, gitexec.View{GitDir: tmp}, bytes.NewReader(pack), "index-pack", "--stdin", "--fsck-objects")
+	switch {
+	case err == nil:
+		return errors.New("configsync: git took the pack in a new repository and not in the Worker's: the fault is of the Worker's repository, not of the revision")
+	case saidNo(ctx, err):
+		return nil
+	}
+	return err
+}
+
+// absent reports whether the repository does not hold the object id, as
+// git writes it (cat-file --batch-check: "<id> missing") and as the
+// repository confirms it (unheld). Whatever else (git failed, or said
+// missing of an object the repository holds) is an error: no verdict.
+// When the object is held, kind is its type.
+func (r repo) absent(ctx context.Context, id string) (missing bool, kind string, err error) {
+	if !gitexec.IsObjectID(id) {
+		return false, "", errors.New("configsync: not an object id")
+	}
+	out, err := r.git.Run(ctx, r.view(), strings.NewReader(id+"\n"), "cat-file", "--batch-check")
+	if err != nil {
+		return false, "", err
+	}
+	fields := strings.Fields(string(out))
+	switch {
+	case len(fields) == 2 && fields[0] == id && fields[1] == "missing":
+		if err := r.unheld(ctx, id); err != nil {
+			return false, "", err
+		}
+		return true, "", nil
+	case len(fields) == 3 && fields[0] == id:
+		return false, fields[1], nil
+	}
+	return false, "", errors.New("configsync: git answered out of form")
+}
+
+// unheld is nil when the repository holds none of ids: no index of a pack
+// lists one, and none is a loose object. It is read from the files
+// themselves, apart from what git said of the objects. Where a pack's
+// index or the directory cannot be read, or one of ids is held, it is an
+// error: git said "missing" of what it could not read (an unreadable
+// pack directory and a damaged index are both "missing" to cat-file and
+// rev-list, with exit status 0).
+func (r repo) unheld(ctx context.Context, ids ...string) error {
+	held := func(id string) error {
+		return fmt.Errorf("configsync: git said the object %s is missing, and the repository holds it: the repository cannot be read whole", id)
+	}
+	objects := filepath.Join(r.dir, "objects")
+	for _, id := range ids {
+		if !gitexec.IsObjectID(id) {
+			return errors.New("configsync: not an object id")
+		}
+		switch _, err := os.Lstat(filepath.Join(objects, id[:2], id[2:])); {
+		case err == nil:
+			return held(id)
+		case !errors.Is(err, os.ErrNotExist):
+			return fmt.Errorf("configsync: read the repository: %w", err)
+		}
+	}
+	entries, err := os.ReadDir(filepath.Join(objects, "pack"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("configsync: read the repository: %w", err)
+	}
+	for _, e := range entries {
+		if !strings.HasSuffix(e.Name(), ".idx") {
+			continue
+		}
+		in, err := r.indexed(ctx, filepath.Join(objects, "pack", e.Name()))
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if in[id] {
+				return held(id)
+			}
+		}
+	}
+	return nil
+}
+
+// indexed returns the objects the pack index at path lists.
+func (r repo) indexed(ctx context.Context, path string) (map[string]bool, error) {
+	idx, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("configsync: read the index of a pack: %w", err)
+	}
+	defer idx.Close()
+	listing, err := r.git.Run(ctx, r.view(), idx, "show-index")
+	if err != nil {
+		return nil, err
+	}
+	in := map[string]bool{}
+	for _, line := range strings.Split(string(listing), "\n") {
+		// "<offset> <object id> (<crc>)"
+		if fields := strings.Fields(line); len(fields) >= 2 {
+			in[fields[1]] = true
+		}
+	}
+	return in, nil
+}
+
+// missingOf returns the objects of commit that the repository does not
+// hold, as git writes them (rev-list --missing=print: "?<id>") and as the
+// repository confirms (unheld), and the other objects git listed. A git
+// that failed, or "missing" of an object that is held, is an error.
+func (r repo) missingOf(ctx context.Context, commit string) (missing, listed []string, err error) {
+	out, err := r.git.Run(ctx, r.view(), nil, "rev-list", "--objects", "--no-walk", "--missing=print", commit)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		// "?<object id>", "<object id>" or "<object id> <path>"
+		id, _, _ := strings.Cut(line, " ")
+		if gone, ok := strings.CutPrefix(id, "?"); ok {
+			missing = append(missing, gone)
+		} else if id != "" {
+			listed = append(listed, id)
+		}
+	}
+	if len(missing) > 0 {
+		if err := r.unheld(ctx, missing...); err != nil {
+			return nil, nil, err
+		}
+	}
+	return missing, listed, nil
 }
 
 // writable reports whether a pack could be written to the repository now.
@@ -152,38 +302,26 @@ func (r repo) whole(ctx context.Context, commit, name string) (bool, error) {
 	if !gitexec.IsObjectID(commit) || !gitexec.IsObjectID(name) {
 		return false, nil
 	}
-	idx, err := os.Open(filepath.Join(r.dir, "objects", "pack", "pack-"+name+".idx"))
-	if errors.Is(err, os.ErrNotExist) {
+	path := filepath.Join(r.dir, "objects", "pack", "pack-"+name+".idx")
+	if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
 		return false, nil
 	}
-	if err != nil {
-		return false, fmt.Errorf("configsync: read the index of a pack: %w", err)
-	}
-	defer idx.Close()
-	listing, err := r.git.Run(ctx, r.view(), idx, "show-index")
+	in, err := r.indexed(ctx, path)
 	if err != nil {
 		return false, err
-	}
-	in := map[string]bool{}
-	for _, line := range strings.Split(string(listing), "\n") {
-		// "<offset> <object id> (<crc>)"
-		if fields := strings.Fields(line); len(fields) >= 2 {
-			in[fields[1]] = true
-		}
 	}
 	if !in[commit] {
 		return false, nil
 	}
-	objects, err := r.git.Run(ctx, r.view(), nil, "rev-list", "--objects", "--no-walk", commit)
-	if saidNo(ctx, err) {
-		return false, nil // a tree of it is in no pack at all
-	}
+	missing, listed, err := r.missingOf(ctx, commit)
 	if err != nil {
 		return false, err
 	}
-	for _, line := range strings.Split(strings.TrimSpace(string(objects)), "\n") {
-		// "<object id>" or "<object id> <path>"
-		if id, _, _ := strings.Cut(line, " "); !in[id] {
+	if len(missing) > 0 {
+		return false, nil // a tree or a file of it is in no pack at all
+	}
+	for _, id := range listed {
+		if !in[id] {
 			return false, nil
 		}
 	}
@@ -225,13 +363,13 @@ type file struct {
 // plain files only, under names the rules allow, and the manifest, whose
 // hash the Control Plane signed, describes them exactly.
 func (r repo) files(ctx context.Context, commit string, manifestHash [32]byte, policyVersion string) (map[string]file, error) {
-	kind, err := r.git.Run(ctx, r.view(), nil, "cat-file", "-t", commit)
+	missing, kind, err := r.absent(ctx, commit)
 	switch {
-	case saidNo(ctx, err):
-		return nil, refuse("revision.missing")
 	case err != nil:
 		return nil, err
-	case strings.TrimSpace(string(kind)) != "commit":
+	case missing:
+		return nil, refuse("revision.missing")
+	case kind != "commit":
 		return nil, refuse("revision.not_a_commit")
 	}
 	if policyVersion != configspec.PolicyVersion {
@@ -242,6 +380,12 @@ func (r repo) files(ctx context.Context, commit string, manifestHash [32]byte, p
 		return nil, refuse("tree.too_many_files")
 	}
 	if saidNo(ctx, err) {
+		// The commit is there (absent): its tree, or a tree under it, is
+		// missing, or what failed is of this PC. Only the former, as
+		// rev-list writes it and the repository confirms it, is a verdict.
+		if missing, _, lerr := r.missingOf(ctx, commit); lerr != nil || len(missing) == 0 {
+			return nil, errors.Join(err, lerr)
+		}
 		return nil, refuse("revision.missing")
 	}
 	if err != nil {

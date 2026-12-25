@@ -61,7 +61,9 @@ exec %q "$@"
 // the look after it, with git heard again, applies the revision.
 func TestR5S5AGitThatCouldNotBeHeardIsNoVerdictOnARevision(t *testing.T) {
 	t.Parallel()
-	for _, args := range []string{"cat-file -t", "ls-tree -r -z -l", "rev-list --objects"} {
+	// (The revision's commit is asked about with cat-file --batch-check
+	// since Codex R5-M4; it was cat-file -t.)
+	for _, args := range []string{"cat-file --batch-check", "ls-tree -r -z -l", "rev-list --objects"} {
 		t.Run(args, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t)
