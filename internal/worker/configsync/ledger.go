@@ -117,6 +117,15 @@ type ledger struct {
 	// from it, until the user resolves it (resolve). Unlike a conflict, no
 	// look ends one by what the file holds, and neither does a restart.
 	Uncertain map[string]conflict `json:"uncertain,omitempty"`
+	// Bound is which directory (its identity: device and inode where the
+	// system has them, tree.identity) the Worker found what Uncertain
+	// says a path holds in, at its last look (bindTo). A command that
+	// acts on that finding (resolve) acts only in that directory: equal
+	// content in another one is no proof of the same file (Codex round
+	// 6, R5-H7B). "" before any look recorded it. An addition to the
+	// PROPOSED version 3 of this record, awaiting the owner's approval
+	// with it (ADR-018 decision 5).
+	Bound string `json:"bound,omitempty"`
 	// RefusedFiles are the files the Control Plane would not take, by
 	// path, with the content it refused: they are left out while they
 	// hold it.
@@ -219,7 +228,7 @@ type refusedProposal struct {
 func (l ledger) carry() ledger {
 	return ledger{
 		Version: ledgerVersion, ScopeID: l.ScopeID, Kind: l.Kind,
-		Dir: l.Dir, Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, Uncertain: l.Uncertain, RefusedFiles: l.RefusedFiles,
+		Dir: l.Dir, Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, Uncertain: l.Uncertain, Bound: l.Bound, RefusedFiles: l.RefusedFiles,
 		Proposed: l.Proposed, Unanswered: l.Unanswered,
 	}
 }

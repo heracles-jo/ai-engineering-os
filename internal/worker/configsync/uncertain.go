@@ -159,8 +159,8 @@ func (l *ledger) sees(found map[string]string) (changed bool) {
 // seesWaiting is sees for a scope whose directory no survey reads (the
 // shared one): each path that waits is looked at by itself.
 func (t tree) seesWaiting(l *ledger) (changed bool, err error) {
-	if len(l.Uncertain) == 0 {
-		return false, nil
+	if changed, err = t.bindTo(l); err != nil || len(l.Uncertain) == 0 {
+		return changed, err
 	}
 	found := make(map[string]string, len(l.Uncertain))
 	for p := range l.Uncertain {
@@ -170,7 +170,42 @@ func (t tree) seesWaiting(l *ledger) (changed bool, err error) {
 		}
 		found[p] = now
 	}
-	return l.sees(found), nil
+	return l.sees(found) || changed, nil
+}
+
+// bindTo records in l that what its marks say a path holds is found in
+// the directory of t (ledger.Bound). It is called where that is found
+// (seesWaiting), so that the record names the directory the finding is
+// of. It says whether l is another than before.
+func (t tree) bindTo(l *ledger) (changed bool, err error) {
+	id, err := t.identity(".")
+	if err != nil {
+		return false, err
+	}
+	if l.Bound == id {
+		return false, nil
+	}
+	l.Bound = id
+	return true, nil
+}
+
+// boundHere is nil when what l's marks say a path holds was found in the
+// directory of t (bindTo); else why a command that acts on it does not.
+// A record of the shared scope that names no directory yet names none of
+// t either. One of the owner's own scope that names none is bound by the
+// mark of its directory (openLocked) until a look records it.
+func (t tree) boundHere(l ledger) error {
+	if l.Bound == "" && l.Kind != "tenant" {
+		return nil
+	}
+	id, err := t.identity(".")
+	if err != nil {
+		return err
+	}
+	if l.Bound == "" || id != l.Bound {
+		return fmt.Errorf("configsync: the %s directory is not the one the Worker found its marks in at its last look (another --sync-dir, or the directory was made anew): nothing is changed and the marks stay; run the Worker so that it looks at it, see 'config status', then try again", kindDirs[l.Kind])
+	}
+	return nil
 }
 
 // UncertainPath is a path that waits for 'config resolve' because the

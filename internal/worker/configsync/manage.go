@@ -461,6 +461,9 @@ func scopeOf(root, p string) (string, error) {
 // resolve is Resolve at the desk d, of the path p, which is in conflict
 // (conflicting) or uncertain (waits) there, or neither.
 func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits bool) error {
+	if err := d.t.boundHere(d.l); err != nil {
+		return err
+	}
 	if mine {
 		if !conflicting && !waits {
 			return fmt.Errorf("configsync: %s is not in conflict: what was changed here is published as it is", p)
