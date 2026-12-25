@@ -53,7 +53,9 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"way, in the scope status names for it: --personal for <sync-dir>/personal,\n" +
 			"--shared for <sync-dir>/shared. The shared directory is only received: there\n" +
 			"--mine leaves the file as it is here and publishes nothing, and only a path\n" +
-			"that is uncertain can be resolved. --theirs replaces a shared file only while\n" +
+			"that is uncertain can be resolved. A shared file that is not there is written\n" +
+			"again, so --mine of a path that holds no file here is refused; --theirs writes\n" +
+			"the configuration's file there. --theirs replaces a shared file only while\n" +
 			"it holds what the Worker found at its last look (what status shows): a file\n" +
 			"saved since, or in a directory the Worker has not looked at yet, is left as it\n" +
 			"is until the Worker has looked again.\n\n" +
