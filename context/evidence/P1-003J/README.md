@@ -156,6 +156,56 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 출시 전 점검의 수정 (6회차: `41885c7` 뒤의 commit, 7회차 리뷰 전)
+
+2026-12-25. `41885c7`(CI의 다섯 job 통과)에 대해 리뷰 전 실패 시나리오 점검을 돌렸다. 점검한 agent 여덟은 **이 PR의 reviewer가 아니다**: 그들의 결과는 독립 리뷰가 아니고, 아래의 고친 것도 리뷰를 받지 않았다. 찾은 것마다 점검의 검증자가 `41885c7`에서 test로 재현했다. 엔진 쪽의 다섯 가지를 여기 적는다(Syncer 쪽의 S7·S5는 그 구현자의 branch에 온다).
+
+| commit | 한 일 |
+|---|---|
+| `427ede3` | F1의 재현(`TestR6F1…`), 고치기 전 |
+| `e89765f` | F1 고침: 되돌리지 못한 적용은 그 scope의 look을 끝낸다 |
+| `52b8209` | C1의 재현(`TestR6C1…`), 고치기 전 |
+| `5f45063` | C1 고침: 지울 파일의 directory identity를 붙들기 전에 읽고 뒤에 본다 |
+| `fb32ff8` | MUT-A의 test |
+| `f2a6646` | MUT-H의 test |
+| `a707451` | MUT-L의 seam(`logSyncFaults`)과 test |
+| `a73ded6` | F1의 closure 이름(`halfLeft`): package 함수 `unfinished`를 가리지 않게 |
+
+| finding | 찾은 이 | code | test | 고치기 전의 실패 |
+|---|---|---|---|---|
+| F1 (high) 적용이 실패하고 되돌리기도 실패하면(`apply.not_undone`, 장부는 다시 읽음) look이 이어져, survey가 반만 놓인 directory에서 찾은 것(`Unplaced`를 비움, 아무도 만들지 않은 충돌)을 장부에 쓰고, 뒤의 look이 사용자가 하지 않은 b.md의 지움을 게시한다. `a47726a`에서도 같은 test가 실패한다(이 회차 전부터) | 출시 전 점검(이 PR의 reviewer가 아니다) | `follow`의 `halfLeft`와 `leave`: 적용이나 쓰기가 `errNotUndone`이고 `reread`가 참이면 그 실패를 보고하고 기억한 뒤 look을 끝낸다. 네 곳(`advance`, 놓지 못한 파일, 게시한 revision, `settle`)이 같은 것을 부른다 | `TestR6F1AnApplicationNotUndoneWritesNothingFoundInTheDirectory` | 보았다 (`427ede3`: "what was never placed was written over from the half-applied directory: map[]") |
+| C1 (medium) 지울 파일을 붙든 뒤에야 그 directory의 identity를 읽어서, 그 사이(`place` 경계)의 `mv d other; mkdir d`가 같은 것으로 보였다: 적용된 것으로 적히고 사용자의 새 빈 `d`가 지워진다 | 출시 전 점검(이 PR의 reviewer가 아니다) | `prepare`: identity를 `pin` 전에 읽고, `place` 경계와 `ensure` 뒤에 같은지 본다. 다르면 `apply.changed_meanwhile` | `TestR6C1AParentSwappedRightAfterThePinIsNoRemoval` | 보았다 (`52b8209`: "the directory the user made is gone") |
+| MUT-A (low, test의 빈 곳) `commitAll`의 묶음 flush를 빼도 package가 통과했다(J1) | 출시 전 점검(이 PR의 reviewer가 아니다). test는 그 검증자의 것을 가져왔다 | 바꾸지 않았다 | `TestR6MutAEveryMoveFollowsAFlushOfItsRecord` | mutation을 넣으면 실패(a.md, gone.md, new.md 셋 다), 넣지 않으면 통과 |
+| MUT-H (low, test의 빈 곳) `advance`의 `errStateReread` 갈래를 꺼도(`if false &&`) package가 통과했다(J5): R5-H4 A의 test는 다시 시작한 뒤에 본다 | 같다. test는 그 검증자의 것을 가져왔다 | 바꾸지 않았다 | `TestR6MutHARecordOnDiskThenAFlushFailedIsNoFailure` | mutation을 넣으면 실패("the scope is stalled after an applied revision", 보고 `Failed:true Reason:apply.failed`), 넣지 않으면 통과 |
+| MUT-L (low, test의 빈 곳) log의 flush를 실패하게 할 seam이 없어 `placer.broken`(flush 뒤)을 아무 test도 지나지 않았다(J6) | 같다 | test seam `logSyncFaults`(`ledger.go`, Worker에서는 비어 있다) | `TestR6MutLAFailedFlushOfTheLogStopsTheMoves` | mutation(`p.broken`에 넣지 않음)을 넣으면 실패("recorded or moved after the log's flush failed: [journal b.md rename b.md …]"), 넣지 않으면 통과. seam이 있어야만 실패할 수 있다 |
+
+### F1을 고친 곳을 고른 까닭
+
+점검은 두 길을 냈다: `errNotUndone`이면 `reread`와 상관없이 look을 끝내거나, journal이 disk에 있는 동안 survey·save·publish가 거절하는 것. `follow`를 골랐다. 그 오류를 아는 곳이고, 그 look이 다음에 무엇을 할지 정하는 곳이 그 하나다. 쓰는 곳마다 막으려면 look마다 journal을 다시 읽어야 하고, 쓰는 곳이 늘 때마다 빠뜨릴 자리가 생긴다. `reread`가 거짓인 경우(`stale`: 쥔 장부가 오류 전의 것)는 전처럼 아무것도 쓰지도 보고하지도 않는다. `reread`가 참이면 쥔 장부는 disk의 것이므로 그 장부로 실패를 보고하고(`AppliedRevisionID`, drift, 충돌은 장부의 것) 기억한다. `shared/`의 drift는 실패를 기억하는 look(`failedAsItIs`)처럼 세어 장부에 둔다: 수이고, 그것으로 게시하거나 놓는 것은 없다. 되돌린 실패(전부터의 test 열아홉이 기대하는 것)는 바뀌지 않았다: 보고되고 look이 이어진다. 그 scope는 기억한 실패대로 retry 시간을 기다리고, 다음 look은 먼저 disk의 journal로 복구를 돌린다(재현의 둘째 look: 되돌리기가 끝나고 장부의 `Unplaced`가 남아, 뒤에 그 revision이 다시 놓인다).
+
+### C1을 고친 방법
+
+부모의 handle 하나로 붙들고 identity를 읽는 길은 `pin`의 interface를 모든 platform에서 바꾼다. 붙들기 전에 읽고 뒤에 같은지 보는 것은 이미 쓰는 identity로 그 틈을 닫는다. 붙들기 전과 뒤 사이에 옮기고 되돌리는 것(같은 identity로 돌아옴)은 그 파일을 같은 directory에서 붙든 것과 같다.
+
+### 실행한 명령과 결과 (code `a707451`)
+
+| 명령 | 결과 |
+|---|---|
+| `go test -count=1 -run TestR6F1 ./internal/worker/configsync/` (`427ede3`) | FAIL: "what was never placed was written over from the half-applied directory: map[]" |
+| 같은 test, 고친 뒤 | ok |
+| `go test -count=1 -run TestR6C1 ./internal/worker/configsync/` (`52b8209`의 code) | FAIL: "the directory the user made is gone" |
+| 같은 test, 고친 뒤 | ok |
+| `go test -count=1 -overlay <mutation> -run '^TestR6Mut{A,H,L}'` (mutation 셋: `commitAll`의 flush를 `error(nil)`로, `advance`의 갈래를 `if false &&`로, `p.broken =`을 `_ =`로) | 셋 다 FAIL(위 표의 message), mutation 없이 `-run '^TestR6'` ok |
+| `go test -count=1 -timeout 60m ./internal/worker/configsync/` (F1 고친 tree) | ok 495 s |
+| `go test -race -count=1 -timeout 60m ./internal/worker/configsync/` (`a707451`) | FAIL 911 s, load 평균 77–127, DATA RACE 없음: 시계 test 셋(`TestAPublicationOnAMovedHeadIsTriedAgainSoon/another_PC_published_three_times_in_a_row` 17.4 s, `TestTheProductsPaceAcrossTwoPCs/a_glance_that_stops_first…` 28.41 s > 27.6 s, `TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain/B`·`/A,_and_B`) |
+| 그 셋만 홀로 다시 `-race` | ok 42 s (load 24–31) |
+| `go test -count=1 ./internal/worker/... ./cmd/worker/...` | exit 0, 473 s |
+| `make check` | exit 0, 479 s |
+| `make test-integration` | exit 0, 1308 s (gatesmoke ok 130.4 s, configsync ok 344.8 s) |
+| `gofmt -l`, `go vet`(darwin, linux, windows, freebsd), `git diff --check 41885c7..HEAD` | 모두 깨끗, exit 0 |
+
+줄 수(`41885c7..a707451`, `internal`): `sync.go` +43, `placement.go` +21 −5, `ledger.go` +14 −2(test seam), test 두 파일 +253. `a73ded6`은 F1의 closure 이름만 바꾸었다(`unfinished`가 package 함수를 가렸다). 고친 것은 이 PR의 독립 리뷰를 아직 받지 않았다.
+
 ## 리뷰 5차의 수정 (6회차 phase 1: `406bc0f` 뒤의 commit, 7회차 리뷰 전)
 
 리뷰 5차는 `a47726a`를 보았고 둘 다 FAIL이다(판정과 원인은 위 "리뷰 5차(`a47726a`) 뒤에 더한 원인": `406bc0f`, 고치기 전에 commit했다). 이 절은 구현한 쪽의 기록이고 독립 검증이 아니다. finding을 닫는 것은 그것을 낸 reviewer다: 아래의 "고쳤다"는 구현자의 말이다. 소유자에게 물은 경계(ADR-037 "결함 모델")에 걸린 finding은 이 phase에서 손대지 않았다(아래 "답을 기다리는 것").
@@ -217,7 +267,7 @@
 
 ### 합칠 때 정한 것
 
-- 두 쪽의 뜻을 다 둔다. 엔진의 `takeUp`은 부르는 쪽이 쥔 장부를 disk의 것으로 바꾸고(`*a.l = l`) 오류에 `errStateReread`를 싼다. Syncer 쪽의 `stale`은 그 신호를 만난 look이 그 전에 끌어낸 것을 아무것도 쓰지 않고 곧 끝나게 한다. 합친 그대로(`3a24d21`)는 모든 실패한 적용이 look을 오류로 끝내고 보고를 버렸다: Codex R4-M2·R5-M2의 재현이 `apply.changed_meanwhile`의 보고를 잃었고, 첫 고침(`377fe55`, 보고는 남기고 look은 끝냄) 뒤의 package 실행(-race)에서는 실패한 적용 뒤에도 look이 성공하기를 기대하는 전부터의 test 열아홉이 실패했다. 정한 것(그 다음 commit): 쥔 장부가 오류 전의 것인 경우는 하나뿐이다 — 복구가 장부를 다시 읽지 못한 것(`takeUp`의 읽기가 실패: `errNotUndone.reread`가 거짓). 그때만 `stale`이 look을 끝내고 쓰지도 보고하지도 않는다. 그 밖의 모든 멈춤은 장부를 다시 읽었으므로 그 실패는 전처럼 다룬다(`applyFailed`·`writeFailed`: 보고, 기억, look이 이어짐). 기억하는 실패의 사유는 부르는 곳의 규칙이다(적용은 `appliedRule`, 파일 놓기는 `apply.failed`).
+- 두 쪽의 뜻을 다 둔다. 엔진의 `takeUp`은 부르는 쪽이 쥔 장부를 disk의 것으로 바꾸고(`*a.l = l`) 오류에 `errStateReread`를 싼다. Syncer 쪽의 `stale`은 그 신호를 만난 look이 그 전에 끌어낸 것을 아무것도 쓰지 않고 곧 끝나게 한다. 합친 그대로(`3a24d21`)는 모든 실패한 적용이 look을 오류로 끝내고 보고를 버렸다: Codex R4-M2·R5-M2의 재현이 `apply.changed_meanwhile`의 보고를 잃었고, 첫 고침(`377fe55`, 보고는 남기고 look은 끝냄) 뒤의 package 실행(-race)에서는 실패한 적용 뒤에도 look이 성공하기를 기대하는 전부터의 test 열아홉이 실패했다. 정한 것(그 다음 commit): 쥔 장부가 오류 전의 것인 경우는 하나뿐이다 — 복구가 장부를 다시 읽지 못한 것(`takeUp`의 읽기가 실패: `errNotUndone.reread`가 거짓). 그때만 `stale`이 look을 끝내고 쓰지도 보고하지도 않는다. 그 밖의 모든 멈춤은 장부를 다시 읽었으므로 그 실패는 전처럼 다룬다(`applyFailed`·`writeFailed`: 보고, 기억, look이 이어짐). 기억하는 실패의 사유는 부르는 곳의 규칙이다(적용은 `appliedRule`, 파일 놓기는 `apply.failed`). (2026-12-25 추가: 이 정한 것에 빈 곳이 있었다. 장부를 다시 읽었어도 되돌리기를 끝내지 못했으면(`apply.not_undone`, `reread` 참) journal이 남고 directory가 장부와 다르다: 그때 look이 이어져 survey가 그 directory에서 찾은 것을 장부에 썼다. 출시 전 점검의 F1이고 고친 것은 "출시 전 점검의 수정"에 있다.)
 - **`conclude`는 신호 뒤에 돌지 않는다**: 끝내기는 오류 전의 살아 있는 실행에서만 돌고(`forward`, `put`, 명령), 오류 뒤에는 `stopped`의 복구만 돈다. 복구 안의 끝내기는 복구가 disk에서 다시 읽은 장부로 돈다. Syncer 쪽이 물은 것("`put`의 끝과 `tree.apply`의 실패 길이 신호 뒤에 쥔 `l`로 `conclude`를 돌리는가")의 답은 "아니다"다: 신호는 `stopped`만 만들고 그것은 끝내기 뒤에 온다.
 - `desk.resolve`: 엔진의 `stopped` 반환이 장부 저장 앞이므로 신호 뒤에 `d.l`을 저장하지 않는다(Syncer 쪽이 요구한 차례 그대로).
 
