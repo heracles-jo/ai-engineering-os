@@ -320,6 +320,9 @@ type placer struct {
 	// old returns the content a file held before, by SHA-256, where
 	// nothing of it is left to put back (undo).
 	old func(sum string) ([]byte, bool)
+	// remade are the directories the Worker made again in this run for
+	// a new file, by path, with their identity (putNew).
+	remade map[string]string
 	// broken is the error of the first record that could not be written
 	// to the log, or of the first flush of it that failed: nothing is
 	// added to that log again by this placer (write).
@@ -1141,9 +1144,22 @@ func (p *placer) putNew(pr *prepared) error {
 	var err error
 	if dir := path.Dir(at); dir != "." {
 		var made bool
-		if made, err = p.t.madeDirs(dir); err == nil && made {
-			// Made now, by the Worker: the directory it moves through.
-			pr.dir, err = p.t.identity(dir)
+		if made, err = p.t.madeDirs(dir); err == nil && (made || p.remade[dir] != "") {
+			// Made by the Worker in this run (a removal of the last file
+			// there took the directory it looked at): the directory it
+			// moves through, for this file and the next ones there.
+			var id string
+			if id, err = p.t.identity(dir); err == nil {
+				if made {
+					if p.remade == nil {
+						p.remade = map[string]string{}
+					}
+					p.remade[dir] = id
+				}
+				if id == p.remade[dir] {
+					pr.dir = id
+				}
+			}
 		}
 	}
 	var put *pin
