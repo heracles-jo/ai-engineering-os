@@ -47,3 +47,45 @@ func TestR6C1AParentSwappedRightAfterThePinIsNoRemoval(t *testing.T) {
 		t.Fatalf("reported %+v", r)
 	}
 }
+
+// Pre-review check MUT-A (a test gap, no behaviour change). J1: before each
+// exchange, exclusive rename or take-out of a path the journal's log was
+// flushed after the last record naming that path. Without the batch flush
+// of commitAll the whole package passed; this test fails then, for a
+// path replaced, one removed and one new. (Written by the check's
+// verifier; taken over here.)
+func TestR6MutAEveryMoveFollowsAFlushOfItsRecord(t *testing.T) {
+	t.Parallel()
+	e, _, two := atFirstOwn(t,
+		map[string]string{"a.md": "A\n", "gone.md": "g\n"},
+		map[string]string{"a.md": "B\n", "new.md": "n\n"})
+	tick, lastFlush := 0, -1
+	lastRec := map[string]int{}
+	moved := map[string]bool{}
+	e.syncer.flushed = func() { tick++; lastFlush = tick }
+	e.syncer.fault = func(step, p string) error {
+		switch step {
+		case "journal":
+			tick++
+			lastRec[p] = tick
+		case "rename":
+			if r, ok := lastRec[p]; ok {
+				moved[p] = true
+				if lastFlush < r {
+					t.Errorf("%s was moved before the record naming it was flushed", p)
+				}
+			}
+		}
+		return nil
+	}
+	e.mustOnce()
+	e.syncer.fault, e.syncer.flushed = nil, nil
+	for _, p := range []string{"a.md", "gone.md", "new.md"} {
+		if !moved[p] {
+			t.Errorf("no move of %s was seen: %v", p, moved)
+		}
+	}
+	if l := e.onDisk(e.personal); l.GitCommit != two.GitCommit {
+		t.Fatalf("the revision was not applied")
+	}
+}
