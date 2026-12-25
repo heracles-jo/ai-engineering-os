@@ -216,3 +216,40 @@ func TestR7NoRebindWhileAJournalExists(t *testing.T) {
 		t.Fatalf("the directory without its mark was not taken as a new one: %q", l.Dir)
 	}
 }
+
+// The same with the personal directory copied, mark and all, into another
+// sync directory (as RECOVERY advises for a move): the mark is the
+// record's, so nothing rebinds, and only the judgement of the journal on
+// the stalled branch stops the second look from reading the copy while
+// the journal of the first directory waits.
+func TestR7H1StalledLookInACopyWithTheMark(t *testing.T) {
+	t.Parallel()
+	e := stoppedAfterARemovalOfAVerifiedPlacement(t)
+	before := e.stateBytes(e.personal)
+	mark := fileHolds(t, e.path("personal/"+markFile))
+	first := e.syncDir
+	e.syncDir = filepath.Join(t.TempDir(), "sync")
+	e.write("personal/"+markFile, mark)
+	e.write("personal/b.md", "b\n")
+	e.write("personal/c.md", "made in the copy\n")
+	e.restart()
+	sent := e.plane.attempts
+	e.lookTwiceWithinTheRetry(func(look int) {
+		if !bytes.Equal(e.stateBytes(e.personal), before) {
+			t.Fatalf("look %d in a copy with the mark wrote the record or the journal", look)
+		}
+		entries, err := os.ReadDir(e.path("personal"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 3 {
+			t.Fatalf("look %d wrote in the copy: %v", look, entries)
+		}
+	})
+	if n := e.plane.attempts - sent; n != 0 {
+		t.Fatalf("%d bundles were sent from the copy", n)
+	}
+	e.syncDir = first
+	e.restart()
+	e.deletionStands()
+}
