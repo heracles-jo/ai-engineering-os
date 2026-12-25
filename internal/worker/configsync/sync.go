@@ -615,26 +615,23 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	}
 	known = &l
 	// stale ends the look of this scope at once when err says the record
-	// must be read again (errStateReread): the recovery ran from the disk.
-	// Nothing this look derived from the record before is written after
-	// (no save, no survey that saves). Where the recovery ended, it read
-	// the record again into l (takeUp), and the deferred report is of
-	// that record, failed as the caller says (reason: an application's
-	// rule as applyFailed says it, apply.failed for files written, as
-	// writeFailed says it). Where it did not
-	// (apply.not_undone: the record could not be read again, or the
-	// recovery did not end), l may be what this look held from before,
-	// and nothing is reported from it (known). The failure is remembered
-	// as a failed application of rev, as any other (stall): the next look
-	// reads the record again.
+	// must be read again (errStateReread) and this look could not: the
+	// recovery ran from the disk, and could not read the record back into
+	// l (errNotUndone.reread false), so l is what this look held from
+	// before. Nothing of it is written after (no save, no survey that
+	// saves) and nothing is reported from it (known: the deferred
+	// report). The failure is remembered as a failed application of rev,
+	// by reason, as any other (stall): the next look reads the record
+	// again. Every other stop already read the record back into l
+	// (takeUp): l is the disk's, and the failure is handled as any
+	// failure is (reported from that record, remembered, the look goes
+	// on); nothing derived from l before the error is used after it.
 	stale := func(err error, rev, reason string) bool {
-		if !errors.Is(err, errStateReread) {
+		var notUndone *errNotUndone
+		if !errors.As(err, &notUndone) || notUndone.reread {
 			return false
 		}
-		failed = true
-		if ruleOf(err) == "apply.not_undone" {
-			known = nil
-		}
+		known, failed = nil, true
 		if ctx.Err() == nil {
 			s.stall(sc.ID, rev, reason)
 		}
@@ -683,9 +680,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return errors.Join(errUnfinished, err)
 		}
 	} else if err := s.recover(ctx, dir, t, r, &l); err != nil {
-		if errors.Is(err, errStateReread) {
-			// Nothing is reported from l (stale); the stall below is as
-			// for any failure of the recovery.
+		var notUndone *errNotUndone
+		if errors.As(err, &notUndone) && !notUndone.reread {
+			// The record was not read back: nothing is reported from l
+			// (stale); the stall below is as for any failure of the
+			// recovery.
 			known = nil
 		}
 		if ctx.Err() == nil {
@@ -2345,8 +2344,14 @@ type application struct {
 // errNotUndone: a run stopped, and what it left could not be taken up
 // from the disk (err). The journal and the staging directory stay for the
 // next look. It is the refusal apply.not_undone, and says, as every error
-// of a run that stopped does, that the record is to be read again.
-type errNotUndone struct{ err, cause error }
+// of a run that stopped does, that the record is to be read again. reread
+// says whether the record was read back into the caller's ledger before
+// the recovery failed (takeUp got past reading it): where it was not, what
+// the caller holds is from before the error.
+type errNotUndone struct {
+	err, cause error
+	reread     bool
+}
 
 func (e *errNotUndone) Error() string {
 	return "configsync: not undone: " + e.err.Error() + " (after: " + e.cause.Error() + ")"
@@ -2422,10 +2427,18 @@ func (t tree) forward(p *placer, a application, changes []change) error {
 // stay for the next look).
 func (t tree) stopped(a application, cause error) error {
 	if err := t.takeUp(a); err != nil {
-		return &errNotUndone{err: err, cause: cause}
+		var unread *errUnread
+		return &errNotUndone{err: err, cause: cause, reread: !errors.As(err, &unread)}
 	}
 	return fmt.Errorf("%w (%w)", cause, errStateReread)
 }
+
+// errUnread: takeUp could not read the record of the scope: the caller's
+// ledger is as it was.
+type errUnread struct{ err error }
+
+func (e *errUnread) Error() string { return e.err.Error() }
+func (e *errUnread) Unwrap() error { return e.err }
 
 // takeUp is the one recovery (ADR-037 A 6), run by a start and after any
 // error of a run that keeps a journal: the record of the scope and the
@@ -2436,7 +2449,7 @@ func (t tree) stopped(a application, cause error) error {
 func (t tree) takeUp(a application) error {
 	l, err := loadLedger(a.dir, a.l.ScopeID, a.l.Kind)
 	if err != nil {
-		return err
+		return &errUnread{err}
 	}
 	*a.l = l
 	j, err := loadJournal(a.dir)
