@@ -614,6 +614,23 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 	}
 	known = &l
+	// stale ends the look of this scope at once when err says the record
+	// must be read again (errStateReread): the recovery ran from the disk,
+	// and l is what this look held of the record from before. Nothing of
+	// it is written after (no save, no survey that saves) and nothing is
+	// reported from it (known: the deferred report). The failure is
+	// remembered as a failed application of rev, as any other (stall):
+	// the next look reads the record again and reports from what it says.
+	stale := func(err error, rev string) bool {
+		if !errors.Is(err, errStateReread) {
+			return false
+		}
+		known, failed = nil, true
+		if ctx.Err() == nil {
+			s.stall(sc.ID, rev, "apply.failed")
+		}
+		return true
+	}
 	target := filepath.Join(s.o.SyncDir, name)
 	if err := realDir(target); err != nil {
 		return err
@@ -657,6 +674,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return errors.Join(errUnfinished, err)
 		}
 	} else if err := s.recover(ctx, dir, t, r, &l); err != nil {
+		if errors.Is(err, errStateReread) {
+			// Nothing is reported from l (stale); the stall below is as
+			// for any failure of the recovery.
+			known = nil
+		}
 		if ctx.Err() == nil {
 			if wasRemembered {
 				// The same failure, tried again: remembered as it was.
@@ -745,6 +767,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		switch {
 		case err == nil:
 			current = true
+		case stale(err, head.ID):
+			return err
 		case ctx.Err() != nil:
 			return err
 		default:
@@ -779,6 +803,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		} else if len(lc.missing) > 0 {
 			// Files of the revision that were never put here.
 			if err := s.place(ctx, dir, t, r, &l, lc.missing); err != nil {
+				if stale(err, l.RevisionID) {
+					return err
+				}
 				failed = true
 				if ctx.Err() != nil {
 					return err
@@ -808,6 +835,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// look, whether or not anything changed here (publish).
 		if _, waits := s.failed[sc.ID]; current && (len(sub.changes) > 0 || len(l.proposals()) > 0) && !waits {
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
+			rev := became.ID
+			if rev == "" {
+				rev = l.RevisionID
+			}
+			if stale(err, rev) {
+				return err
+			}
 			if err != nil && became.ID == "" && ctx.Err() == nil {
 				// Not sent: the Control Plane could not be reached, or an
 				// operation of this look ran out of its own time (its
@@ -891,6 +925,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 					return err
 				}
 			}
+		} else if stale(err, l.RevisionID) {
+			return err
 		} else if ctx.Err() != nil {
 			return err
 		} else {
