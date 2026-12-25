@@ -1641,7 +1641,7 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 		return &errJournalStays{errors.Join(left, errors.New("configsync: a path ended uncertain in a run that holds no record"))}
 	}
 	retired := p.retire(l)
-	if err := mark(u, l, dir); err != nil {
+	if err := p.t.markUncertain(u, l, dir); err != nil {
 		return errors.Join(left, err)
 	} else if retired && len(u) == 0 {
 		if err := l.save(dir); err != nil {

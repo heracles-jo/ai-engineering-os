@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -161,52 +162,68 @@ func (r repo) takenElsewhere(ctx context.Context, pack []byte) error {
 }
 
 // badBytes reports whether git, ending with a status that is not
-// success, said that the pack's bytes are bad: only then is its failure a
-// judgement of the pack (Codex round 6, R5-M4 continued). It reads what
-// git index-pack writes of data it does not take: the messages below,
-// each in git 2.56.1's builtin/index-pack.c (and checked in its binary),
-// written in the C locale because gitexec sets LC_ALL=C ("fatal: early
-// EOF", "fatal: pack has bad object at offset 12: inflate returned -3",
-// "fatal: fsck error in packed object" after the fsck finding, ...).
-// Anything else (a fault of this PC, whether git names it — "unable to
-// create thread: Resource temporarily unavailable", "write error: No
-// space left on device" — or not, a message of another git, none at all)
-// is no evidence against the pack: an error of the look, which the
-// ordinary retry takes up, and never a refusal that is remembered. A
-// message that names both is taken for a fault of this PC
-// (faultOfThisPC).
+// success, said that the bytes it received are bad: only then is its
+// failure a judgement of the pack (Codex rounds 6 and 7, R5-M4). A line
+// of what git wrote must be, whole, one of git index-pack's own
+// diagnostics in the form git dies with ("fatal: " and the message's
+// fixed words, in the C locale gitexec sets): words of a message inside
+// a path git quotes, or on a line of another kind, are no diagnostic.
+//
+// Kept are the diagnostics that index-pack gives about the bytes it
+// was given (builtin/index-pack.c of git 2.56.1; each message also
+// checked in the installed binary): those of its first pass over its
+// input (fill and use, parse_pack_header, unpack_raw_entry and
+// unpack_entry_data, and the trailer check of parse_pack_objects), and
+// those of its second pass that come after the data was read again from
+// the pack it wrote and inflated with its zlib checksum (Adler-32)
+// verified (unpack_data dies unless the stream ends whole and as long as
+// before): a delta that does not apply, the fsck of objects, unresolved
+// deltas. What that reading again says when it fails is not kept, for
+// it may be of this PC's file and not of the bytes: "premature end of
+// pack file" (pread found less), "serious inflate inconsistency" (the
+// bytes read again did not inflate as before); "cannot pread pack file"
+// names its reason (faultOfThisPC or none: an error of the look). Nor
+// are messages about the repository's own objects ("SHA1 COLLISION"),
+// the platform ("off_t", "object size too large for this platform") or
+// a file given as input ("junk at the end": the input here is a pipe).
+//
+// Anything else (a fault of this PC, whether git names it or not, a
+// message of another git, none at all) is no evidence against the pack:
+// an error of the look, which the ordinary retry takes up, and never a
+// refusal that is remembered. A line that names a fault of this PC
+// vetoes it as well (faultOfThisPC).
 func badBytes(err error) bool {
 	var failed *gitexec.Error
 	if !errors.As(err, &failed) || faultOfThisPC(err) {
 		return false
 	}
-	for _, said := range []string{
-		"early EOF",
-		"pack signature mismatch",
-		"pack version",
-		"pack has bad object at offset",
-		"inflate returned",
-		"serious inflate inconsistency",
-		"unknown object type",
-		"premature end of pack file",
-		"offset value overflow for delta base object",
-		"delta base offset is out of bound",
-		"failed to apply delta",
-		"unresolved delta",
-		"used more bytes than were available",
-		"pack has junk at the end",
-		"pack is corrupted",
-		"pack exceeds maximum allowed size",
-		"fsck error in packed object",
-		"Not all child objects of",
-		"SHA1 COLLISION FOUND",
-	} {
-		if strings.Contains(failed.Stderr, said) {
+	for _, line := range strings.Split(failed.Stderr, "\n") {
+		if receivedBad.MatchString(strings.TrimRight(line, "\r")) {
 			return true
 		}
 	}
 	return false
 }
+
+// receivedBad is a whole line of git index-pack's diagnostics about the
+// bytes on its input (badBytes).
+var receivedBad = regexp.MustCompile(`^fatal: (` +
+	`early EOF` +
+	`|used more bytes than were available` +
+	`|pack signature mismatch` +
+	`|pack version [0-9]+ unsupported` +
+	`|pack is corrupted \(SHA1 mismatch\)` +
+	`|pack has bad object at offset [0-9]+: (` +
+	`inflate returned -?[0-9]+` +
+	`|offset value overflow for delta base object` +
+	`|delta base offset is out of bound` +
+	`|unknown object type -?[0-9]+` +
+	`|failed to apply delta)` +
+	`|pack has [0-9]+ unresolved deltas?` +
+	`|fsck error in packed object` +
+	`|invalid blob object [0-9a-f]+` +
+	`|invalid (commit|tree|tag)` +
+	`|Not all child objects of [0-9a-f]+ are reachable)$`)
 
 // faultOfThisPC reports whether git, ending with a status that is not
 // success, said that a call to the system failed for a reason of this PC

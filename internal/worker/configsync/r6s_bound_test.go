@@ -70,7 +70,7 @@ func TestR6S4TheirsReplacesOnlyWhatTheLastLookFound(t *testing.T) {
 // file in the other directory holds the very bytes the Worker found in the
 // directory it looked at. Equal content is no proof of the same
 // directory: what the record says was found is bound to the directory it
-// was found in (its identity, ledger.Bound), and a command in another
+// was found in (its identity, conflict.In), and a command in another
 // directory changes nothing and keeps the mark, --theirs and --mine alike
 // (--mine would end the mark of the directory of before). (At 0e55baf
 // --theirs answered with success, put "A\n" over the new file and ended

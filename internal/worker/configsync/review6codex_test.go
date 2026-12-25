@@ -368,8 +368,8 @@ func TestAFailedSettlingMarksWhatItFoundUncertain(t *testing.T) {
 }
 
 // The binding of the Syncer side's R5-H7B fix, for the personal scope:
-// the survey records the identity of the directory it found the marks in
-// (ledger.Bound), in the same save as what it found. A personal directory
+// each mark records the identity of the directory it was found in
+// (conflict.In), in the same save as what it found. A personal directory
 // made anew under the same name, with the mark of the directory (.aeos-dir)
 // and the same bytes copied in, is another: a command there changes
 // nothing and the mark stays, until the Worker looked at it.
@@ -377,8 +377,8 @@ func TestThePersonalRecordIsBoundToTheDirectoryLookedAt(t *testing.T) {
 	t.Parallel()
 	e := r5Both(t)
 	e.uncertainAt(e.personal, "a.md", "same\n")
-	if l := e.onDisk(e.personal); l.Bound == "" {
-		t.Fatal("the look did not bind the personal record to its directory")
+	if l := e.onDisk(e.personal); l.Uncertain["a.md"].In == "" {
+		t.Fatal("the mark does not name the personal directory it was found in")
 	}
 	mark, err := os.ReadFile(e.path("personal/" + markFile))
 	if err != nil {

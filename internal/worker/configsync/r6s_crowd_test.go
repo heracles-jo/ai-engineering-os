@@ -5,7 +5,6 @@ package configsync
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"testing"
 )
 
@@ -26,7 +25,6 @@ func TestR6S6ProposalsThatWaitDoNotFillTheLimit(t *testing.T) {
 	e.plane.publish(e.personal, map[string]string{"a.md": "A\n"})
 	e.looks(2)
 	e.plane.delay = func([]byte) bool { return true }
-	dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
 	for i := range maxUnanswered {
 		p := fmt.Sprintf("f%d.md", i)
 		content := fmt.Sprintf("change %d\n", i)
@@ -40,7 +38,7 @@ func TestR6S6ProposalsThatWaitDoNotFillTheLimit(t *testing.T) {
 			t.Fatalf("change %d was not sent as a proposal of its own: %+v", i, l.Proposed)
 		}
 		// The path of the proposal just sent comes to wait for the user.
-		if err := mark(map[string]conflict{p: {Mine: sha256Hex([]byte(content))}}, &l, dir); err != nil {
+		if err := e.mark(e.personal, map[string]conflict{p: {Mine: sha256Hex([]byte(content))}}, &l); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -79,7 +77,6 @@ func TestR6S6ProposalsResolvedSinceDoNotFillTheLimit(t *testing.T) {
 	e.plane.publish(e.personal, map[string]string{"a.md": "A\n"})
 	e.looks(2)
 	e.plane.delay = func([]byte) bool { return true }
-	dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
 	for i := range maxUnanswered + 1 {
 		p := fmt.Sprintf("f%d.md", i)
 		content := fmt.Sprintf("change %d\n", i)
@@ -92,7 +89,7 @@ func TestR6S6ProposalsResolvedSinceDoNotFillTheLimit(t *testing.T) {
 		if l.Proposed == nil || l.Proposed.Changes[p] == "" {
 			t.Fatalf("change %d was not sent as a proposal of its own: %+v", i, l.Proposed)
 		}
-		if err := mark(map[string]conflict{p: {Mine: sha256Hex([]byte(content))}}, &l, dir); err != nil {
+		if err := e.mark(e.personal, map[string]conflict{p: {Mine: sha256Hex([]byte(content))}}, &l); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -128,7 +125,6 @@ func TestR6S6AProposalRefusedLeavesNoneToSendAndNothingBlocked(t *testing.T) {
 	e.plane.publish(e.personal, map[string]string{"a.md": "A\n"})
 	e.looks(2)
 	e.plane.delay = func([]byte) bool { return true }
-	dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
 	for i := range maxUnanswered {
 		p := fmt.Sprintf("f%d.md", i)
 		content := fmt.Sprintf("change %d\n", i)
@@ -141,7 +137,7 @@ func TestR6S6AProposalRefusedLeavesNoneToSendAndNothingBlocked(t *testing.T) {
 		if l.Proposed == nil || l.Proposed.Changes[p] == "" {
 			t.Fatalf("change %d was not sent as a proposal of its own: %+v", i, l.Proposed)
 		}
-		if err := mark(map[string]conflict{p: {Mine: sha256Hex([]byte(content))}}, &l, dir); err != nil {
+		if err := e.mark(e.personal, map[string]conflict{p: {Mine: sha256Hex([]byte(content))}}, &l); err != nil {
 			t.Fatal(err)
 		}
 	}

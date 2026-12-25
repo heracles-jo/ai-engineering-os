@@ -139,16 +139,18 @@ func (t tree) planFor(l ledger, applied, target map[string]string, own bool, unp
 	return t.plan(applied, target, own, unplaced, l.Uncertain)
 }
 
-// sees records what each path that waits for the user holds at this look:
-// found is what the look found by path (the SHA-256 of a file, absent,
-// unsafe). The mark stays whatever that is; what it says the path holds is
-// what the status and the report show (shown, reportable), so that they
-// say what is there now and not what was there when the path was marked.
+// sees records what each path that waits for the user holds at this look,
+// and where: found is what the look found by path (the SHA-256 of a file,
+// absent, unsafe), in the directory in (tree.self of the tree it read
+// through). The mark stays whatever that is; what it says the path holds,
+// and in which directory, is what the status, the report and resolve go
+// by (shown, reportable, foundHere), so that they say what is there now
+// and not what was there when the path was marked (binding invariant 3).
 // It says whether l is another than before.
-func (l *ledger) sees(found map[string]string) (changed bool) {
+func (l *ledger) sees(found map[string]string, in string) (changed bool) {
 	for p, c := range l.Uncertain {
-		if now := found[p]; c.Mine != now {
-			c.Mine = now
+		if now := found[p]; c.Mine != now || c.In != in {
+			c.Mine, c.In = now, in
 			l.Uncertain[p] = c
 			changed = true
 		}
@@ -159,13 +161,12 @@ func (l *ledger) sees(found map[string]string) (changed bool) {
 // seesWaiting is sees for a scope whose directory no survey reads (the
 // shared one): each path that waits is looked at by itself.
 func (t tree) seesWaiting(l *ledger) (changed bool, err error) {
-	if l.RevisionID == "" && len(l.Uncertain) == 0 {
-		// A record that follows nothing and holds no mark has nothing
-		// to bind, and is not written for it.
+	if len(l.Uncertain) == 0 {
 		return false, nil
 	}
-	if changed, err = t.bindTo(l); err != nil || len(l.Uncertain) == 0 {
-		return changed, err
+	in, err := t.self()
+	if err != nil {
+		return false, err
 	}
 	found := make(map[string]string, len(l.Uncertain))
 	for p := range l.Uncertain {
@@ -175,42 +176,53 @@ func (t tree) seesWaiting(l *ledger) (changed bool, err error) {
 		}
 		found[p] = now
 	}
-	return l.sees(found) || changed, nil
+	return l.sees(found, in), nil
 }
 
-// bindTo records in l that what its marks say a path holds is found in
-// the directory of t (ledger.Bound). It is called where that is found
-// (seesWaiting), so that the record names the directory the finding is
-// of. It says whether l is another than before.
-func (t tree) bindTo(l *ledger) (changed bool, err error) {
-	id, err := t.identity(".")
-	if err != nil {
-		return false, err
-	}
-	if l.Bound == id {
-		return false, nil
-	}
-	l.Bound = id
-	return true, nil
-}
-
-// boundHere is nil when what l's marks say a path holds was found in the
-// directory of t (bindTo); else why a command that acts on it does not.
-// A record of the shared scope that names no directory yet names none of
-// t either. One of the owner's own scope that names none is bound by the
-// mark of its directory (openLocked) until a look records it.
-func (t tree) boundHere(l ledger) error {
-	if l.Bound == "" && l.Kind != "tenant" {
+// foundHere is nil when the path p, which waits for the user in l (waits),
+// was found in the directory of t: what the record says p holds is of
+// this directory, and resolve may act on it (binding invariant 4); else
+// why it does not. Where the system gives no identity (self ""), the
+// content check of resolve (lastFound) is the only one.
+func (t tree) foundHere(l ledger, p string, waits bool) error {
+	if !waits {
 		return nil
 	}
-	id, err := t.identity(".")
+	here, err := t.self()
+	if err != nil || here == "" {
+		return err
+	}
+	if l.Uncertain[p].In != here {
+		return fmt.Errorf("configsync: %s was found in another directory than the one given now (another --sync-dir, the directory was made anew or remounted), or was not looked at since this Worker started: nothing is changed and the mark stays; run the Worker so that it looks at it, see 'config status', then try again", p)
+	}
+	return nil
+}
+
+// markUncertain records in l the paths that ended uncertain (ADR-037 A 2),
+// at once and durably: in either kind of scope, no look publishes such a
+// path, puts anything there or takes anything from it before the user
+// resolves it. Each mark says, in the same save, the directory it was
+// found in: t's, the tree whose placer concluded or whose recovery found
+// it (binding invariant 3; Codex R7-H2).
+func (t tree) markUncertain(u map[string]conflict, l *ledger, dir string) error {
+	if len(u) == 0 {
+		return nil
+	}
+	in, err := t.self()
 	if err != nil {
 		return err
 	}
-	if l.Bound == "" || id != l.Bound {
-		return fmt.Errorf("configsync: the %s directory is not the one the Worker found its marks in at its last look (another --sync-dir, or the directory was made anew): nothing is changed and the marks stay; run the Worker so that it looks at it, see 'config status', then try again", kindDirs[l.Kind])
+	if l.Uncertain == nil {
+		l.Uncertain = map[string]conflict{}
 	}
-	return nil
+	for p, c := range u {
+		if before, already := l.Uncertain[p]; already {
+			c.Base = before.Base
+		}
+		c.In = in
+		l.Uncertain[p] = c
+	}
+	return l.save(dir)
 }
 
 // UncertainPath is a path that waits for 'config resolve' because the

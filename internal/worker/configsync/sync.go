@@ -676,7 +676,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		delete(s.stalled, sc.ID)
 	}
 	if _, waits := s.stalled[sc.ID]; waits {
-		if j, err := loadJournal(dir); err != nil || (j != nil && j.ToCommit != l.GitCommit) {
+		// The journal is judged here as in takeUp (ownJournal): one of
+		// another directory stops the look before anything is written in
+		// the scope or its record (Codex R7-H1).
+		if j, err := t.ownJournal(dir); err != nil || (j != nil && j.ToCommit != l.GitCommit) {
 			return errors.Join(errUnfinished, err)
 		}
 	} else if err := s.recover(ctx, dir, t, r, &l); err != nil {
@@ -719,7 +722,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if err != nil {
 			return err
 		}
-		l.rebind(id)
+		if err := l.rebind(dir, id); err != nil {
+			return err
+		}
 		if err := l.save(dir); err != nil {
 			return err
 		}
@@ -2500,7 +2505,11 @@ func (t tree) takeUp(a application) error {
 		return &errUnread{err}
 	}
 	*a.l = l
-	j, err := loadJournal(a.dir)
+	// The journal is of one directory: another given at the same path
+	// (another sync directory, a volume not mounted, the directory made
+	// anew) holds nothing it tells of. Nothing of it is done here, and it
+	// stays, until its directory is back (ownJournal; Codex R6-H1).
+	j, err := t.ownJournal(a.dir)
 	if err != nil {
 		return err
 	}
@@ -2509,18 +2518,6 @@ func (t tree) takeUp(a application) error {
 		// none; a staging directory left is of none either.
 		dropKept(a.dir)
 		return t.sweep()
-	}
-	if j.Root != "" {
-		// The journal is of one directory: another given at the same
-		// path (another sync directory, a volume not mounted, the
-		// directory made anew) holds nothing it tells of. Nothing of it
-		// is done here, and it stays, until its directory is back
-		// (Codex R6-H1).
-		if self, err := t.self(); err != nil {
-			return err
-		} else if self != j.Root {
-			return errOtherDirectory
-		}
 	}
 	return t.recover(a, j, j.ToCommit == l.GitCommit || j.Kind == "put")
 }
@@ -2539,6 +2536,9 @@ func (t tree) started(dir string, j *journal) (*placer, *fileLog, error) {
 	}
 	j.Gen = gen
 	if j.Root, err = t.self(); err != nil {
+		return nil, nil, err
+	}
+	if j.Dir, err = t.mark(); err != nil {
 		return nil, nil, err
 	}
 	if err := j.save(dir); err != nil {
@@ -2571,26 +2571,6 @@ func (p *placer) durable(changes []change) error {
 		paths = append(paths, c.Path)
 	}
 	return p.t.flushDirs(paths)
-}
-
-// mark records in l the paths that ended uncertain (ADR-037 A 2), at once
-// and durably: in either kind of scope, no look publishes such a path,
-// puts anything there or takes anything from it before the user resolves
-// it.
-func mark(u map[string]conflict, l *ledger, dir string) error {
-	if len(u) == 0 {
-		return nil
-	}
-	if l.Uncertain == nil {
-		l.Uncertain = map[string]conflict{}
-	}
-	for p, c := range u {
-		if before, already := l.Uncertain[p]; already {
-			c.Base = before.Base
-		}
-		l.Uncertain[p] = c
-	}
-	return l.save(dir)
 }
 
 // undo undoes what the journal of p says the Worker did, from the
@@ -2746,7 +2726,7 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 	}
 	defer p.close()
 	if err := p.settleAll(); err != nil {
-		return errors.Join(err, mark(p.uncertainties(), a.l, a.dir))
+		return errors.Join(err, t.markUncertain(p.uncertainties(), a.l, a.dir))
 	}
 	var left error
 	switch {

@@ -117,15 +117,6 @@ type ledger struct {
 	// from it, until the user resolves it (resolve). Unlike a conflict, no
 	// look ends one by what the file holds, and neither does a restart.
 	Uncertain map[string]conflict `json:"uncertain,omitempty"`
-	// Bound is which directory (its identity: device and inode where the
-	// system has them, tree.identity) the Worker found what Uncertain
-	// says a path holds in, at its last look (bindTo). A command that
-	// acts on that finding (resolve) acts only in that directory: equal
-	// content in another one is no proof of the same file (Codex round
-	// 6, R5-H7B). "" before any look recorded it. An addition to the
-	// PROPOSED version 3 of this record, awaiting the owner's approval
-	// with it (ADR-018 decision 5).
-	Bound string `json:"bound,omitempty"`
 	// RefusedFiles are the files the Control Plane would not take, by
 	// path, with the content it refused: they are left out while they
 	// hold it.
@@ -170,6 +161,14 @@ type conflict struct {
 	Base   string `json:"base"`
 	Mine   string `json:"mine"`
 	Theirs string `json:"theirs"`
+	// In, of a path that waits for the user (ledger.Uncertain), is the
+	// directory Mine was found in: tree.self of the tree it was read
+	// through, written in the same save as Mine (markUncertain, sees).
+	// resolve acts only in that directory (foundHere). "" where the
+	// system gives no identity, and in a mark written before. An
+	// addition to the PROPOSED version 3 of this record, awaiting the
+	// owner's approval with it (ADR-018 decision 5).
+	In string `json:"in,omitempty"`
 }
 
 // proposed is a commit the Worker sent to be published. Changes is by
@@ -238,7 +237,7 @@ type refusedProposal struct {
 func (l ledger) carry() ledger {
 	return ledger{
 		Version: ledgerVersion, ScopeID: l.ScopeID, Kind: l.Kind,
-		Dir: l.Dir, Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, Uncertain: l.Uncertain, Bound: l.Bound, RefusedFiles: l.RefusedFiles,
+		Dir: l.Dir, Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, Uncertain: l.Uncertain, RefusedFiles: l.RefusedFiles,
 		Proposed: l.Proposed, Unanswered: l.Unanswered,
 	}
 }
@@ -247,7 +246,18 @@ func (l ledger) carry() ledger {
 // that is marked id from now on. What l says of the revision stays. What
 // it says of the directory does not: no file of the revision is known to
 // be there, and which files were there before is found out anew.
-func (l *ledger) rebind(id string) {
+//
+// Not while an application that did not end has its journal in dir (the
+// record's directory, state): what the record says of the directory is
+// what that journal is recovered against, so it waits (errUnfinished)
+// until the journal is taken up in its own directory (ADR-037 J5,
+// invariant 1; TestR7DirChangesOnlyInRebind).
+func (l *ledger) rebind(dir, id string) error {
+	if _, err := os.Lstat(filepath.Join(dir, journalFile)); err == nil {
+		return errUnfinished
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
 	l.Dir, l.Unplaced = id, nil
 	if len(l.Files) > 0 {
 		l.Unplaced = keys(l.Files)
@@ -257,6 +267,7 @@ func (l *ledger) rebind(id string) {
 	// does what is uncertain: only the user ends it.
 	l.Surveyed, l.Held, l.Conflicts, l.RefusedFiles, l.RefusedProposal = false, nil, nil, nil, nil
 	l.Drift, l.Pending, l.Unsynced, l.Why = 0, 0, 0, nil
+	return nil
 }
 
 type fetched struct {
@@ -305,6 +316,11 @@ type journal struct {
 	// (tree.self): a recovery takes the journal up only in that
 	// directory. "" where the system gives none.
 	Root string `json:"root,omitempty"`
+	// Dir is the mark of the owner's own directory the journal is of
+	// (tree.mark), "" for the shared one: what binds the journal where
+	// the system gives no identity (owns). An addition to the PROPOSED
+	// journal version 4, awaiting the owner's approval with it.
+	Dir string `json:"dir,omitempty"`
 	// Stage is the identity of the staging directory the Worker made,
 	// and Steps say, by path, what the Worker did there (ADR-037 A 6):
 	// both are read from the log (logFile), not from the head.

@@ -124,8 +124,8 @@ func whereDone(t *testing.T, fset *token.FileSet, files []*ast.File) (sends, pla
 }
 
 // outOfPlace returns what whereDone found where it may not be done.
-// Besides uncertain.go, the map is read by mark (which writes the marks),
-// by the command that resolves a path (the user's decision; the engine's
+// Besides uncertain.go (where markUncertain writes the marks), the map is
+// read by the command that resolves a path (the user's decision; the engine's
 // placement block there marks what ended uncertain), and by carry, which
 // hands it on to the record of the next revision as it is.
 func outOfPlace(sends, plans, reads []string) []string {
@@ -140,7 +140,7 @@ func outOfPlace(sends, plans, reads []string) []string {
 			out = append(out, "plans: "+at)
 		}
 	}
-	allowed := map[string]bool{"sync.go mark": true, "manage.go resolve": true, "ledger.go carry": true}
+	allowed := map[string]bool{"manage.go resolve": true, "ledger.go carry": true}
 	for _, at := range reads {
 		if !strings.HasPrefix(at, "uncertain.go ") && !allowed[at] {
 			out = append(out, "reads the map of what waits: "+at)

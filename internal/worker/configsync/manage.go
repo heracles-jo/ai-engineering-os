@@ -461,7 +461,7 @@ func scopeOf(root, p string) (string, error) {
 // resolve is Resolve at the desk d, of the path p, which is in conflict
 // (conflicting) or uncertain (waits) there, or neither.
 func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits bool) error {
-	if err := d.t.boundHere(d.l); err != nil {
+	if err := d.t.foundHere(d.l, p, waits); err != nil {
 		return err
 	}
 	if mine {
