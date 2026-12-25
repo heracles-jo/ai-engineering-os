@@ -750,6 +750,37 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	}
 
 	report := Report{ScopeID: sc.ID, AppliedRevisionID: l.RevisionID}
+	// unfinished says err is an application that was not undone though
+	// the record was read back (errNotUndone.reread; stale ends the look
+	// where it was not): the journal stays, and the directory holds part
+	// of a revision the record does not name. leave then ends the look of
+	// the scope: nothing found in that directory is written into the
+	// record or published from it (a survey there would read the half of
+	// the revision as this PC's changes), and the report is the record's,
+	// failed as the caller made it. In the shared scope the drift is
+	// counted and its count kept in the record, as a look does while a
+	// failure is remembered (stateOf reports it): a count, which nothing
+	// publishes or places from. The next look after the retry time takes
+	// the journal up first.
+	unfinished := func(err error) bool {
+		var notUndone *errNotUndone
+		return errors.As(err, &notUndone) && notUndone.reread
+	}
+	leave := func() error {
+		report.Drift, report.Pending, report.Unsynced, report.Conflicts = l.Drift, l.Pending, l.Unsynced, l.conflicts()
+		if !own {
+			if found, err := t.planFor(l, l.Files, l.Files, false, nil); err == nil && l.Drift != found.drift {
+				l.Drift = found.drift
+				if err := l.save(dir); err != nil {
+					return err
+				}
+			}
+			report.Drift = l.Drift
+		}
+		report.AppliedRevisionID = l.RevisionID
+		reported = true
+		return s.send(ctx, report)
+	}
 	// The head is what is applied when it names the same revision and
 	// the same commit. The same revision with another commit is not: a
 	// revision does not change, so somebody changed what is said of it.
@@ -782,6 +813,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		default:
 			failed = true
 			s.applyFailed(&report, sc.ID, *head, err)
+			if unfinished(err) {
+				return leave()
+			}
 		}
 	}
 
@@ -821,6 +855,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
 				s.writeFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
 				current = false
+				if unfinished(err) {
+					return leave()
+				}
 			}
 			if lc, _, err = t.survey(&l); err != nil {
 				return err
@@ -876,6 +913,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				// The revision the changes became was not applied.
 				current, failed = false, true
 				s.applyFailed(&report, sc.ID, became, err)
+				if unfinished(err) {
+					return leave()
+				}
 			default:
 				s.log.Warn("changes were not published this time", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			}
@@ -941,6 +981,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			failed = true
 			s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			s.writeFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
+			if unfinished(err) {
+				return leave()
+			}
 		}
 	}
 	report.AppliedRevisionID = l.RevisionID
