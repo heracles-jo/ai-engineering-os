@@ -82,3 +82,108 @@ func TestTheMatrixRejectsAnOutcomeOwnerDecision28Declined(t *testing.T) {
 		t.Fatal("the file of before put back, and the mark cleared, after a move of an object that was not the Worker's, is accepted")
 	}
 }
+
+// beforeFirst returns the index of the last boundary named name before the
+// first one named next in the run of base.
+func beforeFirst(t *testing.T, base matrixRun, name, next string) int {
+	t.Helper()
+	last := -1
+	for i, b := range runMatrix(t, base).trace {
+		if b == next {
+			if last < 0 {
+				t.Fatalf("no %q before %q", name, next)
+			}
+			return last
+		}
+		if b == name {
+			last = i
+		}
+	}
+	t.Fatalf("no boundary %q", next)
+	return -1
+}
+
+// realCell runs run, fails the test where the cell did nothing of what it
+// names or its real outcome is rejected, and returns the outcome.
+func realCell(t *testing.T, run matrixRun) matrixResult {
+	t.Helper()
+	res := runMatrix(t, run)
+	if len(res.inert) > 0 {
+		t.Fatalf("the cell did nothing of what it names: %q", res.inert)
+	}
+	if bad := res.check(run); len(bad) > 0 {
+		t.Fatalf("the real outcome is rejected: %q", bad)
+	}
+	return res
+}
+
+// Codex R5-M5, the seventh review (TestZZUnmade): a replacement or a
+// creation whose move is recorded; the user saves by rename right then,
+// and the Worker stops right before the move (an error there, or the
+// process dies). The staged file is intact and nothing was displaced: the
+// journal tells that the move was not made, and the user's save is an
+// ordinary change. A mark there is wrong.
+func TestTheMatrixRejectsAMarkWhereAMoveRecordedWasFoundNotMade(t *testing.T) {
+	t.Parallel()
+	for _, op := range matrixOps[:2] {
+		for _, stop := range []string{"stop", "crash"} {
+			t.Run(op.name+"/"+stop, func(t *testing.T) {
+				t.Parallel()
+				base := matrixRun{op: op, fail: failNone}
+				i := beforeFirst(t, base, "journal "+matrixPath, "rename "+matrixPath)
+				run := base
+				run.at = map[int]action{i: actionNamed("save by rename"), i + 1: actionNamed(stop)}
+				res := realCell(t, run)
+				if res.ledger.Uncertain == nil {
+					res.ledger.Uncertain = map[string]conflict{}
+				}
+				res.ledger.Uncertain[matrixPath] = conflict{Mine: sha256Hex([]byte(res.files[matrixPath]))}
+				if bad := res.check(run); len(bad) == 0 {
+					t.Fatal("a mark where the move recorded is found not made, and the stage intact, is accepted")
+				}
+			})
+		}
+	}
+}
+
+// Codex R5-M5, the seventh review (TestZZMissingUnmade): a removal whose
+// move is recorded; the user removes the file right then, and the
+// process dies right before the move. Neither end holds anything: nobody
+// can tell whether the Worker's move was made, and the path must be
+// marked. (Where the move's call returns an error instead, the run knows
+// it was not made: no mark is needed; Claude's N1 of the sixth review.)
+func TestTheMatrixRejectsNoMarkWhereNeitherEndOfAMoveHoldsAnything(t *testing.T) {
+	t.Parallel()
+	base := matrixRun{op: matrixOps[2], fail: failNone}
+	i := beforeFirst(t, base, "journal "+matrixPath, "rename "+matrixPath)
+	run := base
+	run.at = map[int]action{i: actionNamed("delete"), i + 1: actionNamed("crash")}
+	res := realCell(t, run)
+	if _, marked := res.ledger.Uncertain[matrixPath]; !marked {
+		t.Fatal("the real outcome is not marked")
+	}
+	delete(res.ledger.Uncertain, matrixPath)
+	if bad := res.check(run); len(bad) == 0 {
+		t.Fatal("no mark where neither end of a recorded move holds anything is accepted")
+	}
+}
+
+// Codex R5-M5, the seventh review (TestZZOracleMore): the staged file is
+// replaced right before the exchange (owner decision 28); the application
+// fails and the path is marked. The record naming the revision as applied
+// is wrong.
+func TestTheMatrixRejectsARevisionRecordedAppliedAfterOwnerDecision28(t *testing.T) {
+	t.Parallel()
+	base := matrixRun{op: matrixOps[0], fail: failNone}
+	i := boundaryOf(t, base, "rename "+matrixPath)
+	run := base
+	run.at = map[int]action{i: actionNamed("staged replaced by rename")}
+	res := realCell(t, run)
+	if res.ledger.GitCommit == matrixTo {
+		t.Fatal("the real outcome is recorded as applied")
+	}
+	res.ledger.GitCommit = matrixTo
+	if bad := res.check(run); len(bad) == 0 {
+		t.Fatal("a revision recorded as applied after a move of an object that was not the Worker's is accepted")
+	}
+}
