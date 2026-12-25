@@ -224,6 +224,20 @@ package의 `_test.go`가 아닌 `.go` 전부, `wc -l`과 빈 줄·주석만인 �
 | 사적인 것의 검사(`git diff ea32584..HEAD`와 commit message에서 홈 경로·계정·host·주소·scratch 경로) | 없음 |
 | `python3 scripts/validate_bundle.py` | PASS |
 
+### 합친 head에서 (code `2ea1eab`, 기록 `06ab43b`, macOS arm64, 구현한 agent의 실행)
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l internal cmd`, `go vet ./internal/worker/... ./cmd/worker/...`(darwin, linux, windows, freebsd), `git diff --check ea32584..HEAD` | 깨끗, exit 0. 합칠 때 windows의 vet이 처음에 실패했다(위 `2ea1eab`의 뜻의 충돌) |
+| `go test -count=1 -timeout 60m ./internal/worker/configsync/` | exit 0, 401 s |
+| `go test -race -count=1 -timeout 90m ./internal/worker/configsync/` | exit 0, 610 s (load 27–39), DATA RACE 없음 |
+| `go test -count=1 -timeout 60m ./internal/worker/... ./cmd/worker/...` | exit 0, 405 s |
+| `make check` | exit 0, 567 s |
+| `make test-integration` | exit 0, 1342 s (gatesmoke ok, configsync ok) |
+| 사적인 것의 검사(`git diff ea32584..HEAD`와 commit message), `python3 scripts/validate_bundle.py` | 없음, PASS |
+
+Windows의 test(`TestR7WindowsSelfFromTheHeldHandle`)와 Windows에서의 `dirID`는 이 PC에서 돌지 않는다(vet만): Windows CI가 필요하다.
+
 ## 리뷰 6차의 수정 (7회차: `ad319a7` 뒤의 commit, 8회차 리뷰 전)
 
 2026-12-25. 리뷰 6차는 `ad319a7`(CI run 51765112570, 다섯 job 통과)을 보았다. Codex CLI는 FAIL(새 high 둘, 이어진 medium 셋), 새 문맥 Claude는 소유자의 답을 기다리는 행 밖의 high·medium이 없고 low만이다. 이 절은 구현한 쪽(엔진, Claude Code의 agent)의 기록이고 독립 검증이 아니다: 아래의 "고쳤다"는 구현자의 말이고, finding을 닫는 것은 그것을 낸 reviewer다. reviewer가 쓴 test 파일은 지워져 있어 재현은 reviewer가 적은 걸음대로 새로 썼다.
