@@ -3,7 +3,9 @@
 package configsync
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -106,13 +108,14 @@ func TestAFilePutIntoADirectoryAboutToBeRemovedIsNotTakenOutOfTheScope(t *testin
 		var stop atomic.Bool
 		done := make(chan struct{})
 		started := false
+		var put error
 		_ = c.apply(func(step, p string) error {
 			if step != "note" || p != "e" || started {
 				return nil
 			}
 			started = true
-			if err := os.WriteFile(filepath.Join(e, "new.md"), []byte("N\n"), 0o644); err != nil {
-				return err
+			if put = os.WriteFile(filepath.Join(e, "new.md"), []byte("N\n"), 0o644); put != nil {
+				return put
 			}
 			go func() {
 				defer close(done)
@@ -123,8 +126,10 @@ func TestAFilePutIntoADirectoryAboutToBeRemovedIsNotTakenOutOfTheScope(t *testin
 			return nil
 		})
 		stop.Store(true)
-		if !started {
-			t.Fatal("no removal of the directory was begun: the test does not run what it names")
+		if !started || put != nil {
+			// (The first record of the directory is the intent of its
+			// removal: the directory is there then.)
+			t.Fatalf("no removal of the directory was begun with the directory still there (begun %v: %v): the test does not run what it names", started, put)
 		}
 		<-done
 		if fileHoldsOrNone(c.dir, "e/new.md") != "N\n" {
@@ -454,6 +459,99 @@ func TestAPathLeftWaitingByACommandEndsWhenItsWayIsBack(t *testing.T) {
 			}
 			if _, err := os.Lstat(filepath.Join(personal, tmpDir)); err == nil {
 				t.Errorf("the staging directory is left")
+			}
+		})
+	}
+}
+
+// A journal of the build before the states of a directory's record
+// (ADR-037 "한 단계의 기록 규약": a record without a state is read as that
+// build wrote it), left as the pre-verification found it (B-1, FR-1,
+// PRE-1): that build removed the directory, made it again, lost the
+// record of the making, and had recorded the move of the new file under
+// it. It waited for ever. This build concludes from the log that nothing
+// of that move is under a directory the journal tells as removed and not
+// as made: the other end says whether the move was made, and the journal
+// ends. Nobody touches anything.
+func TestAJournalOfTheBuildBeforeTheStatesDoesNotWaitUnderADirectoryItRemoved(t *testing.T) {
+	t.Parallel()
+	b := protoBatches[0]
+	whole := newProtoCell(t, b, false, false)
+	whole.run(protoFault{at: -1})
+	for _, moved := range []bool{false, true} {
+		name, step := "the move not made", "rename"
+		if moved {
+			name, step = "the move made", "after"
+		}
+		t.Run(name, func(t *testing.T) {
+			at := -1
+			for i, e := range whole.runs[0] {
+				if e.step == step && e.path == "e/y.md" && at < 0 {
+					at = i
+				}
+			}
+			if at < 0 {
+				t.Fatalf("no boundary %s of e/y.md: the test does not run what it names", step)
+			}
+			c := newProtoCell(t, b, false, false)
+			if hit, _ := c.run(protoFault{at, protoDeath}); !hit {
+				t.Fatal("the boundary was not reached")
+			}
+			// The log as the build before wrote it, with the record of
+			// the making lost: no intents, no outcome "not", and the
+			// removal told without a state.
+			logAt := filepath.Join(c.state, logFile)
+			raw, err := os.ReadFile(logAt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out []byte
+			lost, removed := 0, 0
+			for _, line := range bytes.Split(bytes.TrimSuffix(raw, []byte("\n")), []byte("\n")) {
+				var r record
+				if err := json.Unmarshal(line, &r); err != nil {
+					t.Fatal(err)
+				}
+				if r.Way != nil {
+					switch r.Way.State {
+					case dirMade:
+						lost++
+						continue
+					case dirRemoved:
+						removed++
+						r.Way.State = ""
+					default:
+						continue
+					}
+					if line, err = json.Marshal(r); err != nil {
+						t.Fatal(err)
+					}
+				}
+				out = append(append(out, line...), '\n')
+			}
+			if lost == 0 || removed == 0 {
+				t.Fatalf("the log tells of %d makings and %d removals: the test does not run what it names", lost, removed)
+			}
+			if err := os.WriteFile(logAt, out, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			for n := 0; c.journal() && n < 4; n++ {
+				c.run(protoFault{at: -1})
+			}
+			if c.journal() {
+				t.Fatal("nobody touched anything, and the journal stays")
+			}
+			files, _, _ := c.tree()
+			l := c.record()
+			_, marked := l.Uncertain["e/y.md"]
+			t.Logf("the record names %q; the directory holds %v; marked %v", l.GitCommit, files, l.Uncertain)
+			if files["e/x.md"] != "A\n" && l.GitCommit != "to" {
+				t.Errorf("the revision is not applied, and e/x.md holds %q; it held %q", files["e/x.md"], "A\n")
+			}
+			// The file the build before moved under the directory whose
+			// making it lost is not taken for the user's without a mark.
+			if got, there := files["e/y.md"]; there && l.GitCommit != "to" && !marked {
+				t.Errorf("the revision is not applied, e/y.md holds %q, and the path is not marked", got)
 			}
 		})
 	}

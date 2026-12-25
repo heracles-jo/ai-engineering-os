@@ -308,10 +308,8 @@ func protoSame(a, b map[string]string) bool {
 }
 
 // quiet starts the Worker again until no journal is left, and holds the
-// cell against what holds in every cell. stays says a directory that
-// could not be removed may be left empty (the removal itself was made to
-// fail).
-func (c *protoCell) quiet(where string, stays bool) (starts int) {
+// cell against what holds in every cell.
+func (c *protoCell) quiet(where string) (starts int) {
 	t := c.t
 	t.Helper()
 	for c.journal() && starts < protoRuns+3 {
@@ -360,7 +358,7 @@ func (c *protoCell) quiet(where string, stays bool) (starts int) {
 	if !protoSame(files, want) {
 		t.Errorf("%s: the record names the revision %q, and the directory holds %v; want %v", where, l.GitCommit, files, want)
 	}
-	if len(empty) != 0 && !stays {
+	if len(empty) != 0 {
 		t.Errorf("%s: directories are left empty: %v", where, empty)
 	}
 	return starts
@@ -384,7 +382,7 @@ func TestTheDirectoryProtocolEndsByItself(t *testing.T) {
 				// The run nobody interrupts gives the boundaries.
 				whole := newProtoCell(t, b, fails, false)
 				whole.run(protoFault{at: -1})
-				whole.quiet("not interrupted", false)
+				whole.quiet("not interrupted")
 				events := whole.runs[0]
 				if len(events) == 0 {
 					t.Fatal("the run has no boundary: the test does not run what it names")
@@ -398,7 +396,7 @@ func TestTheDirectoryProtocolEndsByItself(t *testing.T) {
 							t.Errorf("%s: the boundary was not reached: the run is not the same each time", where)
 							continue
 						}
-						starts[c.quiet(where, how == protoError && e.step == "rmdir")]++
+						starts[c.quiet(where)]++
 					}
 				}
 				t.Logf("%d boundaries, %d cells; starts needed until the journal ended: %v", len(events), 3*len(events), starts)
@@ -434,7 +432,7 @@ func TestTheDirectoryProtocolEndsAfterASecondStop(t *testing.T) {
 							t.Errorf("%s: the boundary was not reached", where)
 							continue
 						}
-						c.quiet(where, false)
+						c.quiet(where)
 						cells++
 					}
 				}
@@ -455,7 +453,7 @@ func TestACommandsJournalEndsByItself(t *testing.T) {
 			t.Parallel()
 			whole := newProtoCell(t, b, false, true)
 			whole.run(protoFault{at: -1})
-			whole.quiet("not interrupted", true)
+			whole.quiet("not interrupted")
 			if files, empty, _ := whole.tree(); len(empty) != 0 || !protoSame(files, b.to()) {
 				t.Errorf("not interrupted: the directory holds %v, empty %v; want %v and none", files, empty, b.to())
 			}
@@ -467,7 +465,7 @@ func TestACommandsJournalEndsByItself(t *testing.T) {
 						t.Errorf("%s: the boundary was not reached", where)
 						continue
 					}
-					c.quiet(where, true)
+					c.quiet(where)
 				}
 			}
 		})

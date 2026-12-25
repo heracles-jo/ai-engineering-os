@@ -87,6 +87,47 @@ var wayChanges = []wayChange{
 			return os.Rename(filepath.Join(dir, "d-away"), filepath.Join(dir, "d"))
 		},
 	},
+	// A level that is no directory any more (fault-model row 18 names the
+	// link first): replaced by a link to where it went, and by a file.
+	{
+		name: "the level above replaced by a link to where it went", swapped: wayTop,
+		do: func(dir string) error {
+			return errors.Join(
+				os.Rename(filepath.Join(dir, "d"), filepath.Join(dir, "d-away")),
+				os.Symlink("d-away", filepath.Join(dir, "d")))
+		},
+		back: func(dir string) error {
+			return errors.Join(
+				os.Remove(filepath.Join(dir, "d")),
+				os.Rename(filepath.Join(dir, "d-away"), filepath.Join(dir, "d")))
+		},
+	},
+	{
+		name: "the directory replaced by a link to where it went", swapped: wayParent,
+		do: func(dir string) error {
+			return errors.Join(
+				os.Rename(filepath.Join(dir, "d", "sub"), filepath.Join(dir, "d", "sub-away")),
+				os.Symlink("sub-away", filepath.Join(dir, "d", "sub")))
+		},
+		back: func(dir string) error {
+			return errors.Join(
+				os.Remove(filepath.Join(dir, "d", "sub")),
+				os.Rename(filepath.Join(dir, "d", "sub-away"), filepath.Join(dir, "d", "sub")))
+		},
+	},
+	{
+		name: "the level above replaced by a file", swapped: wayTop,
+		do: func(dir string) error {
+			return errors.Join(
+				os.Rename(filepath.Join(dir, "d"), filepath.Join(dir, "d-away")),
+				os.WriteFile(filepath.Join(dir, "d"), []byte("f\n"), 0o644))
+		},
+		back: func(dir string) error {
+			return errors.Join(
+				os.Remove(filepath.Join(dir, "d")),
+				os.Rename(filepath.Join(dir, "d-away"), filepath.Join(dir, "d")))
+		},
+	},
 }
 
 // wayAt is a boundary of the application (the n-th time the seam is asked
@@ -308,6 +349,12 @@ func (c *wayCell) check(change wayChange, when string) {
 	if c.op.before != "" && !c.applied && !journal && !marked && at == "" && fileHoldsOrNone(c.dir, "d-away/sub/a.md") == "" && fileHoldsOrNone(c.dir, "d/sub-away/a.md") == "" {
 		t.Errorf("%s: the path is empty, the revision is not applied, the journal is gone and the path does not wait", when)
 	}
+	// Applied is whole: the file of a revision recorded as applied is
+	// there: at the path, or in the directory somebody moved away after
+	// the Worker put it there.
+	if c.op.after != "" && c.applied && !holdsAnywhere(t, c.dir, c.op.after) {
+		t.Errorf("%s: the revision is recorded as applied, and its file is nowhere", when)
+	}
 	// Waiting is whole: a journal that stays, stays with the path marked.
 	if journal && !marked {
 		t.Errorf("%s: the journal stays and the path is not marked", when)
@@ -466,10 +513,14 @@ func wayOne(t *testing.T, files map[string]string, c change) *wayCell {
 
 // W5, removal. The removal of the last file of a directory empties it,
 // and the Worker removes the directory. In the instant between its look
-// at the directory and the removal (the record of the removal: the seam
-// "note"), somebody moves the directory away and makes another, empty,
-// in its place; or puts a file in it. The directory that is there then is
-// not removed in either case, and nothing of it is kept aside.
+// at the directory and the removal (the seam "rmdir": the intent is on
+// the disk, the removal is next), somebody moves the directory away and
+// makes another, empty, in its place; or puts a file in it. The directory
+// that is there then is not removed in either case, and nothing of it is
+// kept aside. With a file put in it, the directory is the one the Worker
+// knows and only stays: the revision is applied. With another directory
+// there, the one the Worker knows was moved away: the path waits for it,
+// as it does when the same happens an instant earlier.
 func TestADirectoryPutThereInTheInstantOfItsRemovalStays(t *testing.T) {
 	t.Parallel()
 	for _, how := range []string{"another directory", "a file put in it"} {
@@ -479,7 +530,7 @@ func TestADirectoryPutThereInTheInstantOfItsRemovalStays(t *testing.T) {
 			e := filepath.Join(c.dir, "e")
 			var there uint64
 			err := c.apply(func(step, p string) error {
-				if step != "note" || p != "e" || there != 0 {
+				if step != "rmdir" || p != "e" || there != 0 {
 					return nil
 				}
 				if how == "another directory" {
@@ -502,6 +553,24 @@ func TestADirectoryPutThereInTheInstantOfItsRemovalStays(t *testing.T) {
 				if _, err := os.Lstat(e + "-away"); err != nil {
 					t.Fatalf("the directory moved away: %v", err)
 				}
+				if _, marked := c.record().Uncertain["e/x.md"]; !c.journal() || !marked || c.applied {
+					t.Fatalf("the directory the Worker knows was moved away: journal %v, marked %v, applied %v; want the path to wait", c.journal(), marked, c.applied)
+				}
+				if _, err := os.Lstat(filepath.Join(c.dir, asideDir)); err == nil {
+					t.Errorf("%s is left", asideDir)
+				}
+				// The directory is back: the wait ends.
+				if err := errors.Join(os.Remove(e), os.Rename(e+"-away", e)); err != nil {
+					t.Fatal(err)
+				}
+				c.restart(nil)
+				if c.journal() || fileHoldsOrNone(c.dir, "e/x.md") != "A\n" {
+					t.Errorf("the directory is back: journal %v, e/x.md %q; want it ended and the file back", c.journal(), fileHoldsOrNone(c.dir, "e/x.md"))
+				}
+				return
+			}
+			if !c.applied {
+				t.Errorf("the revision is not applied: %v", err)
 			}
 			for _, hidden := range []string{tmpDir, asideDir} {
 				if _, err := os.Lstat(filepath.Join(c.dir, hidden)); err == nil {
@@ -636,39 +705,318 @@ func TestAPathThatWaitsForItsWayKeepsTheJournal(t *testing.T) {
 	}
 }
 
-// W1. The last record of a level decides. An identity the Worker made a
-// directory with and then removed is no proof of a directory that has it
-// later (an inode used again): no move of an application goes there. An
-// undoing goes into what took the place of a directory the Worker
-// removed. With no record, only the directory looked at is known; and a
-// step looked at nothing knows no other directory by a record of another
-// level.
-func TestTheLastRecordOfADirectoryDecides(t *testing.T) {
+// W4, the fourth thing at stake: a save to go back. A replacement; the
+// user saves by a rename right before the Worker's exchange, so the save
+// comes out and is to go back (give). Somebody changes a directory on the
+// way before give looks ("held"), right before give's move (the second
+// "rename"), or right after it (the second "after"). The save is never
+// lost, the path waits marked, and once the directory is back the path
+// holds the save and the journal ends.
+func TestASaveToGoBackWaitsForItsWay(t *testing.T) {
 	t.Parallel()
-	p := &placer{j: &journal{}}
-	ways := []string{"1:10", "1:11"}
-	for _, c := range []struct {
-		name       string
-		dirs       []dirEvent
-		id         string
-		back, want bool
-	}{
-		{"looked at, no record", nil, "1:10", false, true},
-		{"another than the one looked at", nil, "1:99", false, false},
-		{"another than the one looked at, for an undoing", nil, "1:99", true, false},
-		{"made by the Worker", []dirEvent{{Path: "d", ID: "1:20", Made: true}}, "1:20", false, true},
-		{"the one looked at, after the Worker made another", []dirEvent{{Path: "d", ID: "1:20", Made: true}}, "1:10", false, false},
-		{"made and removed, the identity used again", []dirEvent{{Path: "d", ID: "1:20", Made: true}, {Path: "d", ID: "1:20"}}, "1:20", false, false},
-		{"looked at and removed, the identity used again", []dirEvent{{Path: "d", ID: "1:10"}}, "1:10", false, false},
-		{"removed, what took its place, for an undoing", []dirEvent{{Path: "d", ID: "1:10"}}, "1:77", true, true},
-		{"removed and made again", []dirEvent{{Path: "d", ID: "1:10"}, {Path: "d", ID: "1:30", Made: true}}, "1:30", false, true},
-		{"removed and made again, the first identity", []dirEvent{{Path: "d", ID: "1:10"}, {Path: "d", ID: "1:30", Made: true}}, "1:10", true, false},
-		{"a record of another level", []dirEvent{{Path: "d/sub", ID: "1:20", Made: true}}, "1:20", false, false},
-		{"no identity on this system", nil, "", false, true},
-	} {
-		p.j.Dirs, p.lastDir, p.lastN = c.dirs, nil, 0
-		if got := p.knows(ways, 0, "d", c.id, c.back); got != c.want {
-			t.Errorf("%s: known %v, want %v", c.name, got, c.want)
+	const save = "S\n"
+	for _, change := range wayChanges[:4] {
+		for _, at := range []wayAt{{name: "held", step: "held", n: 1}, {name: "give rename", step: "rename", n: 2}, {name: "give after", step: "after", n: 2}} {
+			for _, how := range []string{wayGoesOn, wayDeath} {
+				t.Run(strings.Join([]string{change.name, at.name, how}, "/"), func(t *testing.T) {
+					t.Parallel()
+					c := newWayCell(t, wayOps[0])
+					seen := map[string]int{}
+					saved := false
+					err := c.apply(func(step, p string) error {
+						if p != wayPath || c.reached {
+							return nil
+						}
+						seen[step]++
+						if step == "rename" && seen[step] == 1 {
+							tmp := filepath.Join(c.dir, "d", "sub", ".~save")
+							if err := os.WriteFile(tmp, []byte(save), 0o644); err != nil {
+								t.Fatal(err)
+							}
+							if err := os.Rename(tmp, filepath.Join(c.dir, wayPath)); err != nil {
+								t.Fatal(err)
+							}
+							saved = true
+							return nil
+						}
+						if step != at.step || seen[step] != at.n {
+							return nil
+						}
+						c.reached = true
+						if err := change.do(c.dir); err != nil {
+							t.Fatalf("the change of the directory: %v", err)
+						}
+						if how == wayDeath {
+							panic(crash{})
+						}
+						return nil
+					})
+					if !saved || !c.reached {
+						t.Fatalf("the boundary was not reached (saved %v): the test does not run what it names (%v)", saved, err)
+					}
+					holds := func(when string) {
+						t.Helper()
+						_, marked := c.record().Uncertain[wayPath]
+						if !holdsAnywhere(t, c.dir, save) {
+							t.Errorf("%s: the user's save is nowhere (journal %v, marked %v)", when, c.journal(), marked)
+						}
+						if !c.journal() && !marked && fileHoldsOrNone(c.dir, wayPath) == "B\n" {
+							t.Errorf("%s: the revision's file is at the path, the journal is gone and the path does not wait (applied %v)", when, c.applied)
+						}
+						if c.journal() && !marked {
+							t.Errorf("%s: the journal stays and the path is not marked", when)
+						}
+						if c.applied {
+							t.Errorf("%s: the revision is recorded as applied over a save of the user's", when)
+						}
+					}
+					if how != wayDeath {
+						holds("after the run")
+					}
+					for range 3 {
+						c.restart(nil)
+					}
+					holds("after the restarts")
+					if !c.journal() {
+						return
+					}
+					if err := change.back(c.dir); err != nil {
+						t.Fatalf("the directory cannot be put right: %v", err)
+					}
+					var last error
+					for range 3 {
+						_, last = c.restart(nil)
+					}
+					holds("put right")
+					if c.journal() {
+						t.Errorf("the directory is back, and the journal still stays: %v", last)
+					}
+					if got := fileHoldsOrNone(c.dir, wayPath); got != save {
+						t.Errorf("the directory is back, and the path holds %q, not the user's save", got)
+					}
+				})
+			}
+		}
+	}
+}
+
+// W1, W3, for a removal that empties its directories: the Worker removes
+// d/sub and d after the file, the record of the revision fails, and
+// somebody acts on the directories at a boundary of the undoing. What the
+// path held is never lost. A directory somebody made where the Worker
+// removed one is what the undoing goes into; where the one the Worker
+// knows was moved away, the path waits, marked, and ends when it is back.
+func TestTheUndoingOfARemovalThatEmptiedItsDirectories(t *testing.T) {
+	t.Parallel()
+	type act struct {
+		name     string
+		do, back func(dir string) error
+	}
+	acts := []act{
+		{name: "the directories made again, empty", do: func(dir string) error {
+			return os.MkdirAll(filepath.Join(dir, "d", "sub"), 0o755)
+		}},
+		{name: "the top directory made again", do: func(dir string) error {
+			if err := os.Mkdir(filepath.Join(dir, "d"), 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+				return err
+			}
+			return nil
+		}},
+		{name: "whatever is at d moved away and d made anew", do: func(dir string) error {
+			if err := os.Rename(filepath.Join(dir, "d"), filepath.Join(dir, "d-away")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+			return os.Mkdir(filepath.Join(dir, "d"), 0o755)
+		}, back: func(dir string) error {
+			if err := os.RemoveAll(filepath.Join(dir, "d")); err != nil {
+				return err
+			}
+			if err := os.Rename(filepath.Join(dir, "d-away"), filepath.Join(dir, "d")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+			return nil
+		}},
+	}
+	ats := []wayAt{
+		{name: "held", step: "held", n: 1},
+		{name: "record fails", step: "record", n: 1},
+		{name: "undo", step: "undo", n: 1},
+		{name: "undo mkdir d", step: "mkdir", n: 1},
+		{name: "undo rename", step: "rename", n: 2},
+	}
+	for _, a := range acts {
+		for _, at := range ats {
+			for _, how := range []string{wayGoesOn, wayDeath} {
+				t.Run(strings.Join([]string{a.name, at.name, how}, "/"), func(t *testing.T) {
+					t.Parallel()
+					c := wayOne(t, map[string]string{wayPath: "A\n", "top.md": "t\n"}, change{Path: wayPath, Before: waySum("A\n"), After: absent})
+					seen := map[string]int{}
+					failed := false
+					err := c.apply(func(step, p string) error {
+						if step == "record" && !failed {
+							failed = true
+							if at.step != "record" {
+								return errors.New("the record could not be written")
+							}
+						}
+						if c.reached || (step != "record" && step != "mkdir" && p != wayPath) {
+							return nil
+						}
+						seen[step]++
+						if step != at.step || seen[step] != at.n {
+							return nil
+						}
+						c.reached = true
+						if err := a.do(c.dir); err != nil {
+							t.Fatalf("the action: %v", err)
+						}
+						if how == wayDeath {
+							panic(crash{})
+						}
+						if at.step == "record" {
+							return errors.New("the record could not be written")
+						}
+						return nil
+					})
+					if !c.reached {
+						t.Skipf("the boundary %s was not reached: %v", at.name, err)
+					}
+					var last error
+					for range 3 {
+						_, last = c.restart(nil)
+					}
+					_, marked := c.record().Uncertain[wayPath]
+					if c.applied {
+						t.Errorf("recorded as applied")
+					}
+					if !holdsAnywhere(t, c.dir, "A\n") {
+						t.Errorf("the content the path held before is nowhere")
+					}
+					if c.journal() && !marked {
+						t.Errorf("the journal stays and the path is not marked")
+					}
+					if !c.journal() && !marked && fileHoldsOrNone(c.dir, wayPath) != "A\n" {
+						t.Errorf("the journal is gone, the path does not wait, and the path holds %q: a removal would be published", fileHoldsOrNone(c.dir, wayPath))
+					}
+					if !c.journal() {
+						return
+					}
+					if a.back == nil {
+						t.Fatalf("the journal stays after three restarts, though what somebody did is no change of a directory the Worker knows: %v", last)
+					}
+					if err := a.back(c.dir); err != nil {
+						t.Fatalf("back: %v", err)
+					}
+					for range 3 {
+						_, last = c.restart(nil)
+					}
+					if c.journal() {
+						t.Errorf("put right, and the journal still stays: %v", last)
+					}
+					if got := fileHoldsOrNone(c.dir, wayPath); got != "A\n" {
+						t.Errorf("put right, and the path holds %q", got)
+					}
+				})
+			}
+		}
+	}
+}
+
+// W5: of the empty directories, the Worker removes only those it made
+// itself in this application. The user has an empty directory f; a
+// revision puts f/y.md there; the application is undone (the record
+// fails), or is cancelled before its move (another change of the batch
+// is changed meanwhile). The user's directory, empty again, stays.
+func TestAnEmptyDirectoryOfTheUsersStaysAfterTheUndoing(t *testing.T) {
+	t.Parallel()
+	for _, how := range []string{"undone", "cancelled"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			c := wayOne(t, map[string]string{"top.md": "t\n", "z.md": "A\n"}, change{Path: "f/y.md", Before: absent, After: waySum("B\n")})
+			if how == "cancelled" {
+				// A second change that cannot be made: z.md does not hold
+				// what the change says.
+				c.changes = append(c.changes, change{Path: "z.md", Before: waySum("B\n"), After: waySum("A\n")})
+			}
+			f := filepath.Join(c.dir, "f")
+			if err := os.Mkdir(f, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			was := dirIno(t, f)
+			_ = c.apply(func(step, p string) error {
+				if step == "record" && how == "undone" {
+					return errors.New("the record could not be written")
+				}
+				return nil
+			})
+			for range 2 {
+				c.restart(nil)
+			}
+			if c.applied {
+				t.Fatal("applied: the test does not run what it names")
+			}
+			if got := dirIno(t, f); got != was {
+				t.Errorf("the user's empty directory is gone or another (inode %d, was %d)", got, was)
+			}
+			if fileHoldsOrNone(c.dir, "f/y.md") != "" {
+				t.Errorf("the revision's file is left")
+			}
+			if c.journal() {
+				t.Errorf("the journal stays")
+			}
+		})
+	}
+}
+
+// W5: none is made or removed while the log cannot be written, and no
+// file is moved after. A revision empties d/a and fills it again: the
+// Worker removes d/a and d and makes them again. Each record of a
+// directory in turn cannot be written (the intent of a removal or of a
+// making, or its outcome). After it, nothing is made, removed or moved by
+// that run: the batch stops there.
+func TestARecordOfADirectoryThatFailsStopsTheBatch(t *testing.T) {
+	t.Parallel()
+	acts := map[string]bool{"mkdir": true, "rmdir": true, "rename": true, "link": true}
+	for n := 0; ; n++ {
+		c := wayOne(t, map[string]string{"d/a/x.md": "A\n", "top.md": "t\n"}, change{Path: "d/a/x.md", Before: waySum("A\n"), After: absent})
+		c.changes = append(c.changes, change{Path: "d/a/y.md", Before: absent, After: waySum("B\n")})
+		notes, failed := 0, ""
+		var later []string
+		l := c.record()
+		tr := tree{root: c.root, unsynced: true, fault: func(step, p string) error {
+			switch {
+			case failed != "" && acts[step]:
+				later = append(later, step+" "+p)
+			case failed == "" && step == "note":
+				if notes++; notes == n+1 {
+					failed = p
+					return errors.New("short write")
+				}
+			}
+			return nil
+		}}
+		// The application alone, without the recovery the Worker runs
+		// after it (tree.apply): what that run does after the record
+		// failed.
+		j := &journal{Version: journalVersion, FromCommit: "from", ToCommit: "to", Changes: c.changes}
+		p, log, err := tr.begun(c.app(&l), j)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = tr.forward(p, c.app(&l), c.changes)
+		log.close()
+		p.close()
+		if failed == "" {
+			if n < 8 {
+				t.Fatalf("the batch has %d records of directories; want the eight of two removals and two makings", n)
+			}
+			break
+		}
+		if err == nil {
+			t.Errorf("the %d-th record of a directory (%s) could not be written, and the application went on to its end", n+1, failed)
+		}
+		if len(later) != 0 {
+			t.Errorf("after the %d-th record of a directory (%s) could not be written, the batch went on: %q", n+1, failed, later)
 		}
 	}
 }

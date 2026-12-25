@@ -3,6 +3,7 @@ package configsync
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -339,10 +340,20 @@ type placer struct {
 	// to the log, or of the first flush of it that failed: nothing is
 	// added to that log again by this placer (write).
 	broken error
-	// lastDir is the last record of each directory in j.Dirs, of the
-	// first lastN (lastAt).
-	lastDir map[string]dirEvent
-	lastN   int
+	// ways is what the first waysN records of j.Dirs tell of each
+	// directory (wayOf).
+	ways  map[string]*wayLog
+	waysN int
+	// last is the last record of each path the log holds, as it was
+	// written or read (told).
+	last map[string]string
+}
+
+// told says whether the last record of the path at in the log says what
+// st says now.
+func (p *placer) told(at string, st *step) bool {
+	b, err := json.Marshal(st)
+	return err == nil && p.last[at] == string(b)
 }
 
 // rec writes what is known of the path at to the log; durable says the
@@ -353,8 +364,17 @@ func (p *placer) rec(at string, durable bool) error {
 		c := *st
 		st = &c
 	}
-	if err := p.write(at, record{Path: at, Step: st}); err != nil || !durable {
+	if err := p.write(at, record{Path: at, Step: st}); err != nil {
 		return err
+	}
+	if b, err := json.Marshal(st); err == nil {
+		if p.last == nil {
+			p.last = map[string]string{}
+		}
+		p.last[at] = string(b)
+	}
+	if !durable {
+		return nil
 	}
 	return p.sync()
 }
@@ -495,7 +515,12 @@ func (t tree) resume(j *journal, log journalLog) (*placer, error) {
 // flushes every one before the journal goes, also after a stop (Codex
 // R5-M1, the sixth and seventh reviews).
 func newPlacer(t tree, j *journal, log journalLog) *placer {
-	p := &placer{t: t, j: j, log: log}
+	p := &placer{t: t, j: j, log: log, last: map[string]string{}}
+	for at, st := range j.Steps {
+		if b, err := json.Marshal(st); err == nil {
+			p.last[at] = string(b)
+		}
+	}
 	p.t.keeping = func(at string) error {
 		if err := p.write(at, record{Kept: at}); err != nil {
 			return err
@@ -1814,9 +1839,29 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 	if kind == moveTake || kind == moveDraw {
 		name = st.To
 	}
-	// The two ends, the path's through its proven way: where that is not
-	// proven nothing is judged, and the move stays recorded (W3, W4).
-	there, x, err = p.ends(at, name, st, backward(kind))
+	// A move of the application recorded under a directory the step knows
+	// gone (the Worker removed it, and made none there since) put nothing
+	// at the path: nothing is moved through a level before the record of
+	// its making is on the disk. Whatever has that name now, the path's
+	// end holds nothing of this move; the other end says the rest. So a
+	// stop between the Worker's own removal of a directory and its making
+	// again never leaves a move that cannot be judged.
+	gone := false
+	if !live && !backward(kind) {
+		if gone, err = p.goneFor(at, st); err != nil {
+			return nil, nil, err
+		}
+	}
+	if gone {
+		st.Unproven = false
+		there = &pin{}
+		x, err = p.pin(name)
+	} else {
+		// The two ends, the path's through its proven way: where that is
+		// not proven nothing is judged, and the move stays recorded (W3,
+		// W4).
+		there, x, err = p.ends(at, name, st, backward(kind))
+	}
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1953,7 +1998,7 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 func (p *placer) undoOne(c change) error {
 	st := p.j.Steps[c.Path]
 	if st == nil {
-		return nil
+		return p.unmadeFor(c, nil)
 	}
 	if err := p.t.check("undo", c.Path); err != nil {
 		return err
@@ -1973,11 +2018,26 @@ func (p *placer) undoOne(c change) error {
 			return p.withdraw(c, st)
 		}
 		return p.unplace(c, st)
-	case stateNone, stateWaits, stateUsers, stateBack:
+	case stateNone, stateBack:
+		// Nothing of the application is at the path: the directories the
+		// Worker made for a file it did not put there, or took out
+		// again before a stop, go.
+		return p.unmadeFor(c, st)
+	case stateWaits, stateUsers:
 		// Nothing of the application is there to undo.
 		return nil
 	}
 	return fmt.Errorf("configsync: %s: a move is still not judged", c.Path)
+}
+
+// unmadeFor is unmade for a change that was to put a file at its path
+// and put none: a stop, or a refusal, after the Worker made the
+// directories for it.
+func (p *placer) unmadeFor(c change, st *step) error {
+	if c.After == absent || len(p.j.Dirs) == 0 {
+		return nil
+	}
+	return p.unmade(c.Path, st)
 }
 
 // uncertainNow marks the path at uncertain with what it holds now.
