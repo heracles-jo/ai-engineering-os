@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 )
 
 // Where the system gives the Worker no directory handles (Windows), the
@@ -220,3 +221,21 @@ func (t tree) flushDirs([]string) error { return nil }
 
 // flushAll makes what was written to files durable, one by one.
 func (t tree) flushAll(files []*os.File) error { return syncEach(files, 1) }
+
+// dirID is the identity of the directory at name of the scope where the
+// system gives one that stays while the directory exists (Windows: its
+// volume and file index), else "": fs.ErrNotExist where nothing is, and
+// errUnsafePath where something that is no directory is (ownDirs).
+func (t tree) dirID(name string) (string, error) {
+	info, err := t.root.Lstat(name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fs.ErrNotExist
+	}
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", errUnsafePath
+	}
+	return dirIdentity(filepath.Join(t.root.Name(), filepath.FromSlash(name)))
+}

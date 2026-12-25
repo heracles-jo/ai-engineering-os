@@ -56,9 +56,10 @@ func TestR7CodexM1ANestedDirectoryEmptiedAndFilledAgainIsApplied(t *testing.T) {
 // Codex R5-M2, continued in the seventh review: a directory on the way
 // replaced by the user at a later moment than the move, or the Worker's
 // own new directory moved away. In each, the directory that is there
-// after is not the Worker's: it is not removed, nothing is put in it, the
-// Worker does not make one again in its place, and the revision is not
-// recorded as applied.
+// after is not the Worker's: it is not removed, no file of the revision is
+// put in it, the Worker does not make one again in its place, and the
+// revision is not recorded as applied. An undoing puts back what the path
+// held before.
 func TestR7CodexM2ALaterParentSubstitutionIsNoActOfTheWorker(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -109,9 +110,20 @@ func TestR7CodexM2ALaterParentSubstitutionIsNoActOfTheWorker(t *testing.T) {
 				t.Fatalf("the directory the user made is gone or another (inode %d, the user's %d)", got, replacement)
 			}
 			ents, err := os.ReadDir(e.path("personal/d"))
-			if err != nil || len(ents) != 0 {
-				t.Fatalf("something was put in the user's directory: %v, %v", ents, err)
+			if err != nil {
+				t.Fatal(err)
 			}
+			if c.first["d/a.md"] == "" {
+				if len(ents) != 0 {
+					t.Fatalf("the revision's file was put in the user's directory: %v", ents)
+				}
+				return
+			}
+			// The undoing puts back what the path held before, in the
+			// directory that is at the path now (the path's state before
+			// the application): the record says so, and nothing of the
+			// user's is published as a removal.
+			e.holds("personal/d/a.md", "A\n")
 		})
 	}
 }

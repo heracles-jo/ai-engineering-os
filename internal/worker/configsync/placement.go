@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strconv"
 	"syscall"
 	"time"
@@ -121,6 +122,10 @@ type step struct {
 	// N counts the names the Worker gave in the staging directory for the
 	// path, after its staged file.
 	N int `json:"n,omitempty"`
+	// Ways are the identities of the directories on the way to the path,
+	// the top first, as the Worker looked at them when it judged the
+	// change (ownDirs).
+	Ways []string `json:"ways,omitempty"`
 }
 
 // fresh is a name of the staging directory for the path of st that the
@@ -320,9 +325,6 @@ type placer struct {
 	// old returns the content a file held before, by SHA-256, where
 	// nothing of it is left to put back (undo).
 	old func(sum string) ([]byte, bool)
-	// remade are the directories the Worker made again in this run for
-	// a new file, by path, with their identity (putNew).
-	remade map[string]string
 	// broken is the error of the first record that could not be written
 	// to the log, or of the first flush of it that failed: nothing is
 	// added to that log again by this placer (write).
@@ -671,8 +673,9 @@ func (p *placer) commitAll(changes []change, each bool) error {
 			pr, err := p.prepare(start+k, c)
 			if err != nil {
 				if c.After != absent {
-					// The directory made for it, when nothing is in it.
-					p.t.removeEmpty(c.Path)
+					// The directories made for it, when nothing is in
+					// them: only those the Worker made (ownDirs).
+					p.clearWay(c.Path, nil)
 				}
 				if each && ruleOf(err) == "apply.changed_meanwhile" {
 					first = errors.Join(first, err)
@@ -724,23 +727,11 @@ func (p *placer) cancel(ready []*prepared) error {
 			pr.st.moved()
 			err = errors.Join(err, p.rec(pr.c.Path, false))
 		}
-		if pr.c.After != absent && p.sameDir(pr) {
-			p.t.removeEmpty(pr.c.Path)
+		if pr.c.After != absent {
+			p.clearWay(pr.c.Path, nil)
 		}
 	}
 	return err
-}
-
-// sameDir says whether the directory of pr's path is the one the Worker
-// looked at (Codex R5-M2: one made in its place since is not the
-// Worker's to remove).
-func (p *placer) sameDir(pr *prepared) bool {
-	dir := path.Dir(pr.c.Path)
-	if dir == "." {
-		return true
-	}
-	id, err := p.t.identity(dir)
-	return err == nil && id == pr.dir
 }
 
 // prepare judges the i-th change c: the path is looked at again, held, and
@@ -754,12 +745,10 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 	}
 	st := p.step(c, i)
 	if c.After != absent {
-		if dir := path.Dir(c.Path); dir != "." {
-			if err := p.t.makeDirs(dir); errors.Is(err, errUnsafePath) {
-				return nil, refuse("apply.changed_meanwhile")
-			} else if err != nil {
-				return nil, fmt.Errorf("configsync: make the directory of %s: %w", c.Path, err)
-			}
+		if _, err := p.makeWay(c.Path, nil, wayFresh); errors.Is(err, errUnsafePath) {
+			return nil, refuse("apply.changed_meanwhile")
+		} else if err != nil {
+			return nil, fmt.Errorf("configsync: make the directory of %s: %w", c.Path, err)
 		}
 	}
 	// The directory of the path is looked at before the file is pinned,
@@ -769,13 +758,14 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 	// moved away and made again in between was compared with itself, and
 	// its new, empty self removed (pre-review check C1 of round 6, not a
 	// reviewer of this PR; Codex R5-M2 in the sixth review).
+	// Every directory on the way is looked at so (ownDirs: R7-M1, R5-M2).
+	ways, err := p.ways(c.Path)
+	if err != nil {
+		return nil, refuse("apply.changed_meanwhile")
+	}
 	parent := ""
-	if dir := path.Dir(c.Path); dir != "." {
-		id, err := p.t.identity(dir)
-		if err != nil {
-			return nil, refuse("apply.changed_meanwhile")
-		}
-		parent = id
+	if len(ways) > 0 {
+		parent = ways[len(ways)-1]
 	}
 	now, err := p.t.pin(c.Path)
 	if err != nil {
@@ -790,15 +780,14 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 		now.close()
 		return nil, err
 	}
-	if dir := path.Dir(c.Path); dir != "." {
-		// The directory looked at before the pin, and the same one still.
-		// Held open it is not: an identity cannot be another directory's
-		// while this one exists.
-		if id, err := p.t.identity(dir); err != nil || id != parent {
-			now.close()
-			return nil, refuse("apply.changed_meanwhile")
-		}
+	// The directories looked at before the pin, and the same ones still.
+	// Held open they are not: an identity cannot be another directory's
+	// while this one exists.
+	if again, err := p.ways(c.Path); err != nil || !slices.Equal(again, ways) {
+		now.close()
+		return nil, refuse("apply.changed_meanwhile")
 	}
+	st.Ways = ways
 	pr := &prepared{c: c, st: st, now: now, dir: parent}
 	switch {
 	case c.After == absent:
@@ -1007,10 +996,19 @@ func (p *placer) give(at string, st *step, save, over *pin) error {
 			return p.rec(at, false)
 		}
 		nothing := now.o.ID == "" && now.o.Sum == absent
-		if dir := path.Dir(at); nothing && dir != "." {
-			if err := p.t.makeDirs(dir); err != nil {
-				return err
-			}
+		// The save goes back to its path, in the directory that is there
+		// now; a missing one is made only where the Worker removed it
+		// (ownDirs).
+		parent, err := p.makeWay(at, st, wayBack)
+		if errors.Is(err, errUnsafePath) {
+			// Moved away by somebody else: none is made in its place; the
+			// save is kept, and the path waits for the user.
+			st.Kept = append(st.Kept, save.o)
+			st.Save, st.Over, st.OverOwn = nil, nil, false
+			return p.uncertainNow(at, st)
+		}
+		if err != nil {
+			return err
 		}
 		st.Moving, st.Kind, st.From = &save.o, moveGive, &now.o
 		if err := p.rec(at, true); err != nil {
@@ -1018,9 +1016,9 @@ func (p *placer) give(at string, st *step, save, over *pin) error {
 		}
 		put := save
 		if nothing {
-			put, err = p.into(save, at, "")
-		} else if err = p.t.move(p.d, save.o.Name, at, exchange, false); errors.Is(err, errNoSwap) {
-			err = p.giveHeld(at, st, save, now)
+			put, err = p.into(save, at, parent)
+		} else if err = p.t.through(parent).move(p.d, save.o.Name, at, exchange, false); errors.Is(err, errNoSwap) {
+			err = p.giveHeld(at, st, save, now, parent)
 		}
 		if err != nil {
 			st.moved()
@@ -1102,7 +1100,7 @@ func overIs(o *object, now, over *pin) bool {
 // a second name in the staging directory first (kept), and the save is
 // renamed over the path. A save made at the path between the look and the
 // rename is replaced: the window that is accepted, and warned.
-func (p *placer) giveHeld(at string, st *step, save, now *pin) error {
+func (p *placer) giveHeld(at string, st *step, save, now *pin, parent string) error {
 	p.t.placedUnswapped()
 	if !st.OverOwn && now.o.ID != "" {
 		hold := st.fresh("held")
@@ -1125,35 +1123,19 @@ func (p *placer) giveHeld(at string, st *step, save, now *pin) error {
 		st.Kept = append(st.Kept, h.o)
 		h.close()
 	}
-	return p.t.move(p.d, save.o.Name, at, plain, false)
+	return p.t.through(parent).move(p.d, save.o.Name, at, plain, false)
 }
 
 // putNew puts the staged file at its path, where nothing is, replacing
 // nothing: a file made there meanwhile stays (ADR-037 A 3).
 func (p *placer) putNew(pr *prepared) error {
 	at, st := pr.c.Path, pr.st
-	// Its directory was made when it was judged; a removal made since, of
-	// the last file there, took the directory with it.
-	var err error
-	if dir := path.Dir(at); dir != "." {
-		var made bool
-		if made, err = p.t.madeDirs(dir); err == nil && (made || p.remade[dir] != "") {
-			// Made by the Worker in this run (a removal of the last file
-			// there took the directory it looked at): the directory it
-			// moves through, for this file and the next ones there.
-			var id string
-			if id, err = p.t.identity(dir); err == nil {
-				if made {
-					if p.remade == nil {
-						p.remade = map[string]string{}
-					}
-					p.remade[dir] = id
-				}
-				if id == p.remade[dir] {
-					pr.dir = id
-				}
-			}
-		}
+	// Its directories were made when it was judged; a removal made since,
+	// of the last file there, took them with it: the Worker makes again
+	// what it removed, and moves through its own directory (ownDirs).
+	dir, err := p.makeWay(at, st, wayForward)
+	if err == nil {
+		pr.dir = dir
 	}
 	var put *pin
 	if err == nil {
@@ -1313,18 +1295,18 @@ func (p *placer) takeOut(pr *prepared) error {
 			// Saved again while it was copied out (no rename, no link).
 			return refuse("apply.changed_meanwhile")
 		case errors.Is(err, fs.ErrNotExist):
-			if dir := path.Dir(at); dir != "." {
-				if id, derr := p.t.identity(dir); derr != nil || id != pr.dir {
-					// Its directory is not the one looked at: moved
-					// away, or moved away and made again (Codex R5-M2).
-					return refuse("apply.changed_meanwhile")
-				}
+			if _, ok := p.wayHolds(at, st); !ok {
+				// A directory on the way is not the one looked at: moved
+				// away, or moved away and made again (Codex R5-M2).
+				return refuse("apply.changed_meanwhile")
 			}
 			if _, ierr := p.t.identity(at); !errors.Is(ierr, fs.ErrNotExist) {
 				return fmt.Errorf("configsync: take %s away: the staging directory is gone", at)
 			}
 			// Removed by somebody else.
-			p.t.removeEmpty(at)
+			if p.clearWay(at, st.Ways) {
+				return refuse("apply.changed_meanwhile")
+			}
 			return nil
 		case errors.Is(err, fs.ErrExist):
 			return fmt.Errorf("configsync: take %s away: its name in the staging directory is taken", at)
@@ -1351,7 +1333,9 @@ func (p *placer) takeOut(pr *prepared) error {
 			if err := p.t.check("held", at); err != nil {
 				return err
 			}
-			p.t.removeEmpty(at)
+			if p.clearWay(at, st.Ways) {
+				return refuse("apply.changed_meanwhile")
+			}
 			return nil
 		}
 		if out.o.ID == "" {
@@ -1372,7 +1356,12 @@ func (p *placer) takeOut(pr *prepared) error {
 	if err := p.afterJudged(at, st, true, x, there); err != nil || !st.Taken {
 		return err
 	}
-	p.t.removeEmpty(at)
+	if p.clearWay(at, st.Ways) {
+		// The file is out; a directory on the way is not the Worker's
+		// now (I5): the revision is not applied, and the undoing puts
+		// nothing in that directory (untake).
+		return refuse("apply.changed_meanwhile")
+	}
 	return nil
 }
 
@@ -1970,6 +1959,21 @@ func (p *placer) untake(c change, st *step) error {
 		st.Back = true
 		return p.rec(c.Path, false)
 	}
+	parent, err := p.makeWay(c.Path, st, wayBack)
+	if errors.Is(err, errUnsafePath) {
+		// A directory on the way is missing and the Worker did not remove
+		// it (moved away by somebody else): none is made again in its
+		// place (ownDirs, Codex R5-M2). What was taken out is kept; the
+		// path waits for the user.
+		if st.Out != nil {
+			st.Kept = append(st.Kept, *st.Out)
+		}
+		st.Out, st.Taken = nil, false
+		return p.uncertain(c.Path, st, object{Sum: absent})
+	}
+	if err != nil {
+		return err
+	}
 	back, err := p.before(c, st)
 	if err != nil {
 		return err
@@ -1981,16 +1985,11 @@ func (p *placer) untake(c change, st *step) error {
 		return errors.New("the content it held before is gone")
 	}
 	defer back.close()
-	if dir := path.Dir(c.Path); dir != "." {
-		if err := p.t.makeDirs(dir); err != nil {
-			return err
-		}
-	}
 	st.Moving, st.Kind, st.From = &back.o, moveBack, &object{}
 	if err := p.rec(c.Path, true); err != nil {
 		return err
 	}
-	put, err := p.into(back, c.Path, "")
+	put, err := p.into(back, c.Path, parent)
 	switch {
 	case errors.Is(err, fs.ErrExist), errors.Is(err, errUnsafePath):
 		st.moved()
@@ -2080,6 +2079,14 @@ func (p *placer) unplace(c change, st *step) error {
 		st.User, st.Placed = &now.o, nil
 		return p.rec(c.Path, false)
 	}
+	parent, ok := p.wayHolds(c.Path, st)
+	if !ok {
+		// The Worker's file is in a directory that is not the Worker's
+		// now (ownDirs): nothing goes back into it; what is there is the
+		// user's, as any change made since.
+		st.User, st.Placed = &now.o, nil
+		return p.rec(c.Path, false)
+	}
 	var back *pin
 	for try := 0; ; try++ {
 		back, err = p.before(c, st)
@@ -2094,9 +2101,9 @@ func (p *placer) unplace(c change, st *step) error {
 		if err := p.rec(c.Path, true); err != nil {
 			return err
 		}
-		err = p.t.move(p.d, back.o.Name, c.Path, exchange, false)
+		err = p.t.through(parent).move(p.d, back.o.Name, c.Path, exchange, false)
 		if errors.Is(err, errNoSwap) {
-			return p.backHeld(c, st, back)
+			return p.backHeld(c, st, back, parent)
 		}
 		if err == nil {
 			break
@@ -2141,9 +2148,9 @@ func (p *placer) unplace(c change, st *step) error {
 // read back as after an exchange: where it is not the object the Worker
 // held, with the content the path held before, the path is uncertain
 // (owner decision 28).
-func (p *placer) backHeld(c change, st *step, back *pin) error {
+func (p *placer) backHeld(c change, st *step, back *pin, parent string) error {
 	p.t.placedUnswapped()
-	err := p.t.move(p.d, back.o.Name, c.Path, plain, false)
+	err := p.t.through(parent).move(p.d, back.o.Name, c.Path, plain, false)
 	if err != nil {
 		st.moved()
 		_ = p.rec(c.Path, false)
@@ -2181,6 +2188,13 @@ func (p *placer) withdraw(c change, st *step) error {
 		st.User, st.Placed = &now.o, nil
 		return p.rec(c.Path, false)
 	}
+	parent, ok := p.wayHolds(c.Path, st)
+	if !ok {
+		// In a directory that is not the Worker's now (ownDirs): the
+		// user's, as in unplace.
+		st.User, st.Placed = &now.o, nil
+		return p.rec(c.Path, false)
+	}
 	if err := p.ensure(); err != nil {
 		return err
 	}
@@ -2191,7 +2205,7 @@ func (p *placer) withdraw(c change, st *step) error {
 			return err
 		}
 		src.close()
-		src, err = p.take(c.Path, st.To, "")
+		src, err = p.take(c.Path, st.To, parent)
 		if !errors.Is(err, fs.ErrExist) {
 			break
 		}
@@ -2224,7 +2238,7 @@ func (p *placer) withdraw(c change, st *step) error {
 			if err := p.rec(c.Path, false); err != nil {
 				return err
 			}
-			p.t.removeEmpty(c.Path)
+			p.clearWay(c.Path, st.Ways)
 			return nil
 		}
 		st.Placed = nil
@@ -2254,7 +2268,7 @@ func (p *placer) withdraw(c change, st *step) error {
 	defer x.close()
 	if st.Back {
 		st.Placed = nil
-		p.t.removeEmpty(c.Path)
+		p.clearWay(c.Path, st.Ways)
 	}
 	return p.afterJudged(c.Path, st, false, x, there)
 }
