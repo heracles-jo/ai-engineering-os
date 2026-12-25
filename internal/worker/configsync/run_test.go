@@ -3979,8 +3979,17 @@ func TestOfTwoAdditionsTheOneThatFitsGoes(t *testing.T) {
 // the other PC's file and sends a.md as old as it was. A Control Plane
 // that answers so again and again on the same revision is asked at once,
 // then twice a quiet time on, then at the interval.
+//
+// The bounds are of the clock: each attempt begins soon after the one
+// before ended, and the attempts in a row are over within the interval,
+// the waits inside the looks included (that is what tells "tried again at
+// once" from "tried again at the interval", also where a look would wait
+// inside). So the test is not run beside the package's other tests (no
+// t.Parallel here; its own cases run beside each other): beside the
+// placement matrix under the race detector the looks themselves took three
+// times as long, and the same bound failed on the machine's time, not on
+// the Worker's waits. The bounds are as they were.
 func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
-	t.Parallel()
 	const interval = 10 * time.Second
 	soon := testTiming.quiet + time.Second
 	t.Run("another PC published meanwhile", func(t *testing.T) {
