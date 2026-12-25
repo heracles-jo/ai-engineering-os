@@ -344,3 +344,142 @@ func TestR7EveryMarkCarriesItsDirectory(t *testing.T) {
 		}
 	}
 }
+
+// Codex review 8, section 8 (low): three constructions the checks above
+// did not find. Each is found now, by what it is. What stays outside: a
+// file name spelled without the package's constant and without the
+// literal (built from parts), and what a function does with a map of
+// marks handed to it (planFor hands it to plan to read). The checks hold
+// the source to a shape; they are no proof that no other way exists.
+
+// bare calls visit for every use of obj through a selector that is
+// neither indexed, ranged over, measured, deleted from, compared, nor
+// assigned to: the value handed on under another name (an alias, an
+// argument, a result) or its address taken.
+func (c checked) bare(obj types.Object, visit func(at string)) {
+	for _, f := range c.files {
+		name := c.fset.Position(f.Pos()).Filename
+		for _, decl := range f.Decls {
+			at := name + " (package level)"
+			if fn, ok := decl.(*ast.FuncDecl); ok {
+				at = name + " " + fn.Name.Name
+			}
+			var stack []ast.Node
+			ast.Inspect(decl, func(n ast.Node) bool {
+				if n == nil {
+					stack = stack[:len(stack)-1]
+					return true
+				}
+				stack = append(stack, n)
+				sel, ok := n.(*ast.SelectorExpr)
+				if !ok || len(stack) < 2 {
+					return true
+				}
+				if s, ok := c.info.Selections[sel]; !ok || s.Obj() != obj {
+					return true
+				}
+				switch parent := stack[len(stack)-2].(type) {
+				case *ast.IndexExpr:
+					if parent.X == sel {
+						return true
+					}
+				case *ast.RangeStmt:
+					if parent.X == sel {
+						return true
+					}
+				case *ast.BinaryExpr:
+					return true
+				case *ast.AssignStmt:
+					if slices.Contains(parent.Lhs, ast.Expr(sel)) {
+						return true
+					}
+				case *ast.CallExpr:
+					if fun, ok := parent.Fun.(*ast.Ident); ok && (fun.Name == "len" || fun.Name == "delete") && c.info.Uses[fun] == types.Universe.Lookup(fun.Name) {
+						return true
+					}
+				}
+				visit(at)
+				return true
+			})
+		}
+	}
+}
+
+// aliasesOutOfPlace is what TestR8NoOtherNameForWhatTheChecksGuard finds.
+func aliasesOutOfPlace(t *testing.T, c checked) []string {
+	t.Helper()
+	var wrong []string
+	// The marks under another name: carry copies the map into the next
+	// record, waiting lists its paths, planFor hands it to plan to read.
+	c.bare(c.member(t, "ledger", "Uncertain"), func(at string) {
+		if at != "ledger.go carry" && at != "uncertain.go waiting" && at != "uncertain.go planFor" {
+			wrong = append(wrong, "hands the marks on under another name: "+at)
+		}
+	})
+	// The record's directory, and its files never placed, by address or
+	// under another name: carry copies them into the next record, and
+	// the survey reads the files never placed.
+	for _, field := range []string{"Dir", "Unplaced"} {
+		obj := c.member(t, "ledger", field)
+		c.each(func(at string, _ ast.Decl, n ast.Node) {
+			u, ok := n.(*ast.UnaryExpr)
+			if !ok || u.Op != token.AND {
+				return
+			}
+			if sel, ok := u.X.(*ast.SelectorExpr); ok {
+				if s, ok := c.info.Selections[sel]; ok && s.Obj() == obj {
+					wrong = append(wrong, "takes the address of the record's "+field+": "+at)
+				}
+			}
+		})
+	}
+	// The journal's files by name: only where the package reads, writes
+	// and removes them, and the guard of rebind.
+	for name, allowed := range map[string][]string{
+		"journalFile": {"ledger.go rebind", "ledger.go loadJournal", "ledger.go save", "ledger.go removeJournal"},
+		"logFile":     {"ledger.go createLog", "ledger.go openLog", "ledger.go loadJournal", "ledger.go removeJournal"},
+	} {
+		for _, at := range notIn(c.uses(c.top(t, name)), allowed...) {
+			wrong = append(wrong, "names a file of the journal ("+name+"): "+at)
+		}
+	}
+	c.each(func(at string, decl ast.Decl, n ast.Node) {
+		lit, ok := n.(*ast.BasicLit)
+		if !ok || lit.Kind != token.STRING {
+			return
+		}
+		if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok == token.CONST {
+			return
+		}
+		if strings.Contains(lit.Value, "journal.json") || strings.Contains(lit.Value, "journal.log") {
+			wrong = append(wrong, "spells a file of the journal: "+at)
+		}
+	})
+	sort.Strings(wrong)
+	return slices.Compact(wrong)
+}
+
+func TestR8NoOtherNameForWhatTheChecksGuard(t *testing.T) {
+	t.Parallel()
+	for _, goos := range r7Systems {
+		fset, files := sourcesFor(t, goos)
+		for _, wrong := range aliasesOutOfPlace(t, checkPackage(t, fset, files)) {
+			t.Errorf("%s: %s", goos, wrong)
+		}
+	}
+	for name, src := range map[string]string{
+		"the marks through a map alias":            `func zz(l *ledger) { m := l.Uncertain; m["a.md"] = conflict{} }`,
+		"the marks handed to a function":           `func zz(l *ledger) { zzw(l.Uncertain) }; func zzw(m map[string]conflict) { m["a.md"] = conflict{} }`,
+		"the marks by address":                     `func zz(l *ledger) { m := &l.Uncertain; (*m)["a.md"] = conflict{} }`,
+		"the directory through a pointer":          `func zz(l *ledger) { d := &l.Dir; *d = "x" }`,
+		"the files never placed through a pointer": `func zz(l *ledger) { u := &l.Unplaced; *u = nil }`,
+		"a journal read by its file":               `func zz(dir string) { var j journal; _, _ = readJSON(dir+"/"+journalFile, &j) }`,
+		"a journal read by its name spelled out":   `func zz(dir string) { var j journal; _, _ = readJSON(dir+"/journal.json", &j) }`,
+		"the log read by its file":                 `func zz(dir string) string { return dir + "/" + logFile }`,
+	} {
+		wrong := structuralBad(t, src, aliasesOutOfPlace)
+		if len(wrong) != 1 || !strings.Contains(wrong[0], "zz_bad.go") {
+			t.Errorf("%s: found %v, want the one in zz_bad.go", name, wrong)
+		}
+	}
+}
