@@ -517,44 +517,67 @@ func TestADirectoryPutThereInTheInstantOfItsRemovalStays(t *testing.T) {
 
 // W5, making. The Worker makes the directory of a new file. In the
 // instant between the making and the directory's getting its name (the
-// seam "mkdir"), somebody makes a directory at the name, with a file in
-// it. That directory is not replaced: it is the one the Worker looks at
-// then, and the new file goes into it. The directory the Worker made
-// never had the name, and does not stay.
+// seam "mkdir"), somebody makes a directory at the name, empty or with a
+// file in it. That directory is not replaced: it is the one the Worker
+// looks at then, and the new file goes into it. The directory the Worker
+// made never had the name, and does not stay.
 func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 	t.Parallel()
-	c := wayOne(t, map[string]string{"top.md": "t\n"}, change{Path: "f/y.md", Before: absent, After: waySum("B\n")})
-	f := filepath.Join(c.dir, "f")
-	var there uint64
-	err := c.apply(func(step, p string) error {
-		if step != "mkdir" || p != "f" || there != 0 {
-			return nil
-		}
-		if err := os.Mkdir(f, 0o755); err != nil {
-			return err
-		}
-		there = dirIno(t, f)
-		return os.WriteFile(filepath.Join(f, "user.md"), []byte("u\n"), 0o644)
-	})
-	if there == 0 {
-		t.Fatalf("no making of the directory was recorded: the test does not run what it names (%v)", err)
+	for _, how := range []string{"empty", "with a file"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			c := wayOne(t, map[string]string{"top.md": "t\n"}, change{Path: "f/y.md", Before: absent, After: waySum("B\n")})
+			f := filepath.Join(c.dir, "f")
+			var there uint64
+			err := c.apply(func(step, p string) error {
+				if step != "mkdir" || p != "f" || there != 0 {
+					return nil
+				}
+				if err := os.Mkdir(f, 0o755); err != nil {
+					return err
+				}
+				there = dirIno(t, f)
+				if how == "empty" {
+					return nil
+				}
+				return os.WriteFile(filepath.Join(f, "user.md"), []byte("u\n"), 0o644)
+			})
+			if there == 0 {
+				t.Fatalf("no directory was made: the test does not run what it names (%v)", err)
+			}
+			if got := dirIno(t, f); got != there {
+				t.Fatalf("the directory somebody made is gone or another (inode %d, was %d)", got, there)
+			}
+			if how != "empty" && fileHoldsOrNone(c.dir, "f/user.md") != "u\n" {
+				t.Fatal("the file in the directory somebody made is gone")
+			}
+			if err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "B\n" {
+				t.Fatalf("the revision is not applied into the directory that is there: %v", err)
+			}
+			for _, hidden := range []string{tmpDir, asideDir} {
+				if _, err := os.Lstat(filepath.Join(c.dir, hidden)); err == nil {
+					t.Errorf("%s is left", hidden)
+				}
+			}
+			if c.journal() {
+				t.Fatal("the journal is left")
+			}
+		})
 	}
-	if got := dirIno(t, f); got != there {
-		t.Fatalf("the directory somebody made is gone or another (inode %d, was %d)", got, there)
+}
+
+// W4. A path that waits for its way keeps the journal, whatever else the
+// run that found it so returns: the journal's staying is said by the
+// step, in the one place that says it (unfinished).
+func TestAPathThatWaitsForItsWayKeepsTheJournal(t *testing.T) {
+	t.Parallel()
+	p := &placer{j: &journal{Steps: map[string]*step{"d/a.md": {Placed: &object{ID: "1:1", Sum: "s"}}}}}
+	if p.unfinished() {
+		t.Fatal("a file placed, with nothing else to do, keeps the journal")
 	}
-	if fileHoldsOrNone(c.dir, "f/user.md") != "u\n" {
-		t.Fatal("the file in the directory somebody made is gone")
-	}
-	if err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "B\n" {
-		t.Fatalf("the revision is not applied into the directory that is there: %v", err)
-	}
-	for _, hidden := range []string{tmpDir, asideDir} {
-		if _, err := os.Lstat(filepath.Join(c.dir, hidden)); err == nil {
-			t.Errorf("%s is left", hidden)
-		}
-	}
-	if c.journal() {
-		t.Fatal("the journal is left")
+	p.j.Steps["d/a.md"].Unproven = true
+	if !p.unfinished() {
+		t.Fatal("a path that waits for its way does not keep the journal")
 	}
 }
 

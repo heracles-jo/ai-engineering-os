@@ -103,8 +103,7 @@ type step struct {
 	// about this row). It is in the journal, durably, before the save is
 	// moved (judge records it so after a stop), and it is never cleared
 	// (J3): a further stop finds it in the journal, and the ending marks
-	// every path whose step says so (uncertainties). A path that waited
-	// for its way to be proven is marked so too (reproven).
+	// every path whose step says so (uncertainties).
 	Doubt bool `json:"doubt,omitempty"`
 	// User is the user's save, back in place and found there, or what the
 	// user left at the path after the Worker's move (a later save, or
@@ -129,8 +128,8 @@ type step struct {
 	// Unproven says a directory on the way to the path was not the one
 	// the Worker knows when something of the application was at the path
 	// (ADR-037 W4): nothing is concluded or moved there, the journal
-	// stays and the path is marked, until a later run proves the way
-	// again (reproven).
+	// stays and the path is marked, until a later run reads the path
+	// through its proven way (seen).
 	Unproven bool `json:"unproven,omitempty"`
 }
 
@@ -2347,9 +2346,10 @@ func (p *placer) uncertainties() map[string]conflict {
 		case st.Uncertain:
 			out[c.Path] = conflict{Base: c.Before, Mine: st.Mine, Theirs: c.After}
 		case st.Doubt, st.Unproven:
-			// A save found after a stop, or a path that waits or waited
-			// for its way to be proven (W4): marked, whatever came of it
-			// since (J3). Mine is what the path holds now.
+			// A save found after a stop: marked, whatever came of it
+			// since (J3). A path that waits for its way to be proven
+			// (W4): marked while it waits. Mine is what the path holds
+			// now.
 			mine := unsafe
 			if now, err := p.t.at(c.Path); err == nil {
 				mine = now.Sum

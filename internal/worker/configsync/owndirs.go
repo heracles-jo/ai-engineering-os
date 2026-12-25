@@ -159,14 +159,17 @@ func (p *placer) looked(at string) ([]string, error) {
 // W3): what a conclusion about the path is drawn from, and the first
 // thing every undoing does at a path. A way that is not proven is the one
 // reaction (unproven). A path that waited for its way, and whose way is
-// proven now, goes on as its step stands, and stays marked (Doubt, J3).
+// proven now, goes on as its step stands: what is at the path and in the
+// staging directory is then judged by identity and content as ever. (The
+// mark the run that waited made in the record stays until the user
+// resolves it.)
 func (p *placer) seen(at string, st *step, back bool) (*pin, error) {
 	h, err := p.via(at, st, back).pin(at)
 	if errors.Is(err, errUnproven) {
 		return nil, p.unproven(at, st)
 	}
-	if err == nil && st.Unproven {
-		st.Unproven, st.Doubt = false, true
+	if err == nil {
+		st.Unproven = false
 	}
 	return h, err
 }
