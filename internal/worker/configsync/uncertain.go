@@ -44,6 +44,20 @@ func (l ledger) lastFound(p, now string) bool {
 	return waits && c.Mine == now
 }
 
+// settled ends what l holds of the path p as waiting for a decision, once
+// the user decided it ('config resolve'): from now on the path is the
+// user's as it is (--mine), or the revision's as the command put it
+// (--theirs), and the next look takes it so. It is the one place that says
+// what a resolution clears: the conflict, the mark, and that the
+// revision's file is still to be written there (Unplaced: left, the survey
+// took the user's file for a conflict again, or wrote the revision's file
+// where the user removed it: Codex R5-H8).
+func (l *ledger) settled(p string) {
+	delete(l.Conflicts, p)
+	delete(l.Uncertain, p)
+	delete(l.Unplaced, p)
+}
+
 // waiting returns the paths that wait for the user in l.
 func (l ledger) waiting() map[string]bool { return keys(l.Uncertain) }
 

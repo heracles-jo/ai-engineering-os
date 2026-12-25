@@ -463,8 +463,7 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		if !conflicting && !waits {
 			return fmt.Errorf("configsync: %s is not in conflict: what was changed here is published as it is", p)
 		}
-		delete(d.l.Conflicts, p)
-		delete(d.l.Uncertain, p)
+		d.l.settled(p)
 		return d.l.save(d.dir)
 	}
 	want, known := d.l.Files[p]
@@ -532,8 +531,7 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		}
 	}
 	if conflicting || waits {
-		delete(d.l.Conflicts, p)
-		delete(d.l.Uncertain, p)
+		d.l.settled(p)
 		return d.l.save(d.dir)
 	}
 	return nil
