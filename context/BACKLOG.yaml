@@ -152,6 +152,12 @@
    "main": "e0dfb15",
    "why": "task P1-005C(PR #58: identity·tenant의 열린 지적과 test 공백, 다시 돌릴 수 있는 변형 검사)의 기록이다. PR #53(OPS-014)이 들어온 main을 합친 뒤에 적었다. BL-026과 BL-031은 READY 그대로다(task가 IN_REVIEW이고 PR은 소유자의 merge 승인을 기다린다): 활성화 조건의 첫 구절과 related_pr을 지금의 사실로 고쳤고, BL-031의 줄 열셋마다 그 task가 한 것과 남은 일의 자리를 적었으며, BL-031의 approval_reason과 authorization_reading.approved_value, approval_basis의 covers 둘을 실제 변경에 맞게 고쳤다(PR #58 독립 리뷰의 reviewer B L8). 새 항목 넷: BL-281(하지 않은 측정 넷과 리뷰가 남긴 test·runner의 low 다섯), BL-282(lock 대기의 한도가 제품 code에 남긴 것: 리뷰의 low 셋, 저장 형식), BL-283(tenant 목록의 page: 소유자의 결정), BL-284(한도를 두지 않은 lock 대기에 한도를 둘 것인가: 소유자의 결정. 같은 기록의 보충에서 BL-282의 줄을 옮겼다). 새 항목의 처음의 번호는 이 branch의 tree에서 BL-270에 이어지는 번호였다: 다른 PR이 같은 번호를 써서 2026-12-26에 조정 agent가 준 번호(BL-281–BL-284)로 옮겼다(옮기기 전의 번호는 context/evidence/P1-005C/README.md의 \"번호를 옮김 (2026-12-26)\"에 있다). 새 검사와 새 field는 없다",
    "record": "context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"task P1-005C의 기록\"과 context/evidence/P1-005C/README.md의 \"기록의 commit\""
+  },
+  {
+   "date": "2026-12-26",
+   "main": "61699d7",
+   "why": "task P1-005C(PR #58)의 merge의 차례의 준비. 조정 agent의 결정으로 이 task의 기록이 만든 항목 넷의 번호를 BL-281–BL-284로 옮기고(f9a6662. 옮기기 전의 번호는 이 branch에서만 쓴 임시 번호이고 증거 README의 \"번호를 옮김 (2026-12-26)\"에 있다) PR #57의 branch(agent/P1-004J-1, c91ee52: PR #59·#56의 branch와 main 61699d7을 담고 있다)를 합쳤다(merge commit 5309af0). 그 branch의 BL-271–BL-280은 그 branch 그대로이고 이 task의 넷이 그 뒤에 이어진다. 바뀐 것은 번호와 그것을 적은 자리, 그 번호를 두고 적은 그때의 문장(항목 넷의 note와 앞의 줄), 그리고 지금의 수를 적는 문장이다: 항목의 내용, 상태, 승인 구분, 우선순위, 수용 기준, 줄은 그대로다. 양쪽이 함께 고친 항목은 없다(이 task는 BL-026·BL-031을, 그 branch는 BL-048·BL-056·BL-057·BL-086·BL-109·BL-141·BL-182를 고쳤다). 새 항목, 새 검사, 새 field는 없고 보존 검사의 손으로 적는 표는 고치지 않았다. 합친 뒤의 수(그 branch / 합친 것): 항목 280 / 284, 열린 것 235 / 239, SCHEDULED 75 / 77, NEEDS_APPROVAL 103 / 105, 열린 Low 93 / 97, 열린 `merge` 71 / 72, `no` 61 / 62, \"관련 모듈 변경 시\" 18 / 22, 묶인 줄 1426 / 1441. PR #58은 PR #57 위에 쌓여 있다: PR #56, #59, #57이 main에 들어간 뒤에 main을 한 번 더 합친다",
+   "record": "context/evidence/P1-005C/README.md의 \"번호를 옮김 (2026-12-26)\"과 context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"task P1-005C의 기록\"의 \"PR #57의 branch를 합친 뒤\""
   }
  ],
  "rules": [
