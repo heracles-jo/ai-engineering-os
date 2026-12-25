@@ -366,7 +366,9 @@ func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 // A 2), in the scope named scope (ScopePersonal, ScopeShared), and returns
 // the scope it was. With mine, the file stays as it is here: in the
 // owner's own scope it is published over what the scope has; in the
-// shared one, which is only received, it stays as a file changed here.
+// shared one, which is only received, it stays as a file changed here
+// (a path that holds no file here, where the scope has one, is refused:
+// the next look writes a missing shared file again).
 // Without, the file is made what the scope has for it, removed if the
 // scope has none: in the owner's own scope that also takes back a change
 // of this PC that conflicts with nothing (ADR-016 decision 7). In the
@@ -462,6 +464,20 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 	if mine {
 		if !conflicting && !waits {
 			return fmt.Errorf("configsync: %s is not in conflict: what was changed here is published as it is", p)
+		}
+		if d.l.Kind == "tenant" && d.l.Files[p] != absent {
+			// The shared directory is only received: a file of the
+			// configuration that is not there is written again at the
+			// next look (settle). With no file here there is nothing to
+			// leave as it is, and the mark is not ended on a promise the
+			// next look breaks (pre-review S5-shared-mine-absent).
+			now, err := d.t.here(p)
+			if err != nil {
+				return err
+			}
+			if now == absent {
+				return fmt.Errorf("configsync: %s in the shared directory holds no file here, and the shared configuration has one: a shared file that is not there is written again, so there is no file of this PC to keep; it is left as it is (still uncertain); use --theirs to have the shared configuration's file written", p)
+			}
 		}
 		d.l.settled(p)
 		return d.l.save(d.dir)

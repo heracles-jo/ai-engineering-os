@@ -109,10 +109,11 @@ func (r repo) ingest(ctx context.Context, pack []byte) (string, error) {
 		return "", refuse("pack." + strings.TrimPrefix(rule, "bundle."))
 	}
 	out, err := r.git.Run(ctx, r.view(), bytes.NewReader(pack), "index-pack", "--stdin", "--fsck-objects")
-	if saidNo(ctx, err) {
+	if saidNo(ctx, err) && !faultOfThisPC(err) {
 		// git did not take it. That is its judgement of the pack only if
-		// the repository can be written (a full or read-only disk fails
-		// the same way) and if the same git does not take the same bytes
+		// git named no fault of this PC (faultOfThisPC: a disk too full
+		// for the pack has room for the probes below), if the repository
+		// can be written, and if the same git does not take the same bytes
 		// in a repository of nothing else either: what failed here may be
 		// of this repository (Codex R5-M4). (A git that was killed, or
 		// could not be heard, is no answer: saidNo.)
@@ -152,10 +153,49 @@ func (r repo) takenElsewhere(ctx context.Context, pack []byte) error {
 	switch {
 	case err == nil:
 		return errors.New("configsync: git took the pack in a new repository and not in the Worker's: the fault is of the Worker's repository, not of the revision")
-	case saidNo(ctx, err):
+	case saidNo(ctx, err) && !faultOfThisPC(err):
 		return nil
 	}
 	return err
+}
+
+// faultOfThisPC reports whether git, ending with a status that is not
+// success, said that a call to the system failed for a reason of this PC
+// (pre-review S7-ENOSPC). git says so on the line it dies with: it ends
+// with the system's reason (die_errno: "fatal: write error: No space left
+// on device", "fatal: Unable to create temporary file '...': Read-only
+// file system"), and gitexec runs it with LC_ALL=C, so that reason is the
+// C locale's text. A disk too full for the pack fails the repository
+// beside this one the same way, so without this the two failures read as
+// git's judgement of the bytes and a good revision was refused for
+// refusalRetry. What git writes of bytes it does not take ("fatal: pack
+// has bad object at offset 12: inflate returned -3", "fatal: early EOF")
+// names none of these reasons. A reason not listed here keeps the old
+// reading: ADR-037 known limit 14.
+func faultOfThisPC(err error) bool {
+	var failed *gitexec.Error
+	if !errors.As(err, &failed) {
+		return false
+	}
+	said := strings.ToLower(failed.Stderr)
+	for _, reason := range []string{
+		"no space left on device", // ENOSPC
+		"disk quota exceeded",     // EDQUOT (glibc)
+		"disc quota exceeded",     // EDQUOT (BSD, macOS)
+		"read-only file system",   // EROFS
+		"input/output error",      // EIO
+		"permission denied",       // EACCES
+		"operation not permitted", // EPERM
+		"cannot allocate memory",  // ENOMEM
+		"out of memory",           // git's own allocation failure
+		"too many open files",     // EMFILE, ENFILE ("... in system")
+		"file too large",          // EFBIG
+	} {
+		if strings.Contains(said, reason) {
+			return true
+		}
+	}
+	return false
 }
 
 // absent reports whether the repository does not hold the object id, as
