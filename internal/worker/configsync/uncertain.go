@@ -159,6 +159,11 @@ func (l *ledger) sees(found map[string]string) (changed bool) {
 // seesWaiting is sees for a scope whose directory no survey reads (the
 // shared one): each path that waits is looked at by itself.
 func (t tree) seesWaiting(l *ledger) (changed bool, err error) {
+	if l.RevisionID == "" && len(l.Uncertain) == 0 {
+		// A record that follows nothing and holds no mark has nothing
+		// to bind, and is not written for it.
+		return false, nil
+	}
 	if changed, err = t.bindTo(l); err != nil || len(l.Uncertain) == 0 {
 		return changed, err
 	}
