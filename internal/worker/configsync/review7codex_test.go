@@ -3,7 +3,10 @@
 package configsync
 
 import (
+	"encoding/json"
 	"os"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 )
@@ -125,5 +128,69 @@ func TestR7CodexM2ALaterParentSubstitutionIsNoActOfTheWorker(t *testing.T) {
 			// user's is published as a removal.
 			e.holds("personal/d/a.md", "A\n")
 		})
+	}
+}
+
+// Codex R5-M1, continued in the seventh review (TestZZV1Kept): a journal
+// of version 1 (no staging directory recorded) is taken up with the staged
+// file of that application left at .aeos-tmp/0. The staging directory is
+// kept whole under .aeos-kept, and the directories that kept it are
+// flushed before the journal goes, whatever the journal's version.
+func TestR7CodexM1AVersionOneJournalFlushesWhatItKept(t *testing.T) {
+	t.Parallel()
+	dir, state := t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, tmpDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, tmpDir, "0"), []byte("B\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "a.md"), []byte("A\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", RevisionID: "r-from", GitCommit: matrixFrom}
+	if err := l.save(state); err != nil {
+		t.Fatal(err)
+	}
+	head := map[string]any{"version": 1, "fromCommit": matrixFrom, "toCommit": matrixTo,
+		"changes": []change{{Path: "a.md", Before: sha256Hex([]byte("A\n")), After: sha256Hex([]byte("B\n"))}}}
+	raw, _ := json.Marshal(head)
+	if err := os.WriteFile(filepath.Join(state, journalFile), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	j, err := loadJournal(state)
+	if err != nil || j == nil {
+		t.Fatalf("journal: %v", err)
+	}
+	var flushed []string
+	tr := tree{root: root, fault: func(step, p string) error {
+		if step == "flushdir" {
+			if _, err := os.Stat(filepath.Join(state, journalFile)); err == nil {
+				flushed = append(flushed, p)
+			}
+		}
+		return nil
+	}}
+	a := application{dir: state, l: &l, undo: func(p *placer) error { return p.undo() }}
+	if err := tr.recover(a, j, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(state, journalFile)); err == nil {
+		t.Fatal("the journal stays")
+	}
+	if k := keptAside(t, dir); len(k) != 1 {
+		t.Fatalf("kept: %q", k)
+	}
+	keptDir := false
+	for _, p := range flushed {
+		keptDir = keptDir || strings.HasPrefix(p, asideDir+"/")
+	}
+	if !keptDir {
+		t.Fatalf("the directory that kept the staging directory was not flushed before the journal went: %q", flushed)
 	}
 }
