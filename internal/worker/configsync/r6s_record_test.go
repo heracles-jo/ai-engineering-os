@@ -13,7 +13,8 @@ import (
 )
 
 // The fifth review of P1-003J (of a47726a) on the records of the scopes:
-// a record that is not valid is not "no record" (Codex R5-H7A).
+// a record that is not valid is not "no record" (Codex R5-H7A), and a
+// Worker of before does not read a record this one wrote (Codex R5-H9).
 // These tests read and write state.json as the file it is, so that they
 // say the same of any reader.
 
@@ -69,6 +70,9 @@ func (e *env) versionOf(sc *Scope) int {
 var invalidRecords = map[string]func(entries map[string]any){
 	"another scope id":    func(m map[string]any) { m["scopeId"] = spectest.ID('s', 9) },
 	"a kind that is none": func(m map[string]any) { m["kind"] = "group" },
+	"an entry this Worker does not know, under its version": func(m map[string]any) {
+		m["waitingPaths"] = map[string]any{"a.md": map[string]any{}}
+	},
 	"a version not read with no entry known to wait": func(m map[string]any) {
 		m["version"] = 9
 		m["waitingPaths"] = m["uncertain"]
@@ -167,5 +171,88 @@ func TestR6S2TwoRecordsOfOneKindAreNoRecordToPick(t *testing.T) {
 	e.uncertainAt(e.shared, "a.md", "unknown\n")
 	if _, err := ResolveIn(context.Background(), e.stateDir, ScopeShared, "a.md", true); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// mainReads is the rule by which the Worker of main (b0eca3d) takes a
+// record, quoted from its loader (internal/worker/configsync/ledger.go,
+// lines 36 and 232 there):
+//
+//	ledgerVersion = 2
+//	if (l.Version != ledgerVersion && l.Version != 1) || l.ScopeID != scopeID || l.Kind != kind {
+//		return ledger{}, errors.New("configsync: the record of this scope is of another scope or another version")
+//	}
+//
+// A record it takes, it rewrites with the entries it knows; "uncertain"
+// and "unanswered" are not among them.
+func mainReads(version int) bool { return version == 2 || version == 1 }
+
+// Codex R5-H9 (TestZZDown, run by the reviewer against b0eca3d): a record
+// that holds a path that waits for the user, or a proposal not answered,
+// must not be one the Worker of main reads: it would rewrite it without
+// them, and publish the path. Every way this Worker comes to write such a
+// record is asked here: the mark of a path, the command that leaves one
+// marked beside it, and the look that keeps a proposal.
+func TestR6S3AWorkerOfBeforeDoesNotReadWhatThisOneWrote(t *testing.T) {
+	t.Parallel()
+	holds := func(e *env, sc *Scope, entry string) {
+		t.Helper()
+		var entries map[string]any
+		if err := json.Unmarshal(e.rawRecord(sc), &entries); err != nil {
+			t.Fatal(err)
+		}
+		if _, there := entries[entry]; !there {
+			t.Fatalf("the %s record holds no %q: the test did not come to what it asks about", sc.Kind, entry)
+		}
+		if v := e.versionOf(sc); mainReads(v) {
+			t.Fatalf("the %s record holds %q under version %d, which the Worker of main reads and rewrites without it", sc.Kind, entry, v)
+		}
+	}
+	e := r5Both(t)
+	for _, sc := range []*Scope{e.shared, e.personal} {
+		e.uncertainAt(sc, "a.md", "unknown\n")
+		holds(e, sc, "uncertain")
+	}
+	// The command ends one mark and leaves the other: the record it writes
+	// still holds one.
+	e.uncertainAt(e.personal, "b.md", "also unknown\n")
+	if _, err := ResolveIn(context.Background(), e.stateDir, ScopePersonal, "a.md", true); err != nil {
+		t.Fatal(err)
+	}
+	holds(e, e.personal, "uncertain")
+	// A look, and a proposal whose answer does not come.
+	e.plane.delay = func([]byte) bool { return true }
+	e.restart()
+	for look := 0; look < 4 && len(e.plane.delayed) == 0; look++ {
+		_ = e.once()
+	}
+	if len(e.plane.delayed) == 0 {
+		t.Fatal("nothing was sent")
+	}
+	holds(e, e.personal, "proposed")
+	holds(e, e.personal, "uncertain")
+	holds(e, e.shared, "uncertain")
+}
+
+// A record of version 1 or 2 is read and written forward at the first look
+// of this Worker, before anything else is done in the scope: from then on
+// a Worker of before leaves the scope alone (ledgerVersion), whatever this
+// one comes to leave in it.
+func TestR6S3ARecordOfBeforeIsWrittenForward(t *testing.T) {
+	t.Parallel()
+	for _, version := range []int{1, 2} {
+		e := r5Both(t)
+		for _, sc := range []*Scope{e.personal, e.shared} {
+			e.editRecord(sc, func(m map[string]any) { m["version"] = version })
+		}
+		e.restart()
+		if err := e.once(); err != nil {
+			t.Fatalf("version %d: %v", version, err)
+		}
+		for _, sc := range []*Scope{e.personal, e.shared} {
+			if v := e.versionOf(sc); v != ledgerVersion {
+				t.Fatalf("version %d: the %s record is of version %d after a look", version, sc.Kind, v)
+			}
+		}
 	}
 }

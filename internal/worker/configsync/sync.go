@@ -602,7 +602,17 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err != nil {
 		return err
 	}
-	l.forward()
+	if l.forward() {
+		// A record a Worker of before wrote is written as this one's
+		// before anything is done in the scope: whatever this Worker
+		// leaves here from now on (a path that waits for the user, a
+		// proposal not answered, a journal), a Worker of before finds
+		// under a version it does not read, and leaves the scope alone
+		// (ledgerVersion).
+		if err := l.save(dir); err != nil {
+			return err
+		}
+	}
 	known = &l
 	target := filepath.Join(s.o.SyncDir, name)
 	if err := realDir(target); err != nil {

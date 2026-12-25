@@ -40,11 +40,17 @@ const (
 	// whereFile, in the directory of all scopes, names the directory
 	// configuration is applied to, for the commands a person runs.
 	whereFile = "where.json"
-	// ledgerVersion is the form of the ledger. Version 1 was that of
-	// ADR-015: it is read and brought forward. A Worker of that version
-	// does not read this one, and so does not follow with a record it
-	// would misread.
-	ledgerVersion = 2
+	// ledgerVersion is the form of the ledger this Worker writes. Versions
+	// 1 (ADR-015) and 2 (ADR-016) are read and brought forward (readLedger,
+	// ledger.forward). A Worker of either of them reads no other version
+	// than its own and the one before, so it does nothing in a scope whose
+	// record is of this one: it does not rewrite the record without what it
+	// does not know of it (the paths that wait for the user, the proposals
+	// not answered: Codex R5-H9).
+	//
+	// PROPOSED, not approved: raising the version changes a stored format
+	// (ADR-018 decision 5) and waits for the owner's approval.
+	ledgerVersion = 3
 	// journalVersion is the form of the journal: 4 is a head written once
 	// (journalFile), with the mark of this journal (Gen), and what was
 	// done at each path appended to it (logFile), every record with that
@@ -530,8 +536,9 @@ func writeJSON(path string, v any) error {
 //     a number or a commit of a revision where none is applied, or, in the
 //     shared scope, what only the owner's own scope has.
 //
-// A record of version 1 was written by another build: it is held to what
-// that build's own loader held it to (version, scope, kind), and no more.
+// A record of version 1 or 2 was written by another build: it is held to
+// what that build's own loader held it to (version, scope, kind), and no
+// more.
 func readLedger(dir, scopeID string) (l ledger, found bool, err error) {
 	raw, err := keyfile.Read(filepath.Join(dir, ledgerFile))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -553,7 +560,7 @@ func readLedger(dir, scopeID string) (l ledger, found bool, err error) {
 	switch head.Version {
 	case ledgerVersion:
 		in.DisallowUnknownFields()
-	case 1:
+	case 1, 2:
 	default:
 		return invalid(fmt.Sprintf("is of version %d, which this Worker does not read", head.Version))
 	}
@@ -598,6 +605,7 @@ func loadLedger(dir, scopeID, kind string) (ledger, error) {
 // Worker writes, and says whether it was older. A record of version 1 says
 // nothing of what version 2 added, and that reads as "not yet": the
 // directory is surveyed at the next look, as it is for a new record.
+// Version 3 added nothing a record of version 2 lacks: only the number.
 func (l *ledger) forward() bool {
 	if l.Version == ledgerVersion {
 		return false
