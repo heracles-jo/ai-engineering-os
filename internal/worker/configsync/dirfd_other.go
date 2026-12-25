@@ -86,8 +86,17 @@ func (t tree) openFile(name string) (*os.File, error) { return t.root.Open(name)
 
 // self is the identity of the scope's directory itself (dirIdentity: on
 // Windows the volume serial number and the file index), "" where the
-// system gives none: a journal then is not bound to a directory.
-func (t tree) self() (string, error) { return dirIdentity(t.root.Name()) }
+// system gives none: a journal then is not bound to a directory. It is
+// read through the root the Worker holds (Open(".")), never by the root's
+// name, which can lead to another directory by now.
+func (t tree) self() (string, error) {
+	f, err := t.root.Open(".")
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	return dirIdentity(f)
+}
 
 func identityOf(f *os.File) (string, error) {
 	info, err := f.Stat()
