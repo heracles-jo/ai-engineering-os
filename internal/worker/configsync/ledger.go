@@ -143,8 +143,10 @@ type ledger struct {
 	// commit that cannot land is answered (publish). Making the directory
 	// the record's again (rebind) does not drop it. A ledger without it
 	// (written before P1-003J's second round) has none. With Proposed,
-	// at most maxUnanswered in all: while any is not answered, the last
-	// is sent again and nothing new is made (publish).
+	// at most maxUnanswered that are waited on (awaited): while any is
+	// not answered, the last is sent again and nothing new is made
+	// (publish). One that changes a path that waits for the user is kept
+	// and not counted.
 	Unanswered []proposed `json:"unanswered,omitempty"`
 	// Pending and Unsynced are how many changes waited to be published
 	// and how many files were not sent, at the last look. Why is the
@@ -173,8 +175,9 @@ type proposed struct {
 	At int64 `json:"at,omitempty"`
 }
 
-// maxUnanswered is how many sent proposals whose answer did not come the
-// ledger of a scope keeps, the last (Proposed) included.
+// maxUnanswered is how many sent proposals whose answer did not come, and
+// that are to be sent again (awaited), the ledger of a scope keeps, the
+// last (Proposed) included.
 const maxUnanswered = 8
 
 // proposals are the proposals of l whose answer is not known, the last

@@ -1641,12 +1641,11 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 			at = p.At
 		}
 	}
-	if at == 0 && len(l.Unanswered) >= maxUnanswered {
-		// (Only a ledger of an older Worker, whose last proposal has no
-		// bundle to send again, comes here.) None is let go to make
-		// room: nothing new is sent until one of them is known to be in
-		// the line of the head or no longer able to be published (a
-		// revision applied, an answer).
+	if at == 0 && awaited(*l, l.Unanswered) >= maxUnanswered {
+		// (Only a ledger whose last proposal has no bundle to send again
+		// comes here.) None is let go to make room: nothing new is sent
+		// until one of them is known to be in the line of the head or no
+		// longer able to be published (a revision applied, an answer).
 		if !s.crowded[l.ScopeID] {
 			s.crowded[l.ScopeID] = true
 			s.log.Warn("changes are not sent: proposals sent before were not answered", "scope", l.ScopeID, "proposals", len(l.Unanswered))
@@ -1743,6 +1742,26 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	s.log.Warn("files were refused and are left out", "scope", l.ScopeID, "files", named)
 	l.Proposed = nil
 	return Revision{}, l.save(dir)
+}
+
+// awaited counts the proposals of ps that are waited on: sent and not
+// answered, and to be sent again (resend). One that changes a path that
+// waits for the user is not sent again (Codex R4-H6) and does not count:
+// it is kept only as the evidence of what may have landed (accepted), and
+// the next change is sent beside it. Counted, eight of them kept every
+// other change from being sent with the Control Plane answering, until a
+// revision was applied (Codex R5-M3). How many such are kept is bounded by
+// the paths that wait: each changes one that came to wait after it was
+// made, since nothing is proposed for a path that waits; a path resolved
+// makes its proposal count again.
+func awaited(l ledger, ps []proposed) int {
+	n := 0
+	for _, p := range ps {
+		if len(l.waitingAmong(p.Changes)) == 0 {
+			n++
+		}
+	}
+	return n
 }
 
 // forbidden is the rule of a refusal the Control Plane gives before it
