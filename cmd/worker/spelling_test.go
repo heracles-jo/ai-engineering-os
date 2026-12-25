@@ -201,3 +201,21 @@ func TestKeysLeftAreSaidWhateverFollows(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+// ReadStatus cleans the directory again. Inspect the bound flag itself
+// to distinguish cleaning at the command boundary from that fallback.
+func TestConfigStatusCleansTheFlag(t *testing.T) {
+	tr := newSpelledTree(t)
+	root := newRootCmd()
+	dir := filepath.Join(tr.d, "alias") + string(filepath.Separator) + ".."
+	root.SetArgs([]string{"config", "status", "--state-dir", dir})
+	var out bytes.Buffer
+	root.SetOut(&out)
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := root.PersistentFlags().GetString("state-dir")
+	if err != nil || got != tr.d || !strings.Contains(out.String(), noRecordYet) {
+		t.Fatalf("config status: directory %q (%v), output %q", got, err, out.String())
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 )
 
@@ -117,7 +118,11 @@ func TestAutoBacksOffAcrossTransports(t *testing.T) {
 	const min, max = 20 * time.Millisecond, 80 * time.Millisecond
 	p := startScriptedBy(t, func(int, Transport, serverStream) error { return status.Error(codes.Unavailable, "down") })
 	p.set(func(p *plane) { p.wssRefused = func(int) bool { return true } })
-	r := start(t, p.enroll(), func(o *RunOptions) { o.MinBackoff, o.MaxBackoff = min, max })
+	dir := p.enroll()
+	r := start(t, dir, func(o *RunOptions) {
+		beforeHeartbeats(o)
+		o.MinBackoff, o.MaxBackoff = min, max
+	})
 	waitFor(t, "eight attempts", func() bool { return len(p.transportsSeen()) >= 8 })
 	r.stop()
 	got, times := p.transportsSeen(), p.attemptTimes()
@@ -138,6 +143,7 @@ func TestAutoBacksOffAcrossTransports(t *testing.T) {
 			t.Errorf("attempt %d (%s) came %s after the one before; want at least %s", i+2, got[i+1], gap, least*8/10)
 		}
 	}
+	checkRetryClock(t, dir, Auto)
 }
 
 // saidWaits are the waits the Worker logged before connecting again.
@@ -180,5 +186,62 @@ func TestConfigRefusalIsNotAskedAgainOverWSS(t *testing.T) {
 	p.mu.Unlock()
 	if after != before || h2 == 0 || slices.Contains(p.transportsSeen(), WSS) {
 		t.Fatalf("HTTP/1.1 connections %d → %d, h2 %d, attempts %v: the refusal was asked again over WSS", before, after, h2, p.transportsSeen())
+	}
+}
+
+// Every direct attempt fails before Hello. Alternating announcements
+// over WSS must still exhaust the quick reconnect allowance, even with
+// an intervening gRPC failure and its own backoff on every cycle.
+func TestRapidReconnectsAcrossFallback(t *testing.T) {
+	var p *plane
+	p = startScriptedBy(t, func(attempt int, tr Transport, stream serverStream) error {
+		if attempt > 2*(maxQuick+1) {
+			return status.Error(codes.PermissionDenied, "stop")
+		}
+		if tr == GRPC {
+			return status.Error(codes.Unavailable, "use WSS")
+		}
+		if err := ack(stream, helloSeq); err != nil {
+			return err
+		}
+		pins := &workerv1.GatewayPins{Current: p.pin}
+		if (attempt/2)%2 == 1 {
+			pins.Next = "sha256:" + strings.Repeat("d", 64)
+		}
+		if err := stream.Send(&workerv1.ControlEnvelope{Seq: 2, Payload: &workerv1.ControlEnvelope_GatewayPins{GatewayPins: pins}}); err != nil {
+			return err
+		}
+		_, err := stream.Recv()
+		return err
+	})
+	r := start(t, p.enroll(), beforeHeartbeats)
+	if err := r.wait(); !errors.Is(err, ErrRefused) {
+		t.Fatalf("Run: %v", err)
+	}
+	got := p.transportsSeen()
+	if len(got) != 2*(maxQuick+1)+1 {
+		t.Fatalf("attempts %v", got)
+	}
+	for i, tr := range got {
+		if tr != []Transport{GRPC, WSS}[i%2] {
+			t.Fatalf("attempts %v", got)
+		}
+	}
+	// Each failed gRPC attempt waits. Only the last WSS attempt waits.
+	var waited []Transport
+	for _, line := range strings.Split(strings.TrimSpace(r.logs.String()), "\n") {
+		var entry struct {
+			Msg       string
+			Transport Transport
+		}
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatal(err)
+		}
+		if entry.Msg == "disconnected; connecting again" {
+			waited = append(waited, entry.Transport)
+		}
+	}
+	if !slices.Equal(waited, []Transport{GRPC, GRPC, GRPC, GRPC, WSS}) || strings.Count(r.logs.String(), "keeps changing before the gateway answers a heartbeat") != 1 {
+		t.Fatalf("waits %v, log %s", waited, r.logs)
 	}
 }

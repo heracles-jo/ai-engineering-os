@@ -34,7 +34,18 @@ type DB struct {
 // so a test that creates the first identity does not affect the next one.
 func New(t testing.TB) *DB {
 	t.Helper()
-	ctx := context.Background()
+	return NewContext(t, t.Context())
+}
+
+// NewContext limits all provisioning steps to the caller's remaining
+// budget, including role creation and migrations.
+func NewContext(t testing.TB, parent context.Context) *DB {
+	t.Helper()
+	ctx, cancel := setupContext(t, parent)
+	defer cancel()
+	if err := ctx.Err(); err != nil {
+		t.Fatalf("before database setup: %v", err)
+	}
 	adminURL := os.Getenv("AEOS_TEST_DATABASE_URL")
 	if adminURL == "" {
 		t.Fatal("AEOS_TEST_DATABASE_URL is required; run `make test-integration`")
@@ -50,8 +61,8 @@ func New(t testing.TB) *DB {
 		t.Fatalf("connect admin: %v", err)
 	}
 	defer admin.Close(ctx)
-	mustExec(t, admin, fmt.Sprintf(`CREATE ROLE %s LOGIN CREATEROLE PASSWORD '%s'`, owner, ownerPassword))
-	mustExec(t, admin, fmt.Sprintf(`CREATE DATABASE %s OWNER %s`, database, owner))
+	mustExec(ctx, t, admin, fmt.Sprintf(`CREATE ROLE %s LOGIN CREATEROLE PASSWORD '%s'`, owner, ownerPassword))
+	mustExec(ctx, t, admin, fmt.Sprintf(`CREATE DATABASE %s OWNER %s`, database, owner))
 
 	ownerURL := withCredentials(t, adminURL, owner, ownerPassword, database)
 	migrationDB, err := sql.Open("pgx", ownerURL)
@@ -63,7 +74,7 @@ func New(t testing.TB) *DB {
 	if err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
-	mustExec(t, admin, fmt.Sprintf(`CREATE ROLE %s LOGIN PASSWORD '%s' IN ROLE aeos_app`, app, appPassword))
+	mustExec(ctx, t, admin, fmt.Sprintf(`CREATE ROLE %s LOGIN PASSWORD '%s' IN ROLE aeos_app`, app, appPassword))
 
 	db := &DB{}
 	if db.App, err = pgxpool.New(ctx, withCredentials(t, adminURL, app, appPassword, database)); err != nil {
@@ -108,9 +119,9 @@ func AddLocalUser(t testing.TB, db *DB, loginName, displayName string, like tena
 	return scope
 }
 
-func mustExec(t testing.TB, conn *pgx.Conn, stmt string) {
+func mustExec(ctx context.Context, t testing.TB, conn *pgx.Conn, stmt string) {
 	t.Helper()
-	if _, err := conn.Exec(context.Background(), stmt); err != nil {
+	if _, err := conn.Exec(ctx, stmt); err != nil {
 		t.Fatalf("provision database: %v", err)
 	}
 }
