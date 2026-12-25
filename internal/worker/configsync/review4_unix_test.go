@@ -71,7 +71,7 @@ func TestR4AVersionOneJournalWhosePathCannotBeReadStays(t *testing.T) {
 	if err != nil || j == nil {
 		t.Fatalf("%+v, %v", j, err)
 	}
-	a := application{dir: state, l: &l, undo: func(p *placer) error { return p.undo() }, warn: func(string, error) {}}
+	a := application{dir: state, l: &l, undo: func(p *placer) error { return p.undo() }}
 	if err := tr.recover(a, j, false); err == nil {
 		t.Error("the recovery ended as done")
 	}

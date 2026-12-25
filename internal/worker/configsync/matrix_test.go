@@ -559,7 +559,6 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 				next.GitCommit = matrixTo
 				return next.save(state)
 			},
-			warn: func(string, error) {},
 		}
 	}
 	// One run, which a crash (a panic of the seam) ends as a stop does. A

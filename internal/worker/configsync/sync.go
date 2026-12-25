@@ -1847,6 +1847,19 @@ func (s *Syncer) advance(ctx context.Context, dir string, t tree, r repo, l *led
 		return refuse(l.Refused.Reason)
 	}
 	next, err := s.apply(ctx, dir, t, r, l, head, keys)
+	if errors.Is(err, errStateReread) {
+		// The run of the application stopped, and what it left was taken
+		// up from the disk: l is the record as the disk has it now, and
+		// next, made before, is not used. Whether head is applied is what
+		// that record says (an error that came after the record was
+		// written does not undo it: Codex R5-H4).
+		if ruleOf(err) != "apply.not_undone" && l.RevisionID == head.ID && l.GitCommit == head.GitCommit {
+			s.log.Warn("a revision was applied, and an error followed its record", "scope", l.ScopeID, "seq", head.Seq, "errorClass", telemetry.Class(err))
+			r.keepOnly(l.Pack)
+			return nil
+		}
+		return err
+	}
 	if rule := ruleOf(err); refusedByVerification(err) {
 		// What was fetched of it is not kept.
 		switch {
@@ -2217,28 +2230,28 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, l *ledg
 	j := &journal{Version: journalVersion, FromCommit: from.GitCommit, ToCommit: next.GitCommit, ToRevision: next.RevisionID, Changes: changes}
 	a := application{
 		dir: dir, l: l, content: content,
-		undo:   func(p *placer) error { return s.undo(ctx, dir, p, r, from) },
+		// The revision before is the one of the record as it is when the
+		// undoing runs: read again from the disk (takeUp).
+		undo:   func(p *placer) error { return s.undo(ctx, dir, p, r, *l) },
 		record: func() error { return next.save(dir) },
-		warn: func(msg string, err error) {
-			s.log.Warn(msg, "scope", from.ScopeID, "errorClass", telemetry.Class(err))
-		},
 	}
 	err = t.apply(a, j)
 	var notUndone *errNotUndone
 	if errors.As(err, &notUndone) {
 		// The journal and the staging directory stay: the first look
-		// after the retry time (stalled) undoes again before it does
-		// anything else, and the looks before it leave the scope alone.
+		// after the retry time (stalled) takes them up again before it
+		// does anything else, and the looks before it leave the scope
+		// alone.
 		s.log.Error("an application could not be undone", "scope", from.ScopeID, "errorClass", telemetry.Class(notUndone.err))
-		return refuse("apply.not_undone")
 	}
 	return err
 }
 
 // application is what placing one application needs of its caller.
 type application struct {
-	// dir is the directory of the scope's records; l, its record as it is
-	// (what ends uncertain is marked in it).
+	// dir is the directory of the scope's records; l, its record: what
+	// ends uncertain is marked in it, and it is read again from the disk
+	// whenever the journal is taken up (takeUp).
 	dir string
 	l   *ledger
 	// content is the new content of the changes, by SHA-256.
@@ -2247,77 +2260,116 @@ type application struct {
 	undo func(p *placer) error
 	// record writes the record of the revision applied.
 	record func() error
-	warn   func(msg string, err error)
 }
 
-// errNotUndone: an application failed, and undoing it failed too. The
-// journal and the staging directory stay for the next undoing.
+// errNotUndone: a run stopped, and what it left could not be taken up
+// from the disk (err). The journal and the staging directory stay for the
+// next look. It is the refusal apply.not_undone, and says, as every error
+// of a run that stopped does, that the record is to be read again.
 type errNotUndone struct{ err, cause error }
 
-func (e *errNotUndone) Error() string { return "configsync: not undone: " + e.err.Error() }
-func (e *errNotUndone) Unwrap() error { return e.cause }
+func (e *errNotUndone) Error() string {
+	return "configsync: not undone: " + e.err.Error() + " (after: " + e.cause.Error() + ")"
+}
+func (e *errNotUndone) Unwrap() []error {
+	return []error{refuse("apply.not_undone"), errStateReread}
+}
 
 // apply places the changes of the journal j (ADR-037 A): their content is
-// staged, each change is made, the moves made are durable, and then the
-// record of the revision is written (a.record). Where anything fails
-// before the record is written, what was done is undone. What ends
-// uncertain is marked in the record before anything of the journal goes
-// (ADR-037 A 2): no look publishes it, and no restart forgets it.
+// staged, each change is made, the moves made are durable, the record of
+// the revision is written (a.record), and the journal ends (conclude).
+//
+// That run goes on only while nothing fails. Once the head of the journal
+// is written, any error (a call of the system that failed, a record or a
+// flush of the log that failed, a refusal such as apply.changed_meanwhile,
+// an error of the record or of the ending) ends it where it is: what it
+// holds open is closed, and what it holds in memory of the journal and of
+// the record is not used again. What was done is then taken up from the
+// disk, exactly as a start does (stopped, takeUp): whether the revision is
+// applied is what the record on the disk says, never what this run
+// believed. The error returned says so (errStateReread).
 func (t tree) apply(a application, j *journal) error {
 	p, log, err := t.started(a.dir, j)
 	if err != nil {
 		return err
 	}
-	defer log.close()
-	defer p.close()
-	fail := func(cause error) error {
-		err := t.conclude(p, a.dir, a.l, a.undo(p), true)
-		var stays *errJournalStays
-		switch {
-		case errors.As(err, &stays):
-			return &errNotUndone{err: stays.err, cause: cause}
-		case err != nil:
-			return errors.Join(cause, err)
-		}
-		// What a merge replaced was kept for this undoing, and for the
-		// one after a stop: with the journal gone it has no use.
-		dropKept(a.dir)
-		return cause
+	err = t.forward(p, a, j.Changes)
+	log.close()
+	p.close()
+	if err != nil {
+		return t.stopped(a, err)
 	}
-	changes := j.Changes
+	dropKept(a.dir)
+	return nil
+}
+
+// forward is the run of apply that nothing disturbs.
+func (t tree) forward(p *placer, a application, changes []change) error {
 	if err := p.stage(changes, a.content); err != nil {
-		return fail(err)
+		return err
 	}
 	if err := p.commit(changes); err != nil {
-		return fail(err)
+		return err
 	}
 	if err := t.check("record", ""); err != nil {
-		return fail(err)
+		return err
 	}
 	// What was moved stays moved, and the journal says so, before the
 	// record says the revision is applied.
 	if err := p.durable(changes); err != nil {
-		return fail(err)
+		return err
 	}
 	if err := a.record(); err != nil {
-		return fail(err)
+		return err
 	}
 	if err := t.check("recorded", ""); err != nil {
 		return err
 	}
-	err = t.conclude(p, a.dir, a.l, nil, false)
-	var stays *errJournalStays
-	switch {
-	case errors.As(err, &stays):
-		// Applied. The journal stays, and the next look empties the
-		// staging directory by it (recover).
-		a.warn("the staging directory could not be emptied", stays.err)
-		return nil
-	case err != nil:
+	// The record on the disk is the revision's now, and a.l is not: the
+	// ending is given none. (Nothing ended uncertain in a run that came
+	// here; if anything did, the ending fails, and the journal is taken
+	// up from the disk.)
+	return t.conclude(p, a.dir, nil, nil, false)
+}
+
+// stopped is what follows a run that met the error cause after the head of
+// its journal was written (ADR-037 A 6): the one recovery, from the disk
+// (takeUp). It is the only thing done after such an error. The error it
+// returns wraps errStateReread: a.l was read again, and nothing a caller
+// derived from the record before the error may be written. It names
+// cause's rule where what was done is undone or settled, and
+// apply.not_undone where it is not (the journal and the staging directory
+// stay for the next look).
+func (t tree) stopped(a application, cause error) error {
+	if err := t.takeUp(a); err != nil {
+		return &errNotUndone{err: err, cause: cause}
+	}
+	return fmt.Errorf("%w (%w)", cause, errStateReread)
+}
+
+// takeUp is the one recovery (ADR-037 A 6), run by a start and after any
+// error of a run that keeps a journal: the record of the scope and the
+// journal are read again from the disk, and nothing else decides. No
+// journal: nothing is left to do. A journal whose revision the record
+// names, or one of files written again (put), is of an application that
+// ended: its moves are settled and its saves go back. Any other is undone.
+func (t tree) takeUp(a application) error {
+	l, err := loadLedger(a.dir, a.l.ScopeID, a.l.Kind)
+	if err != nil {
 		return err
 	}
-	dropKept(a.dir)
-	return nil
+	*a.l = l
+	j, err := loadJournal(a.dir)
+	if err != nil {
+		return err
+	}
+	if j == nil {
+		// What a merge wrote down is of an application, and there is
+		// none; a staging directory left is of none either.
+		dropKept(a.dir)
+		return t.sweep()
+	}
+	return t.recover(a, j, j.ToCommit == l.GitCommit || j.Kind == "put")
 }
 
 // started writes the head of the journal j under dir, starts its log, and
@@ -2500,33 +2552,19 @@ func (s *Syncer) contents(ctx, net context.Context, r repo, l ledger, need map[s
 	return out, nil
 }
 
-// recover undoes an application that did not end, judging each path
-// again from what is there (ADR-037 A 6): the journal says what the
-// Worker did, not what it planned. A path that ends uncertain is marked
-// in l before anything of the journal goes (mark). Of an application that
-// ended (the ledger was written), or of files written where none was
-// (put), the moves a stop cut short are settled and the staging directory
-// is emptied.
+// recover takes up what an application left (takeUp): the record of the
+// scope is read again into l, and an application that did not end is
+// undone, judging each path again from what is there (ADR-037 A 6): the
+// journal says what the Worker did, not what it planned. A path that ends
+// uncertain is marked in l before anything of the journal goes (mark).
 func (s *Syncer) recover(ctx context.Context, dir string, t tree, r repo, l *ledger) error {
-	j, err := loadJournal(dir)
-	if err != nil {
-		return err
-	}
-	if j == nil {
-		// What a merge wrote down is of an application, and there is
-		// none; a staging directory left is of none either.
-		dropKept(dir)
-		return t.sweep()
-	}
-	a := application{
+	return t.takeUp(application{
 		dir: dir, l: l,
-		undo: func(p *placer) error { return s.undo(ctx, dir, p, r, *l) },
-	}
-	ended := j.ToCommit == l.GitCommit || j.Kind == "put"
-	if !ended {
-		s.log.Warn("an application did not end; undoing it", "scope", l.ScopeID)
-	}
-	return t.recover(a, j, ended)
+		undo: func(p *placer) error {
+			s.log.Warn("an application did not end; undoing it", "scope", l.ScopeID)
+			return s.undo(ctx, dir, p, r, *l)
+		},
+	})
 }
 
 // recover takes up the journal j after a stop (ADR-037 A 6): the moves a
@@ -2572,6 +2610,11 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 		}
 		fallthrough
 	default:
+		if a.undo == nil {
+			// A command undoes nothing: the Worker that runs next does.
+			left = errors.New("configsync: an application of the Worker did not end here; run the Worker first, then try again")
+			break
+		}
 		left = a.undo(p)
 	}
 	err = t.conclude(p, a.dir, a.l, left, true)
@@ -2649,39 +2692,46 @@ func (s *Syncer) put(ctx context.Context, dir string, t tree, r repo, l *ledger,
 	if err != nil {
 		return 0, err
 	}
-	defer log.close()
-	defer p.close()
-	end := func(err error) (int, error) {
-		// The journal goes only where nothing it tells of is left to do
-		// (conclude): else it stays, and the next look takes it up.
-		held := len(p.uncertainties())
-		cerr := t.conclude(p, dir, l, nil, false)
-		if err != nil && errors.Is(cerr, errLeftToDo) {
-			return held, err
+	err = p.stage(changes, content)
+	if err == nil {
+		err = p.commitAll(changes, true)
+		if ruleOf(err) == "apply.changed_meanwhile" {
+			// Somebody put a file there meanwhile: it is theirs and is
+			// left as it is (the next survey finds it, as any change made
+			// here). The other files are written all the same.
+			err = nil
 		}
-		return held, errors.Join(err, cerr)
-	}
-	if err := p.stage(changes, content); err != nil {
-		return end(err)
-	}
-	err = p.commitAll(changes, true)
-	if ruleOf(err) == "apply.changed_meanwhile" {
-		// Somebody put a file there meanwhile: it is theirs and is left
-		// as it is (the next survey finds it, as any change made here).
-		// The other files are written all the same.
-		err = nil
 	}
 	if err == nil {
 		err = p.durable(changes)
 	}
 	written := 0
 	for _, c := range changes {
-		if st := j.Steps[c.Path]; st != nil && st.Placed != nil && !st.Uncertain {
+		if st := j.Steps[c.Path]; err == nil && st != nil && st.Placed != nil && !st.Uncertain {
 			written++
 		}
+	}
+	if err == nil {
+		// The journal goes only where nothing it tells of is left to do
+		// (conclude).
+		err = t.conclude(p, dir, l, nil, false)
+	}
+	log.close()
+	p.close()
+	if err != nil {
+		// As every run that keeps a journal: an error ends it, and what
+		// it left is taken up from the disk, with the record read again
+		// (stopped).
+		err = t.stopped(application{dir: dir, l: l}, err)
 	}
 	if written > 0 {
 		s.log.Info("files that went missing were written again", "scope", l.ScopeID, "files", written)
 	}
-	return end(err)
+	held := 0
+	for _, c := range changes {
+		if l.waits(c.Path) {
+			held++
+		}
+	}
+	return held, err
 }

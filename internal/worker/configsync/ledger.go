@@ -439,12 +439,14 @@ func syncDir(dir string) error {
 var errDamaged = errors.New("configsync: the journal's log is damaged: it is not read, and nothing is added to it (docs/runbooks/RECOVERY.md)")
 
 // replay reads the records of a log into j, and returns how much of raw
-// they are. A record is of j only with its mark (Gen): a log whose first
-// record is of another journal was left by that one, and nothing of it is
-// read. A last line that is cut short, or is no record, was not written
-// whole before a stop: what it would have said was not yet done (every
-// move is recorded durably before it is made). A line that is no record
-// with a record of j after it is damage (errDamaged).
+// they are. A record is of j only with its mark (Gen): a log none of whose
+// records is of j, and whose first is a whole record of another journal,
+// was left by that one, and nothing of it is read. A last line that is cut
+// short, or is no record, was not written whole before a stop: what it
+// would have said was not yet done (every move is recorded durably before
+// it is made). A line that is no record of j, whatever it is and wherever
+// it stands, with a record of j after it is damage (errDamaged): what j
+// recorded is not read as nothing.
 func (j *journal) replay(raw []byte) (int, error) {
 	j.Stage, j.Steps = "", map[string]*step{}
 	read := func(line []byte) (record, bool) {
@@ -462,16 +464,17 @@ func (j *journal) replay(raw []byte) (int, error) {
 		}
 		r, ok := read(raw[n : n+end])
 		if !ok || r.G != j.Gen {
-			if n == 0 && ok {
-				// The log of another journal.
-				return 0, nil
-			}
 			for rest := raw[n+end+1:]; len(rest) > 0; {
 				line, after, whole := bytes.Cut(rest, []byte{'\n'})
 				if later, ok := read(line); whole && ok && later.G == j.Gen {
 					return 0, errDamaged
 				}
 				rest = after
+			}
+			if n == 0 && ok {
+				// The log of another journal: no record of this one is
+				// in it.
+				return 0, nil
 			}
 			if ok {
 				// A record of another journal after records of this one.

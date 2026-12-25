@@ -269,27 +269,47 @@ type placer struct {
 	// old returns the content a file held before, by SHA-256, where
 	// nothing of it is left to put back (undo).
 	old func(sum string) ([]byte, bool)
+	// broken is the error of the first record that could not be written
+	// to the log, or of the first flush of it that failed: nothing is
+	// added to that log again by this placer (write).
+	broken error
 }
 
 // rec writes what is known of the path at to the log; durable says the
 // next step needs it on the disk first.
 func (p *placer) rec(at string, durable bool) error {
-	if err := p.t.check("journal", at); err != nil {
-		return err
-	}
-	if p.log == nil {
-		return nil
-	}
 	st := p.j.Steps[at]
 	if st != nil {
 		c := *st
 		st = &c
 	}
-	if err := p.log.add(record{Path: at, Step: st}); err != nil {
+	if err := p.write(at, record{Path: at, Step: st}); err != nil || !durable {
 		return err
 	}
-	if durable {
-		return p.sync()
+	return p.sync()
+}
+
+// write is the one place a record is added to the log. Once a record
+// could not be written whole, or the log could not be flushed, nothing is
+// added behind it: what the log holds at its end is not known then, and a
+// record behind a line that was cut short would not be read (Codex R5-H3
+// A). Every move is recorded before it is made, so a placer whose log is
+// broken moves nothing more; the log is taken up again only from the disk
+// (openLog), which cuts what follows its last whole record.
+func (p *placer) write(at string, r record) error {
+	if p.broken != nil {
+		return p.broken
+	}
+	var err error
+	if r.Path != "" {
+		err = p.t.check("journal", at)
+	}
+	if err == nil && p.log != nil {
+		err = p.log.add(r)
+	}
+	if err != nil {
+		p.broken = fmt.Errorf("configsync: the journal's log could not be written: %w", err)
+		return err
 	}
 	return nil
 }
@@ -297,13 +317,20 @@ func (p *placer) rec(at string, durable bool) error {
 // sync puts the log on the disk: what was recorded is there whatever
 // happens next.
 func (p *placer) sync() error {
+	if p.broken != nil {
+		return p.broken
+	}
 	if p.log == nil {
 		return nil
 	}
 	if p.t.flushed != nil {
 		p.t.flushed()
 	}
-	return p.log.sync()
+	if err := p.log.sync(); err != nil {
+		p.broken = fmt.Errorf("configsync: the journal's log could not be flushed: %w", err)
+		return err
+	}
+	return nil
 }
 
 func (p *placer) step(c change, i int) *step {
@@ -329,13 +356,13 @@ func (p *placer) ensure() error {
 		return fmt.Errorf("configsync: make the staging directory: %w", err)
 	}
 	p.d, p.j.Stage = d, d.id
-	if p.log != nil {
-		if err := p.log.add(record{Stage: d.id}); err != nil {
-			return err
-		}
-		return p.log.sync()
+	if p.log == nil {
+		return nil
 	}
-	return nil
+	if err := p.write("", record{Stage: d.id}); err != nil {
+		return err
+	}
+	return p.sync()
 }
 
 // begin makes the staging directory of the application j, after a staging
@@ -1489,7 +1516,11 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 	if err := p.sync(); err != nil {
 		return &errJournalStays{errors.Join(left, err)}
 	}
-	if err := mark(p.uncertainties(), l, dir); err != nil {
+	if u := p.uncertainties(); len(u) > 0 && l == nil {
+		// The caller holds no record that is the disk's: the journal is
+		// taken up from the disk, and marked there.
+		return &errJournalStays{errors.Join(left, errors.New("configsync: a path ended uncertain in a run that holds no record"))}
+	} else if err := mark(u, l, dir); err != nil {
 		return errors.Join(left, err)
 	}
 	if seam {
