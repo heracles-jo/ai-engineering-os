@@ -5,6 +5,7 @@ package configsync
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -21,7 +22,11 @@ import (
 // another directory, inside the scope or out of it.
 
 // dirAt opens the directory dir of the scope ("." for the top) and
-// returns its handle.
+// returns its handle. Where t proves the way to dir (through), each level
+// is judged on the handle it was opened by, from the handle of the level
+// above: the handle returned is on the directory the Worker knows, and
+// whatever is then done by it is done there (ADR-037 W2). This is the one
+// place the directories of the scope are opened.
 func (t tree) dirAt(dir string) (int, error) {
 	top, err := t.root.Open(".")
 	if err != nil {
@@ -36,15 +41,178 @@ func (t tree) dirAt(dir string) (int, error) {
 	if dir == "." || dir == "" {
 		return fd, nil
 	}
-	for _, name := range strings.Split(dir, "/") {
+	w := t.proves(dir)
+	level := ""
+	for k, name := range strings.Split(dir, "/") {
+		level = path.Join(level, name)
 		next, err := unix.Openat(fd, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 		unix.Close(fd)
 		if err != nil {
-			return -1, pathErr(err)
+			err = pathErr(err)
+			switch {
+			case w == nil:
+			case errors.Is(err, unix.ENOENT):
+				if w.gone(level) {
+					return -1, fs.ErrNotExist
+				}
+				// Moved away, or removed, by somebody else.
+				return -1, errUnproven
+			case errors.Is(err, errUnsafePath):
+				return -1, errUnproven
+			}
+			return -1, err
+		}
+		if w != nil {
+			var st unix.Stat_t
+			if err := unix.Fstat(next, &st); err != nil {
+				unix.Close(next)
+				return -1, err
+			}
+			if !w.ok(k, level, idOf(&st)) {
+				unix.Close(next)
+				return -1, errUnproven
+			}
 		}
 		fd = next
 	}
 	return fd, nil
+}
+
+// reach proves the way to the directory dir of the scope, and does
+// nothing else.
+func (t tree) reach(dir string) error {
+	fd, err := t.dirAt(dir)
+	if err != nil {
+		return err
+	}
+	return unix.Close(fd)
+}
+
+// makeLevel makes the directory level of the scope, where nothing has the
+// name, under the directory above it as t proves it. The directory is
+// made in the staging directory first and held open there: note is given
+// the identity of that very directory (made), and only then is it moved
+// to its name, replacing nothing. So the journal tells of the directory
+// before it is in the scope, and the identity it tells is not read by
+// name after the making (ADR-037 W5; Codex R5-M2 in the eighth review).
+// Where something took the name in that instant the directory stays in
+// the staging directory, note is told it is not at the level (made
+// false), and the error is fs.ErrExist.
+//
+// Where the system has no rename that replaces nothing, the directory is
+// moved by a plain rename: an empty directory made at the name in that
+// instant is replaced (as the Worker's moves of files are there, ADR-037
+// A 8).
+func (t tree) makeLevel(d *staging, name, level string, note func(id string, made bool) error) error {
+	parent, err := t.dirAt(path.Dir(level))
+	if err != nil {
+		return err
+	}
+	defer unix.Close(parent)
+	if err := unix.Mkdirat(d.fd, name, 0o755); err != nil {
+		return &os.PathError{Op: "mkdir", Path: tmpDir + "/" + name, Err: err}
+	}
+	fd, err := unix.Openat(d.fd, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return pathErr(err)
+	}
+	defer unix.Close(fd)
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		return err
+	}
+	id := idOf(&st)
+	if err := note(id, true); err != nil {
+		return err
+	}
+	err = renameAt(d.fd, name, parent, path.Base(level), noReplace)
+	if errors.Is(err, errNoSwap) {
+		err = renameAt(d.fd, name, parent, path.Base(level), plain)
+	}
+	if err == nil {
+		return nil
+	}
+	if nerr := note(id, false); nerr != nil {
+		return nerr
+	}
+	if errors.Is(err, fs.ErrExist) || errors.Is(err, unix.ENOTEMPTY) || errors.Is(err, errUnsafePath) {
+		return fs.ErrExist
+	}
+	return &os.PathError{Op: "mkdir", Path: level, Err: err}
+}
+
+// errStays is what the intent of removeLevel returns for a directory that
+// is to stay.
+var errStays = errors.New("configsync: the directory stays")
+
+// removeLevel removes the directory level of the scope when it is empty
+// and is the one t proves: it says whether it did. The directory is
+// opened through the proven way and held; intent is given its identity
+// before anything is done (errStays: it stays), so that the journal tells
+// of the removal first. Then the name is moved into the staging directory
+// (in one step, whatever has the name then), and what arrived is removed
+// there only if it is the directory held, and empty. Anything else that
+// had the name in that instant (another directory put there, or the same
+// one with a file put in it) is moved back to the name, replacing
+// nothing: a directory is never removed by its name in the scope after a
+// check made before (ADR-037 W5; limit 17 (나) is closed by this). note is
+// told when the directory held is back at its name.
+//
+// What cannot be moved back, because its name was taken once more in
+// that instant, stays in the staging directory, and is kept whole when
+// the journal ends. Where the system has no rename that replaces nothing,
+// the moves are plain renames (ADR-037 A 8).
+func (t tree) removeLevel(d *staging, name, level string, intent func(id string) error, note func(id string, made bool) error) (bool, error) {
+	fd, err := t.dirAt(level)
+	if err != nil {
+		return false, err
+	}
+	dir := os.NewFile(uintptr(fd), level)
+	defer dir.Close()
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		return false, err
+	}
+	id := idOf(&st)
+	if names, err := dir.Readdirnames(1); len(names) > 0 {
+		return false, nil
+	} else if err != nil && !errors.Is(err, io.EOF) {
+		return false, err
+	}
+	parent, err := t.dirAt(path.Dir(level))
+	if err != nil {
+		return false, err
+	}
+	defer unix.Close(parent)
+	if err := intent(id); err != nil {
+		return false, err
+	}
+	base := path.Base(level)
+	move := func(fromDir int, from string, toDir int, to string) error {
+		err := renameAt(fromDir, from, toDir, to, noReplace)
+		if errors.Is(err, errNoSwap) {
+			err = renameAt(fromDir, from, toDir, to, plain)
+		}
+		return err
+	}
+	if err := move(parent, base, d.fd, name); err != nil {
+		if errors.Is(err, unix.ENOENT) {
+			// Moved away in that instant: nothing of the Worker's is there.
+			return false, nil
+		}
+		// Not moved: it is where it was.
+		return false, note(id, true)
+	}
+	var got unix.Stat_t
+	held := unix.Fstatat(d.fd, name, &got, unix.AT_SYMLINK_NOFOLLOW) == nil && idOf(&got) == id
+	if held && unix.Unlinkat(d.fd, name, unix.AT_REMOVEDIR) == nil {
+		return true, nil
+	}
+	// Not the directory held, or a file was put in it: back to its name.
+	if err := move(d.fd, name, parent, base); err != nil || !held {
+		return false, nil
+	}
+	return false, note(id, true)
 }
 
 // pathErr says what an error of a directory on the way is: a link or a
@@ -331,6 +499,14 @@ func (d *staging) unlink(name string) error {
 	return nil
 }
 
+// rmdir removes the entry name when it is an empty directory.
+func (d *staging) rmdir(name string) error {
+	if err := unix.Unlinkat(d.fd, name, unix.AT_REMOVEDIR); err != nil {
+		return &os.PathError{Op: "remove", Path: name, Err: err}
+	}
+	return nil
+}
+
 // link makes to another name of the object at from, replacing nothing.
 func (d *staging) link(from, to string) error {
 	err := unix.Linkat(d.fd, from, d.fd, to, 0)
@@ -370,17 +546,6 @@ func (t tree) move(d *staging, name, p string, how renameHow, out bool) error {
 		return err
 	}
 	defer unix.Close(dir)
-	if t.parent != "" {
-		// The directory opened is the one the Worker looked at, and the
-		// move goes through this handle (Codex R5-M2).
-		var st unix.Stat_t
-		if err := unix.Fstat(dir, &st); err != nil {
-			return pathErr(err)
-		}
-		if idOf(&st) != t.parent {
-			return errUnsafePath
-		}
-	}
 	if out {
 		return renameAt(dir, path.Base(p), d.fd, name, how)
 	}
@@ -514,26 +679,4 @@ func (t tree) flushDirs(paths []string) error {
 		}
 	}
 	return t.flushAll(dirs)
-}
-
-// dirID is the identity of the directory at name of the scope (device and
-// inode), not following a link: fs.ErrNotExist where nothing is, and
-// errUnsafePath where something that is no directory is (ownDirs).
-func (t tree) dirID(name string) (string, error) {
-	dir, err := t.dirAt(path.Dir(name))
-	if err != nil {
-		return "", err
-	}
-	defer unix.Close(dir)
-	var st unix.Stat_t
-	if err := unix.Fstatat(dir, path.Base(name), &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
-		if errors.Is(err, unix.ENOENT) {
-			return "", fs.ErrNotExist
-		}
-		return "", pathErr(err)
-	}
-	if st.Mode&unix.S_IFMT != unix.S_IFDIR {
-		return "", errUnsafePath
-	}
-	return idOf(&st), nil
 }

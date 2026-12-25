@@ -432,3 +432,174 @@ func runWayCell(t *testing.T, op wayOp, change wayChange, at wayAt, how string) 
 		}
 	}
 }
+
+// wayOne is a cell of one change at one path, with the files given.
+func wayOne(t *testing.T, files map[string]string, c change) *wayCell {
+	t.Helper()
+	cell := &wayCell{t: t, dir: t.TempDir(), state: t.TempDir()}
+	unsyncedDirs.Store(cell.state, true)
+	t.Cleanup(func() { unsyncedDirs.Delete(cell.state) })
+	for rel, content := range files {
+		full := filepath.Join(cell.dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	contents := map[string][]byte{waySum("A\n"): []byte("A\n"), waySum("B\n"): []byte("B\n")}
+	cell.content = func(s string) ([]byte, bool) { d, ok := contents[s]; return d, ok }
+	cell.changes = []change{c}
+	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", RevisionID: "r-from", GitCommit: "from"}
+	if err := l.save(cell.state); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(cell.dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { root.Close() })
+	cell.root = root
+	return cell
+}
+
+// W5, removal. The removal of the last file of a directory empties it,
+// and the Worker removes the directory. In the instant between its look
+// at the directory and the removal (the record of the removal: the seam
+// "note"), somebody moves the directory away and makes another, empty,
+// in its place; or puts a file in it. The directory that is there then is
+// not removed in either case, and nothing of it is kept aside.
+func TestADirectoryPutThereInTheInstantOfItsRemovalStays(t *testing.T) {
+	t.Parallel()
+	for _, how := range []string{"another directory", "a file put in it"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			c := wayOne(t, map[string]string{"e/x.md": "A\n", "top.md": "t\n"}, change{Path: "e/x.md", Before: waySum("A\n"), After: absent})
+			e := filepath.Join(c.dir, "e")
+			var there uint64
+			err := c.apply(func(step, p string) error {
+				if step != "note" || p != "e" || there != 0 {
+					return nil
+				}
+				if how == "another directory" {
+					there = replaceDir(t, e)
+					return nil
+				}
+				there = dirIno(t, e)
+				return os.WriteFile(filepath.Join(e, "new.md"), []byte("n\n"), 0o644)
+			})
+			if there == 0 {
+				t.Fatalf("no removal of the directory was recorded: the test does not run what it names (%v)", err)
+			}
+			if got := dirIno(t, e); got != there {
+				t.Fatalf("the directory that was there in that instant is gone or another (inode %d, was %d)", got, there)
+			}
+			if how == "a file put in it" && fileHoldsOrNone(c.dir, "e/new.md") != "n\n" {
+				t.Fatal("the file put in the directory is gone")
+			}
+			if how == "another directory" {
+				if _, err := os.Lstat(e + "-away"); err != nil {
+					t.Fatalf("the directory moved away: %v", err)
+				}
+			}
+			for _, hidden := range []string{tmpDir, asideDir} {
+				if _, err := os.Lstat(filepath.Join(c.dir, hidden)); err == nil {
+					t.Errorf("%s is left", hidden)
+				}
+			}
+			if c.journal() {
+				t.Errorf("the journal is left: %v", err)
+			}
+		})
+	}
+}
+
+// W5, making. The Worker makes the directory of a new file. In the
+// instant between the making and the directory's getting its name (the
+// record of the making: the seam "note"), somebody makes a directory at
+// the name, with a file in it. That directory is not replaced, and
+// nothing is put in it by this application: the journal's last word of
+// the level is that the Worker's own directory is not there (W1), so the
+// change is refused as changed meanwhile. The directory the Worker made
+// never had the name, and does not stay. The next application looks at
+// the directory that is there, and puts the file in it.
+func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
+	t.Parallel()
+	c := wayOne(t, map[string]string{"top.md": "t\n"}, change{Path: "f/y.md", Before: absent, After: waySum("B\n")})
+	f := filepath.Join(c.dir, "f")
+	var there uint64
+	err := c.apply(func(step, p string) error {
+		if step != "note" || p != "f" || there != 0 {
+			return nil
+		}
+		if err := os.Mkdir(f, 0o755); err != nil {
+			return err
+		}
+		there = dirIno(t, f)
+		return os.WriteFile(filepath.Join(f, "user.md"), []byte("u\n"), 0o644)
+	})
+	if there == 0 {
+		t.Fatalf("no making of the directory was recorded: the test does not run what it names (%v)", err)
+	}
+	if got := dirIno(t, f); got != there {
+		t.Fatalf("the directory somebody made is gone or another (inode %d, was %d)", got, there)
+	}
+	if fileHoldsOrNone(c.dir, "f/user.md") != "u\n" {
+		t.Fatal("the file in the directory somebody made is gone")
+	}
+	if ruleOf(err) != "apply.changed_meanwhile" || c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "" {
+		t.Fatalf("the change was not refused as changed meanwhile: %v (applied %v)", err, c.applied)
+	}
+	for _, hidden := range []string{tmpDir, asideDir} {
+		if _, err := os.Lstat(filepath.Join(c.dir, hidden)); err == nil {
+			t.Errorf("%s is left", hidden)
+		}
+	}
+	if c.journal() {
+		t.Fatal("the journal is left")
+	}
+	if err := c.apply(nil); err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "B\n" {
+		t.Fatalf("the next application is not made into the directory that is there: %v", err)
+	}
+	if got := dirIno(t, f); got != there || fileHoldsOrNone(c.dir, "f/user.md") != "u\n" {
+		t.Fatal("the directory somebody made, or the file in it, is gone or another")
+	}
+}
+
+// W1. The last record of a level decides. An identity the Worker made a
+// directory with and then removed is no proof of a directory that has it
+// later (an inode used again): no move of an application goes there. An
+// undoing goes into what took the place of a directory the Worker
+// removed. With no record, only the directory looked at is known; and a
+// step looked at nothing knows no other directory by a record of another
+// level.
+func TestTheLastRecordOfADirectoryDecides(t *testing.T) {
+	t.Parallel()
+	p := &placer{j: &journal{}}
+	ways := []string{"1:10", "1:11"}
+	for _, c := range []struct {
+		name       string
+		dirs       []dirEvent
+		id         string
+		back, want bool
+	}{
+		{"looked at, no record", nil, "1:10", false, true},
+		{"another than the one looked at", nil, "1:99", false, false},
+		{"another than the one looked at, for an undoing", nil, "1:99", true, false},
+		{"made by the Worker", []dirEvent{{Path: "d", ID: "1:20", Made: true}}, "1:20", false, true},
+		{"the one looked at, after the Worker made another", []dirEvent{{Path: "d", ID: "1:20", Made: true}}, "1:10", false, false},
+		{"made and removed, the identity used again", []dirEvent{{Path: "d", ID: "1:20", Made: true}, {Path: "d", ID: "1:20"}}, "1:20", false, false},
+		{"looked at and removed, the identity used again", []dirEvent{{Path: "d", ID: "1:10"}}, "1:10", false, false},
+		{"removed, what took its place, for an undoing", []dirEvent{{Path: "d", ID: "1:10"}}, "1:77", true, true},
+		{"removed and made again", []dirEvent{{Path: "d", ID: "1:10"}, {Path: "d", ID: "1:30", Made: true}}, "1:30", false, true},
+		{"removed and made again, the first identity", []dirEvent{{Path: "d", ID: "1:10"}, {Path: "d", ID: "1:30", Made: true}}, "1:10", true, false},
+		{"a record of another level", []dirEvent{{Path: "d/sub", ID: "1:20", Made: true}}, "1:20", false, false},
+		{"no identity on this system", nil, "", false, true},
+	} {
+		p.j.Dirs, p.lastDir, p.lastN = c.dirs, nil, 0
+		if got := p.knows(ways, 0, "d", c.id, c.back); got != c.want {
+			t.Errorf("%s: known %v, want %v", c.name, got, c.want)
+		}
+	}
+}
