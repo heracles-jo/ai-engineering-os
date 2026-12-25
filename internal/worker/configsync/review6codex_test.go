@@ -309,3 +309,59 @@ func TestR6CodexM2ADirectoryEmptiedAndFilledAgainIsApplied(t *testing.T) {
 	e.holds("personal/d/c.md", "c\n")
 	e.holds("personal/d/d.md", "d\n")
 }
+
+// The Claude reviewer's N6 (Y14). A recovery whose taking up of the moves
+// a stop cut short fails part way (here the record of the second path's
+// judgement) still marks in the ledger every path the journal says is
+// uncertain by then: while the scope waits, `config status` shows them.
+// What is uncertain is the journal's say (judge); the test compares the
+// ledger with the journal, and does not decide which rows are uncertain.
+func TestAFailedSettlingMarksWhatItFoundUncertain(t *testing.T) {
+	t.Parallel()
+	e, _, _ := atFirstOwn(t,
+		map[string]string{"a.md": "A\n", "b.md": "b\n"},
+		map[string]string{"a.md": "B\n", "b.md": "c\n"})
+	stopped := false
+	e.crashWhere(func(step, p string) error {
+		if step == "rename" && p == "a.md" && !stopped {
+			stopped = true
+			ents, _ := os.ReadDir(e.path("personal/.aeos-tmp"))
+			for _, x := range ents {
+				saveByRename(t, e.path("personal/.aeos-tmp/"+x.Name()), "other\n")
+			}
+			panic(crash{})
+		}
+		return nil
+	})
+	failed := false
+	e.syncer.fault = func(step, p string) error {
+		if step == "journal" && p == "b.md" && !failed {
+			failed = true
+			return errors.New("injected")
+		}
+		return nil
+	}
+	_ = e.once()
+	if !stopped || !failed {
+		t.Fatalf("the test does not run what it names: stopped %v, failed %v", stopped, failed)
+	}
+	if !e.journalLeft(e.personal) {
+		t.Fatal("the journal was ended after a failed settling")
+	}
+	j, err := loadJournal(filepath.Join(e.stateDir, ledgerDir, e.personal.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, uncertain := e.onDisk(e.personal), 0
+	for at, st := range j.Steps {
+		if st.Uncertain {
+			uncertain++
+			if _, marked := l.Uncertain[at]; !marked {
+				t.Errorf("%s is uncertain in the journal and not marked in the ledger", at)
+			}
+		}
+	}
+	if uncertain == 0 {
+		t.Fatal("nothing uncertain: the test does not run what it names")
+	}
+}
