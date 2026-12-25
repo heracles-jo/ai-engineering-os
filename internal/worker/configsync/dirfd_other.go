@@ -58,10 +58,17 @@ func (t tree) removeDir(name string) error {
 func (t tree) makeDirAlone(name string) error { return t.root.Mkdir(name, 0o755) }
 
 func (t tree) makeDirs(dir string) error {
+	_, err := t.madeDirs(dir)
+	return err
+}
+
+// madeDirs is makeDirs, and says whether dir was not there before.
+func (t tree) madeDirs(dir string) (bool, error) {
 	if dir == "." || dir == "" {
-		return nil
+		return false, nil
 	}
-	return t.root.MkdirAll(dir, 0o755)
+	_, err := t.root.Lstat(dir)
+	return errors.Is(err, fs.ErrNotExist), t.root.MkdirAll(dir, 0o755)
 }
 
 func (t tree) identity(name string) (string, error) {

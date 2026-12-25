@@ -61,6 +61,18 @@ type tree struct {
 	// the staging directory: only for tests of the order of the steps,
 	// which do not stop the machine.
 	unsynced bool
+	// parent, when set, is the identity of the directory a move goes
+	// through, as the Worker looked at it (prepared.dir): the move is
+	// made through that directory or not at all (errUnsafePath). Only
+	// where the system gives directory handles (move).
+	parent string
+}
+
+// through returns t whose moves go through the directory whose identity
+// is id ("" for any: the top of the scope, or no identity known).
+func (t tree) through(id string) tree {
+	t.parent = id
+	return t
 }
 
 // flush makes what was written to f last on the disk (fsync), unless t

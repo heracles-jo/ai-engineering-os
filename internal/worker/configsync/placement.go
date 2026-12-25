@@ -635,9 +635,10 @@ type prepared struct {
 	now   *pin // what the path holds (From)
 	cand  *pin // what goes there
 	moves bool
-	// dir is the identity of the path's directory at the look, for a
-	// removal ("" for the top): the file is taken out of that directory
-	// or not at all (takeOut).
+	// dir is the identity of the path's directory at the look ("" for
+	// the top): the file is moved through that directory or not at all
+	// (tree.through), and a directory made for it is removed when it is
+	// that one (cancel).
 	dir string
 }
 
@@ -722,11 +723,23 @@ func (p *placer) cancel(ready []*prepared) error {
 			pr.st.moved()
 			err = errors.Join(err, p.rec(pr.c.Path, false))
 		}
-		if pr.c.After != absent {
+		if pr.c.After != absent && p.sameDir(pr) {
 			p.t.removeEmpty(pr.c.Path)
 		}
 	}
 	return err
+}
+
+// sameDir says whether the directory of pr's path is the one the Worker
+// looked at (Codex R5-M2: one made in its place since is not the
+// Worker's to remove).
+func (p *placer) sameDir(pr *prepared) bool {
+	dir := path.Dir(pr.c.Path)
+	if dir == "." {
+		return true
+	}
+	id, err := p.t.identity(dir)
+	return err == nil && id == pr.dir
 }
 
 // prepare judges the i-th change c: the path is looked at again, held, and
@@ -748,14 +761,15 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 			}
 		}
 	}
-	// The directory of a file to be removed is looked at before the file
-	// is pinned, and again after: the identity kept is then the one of
-	// the directory the file was pinned in. Taken after the pin only, a
-	// directory moved away and made again in between was compared with
-	// itself, and its new, empty self removed (pre-review check C1 of
-	// round 6, not a reviewer of this PR).
+	// The directory of the path is looked at before the file is pinned,
+	// and again after: the identity kept is then the one of the directory
+	// the file was pinned in, and the move goes through that directory or
+	// not at all (tree.through). Taken after the pin only, a directory
+	// moved away and made again in between was compared with itself, and
+	// its new, empty self removed (pre-review check C1 of round 6, not a
+	// reviewer of this PR; Codex R5-M2 in the sixth review).
 	parent := ""
-	if dir := path.Dir(c.Path); c.After == absent && dir != "." {
+	if dir := path.Dir(c.Path); dir != "." {
 		id, err := p.t.identity(dir)
 		if err != nil {
 			return nil, refuse("apply.changed_meanwhile")
@@ -775,24 +789,21 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 		now.close()
 		return nil, err
 	}
-	pr := &prepared{i: i, c: c, st: st, now: now}
+	if dir := path.Dir(c.Path); dir != "." {
+		// The directory looked at before the pin, and the same one still.
+		// Held open it is not: an identity cannot be another directory's
+		// while this one exists.
+		if id, err := p.t.identity(dir); err != nil || id != parent {
+			now.close()
+			return nil, refuse("apply.changed_meanwhile")
+		}
+	}
+	pr := &prepared{i: i, c: c, st: st, now: now, dir: parent}
 	switch {
 	case c.After == absent:
 		if err := p.ensure(); err != nil {
 			pr.close()
 			return nil, err
-		}
-		if dir := path.Dir(c.Path); dir != "." {
-			// The directory looked at before the pin, and the same one
-			// still. Held open it is not: an identity cannot be another
-			// directory's while this one exists, and a directory that
-			// went away took the file with it or left it where it went
-			// (takeOut).
-			if id, err := p.t.identity(dir); err != nil || id != parent {
-				pr.close()
-				return nil, refuse("apply.changed_meanwhile")
-			}
-			pr.dir = parent
 		}
 		st.Moving, st.Kind, st.From, st.To = &now.o, moveTake, &now.o, st.fresh("held")
 	default:
@@ -843,7 +854,7 @@ func (p *placer) finish(pr *prepared) error {
 // and reads at once what the path holds and what came out, each held.
 func (p *placer) replace(pr *prepared) error {
 	at, st := pr.c.Path, pr.st
-	err := p.t.move(p.d, pr.cand.o.Name, at, exchange, false)
+	err := p.t.through(pr.dir).move(p.d, pr.cand.o.Name, at, exchange, false)
 	switch {
 	case errors.Is(err, errNoSwap):
 		p.t.placedUnswapped()
@@ -1011,7 +1022,7 @@ func (p *placer) give(at string, st *step, save, over *pin) error {
 		}
 		put := save
 		if nothing {
-			put, err = p.into(save, at)
+			put, err = p.into(save, at, "")
 		} else if err = p.t.move(p.d, save.o.Name, at, exchange, false); errors.Is(err, errNoSwap) {
 			err = p.giveHeld(at, st, save, now)
 		}
@@ -1129,11 +1140,15 @@ func (p *placer) putNew(pr *prepared) error {
 	// the last file there, took the directory with it.
 	var err error
 	if dir := path.Dir(at); dir != "." {
-		err = p.t.makeDirs(dir)
+		var made bool
+		if made, err = p.t.madeDirs(dir); err == nil && made {
+			// Made now, by the Worker: the directory it moves through.
+			pr.dir, err = p.t.identity(dir)
+		}
 	}
 	var put *pin
 	if err == nil {
-		put, err = p.into(pr.cand, at)
+		put, err = p.into(pr.cand, at, pr.dir)
 	}
 	if err != nil {
 		st.moved()
@@ -1188,8 +1203,8 @@ func (p *placer) putNew(pr *prepared) error {
 // is at the path then, held: o, or, where a new file was made, that file
 // (the caller closes it), with the content of o; o stays in the staging
 // directory then.
-func (p *placer) into(o *pin, at string) (*pin, error) {
-	err := p.t.move(p.d, o.o.Name, at, noReplace, false)
+func (p *placer) into(o *pin, at, dir string) (*pin, error) {
+	err := p.t.through(dir).move(p.d, o.o.Name, at, noReplace, false)
 	if !errors.Is(err, errNoSwap) {
 		if err != nil {
 			return nil, err
@@ -1266,7 +1281,7 @@ func (p *placer) noLinks(err error, own string) bool {
 // taken out: the path is uncertain, as it is after a stop (settle).
 func (p *placer) takeOut(pr *prepared) error {
 	at, st := pr.c.Path, pr.st
-	src, err := p.take(at, st.To)
+	src, err := p.take(at, st.To, pr.dir)
 	for n := 0; errors.Is(err, fs.ErrExist) && n < freshTries; n++ {
 		// The name was taken in the staging directory by something that
 		// is not the Worker's: another one.
@@ -1274,7 +1289,7 @@ func (p *placer) takeOut(pr *prepared) error {
 		if rerr := p.rec(at, true); rerr != nil {
 			return rerr
 		}
-		src, err = p.take(at, st.To)
+		src, err = p.take(at, st.To, pr.dir)
 	}
 	defer src.close()
 	if err != nil {
@@ -1358,8 +1373,8 @@ func (p *placer) takeOut(pr *prepared) error {
 // link can be made either, by a copy made there alone and the removal of
 // the path's name (warned: unheld): it returns then, held, the file of
 // the path the copy was made of (the caller closes it), else nil.
-func (p *placer) take(at, to string) (*pin, error) {
-	err := p.t.move(p.d, to, at, noReplace, true)
+func (p *placer) take(at, to, dir string) (*pin, error) {
+	err := p.t.through(dir).move(p.d, to, at, noReplace, true)
 	if !errors.Is(err, errNoSwap) {
 		return nil, err
 	}
@@ -1474,10 +1489,13 @@ func (p *placer) placeHeld(pr *prepared) error {
 			return refuse("apply.changed_meanwhile")
 		}
 	}
-	err := p.t.move(p.d, pr.cand.o.Name, at, plain, false)
+	err := p.t.through(pr.dir).move(p.d, pr.cand.o.Name, at, plain, false)
 	if err != nil {
 		st.moved()
 		_ = p.rec(at, false)
+		if errors.Is(err, errUnsafePath) {
+			return refuse("apply.changed_meanwhile")
+		}
 		return fmt.Errorf("configsync: put %s in place: %w", at, err)
 	}
 	there, err := p.t.pin(at)
@@ -1952,7 +1970,7 @@ func (p *placer) untake(i int, c change, st *step) error {
 	if err := p.rec(c.Path, true); err != nil {
 		return err
 	}
-	put, err := p.into(back, c.Path)
+	put, err := p.into(back, c.Path, "")
 	switch {
 	case errors.Is(err, fs.ErrExist), errors.Is(err, errUnsafePath):
 		st.moved()
@@ -2153,7 +2171,7 @@ func (p *placer) withdraw(c change, st *step) error {
 			return err
 		}
 		src.close()
-		src, err = p.take(c.Path, st.To)
+		src, err = p.take(c.Path, st.To, "")
 		if !errors.Is(err, fs.ErrExist) {
 			break
 		}
