@@ -122,16 +122,30 @@ func (t tree) makeLevel(d *staging, name, level string, made func(id string) err
 	if err := unix.Fstat(fd, &st); err != nil {
 		return err
 	}
+	id, base := idOf(&st), path.Base(level)
+	move := func(fromDir int, from string, toDir int, to string) error {
+		err := renameAt(fromDir, from, toDir, to, noReplace)
+		if errors.Is(err, errNoSwap) {
+			err = renameAt(fromDir, from, toDir, to, plain)
+		}
+		return err
+	}
 	// The seam, between the making and the name.
 	err = t.check("mkdir", level)
 	if err == nil {
-		err = renameAt(d.fd, name, parent, path.Base(level), noReplace)
-		if errors.Is(err, errNoSwap) {
-			err = renameAt(d.fd, name, parent, path.Base(level), plain)
-		}
+		err = move(d.fd, name, parent, base)
 	}
 	if err == nil {
-		return made(idOf(&st))
+		var got unix.Stat_t
+		if unix.Fstatat(parent, base, &got, unix.AT_SYMLINK_NOFOLLOW) == nil && idOf(&got) == id {
+			return made(id)
+		}
+		// What was moved is not the directory held: something was put
+		// at its name in the staging directory in that instant. It goes
+		// back there, where what is not known is kept; the level is
+		// looked at again.
+		_ = move(parent, base, d.fd, name)
+		return fs.ErrExist
 	}
 	_ = d.rmdir(name)
 	if errors.Is(err, fs.ErrExist) || errors.Is(err, unix.ENOTEMPTY) || errors.Is(err, errUnsafePath) {
