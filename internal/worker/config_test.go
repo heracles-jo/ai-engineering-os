@@ -389,12 +389,23 @@ func TestRunFollowsConfiguration(t *testing.T) {
 	}
 }
 
+// Each new follower must see the same edit twice at least two seconds
+// apart. Keep both the gateway lease and the Worker's silence timer beyond
+// the script's failure deadlines. Neither test needs a heartbeat. Only
+// the explicit stop in the reconnect test should interrupt a follower.
+func followWithoutHeartbeats(dir string, interval time.Duration) func(*RunOptions) {
+	return func(o *RunOptions) {
+		beforeHeartbeats(o)
+		o.SyncDir, o.SyncInterval = dir, interval
+	}
+}
+
 // AT-008: what is changed on one PC reaches the other through the real
 // gateway; a PC that was off while the same file changed elsewhere keeps
 // its own, says so, and publishes it once its owner chose it.
 func TestRunPublishesWhatWasChanged(t *testing.T) {
 	store := newConfigStore(t)
-	p := startConfigPlane(t, store)
+	p := startConfigPlaneWithLease(t, store, 2*time.Minute)
 	base := store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n", "gone.md": "v1\n"})
 	laptop, desktop := filepath.Join(t.TempDir(), "sync"), filepath.Join(t.TempDir(), "sync")
 	laptopState, desktopState := p.enroll(), p.enroll()
@@ -402,7 +413,7 @@ func TestRunPublishesWhatWasChanged(t *testing.T) {
 	// Worker looks every eight seconds; one that looks as often as the
 	// other tests make it would be refused for most of this test.
 	followOptions := func(dir string) func(*RunOptions) {
-		return func(o *RunOptions) { o.SyncDir, o.SyncInterval = dir, 400*time.Millisecond }
+		return followWithoutHeartbeats(dir, 400*time.Millisecond)
 	}
 	first := start(t, laptopState, followOptions(laptop))
 	second := start(t, desktopState, followOptions(desktop))
@@ -527,11 +538,17 @@ func TestRunStopsFollowingWhenRevoked(t *testing.T) {
 // from the record.
 func TestRunFollowsAgainAfterReconnecting(t *testing.T) {
 	store := newConfigStore(t)
-	p := startConfigPlane(t, store)
-	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
+	p := startConfigPlaneWithLease(t, store, 2*time.Minute)
+	base := store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
 	dir := filepath.Join(t.TempDir(), "sync")
-	r := start(t, p.enroll(), followOptions(dir))
+	r := start(t, p.enroll(), followWithoutHeartbeats(dir, 30*time.Millisecond))
 	waitFor(t, "the first revision", holds(dir, "personal/notes.md", "v1\n"))
+	// The first file may appear before its revision is recorded.
+	waitForLogged(t, r, "the first revision reported", func() bool {
+		return store.said(func(st configrepo.WorkerState) bool {
+			return st.AppliedRevisionID == base.ID && st.Status == configrepo.StateApplied
+		})
+	})
 	p.stop()
 	waitFor(t, "the Worker to notice", func() bool { return strings.Count(r.logs.String(), "connecting again") >= 1 })
 	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v2\n"})

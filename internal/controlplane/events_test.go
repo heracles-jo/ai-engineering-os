@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
@@ -1029,75 +1030,99 @@ func TestAStreamThatWasSlowToOpenIsNotOpenedOnAnOldLook(t *testing.T) {
 	}
 }
 
-// A stream with nothing to say looks at its session a keepalive after the
-// look that let it in began, not a keepalive after it began to send.
-func TestAnIdleStreamLooksAgainAKeepaliveAfterTheLookThatLetItIn(t *testing.T) {
-	const keepalive, slow = 2 * time.Second, 1500 * time.Millisecond
-	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = keepalive })
-	s.identity.mu.Lock()
-	s.identity.checked = func(n int64) {
-		if n == 1 {
-			// The look that lets the stream in read a good session.
-			// The session ends while its answer is on the way.
-			s.identity.put(testToken, identity.Principal{}, false)
-			time.Sleep(slow)
-		}
-	}
-	s.identity.mu.Unlock()
-	began := time.Now()
-	st, status := s.connect(t, testToken, "")
-	if status == http.StatusUnauthorized && time.Since(began) >= keepalive {
-		return // this run was slower still: the old look was not opened on
-	}
-	if status != http.StatusOK {
-		t.Fatalf("GET /v1/events: status %d", status)
-	}
-	if f, open := st.wait(5 * time.Second); !open || f.event != "ready" {
-		t.Fatalf("got %+v (open %t), want ready", f, open)
-	}
-	if f, open := st.wait(10 * time.Second); open {
-		t.Fatalf("got %+v after the session ended, want the stream to end", f)
-	}
-	// The look is due 2 s after the first began. Counted from when the
-	// stream began to send, or from when the first look ended, it would
-	// be due at 3.5 s.
-	if took := time.Since(began); took > keepalive+750*time.Millisecond {
-		t.Fatalf("the stream ended %s after the look that let it in began: its session was not looked at a keepalive (%s) after that", took, keepalive)
-	}
+// Run the real route on the test clock. Only the delays deliberately
+// introduced by the store and session and the handler's timers advance it.
+func idleStream(fake *fakeIdentity, ev EventService, interval time.Duration) string {
+	router := NewRouter(Options{Identity: fake, Events: ev, Policy: authz.RolePolicy{}, EventKeepalive: interval})
+	rec := do(router, request{method: http.MethodGet, path: "/v1/events", cookie: &http.Cookie{Name: loopbackCookieName, Value: testToken}})
+	return rec.Body.String()
 }
 
-// The looks of a stream are a keepalive apart from when each began, not
-// from when it ended: a session that is slow to answer is not looked at
-// less often for it.
+func TestAnIdleStreamLooksAgainAKeepaliveAfterTheLookThatLetItIn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fake := newFakeIdentity()
+		fake.put(testToken, fake.principal(), true)
+		ev := newFakeEvents(fake.principal().TenantID)
+		fake.checked = func(n int64) {
+			if n == 1 {
+				fake.put(testToken, identity.Principal{}, false)
+				<-time.After(time.Second) // simulated opening look
+			}
+		}
+		start := time.Now()
+		body := idleStream(fake, ev, defaultEventKeepalive)
+		if elapsed := time.Since(start); elapsed != 15*time.Second || fake.checks.Load() != 2 || !strings.Contains(body, "event: ready\n") || strings.Contains(body, "event: keepalive\n") {
+			t.Fatalf("ended after %s and %d looks: %s", elapsed, fake.checks.Load(), body)
+		}
+	})
+}
+
 func TestLooksAreAKeepaliveApartFromWhenTheyBegan(t *testing.T) {
-	const keepalive, slow = 600 * time.Millisecond, 500 * time.Millisecond
-	s := newEventServer(t, func(o *Options, _ *http.Server) { o.EventKeepalive = keepalive })
-	looks := make(chan time.Time, 16)
-	s.identity.mu.Lock()
-	s.identity.checked = func(int64) {
-		select {
-		case looks <- time.Now():
-		default:
+	synctest.Test(t, func(t *testing.T) {
+		fake := newFakeIdentity()
+		fake.put(testToken, fake.principal(), true)
+		ev := newFakeEvents(fake.principal().TenantID)
+		start := time.Now()
+		fake.checked = func(n int64) {
+			if elapsed, want := time.Since(start), time.Duration(n-1)*15*time.Second; elapsed != want {
+				t.Errorf("look %d began at %s, want %s", n, elapsed, want)
+			}
+			if n == 3 {
+				fake.put(testToken, identity.Principal{}, false)
+			}
+			<-time.After(time.Second) // a slow answer must not move the next look
 		}
-		time.Sleep(slow)
-	}
-	s.identity.mu.Unlock()
-	st := s.open(t, "")
-	st.next() // ready
-	var at [4]time.Time
-	for i := range at {
-		select {
-		case at[i] = <-looks:
-		case <-time.After(10 * time.Second):
-			t.Fatalf("%d looks at the session in 10 s, want 4", i)
+		body := idleStream(fake, ev, defaultEventKeepalive)
+		if fake.checks.Load() != 4 || strings.Count(body, "event: keepalive\n") != 2 {
+			t.Fatalf("got %d looks: %s", fake.checks.Load(), body)
 		}
+	})
+}
+
+// Hold the cancellation watcher at its first Done call. The handler's
+// own check still sees the real hub, even on a machine with many CPUs.
+type delayedWatcher struct {
+	*fakeEvents
+	watching, release chan struct{}
+	first             atomic.Bool
+}
+
+func (ev *delayedWatcher) Done() <-chan struct{} {
+	if ev.first.CompareAndSwap(false, true) {
+		close(ev.watching)
+		<-ev.release
 	}
-	// From the second look to the fourth: 1.2 s. Counted from when each
-	// ended it would be 2.2 s; the upper bound is half way. (The lower
-	// bound only catches looks that are not spaced at all: a look that
-	// takes 500 ms hides one that is due a little too early.)
-	if d := at[3].Sub(at[1]); d < keepalive || d > 2*keepalive+slow {
-		t.Fatalf("two looks took %s, want about %s: one every %s from when the last began", d, 2*keepalive, keepalive)
+	return ev.Hub.Done()
+}
+
+func TestNoKeepaliveAfterHubClosedDuringLook(t *testing.T) {
+	for _, path := range []string{"after read", "timer"} {
+		t.Run(path, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				fake := newFakeIdentity()
+				fake.put(testToken, fake.principal(), true)
+				ev := &delayedWatcher{fakeEvents: newFakeEvents(fake.principal().TenantID),
+					watching: make(chan struct{}), release: make(chan struct{})}
+				defer close(ev.release)
+				ev.onRead = func(n int) {
+					if n == 1 {
+						<-ev.watching
+						if path == "after read" {
+							<-time.After(2 * time.Second)
+						}
+					}
+				}
+				fake.checked = func(n int64) {
+					if n == 2 {
+						ev.Close()
+					}
+				}
+				body := idleStream(fake, ev, time.Second)
+				if fake.checks.Load() != 2 || !strings.Contains(body, "event: ready\n") || strings.Contains(body, "event: keepalive\n") {
+					t.Fatalf("got %d looks: %s", fake.checks.Load(), body)
+				}
+			})
+		})
 	}
 }
 
@@ -1247,36 +1272,41 @@ func TestClosingTheHubEndsAStreamThatWaitsOnItsReader(t *testing.T) {
 
 // No look of a stream at the store waits without end.
 func TestAStreamLimitsItsLooksAtTheStore(t *testing.T) {
-	s := newEventServer(t, nil)
-	st := s.open(t, "")
-	st.next()
-	s.events.add(events.WorkerConnected, nil)
-	st.next()
-	st.keepalive()
-	s.events.mu.Lock()
-	defer s.events.mu.Unlock()
-	if s.events.unbounded != 0 {
-		t.Fatalf("%d looks at the store had no limit of time", s.events.unbounded)
-	}
-	if got := s.events.longest; got <= 0 || got > eventStoreTimeout {
-		t.Fatalf("the longest limit of a look at the store is %s, want at most %s", got, eventStoreTimeout)
-	}
-	if got := time.Duration(s.identity.longest.Load()); got <= 0 || got > eventStoreTimeout {
-		t.Fatalf("the longest limit of a look at the session is %s, want at most %s", got, eventStoreTimeout)
-	}
-	// The limit itself: a look is over before the next one is due, and
-	// before a server that stops gives up waiting for its requests (10 s).
-	// The documents name the value (ADR-019 decision 8, T-41): it changes
-	// with them.
-	if eventStoreTimeout != 5*time.Second {
-		t.Fatalf("a look may take %s, the documents say 5 s", eventStoreTimeout)
-	}
-	if eventStoreTimeout >= defaultEventKeepalive || eventStoreTimeout >= 10*time.Second {
-		t.Fatalf("a look may take %s: longer than a keepalive (%s) or than the server waits when it stops", eventStoreTimeout, defaultEventKeepalive)
-	}
-	// All but the one that opened the stream, which is the request's own
-	// and waits like any other request.
-	if n := s.identity.unbounded.Load(); n != 1 {
-		t.Fatalf("%d looks at the session had no limit of time, want only the one that opened the stream", n)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		fake := newFakeIdentity()
+		fake.put(testToken, fake.principal(), true)
+		ev := newFakeEvents(fake.principal().TenantID)
+		fake.checked = func(n int64) {
+			if n == 2 {
+				fake.put(testToken, identity.Principal{}, false)
+			}
+		}
+		if body := idleStream(fake, ev, defaultEventKeepalive); !strings.Contains(body, "event: keepalive\n") || ev.reads < 2 {
+			t.Fatalf("got %d reads: %s", ev.reads, body)
+		}
+		if ev.unbounded != 0 {
+			t.Fatalf("%d looks at the store had no limit of time", ev.unbounded)
+		}
+		if got := ev.longest; got <= 0 || got > eventStoreTimeout {
+			t.Fatalf("the longest limit of a look at the store is %s, want at most %s", got, eventStoreTimeout)
+		}
+		if got := time.Duration(fake.longest.Load()); got <= 0 || got > eventStoreTimeout {
+			t.Fatalf("the longest limit of a look at the session is %s, want at most %s", got, eventStoreTimeout)
+		}
+		// The limit itself: a look is over before the next one is due, and
+		// before a server that stops gives up waiting for its requests (10 s).
+		// The documents name the value (ADR-019 decision 8, T-41): it changes
+		// with them.
+		if eventStoreTimeout != 5*time.Second {
+			t.Fatalf("a look may take %s, the documents say 5 s", eventStoreTimeout)
+		}
+		if eventStoreTimeout >= defaultEventKeepalive || eventStoreTimeout >= BrowserShutdownTimeout {
+			t.Fatalf("a look may take %s: longer than a keepalive (%s) or than the server waits when it stops", eventStoreTimeout, defaultEventKeepalive)
+		}
+		// All but the one that opened the stream, which is the request's own
+		// and waits like any other request.
+		if n := fake.unbounded.Load(); n != 1 {
+			t.Fatalf("%d looks at the session had no limit of time, want only the one that opened the stream", n)
+		}
+	})
 }

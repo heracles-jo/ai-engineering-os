@@ -1,0 +1,83 @@
+$ python3 context/evidence/OPS-015/sweep.py check b02e29b 857d687
+대상: 857d687
+뽑은 문장: 714
+E에 대한 문장이 아니다(N): 420
+E에 대한 문장: 294
+  줄로 받쳐진다(S): 6
+  한정하는 꼴이다(B): 22
+  항을 가리킨다(P): 30
+  지금의 글에 없다(R): 236
+결과가 적히지 않은 문장: 0
+RESULT: PASS
+
+$ python3 context/evidence/OPS-015/sweep.py check b02e29b 6a24eab
+대상: 6a24eab
+뽑은 문장: 760
+E에 대한 문장이 아니다(N): 500
+E에 대한 문장: 260
+  줄로 받쳐진다(S): 9
+  한정하는 꼴이다(B): 35
+  항을 가리킨다(P): 46
+  지금의 글에 없다(R): 170
+결과가 적히지 않은 문장: 0
+RESULT: PASS
+
+$ python3 context/evidence/OPS-015/sweep.py check b02e29b 720a888
+대상: 720a888
+뽑은 문장: 955
+E에 대한 문장이 아니다(N): 611
+E에 대한 문장: 344
+  줄로 받쳐진다(S): 105
+  한정하는 꼴이다(B): 90
+  항을 가리킨다(P): 54
+  지금의 글에 없다(R): 95
+결과가 적히지 않은 문장: 0
+RESULT: PASS
+
+$ python3 context/evidence/OPS-015/sweep.py check b02e29b c035415
+대상: c035415
+뽑은 문장: 1122
+E에 대한 문장이 아니다(N): 740
+E에 대한 문장: 382
+  줄로 받쳐진다(S): 116
+  한정하는 꼴이다(B): 104
+  항을 가리킨다(P): 55
+  지금의 글에 없다(R): 107
+결과가 적히지 않은 문장: 0
+RESULT: PASS
+
+$ python3 context/evidence/OPS-015/sweep.py check b02e29b 07d32a6
+대상: 07d32a6
+뽑은 문장: 1263
+E에 대한 문장이 아니다(N): 850
+E에 대한 문장: 413
+  줄로 받쳐진다(S): 146
+  한정하는 꼴이다(B): 139
+  항을 가리킨다(P): 117
+  지금의 글에 없다(R): 11
+결과가 적히지 않은 문장: 0
+RESULT: PASS
+
+$ python3 context/evidence/OPS-015/sweep.py check b02e29b 743d07a
+대상: 743d07a
+뽑은 문장: 1349
+E에 대한 문장이 아니다(N): 928
+E에 대한 문장: 421
+  줄로 받쳐진다(S): 147
+  한정하는 꼴이다(B): 146
+  항을 가리킨다(P): 128
+  지금의 글에 없다(R): 0
+결과가 적히지 않은 문장: 0
+RESULT: PASS
+
+$ python3 context/evidence/OPS-015/sweep.py check b02e29b
+대상: 작업 tree
+뽑은 문장: 1384
+E에 대한 문장이 아니다(N): 963
+E에 대한 문장: 421
+  줄로 받쳐진다(S): 147
+  한정하는 꼴이다(B): 146
+  항을 가리킨다(P): 128
+  지금의 글에 없다(R): 0
+결과가 적히지 않은 문장: 0
+RESULT: PASS

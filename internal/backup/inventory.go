@@ -59,6 +59,7 @@ var session = []string{
 	"SET LOCAL row_security = off",
 	"SET LOCAL jit = off",
 	"SET LOCAL search_path = pg_catalog",
+	"SET LOCAL quote_all_identifiers = off", // quote_ident must quote only names that need it.
 	"SET LOCAL timezone = 'UTC'",
 	"SET LOCAL bytea_output = 'hex'",
 	"SET LOCAL datestyle = 'ISO, YMD'",

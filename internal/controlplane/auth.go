@@ -349,7 +349,14 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusUnauthorized, "unauthenticated", "Sign in to continue.", false)
 	default:
 		traceID, _ := r.Context().Value(traceKey).(string)
-		h.log.Error("request failed", "traceId", traceID, "errorClass", telemetry.Class(err))
+		// A peer going away cancels the request. The server gives its
+		// own shutdown cut a distinct cause and marks HTTP/2 write resets.
+		class := telemetry.Class(err)
+		level := slog.LevelError
+		if class == "cancelled" && context.Cause(r.Context()) == context.Canceled && !writeLimitExpired(r.Context()) {
+			level = slog.LevelInfo
+		}
+		h.log.Log(r.Context(), level, "request failed", "traceId", traceID, "errorClass", class)
 		writeError(w, r, http.StatusServiceUnavailable, "unavailable", "The request could not be completed. Try again.", true)
 	}
 }
