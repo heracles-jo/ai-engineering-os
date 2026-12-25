@@ -109,10 +109,11 @@ func (r repo) ingest(ctx context.Context, pack []byte) (string, error) {
 		return "", refuse("pack." + strings.TrimPrefix(rule, "bundle."))
 	}
 	out, err := r.git.Run(ctx, r.view(), bytes.NewReader(pack), "index-pack", "--stdin", "--fsck-objects")
-	if saidNo(ctx, err) && !faultOfThisPC(err) {
+	if saidNo(ctx, err) && badBytes(err) {
 		// git did not take it. That is its judgement of the pack only if
-		// git named no fault of this PC (faultOfThisPC: a disk too full
-		// for the pack has room for the probes below), if the repository
+		// git said the bytes are bad (badBytes: any other failure, named
+		// or not, is no evidence against them; a disk too full for the
+		// pack has room for the probes below), if the repository
 		// can be written, and if the same git does not take the same bytes
 		// in a repository of nothing else either: what failed here may be
 		// of this repository (Codex R5-M4). (A git that was killed, or
@@ -153,10 +154,58 @@ func (r repo) takenElsewhere(ctx context.Context, pack []byte) error {
 	switch {
 	case err == nil:
 		return errors.New("configsync: git took the pack in a new repository and not in the Worker's: the fault is of the Worker's repository, not of the revision")
-	case saidNo(ctx, err) && !faultOfThisPC(err):
+	case saidNo(ctx, err) && badBytes(err):
 		return nil
 	}
 	return err
+}
+
+// badBytes reports whether git, ending with a status that is not
+// success, said that the pack's bytes are bad: only then is its failure a
+// judgement of the pack (Codex round 6, R5-M4 continued). It reads what
+// git index-pack writes of data it does not take: the messages below,
+// each in git 2.56.1's builtin/index-pack.c (and checked in its binary),
+// written in the C locale because gitexec sets LC_ALL=C ("fatal: early
+// EOF", "fatal: pack has bad object at offset 12: inflate returned -3",
+// "fatal: fsck error in packed object" after the fsck finding, ...).
+// Anything else (a fault of this PC, whether git names it — "unable to
+// create thread: Resource temporarily unavailable", "write error: No
+// space left on device" — or not, a message of another git, none at all)
+// is no evidence against the pack: an error of the look, which the
+// ordinary retry takes up, and never a refusal that is remembered. A
+// message that names both is taken for a fault of this PC
+// (faultOfThisPC).
+func badBytes(err error) bool {
+	var failed *gitexec.Error
+	if !errors.As(err, &failed) || faultOfThisPC(err) {
+		return false
+	}
+	for _, said := range []string{
+		"early EOF",
+		"pack signature mismatch",
+		"pack version",
+		"pack has bad object at offset",
+		"inflate returned",
+		"serious inflate inconsistency",
+		"unknown object type",
+		"premature end of pack file",
+		"offset value overflow for delta base object",
+		"delta base offset is out of bound",
+		"failed to apply delta",
+		"unresolved delta",
+		"used more bytes than were available",
+		"pack has junk at the end",
+		"pack is corrupted",
+		"pack exceeds maximum allowed size",
+		"fsck error in packed object",
+		"Not all child objects of",
+		"SHA1 COLLISION FOUND",
+	} {
+		if strings.Contains(failed.Stderr, said) {
+			return true
+		}
+	}
+	return false
 }
 
 // faultOfThisPC reports whether git, ending with a status that is not
@@ -164,14 +213,8 @@ func (r repo) takenElsewhere(ctx context.Context, pack []byte) error {
 // (pre-review S7-ENOSPC). git says so on the line it dies with: it ends
 // with the system's reason (die_errno: "fatal: write error: No space left
 // on device", "fatal: Unable to create temporary file '...': Read-only
-// file system"), and gitexec runs it with LC_ALL=C, so that reason is the
-// C locale's text. A disk too full for the pack fails the repository
-// beside this one the same way, so without this the two failures read as
-// git's judgement of the bytes and a good revision was refused for
-// refusalRetry. What git writes of bytes it does not take ("fatal: pack
-// has bad object at offset 12: inflate returned -3", "fatal: early EOF")
-// names none of these reasons. A reason not listed here keeps the old
-// reading: ADR-037 known limit 14.
+// file system"), in the C locale. It vetoes badBytes: a line that names
+// such a reason is not taken as git's judgement of the bytes.
 func faultOfThisPC(err error) bool {
 	var failed *gitexec.Error
 	if !errors.As(err, &failed) {

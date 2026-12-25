@@ -32,8 +32,8 @@ if [ -e %q ]; then
     *" index-pack --stdin "*)
       cat >/dev/null
       case "$GIT_DIR" in
-        */.check-*) echo %q >&2 ;;
-        *) echo %q >&2 ;;
+        */.check-*) printf '%%b\n' %q >&2 ;;
+        *) printf '%%b\n' %q >&2 ;;
       esac
       exit 128
       ;;
@@ -78,6 +78,17 @@ func TestR6S7AFullDiskIsNoRefusalOfARevision(t *testing.T) {
 		{"the check beside cannot itself complete",
 			bad,
 			"fatal: write error: No space left on device"},
+		// Codex round 6, R5-M4 continued: a fault whose message names no
+		// reason of the list, in both repositories. The rule, not the
+		// message: what git writes is not known to be about the bytes,
+		// so it is no refusal.
+		{"no thread could be made",
+			"fatal: unable to create thread: Resource temporarily unavailable",
+			"fatal: unable to create thread: Resource temporarily unavailable"},
+		{"a message nobody listed",
+			"fatal: something this Worker has never heard of",
+			"fatal: something this Worker has never heard of"},
+		{"no message at all", "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			e := newEnv(t)
@@ -108,16 +119,26 @@ func TestR6S7AFullDiskIsNoRefusalOfARevision(t *testing.T) {
 // is still git's judgement of the pack: the refusal stands (ADR-037 known
 // limit 14 as before).
 func TestR6S7ABytesGitDoesNotTakeAreStillRefused(t *testing.T) {
-	bad := "fatal: pack has bad object at offset 12: inflate returned -3"
-	e := newEnv(t)
-	e.plane.scopes = []*Scope{e.shared}
-	e.plane.publish(e.shared, map[string]string{"a.md": "A\n"})
-	e.looks(2)
-	e.plane.publish(e.shared, map[string]string{"a.md": "B\n"})
-	e.fullDiskGit(bad, bad)
-	_ = e.once()
-	l := e.ledger(e.shared)
-	if l.Refused == nil || l.Refused.Reason != "pack.invalid" {
-		t.Fatalf("refused = %+v, want pack.invalid", l.Refused)
+	for _, bad := range []string{
+		"error: inflate: data stream error (invalid code lengths set)\nfatal: pack has bad object at offset 12: inflate returned -3",
+		"fatal: early EOF",
+		"fatal: pack signature mismatch",
+		"fatal: premature end of pack file, 7 bytes missing",
+		"error: object 0123456789abcdef0123456789abcdef01234567: badTree: invalid tree\nfatal: fsck error in packed object",
+		"fatal: pack is corrupted (SHA1 mismatch)",
+	} {
+		t.Run(bad, func(t *testing.T) {
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.shared}
+			e.plane.publish(e.shared, map[string]string{"a.md": "A\n"})
+			e.looks(2)
+			e.plane.publish(e.shared, map[string]string{"a.md": "B\n"})
+			e.fullDiskGit(bad, bad)
+			_ = e.once()
+			l := e.ledger(e.shared)
+			if l.Refused == nil || l.Refused.Reason != "pack.invalid" {
+				t.Fatalf("refused = %+v, want pack.invalid", l.Refused)
+			}
+		})
 	}
 }
