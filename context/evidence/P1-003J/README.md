@@ -261,6 +261,101 @@ fault 경계 둘(`note`, `mkdir`)이 늘어 칸은 35,038에서 38,084가 되었
 
 돌리지 않은 것: Windows와 FreeBSD에서의 실행(vet만), Linux에서의 실행(push 뒤 CI), mutation을 `59d39c7` 뒤의 commit에서 다시, 전원을 끊는 내구성. 두 Mac의 측정은 이 절의 범위가 아니다.
 
+## 리뷰 8차의 수정, Syncer 쪽 (9회차: `851c537` 뒤의 commit, 10회차 리뷰 전)
+
+2026-12-26. Syncer 쪽(Claude Code의 다른 agent) 구현자의 기록이고 독립 검증이 아니다. finding을 닫는 것은 그것을 낸 reviewer다. 엔진 쪽의 기록은 위 절이다. 이 절은 두 묶음이다: 리뷰 8차가 Syncer 쪽에 맡긴 것(`68301c4`–`3d88290`), 그리고 엔진의 9회차(`9a1f65f`)를 합친 뒤 총괄 agent가 맡긴 것(`2223fbc`–`16abeba`). 뒤의 묶음은 소유자의 지시 "Review Efficiency & Defect Prevention v1.1"대로 code를 고친 항목마다 불변식을 먼저 적고 정상·실패·다시 시작·복구의 길에서 test했다.
+
+| commit | 한 일 |
+|---|---|
+| `68301c4` | `851c537`을 합쳤다(no-ff) |
+| `1f7651f` | R5-M6(이어서, medium)·Claude N11: RECOVERY "맞춰 보기"의 네 곳. (가) version 1의 `.aeos-tmp/<i>`는 `changes[i]`의 `after`이고 번호로 안다, `.aeos-tmp/undo`. (나) version 4의 `kept` 줄은 옮기기 앞에 적는다(통째 보관 `…/.aeos-tmp/x` 포함, 한 객체에 여러 줄): 양쪽 끝을 항목마다 본다. (다) 정체는 `<device>:<inode>`이고 `ls -di`는 inode뿐이다(`stat -f '%d:%i'`는 이 PC의 실제 directory로 확인했다. Linux의 `stat -c '%d:%i'`와 Windows의 꼴은 돌려 보지 않았다); `way` 줄과 `step.ways`. (라) 같은 `sum`은 같은 객체도, 옮기기가 일어났다는 것도 증명하지 않는다. 복사본에는 정체가 없으므로 내용은 복사본에서, 정체는 원래 directory에서 읽기만 한다(앞의 글은 "모두 복사본에서"였고 그러면 정체를 견줄 수 없었다) |
+| `264a8c0` | Claude N14(low): 정했다 — 거둔 `bound` 칸이 있는 장부는 계속 거절한다(strict한 version 3 reader). `bound`가 있는 개발 build의 장부는 이 build가 읽지 않는다: RECOVERY의 장부를 버리는 절차로 다룬다. `TestR8ARecordWithTheWithdrawnEntryIsNotRead`와 `invalidRecords`의 줄로 고정했다. 고치기 전에도 통과한다: 있는 동작을 고정한 것이고 고친 것이 아니다. 근거와 버린 대안(읽고 버리는 칸)은 ADR-037 "6회차: 승인을 기다리는 것" 7 |
+| `3d88290` | Codex 8차 §8(low): `TestR8NoOtherNameForWhatTheChecksGuard`. 리뷰가 적은 세 꼴(표시의 map을 다른 이름·함수·주소로, `Dir`·`Unplaced`를 pointer로, journal 파일의 이름을 정해진 곳 밖에서)을 찾는다. 찾아야 하는 여덟 꼴이 줄로 있다. test뿐이다. 보지 않는 것: 부분으로 지은 파일 이름, 표시를 건네받은 `plan`이 하는 일 |
+| `2223fbc` | 엔진의 `9a1f65f`를 합쳤다(no-ff) |
+| `7e8a432` | Codex 8차 §7(low): 틀렸다고 보고 고쳤다. 아래 "Codex §7" |
+| `37df7ec` | 시작이 실패했는데 journal이 남는 경우의 `put`과 `desk.resolve`. 아래 "남은 journal을 넘기지 않던 두 곳" |
+| `a1186cc` | RECOVERY: 표시해 둔 문장을 W4의 기다리는 상태의 절차로 바꾸었다(항목 "윗 directory가 바뀌어 기다리는 경로"), 윗 directory의 규칙을 W1대로 다시 적었다, step의 `unproven`, 변경 없는 journal, version 1 옆의 `journal.log`, 쓰다가 실패한 명령의 말, 옛 build로 되돌리기 전의 조건. 그 항목을 붙드는 test 둘 |
+| `230a313` | 변경 없는 journal이 Syncer 쪽의 모든 독자에게 journal인지의 test(`TestR8AJournalOfNoChangeIsAJournalToEveryReader`). 쓴 그대로 통과했다: 고친 것이 없다 |
+| `16abeba` | `unresolved`의 말을 기다리지 않던 경로에도 참이게 고쳤다(`37df7ec`의 글은 "기다린다"고 했고, 표시 없는 경로의 `--theirs`에서는 틀렸다: 스스로 찾았다) |
+
+### Codex §7: `started`가 `shared/`에서도 `.aeos-dir`을 읽었다 (`7e8a432`)
+
+묶는 규칙(`ownJournal`/`owns`, ADR-037의 7차 문단 (2))에 대어 보면 틀렸다. 판정은 "`root`가 없으면 표식 `dir`로"인데, 쓰는 쪽이 Worker가 표시하지 않는 directory에서도 그 이름의 파일을 읽어 `dir`에 적었다. `root`가 있는 OS(macOS·Linux·Windows)에서는 `root`가 정하므로 결과가 같다. `root`가 없는 OS에서만 다르다: `shared/`에 남이 둔 `.aeos-dir`이 journal을 묶고, 그 파일이 지워지거나 바뀌면 journal이 거절되어 남는다.
+
+- 불변식: journal을 묶는 것은 system이 주는 identity이거나 Worker가 스스로 쓴 표식뿐이다.
+- 지키는 곳: `tree.bind`(`binding.go`) 하나가 머리의 `root`와 `dir`를 쓴다. 표식은 `ledger.marked`(소유자의 scope)일 때만 읽는다.
+- 고치기 전의 실패(세 칸): `TestR8AJournalCarriesTheMarkOnlyWhereTheWorkerMarks/shared`("the journal of the shared directory carries a mark the Worker did not write"), `TestR8ASharedJournalIsNotBoundByAFileAtTheMarksName`의 "shared, the file removed"·"shared, the file changed"(journal이 남았다).
+- 길: 정상(scope마다 쓰인 머리), 다시 시작과 복구(`root` 없는 journal을 그 파일이 그대로·바뀜·지워짐·새로 생김인 채 이어 한다; `personal/`은 표식이 그대로이면 이어 하고 다르면 거절한다). 실패의 길은 거절되는 `personal/`의 칸이다.
+- seam: `root` 없는 journal은 이 PC에서 생기지 않는다. test가 머리에서 `root`를 지운다(파일에 그렇게 적었다). identity가 없는 OS에서 실제로 돌린 것이 아니다.
+- 바뀐 기존 test: `review4_test.go`의 `started` 호출에 인자 하나(`false`: 표시하지 않는 tree). 단언은 그대로다. 구조 검사(`r7_struct_test.go`)가 허락하는 곳이 `sync.go started`에서 `binding.go bind`로 바뀌었고, 찾아야 하는 꼴 하나를 더했다.
+
+### 남은 journal을 넘기지 않던 두 곳 (`37df7ec`, `16abeba`)
+
+엔진의 8차 수정(`972baaa`)으로 `started`는 보관을 적은 뒤 실패한 시작의 journal을 남긴다. 적용(`apply`)은 그것을 `stopped`로 넘겼고, `Syncer.put`과 `desk.resolve`는 오류를 그대로 돌려주었다.
+
+| 물은 것 | 본 것 |
+|---|---|
+| 사용자가 참인 말을 받는가 | 아니었다. flush 오류 한 줄뿐이었고, 남은 journal 때문에 다음 명령이 거절되는 까닭을 말하지 않았다. 이제 `unresolved`가 말한다: 풀리지 않았다, `config status`가 지금의 상태를 보인다, 그 자리에 있던 것은 그대로이거나 `.aeos-kept`에 있다, 남은 것은 Worker가 다음 look에 끝낸다, Worker를 돌리고 다시 한다 |
+| 표시·제안·장부가 어긋나는가 | 명령: 어긋나지 않았다(표시는 남고, 장부는 쓰지 않고, `settled`는 쓰기 뒤에만 한다). look의 `put`: 오류가 `errStateReread`를 지니지 않아 look이 쥐고 있던 장부로 이어 갔다(journal이 있는 채). 이제 `stopped`가 장부를 다시 읽고 그렇게 말한다 |
+| test가 있는가 | 엔진의 test는 적용의 길만 보았다. 두 길의 test를 더했다 |
+
+- 불변식: journal의 머리를 쓴 실행은 journal을 끝내고 돌아오거나, 복구 하나(`stopped`)를 지나 장부를 다시 읽었다고 말하며 돌아온다.
+- 지키는 곳: `tree.begun`(`sync.go`) — 적용, 파일 다시 쓰기, 명령의 `started`.
+- 고치기 전의 실패(여섯 칸 모두): "came back with a journal it did not hand to the recovery: the log could not be flushed".
+- 길: 실패(disk가 곧 되는 경우: 같은 실행의 복구가 journal을 끝낸다; 계속 실패하는 경우: `apply.not_undone`, journal이 남는다), 그 사이의 다른 명령(거절, 바뀐 것 없음), 다시 시작과 복구(Worker의 시작이 끝낸다), 정상(같은 명령이 푼다). `personal/`과 `shared/`.
+- seam: 실패는 journal log의 flush에 넣는 test seam(`logSyncFaults`)과 경계 `note`로 만든다. `put`의 길은 `Syncer.settle`을 직접 부른다: look 안에서는 그 앞의 복구(`keepLeft`)가 남은 staging을 먼저 치우므로, 그 사이에 staging이 생기는 순간을 look으로는 만들 수 없다.
+
+### RECOVERY의 새 항목을 붙드는 것 (`a1186cc`, `230a313`)
+
+| 문장 | test |
+|---|---|
+| 기다리는 동안: `failed`·`apply.not_undone`, log의 세 줄과 `errorClass` `internal`, `config status`의 `uncertain`, journal의 그 경로 마지막 줄의 `unproven`, 명령의 거절, staging과 journal이 그대로, 게시 없음 | `TestR8WhatAnOperatorSeesOfAPathThatWaitsForItsWay`(directory를 바꾸는 두 가지) |
+| 같은 directory를 돌려주면 다음 복구가 스스로 끝내고, 표시는 `config resolve`까지 남는다 | 같은 test |
+| 돌려줄 수 없어 사람이 맞추고 journal의 두 파일을 지운 뒤: 남은 staging은 통째로 보관되고, 표시가 장부에 남아 그 경로는 올라가지도 덮어쓰이지도 않는다 | `TestR8AJournalDroppedByHandAfterAPathWaitedLosesNothingStaged` |
+| 변경 없는 journal이 남으면: `apply.not_undone`, 명령은 거절, status는 읽힌다, 다음 시작이 끝낸다 | `TestR8AJournalOfNoChangeIsAJournalToEveryReader` |
+
+이 셋은 쓴 그대로 통과했다. 합친 code가 하는 일을 고정한 것이다. 손으로 맞추는 절차 자체(사람이 `id`와 `sum`을 견주는 일)는 test가 아니다: 한 번도 사고에서 써 보지 않은 절차다.
+
+### 엔진의 새 저장물과 Syncer 쪽 (총괄 agent의 항목 5)
+
+- journal을 읽는 곳은 `loadJournal` 하나이고 step의 `unproven`을 아는 형으로 읽는다. 명령은 journal이 있으면 내용을 보지 않고 거절한다. 장부의 loader(`readLedger`)는 journal과 닿지 않는다. 고칠 것이 없었다.
+- ADR-037 "6회차: 승인을 기다리는 것" 1의 2026-12-26 추가가 `unproven`, 변경 없는 `kind` `put` journal, version 1 머리의 `journal.log`를 적고 있음을 확인했다. 그 목록에 7을 더했다(N14, 이 확인, `shared/`의 journal에 `dir`가 없어진 것).
+- 저장 형식의 변경(journal version 4, 장부 version 3)은 여전히 제안이고 소유자의 승인을 기다린다.
+
+### 남는 것 (수용된 한계가 아니다)
+
+- 다른 `--sync-dir`에서 모든 것을 멈추는 root gate: 승인된 ADR-016 결정 11을 고치는 것이라 소유자의 선택이다. journal 없이 X→Y→X에서 게시하지 않은 지움이 다시 써지는 것이 거기 걸려 있다.
+- 범위를 적지 않은 `--theirs`가 `personal/`을 고르는 것: ADR-016 결정 7이 정한 것이라 바꾸지 않았다.
+- 마지막 제안의 bundle만 보관한다(`sent.bundle`). 오래 offline이던 PC의 긴 조상 탐색은 재지 않았다.
+- `TestR7WindowsSelfFromTheHeldHandle`은 Windows에서만 돌고, 돌린 적이 없다(Windows CI가 필요하다).
+- commit message 가운데 `bcc51e7`(합치기)에는 Co-Authored-By 줄이 없고, `883ff76`·`25ede48`·`bd3202f`의 그 줄은 다른 model 이름이다(그때의 harness 안내대로 적었다). amend는 금지라 여기 적는다.
+
+### 실행한 명령과 결과 (macOS arm64, 구현한 agent의 실행: 독립 검증이 아니다)
+
+`3d88290`에서:
+
+| 명령 | 결과 |
+|---|---|
+| `go test ./internal/worker/configsync/ -count=1` | ok, 401.6 s |
+| `go test -race ./internal/worker/configsync/ -count=1` | **exit 1**, 727.6 s(끝날 때 load average 30–44). DATA RACE 없음. 시계로 재는 test 하나: `TestTheProductsPaceAcrossTwoPCs`의 한 줄이 27.85 s(상한 27.6 s) |
+| 그 test만 `-race -count=1`로 다시 | ok, 36.7 s |
+| `go test ./cmd/worker/ -count=1`, `go vet`(darwin·linux·windows·freebsd) | ok, exit 0 |
+
+이 PC에서는 `3d88290`의 `-race` package가 한 번에 통과한 실행을 얻지 못했다. 총괄 agent가 두 번째 Mac에서 돌린 결과는 그 agent의 기록에 있다(이 절의 것이 아니다).
+
+`16abeba`(code의 마지막 commit)에서. 총괄 agent의 지시대로 package 전체와 `-race` package는 이 PC에서 돌리지 않았다(부하가 높다): 그 둘은 이 표에 없고, 이 head에 대해 통과했다고 적지 않는다.
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l internal/worker cmd/worker` | 출력 없음 |
+| `go vet ./internal/worker/configsync/ ./cmd/worker/` × `GOOS` darwin·linux·windows·freebsd | 넷 모두 exit 0 |
+| `go test ./internal/worker/configsync/ -count=1 -run 'TestR8\|TestR7\|TestR6CodexH1\|TestR4\|TestTheWayInvariants\|TestAPathThatWaitsForItsWay\|TestR6S2\|TestR6S5\|TestR5S\|Resolve'` | ok(top-level test 91개) |
+| `go test ./cmd/worker/ -count=1` | ok |
+| `python3 scripts/validate_bundle.py` | PASS (기록의 commit에서) |
+| `git diff --check 9a1f65f..HEAD`, 사적인 것의 검사(`git diff 9a1f65f..HEAD`의 더한 줄과 commit message에서 홈 경로·계정·host·주소·scratch 경로) | 깨끗, 없음 (기록의 commit에서) |
+
+mutation은 따로 돌리지 않았다: `7e8a432`와 `37df7ec`의 test가 고치기 전에 실패한 것이 그 고침을 되돌린 mutation과 같다. 그 밖의 mutation(예: `ledger.marked`의 조건을 뒤집기)은 하지 않았다.
+
 ## 리뷰 7차의 수정, 엔진 쪽 (8회차: `ea32584` 뒤의 commit, 9회차 리뷰 전)
 
 2026-12-25. 리뷰 7차는 `ea32584`(CI 다섯 job 통과)를 보았다. Codex CLI는 FAIL(새 high 둘 R7-H1·R7-H2, medium R7-M1과 이어진 medium 넷). 새 문맥 Claude는 소유자의 답을 기다리는 행 밖의 finding을 모두 닫았고 low N9·N10만 냈다. 이 절은 엔진 쪽(Claude Code의 agent) 구현자의 기록이고 독립 검증이 아니다. finding을 닫는 것은 그것을 낸 reviewer다. **R7-H1, R7-H2, N9, N10은 이 절에서 다루지 않았다**: 총괄 agent가 그 묶음(journal의 directory 묶음)을 따로 설계해 Syncer 쪽에 맡겼다. 그래서 아래 "열린 것"에 남는다.
