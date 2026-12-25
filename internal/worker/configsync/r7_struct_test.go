@@ -123,7 +123,7 @@ func journalJudgedOutOfPlace(t *testing.T, c checked) []string {
 		wrong = append(wrong, "reads a journal without ownJournal: "+at)
 	}
 	for _, at := range notIn(c.uses(c.member(t, "journal", "Root"), c.member(t, "journal", "Dir")),
-		"binding.go ownJournal", "sync.go started") {
+		"binding.go ownJournal", "binding.go bind") {
 		wrong = append(wrong, "reads the directory a journal is of: "+at)
 	}
 	// The commands refuse any journal: "if j, err := loadJournal(..);
@@ -187,10 +187,11 @@ func structuralBad(t *testing.T, src string, check func(*testing.T, checked) []s
 func TestR7TheJournalCheckFindsWhatIsAdded(t *testing.T) {
 	t.Parallel()
 	for name, src := range map[string]string{
-		"a journal read by itself":       `func zz(dir string) { _, _ = loadJournal(dir) }`,
-		"loadJournal as a value":         `var zz = loadJournal`,
-		"the root of a journal compared": `func zz(j *journal, here string) bool { return j.Root == here }`,
-		"the mark of a journal compared": `func zz(j *journal, mark string) bool { return j.Dir == mark }`,
+		"a journal read by itself":                `func zz(dir string) { _, _ = loadJournal(dir) }`,
+		"loadJournal as a value":                  `var zz = loadJournal`,
+		"the root of a journal compared":          `func zz(j *journal, here string) bool { return j.Root == here }`,
+		"the mark of a journal compared":          `func zz(j *journal, mark string) bool { return j.Dir == mark }`,
+		"the mark of a journal written by itself": `func zz(j *journal, t tree) { j.Dir, _ = t.mark() }`,
 	} {
 		wrong := structuralBad(t, src, journalJudgedOutOfPlace)
 		if len(wrong) != 1 || !strings.Contains(wrong[0], "zz_bad.go") {

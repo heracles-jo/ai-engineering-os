@@ -2427,7 +2427,7 @@ func (e *errNotUndone) Unwrap() []error {
 // applied is what the record on the disk says, never what this run
 // believed. The error returned says so (errStateReread).
 func (t tree) apply(a application, j *journal) error {
-	p, log, err := t.started(a.dir, j)
+	p, log, err := t.started(a.dir, j, a.l.marked())
 	if err != nil {
 		var stays *errJournalStays
 		if errors.As(err, &stays) {
@@ -2543,7 +2543,7 @@ func (t tree) keepLeft(a application) error {
 		return err
 	}
 	j := &journal{Version: journalVersion, Kind: "put", FromCommit: a.l.GitCommit, ToCommit: a.l.GitCommit, ToRevision: a.l.RevisionID}
-	p, log, err := t.started(a.dir, j)
+	p, log, err := t.started(a.dir, j, a.l.marked())
 	if err != nil {
 		return err
 	}
@@ -2557,20 +2557,18 @@ func (t tree) keepLeft(a application) error {
 var errOtherDirectory = errors.New("configsync: an application that did not end was made in another directory than the one given for this scope: nothing is done in this scope until that directory is back (docs/runbooks/RECOVERY.md)")
 
 // started writes the head of the journal j under dir, starts its log, and
-// begins placing (tree.begin). Where it cannot begin, nothing of the
+// begins placing (tree.begin); marked says whether the Worker marks the
+// directory (tree.bind). Where it cannot begin, nothing of the
 // journal stays, unless the beginning already kept something aside under
 // it (a staging directory left before): the journal that tells of that
 // stays then (*errJournalStays), and is taken up as after any stop.
-func (t tree) started(dir string, j *journal) (*placer, *fileLog, error) {
+func (t tree) started(dir string, j *journal, marked bool) (*placer, *fileLog, error) {
 	gen, err := newGen()
 	if err != nil {
 		return nil, nil, err
 	}
 	j.Gen = gen
-	if j.Root, err = t.self(); err != nil {
-		return nil, nil, err
-	}
-	if j.Dir, err = t.mark(); err != nil {
+	if err := t.bind(j, marked); err != nil {
 		return nil, nil, err
 	}
 	if err := j.save(dir); err != nil {
@@ -2863,7 +2861,7 @@ func (s *Syncer) put(ctx context.Context, dir string, t tree, r repo, l *ledger,
 		return data, ok
 	}
 	j := &journal{Version: journalVersion, Kind: "put", FromCommit: l.GitCommit, ToCommit: l.GitCommit, ToRevision: l.RevisionID, Changes: changes}
-	p, log, err := t.started(dir, j)
+	p, log, err := t.started(dir, j, l.marked())
 	if err != nil {
 		return 0, err
 	}

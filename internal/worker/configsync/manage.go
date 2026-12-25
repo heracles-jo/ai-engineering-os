@@ -520,7 +520,7 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 			return errors.New("configsync: an application of the Worker did not end here; run the Worker first, then try again")
 		}
 		j := &journal{Version: journalVersion, Kind: "put", FromCommit: d.l.GitCommit, ToCommit: d.l.GitCommit, ToRevision: d.l.RevisionID, Changes: c}
-		pl, log, err := d.t.started(d.dir, j)
+		pl, log, err := d.t.started(d.dir, j, d.l.marked())
 		if err != nil {
 			return err
 		}

@@ -37,7 +37,7 @@ func r4Journal(t *testing.T, tr tree, state, to string) *journal {
 		{Path: "a.md", After: sha256Hex([]byte("a\n"))},
 		{Path: "b.md", After: sha256Hex([]byte("b\n"))},
 	}}
-	p, log, err := tr.started(state, j)
+	p, log, err := tr.started(state, j, false)
 	if err != nil {
 		t.Fatal(err)
 	}
