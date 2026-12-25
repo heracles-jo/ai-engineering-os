@@ -172,8 +172,8 @@ func (p *placer) seen(at string, st *step, back bool) (*pin, error) {
 }
 
 // ownDir says whether h, an entry of the staging directory, is a
-// directory the journal tells of: one the Worker made there for a level,
-// or took there from one (tree.makeLevel, tree.removeLevel).
+// directory the journal tells of: one the Worker took there from a level
+// to remove it, when a stop came in between (tree.removeLevel).
 func (p *placer) ownDir(h *pin) bool {
 	if h.f == nil || h.o.ID == "" || h.o.Sum != unsafe {
 		return false
@@ -235,9 +235,9 @@ const wayTries = 4
 // Worker knows (W1), making those that are missing where it may: for the
 // look that judges a change (st nil), and where the Worker removed the
 // directory itself. errUnproven where the way is not the Worker's. The
-// directory made is told in the journal before it has its name (W5), with
-// the next durable record at the latest before anything is moved into it;
-// none is made while the log cannot be written.
+// directory made is told in the journal right after it has its name (W5),
+// durably with the next durable record, which is before anything is moved
+// into it; none is made while the log cannot be written.
 func (p *placer) makeWay(at string, st *step, back bool) error {
 	via := p.via(at, st, back)
 	for _, level := range levels(at) {
@@ -255,8 +255,8 @@ func (p *placer) makeWay(at string, st *step, back bool) error {
 			if err := p.ensure(); err != nil {
 				return err
 			}
-			err = via.makeLevel(p.d, p.dirName(), level, func(id string, made bool) error {
-				return p.note(dirEvent{Path: level, ID: id, Made: made}, false)
+			err = via.makeLevel(p.d, p.dirName(), level, func(id string) error {
+				return p.note(dirEvent{Path: level, ID: id, Made: true}, false)
 			})
 			// Somebody made one there in that instant: it is judged as
 			// any directory found there.

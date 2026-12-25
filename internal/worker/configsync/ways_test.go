@@ -517,20 +517,17 @@ func TestADirectoryPutThereInTheInstantOfItsRemovalStays(t *testing.T) {
 
 // W5, making. The Worker makes the directory of a new file. In the
 // instant between the making and the directory's getting its name (the
-// record of the making: the seam "note"), somebody makes a directory at
-// the name, with a file in it. That directory is not replaced, and
-// nothing is put in it by this application: the journal's last word of
-// the level is that the Worker's own directory is not there (W1), so the
-// change is refused as changed meanwhile. The directory the Worker made
-// never had the name, and does not stay. The next application looks at
-// the directory that is there, and puts the file in it.
+// seam "mkdir"), somebody makes a directory at the name, with a file in
+// it. That directory is not replaced: it is the one the Worker looks at
+// then, and the new file goes into it. The directory the Worker made
+// never had the name, and does not stay.
 func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 	t.Parallel()
 	c := wayOne(t, map[string]string{"top.md": "t\n"}, change{Path: "f/y.md", Before: absent, After: waySum("B\n")})
 	f := filepath.Join(c.dir, "f")
 	var there uint64
 	err := c.apply(func(step, p string) error {
-		if step != "note" || p != "f" || there != 0 {
+		if step != "mkdir" || p != "f" || there != 0 {
 			return nil
 		}
 		if err := os.Mkdir(f, 0o755); err != nil {
@@ -548,8 +545,8 @@ func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 	if fileHoldsOrNone(c.dir, "f/user.md") != "u\n" {
 		t.Fatal("the file in the directory somebody made is gone")
 	}
-	if ruleOf(err) != "apply.changed_meanwhile" || c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "" {
-		t.Fatalf("the change was not refused as changed meanwhile: %v (applied %v)", err, c.applied)
+	if err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "B\n" {
+		t.Fatalf("the revision is not applied into the directory that is there: %v", err)
 	}
 	for _, hidden := range []string{tmpDir, asideDir} {
 		if _, err := os.Lstat(filepath.Join(c.dir, hidden)); err == nil {
@@ -558,12 +555,6 @@ func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 	}
 	if c.journal() {
 		t.Fatal("the journal is left")
-	}
-	if err := c.apply(nil); err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "B\n" {
-		t.Fatalf("the next application is not made into the directory that is there: %v", err)
-	}
-	if got := dirIno(t, f); got != there || fileHoldsOrNone(c.dir, "f/user.md") != "u\n" {
-		t.Fatal("the directory somebody made, or the file in it, is gone or another")
 	}
 }
 

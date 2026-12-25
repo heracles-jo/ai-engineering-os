@@ -90,20 +90,21 @@ func (t tree) reach(dir string) error {
 
 // makeLevel makes the directory level of the scope, where nothing has the
 // name, under the directory above it as t proves it. The directory is
-// made in the staging directory first and held open there: note is given
-// the identity of that very directory (made), and only then is it moved
-// to its name, replacing nothing. So the journal tells of the directory
-// before it is in the scope, and the identity it tells is not read by
-// name after the making (ADR-037 W5; Codex R5-M2 in the eighth review).
-// Where something took the name in that instant the directory stays in
-// the staging directory, note is told it is not at the level (made
-// false), and the error is fs.ErrExist.
+// made in the staging directory first and held open there; then it is
+// moved to its name, replacing nothing; then made is given the identity
+// of the directory held. So the identity the journal tells is of the very
+// directory the Worker made, not of what a name leads to after the making
+// (ADR-037 W5; Codex R5-M2 in the eighth review), and a directory
+// somebody made at the name in that instant is not replaced: the error is
+// fs.ErrExist then, and the Worker's own, which never had the name, is
+// removed where it was made.
 //
-// Where the system has no rename that replaces nothing, the directory is
-// moved by a plain rename: an empty directory made at the name in that
-// instant is replaced (as the Worker's moves of files are there, ADR-037
-// A 8).
-func (t tree) makeLevel(d *staging, name, level string, note func(id string, made bool) error) error {
+// A stop between the move and the record leaves a directory the journal
+// does not tell of (empty; it stays). Where the system has no rename that
+// replaces nothing, the directory is moved by a plain rename: an empty
+// directory made at the name in that instant is replaced (as the Worker's
+// moves of files are there, ADR-037 A 8).
+func (t tree) makeLevel(d *staging, name, level string, made func(id string) error) error {
 	parent, err := t.dirAt(path.Dir(level))
 	if err != nil {
 		return err
@@ -121,24 +122,22 @@ func (t tree) makeLevel(d *staging, name, level string, note func(id string, mad
 	if err := unix.Fstat(fd, &st); err != nil {
 		return err
 	}
-	id := idOf(&st)
-	if err := note(id, true); err != nil {
-		return err
-	}
-	err = renameAt(d.fd, name, parent, path.Base(level), noReplace)
-	if errors.Is(err, errNoSwap) {
-		err = renameAt(d.fd, name, parent, path.Base(level), plain)
+	// The seam, between the making and the name.
+	err = t.check("mkdir", level)
+	if err == nil {
+		err = renameAt(d.fd, name, parent, path.Base(level), noReplace)
+		if errors.Is(err, errNoSwap) {
+			err = renameAt(d.fd, name, parent, path.Base(level), plain)
+		}
 	}
 	if err == nil {
-		return nil
+		return made(idOf(&st))
 	}
-	if nerr := note(id, false); nerr != nil {
-		return nerr
-	}
+	_ = d.rmdir(name)
 	if errors.Is(err, fs.ErrExist) || errors.Is(err, unix.ENOTEMPTY) || errors.Is(err, errUnsafePath) {
 		return fs.ErrExist
 	}
-	return &os.PathError{Op: "mkdir", Path: level, Err: err}
+	return err
 }
 
 // errStays is what the intent of removeLevel returns for a directory that

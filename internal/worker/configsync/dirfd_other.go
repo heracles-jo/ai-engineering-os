@@ -104,10 +104,13 @@ func (t tree) proven(p string) error {
 }
 
 // makeLevel makes the directory level of the scope where nothing has the
-// name, and gives note its identity: read by name after the making here
+// name, and gives made its identity: read by name after the making here
 // (W6).
-func (t tree) makeLevel(_ *staging, _, level string, note func(id string, made bool) error) error {
+func (t tree) makeLevel(_ *staging, _, level string, made func(id string) error) error {
 	if err := t.reach(path.Dir(level)); err != nil {
+		return err
+	}
+	if err := t.check("mkdir", level); err != nil {
 		return err
 	}
 	if err := t.root.Mkdir(level, 0o755); err != nil {
@@ -117,7 +120,7 @@ func (t tree) makeLevel(_ *staging, _, level string, note func(id string, made b
 	if err != nil {
 		return err
 	}
-	return note(id, true)
+	return made(id)
 }
 
 // errStays is what the intent of removeLevel returns for a directory that
