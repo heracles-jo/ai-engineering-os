@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -232,5 +233,61 @@ func TestR6CodexM2CancellingLeavesADirectoryThatIsNotTheOneMade(t *testing.T) {
 	}
 	if fi, err := os.Stat(e.path("personal/d")); err != nil || !fi.IsDir() {
 		t.Fatalf("the directory the user made is gone: %v", err)
+	}
+}
+
+// Codex R5-M1 (continued in the sixth review). A save the exchange took
+// out of its place is kept (the user removed the file the Worker put
+// there), and the Worker stops before the names of the kept directory
+// were flushed. The recovery that ends the journal flushes them before
+// the journal goes: what it kept is known from the disk, not from the
+// memory of the run that stopped.
+func TestR6CodexM1WhatWasKeptIsFlushedAfterAStop(t *testing.T) {
+	t.Parallel()
+	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n"}, map[string]string{"a.md": "B\n"})
+	saved, removed, stopped := false, false, false
+	e.crashWhere(func(step, p string) error {
+		switch {
+		case step == "swap" && p == "a.md" && !saved:
+			saved = true
+			saveByRename(t, e.path("personal/a.md"), "save\n")
+		case step == "held" && p == "a.md" && saved && !removed:
+			removed = true
+			e.remove("personal/a.md")
+		case step == "flushdir" && strings.HasPrefix(p, asideDir+"/") && !stopped:
+			stopped = true
+			panic(crash{})
+		}
+		return nil
+	})
+	if !stopped {
+		t.Fatalf("the look did not stop before the kept directory was flushed (saved %v, removed %v): the test does not run what it names", saved, removed)
+	}
+	if !e.journalLeft(e.personal) {
+		t.Fatal("no journal was left by the stop")
+	}
+	var flushed []string
+	e.syncer.fault = func(step, p string) error {
+		if step == "flushdir" && e.journalLeft(e.personal) {
+			flushed = append(flushed, p)
+		}
+		return nil
+	}
+	_ = e.once()
+	e.syncer.fault = nil
+	if e.journalLeft(e.personal) {
+		t.Fatal("the journal stays")
+	}
+	kept := false
+	for _, d := range flushed {
+		if strings.HasPrefix(d, asideDir+"/") {
+			kept = true
+		}
+	}
+	if !kept {
+		t.Fatalf("the journal went before the kept directory was flushed: %q", flushed)
+	}
+	if k := keptAside(t, e.path("personal")); len(k) != 1 || k[0] != "save\n" {
+		t.Fatalf("kept aside: %q", k)
 	}
 }
