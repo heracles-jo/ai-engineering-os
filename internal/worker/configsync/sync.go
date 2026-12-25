@@ -722,7 +722,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if err != nil {
 			return err
 		}
-		l.rebind(id)
+		if err := l.rebind(dir, id); err != nil {
+			return err
+		}
 		if err := l.save(dir); err != nil {
 			return err
 		}

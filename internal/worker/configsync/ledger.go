@@ -247,7 +247,18 @@ func (l ledger) carry() ledger {
 // that is marked id from now on. What l says of the revision stays. What
 // it says of the directory does not: no file of the revision is known to
 // be there, and which files were there before is found out anew.
-func (l *ledger) rebind(id string) {
+//
+// Not while an application that did not end has its journal in dir (the
+// record's directory, state): what the record says of the directory is
+// what that journal is recovered against, so it waits (errUnfinished)
+// until the journal is taken up in its own directory (ADR-037 J5,
+// invariant 1; TestR7DirChangesOnlyInRebind).
+func (l *ledger) rebind(dir, id string) error {
+	if _, err := os.Lstat(filepath.Join(dir, journalFile)); err == nil {
+		return errUnfinished
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
 	l.Dir, l.Unplaced = id, nil
 	if len(l.Files) > 0 {
 		l.Unplaced = keys(l.Files)
@@ -257,6 +268,7 @@ func (l *ledger) rebind(id string) {
 	// does what is uncertain: only the user ends it.
 	l.Surveyed, l.Held, l.Conflicts, l.RefusedFiles, l.RefusedProposal = false, nil, nil, nil, nil
 	l.Drift, l.Pending, l.Unsynced, l.Why = 0, 0, 0, nil
+	return nil
 }
 
 type fetched struct {

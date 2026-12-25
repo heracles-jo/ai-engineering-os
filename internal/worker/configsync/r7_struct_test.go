@@ -198,3 +198,71 @@ func TestR7TheJournalCheckFindsWhatIsAdded(t *testing.T) {
 		}
 	}
 }
+
+// dirChangedOutOfPlace is what TestR7DirChangesOnlyInRebind finds: where
+// the record's directory (ledger.Dir) is assigned, or what it says of the
+// files never placed (ledger.Unplaced) is replaced whole, other than in
+// rebind; and whether rebind asks for the journal. Two more places are
+// not a rebind and are allowed: carry copies Dir into the record of the
+// next revision, and apply starts that record's Unplaced empty.
+func dirChangedOutOfPlace(t *testing.T, c checked) []string {
+	t.Helper()
+	dir, unplaced := c.member(t, "ledger", "Dir"), c.member(t, "ledger", "Unplaced")
+	var wrong []string
+	c.each(func(at string, _ ast.Decl, n ast.Node) {
+		switch n := n.(type) {
+		case *ast.AssignStmt:
+			for _, lhs := range n.Lhs {
+				sel, ok := lhs.(*ast.SelectorExpr)
+				if !ok {
+					continue
+				}
+				s, ok := c.info.Selections[sel]
+				if !ok {
+					continue
+				}
+				switch {
+				case s.Obj() == dir && at != "ledger.go rebind":
+					wrong = append(wrong, "assigns the record's directory: "+at)
+				case s.Obj() == unplaced && at != "ledger.go rebind" && at != "sync.go apply":
+					wrong = append(wrong, "replaces the files never placed: "+at)
+				}
+			}
+		case *ast.KeyValueExpr:
+			if id, ok := n.Key.(*ast.Ident); ok && c.info.Uses[id] == dir && at != "ledger.go carry" {
+				wrong = append(wrong, "makes a record with a directory: "+at)
+			}
+		}
+	})
+	asks := false
+	journalName := c.top(t, "journalFile")
+	c.each(func(at string, _ ast.Decl, n ast.Node) {
+		if id, ok := n.(*ast.Ident); ok && at == "ledger.go rebind" && c.info.Uses[id] == journalName {
+			asks = true
+		}
+	})
+	if !asks {
+		wrong = append(wrong, "rebind does not ask whether a journal is left")
+	}
+	return wrong
+}
+
+func TestR7DirChangesOnlyInRebind(t *testing.T) {
+	t.Parallel()
+	for _, goos := range r7Systems {
+		fset, files := sourcesFor(t, goos)
+		for _, wrong := range dirChangedOutOfPlace(t, checkPackage(t, fset, files)) {
+			t.Errorf("%s: %s", goos, wrong)
+		}
+	}
+	for name, src := range map[string]string{
+		"the directory assigned":          `func zz(l *ledger) { l.Dir = "x" }`,
+		"the directory in a new record":   `func zz() ledger { return ledger{Dir: "x"} }`,
+		"the files never placed replaced": `func zz(l *ledger) { l.Unplaced = nil }`,
+	} {
+		wrong := structuralBad(t, src, dirChangedOutOfPlace)
+		if len(wrong) != 1 || !strings.Contains(wrong[0], "zz_bad.go") {
+			t.Errorf("%s: found %v, want the one in zz_bad.go", name, wrong)
+		}
+	}
+}

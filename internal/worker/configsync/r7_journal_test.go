@@ -176,3 +176,43 @@ func TestR7DeletedMarkInPlaceStillTakesUpItsJournal(t *testing.T) {
 		t.Fatal("the removal was taken back")
 	}
 }
+
+// No rebind while a journal exists (invariant 1). A journal of this very
+// directory waits (its recovery failed and is remembered), and the mark
+// of the directory is removed in place. The stalled look within the retry
+// time used to rebind the record over the journal; now it waits
+// (errUnfinished) and the record's directory stays. After the retry time
+// the journal is taken up first, and then the directory is taken as a
+// new one (ADR-037 limitation 18).
+func TestR7NoRebindWhileAJournalExists(t *testing.T) {
+	t.Parallel()
+	e := stoppedAfterARemovalOfAVerifiedPlacement(t)
+	c := &clock{at: time.Now()}
+	e.syncer.now, e.syncer.retryAfter = c.now, 3200*time.Millisecond
+	failing := errors.New("the disk said no")
+	e.syncer.fault = func(step, p string) error { return failing }
+	_ = e.once()
+	e.syncer.fault = nil
+	if !e.journalLeft(e.personal) {
+		t.Fatal("the recovery did not fail: the test does not run what it names")
+	}
+	was := e.onDisk(e.personal).Dir
+	if err := os.Remove(e.path("personal/" + markFile)); err != nil {
+		t.Fatal(err)
+	}
+	c.pass(2100 * time.Millisecond)
+	if err := e.once(); !errors.Is(err, errUnfinished) {
+		t.Fatalf("the stalled look: %v, want errUnfinished", err)
+	}
+	if l := e.onDisk(e.personal); l.Dir != was || !e.journalLeft(e.personal) {
+		t.Fatalf("the record was rebound while a journal waits: dir %q (was %q), journal %v", l.Dir, was, e.journalLeft(e.personal))
+	}
+	c.pass(2100 * time.Millisecond)
+	_ = e.once()
+	if e.journalLeft(e.personal) {
+		t.Fatal("the journal was not taken up after the retry time")
+	}
+	if l := e.onDisk(e.personal); l.Dir == was || l.Dir == "" {
+		t.Fatalf("the directory without its mark was not taken as a new one: %q", l.Dir)
+	}
+}
