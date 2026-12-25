@@ -312,7 +312,9 @@ func resolved(scope, p string, mine bool) string {
 	case scope == configsync.ScopeShared:
 		return fmt.Sprintf("shared/%s: now as the shared configuration has it.", p)
 	case mine:
-		return fmt.Sprintf("%s: this PC's file stays and is published at the Worker's next look.", p)
+		// A file the Worker holds is not published by --mine: its owner's
+		// consent to publish it is 'config add' (ADR-016 decision 2).
+		return fmt.Sprintf("%s: this PC's file stays, and is published at the Worker's next look unless it is held ('held' in 'config status': a file that was there before the Worker kept a record is published only after 'config add %s').", p, p)
 	}
 	return fmt.Sprintf("%s: now as the configuration has it.", p)
 }
