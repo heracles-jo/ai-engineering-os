@@ -187,3 +187,43 @@ func TestTheMatrixRejectsARevisionRecordedAppliedAfterOwnerDecision28(t *testing
 		t.Fatal("a revision recorded as applied after a move of an object that was not the Worker's is accepted")
 	}
 }
+
+// Codex R5-M5, the eighth review (TestZZOracleTake): a removal whose move
+// is recorded; the user removes the file, or saves it by rename, right
+// then; and the Worker is interrupted right before the move. Where the
+// move's call returned an error, the run knows the move was not made: the
+// user's action is an ordinary change, and a mark is wrong. Where the
+// process died, nobody can tell whether the move was made (nothing is at
+// its name in the staging directory, and the path does not hold what the
+// Worker read): the path must be marked, after either action. The oracle
+// rejects the inverted mark in all four.
+func TestTheMatrixJudgesTheMarkOfARemovalInterruptedBothWays(t *testing.T) {
+	t.Parallel()
+	for _, act := range []string{"delete", "save by rename"} {
+		for _, stop := range []string{"stop", "crash"} {
+			t.Run(act+"/"+stop, func(t *testing.T) {
+				t.Parallel()
+				base := matrixRun{op: matrixOps[2], fail: failNone}
+				i := beforeFirst(t, base, "journal "+matrixPath, "rename "+matrixPath)
+				run := base
+				run.at = map[int]action{i: actionNamed(act), i + 1: actionNamed(stop)}
+				res := realCell(t, run)
+				_, marked := res.ledger.Uncertain[matrixPath]
+				if want := stop == "crash"; marked != want {
+					t.Fatalf("the real outcome: marked %v, want %v", marked, want)
+				}
+				if marked {
+					delete(res.ledger.Uncertain, matrixPath)
+				} else {
+					if res.ledger.Uncertain == nil {
+						res.ledger.Uncertain = map[string]conflict{}
+					}
+					res.ledger.Uncertain[matrixPath] = conflict{Mine: sha256Hex([]byte(res.files[matrixPath]))}
+				}
+				if bad := res.check(run); len(bad) == 0 {
+					t.Fatalf("the mark inverted (now %v) is accepted", !marked)
+				}
+			})
+		}
+	}
+}
