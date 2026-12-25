@@ -158,7 +158,7 @@
 
 ## 출시 전 점검의 수정 (6회차: `41885c7` 뒤의 commit, 7회차 리뷰 전)
 
-2026-12-25. `41885c7`(CI의 다섯 job 통과)에 대해 리뷰 전 실패 시나리오 점검을 돌렸다. 점검한 agent 여덟은 **이 PR의 reviewer가 아니다**: 그들의 결과는 독립 리뷰가 아니고, 아래의 고친 것도 리뷰를 받지 않았다. 찾은 것마다 점검의 검증자가 `41885c7`에서 test로 재현했다. 엔진 쪽의 다섯 가지를 여기 적는다(Syncer 쪽의 S7·S5는 그 구현자의 branch에 온다).
+2026-12-25. `41885c7`(CI의 다섯 job 통과)에 대해 리뷰 전 실패 시나리오 점검을 돌렸다. 점검한 agent 여덟은 **이 PR의 reviewer가 아니다**: 그들의 결과는 독립 리뷰가 아니고, 아래의 고친 것도 리뷰를 받지 않았다. 찾은 것마다 점검의 검증자가 `41885c7`에서 test로 재현했다. 엔진 쪽의 다섯과 Syncer 쪽의 둘(S7·S5, 그 구현자의 branch에서 와서 합쳤다)을 여기 적는다.
 
 | commit | 한 일 |
 |---|---|
@@ -170,6 +170,10 @@
 | `f2a6646` | MUT-H의 test |
 | `a707451` | MUT-L의 seam(`logSyncFaults`)과 test |
 | `a73ded6` | F1의 closure 이름(`halfLeft`): package 함수 `unfinished`를 가리지 않게 |
+| `f593aa2` | 위 다섯의 기록 |
+| `3a341fb` (Syncer 쪽) | S7: git이 이 PC의 고장을 이름한 index-pack의 실패는 `pack.invalid`가 아니다 |
+| `0e55baf` (Syncer 쪽) | S5: `shared/`의 `resolve --mine`은 이 PC에 파일이 없고 설정에 있는 경로를 거절한다(도움말, RECOVERY.md resolve 5) |
+| `89d8025` | Syncer 쪽 `0e55baf`를 합침(--no-ff, 겹침 없음) |
 
 | finding | 찾은 이 | code | test | 고치기 전의 실패 |
 |---|---|---|---|---|
@@ -178,6 +182,8 @@
 | MUT-A (low, test의 빈 곳) `commitAll`의 묶음 flush를 빼도 package가 통과했다(J1) | 출시 전 점검(이 PR의 reviewer가 아니다). test는 그 검증자의 것을 가져왔다 | 바꾸지 않았다 | `TestR6MutAEveryMoveFollowsAFlushOfItsRecord` | mutation을 넣으면 실패(a.md, gone.md, new.md 셋 다), 넣지 않으면 통과 |
 | MUT-H (low, test의 빈 곳) `advance`의 `errStateReread` 갈래를 꺼도(`if false &&`) package가 통과했다(J5): R5-H4 A의 test는 다시 시작한 뒤에 본다 | 같다. test는 그 검증자의 것을 가져왔다 | 바꾸지 않았다 | `TestR6MutHARecordOnDiskThenAFlushFailedIsNoFailure` | mutation을 넣으면 실패("the scope is stalled after an applied revision", 보고 `Failed:true Reason:apply.failed`), 넣지 않으면 통과 |
 | MUT-L (low, test의 빈 곳) log의 flush를 실패하게 할 seam이 없어 `placer.broken`(flush 뒤)을 아무 test도 지나지 않았다(J6) | 같다 | test seam `logSyncFaults`(`ledger.go`, Worker에서는 비어 있다) | `TestR6MutLAFailedFlushOfTheLogStopsTheMoves` | mutation(`p.broken`에 넣지 않음)을 넣으면 실패("recorded or moved after the log's flush failed: [journal b.md rename b.md …]"), 넣지 않으면 통과. seam이 있어야만 실패할 수 있다 |
+| S7 (medium) 디스크가 찼거나(ENOSPC) 쓸 수 없을 때 index-pack의 실패를 그 pack의 거절(`pack.invalid`)로 기억해, 고장이 풀린 뒤에도 그 revision을 받지 않는다 | 출시 전 점검(이 PR의 reviewer가 아니다), Syncer 쪽이 고쳤다 | `repo.go`의 `faultOfThisPC`: git의 stderr(C locale)가 ENOSPC, EDQUOT(두 철자), EROFS, EIO, EACCES, EPERM, ENOMEM, git의 "out of memory", EMFILE/ENFILE, EFBIG를 이름하면 Worker의 저장소에서든 확인 저장소에서든 look의 오류(여느 retry)이고 기억하지 않는다 | `TestR6S7AFullDiskIsNoRefusalOfARevision`(다섯 줄, wrapper git `fullDiskGit`), 지킴: `TestR6S7ABytesGitDoesNotTakeAreStillRefused` | 그 구현자의 보고: 다섯 줄 모두 `d6e3586`에서 실패(`pack.invalid`를 기억). 실제 ENOSPC는 만들지 않았다: 그 문구는 git의 die_errno 꼴이고, 쓸 수 없는 objects/pack의 "Permission denied"는 이 PC의 git 2.56.1에서 보았다. Windows의 git 문구는 확인하지 않았다 |
+| S5 (low) `shared/`에서 이 PC에 파일이 없고 설정에는 있는 경로에 `resolve --mine`이 받아들여졌다: 없는 공유 파일은 다시 쓰이므로 "내 것"(없음)이 지켜지지 않는다 | 같다, Syncer 쪽이 고쳤다 | `desk.resolve`의 `--mine`: 그 경우 거절하고 표시가 남는다(`--theirs`를 안내). 지키려면 새 장부 항목(저장 형식)이 필요해 버렸다 | `TestR6S5SharedMineOfAPathWithNoFileIsRefused`, 지킴: `TestR6S5SharedMineOfAFileLeavesIt` | 그 보고: `3a341fb`에서 실패(--mine을 받아들임) |
 
 ### F1을 고친 곳을 고른 까닭
 
@@ -203,6 +209,18 @@
 | `make check` | exit 0, 479 s |
 | `make test-integration` | exit 0, 1308 s (gatesmoke ok 130.4 s, configsync ok 344.8 s) |
 | `gofmt -l`, `go vet`(darwin, linux, windows, freebsd), `git diff --check 41885c7..HEAD` | 모두 깨끗, exit 0 |
+
+합친 head `89d8025`(엔진의 위 commit + Syncer 쪽 `0e55baf`)에서:
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l internal cmd`, `go vet ./internal/worker/... ./cmd/worker/...`(darwin, linux, windows, freebsd), `git diff --check 41885c7..HEAD` | 깨끗, exit 0 |
+| `go test -race -count=1 -timeout 90m ./internal/worker/configsync/` | exit 0, 510 s (load 7–28) |
+| `go test -count=1 -timeout 60m ./internal/worker/... ./cmd/worker/...` | exit 0, 347 s |
+| `make check` | exit 0, 490 s |
+| `make test-integration` | exit 0, 1297 s (gatesmoke ok 129.7 s, `TestP1GateSmoke` 통과; configsync ok 332.3 s) |
+
+Syncer 쪽이 `0e55baf`에서 돌린 것(그 보고): package exit 0 486 s; `-race`는 시계 test 넷이 load 48–96에서 실패하고 그 셋을 홀로 `-race -count=2`로 다시 돌려 통과(DATA RACE 없음).
 
 줄 수(`41885c7..a707451`, `internal`): `sync.go` +43, `placement.go` +21 −5, `ledger.go` +14 −2(test seam), test 두 파일 +253. `a73ded6`은 F1의 closure 이름만 바꾸었다(`unfinished`가 package 함수를 가렸다). 고친 것은 이 PR의 독립 리뷰를 아직 받지 않았다.
 
