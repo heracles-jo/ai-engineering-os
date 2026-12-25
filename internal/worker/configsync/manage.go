@@ -524,8 +524,6 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		if err != nil {
 			return err
 		}
-		defer log.close()
-		defer pl.close()
 		err = pl.stage(c, content)
 		if err == nil {
 			err = pl.commit(c)
@@ -533,20 +531,22 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		if err == nil {
 			err = pl.durable(c)
 		}
-		// What ended uncertain is marked before the journal goes (H5b):
-		// the path is not resolved then.
-		if u := pl.uncertainties(); len(u) > 0 {
-			delete(d.l.Conflicts, p)
-			delete(d.l.Uncertain, p)
+		if err == nil {
+			// The journal goes only where nothing it tells of is left to
+			// do (conclude).
+			err = d.t.conclude(pl, d.dir, &d.l, nil, false)
 		}
-		// The journal goes only where nothing it tells of is left to do:
-		// a save that has not gone back, or a move that is not judged,
-		// keeps it for the Worker that runs next (conclude).
-		if cerr := d.t.conclude(pl, d.dir, &d.l, nil, false); cerr != nil {
-			return errors.Join(err, cerr)
-		}
+		log.close()
+		pl.close()
 		if err != nil {
-			return err
+			// As every run that keeps a journal: an error ends it, and
+			// what it left is taken up from the disk, with the record
+			// read again (stopped). A path that ended uncertain is marked
+			// there, and is not resolved; a save that has not gone back,
+			// or a move that is not judged, keeps the journal for the
+			// Worker that runs next. Nothing of the record held before is
+			// written after this.
+			return d.t.stopped(application{dir: d.dir, l: &d.l}, err)
 		}
 	}
 	if conflicting || waits {

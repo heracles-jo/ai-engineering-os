@@ -186,8 +186,10 @@ type matrixCell struct {
 	// boundary "place" passed); late, that the user acted after that.
 	looked, late bool
 	// moved says the Worker moved something at the path (the boundary
-	// "after" was reached); afterMove, that the user acted from then on.
-	moved, afterMove bool
+	// "after" was reached); afterMove, that the user acted from then on;
+	// afterLast, that the user acted after the last move at the path
+	// (from its boundary "after" on).
+	moved, afterMove, afterLast bool
 	// parent says an outside action moved the path's directory away and
 	// put a link in its place.
 	parent bool
@@ -197,6 +199,22 @@ type matrixCell struct {
 	// afterInto says the user changed the path right after a move that
 	// put a file there, before the Worker read it (owner decision 28).
 	afterInto bool
+	// displaced says a move of the Worker at the path came after a late
+	// action of the user there (it took what the user put there out of
+	// its place); unread, that the user acted at the path after a move
+	// there and before the Worker read what the move left ("held");
+	// unmade, that the run stopped while a move at the path was recorded
+	// and not made, with an action of the user there since the look (the
+	// journal cannot tell their order: a take-out leaves nothing in the
+	// staging directory either way). actedSince, pending and recorded are
+	// what these are reckoned from.
+	displaced, unread, unmade, actedSince, pending, recorded bool
+	// stagingMade are the contents an outside action made in the staging
+	// directory; into28 is one of them that a move of the Worker put at
+	// the path, with no action of the user at the path after (owner
+	// decision 28: the path keeps it, marked).
+	stagingMade map[string]bool
+	into28      string
 }
 
 // tampered notes that an outside action changed the staging directory.
@@ -211,6 +229,12 @@ func (m *matrixCell) content(tag string) string {
 	m.n++
 	c := fmt.Sprintf("%s %d\n", tag, m.n)
 	m.made[c] = true
+	if tag == "evil" || tag == "pre" {
+		if m.stagingMade == nil {
+			m.stagingMade = map[string]bool{}
+		}
+		m.stagingMade[c] = true
+	}
 	return c
 }
 
@@ -229,11 +253,15 @@ func (m *matrixCell) acts() {
 	m.acted = true
 	m.did++
 	if m.looked {
-		m.late = true
+		m.late, m.actedSince = true, true
 	}
 	if m.moved {
-		m.afterMove = true
+		m.afterMove, m.afterLast = true, true
 	}
+	if m.pending {
+		m.unread = true
+	}
+	m.into28 = ""
 	data, err := os.ReadFile(m.abs(matrixPath))
 	if err != nil {
 		m.latest = ""
@@ -483,7 +511,7 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 	}
 	contents := map[string][]byte{sum(matrixNext): []byte(matrixNext), sum("z\n"): []byte("z\n"), sum(matrixPrev): []byte(matrixPrev)}
 	content := func(s string) ([]byte, bool) { d, ok := contents[s]; return d, ok }
-	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", GitCommit: matrixFrom}
+	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", RevisionID: "r-from", GitCommit: matrixFrom}
 	if err := l.save(state); err != nil {
 		t.Fatal(err)
 	}
@@ -501,11 +529,24 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 	at := func(trace *[]string, acts map[int]action, step, p string) error {
 		i := len(*trace)
 		*trace = append(*trace, step+" "+p)
-		if step == "place" && p == matrixPath {
-			m.looked = true
-		}
-		if step == "after" && p == matrixPath {
-			m.moved = true
+		if p == matrixPath {
+			switch step {
+			case "place":
+				m.looked = true
+			case "journal":
+				m.recorded = true
+			case "after":
+				m.moved, m.afterLast, m.pending = true, false, true
+				if m.actedSince {
+					m.displaced = true
+				}
+				m.actedSince = false
+				if data, err := os.ReadFile(m.abs(matrixPath)); err == nil && m.stagingMade[string(data)] {
+					m.into28 = string(data)
+				}
+			case "held":
+				m.pending, m.recorded = false, false
+			}
 		}
 		a, ok := acts[i]
 		if !ok {
@@ -522,6 +563,9 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 			}
 		}
 		if a.name == "stop" || a.name == "crash" {
+			if m.actedSince && m.recorded {
+				m.unmade = true
+			}
 			stop = a.name + " at " + step + " " + p
 			return a.do(m)
 		}
@@ -556,10 +600,9 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 			undo: func(p *placer) error { p.old = content; return p.undo() },
 			record: func() error {
 				next := l.carry()
-				next.GitCommit = matrixTo
+				next.RevisionID, next.GitCommit = "r-to", matrixTo
 				return next.save(state)
 			},
-			warn: func(string, error) {},
 		}
 	}
 	// One run, which a crash (a panic of the seam) ends as a stop does. A
@@ -694,24 +737,29 @@ func (res matrixResult) check(run matrixRun) []string {
 	// prove).
 	nothing := m.acted && m.latest == m.base
 	asBefore := nothing && (there == (m.latest != "")) && (!there || at == m.latest)
-	if nothing {
-		m.acted = false
-	}
+	// Such actions are judged as none below; the cell's history is not
+	// changed for the judgements after (Codex R5-M5, the sixth review).
+	acted := m.acted && !nothing
 	// Owner decision 28: where what the Worker moved to the path was not
 	// what it made (somebody changed it in the staging directory), the
 	// path stays as it is, marked, and a save that came out of it is kept:
 	// the path then holds something else than the user's latest. A stop
 	// alone is no such case, and neither is what the user did at the path:
 	// after either, the path holds the user's latest (I1).
-	decided28 := uncertain && m.staged
+	// That holds only of a save a move of the Worker displaced: one the
+	// user made before the last move at the path (of the application or
+	// of its undoing). A save made after that move is the latest at the
+	// path, whatever was done in the staging directory, and a mark does
+	// not excuse its going (Codex R5-M5, the second false pass).
+	decided28 := uncertain && m.staged && !m.afterLast
 	switch {
 	case asBefore:
 		// The path's content is not judged; the mark and the record are.
-	case m.acted && decided28:
-	case m.acted && (there != (m.latest != "") || (there && at != m.latest)):
+	case acted && decided28:
+	case acted && (there != (m.latest != "") || (there && at != m.latest)):
 		// I1.
 		bad = append(bad, fmt.Sprintf("the user's latest %q is not at the path, which holds %q (there %v)", m.latest, at, there))
-	case m.acted && there == (m.latest != "") && (!there || at == m.latest):
+	case acted && there == (m.latest != "") && (!there || at == m.latest):
 		// The user's: published as theirs, or marked.
 	case uncertain:
 	case !there && recorded != "":
@@ -725,20 +773,33 @@ func (res matrixResult) check(run matrixRun) []string {
 	if m.afterInto && !uncertain {
 		bad = append(bad, "the path was changed right after a move put a file there, and is not marked")
 	}
-	// I2, the mark that must not be there.
-	if run.fail == failNone && !res.stopped && !m.staged && !res.after && uncertain {
+	// Owner decision 28, the outcome it decided: an object somebody put in
+	// the staging directory reached the path by a move of the Worker, and
+	// nobody acted at the path after. The path keeps it, marked: neither
+	// the file of before put back nor the mark cleared (Codex R5-M5, the
+	// second wrong outcome of the sixth review).
+	if m.into28 != "" && (!uncertain || !there || at != m.into28) {
+		bad = append(bad, fmt.Sprintf("%q, which was not the Worker's, was moved to the path; the path holds %q (marked %v): owner decision 28 keeps it there, marked", m.into28, at, uncertain))
+	}
+	// I2, the mark that must not be there. With no stop and nothing done
+	// in the staging directory, the one thing that makes a path
+	// uncertain is the user changing it right after a move put a file
+	// there (afterInto). Any other mark is wrong, whatever else the user
+	// did and whether the application failed (Codex R5-M5, the first
+	// false pass: a save given back in a failing application, marked).
+	if !res.stopped && !m.staged && !m.afterInto && uncertain {
 		bad = append(bad, "marked where nothing could make it uncertain")
 	}
-	if res.stopped && !m.staged && !m.late && uncertain {
-		// A stop, and nobody did anything at the path from the Worker's
-		// look at it on, or in the staging directory: every move is found
-		// made or not made as the journal recorded it.
-		bad = append(bad, "marked after a stop, and nobody acted at the path or in the staging directory")
-	}
-	if run.fail != failNone && !res.stopped && !m.staged && !m.afterMove && uncertain {
-		// A save made before the Worker's move was given its place back,
-		// and is an ordinary change (Codex N1).
-		bad = append(bad, "marked, and nobody acted after the Worker moved anything there")
+	if res.stopped && !m.staged && !m.displaced && !m.unread && !m.unmade && uncertain {
+		// A stop, nothing done in the staging directory, and nothing the
+		// user did at the path was taken out of its place by a move of
+		// the Worker or left unread by it, or met a move recorded and not
+		// made: every move is found made or not made as the journal
+		// recorded it, and what the user did after the Worker read the
+		// path is an ordinary change (Codex
+		// R5-M5, the first wrong outcome of the sixth review: before, any
+		// action of the user after the look excused a mark).
+		bad = append(bad, "marked after a stop, and nothing the user did was displaced or left unread by the Worker")
 	}
 	if run.fail != failNone && res.ledger.GitCommit == matrixTo {
 		bad = append(bad, "recorded as applied")
@@ -779,8 +840,9 @@ func matrixCells(t *testing.T) []matrixCellSpec {
 					r.at = map[int]action{i: a}
 					name := fmt.Sprintf("%s/fails=%v/%d %s/%s", op.name, fail, i, trace[i], a.name)
 					cells = append(cells, matrixCellSpec{r, name})
-					if a.name == "stop" {
-						// The recovery that follows, with every action at
+					if a.name == "stop" || a.name == "crash" {
+						// The recovery that follows a stop or a crash (Codex
+						// R5-M5, the sixth review: crashes too), with every action at
 						// each of its boundaries.
 						rt := runMatrix(t, r).recTrace
 						for k := range rt {
@@ -910,7 +972,9 @@ func TestPlacementInterleavings(t *testing.T) {
 		t.Fatalf("the run did not end: %s", strings.Join(hung, "; "))
 	}
 	sort.Strings(failed)
-	t.Logf("%d cells: in %d every action did something; in %d an action did nothing (they are judged all the same, and show nothing of what they name)", len(cells), len(cells)-inertCells, inertCells)
+	// A cell whose injected action did nothing shows nothing of what it
+	// names: it is judged all the same, and not counted.
+	t.Logf("%d cells counted (every action in them did something); %d more ran an action that did nothing, and are not counted", len(cells)-inertCells, inertCells)
 	kinds := make([]string, 0, len(inert))
 	for k := range inert {
 		kinds = append(kinds, k)

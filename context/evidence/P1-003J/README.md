@@ -103,6 +103,337 @@
 
 **이 기록이 정하지 않는 것.** 명세가 정하지 않은 넷은 소유자에게 물었고 답을 기다린다(이 회차에 어느 쪽으로도 구현하지 않는다): 맞바꾼 뒤 나온 것이 Worker가 쥐고 있던 객체가 아닌 경우(Codex R4-H1, R4-M3의 앞 절반, ADR-037 열린 질문 1·2), 마지막 치우기의 순간에 다른 프로그램이 Worker의 directory에 넣는 객체(Codex R4-H8의 마지막 걸음), 내용에 보이는 변화가 없는 시각·metadata의 변경(Codex R4-M5·R4-M6), N26·N27 밖의 시간(Worker process의 재시작, 파일 약 1,000개 이상의 revision: Codex R4-M8).
 
+### 리뷰 5차(`a47726a`) 뒤에 더한 원인 (2026-12-25, 고치기 전)
+
+리뷰 5차는 `a47726a`를 보았고 둘 다 FAIL이다. 판정과 심각도는 reviewer의 것 그대로다: Codex CLI는 새 high 아홉(R5-H1 … R5-H9. H3·H4·H7은 경우가 둘씩이고 H5는 셋이다), 새 medium 여섯(R5-M1 … R5-M6), low 몇, 그리고 4차의 finding마다의 처분. 새 문맥 Claude는 medium 하나(R5-M1: CI가 빨갛다), low 둘(R5-L1 = Codex R5-H2와 같은 것, R5-L2). 같은 것을 다르게 매긴 것은 높은 쪽이 정하고, finding을 닫는 것은 그것을 낸 reviewer다. CI는 `a47726a`에서 job 넷이 통과하고 `linux amd64 (integration)`이 `TestP1GateSmoke`에서 실패했다: `50e7a54`가 `config status`의 충돌 줄을 `conflict, in personal: …`로 바꿨는데 gate의 smoke test는 `conflict: theme.txt (`를 찾는다. 그 commit은 integration target을 돌리지 않고 들어갔다(이 구현자는 5회차에 `make check`를 돌리지 않았다고 적었고, integration target도 돌리지 않았다). 이 문단은 ADR-035 결정 7의 원인 기록이고, 고친 것은 하나도 담지 않는다. 구현한 쪽의 분석이며 독립 검증이 아니다.
+
+다섯 회차가 저마다 새 high 열 안팎으로 끝났다. finding을 하나씩 고치는 동안 이 package의 제품 code는 main의 5,354줄에서 10,297줄이 되었고(`placement.go`는 3회차 1,570줄, 4회차 2,165줄, 5회차 2,427줄. test 파일을 뺀 줄 수를 commit마다 세었다), 회차마다 약 750–1,400줄이 늘었다. 그래서 이번에는 finding이 아니라 **왜 끝나지 않는가**를 새 문맥의 분석가가 따로 보았고, 아래는 그 분석을 이 구현자가 `a47726a`의 code에 대어 확인한 것이다. 줄 번호는 `internal/worker/configsync/`의 그 commit 것이다.
+
+**열린 finding을 그것을 일으키는 사건의 종류로 세면.** 사건의 종류: 사용자가 그 경로에서 한 일(U), process가 한 번 멈춤(S), 복구 중의 또 한 번의 멈춤(S2), I/O 오류(E; 한 일이 이미 일어난 뒤에 돌아온 오류는 E-after), 다른 프로그램이 Worker의 두 directory(`.aeos-tmp`, `.aeos-kept`) 안에서 무엇을 만들거나 바꾸거나 지움(W), 상태 파일이 고쳐졌거나 뜻이 틀리거나 옛 binary가 읽음(ST), 맞바꾸기·배타적 rename·hard link가 없는 file system(FS), Worker가 다른 directory에 묶임(RB).
+
+| 새 high (Codex 5차) | 필요한 사건 | 확인한 code |
+|---|---|---|
+| R5-H1 | U, 그리고 둘째 `after` 경계의 W | `give`의 `case landed`(`placement.go` 961–964)는 비운 이름에 있는 것을 뒤의 저장으로 읽는다. 같은 일을 `settle`(1634–1640)은 "아무것도 바꾸지 않는 옮기기에서는 나오는 것이 없다"로 안다 |
+| R5-H2 (= Claude R5-L1) | U 또는 W, 그 다음 S, 그 다음 S2 | 표시가 `give`가 돌아온 **뒤에** 부르는 쪽 하나에서 만들어진다(`correct` 854–860). 끝난 give를 본 `settle`은 `Save`를 비우고 `Doubt`를 보지 않는다(1623–1631). `undoOne`(1702), `unfinished`(1460–1467), `tree.recover`(`sync.go` 2562)도 `Doubt`를 보지 않는다 |
+| R5-H3A | E(짧게 쓰인 덧붙이기) + U + S | `fileLog.add`(`ledger.go` 380–388)는 오류를 돌려주고 잘린 byte를 남긴다. 같은 process의 되돌리기가 그 뒤에 다음 의도를 덧붙인다(`placement.go` 1850–1853) |
+| R5-H3B | ST (reviewer의 말로 "synthetic mixed-log corruption") | `replay`(`ledger.go` 455–458)는 첫 record가 다른 journal의 것이면 뒤를 보지 않고 "읽은 것 없음, 오류 없음"을 돌려준다 |
+| R5-H4A | E-after | `writeJSON`(`ledger.go` 508–512)은 `keyfile.Replace`가 이름을 바꾼 뒤의 directory flush 오류를 그냥 오류로 돌려주고, `tree.apply`(`sync.go` 2302–2304)는 `a.record()`의 어떤 오류든 "기록되지 않았다"로 읽어 되돌린다 |
+| R5-H4B | E-after | `removeJournal`(`ledger.go` 569–575)은 머리를 지운 뒤의 flush 오류를 돌려주고, `tree.apply`는 그것을 그대로 돌려주며(2316–2317), `advance`(1863–1867)는 옛 `*l`을 쥔 채이고 `follow`(842)가 나중에 그것을 쓴다 |
+| R5-H5 (경우 셋) | FS + S / E / 큰 저장 | 고치지 않는다(아래 "소유자에게 묻는 것"의 행 14). `into`의 복사(1100–1127), `copyNew`의 한도(2370–2371), `settle`의 "원본이 남아 있으면 하지 않은 것"(1666–1667) |
+| R5-H6 과 이름으로 지우는 둘 | FS + W | 고치지 않는다(행 14, 행 12). `keepByLink`(2417–2426), `moveIn`(`dirfd_unix.go` 425–432), link 탐침(1149–1153) |
+| R5-H7A | ST (손으로 만든 장부) | 다른 구현자의 파일. `recordOf`(`manage.go` 200–206)는 `loadLedger`가 거절하는 장부를 건너뛴다 |
+| R5-H7B, R5-H8 | RB (+ U + 명령) | 다른 구현자의 파일. `manage.go` 254, 419–425 |
+| R5-H9 | ST (옛 binary) | 다른 구현자의 파일. `ledgerVersion = 2`(`ledger.go` 47) |
+
+세면 이렇다. **맞바꾸기가 있는 file system에서 사용자의 행동만으로, 또는 사용자의 행동과 한 번의 멈춤만으로 일어나는 새 high는 없다.** 아홉 가운데 일곱(R5-H1, H2, H3의 B, H5, H6, H7의 A, H9)은 소유자의 어떤 기록도 "Worker가 견뎌야 한다"고도 "범위 밖이다"고도 이름하지 않은 사건(W, ST, FS)이 있어야 한다. 답을 기다리던 high 둘(R4-H1, R4-H8의 마지막 걸음)도 W다. 나머지는 셋이 같은 기제이고(R5-H3A, H4A, H4B: 오류 뒤에 process가 기억으로 계속 간다) 둘이 낱개다(R5-H7B, R5-H8). 이 셈은 finding을 범위 밖으로 미는 근거가 아니다: 아래에서 말하듯 그 경계는 적힌 적이 없고, 정하는 것은 소유자다. 그때까지 모든 finding은 매겨진 심각도로 열려 있다.
+
+**원인 셋.**
+
+1. **계약에는 조건이 없는데 결함 모델이 적혀 있지 않다.** ADR-037의 I1–I5는 "적용이 어떻게 끝나든"이고 예외는 "소유자가 수용한 한계 둘과 결정 28의 경우뿐"이다. 이 글은 이 PR이 쓴 것이다. 그런 글 앞에서는 닿을 수 있는 어떤 위반이든, 무엇을 넣어 만들었든, 결함이다. 어떤 사건까지가 Worker가 견뎌야 하는 것인지는 어디에도 없다. 그래서 고칠 때마다 새 code에 새 경계가 생기고, 다음 리뷰는 그 경계에 다른 사건을 넣는다. 두 reviewer가 같은 code와 같은 기록을 읽고 갈린 곳이 정확히 여기다(아래).
+2. **한 질문에 답이 둘이다.** (가) *이 옮기기가 무엇을 했는가*를 살아 있는 실행은 쥔 handle로 아홉 곳에서(`replace`, `give`, `putNew`, `takeOut`, `placeHeld`, `untake`, `unplace`, `backHeld`, `withdraw`) 가르고, 멈춘 뒤에는 `settle`이 기록된 identity와 내용으로 한 번 더 가른다. R5-H1은 `settle`에 있는 규칙이 `give`에 없는 것이고, R4-M3의 첫째 관찰은 둘이 일부러 다른 답을 내는 것이다. (나) *적용이 기록되었는가*를 살아 있는 실행은 `a.record()`가 돌려준 값으로 믿고, 멈춘 뒤에는 disk의 장부로 읽는다: R5-H4A. (다) *journal이 무엇을 말하는가*는 살아 있는 실행에서는 memory의 `Steps`와 열린 log이고, 멈춘 뒤에는 다시 읽은 파일이다: R5-H3A, R5-H4B. (라) 결정 하나(`Doubt`: 이 경로는 표시되어야 한다)가 그것이 딸린 옮기기 **뒤에** 실행된다: R5-H2. 넷 모두, 오류나 멈춤 뒤에 "disk에서 다시 정한다"가 아니라 "쥐고 있던 것으로 이어 간다"이다.
+3. **맞바꾸기·배타적 rename·hard link가 없는 file system을 위한 길이 연산마다 따로 있다.** `giveHeld`, `into`와 `take`의 link·복사 갈래, `noLinks`, `copyIn`·`copyWhole`, `placeHeld`, `backHeld`, `unlinkSeen`, `keptAlone`, `asideUnswapped`, `copyNew`, `keepByLink`와 `errNoSwap` 갈래 아홉. P1의 대상(APFS, `renameat2`가 있는 Linux)에서는 돌지 않고 test의 seam으로만 돈다. 회차마다 여기서 finding이 나왔다(이번에는 R5-H5의 셋과 R5-H6). 소유자가 수용한 한계 (2)가 말하는 것("기존의 틈이 남고 경고 log를 남깁니다")보다 ADR-037 A 8이 스스로 좁힌 약속이 더 좁고, 이 길들은 그 좁은 약속을 지키려고 지은 것이다.
+
+**4차의 수정이 더한 것 가운데 5차가 결함으로 본 것.** reviewer의 글이 자리를 말한 것과 이 구현자가 제 commit에서 확인한 것: R5-H1은 `8336f21`이 39칸을 고치며 `settle`에만 넣은 규칙이다. R5-H2의 `Doubt`, R5-H3의 journal version 4(`replay`, `fileLog`), R5-H4의 새 directory flush 오류(`writeJSON`, `removeJournal`), R5-M1의 `createLog`는 모두 `8336f21`의 것이다. R5-H6은 R4-H8을 위해 쓴 `keepByLink`·`copyWhole`이다. R5-H7·H8은 R4-H5를 위해 쓴 scope 고르기이고, Claude의 R5-M1은 `50e7a54`가 바꾼 status 줄이다. 새 finding 열여섯 가운데 일곱이 앞 회차의 수정이 쓴 code에 있다. 5회차의 원인 기록은 "같은 일은 한 곳에서 한다"를 적었고 돌려 놓는 절차와 끝은 하나로 했다. 그러나 *옮기기의 결과를 가르는 일*과 *오류 뒤에 무엇을 믿는가*는 하나로 하지 않았고, 하나씩 고친 자리마다 새 갈래를 더했다.
+
+**두 reviewer가 갈린 곳과, 각 읽기가 기대는 것.** 같은 사건을 Codex는 high로, Claude는 low나 "소유자가 정할 일"로 매겼다: staging의 객체가 맞바꾼 직후 바뀌는 것(R4-H1 high / 4차 질문 1 low), 둘째 멈춤이 표시를 떨어뜨리는 것(R5-H2 high / R5-L1 low), downgrade가 `uncertain`을 잃는 것(R5-H9 high / "소유자의 결정, low"), git exit 128(R5-M4 medium / low), 거절된 journal의 runbook(R5-M6 medium, 안전하지 않다 / "읽기로는 옳고 안전하다"). 높게 매긴 읽기는 **reviewer에게 준 명세의 글자**에 기댄다: 조건 없는 I1–I5, 결정 27의 "다른 유실·지연 문제로 확대하지 않습니다", 결정 28이 준비 파일의 손상을 보호 쪽으로 답한 선례, 지시 19 §4. 낮게 매긴 읽기는 **소유자의 결정의 글자**에 기댄다: 결정 28은 "그 자리가 검증한 내용이 아니면"이고 나온 것이 다른 경우를 말하지 않는다, 지시 19 §2는 "정상적으로 연결된 온라인 Worker 기준"이다. 그리고 기록에 없는 논거 하나("staging에 쓸 수 있는 프로그램은 그 경로에도 쓸 수 있다")가 있는데, 이것은 악의에는 답하지만 그 directory를 건드리는 악의 없는 도구에는 답하지 않는다. 기록이 실제로 정한 것은 넷이다: 결정 28의 한 경우(보호), ADR-015 한계 7(한 directory의 두 Worker는 지원하지 않는다)과 한계 10(state directory를 고쳐 쓴 경우), 결정 27의 한계 (2). 5차의 두 보고서는 ADR-015의 한계 7과 10을 인용하지 않는다. 그 밖은 적혀 있지 않다. **어느 읽기가 옳은지는 이 기록이 정하지 않는다.** 구현한 쪽이 경계를 스스로 적는 것은 ADR-035가 금한 것("reviewer의 결함을 범위 밖으로 밀어내려고 요구사항을 고치지 않는다")이고, 정하는 길도 거기 있다("풀 수 없는 충돌은 사용자에게 묻고, 고친 글은 두 reviewer가 보는 diff에 든다").
+
+**5회차의 방법이 놓친 것.**
+
+1. **원인을 code에서만 찾았다.** 1–4회차의 원인 기록은 모두 "엔진의 어디가 모자란가"였다. 회차마다 일어나는 사건의 종류가 바뀌고 있다는 것(1–3회차는 그 순간의 저장과 한 번의 멈춤, 4–5회차는 한 일 뒤의 오류, 짧은 덧붙이기, 복구 중의 멈춤, Worker의 directory 안의 다른 writer)을 세지 않았다. 세었다면 4회차 뒤에 "경계가 적혀 있지 않다"가 보였을 것이다.
+2. **줄 수를 보지 않았다.** 고칠 때마다 code가 늘었고 다음 finding의 절반 가까이가 그 늘어난 줄에 있었다. 줄이는 것을 목표로 둔 회차가 없었다.
+3. **"하나로 한다"를 절차까지만 했다.** 돌려 놓는 절차와 끝은 하나가 되었지만, 옮기기의 결과를 가르는 곳은 열(아홉과 `settle`)이고, 오류 뒤의 실행은 memory로 이어 가며, 표시의 결정은 옮기기 뒤에 있었다.
+4. **gate의 target을 돌리지 않았다.** `make check`와 `make test-integration`을 이 회차의 목록에 없다는 까닭으로 돌리지 않았고, 명령의 출력을 바꾼 commit이 그 출력을 읽는 gate test를 깼다.
+
+**이번에 구조에서 바꾸는 것과 그 까닭.** 이 회차는 둘로 나뉜다. 지금 하는 것은 소유자가 어떻게 답하든 옳은 것뿐이다.
+
+1. **오류가 나면 멈추고, disk가 정한다.** journal의 머리를 쓴 뒤에는 어떤 오류든(실패한 system call, 실패한 덧붙이기, 실패한 flush, `apply.changed_meanwhile` 같은 거절) 살아 있는 실행을 끝낸다: handle을 닫고, memory의 journal·step·장부를 버리고, 시작할 때와 똑같이 disk에서 장부와 journal을 다시 읽어 하나뿐인 복구를 돌린다. 적용이 기록되었는가는 disk의 장부가 말한다. 덧붙이기가 실패한 log에는 다시 덧붙이지 않는다. 까닭: 원인 2의 (나)·(다). R5-H3A, R5-H4A, R5-H4B가 같은 기제다. 실패한 적용이 복구의 길을 지나게 되므로, 드물게만 돌던 길이 늘 도는 길이 된다.
+2. **옮기기의 결과를 가르는 곳을 하나로 한다(먼저 시험해 본다).** 살아 있는 자리가 의도를 적고, 옮기고, 답을 복구가 쓰는 그 함수에서 받는다. 경로마다의 상태를 명시해 그 함수만 정하게 하고, 그 함수의 표(연산 × 경로가 쥔 것 × staging의 이름이 쥔 것 → 상태)를 test와 ADR에 줄마다 견줄 수 있게 적는다. 까닭: 원인 2의 (가). 시험해서 깨끗하지 않으면 그렇게 보고하고, R5-H1은 `give`에 같은 규칙을 넣어 고친다. 소유자에게 묻는 행에 걸린 답(나온 것이 쥐고 있던 객체가 아닌 경우: 적용 중에는 사용자의 것으로 돌려 놓고, 멈춘 뒤에는 돌려 놓고 표시한다)은 **지금의 답 그대로** 두고, 그 답이 한 곳에만 있게 한다.
+3. **옮기기를 건너 미뤄지는 결정을 없앤다.** 정해진 표시는 그것이 딸린 돌려 놓기보다 **먼저** durable하게 적고, 그 뒤의 멈춤이 지울 수 없게 한다(더할 수만 있다). 까닭: 원인 2의 (라), R5-H2.
+4. **끝은 하나이고, 끝내기 전에 바뀐 directory를 내린다.** 되돌리기·복구의 바로잡기·보관이 바꾼 directory의 이름을 journal을 지우기 전에 flush한다. `createLog`가 잃던 두 오류를 돌려준다. 까닭: R5-M1.
+5. **윗 directory는 본 때부터 옮길 때까지 같은 것이어야 한다.** 있다는 것이 아니라 같은 것임을 본다. 까닭: R5-M2.
+6. **증거.** 판정은 표시를 양쪽으로 보고 표시가 아무것도 면해 주지 않는다. 판정이 거절해야 하는 **알려진 나쁜 엔진**의 목록을 두고(가르는 표의 줄을 하나씩 바꾼 것, Codex의 반례 둘, Claude의 MX1·MX7·Y1) 거절한 수를 목록의 수와 함께 보고한다. 넣은 행동이 아무 일도 하지 않는 칸은 만들지 않거나 세지 않는다. 고치는 finding마다 reviewer가 말한 대로의 재현을 먼저 두고 `a47726a`에서 실패하는 것을 본다(seam이 없어 실패할 수 없는 것은 그렇게 적는다).
+7. **재는 것을 바꾼다.** 이 회차의 잣대는 제품 code가 **줄어드는가**와, 기대는 불변식마다 그것을 지키는 곳이 **한 곳**이고 그곳을 지나치면 실패하는 test가 있는가이다. `make check`와 `make test-integration`을 보고 전에 돌린다.
+
+**소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
+
+## 리뷰 6차의 수정 (7회차: `ad319a7` 뒤의 commit, 8회차 리뷰 전)
+
+2026-12-25. 리뷰 6차는 `ad319a7`(CI run 51765112570, 다섯 job 통과)을 보았다. Codex CLI는 FAIL(새 high 둘, 이어진 medium 셋), 새 문맥 Claude는 소유자의 답을 기다리는 행 밖의 high·medium이 없고 low만이다. 이 절은 구현한 쪽(엔진, Claude Code의 agent)의 기록이고 독립 검증이 아니다: 아래의 "고쳤다"는 구현자의 말이고, finding을 닫는 것은 그것을 낸 reviewer다. reviewer가 쓴 test 파일은 지워져 있어 재현은 reviewer가 적은 걸음대로 새로 썼다.
+
+| commit | 한 일 |
+|---|---|
+| `1f09751` | R6-H1의 재현, 고치기 전 |
+| `db111c7` | R6-H1 고침: journal은 그 scope directory의 identity(`root`)를 지니고, 다른 directory에서는 이어 하지 않는다 |
+| `ccfd234` | R6-H2의 재현(멈춤 없이, 멈추고 다시 시작), 고치기 전 |
+| `7ecf815` | R6-H2 고침: 검증한 놓기는 그 `Unplaced`를 적용을 적는 같은 기록에서 지운다(복구도) |
+| `ba4c05b` | R5-M2(이어서)의 재현 넷, 고치기 전 |
+| `9d6c40b` | R5-M2 고침: 옮기기와 취소의 빈 directory 지우기가 본 directory를 지난다 |
+| `cfc63db` | R5-M1(이어서)의 재현, 고치기 전 |
+| `31b4f37` | R5-M1 고침: 보관 directory를 journal에 적고, 끝이 journal이 이름한 것을 모두 내린다 |
+| `23d57c9` | `9d6c40b`가 만든 회귀의 재현(한 revision이 비우고 다시 채운 directory), 고치기 전 |
+| `b32142e` | 그 고침: Worker가 그 run에서 다시 만든 directory는 그것이 지나는 directory다 |
+| `4ca4eba` | R5-M5(이어서): matrix의 판정이 받아들이던 틀린 결과 둘의 test, 고치기 전 |
+| `ed0d666` | 판정 고침, 죽은 칸에도 복구의 행동을 넣는다 |
+| `aa9055d` | Claude N6의 Y14 test |
+| `e815a73` | Codex §8의 단순화(쓰지 않던 field·wrapper·index), `errStateReread`의 주석 |
+| `8957992` (Syncer 쪽) | R5-H7B 이어서: 기다리는 경로가 지닌다고 장부가 말하는 것을 찾은 directory에 묶는다(`bound`, `shared/`), `resolve`가 그 directory에서만 한다 |
+| `6fb5c3d` (Syncer 쪽) | R5-M4 이어서: git이 그 pack의 데이터가 나쁘다고 말할 때만 거절한다(`badBytes`) |
+| `b568ad5` (Syncer 쪽) | R5-M6 이어서(문서): RECOVERY의 맞춰 보기가 journal version마다의 꼴과 답을 받지 못한 제안 하나하나를 본다 |
+| `9bbd3e2` (Syncer 쪽) | Codex §9: `--mine`이 보류된 파일은 `config add` 뒤에야 올라간다고 말한다 |
+| `f30f9ca` (Syncer 쪽) | Claude N3, Codex §5: 지금 그대로 통과하는 특성 test 둘(고친 것 없음) |
+| `45406c4` (Syncer 쪽) | 따르는 것도 표시도 없는 `shared/` 장부는 묶으려고 쓰지 않는다(`TestOneProcessAtATime`의 회귀) |
+| `0c73510` | Syncer 쪽 `45406c4`를 합침(--no-ff). RECOVERY.md의 겹친 두 곳은 Syncer 쪽의 글(이 branch는 `ad319a7` 뒤 그 파일을 바꾸지 않았다) |
+| `46af33b` | `personal/`의 묶음의 재현, 고치기 전 |
+| `1ed3754` | `survey`가 `personal/` 장부를 본 directory에 묶는다(`bindTo`를 `sees` 바로 뒤, 찾은 것과 같은 저장) |
+| `0f7d5a2` | RECOVERY: directory가 맞지 않아 남은 journal(R6-H1). 총괄 agent의 허락으로 합친 뒤 따로 더했다 |
+
+| finding | 찾은 이 | code | test | 고치기 전의 실패 |
+|---|---|---|---|---|
+| R6-H1 (high) 끝나지 않은 journal이 다른 sync directory에서 이어져(같은 state directory, 다른 `--sync-dir`), 그 directory에 쓰고 장부를 거기서 쓴다 | Codex 6차 | journal 머리의 `root`(`tree.started`가 `tree.self()`로 적는다). `takeUp`은 그것이 지금의 directory의 identity가 아니면 `errOtherDirectory`: 아무것도 하지 않고(되돌리기·정리·끝내기 없음) journal을 두며, `follow`가 그 scope를 `apply.not_undone`으로 멈춘다(그 look에서 그 scope의 장부를 쓰는 일이 없다). identity는 unix에서 device:inode(그 tree의 handle에서), Windows에서 volume serial:file index(`self_windows.go`, `x/sys/windows`), 그 밖의 OS에서는 비어 있다(묶지 않는다) | `TestR6CodexH1AJournalIsTakenUpOnlyInItsOwnDirectory` | 보았다 (`1f09751`: "the journal of the first directory was taken up in another") |
+| R6-H2 (high) 놓지 못했던 파일(`Unplaced`)을 놓고 검증한 뒤 사용자가 지우면, 다음 look이 그것을 다시 쓴다 | Codex 6차 | `conclude`의 `retire`: 놓기 journal에서 `Placed`가 있고 불확실도 의심도 아닌 경로의 `Unplaced`를 지운다. 적용을 적는 기록과 같은 장부 쓰기이고, 복구의 끝도 `conclude`이므로 같다 | `TestR6CodexH2ARemovalAfterAVerifiedPlacementStands`(두 줄) | 보았다 (`ccfd234`: 멈춤 없이 "still never placed: map[a.md:true]", 멈추고 다시 시작 "a.md was written again") |
+| R5-M2 이어서 (medium; Claude N2와 같은 점) 성공한 옮기기(새 파일, 지움, 바꾸기)와 취소의 빈 directory 지우기가 본 뒤 바뀐 윗 directory를 지난다 | Codex 6차, Claude 6차 N2 | `prepare`가 모든 종류에서 윗 directory의 identity를 붙들기 전에 읽고 `place` 경계 뒤에 다시 본다. 옮기기는 `tree.through(pr.dir)`로 하고, unix의 `tree.move`가 옮기기 직전에 그 directory handle의 identity를 견준다(다르면 `apply.changed_meanwhile`). 취소는 같은 directory일 때만 빈 directory를 지운다(`sameDir`). 다른 OS에서는 옮기는 순간에 보지 않는다 | `TestR6CodexM2AMoveGoesThroughTheDirectoryLookedAt`(세 줄), `TestR6CodexM2CancellingLeavesADirectoryThatIsNotTheOneMade`, `TestR6CodexM2ADirectoryEmptiedAndFilledAgainIsApplied` | 보았다 (`ba4c05b`: 셋 다 "recorded as applied through another directory", 취소 "the directory the user made is gone") |
+| 위 고침의 회귀 | package 실행(구현자) | `9d6c40b` 뒤 한 revision이 directory의 마지막 파일을 지우고 새 파일 둘을 넣으면 둘째가 `apply.changed_meanwhile`이었다(`TestMoreContentThanARevisionHolds`, `TestMoreFilesThanARevisionHolds`가 실패). `putNew`는 그 run에서 다시 만든 directory의 identity를 경로별로 기억하고 같은 directory면 그것을 지난다 | `TestR6CodexM2ADirectoryEmptiedAndFilledAgainIsApplied` | 보았다 (`23d57c9`: "not applied: … Reason:apply.changed_meanwhile") |
+| R5-M1 이어서 (medium) 끝의 `.aeos-kept` 목록이 메모리에만 있어, 그것을 내리기 전에 멈추면 다음 끝이 내리지 않는다 | Codex 6차 | 보관 directory마다 옮기기 전에 `kept` 기록(`record.Kept`)을 log에 쓰고 flush한다. `replay`가 그것을 `journal.Kept`로 모으고, `conclude`의 `flushDirs`가 그것을 모두 내린다 | `TestR6CodexM1WhatWasKeptIsFlushedAfterAStop` | 보았다 (`cfc63db`: 내린 directory가 `["." ".aeos-tmp" "." "."]`, `.aeos-kept/…` 없음). 첫 `flushdir`에서 죽는 seam(`fault`)이 있어야 실패할 수 있다 |
+| R5-M5 이어서 (medium) matrix의 판정이 틀린 결과 둘을 받아들였다: 늦은 죽음 뒤 제자리에 바르게 둔 저장에 붙은 까닭 없는 표시, 결정 28의 불일치 뒤 전의 파일을 되돌리고 표시를 지운 것 | Codex 6차 §3 | `matrix_test.go`: (가) `nothing`이 칸의 `acted`를 바꾸지 않고 그 판정에서만 없는 행동으로 본다. (나) 멈춘 칸의 표시는 Worker의 옮기기가 늦은 사용자의 행동을 밀어냈거나(`displaced`), 옮긴 뒤 읽기 전에 사용자가 바꿨거나(`unread`), 늦은 행동 뒤 적고 하지 않은 옮기기에서 멈췄거나(`unmade`: 꺼내기는 어느 쪽이든 staging에 아무것도 남기지 않아 journal이 순서를 가를 수 없다), staging에 무엇을 한 칸에서만 받아들인다. (다) 밖의 행동이 staging에 만든 객체가 옮기기로 경로에 가고 그 뒤 아무도 그 경로에서 행동하지 않았으면 그것이 표시와 함께 남아야 한다(결정 28). `decided28`의 staging 면제는 그대로다: 놓은 직후 staging에 남은 밀려난 저장은 정당하다. 죽은 칸에도 멈춘 칸처럼 복구의 모든 경계에 행동을 넣는다(작은 변경이었다: 한 줄) | `TestTheMatrixRejectsAMarkOnASaveNothingDisplacedAfterACrash`, `TestTheMatrixRejectsAnOutcomeOwnerDecision28Declined` | 보았다 (`4ca4eba`: 둘 다 "… is accepted") |
+| R5-H7B 이어서, `personal/` (high의 이어짐) Syncer 쪽이 `shared/`에 둔 묶음을 `personal/`에도 | Codex 6차, Syncer 쪽의 요청 | `survey`가 `bindTo`를 부른다 | `TestThePersonalRecordIsBoundToTheDirectoryLookedAt`(새로 만든 `personal/`에 표식과 같은 내용을 복사해 넣어도 다른 directory다) | 보았다 (`46af33b`: "the look did not bind the personal record to its directory") |
+| N6 Y14 (low, test의 빈 곳) `settleAll`이 실패하면 표시를 하지 않아도 test가 통과했다 | Claude 6차 | 바꾸지 않았다 | `TestAFailedSettlingMarksWhatItFoundUncertain`(장부를 journal의 `Uncertain`과 견준다: 어느 줄이 불확실인지는 정하지 않는다) | mutation(`sync.go`의 `errors.Join(err, mark(…))`를 `err`로, overlay)에서 실패("a.md is uncertain in the journal and not marked in the ledger"), 없이 통과 |
+| N6 Y15 (low, test의 빈 곳) `conclude`가 남은 `Save`가 있을 때 끝내기를 거절하는 곳 | Claude 6차 | 하지 않았다: 그곳에 닿으려면 `Save`가 남은 채 `conclude`를 부르는 seam이 새로 있어야 한다(싼 test가 아니다) | — | — |
+
+중간의 판정 실행(`ed0d666`의 (나)에 `unmade`가 없던 판정)에서 matrix는 35칸을 거절했다. 모두 지우기 작업에서 "적고 하지 않은 꺼내기 + 사용자의 지움·저장 + 멈춤·죽음"이었다: 꺼내기가 됐는지 안 됐는지 두 끝에서 가를 수 없어(지웠으면 두 끝이 다 비었다) 표시가 맞다. 엔진을 고칠 것이 아니라 판정이 그 칸을 몰랐다. 그래서 (나)에 `unmade`를 넣었다.
+
+Codex §6의 matrix 한계 2(옮긴 직후 staging의 바꿔치기는 Q-A의 답까지 넣지 않는다)와 3(윗 directory를 바꾸는 행동이 칸에 없다)은 그대로다. 3은 이름한 test가 본다(위 R5-M2의 넷).
+
+### 사용자가 보는 것 (R6-H1)과 runbook이 말해야 하는 것
+
+같은 state directory로 다른 `--sync-dir`을 주어 Worker를 띄우면, 끝나지 않은 journal이 있는 scope는 look마다 "a scope was not followed this time" log와 함께 `apply.not_undone`으로 보고되고(`config status`도 그 실패), 그 directory에는 아무것도 쓰이지 않으며 장부도 쓰이지 않는다. 원래 directory를 다시 주면 다음 look이 journal을 이어 끝낸다. RECOVERY.md(Syncer 쪽의 파일)가 말해야 하는 것: 원래 directory를 돌려주거나, 그럴 수 없으면 journal을 손으로 다룬다(그 절차는 RECOVERY의 거절된 journal의 것). 그 글은 합친 뒤 `0f7d5a2`로 RECOVERY.md의 "journal이 남았다, 거절되었다"에 더했다(그 파일의 나머지는 Syncer 쪽의 것이다). 명령은 그동안 `an application did not end`로 거절한다.
+
+### 실행한 명령과 결과 (code `e815a73`)
+
+| 명령 | 결과 |
+|---|---|
+| 재현마다 `go test -count=1 -run <그 test> ./internal/worker/configsync/`, 고치기 전의 commit에서 | 모두 FAIL(위 표의 message) |
+| `go test -count=1 -run '^TestPlacementInterleavings$' -v` (`ed0d666`의 판정에서 `unmade` 없이, 중간) | FAIL 504 s: 35칸(위) |
+| 같은 것, `ed0d666` | ok 345.7 s: 24,879칸을 세고 10,159칸은 한 일이 없는 칸 |
+| `go test -count=1 -timeout 60m ./internal/worker/configsync/` (`31b4f37`의 tree, 회귀 고치기 전) | FAIL 701 s: `TestMoreContentThanARevisionHolds`, `TestMoreFilesThanARevisionHolds`. 홀로 다시: `TestMoreContent…` FAIL(같은 message), `TestMoreFiles…` ok — 시계가 아니라 위 회귀였다 |
+| `go test -count=1 -timeout 60m ./internal/worker/configsync/` (`e815a73`) | ok 699 s |
+| 합친 뒤의 head `1ed3754`(code)·`0f7d5a2`에서: `gofmt -l internal cmd`, `go vet ./internal/worker/... ./cmd/worker/...`(darwin, linux, windows, freebsd), `git diff --check ad319a7..HEAD` | 깨끗, exit 0 |
+| `go test -race -count=1 -timeout 90m ./internal/worker/configsync/` | exit 0, 561 s (load 23–30), DATA RACE 없음 |
+| `go test -count=1 -timeout 60m ./internal/worker/... ./cmd/worker/...` | exit 0, 393 s |
+| `make check` | exit 0, 541 s |
+| `make test-integration` | exit 0, 1364 s (gatesmoke ok 130.3 s; configsync ok 399.1 s) |
+| 사적인 것의 검사(`git diff ad319a7..HEAD`에서 홈 경로·계정·host·주소·scratch 경로) | 없음 |
+
+Syncer 쪽이 `45406c4`에서 돌린 것(그 보고): package exit 0 443 s, `-race` package exit 0 618 s(DATA RACE 없음), worker tests exit 0. `f30f9ca`의 첫 실행에서 `TestOneProcessAtATime`이 실패했고 `45406c4`가 고쳤다.
+
+## 출시 전 점검의 수정 (6회차: `41885c7` 뒤의 commit, 7회차 리뷰 전)
+
+2026-12-25. `41885c7`(CI의 다섯 job 통과)에 대해 리뷰 전 실패 시나리오 점검을 돌렸다. 점검한 agent 여덟은 **이 PR의 reviewer가 아니다**: 그들의 결과는 독립 리뷰가 아니고, 아래의 고친 것도 리뷰를 받지 않았다. 찾은 것마다 점검의 검증자가 `41885c7`에서 test로 재현했다. 엔진 쪽의 다섯과 Syncer 쪽의 둘(S7·S5, 그 구현자의 branch에서 와서 합쳤다)을 여기 적는다.
+
+| commit | 한 일 |
+|---|---|
+| `427ede3` | F1의 재현(`TestR6F1…`), 고치기 전 |
+| `e89765f` | F1 고침: 되돌리지 못한 적용은 그 scope의 look을 끝낸다 |
+| `52b8209` | C1의 재현(`TestR6C1…`), 고치기 전 |
+| `5f45063` | C1 고침: 지울 파일의 directory identity를 붙들기 전에 읽고 뒤에 본다 |
+| `fb32ff8` | MUT-A의 test |
+| `f2a6646` | MUT-H의 test |
+| `a707451` | MUT-L의 seam(`logSyncFaults`)과 test |
+| `a73ded6` | F1의 closure 이름(`halfLeft`): package 함수 `unfinished`를 가리지 않게 |
+| `f593aa2` | 위 다섯의 기록 |
+| `3a341fb` (Syncer 쪽) | S7: git이 이 PC의 고장을 이름한 index-pack의 실패는 `pack.invalid`가 아니다 |
+| `0e55baf` (Syncer 쪽) | S5: `shared/`의 `resolve --mine`은 이 PC에 파일이 없고 설정에 있는 경로를 거절한다(도움말, RECOVERY.md resolve 5) |
+| `89d8025` | Syncer 쪽 `0e55baf`를 합침(--no-ff, 겹침 없음) |
+
+| finding | 찾은 이 | code | test | 고치기 전의 실패 |
+|---|---|---|---|---|
+| F1 (high) 적용이 실패하고 되돌리기도 실패하면(`apply.not_undone`, 장부는 다시 읽음) look이 이어져, survey가 반만 놓인 directory에서 찾은 것(`Unplaced`를 비움, 아무도 만들지 않은 충돌)을 장부에 쓰고, 뒤의 look이 사용자가 하지 않은 b.md의 지움을 게시한다. `a47726a`에서도 같은 test가 실패한다(이 회차 전부터) | 출시 전 점검(이 PR의 reviewer가 아니다) | `follow`의 `halfLeft`와 `leave`: 적용이나 쓰기가 `errNotUndone`이고 `reread`가 참이면 그 실패를 보고하고 기억한 뒤 look을 끝낸다. 네 곳(`advance`, 놓지 못한 파일, 게시한 revision, `settle`)이 같은 것을 부른다 | `TestR6F1AnApplicationNotUndoneWritesNothingFoundInTheDirectory` | 보았다 (`427ede3`: "what was never placed was written over from the half-applied directory: map[]") |
+| C1 (medium) 지울 파일을 붙든 뒤에야 그 directory의 identity를 읽어서, 그 사이(`place` 경계)의 `mv d other; mkdir d`가 같은 것으로 보였다: 적용된 것으로 적히고 사용자의 새 빈 `d`가 지워진다 | 출시 전 점검(이 PR의 reviewer가 아니다) | `prepare`: identity를 `pin` 전에 읽고, `place` 경계와 `ensure` 뒤에 같은지 본다. 다르면 `apply.changed_meanwhile` | `TestR6C1AParentSwappedRightAfterThePinIsNoRemoval` | 보았다 (`52b8209`: "the directory the user made is gone") |
+| MUT-A (low, test의 빈 곳) `commitAll`의 묶음 flush를 빼도 package가 통과했다(J1) | 출시 전 점검(이 PR의 reviewer가 아니다). test는 그 검증자의 것을 가져왔다 | 바꾸지 않았다 | `TestR6MutAEveryMoveFollowsAFlushOfItsRecord` | mutation을 넣으면 실패(a.md, gone.md, new.md 셋 다), 넣지 않으면 통과 |
+| MUT-H (low, test의 빈 곳) `advance`의 `errStateReread` 갈래를 꺼도(`if false &&`) package가 통과했다(J5): R5-H4 A의 test는 다시 시작한 뒤에 본다 | 같다. test는 그 검증자의 것을 가져왔다 | 바꾸지 않았다 | `TestR6MutHARecordOnDiskThenAFlushFailedIsNoFailure` | mutation을 넣으면 실패("the scope is stalled after an applied revision", 보고 `Failed:true Reason:apply.failed`), 넣지 않으면 통과 |
+| MUT-L (low, test의 빈 곳) log의 flush를 실패하게 할 seam이 없어 `placer.broken`(flush 뒤)을 아무 test도 지나지 않았다(J6) | 같다 | test seam `logSyncFaults`(`ledger.go`, Worker에서는 비어 있다) | `TestR6MutLAFailedFlushOfTheLogStopsTheMoves` | mutation(`p.broken`에 넣지 않음)을 넣으면 실패("recorded or moved after the log's flush failed: [journal b.md rename b.md …]"), 넣지 않으면 통과. seam이 있어야만 실패할 수 있다 |
+| S7 (medium) 디스크가 찼거나(ENOSPC) 쓸 수 없을 때 index-pack의 실패를 그 pack의 거절(`pack.invalid`)로 기억해, 고장이 풀린 뒤에도 그 revision을 받지 않는다 | 출시 전 점검(이 PR의 reviewer가 아니다), Syncer 쪽이 고쳤다 | `repo.go`의 `faultOfThisPC`: git의 stderr(C locale)가 ENOSPC, EDQUOT(두 철자), EROFS, EIO, EACCES, EPERM, ENOMEM, git의 "out of memory", EMFILE/ENFILE, EFBIG를 이름하면 Worker의 저장소에서든 확인 저장소에서든 look의 오류(여느 retry)이고 기억하지 않는다 | `TestR6S7AFullDiskIsNoRefusalOfARevision`(다섯 줄, wrapper git `fullDiskGit`), 지킴: `TestR6S7ABytesGitDoesNotTakeAreStillRefused` | 그 구현자의 보고: 다섯 줄 모두 `d6e3586`에서 실패(`pack.invalid`를 기억). 실제 ENOSPC는 만들지 않았다: 그 문구는 git의 die_errno 꼴이고, 쓸 수 없는 objects/pack의 "Permission denied"는 이 PC의 git 2.56.1에서 보았다. Windows의 git 문구는 확인하지 않았다 |
+| S5 (low) `shared/`에서 이 PC에 파일이 없고 설정에는 있는 경로에 `resolve --mine`이 받아들여졌다: 없는 공유 파일은 다시 쓰이므로 "내 것"(없음)이 지켜지지 않는다 | 같다, Syncer 쪽이 고쳤다 | `desk.resolve`의 `--mine`: 그 경우 거절하고 표시가 남는다(`--theirs`를 안내). 지키려면 새 장부 항목(저장 형식)이 필요해 버렸다 | `TestR6S5SharedMineOfAPathWithNoFileIsRefused`, 지킴: `TestR6S5SharedMineOfAFileLeavesIt` | 그 보고: `3a341fb`에서 실패(--mine을 받아들임) |
+
+### F1을 고친 곳을 고른 까닭
+
+점검은 두 길을 냈다: `errNotUndone`이면 `reread`와 상관없이 look을 끝내거나, journal이 disk에 있는 동안 survey·save·publish가 거절하는 것. `follow`를 골랐다. 그 오류를 아는 곳이고, 그 look이 다음에 무엇을 할지 정하는 곳이 그 하나다. 쓰는 곳마다 막으려면 look마다 journal을 다시 읽어야 하고, 쓰는 곳이 늘 때마다 빠뜨릴 자리가 생긴다. `reread`가 거짓인 경우(`stale`: 쥔 장부가 오류 전의 것)는 전처럼 아무것도 쓰지도 보고하지도 않는다. `reread`가 참이면 쥔 장부는 disk의 것이므로 그 장부로 실패를 보고하고(`AppliedRevisionID`, drift, 충돌은 장부의 것) 기억한다. `shared/`의 drift는 실패를 기억하는 look(`failedAsItIs`)처럼 세어 장부에 둔다: 수이고, 그것으로 게시하거나 놓는 것은 없다. 되돌린 실패(전부터의 test 열아홉이 기대하는 것)는 바뀌지 않았다: 보고되고 look이 이어진다. 그 scope는 기억한 실패대로 retry 시간을 기다리고, 다음 look은 먼저 disk의 journal로 복구를 돌린다(재현의 둘째 look: 되돌리기가 끝나고 장부의 `Unplaced`가 남아, 뒤에 그 revision이 다시 놓인다).
+
+### C1을 고친 방법
+
+부모의 handle 하나로 붙들고 identity를 읽는 길은 `pin`의 interface를 모든 platform에서 바꾼다. 붙들기 전에 읽고 뒤에 같은지 보는 것은 이미 쓰는 identity로 그 틈을 닫는다. 붙들기 전과 뒤 사이에 옮기고 되돌리는 것(같은 identity로 돌아옴)은 그 파일을 같은 directory에서 붙든 것과 같다.
+
+### 실행한 명령과 결과 (code `a707451`)
+
+| 명령 | 결과 |
+|---|---|
+| `go test -count=1 -run TestR6F1 ./internal/worker/configsync/` (`427ede3`) | FAIL: "what was never placed was written over from the half-applied directory: map[]" |
+| 같은 test, 고친 뒤 | ok |
+| `go test -count=1 -run TestR6C1 ./internal/worker/configsync/` (`52b8209`의 code) | FAIL: "the directory the user made is gone" |
+| 같은 test, 고친 뒤 | ok |
+| `go test -count=1 -overlay <mutation> -run '^TestR6Mut{A,H,L}'` (mutation 셋: `commitAll`의 flush를 `error(nil)`로, `advance`의 갈래를 `if false &&`로, `p.broken =`을 `_ =`로) | 셋 다 FAIL(위 표의 message), mutation 없이 `-run '^TestR6'` ok |
+| `go test -count=1 -timeout 60m ./internal/worker/configsync/` (F1 고친 tree) | ok 495 s |
+| `go test -race -count=1 -timeout 60m ./internal/worker/configsync/` (`a707451`) | FAIL 911 s, load 평균 77–127, DATA RACE 없음: 시계 test 셋(`TestAPublicationOnAMovedHeadIsTriedAgainSoon/another_PC_published_three_times_in_a_row` 17.4 s, `TestTheProductsPaceAcrossTwoPCs/a_glance_that_stops_first…` 28.41 s > 27.6 s, `TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain/B`·`/A,_and_B`) |
+| 그 셋만 홀로 다시 `-race` | ok 42 s (load 24–31) |
+| `go test -count=1 ./internal/worker/... ./cmd/worker/...` | exit 0, 473 s |
+| `make check` | exit 0, 479 s |
+| `make test-integration` | exit 0, 1308 s (gatesmoke ok 130.4 s, configsync ok 344.8 s) |
+| `gofmt -l`, `go vet`(darwin, linux, windows, freebsd), `git diff --check 41885c7..HEAD` | 모두 깨끗, exit 0 |
+
+합친 head `89d8025`(엔진의 위 commit + Syncer 쪽 `0e55baf`)에서:
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l internal cmd`, `go vet ./internal/worker/... ./cmd/worker/...`(darwin, linux, windows, freebsd), `git diff --check 41885c7..HEAD` | 깨끗, exit 0 |
+| `go test -race -count=1 -timeout 90m ./internal/worker/configsync/` | exit 0, 510 s (load 7–28) |
+| `go test -count=1 -timeout 60m ./internal/worker/... ./cmd/worker/...` | exit 0, 347 s |
+| `make check` | exit 0, 490 s |
+| `make test-integration` | exit 0, 1297 s (gatesmoke ok 129.7 s, `TestP1GateSmoke` 통과; configsync ok 332.3 s) |
+
+Syncer 쪽이 `0e55baf`에서 돌린 것(그 보고): package exit 0 486 s; `-race`는 시계 test 넷이 load 48–96에서 실패하고 그 셋을 홀로 `-race -count=2`로 다시 돌려 통과(DATA RACE 없음).
+
+줄 수(`41885c7..a707451`, `internal`): `sync.go` +43, `placement.go` +21 −5, `ledger.go` +14 −2(test seam), test 두 파일 +253. `a73ded6`은 F1의 closure 이름만 바꾸었다(`unfinished`가 package 함수를 가렸다). 고친 것은 이 PR의 독립 리뷰를 아직 받지 않았다.
+
+## 리뷰 5차의 수정 (6회차 phase 1: `406bc0f` 뒤의 commit, 7회차 리뷰 전)
+
+리뷰 5차는 `a47726a`를 보았고 둘 다 FAIL이다(판정과 원인은 위 "리뷰 5차(`a47726a`) 뒤에 더한 원인": `406bc0f`, 고치기 전에 commit했다). 이 절은 구현한 쪽의 기록이고 독립 검증이 아니다. finding을 닫는 것은 그것을 낸 reviewer다: 아래의 "고쳤다"는 구현자의 말이다. 소유자에게 물은 경계(ADR-037 "결함 모델")에 걸린 finding은 이 phase에서 손대지 않았다(아래 "답을 기다리는 것").
+
+구현자가 둘이었다(둘 다 Claude Code의 agent). **엔진**(agent 1, 이 branch: `placement.go`, `ledger.go`의 journal 쪽, OS마다의 파일, matrix와 판정의 표, `sync.go`의 `tree.*`·`Syncer.put`의 끝·`advance`, `manage.go`의 명령의 끝, RECOVERY의 거절된 journal 절차, 기록 전부)와 **Syncer 쪽**(agent 2, branch `agent/P1-003J-1-syncer`: 장부의 loader와 version, `follow`, 명령의 나머지, `uncertain.go`, `status.go`, `repo.go`, `cmd/worker/config.go`, RECOVERY의 resolve 단계).
+
+| commit | 무엇 | 누가 |
+|---|---|---|
+| `406bc0f` | 원인 기록 (고친 것 없음) | 엔진 |
+| `12bd3ba`, `1c87466` | R5-H3·R5-H4의 재현과 test seam `syncFaults`(실패), 오류에서 멈추고 disk가 정한다 | 엔진 |
+| `392b86a` | 끝 하나가 바꾼 directory를 내린다, `createLog`의 오류 (Codex R5-M1) | 엔진 |
+| `41a06f2`, `ccfd3b6` | R5-H1의 재현(실패), 판정 하나와 그 표의 test | 엔진 |
+| `2d8c611`, `ae17ff5` | R5-H2·Claude R5-L1의 재현(실패), 멈춘 뒤의 표시가 뒤의 멈춤을 견딘다 | 엔진 |
+| `0076f8a` | 지울 것은 본 directory에서만 꺼낸다 (Codex R5-M2) | 엔진 |
+| `a4acd4c` | RECOVERY: 거절된 journal의 절차를 경우마다 (Codex R5-M6) | 엔진 |
+| `54d833f` | matrix의 판정이 표시를 양쪽으로 보고, 표시가 잃은 저장을 면해 주지 않는다 (Codex R5-M5) | 엔진 |
+| `6b1cd07` … `789851d` (열) | S1–S9와 build 제약 하나 (아래 표) | Syncer 쪽 |
+| `9a5d159`, `d6e3586` | S6의 뒤: 풀린 제안이 한도를 채우는 재현(실패), 한도는 bundle이 없을 때만 | Syncer 쪽 |
+| `3a24d21` | 두 branch의 merge (git이 겹침 없이 합쳤다. 이 commit만으로는 엔진 test 넷이 실패한다: 다음 줄) | 엔진 |
+| `377fe55` | 합친 곳의 첫 고침: 신호 뒤의 보고는 다시 읽은 장부의 것, test 장부가 revision을 이름한다 | 엔진 |
+| `8bed5cd` | 합친 곳의 둘째 고침: 장부를 다시 읽지 못한 복구만 look을 끝낸다(아래 "합칠 때 정한 것") | 엔진 |
+| `3cddeee` | Syncer 쪽의 둘째 merge(`d6e3586`, 겹침 없음) | 엔진 |
+| `73d3d1b`, `0e7b706`, 이 기록의 commit들 | ADR-037, RECOVERY, 이 문서, task 기록 | 엔진 |
+
+### finding마다: code, test, `a47726a`에서 실패를 보았는가
+
+"보았다"는 그 test를 `a47726a`의 code(엔진 쪽은 `406bc0f` 또는 고치기 바로 전 commit의 code: 제품 code는 같거나 그 앞 수정만 있다)에서 돌려 실패를 보았다는 것이다.
+
+| finding | 누가 | code | test | 고치기 전의 실패 |
+|---|---|---|---|---|
+| Codex R5-H1 비운 경로로의 옮기기에서 나온 것을 저장으로 읽는다 | 엔진 | `judged`의 줄 "`from`이 비었고 됨 → 이름에 있는 것은 보관"(판정 하나로 옮긴 결과) | `TestR5CodexH1NothingComesOutOfAMoveIntoAnEmptyPath`, `TestJudgeTable` | 보았다 (`392b86a`: 경로가 "foreign\n") |
+| Codex R5-H2 = Claude R5-L1 둘째 멈춤이 표시를 떨어뜨린다 | 엔진 | `Doubt`를 바로잡는 옮기기 전에 journal에, 더하기만, 끝에서 `uncertainties` 한 곳이 표시 | `TestR5CodexH2ASecondStopKeepsTheMark`, `TestR5ADoubtfulSaveIsMarkedAfterASecondStop`(Claude의 X5A 둘, 복구의 경계마다 둘째 멈춤) | 보았다 (`ccfd3b6`: "marked: []"; 18개 실패). Codex의 "순번 4에 게시됨"은 재현하지 못했고 표시를 잃는 것만 보았다 |
+| Claude R5-L2 멈춘 뒤의 표시를 보는 test가 없다 | 엔진 | — | 위 둘 | Claude의 Y1(표시하지 않음)을 위 둘이 잡는다. matrix는 Q-A의 줄을 판정하지 않아 잡지 못한다 |
+| Codex R5-H3A 짧게 쓰인 덧붙이기 뒤에 덧붙인다 | 엔진 | `placer.write`가 덧붙이는 곳 하나, 실패하면 `broken`, 그 뒤는 `stopped` | `TestR5CodexH3AnAppendCutShortIsNotAppendedBehind` | 보았다 (경로가 "A\n"). 짧은 쓰기는 seam(`journal` 경계의 오류와 잘린 줄)으로 흉내 냈다 |
+| Codex R5-H3B 다른 journal의 첫 기록이 이 journal의 기록을 감춘다 | 엔진 | `replay`: 다른 journal의 첫 기록 뒤의 이 journal의 기록은 손상 | `TestR5CodexH3BAForeignRecordBeforeThisJournalsIsDamage` | 보았다 |
+| Codex R5-H4A 장부를 바꾼 뒤 flush가 실패하면 되돌린다 | 엔진 | `tree.stopped`·`takeUp`: disk의 장부가 정한다 | `TestR5CodexH4AARecordInstalledBeforeItsFlushFailedIsApplied` | 보았다 (`added.md` ""). seam `syncFaults`가 있어야 한다 |
+| Codex R5-H4B journal을 지운 뒤 flush가 실패하면 옛 장부를 쓴다 | 엔진 | 같다, `advance`의 `errStateReread` 갈래 | `TestR5CodexH4BAnErrorAfterTheJournalWentWritesNoStaleRecord` | 보았다 (장부가 되돌아감, 게시 0이 "B\n"). seam이 있어야 한다 |
+| Codex R5-H5 (셋) 복사 절차의 출처와 잘림 | — | **고치지 않았다**(행 14) | — | — |
+| Codex R5-H6과 이름으로 지우는 둘 | — | **고치지 않았다**(행 14, 행 12) | — | — |
+| Codex R5-H7A 뜻이 틀린 장부가 "장부 없음"이 된다 | Syncer 쪽 | `readLedger` 하나(`loadLedger`, `records`→`recordOf`·`scopeOf`, `ReadStatus`). 같은 종류의 장부 둘도 오류 | `TestR6S2AnInvalidRecordIsNotNoRecord`, `TestR6S2TwoRecordsOfOneKindAreNoRecordToPick` | 그 구현자의 보고: 네 경우 모두 보았다 |
+| Codex R5-H7B `shared/`의 장부를 다른 directory에 쓴다 | Syncer 쪽 | `desk.resolve`: `--theirs`는 그 경로가 마지막 look이 찾은 것일 때만(`ledger.lastFound`). 저장 형식은 바꾸지 않았다 | `TestR6S4TheSharedRecordIsOfTheDirectoryLookedAt`, `TestR6S4TheirsReplacesOnlyWhatTheLastLookFound` | 그 보고: 보았다. 남는 것 둘(같은 bytes의 파일, look 뒤 새 directory로 옮겨진 표시)은 그 보고와 ADR-037 행 15 |
+| Codex R5-H8 `resolve --mine`이 사용자의 해소를 되돌린다 | Syncer 쪽 | `ledger.settled`: 해소가 `Conflicts`·`Uncertain`·`Unplaced`를 한 곳에서 지운다(`Held`는 두었다: ADR-016의 동의) | `TestR6S5MineIsTheUsersAsItIsNow` | 그 보고: 보았다 |
+| Codex R5-H9 downgrade가 보호를 지운다 | Syncer 쪽 | 장부 version 3 (**제안**, 승인 대기), version 1·2는 첫 look에 앞으로 쓴다 | `TestR6S3AWorkerOfBeforeDoesNotReadWhatThisOneWrote`, `TestR6S3ARecordOfBeforeIsWrittenForward`(새 동작을 지키는 것: 재현이 아니다) | 그 보고: 첫째는 보았다. 저장소 밖의 scratch에서 reviewer의 TestZZDown을 `b0eca3d`(main)에 돌렸다: version 2이면 main이 revision 1개를 게시하고 장부를 다시 썼고, version 3이면 look 넷 뒤에도 게시 0, 장부 byte 그대로, look마다 "the record of this scope is of another scope or another version", status는 기다리는 경로 없이 그 scope를 보였다 |
+| Codex R5-M1 남은 durability 오류 | 엔진 | `conclude`가 경로들과 보관한 곳의 directory를 journal을 지우기 전에 flush, `createLog`의 가려진 오류 | `TestR5CodexM1ALogWhoseFlushFailedIsNoLog`, `TestR5CodexM1EveryEndingFlushesWhatItChangedBeforeTheJournalGoes` | 첫째는 보았다. 둘째는 새 seam(`"flushdir"`)이 있어야 하고, 끝의 flush를 건너뛰면 실패하는 것을 보았다 |
+| Codex R5-M2 다시 만든 윗 directory가 지우기의 확인을 지난다 | 엔진 | `prepared.dir`: 본 때의 윗 directory identity를 `takeOut`의 "없다" 갈래에서 견준다(지우기만) | `TestR5CodexM2ARecreatedParentIsNoRemoval` | 보았다 (`ae17ff5`: "recorded as applied") |
+| Codex R5-M3 기다리는 제안이 한도를 채운다 | Syncer 쪽 | 처음(S6, `71445eb`)은 다시 보내는 제안만 세었다(`awaited`). 그것이 풀린 경로의 제안을 다시 세어 막는 것을 제3의 공급자의 분석이 찾았고, 고침(`d6e3586`): 한도는 제안의 bundle이 하나도 없을 때만 쓰이고(`keptBundle`), 그 밖에는 새 제안 하나를 만들어 답이 올 때까지 다시 보낸다. `awaited`는 없앴다 | `TestR6S6ProposalsThatWaitDoNotFillTheLimit`, `TestR6S6ProposalsResolvedSinceDoNotFillTheLimit`, `TestR6S6AProposalRefusedLeavesNoneToSendAndNothingBlocked` | 그 보고: 첫째는 `a47726a`에서, 뒤의 둘은 `789851d`에서 보았다(`9a5d159`). 그런 일이 저절로 쌓이는 순서는 만들지 않았다 |
+| Codex R5-M4 git exit 128이 거절이 된다 | Syncer 쪽 | `absent`(`cat-file --batch-check`), `missingOf`(`rev-list --missing=print`), `unheld`, `takenElsewhere` | `TestR6S7AFaultOfGitIsNoVerdictOnARevision`, `TestR6S7GitSaysMissingOfWhatItCannotRead` | 그 보고: 보았다 (네 줄 모두 거절, 둘 다 `revision.missing`) |
+| Codex R5-M5 matrix가 계약 위반을 통과시킨다 | 엔진 | 판정이 표시를 양쪽으로 본다(멈춤도 staging 행동도 없는 칸의 표시는 실패), 결정 28의 면제는 그 경로의 마지막 옮기기 전의 저장뿐, 한 일 없는 칸은 세지 않는다 | `TestR5CodexM5TheOracleRejectsBothFalsePasses`, 아래 알려진 나쁜 엔진 | 보았다 (옛 판정이 둘을 통과시켰다) |
+| Codex R5-M6 거절된 journal의 절차가 위험하다 | 엔진 | RECOVERY: journal을 읽는 명령을 scope마다, 경우 셋((가) version 2·3, (나) 상한 log, (다) 옛 build), 버리기 전의 "맞춰 보기" | — (문서) | — |
+| Claude R5-M1 CI가 빨갛다(`TestP1GateSmoke`) | Syncer 쪽 | `config status`의 보통 충돌 줄을 main의 꼴로 되돌렸다: `conflict: <path> (…)`. 불확실한 줄은 `uncertain, in <scope>: …` 그대로 | `TestP1GateSmoke`(gate, 바꾸지 않았다), `cmd/worker` test | `a47726a`의 CI가 실패했다(아래 task 기록의 ci) |
+| `errStateReread`를 받는 쪽 | Syncer 쪽, 합친 곳은 엔진 | `follow`의 `stale` | `TestR6S8ALookThatMustReReadWritesNothingItHeld` | seam으로만(그 보고: `e609c5c`에서 다섯 가운데 넷이 장부를 다시 썼고 다섯 모두 오류를 삼켰다) |
+| 한 곳의 확인을 이름이 아니라 객체로 | Syncer 쪽 | `go/types`로 `Source.Publish`·`tree.plan`·`ledger.Uncertain`의 모든 선택을 찾는다 | `TestR6S9TheRecordIsAskedInOnePlaceByWhatItIs`, `TestR6S9TheCheckFindsWhatHidesUnderAnotherName` | 재현할 finding이 없다. 숨는 꼴 여섯을 하나씩 넣어 잡는 것을 보았다 |
+
+**충돌 줄의 꼴**: 5회차에 `50e7a54`가 `conflict, in personal: …`로 바꾼 보통 충돌 줄은 main의 꼴(`conflict: <path> (…`)로 돌아갔다(Syncer 쪽 S1, `6b1cd07`). gate의 smoke test(`internal/gatesmoke`, 바꿀 수 없는 gate 자료)가 그 꼴을 읽는다. 위 5회차 절의 "바뀐 기존 test"에 적은 `cmd/worker/main_test.go`의 변경은 그래서 없어졌다(main과 같다).
+
+**바뀐 reviewer의 test**: `TestR5S5AGitThatCouldNotBeHeardIsNoVerdictOnARevision`(R4-M9)의 한 줄이 `cat-file -t`에 걸려 있었다. 이 build는 그 명령을 더 돌리지 않으므로 그대로 두면 그 줄은 넣은 고장이 한 번도 주어지지 않은 채 통과한다. 같은 질문을 하는 명령 `cat-file --batch-check`에 걸었다. 의도와 단언은 그대로다(Syncer 쪽).
+
+**바뀐 구현자의 test**: `TestR4CodexH7ACommandWhoseJournalFailsKeepsWhatIsUnfinished`, `TestR4CodexH7APutThatFailsMidwayKeepsItsJournal`: 중간의 "실패 바로 뒤에 journal이 남는다"를 "journal이 남거나 일이 끝났다"로 바꿨다(실패 뒤에 곧 복구가 돈다). 마지막 단언은 그대로다. matrix·review3·review4의 test 장부가 commit 옆에 revision id를 적는다: 합친 loader가 revision 없이 commit을 적은 장부를 거절한다(`377fe55`). `r6s_reread_test.go`의 머리 주석이 합친 엔진에서 그 test가 지나는 길을 말한다.
+
+### 합칠 때 정한 것
+
+- 두 쪽의 뜻을 다 둔다. 엔진의 `takeUp`은 부르는 쪽이 쥔 장부를 disk의 것으로 바꾸고(`*a.l = l`) 오류에 `errStateReread`를 싼다. Syncer 쪽의 `stale`은 그 신호를 만난 look이 그 전에 끌어낸 것을 아무것도 쓰지 않고 곧 끝나게 한다. 합친 그대로(`3a24d21`)는 모든 실패한 적용이 look을 오류로 끝내고 보고를 버렸다: Codex R4-M2·R5-M2의 재현이 `apply.changed_meanwhile`의 보고를 잃었고, 첫 고침(`377fe55`, 보고는 남기고 look은 끝냄) 뒤의 package 실행(-race)에서는 실패한 적용 뒤에도 look이 성공하기를 기대하는 전부터의 test 열아홉이 실패했다. 정한 것(그 다음 commit): 쥔 장부가 오류 전의 것인 경우는 하나뿐이다 — 복구가 장부를 다시 읽지 못한 것(`takeUp`의 읽기가 실패: `errNotUndone.reread`가 거짓). 그때만 `stale`이 look을 끝내고 쓰지도 보고하지도 않는다. 그 밖의 모든 멈춤은 장부를 다시 읽었으므로 그 실패는 전처럼 다룬다(`applyFailed`·`writeFailed`: 보고, 기억, look이 이어짐). 기억하는 실패의 사유는 부르는 곳의 규칙이다(적용은 `appliedRule`, 파일 놓기는 `apply.failed`). (2026-12-25 추가: 이 정한 것에 빈 곳이 있었다. 장부를 다시 읽었어도 되돌리기를 끝내지 못했으면(`apply.not_undone`, `reread` 참) journal이 남고 directory가 장부와 다르다: 그때 look이 이어져 survey가 그 directory에서 찾은 것을 장부에 썼다. 출시 전 점검의 F1이고 고친 것은 "출시 전 점검의 수정"에 있다.)
+- **`conclude`는 신호 뒤에 돌지 않는다**: 끝내기는 오류 전의 살아 있는 실행에서만 돌고(`forward`, `put`, 명령), 오류 뒤에는 `stopped`의 복구만 돈다. 복구 안의 끝내기는 복구가 disk에서 다시 읽은 장부로 돈다. Syncer 쪽이 물은 것("`put`의 끝과 `tree.apply`의 실패 길이 신호 뒤에 쥔 `l`로 `conclude`를 돌리는가")의 답은 "아니다"다: 신호는 `stopped`만 만들고 그것은 끝내기 뒤에 온다.
+- `desk.resolve`: 엔진의 `stopped` 반환이 장부 저장 앞이므로 신호 뒤에 `d.l`을 저장하지 않는다(Syncer 쪽이 요구한 차례 그대로).
+
+### 제3의 공급자의 시간 분석 (리뷰가 아니다)
+
+Antigravity가 `789851d`를 읽기만 하고 낸 분석(저장소 밖)의 셋째 주장: `errStateReread`로 끝난 look은 다시 해 보기까지 주기 하나(약 3.2–4.8초)를 더하고, 사이에 다른 look이 기억 안에 떨어지면 약 8초까지이며, ADR-037 C의 표가 그것을 세지 않는다. 합친 code에 대어 본 것: 맞다. `follow`는 실패를 `stall`로 실패한 look의 시작부터 `retryAfter`(3.2초) 동안 기억하고, 그 사이에 시작한 look은 그 scope에 쓰지 않으며, `nextLook`은 다음 주기를 **마지막 look의** 시작부터 잰다. 그래서 힌트나 `shared/`의 변화가 부른 look이 기억이 끝나기 직전에 시작하면 다시 해 보는 것은 3.2 + 4.8 = 약 8.0초다. 다만 이것은 `errStateReread`에 딸린 것이 아니라 실패한 쓰기 모두의 것이고 `a47726a`에도 있었다(ADR-034 결정 5). ADR-037 C에 결함 경로의 값으로 적었다("쓰는 일이 실패한 경우"). 그것이 30초 약속 밖인지는 정한 기록이 없어 "그 밖에 정해지지 않은 것"에 두었다. 재지는 않았다. 같은 분석의 넷째 주장(기다리던 제안들이 풀린 뒤 다시 보낼 것 없이 한도가 찬다)은 Syncer 쪽이 재현하고 고쳤다(`9a5d159`, `d6e3586`, 위 R5-M3의 줄).
+
+### 알려진 나쁜 엔진 (판정이 거절해야 하는 것)
+
+판정의 표의 줄을 하나씩 바꾼 엔진 열, Claude의 MX1·MX7·Y1, Codex의 꾸민 결과 둘. `go test -overlay …`로 matrix만 돌렸다(만드는 script는 저장소 밖).
+
+| 엔진 | matrix (마지막 판정) | 그 밖에 잡는 test |
+|---|---|---|
+| J01 꺼내기가 됐는데 안 된 것으로 | 거절 (1977칸. 첫 판정 초안으로 돌렸고 그 초안의 잘못 24칸 밖에서 1953칸. 다시 돌리지 않았다) | — |
+| J02 꺼내기가 안 됐는데 이름의 객체를 지움 | 거절 (6) | — |
+| J03 꺼내기, 양쪽 끝이 비었는데 표시 안 함 | 거절 (15) | — |
+| J04 꺼내기, 다른 객체가 나왔고 경로가 빔: 보관 | 거절 (1063. 첫 초안, 밖 1039) | — |
+| J05 맞바꾸기 됨, 다른 것이 나옴: 보관 | 거절 (2133. 첫 초안, 밖 2059) | — |
+| J06 맞바꾸기 됨, 멈춘 뒤 이름에 없음: 표시 안 함 | **거절하지 못함**: matrix에 staged 이름을 비우는 행동이 없다 | `TestJudgeTable` (세 줄) |
+| J07 양쪽 끝에 없음: 표시 안 함 | 거절 (1565. 첫 초안, 밖 1479) | — |
+| J08 멈춘 뒤 안 된 옮기기를 된 것으로 | **거절하지 못함** | `TestJudgeTable` (여덟 줄) |
+| J09 R5-H1의 줄을 되돌림 | 거절 (66) | `TestR5CodexH1…`, `TestJudgeTable` (여섯 줄) |
+| J10 맞바꾸기 됨, 나온 것을 무엇이든 지움 | 거절 (2205) | — |
+| MX1 멈춘 뒤 나온 것을 돌려 놓지 않고 보관 | 거절 (274) | — |
+| MX7 멈춘 뒤 안 된 옮기기를 표시 | 거절 (99) | — |
+| Y1 `Doubt`를 표시하지 않음 | **거절하지 못함**: 판정이 Q-A의 줄을 판정하지 않는다 | `TestR5ADoubtfulSave…`, `TestR5CodexH2…` |
+| Codex CE1 (꾸민 결과) | 거절 | `TestR5CodexM5…` |
+| Codex CE2 (꾸민 결과) | 거절 | `TestR5CodexM5…` |
+
+matrix는 **15개 가운데 12개**를 거절한다(엔진 13개 가운데 10개, 결과 둘). 15개 모두 commit한 어느 test가 잡는다. 잡는 test가 없는 mutation 하나: 뒤의 살아 있는 판단이 `Doubt`를 지우는 것(복구 자신의 바로잡기에서 둘째 저장이 나와야 한다).
+
+### 제품 code의 줄
+
+`git diff --numstat a47726a..HEAD -- internal cmd`(test 파일 제외): `cmd/worker/config.go` +11 −5, `apply.go` +3, `dirfd_unix.go` +7, `ledger.go` +127 −28, `manage.go` +100 −51, `placement.go` +424 −252, `repo.go` +184 −40, `reread.go` +10, `status.go` +8 −15, `sync.go` +239 −109, `uncertain.go` +22. 제품 **+1135 −500**, test +1825 −30. 이 package의 제품 code는 10,297줄에서 10,926줄(주석·빈 줄을 빼면 7,414줄에서 7,762줄)이다. **줄지 않았다**: 판정의 주석과 상태의 형(엔진), loader와 git의 확인(Syncer 쪽)이 늘었고, 가장 큰 지움(맞바꾸기가 없는 file system의 절차, 약 530줄)은 행 14의 답을 기다린다. 지운 것은 ADR-037 "지운 것".
+
+### 실행한 명령과 결과 (합친 tree, macOS arm64, 구현한 agent의 실행: 독립 검증이 아니다)
+
+code는 `3cddeee`(둘째 merge)의 것, 돌린 tree는 `95b0913`(그 위의 B5 기록). 이 PC의 load average는 하루 내내 다른 작업으로 6–86이었다: 시간에 기대는 test가 실패하면 그것만 따로 한 번 다시 돌리고 두 실행을 다 적는다.
+
+| 명령 | 결과 |
+|---|---|
+| `gofmt -l cmd internal` | 출력 없음, exit 0 |
+| `GOOS=darwin\|linux\|windows\|freebsd go vet ./internal/worker/... ./cmd/worker/...` | 넷 모두 exit 0 |
+| `go test -race -count=1 -timeout 90m ./internal/worker/configsync/` | exit 0, 515초 |
+| `go test -count=1 -timeout 90m ./internal/worker/... ./cmd/worker/...` | exit 0, 354초 |
+| `make check` | exit 0, 474초 |
+| `make test-integration` | exit 0, 1,351초: `go vet -tags integration`와 모든 package ok, `internal/gatesmoke` ok 130.231초(**`TestP1GateSmoke` 통과**), `internal/worker/configsync` ok 348.216초 |
+| `git diff --check a47726a..HEAD` | exit 0 |
+| 더한 줄과 commit message에서 사적인 정보(home 경로, 계정·host 이름, 주소, scratch 경로) 찾기 | `a47726a` 뒤에 더한 줄과 commit message: 찾은 것 없음(module 경로는 모든 Go 파일에 있는 것이라 뺐다) |
+| 앞선 실행(합친 곳의 첫 고침 `377fe55`): `go test -race … configsync` | **exit 1**, 850초: 실패한 적용 뒤에 look이 성공하기를 기대하는 전부터의 test 열아홉. 그 고침이 틀렸다(위 "합칠 때 정한 것"). `8bed5cd`의 tree에서 `go test -count=1 ./internal/worker/configsync/`: exit 0, 408초 |
+
+**`TestAPublicationOnAMovedHeadIsTriedAgainSoon`의 시간.** 이 test는 6회차의 양쪽에서 package 전체의 `-race` 실행 안에서 한 번씩 실패했고(10.49초, 11.36초: 한도 10초) 따로 돌리면 통과했다. 엔진의 E1이 그 test가 지나는 길(`advance`)을 바꿨으므로 잰 것: 그 test가 재는 구간(첫 시도의 시작부터 넷째 시도의 끝)을 overlay로 한 줄 `t.Logf`를 넣어 적고, `a47726a`(저장소 밖의 `git archive` 사본)와 합친 code를 번갈아 바로 이어 세 번씩 돌렸다(load average 6–8).
+
+| 실행 | `a47726a` | 합친 code | `a47726a` -race | 합친 code -race |
+|---|---|---|---|---|
+| 1 | 1.350초 | 1.416초 | 1.516초 | 1.476초 |
+| 2 | 1.345초 | 1.377초 | 1.496초 | 1.577초 |
+| 3 | 1.389초 | 1.394초 | 1.496초 | 1.519초 |
+
+합친 code는 그 길에서 느리지 않다(차이는 0.08초 이하이고 양쪽으로 난다). 실패한 두 번은 load average 40–55에서 package의 나란한 test와 함께 돌 때였고 따로 잰 값의 약 7배다: load로 본다. 이것은 판단이고, 조용한 기계나 CI에서 다시 보아야 한다.
+
+### 답을 기다리는 것 (고치지 않았다: ADR-037 "결함 모델"의 물은 행)
+
+| 행 | 걸린 finding | 지금의 code |
+|---|---|---|
+| 5 한 바로잡기 안의 저장 수 | 64번의 바로잡기 | 64번까지 따라간다 |
+| 12 Worker의 두 directory 안의 다른 writer (Q-A, Q-B) | Codex R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H6의 이름으로 지우는 둘. R5-H1·R5-H2는 답과 상관없는 만큼 고쳤다(위) | 리뷰 4차 때 그대로 |
+| 14 맞바꾸기가 없는 file system의 범위 | Codex R5-H5(셋), R5-H6 | link·복사 절차 그대로 |
+| 16 downgrade | Codex R5-H9 | 장부 version 3을 제안으로 담았다(승인 대기) |
+| 21 시각만 바뀐 파일 (Q-C) | Codex R4-M5, R4-M6 | 리뷰 4차 때 그대로 |
+| 22 재시작, 큰 revision (Q-D) | Codex R4-M8 | 리뷰 4차 때 그대로 |
+| 13 상태 파일을 고침 (확인) | Codex R5-H3B, R5-H7A, R5-M3의 구성 | 답과 상관없이 싼 것을 했다(위의 `replay`, `readLedger`) |
+
+그 밖에 열린 것(구현자의 말): 놓기와 되돌리기에서의 "본 그 윗 directory" 규칙(지우기만 했다). 위 mutation 하나(`Doubt`를 지우는 뒤의 판단). matrix가 Q-A의 줄을 판정하지 않는 것. Syncer 쪽의 남는 것(모든 저장소에서 망가진 git, git의 최소 version, 같은 bytes의 파일이 `--theirs`를 지나는 것, 기다리는 제안 여덟이 저절로 쌓이는 순서를 만들지 않은 것). 쓰는 일이 실패한 경우의 지연이 30초 약속 안인지(ADR-037 "그 밖에 정해지지 않은 것").
+
+### 소유자의 승인이 필요한 것 (merge 전. 아직 승인된 것이 없다)
+
+ADR-037 "6회차: 승인을 기다리는 것" 그대로다: journal version 4와 `journal.log`·장부의 `uncertain`·`sent.bundle`(5회차부터), **장부 version 3**(제안, ADR-018 결정 5), 새 test hook(`syncFaults`, `"flushdir"`)은 저장 형식이 아니다, `golang.org/x/sys`는 결정 27 질문 1이 이미 승인했다(새것이 아니다), 물은 경계의 답. 5회차의 `docs/runbooks/P1_GATE_SMOKE.md` 한 문장도 그대로 목록에 있다.
+
 ## 리뷰 4차의 수정 (5회차: `bf94345` 뒤의 commit, 6회차 리뷰 전)
 
 리뷰 4차는 `d02c806`을 보았고 둘 다 FAIL이다(판정과 원인은 위 "리뷰 4차(`d02c806`) 뒤에 더한 원인": `bf94345`, 고치기 전에 commit했다). 이 절은 구현한 쪽의 기록이고 독립 검증이 아니다. finding을 닫는 것은 그것을 낸 reviewer다: 아래의 "고쳤다"는 구현자의 말이다.
@@ -229,7 +560,7 @@ matrix가 잡은 것 가운데 N02·N03은 리뷰 4차의 Claude가 "matrix를 �
 - `TestH3ARemovalBeforeTheUndoingIsNotUndone`(`placement_test.go`): 놓인 뒤의 지움을 불확실로 기대하던 것을, 리뷰 4차(Codex R4-M3의 둘째 관찰)대로 표시 없음으로 바꿨다. 다른 PC가 그 파일을 바꿨으므로 뒤따르는 look에서 보통 충돌이 되고, 어느 쪽도 게시되거나 놓이지 않는다는 것을 본다. reviewer의 요구로 기대가 뒤집힌 test다.
 - `TestR3CodexN5TheJournalIsNotWrittenAgainForEachFile`(`review3_sync_test.go`): log의 크기 한도를 파일마다 1,024 byte에서 2,048 byte로 올렸다. 기록마다 journal의 표(23 byte)가 붙어 400개의 log가 425,354 byte(파일마다 1,063)가 되었다. 이 test가 지키는 것은 "제곱으로 늘지 않는다"이고 그것은 그대로다(기록 수 ≤ 파일의 네 배, 머리를 다시 쓰지 않는다, fsync 횟수도 그대로 본다). **한도를 푼 것이므로 reviewer가 보아야 한다.**
 - `TestCodexH1InterruptedRemovalIsNoDeletion`(`review3_test.go`): 멈춤이 staging 행동보다 먼저 와서 이름이 말하는 것을 돌리지 않고 있었다. 순서를 고치고 표시를 묻는다. `reproduce`는 이제 한 일이 없는 재현을 실패로 본다.
-- `cmd/worker/main_test.go`: 충돌 줄의 꼴(`conflict, in personal: …`).
+- `cmd/worker/main_test.go`: 충돌 줄의 꼴(`conflict, in personal: …`). (2026-12-25, 6회차: 그 꼴은 main의 것으로 돌아갔고 이 파일은 main과 같다. 위 "리뷰 5차의 수정".)
 
 ### 실행한 명령과 결과 (합친 tree `28e1452`의 code, macOS arm64, 구현한 agent의 실행: 독립 검증이 아니다)
 

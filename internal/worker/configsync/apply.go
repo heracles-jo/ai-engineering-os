@@ -54,10 +54,27 @@ type tree struct {
 	// kept, when set, is told how many files a clean-up of the staging
 	// directory kept (clean).
 	kept func(n int)
+	// keeping, when set, is told each name in the kept directory an entry
+	// is about to be kept as, before anything is moved there: the ending
+	// records it, and flushes those names before the journal goes
+	// (conclude).
+	keeping func(p string) error
 	// unsynced leaves out the flush to the disk of what is written into
 	// the staging directory: only for tests of the order of the steps,
 	// which do not stop the machine.
 	unsynced bool
+	// parent, when set, is the identity of the directory a move goes
+	// through, as the Worker looked at it (prepared.dir): the move is
+	// made through that directory or not at all (errUnsafePath). Only
+	// where the system gives directory handles (move).
+	parent string
+}
+
+// through returns t whose moves go through the directory whose identity
+// is id ("" for any: the top of the scope, or no identity known).
+func (t tree) through(id string) tree {
+	t.parent = id
+	return t
 }
 
 // flush makes what was written to f last on the disk (fsync), unless t

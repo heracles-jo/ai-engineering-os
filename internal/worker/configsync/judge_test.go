@@ -1,0 +1,290 @@
+//go:build darwin || linux
+
+package configsync
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The table of judge (ADR-037, "판정의 표"): every operation × what the
+// path holds × what the staging name holds, after a stop and live, with
+// the state the path ends in and what becomes of the object at the
+// staging name. The objects are W (the Worker's file), F (what the path
+// held, as it was read), U (a save that is to go back), nothing (∅) and
+// another object (o), each at the path and at the name by a link of the
+// one recorded, so that identity and content are the recorded ones.
+//
+// A cell is two letters. The state: D done (the forward move verified,
+// or, for an undoing not made, the forward move as it was), S a save that
+// is to go back, U the user's (an ordinary change of this PC), B back as
+// before, W waits (uncertain, marked), - not made (as before the move).
+// What becomes of the object at the name: d deletable (the Worker's own,
+// or what the path held), k kept, s the save to go back, - nothing
+// recorded.
+
+var judgeObjects = []string{"W", "F", "U", "∅", "o"}
+
+// judgeOps: the move, the object moved and what the path held before
+// (From), as each live site records them.
+var judgeOps = []struct{ name, kind, moving, from string }{
+	{"place", movePlace, "W", "F"},
+	{"new", movePlace, "W", "∅"},
+	{"take", moveTake, "F", "F"},
+	{"give", moveGive, "U", "W"},
+	{"give-into-empty", moveGive, "U", "∅"},
+	{"back", moveBack, "F", "W"},
+	{"draw", moveDraw, "W", "W"},
+	{"put-back", moveBack, "F", "∅"},
+}
+
+// judgeCell runs judge once: op, the path holding p, the name holding s.
+func judgeCell(t *testing.T, opIndex int, p, s string, live bool) string {
+	t.Helper()
+	op := judgeOps[opIndex]
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	tr := tree{root: root, unsynced: true}
+	d, err := tr.makeStaging()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pl := &placer{t: tr, d: d, j: &journal{Changes: []change{{Path: "a.md"}}, Steps: map[string]*step{}}}
+	defer pl.close()
+	obj := map[string]object{"∅": {}}
+	for _, name := range []string{"W", "F", "U"} {
+		if err := os.WriteFile(filepath.Join(dir, tmpDir, "obj-"+name), []byte(strings.ToLower(name)+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		h, err := pl.pin("obj-" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.close()
+		obj[name] = h.o
+	}
+	put := func(what, at string) {
+		switch what {
+		case "∅":
+		case "o":
+			if err := os.WriteFile(at, []byte("other\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		default:
+			if err := os.Link(filepath.Join(dir, tmpDir, "obj-"+what), at); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	put(p, filepath.Join(dir, "a.md"))
+	put(s, filepath.Join(dir, tmpDir, "n"))
+	named := func(name string) *object {
+		o := obj[name]
+		if name != "∅" && o.ID != "" {
+			o.Name = "n"
+		}
+		return &o
+	}
+	at := func(name string) *object { o := obj[name]; o.Name = ""; return &o }
+	st := &step{I: 0, To: "n", Kind: op.kind, Moving: named(op.moving), From: at(op.from)}
+	if op.from == "∅" {
+		st.From = &object{}
+	}
+	switch op.name {
+	case "place", "new":
+		st.Staged = named("W")
+	case "give":
+		st.Save, st.Over, st.OverOwn = named("U"), at("W"), true
+	case "give-into-empty":
+		st.Save, st.Over, st.OverOwn = named("U"), &object{}, false
+	case "back", "draw":
+		st.Placed = at("W")
+	case "put-back":
+		st.Out, st.Taken = named("F"), true
+	}
+	pl.j.Steps["a.md"] = st
+	if err := pl.judge("a.md", st, live); err != nil {
+		t.Fatalf("%s p=%s s=%s live=%v: %v", op.name, p, s, live, err)
+	}
+	return judgeCode(st, op.name)
+}
+
+// judgeCode is the cell of the state st ended in.
+func judgeCode(st *step, op string) string {
+	state := map[pathState]string{
+		stateNone: "-", stateMoving: "?", stateWaits: "W", stateSave: "S",
+		stateUsers: "U", stateBack: "B", stateTaken: "D", statePlaced: "D",
+	}[st.state()]
+	name := "-"
+	in := func(list []object) bool {
+		for _, o := range list {
+			if o.Name == "n" {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case st.Save != nil && st.Save.Name == "n":
+		name = "s"
+	case st.Out != nil && st.Out.Name == "n" && op != "put-back", in(st.Own):
+		name = "d"
+	case in(st.Kept):
+		name = "k"
+	}
+	return state + name
+}
+
+// judgeTable is the expected table: for each operation, after a stop and
+// live, a row per what the path holds (W F U ∅ o), a cell per what the
+// staging name holds (W F U ∅ o). It is the table of ADR-037 ("판정의
+// 표"), line by line.
+var judgeTable = map[string][5]string{
+	"place stop": {
+		"Ss Dd Ss W- Ss", // p W
+		"-- Wk Wk W- Wk", // p F
+		"-- Wk Wk W- Wk", // p U
+		"-- Wk Wk W- Wk", // p ∅
+		"-- Wk Wk W- Wk", // p o
+	},
+	"place live": {
+		"Ss Dd Ss D- Ss", // p W
+		"Wk Wd Wk W- Wk", // p F
+		"Wk Wd Wk W- Wk", // p U
+		"Wk Wd Wk W- Wk", // p ∅
+		"Wk Wd Wk W- Wk", // p o
+	},
+	"new stop": {
+		"Dk Dk Dk D- Dk", // p W
+		"-- Wk Wk W- Wk", // p F
+		"-- Wk Wk W- Wk", // p U
+		"-- Wk Wk W- Wk", // p ∅
+		"-- Wk Wk W- Wk", // p o
+	},
+	"new live": {
+		"Dk Dk Dk D- Dk", // p W
+		"Wk Wk Wk W- Wk", // p F
+		"Wk Wk Wk W- Wk", // p U
+		"Wk Wk Wk W- Wk", // p ∅
+		"Wk Wk Wk W- Wk", // p o
+	},
+	"take stop": {
+		"Wk Dd Wk W- Wk", // p W
+		"-k Dd -k -- -k", // p F
+		"Wk Dd Wk W- Wk", // p U
+		"Ss Dd Ss W- Ss", // p ∅
+		"Wk Dd Wk W- Wk", // p o
+	},
+	"take live": {
+		"Uk Dd Uk W- Uk", // p W
+		"-k Dd -k -- -k", // p F
+		"Uk Dd Uk W- Uk", // p U
+		"Ss Dd Ss W- Ss", // p ∅
+		"Uk Dd Uk W- Uk", // p o
+	},
+	"give stop": {
+		"Wk Wk Ss W- Wk", // p W
+		"Wk Wk Ss W- Wk", // p F
+		"Ud Ss Ss W- Ss", // p U
+		"Wk Wk Ss W- Wk", // p ∅
+		"Wk Wk Ss W- Wk", // p o
+	},
+	"give live": {
+		"Wd Wk Wk W- Wk", // p W
+		"Wd Wk Wk W- Wk", // p F
+		"Ud Ss Ss U- Ss", // p U
+		"Wd Wk Wk W- Wk", // p ∅
+		"Wd Wk Wk W- Wk", // p o
+	},
+	"give-into-empty stop": {
+		"Wk Wk Ss W- Wk", // p W
+		"Wk Wk Ss W- Wk", // p F
+		"Uk Uk Uk U- Uk", // p U
+		"Wk Wk Ss W- Wk", // p ∅
+		"Wk Wk Ss W- Wk", // p o
+	},
+	"give-into-empty live": {
+		"Wk Wk Wk W- Wk", // p W
+		"Wk Wk Wk W- Wk", // p F
+		"Uk Uk Uk U- Uk", // p U
+		"Wk Wk Wk W- Wk", // p ∅
+		"Wk Wk Wk W- Wk", // p o
+	},
+	"back stop": {
+		"Wk D- Wk W- Wk", // p W
+		"Bd Ss Ss W- Ss", // p F
+		"Wk D- Wk W- Wk", // p U
+		"Wk D- Wk W- Wk", // p ∅
+		"Wk D- Wk W- Wk", // p o
+	},
+	"back live": {
+		"Wd Wk Wk W- Wk", // p W
+		"Bd Ss Ss B- Ss", // p F
+		"Wd Wk Wk W- Wk", // p U
+		"Wd Wk Wk W- Wk", // p ∅
+		"Wd Wk Wk W- Wk", // p o
+	},
+	"draw stop": {
+		"Bd Dk Dk D- Dk", // p W
+		"Bd Uk Uk U- Uk", // p F
+		"Bd Uk Uk U- Uk", // p U
+		"Bd Ss Ss B- Ss", // p ∅
+		"Bd Uk Uk U- Uk", // p o
+	},
+	"draw live": {
+		"Bd Dk Dk D- Dk", // p W
+		"Bd Uk Uk U- Uk", // p F
+		"Bd Uk Uk U- Uk", // p U
+		"Bd Ss Ss B- Ss", // p ∅
+		"Bd Uk Uk U- Uk", // p o
+	},
+	"put-back stop": {
+		"Wk D- Wk W- Wk", // p W
+		"Bk Bk Bk B- Bk", // p F
+		"Wk D- Wk W- Wk", // p U
+		"Wk D- Wk W- Wk", // p ∅
+		"Wk D- Wk W- Wk", // p o
+	},
+	"put-back live": {
+		"Wk Wk Wk W- Wk", // p W
+		"Bk Bk Bk B- Bk", // p F
+		"Wk Wk Wk W- Wk", // p U
+		"Wk Wk Wk W- Wk", // p ∅
+		"Wk Wk Wk W- Wk", // p o
+	},
+}
+
+func TestJudgeTable(t *testing.T) {
+	t.Parallel()
+	var got strings.Builder
+	bad := 0
+	for i, op := range judgeOps {
+		for m, live := range []bool{false, true} {
+			fmt.Fprintf(&got, "\t%q: {\n", op.name+[]string{" stop", " live"}[m])
+			for r, p := range judgeObjects {
+				var cells []string
+				for _, s := range judgeObjects {
+					cells = append(cells, judgeCell(t, i, p, s, live))
+				}
+				row := strings.Join(cells, " ")
+				fmt.Fprintf(&got, "\t\t%q, // p %s\n", row, p)
+				key := op.name + []string{" stop", " live"}[m]
+				if want, ok := judgeTable[key]; !ok || want[r] != row {
+					bad++
+					t.Errorf("%s, the path holding %s: %s; want %s", key, p, row, want[r])
+				}
+			}
+			fmt.Fprintf(&got, "\t},\n")
+		}
+	}
+	if bad > 0 {
+		t.Logf("the table as judged:\n%s", got.String())
+	}
+}

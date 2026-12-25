@@ -301,18 +301,28 @@ type journal struct {
 	// Gen is the mark of this journal, made anew for each: a record of
 	// the log is this journal's only if it carries it (ADR-037 A 10).
 	Gen string `json:"gen,omitempty"`
+	// Root is the identity of the scope's directory the journal is of
+	// (tree.self): a recovery takes the journal up only in that
+	// directory. "" where the system gives none.
+	Root string `json:"root,omitempty"`
 	// Stage is the identity of the staging directory the Worker made,
 	// and Steps say, by path, what the Worker did there (ADR-037 A 6):
 	// both are read from the log (logFile), not from the head.
 	Stage string           `json:"-"`
 	Steps map[string]*step `json:"-"`
+	// Kept are the names in the kept directory the ending of this
+	// journal keeps something as, each recorded before it is used
+	// (tree.keeping): what is flushed before the journal goes, also by
+	// the recovery after a stop (Codex R5-M1). Read from the log.
+	Kept []string `json:"-"`
 	// logLen is how much of the log is whole records of this journal:
 	// what follows is cut before anything is added (openLog).
 	logLen int64
 }
 
 // record is one line of the journal's log: the staging directory the
-// Worker made (Stage), or what is now known of one path (Path, Step),
+// Worker made (Stage), what is now known of one path (Path, Step), or a
+// name in the kept directory something is about to be kept as (Kept),
 // whole, with the mark of the journal it is of (G). The last line of a
 // path is what is known of it.
 type record struct {
@@ -320,6 +330,7 @@ type record struct {
 	Stage string `json:"stage,omitempty"`
 	Path  string `json:"path,omitempty"`
 	Step  *step  `json:"step,omitempty"`
+	Kept  string `json:"kept,omitempty"`
 }
 
 // newGen makes the mark of a journal.
@@ -342,6 +353,8 @@ type journalLog interface {
 // fileLog is the journal's log in the directory of a scope's records.
 type fileLog struct {
 	f *os.File
+	// dir is the directory of the scope's records (logSyncFaults).
+	dir string
 	// gen is the mark of the journal: every record added carries it.
 	gen string
 	// nosync leaves out the flush to the disk (the tests that stop no
@@ -358,8 +371,8 @@ func createLog(dir, gen string) (*fileLog, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &fileLog{f: f, gen: gen, nosync: !synced(dir)}
-	if err := l.sync(); err == nil {
+	l := &fileLog{f: f, dir: dir, gen: gen, nosync: !synced(dir)}
+	if err = l.sync(); err == nil {
 		err = syncDir(dir)
 	}
 	if err != nil {
@@ -386,7 +399,7 @@ func openLog(dir string) (*fileLog, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &fileLog{f: f, gen: gen, nosync: !synced(dir)}
+	l := &fileLog{f: f, dir: dir, gen: gen, nosync: !synced(dir)}
 	info, err := f.Stat()
 	if err == nil && info.Size() != keep {
 		err = f.Truncate(keep)
@@ -415,11 +428,21 @@ func (l *fileLog) add(r record) error {
 }
 
 func (l *fileLog) sync() error {
+	if fault, ok := logSyncFaults.Load(l.dir); ok {
+		if err := fault.(func() error)(); err != nil {
+			return err
+		}
+	}
 	if l.nosync {
 		return nil
 	}
 	return l.f.Sync()
 }
+
+// logSyncFaults, in tests, holds for a directory of records what flushing
+// the journal's log there returns (a func() error), before it is flushed.
+// In the Worker it is empty.
+var logSyncFaults sync.Map
 
 func (l *fileLog) close() {
 	if l != nil {
@@ -439,9 +462,19 @@ func synced(dir string) bool {
 	return !no
 }
 
+// syncFaults, in tests, holds for a directory of records what flushing its
+// names returns (a func() error): an error that comes after the write it
+// follows took effect. In the Worker it is empty.
+var syncFaults sync.Map
+
 func syncDir(dir string) error {
 	if !synced(dir) {
 		return nil
+	}
+	if fault, ok := syncFaults.Load(dir); ok {
+		if err := fault.(func() error)(); err != nil {
+			return err
+		}
 	}
 	d, err := os.Open(dir)
 	if err != nil {
@@ -456,20 +489,22 @@ func syncDir(dir string) error {
 var errDamaged = errors.New("configsync: the journal's log is damaged: it is not read, and nothing is added to it (docs/runbooks/RECOVERY.md)")
 
 // replay reads the records of a log into j, and returns how much of raw
-// they are. A record is of j only with its mark (Gen): a log whose first
-// record is of another journal was left by that one, and nothing of it is
-// read. A last line that is cut short, or is no record, was not written
-// whole before a stop: what it would have said was not yet done (every
-// move is recorded durably before it is made). A line that is no record
-// with a record of j after it is damage (errDamaged).
+// they are. A record is of j only with its mark (Gen): a log none of whose
+// records is of j, and whose first is a whole record of another journal,
+// was left by that one, and nothing of it is read. A last line that is cut
+// short, or is no record, was not written whole before a stop: what it
+// would have said was not yet done (every move is recorded durably before
+// it is made). A line that is no record of j, whatever it is and wherever
+// it stands, with a record of j after it is damage (errDamaged): what j
+// recorded is not read as nothing.
 func (j *journal) replay(raw []byte) (int, error) {
-	j.Stage, j.Steps = "", map[string]*step{}
+	j.Stage, j.Steps, j.Kept = "", map[string]*step{}, nil
 	read := func(line []byte) (record, bool) {
 		var r record
 		if json.Unmarshal(line, &r) != nil {
 			return r, false
 		}
-		return r, r.Stage != "" || (r.Path != "" && r.Step != nil)
+		return r, r.Stage != "" || (r.Path != "" && r.Step != nil) || r.Kept != ""
 	}
 	n := 0
 	for n < len(raw) {
@@ -479,10 +514,6 @@ func (j *journal) replay(raw []byte) (int, error) {
 		}
 		r, ok := read(raw[n : n+end])
 		if !ok || r.G != j.Gen {
-			if n == 0 && ok {
-				// The log of another journal.
-				return 0, nil
-			}
 			for rest := raw[n+end+1:]; len(rest) > 0; {
 				line, after, whole := bytes.Cut(rest, []byte{'\n'})
 				if later, ok := read(line); whole && ok && later.G == j.Gen {
@@ -490,15 +521,23 @@ func (j *journal) replay(raw []byte) (int, error) {
 				}
 				rest = after
 			}
+			if n == 0 && ok {
+				// The log of another journal: no record of this one is
+				// in it.
+				return 0, nil
+			}
 			if ok {
 				// A record of another journal after records of this one.
 				return 0, errDamaged
 			}
 			break
 		}
-		if r.Stage != "" {
+		switch {
+		case r.Stage != "":
 			j.Stage = r.Stage
-		} else {
+		case r.Kept != "":
+			j.Kept = append(j.Kept, r.Kept)
+		default:
 			j.Steps[r.Path] = r.Step
 		}
 		n += end + 1

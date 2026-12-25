@@ -256,8 +256,8 @@ func TestR4CodexH4AnUndoingWhoseStagedOriginalIsGone(t *testing.T) {
 // Codex R4-H7, the command. A save lands right before the exchange of
 // config resolve and comes out of it, and the record of the journal that
 // follows cannot be written. The command reports the failure; its journal
-// stays, because a save has not gone back, and the Worker that runs next
-// gives the save its place back.
+// stays until the save has gone back: at once, from the disk, or by the
+// Worker that runs next.
 func TestR4CodexH7ACommandWhoseJournalFailsKeepsWhatIsUnfinished(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -293,8 +293,15 @@ func TestR4CodexH7ACommandWhoseJournalFailsKeepsWhatIsUnfinished(t *testing.T) {
 	if cmdErr == nil {
 		t.Fatal("the command reported no failure")
 	}
-	if j := e.journalOf(e.personal); j == nil {
-		t.Error("the journal is gone while a save has not gone back")
+	// The error ended the command's run, and what it left was taken up at
+	// once from the disk (round 6, stop on error): the save went back
+	// then, and the journal went only after that. (Before, the journal
+	// stayed for the Worker that runs next; what must hold is the same:
+	// nothing unfinished is lost with it.)
+	if j := e.journalOf(e.personal); j != nil {
+		e.holds("personal/a.md", "mine\n")
+	} else {
+		e.holds("personal/a.md", "saved meanwhile\n")
 	}
 	e.restart()
 	e.someLooks(4)
@@ -306,7 +313,7 @@ func TestR4CodexH7ACommandWhoseJournalFailsKeepsWhatIsUnfinished(t *testing.T) {
 
 // Codex R4-H7, Syncer.put. A file of the shared revision that went missing
 // is written again, and the step right after its move fails: what the move
-// did is not judged yet. The journal stays until it is (the next look).
+// did is not judged yet. The journal stays until it is.
 func TestR4CodexH7APutThatFailsMidwayKeepsItsJournal(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -328,8 +335,13 @@ func TestR4CodexH7APutThatFailsMidwayKeepsItsJournal(t *testing.T) {
 	if !failed {
 		t.Fatal("the file was not written again")
 	}
+	// The error ended the run, and the move was judged at once from the
+	// disk (round 6, stop on error): the file is there and the journal
+	// went after that. (Before, the journal stayed for the next look; what
+	// must hold is the same: the journal goes only once the move is
+	// judged.)
 	if j := e.journalOf(e.shared); j == nil {
-		t.Error("the journal is gone while a move is not judged")
+		e.holds("shared/a.md", "A\n")
 	}
 	e.someLooks(2)
 	e.holds("shared/a.md", "A\n")

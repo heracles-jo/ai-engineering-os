@@ -149,28 +149,36 @@ func (t tree) removeDir(name string) error {
 // makeDirs makes the directory dir of the scope and those on its way that
 // are not there. One that is there as a link or a file is errUnsafePath.
 func (t tree) makeDirs(dir string) error {
+	_, err := t.madeDirs(dir)
+	return err
+}
+
+// madeDirs is makeDirs, and says whether it made dir itself (the last
+// directory of the way).
+func (t tree) madeDirs(dir string) (made bool, err error) {
 	if dir == "." || dir == "" {
-		return nil
+		return false, nil
 	}
 	fd, err := t.dirAt(".")
 	if err != nil {
-		return err
+		return false, err
 	}
 	for _, name := range strings.Split(dir, "/") {
 		err := unix.Mkdirat(fd, name, 0o755)
 		if err != nil && !errors.Is(err, unix.EEXIST) {
 			unix.Close(fd)
-			return pathErr(err)
+			return false, pathErr(err)
 		}
+		made = err == nil
 		next, err := unix.Openat(fd, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 		unix.Close(fd)
 		if err != nil {
-			return pathErr(err)
+			return false, pathErr(err)
 		}
 		fd = next
 	}
 	unix.Close(fd)
-	return nil
+	return made, nil
 }
 
 // identity says which file is at name of the scope (its device and inode),
@@ -190,6 +198,11 @@ func (t tree) identity(name string) (string, error) {
 	}
 	return strconv.FormatUint(uint64(st.Dev), 10) + ":" + strconv.FormatUint(uint64(st.Ino), 10), nil
 }
+
+// self is the identity of the scope's directory itself, from the handle
+// the tree holds (device and inode): what a journal is bound to, and what
+// a recovery compares before it takes the journal up (ADR-037 A 6).
+func (t tree) self() (string, error) { return t.identity(".") }
 
 // openFile opens the file name of the scope to read, not following a
 // link at it or on its way.
@@ -357,6 +370,17 @@ func (t tree) move(d *staging, name, p string, how renameHow, out bool) error {
 		return err
 	}
 	defer unix.Close(dir)
+	if t.parent != "" {
+		// The directory opened is the one the Worker looked at, and the
+		// move goes through this handle (Codex R5-M2).
+		var st unix.Stat_t
+		if err := unix.Fstat(dir, &st); err != nil {
+			return pathErr(err)
+		}
+		if idOf(&st) != t.parent {
+			return errUnsafePath
+		}
+	}
 	if out {
 		return renameAt(dir, path.Base(p), d.fd, name, how)
 	}
@@ -470,6 +494,13 @@ func (t tree) flushDirs(paths []string) error {
 			}
 			seen[dir] = true
 			fd, err := t.dirAt(dir)
+			if err == nil {
+				// The seam, for tests of the order of the endings.
+				if cerr := t.check("flushdir", dir); cerr != nil {
+					unix.Close(fd)
+					return cerr
+				}
+			}
 			switch {
 			case err == nil:
 				dirs = append(dirs, os.NewFile(uintptr(fd), dir))

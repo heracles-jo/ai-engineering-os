@@ -10,12 +10,16 @@ import (
 // The receiving side of errStateReread (the engine's signal that the
 // recovery ran from the disk): at each place follow enters the engine, a
 // look that meets it writes nothing of the record it held from before and
-// reports nothing from it, and Once says so. The engine of this tree does
-// not give the signal yet: it is given here through the test seam
-// (Syncer.fault), at a step after which the engine itself writes no
-// record. At that moment the seam writes a record of its own, standing for
-// what the recovery left on the disk; it must be on the disk as it was
-// when the look ends.
+// reports nothing from it, and Once says so. The signal is given here
+// through the test seam (Syncer.fault), at a step after which the engine
+// itself writes no record. At that moment the seam writes a record of its
+// own, standing for what the recovery left on the disk; it must be on the
+// disk as it was when the look ends. (Merged with the engine that gives
+// the signal: the seam's error stops the run there, and the recovery
+// cannot read that record again, so the engine's own answer is
+// apply.not_undone, under which nothing is reported from the record
+// held. Where the recovery reads the record again, the look's report is
+// of that record: TestR4CodexM2AParentMovedAwayDuringARemovalIsNotApplied.)
 func TestR6S8ALookThatMustReReadWritesNothingItHeld(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
