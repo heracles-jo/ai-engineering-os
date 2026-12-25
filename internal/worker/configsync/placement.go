@@ -97,9 +97,13 @@ type step struct {
 	Save    *object `json:"save,omitempty"`
 	Over    *object `json:"over,omitempty"`
 	OverOwn bool    `json:"overOwn,omitempty"`
-	// Doubt says the save was found after a stop, where the Worker held
-	// nothing: it goes back as any save does, and the path is marked
-	// then (Uncertain), as nobody saw it come out.
+	// Doubt says a save was found after a stop, where the Worker held
+	// nothing: it goes back as any save does, and the path is marked, as
+	// nobody saw it come out (ADR-037 A 6; the owner's question Q-A is
+	// about this row). It is in the journal, durably, before the save is
+	// moved (judge records it so after a stop), and it is never cleared
+	// (J3): a further stop finds it in the journal, and the ending marks
+	// every path whose step says so (uncertainties).
 	Doubt bool `json:"doubt,omitempty"`
 	// User is the user's save, back in place and found there, or what the
 	// user left at the path after the Worker's move (a later save, or
@@ -919,13 +923,9 @@ const correctTries = 64
 // the save come out); nil after a stop: each is then the object recorded
 // only by identity and content, and a save that is not is kept, the path
 // left as it is, uncertain. A save found after a stop (st.Doubt) goes back
-// in the same way, and the path is marked then.
+// in the same way; its mark is not made here (uncertainties).
 func (p *placer) correct(at string, st *step, save, over *pin) error {
-	err := p.give(at, st, save, over)
-	if err != nil || !st.Doubt || st.Uncertain {
-		return err
-	}
-	return p.uncertainNow(at, st)
+	return p.give(at, st, save, over)
 }
 
 func (p *placer) give(at string, st *step, save, over *pin) error {
@@ -1722,7 +1722,7 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		case there.o.ID == "" && there.o.Sum == absent:
 			// Something else than what was read came out, and nothing
 			// is at the path: it goes back there.
-			st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &object{}, false, !live
+			st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &object{}, false, st.Doubt || !live
 			if kind == moveDraw {
 				st.Placed = nil
 			}
@@ -1784,7 +1784,7 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 				// the move put there: the Worker's file (deleted when it
 				// comes out) or, where a save was given its place back, a
 				// save of the user's that is the earlier one now (kept).
-				st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &m, kind != moveGive, !live
+				st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &m, kind != moveGive, st.Doubt || !live
 				st.Back = false
 			}
 		case x.is(&m) && !live:
@@ -2169,8 +2169,19 @@ func (p *placer) withdraw(c change, st *step) error {
 func (p *placer) uncertainties() map[string]conflict {
 	out := map[string]conflict{}
 	for _, c := range p.j.Changes {
-		if st := p.j.Steps[c.Path]; st != nil && st.Uncertain {
+		st := p.j.Steps[c.Path]
+		switch {
+		case st == nil:
+		case st.Uncertain:
 			out[c.Path] = conflict{Base: c.Before, Mine: st.Mine, Theirs: c.After}
+		case st.Doubt:
+			// A save found after a stop: marked, whatever came of it
+			// since (J3). Mine is what the path holds now.
+			mine := unsafe
+			if now, err := p.t.at(c.Path); err == nil {
+				mine = now.Sum
+			}
+			out[c.Path] = conflict{Base: c.Before, Mine: mine, Theirs: c.After}
 		}
 	}
 	return out
