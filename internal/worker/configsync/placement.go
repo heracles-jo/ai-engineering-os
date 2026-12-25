@@ -748,6 +748,20 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 			}
 		}
 	}
+	// The directory of a file to be removed is looked at before the file
+	// is pinned, and again after: the identity kept is then the one of
+	// the directory the file was pinned in. Taken after the pin only, a
+	// directory moved away and made again in between was compared with
+	// itself, and its new, empty self removed (pre-review check C1 of
+	// round 6, not a reviewer of this PR).
+	parent := ""
+	if dir := path.Dir(c.Path); c.After == absent && dir != "." {
+		id, err := p.t.identity(dir)
+		if err != nil {
+			return nil, refuse("apply.changed_meanwhile")
+		}
+		parent = id
+	}
 	now, err := p.t.pin(c.Path)
 	if err != nil {
 		return nil, fmt.Errorf("configsync: look at %s: %w", c.Path, err)
@@ -769,14 +783,16 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 			return nil, err
 		}
 		if dir := path.Dir(c.Path); dir != "." {
-			// The directory looked at. Held open it is not: an identity
-			// cannot be another directory's while this one exists, and a
-			// directory that went away took the file with it or left it
-			// where it went (takeOut).
-			if pr.dir, err = p.t.identity(dir); err != nil {
+			// The directory looked at before the pin, and the same one
+			// still. Held open it is not: an identity cannot be another
+			// directory's while this one exists, and a directory that
+			// went away took the file with it or left it where it went
+			// (takeOut).
+			if id, err := p.t.identity(dir); err != nil || id != parent {
 				pr.close()
 				return nil, refuse("apply.changed_meanwhile")
 			}
+			pr.dir = parent
 		}
 		st.Moving, st.Kind, st.From, st.To = &now.o, moveTake, &now.o, st.fresh("held")
 	default:
