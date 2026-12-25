@@ -57,11 +57,11 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"again, so --mine of a path that holds no file here is refused; --theirs writes\n" +
 			"the configuration's file there. --theirs replaces a shared file only while\n" +
 			"it holds what the Worker found at its last look (what status shows): a file\n" +
-			"saved since is left as it is until the Worker has looked again. In a shared\n" +
-			"directory other than the one the Worker last looked at (another --sync-dir,\n" +
-			"or the directory made anew), even one holding the same bytes, neither --mine\n" +
-			"nor --theirs changes anything, and the mark stays, until the Worker has looked\n" +
-			"at it.\n\n" +
+			"saved since is left as it is until the Worker has looked again. An uncertain\n" +
+			"path is resolved only in the directory the Worker found it in: in another\n" +
+			"(another --sync-dir, the directory made anew or remounted), even one holding\n" +
+			"the same bytes, neither --mine nor --theirs changes anything, and the mark\n" +
+			"stays, until the Worker has looked at it there.\n\n" +
 			"Without --personal or --shared the path says which scope is meant: the one in\n" +
 			"which it is in conflict or uncertain. A path that is so in both is not\n" +
 			"resolved, and nothing is changed, until the scope is named; nor is one while a\n" +
