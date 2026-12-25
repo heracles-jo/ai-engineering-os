@@ -8,6 +8,7 @@ package configsync
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -352,4 +353,102 @@ func TestR5CodexH1NothingComesOutOfAMoveIntoAnEmptyPath(t *testing.T) {
 	e.holds("personal/a.md", "mine\n")
 	e.neverPublished("a.md", "foreign\n")
 	e.keeps("personal", "a.md", "foreign\n")
+}
+
+// Codex R5-H2 (TestZZMissedMark, TestZZDoubt), Claude R5-L1
+// (TestX5ADoubtfulSaveAndASecondStop, TestX5AForeignObjectOutAndASecondStop).
+// An application stops right after its exchange, and what came out is not
+// what the Worker held: a save by rename made right before the exchange,
+// or another program's file put at the staged name. The recovery gives it
+// its place back and marks the path. A second stop at any boundary of
+// that recovery changes neither: the mark is on the disk before the
+// corrective move (J3, J7), and nothing takes it away.
+func TestR5ADoubtfulSaveIsMarkedAfterASecondStop(t *testing.T) {
+	t.Parallel()
+	evilThenCrash := action{"crash", false, func(m *matrixCell) error { _ = m.replaceEntry(false); panic(crash{}) }}
+	for _, fail := range []failMode{failNone, failMid} {
+		trace := runMatrix(t, matrixRun{op: matrixOps[0], fail: fail}).trace
+		iMove, iAfter := -1, -1
+		for i, b := range trace {
+			if iMove < 0 && b == "rename "+matrixPath {
+				iMove = i
+			}
+			if iMove >= 0 && iAfter < 0 && b == "after "+matrixPath {
+				iAfter = i
+			}
+		}
+		if iMove < 0 || iAfter < 0 {
+			t.Fatalf("trace: %v", trace)
+		}
+		for _, c := range []struct {
+			name string
+			run  matrixRun
+		}{
+			{"a save by rename", matrixRun{op: matrixOps[0], fail: fail, at: map[int]action{iMove: actionNamed("save by rename"), iAfter: actionNamed("crash")}}},
+			{"another program's file", matrixRun{op: matrixOps[0], fail: fail, at: map[int]action{iAfter: evilThenCrash}}},
+		} {
+			name := fmt.Sprintf("%s, fails %d", c.name, fail)
+			one := runMatrix(t, c.run)
+			if _, u := one.ledger.Uncertain[matrixPath]; !u || one.journal {
+				t.Fatalf("%s, one stop: marked %v, journal left %v", name, u, one.journal)
+			}
+			for k, b := range one.recTrace {
+				run := c.run
+				run.rec = map[int]action{k: actionNamed("stop")}
+				two := runMatrix(t, run)
+				if _, u := two.ledger.Uncertain[matrixPath]; !u {
+					t.Errorf("%s, a second stop at %q: the path holds %q and is not marked (journal left %v)", name, b, two.files[matrixPath], two.journal)
+				}
+				if two.files[matrixPath] != one.files[matrixPath] {
+					t.Errorf("%s, a second stop at %q: the path holds %q; after one stop %q", name, b, two.files[matrixPath], one.files[matrixPath])
+				}
+				for _, bad := range two.check(run) {
+					t.Errorf("%s, a second stop at %q: %s", name, b, bad)
+				}
+			}
+		}
+	}
+}
+
+// Codex R5-H2, through the Worker: revision two replaces A with B in a
+// personal scope; another program puts its file at the staged name A came
+// out to, and the Worker stops before it reads that name. The recovery
+// finds a save nobody saw come out, and stops again right after it gave
+// it its place back. After a third start and a later revision that keeps
+// A, the path is marked, and the other program's file is never published.
+func TestR5CodexH2ASecondStopKeepsTheMark(t *testing.T) {
+	t.Parallel()
+	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"a.md": "B\n", "b.md": "b1\n"})
+	if !e.stopAt(func(step, p string) error {
+		if step == justMoved && p == "a.md" {
+			if !e.replaceStaged("personal", "A\n", "foreign\n") {
+				t.Fatal("A is not in the staging directory after the exchange")
+			}
+			panic(crash{})
+		}
+		return nil
+	}) {
+		t.Fatal("the application did not stop")
+	}
+	e.restart()
+	afters := 0
+	if !e.stopAt(func(step, p string) error {
+		// The recovery's first move at the path gives the save back.
+		if step == justMoved && p == "a.md" {
+			if afters++; afters == 1 {
+				panic(crash{})
+			}
+		}
+		return nil
+	}) {
+		t.Fatal("the recovery did not stop")
+	}
+	e.restart()
+	e.someLooks(3)
+	e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "b.md": "b4\n"})
+	e.someLooks(4)
+	if u := e.unsure(e.personal); len(u) != 1 || u[0] != "a.md" {
+		t.Errorf("marked: %v; want a.md", u)
+	}
+	e.neverPublished("a.md", "foreign\n")
 }
