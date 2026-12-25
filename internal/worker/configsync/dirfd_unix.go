@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -532,7 +533,12 @@ func (d *staging) link(from, to string) error {
 	return &os.LinkError{Op: "link", Old: from, New: to, Err: err}
 }
 
-// names lists the entries of the directory.
+// names lists the entries of the directory, in the order of their names:
+// what is done with them one after the other (clean) is done in the same
+// order in every run and on every system, whatever order the file system
+// gives them in. (The names of directories on their way in or out hold
+// the time: in the file system's order, two recoveries of the same stop
+// went through the same entries in different orders.)
 func (d *staging) names() ([]string, error) {
 	fd, err := unix.Openat(d.fd, ".", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
 	if err != nil {
@@ -540,7 +546,9 @@ func (d *staging) names() ([]string, error) {
 	}
 	f := os.NewFile(uintptr(fd), tmpDir)
 	defer f.Close()
-	return f.Readdirnames(-1)
+	names, err := f.Readdirnames(-1)
+	slices.Sort(names)
+	return names, err
 }
 
 // move moves name of the staging directory to p of the scope (out
