@@ -291,3 +291,21 @@ func TestR6CodexM1WhatWasKeptIsFlushedAfterAStop(t *testing.T) {
 		t.Fatalf("kept aside: %q", k)
 	}
 }
+
+// The directory a revision empties and fills again in one batch: the
+// removal of its last file takes it, the first new file makes it again,
+// and the next new files go through that one, the Worker's own (the check
+// of Codex R5-M2 refused them before this: the identity it compared was
+// the directory's that went).
+func TestR6CodexM2ADirectoryEmptiedAndFilledAgainIsApplied(t *testing.T) {
+	t.Parallel()
+	e, _, two := atFirstOwn(t,
+		map[string]string{"d/a.md": "a\n", "d/b.md": "b\n"},
+		map[string]string{"d/c.md": "c\n", "d/d.md": "d\n"})
+	e.mustOnce()
+	if l := e.onDisk(e.personal); l.RevisionID != two.ID {
+		t.Fatalf("not applied: %+v", e.last(e.personal))
+	}
+	e.holds("personal/d/c.md", "c\n")
+	e.holds("personal/d/d.md", "d\n")
+}
