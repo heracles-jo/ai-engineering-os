@@ -1596,12 +1596,19 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 	if err := p.sync(); err != nil {
 		return &errJournalStays{errors.Join(left, err)}
 	}
-	if u := p.uncertainties(); len(u) > 0 && l == nil {
+	u := p.uncertainties()
+	if len(u) > 0 && l == nil {
 		// The caller holds no record that is the disk's: the journal is
 		// taken up from the disk, and marked there.
 		return &errJournalStays{errors.Join(left, errors.New("configsync: a path ended uncertain in a run that holds no record"))}
-	} else if err := mark(u, l, dir); err != nil {
+	}
+	retired := p.retire(l)
+	if err := mark(u, l, dir); err != nil {
 		return errors.Join(left, err)
+	} else if retired && len(u) == 0 {
+		if err := l.save(dir); err != nil {
+			return errors.Join(left, err)
+		}
 	}
 	if seam {
 		if err := t.check("marked", ""); err != nil {
@@ -1636,6 +1643,25 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 		}
 	}
 	return removeJournal(dir)
+}
+
+// retire takes out of l's files never placed here (Unplaced) those the
+// journal of p put in place and verified there, a file of files written
+// again (put): the record says so before the journal goes, in the same
+// write as the marks, so that a removal right after is the user's and the
+// file is not written again (Codex R6-H2). It says whether l changed.
+func (p *placer) retire(l *ledger) bool {
+	if l == nil || p.j.Kind != "put" {
+		return false
+	}
+	changed := false
+	for _, c := range p.j.Changes {
+		if st := p.j.Steps[c.Path]; st != nil && st.Placed != nil && !st.Uncertain && !st.Doubt && l.Unplaced[c.Path] {
+			delete(l.Unplaced, c.Path)
+			changed = true
+		}
+	}
+	return changed
 }
 
 // recheck lets go of the staging directory the Worker made when it is no
