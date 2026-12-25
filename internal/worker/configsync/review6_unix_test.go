@@ -89,3 +89,37 @@ func TestR6MutAEveryMoveFollowsAFlushOfItsRecord(t *testing.T) {
 		t.Fatalf("the revision was not applied")
 	}
 }
+
+// Pre-review check MUT-H (a test gap). J5: the record of the revision is
+// installed and the flush of the directory's names after it fails; the
+// disk says the revision is applied (advance's errStateReread branch).
+// The look reports it applied, with no failure, and the scope is not
+// stalled: the test of Codex R5-H4 A restarts the Worker before it looks,
+// which drops the stall, so it passed without that branch. (Written by
+// the check's verifier; taken over here.)
+func TestR6MutHARecordOnDiskThenAFlushFailedIsNoFailure(t *testing.T) {
+	t.Parallel()
+	e, _, two := atFirstOwn(t, map[string]string{"a.md": "A\n"}, map[string]string{"a.md": "A\n", "added.md": "new\n"})
+	failed := e.failFlush(e.personal, func() bool { return e.onDisk(e.personal).GitCommit == two.GitCommit })
+	reports := len(e.plane.reports)
+	_ = e.once()
+	if !*failed {
+		t.Fatal("no flush followed the record of the revision: the test does not run what it names")
+	}
+	if _, stalled := e.syncer.stalled[e.personal.ID]; stalled {
+		t.Errorf("the scope is stalled after an applied revision")
+	}
+	sent := false
+	for _, r := range e.plane.reports[reports:] {
+		if r.ScopeID != e.personal.ID {
+			continue
+		}
+		sent = true
+		if r.Failed || r.AppliedRevisionID != two.ID {
+			t.Errorf("reported for an applied revision: %+v", r)
+		}
+	}
+	if !sent {
+		t.Error("the look sent no report of the scope")
+	}
+}
