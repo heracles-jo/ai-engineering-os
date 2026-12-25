@@ -566,6 +566,61 @@ func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 	}
 }
 
+// W5, making: what gets the name of a level is the directory the Worker
+// made and holds. In the instant between the making and the move (the
+// seam "mkdir"), the directory at its name in the staging directory is
+// exchanged for another, with a file in it. That one does not become a
+// directory of the scope: it goes back to the staging directory and is
+// kept as what is not known, and the Worker makes the level again.
+//
+// (Another program acting inside the staging directory is row 12 of the
+// fault model, whose answer is awaited. This pins what the code does now
+// in that event, not an answer to it.)
+func TestWhatGetsTheNameOfALevelIsTheDirectoryTheWorkerMade(t *testing.T) {
+	t.Parallel()
+	c := wayOne(t, map[string]string{"top.md": "t\n"}, change{Path: "f/y.md", Before: absent, After: waySum("B\n")})
+	done := false
+	err := c.apply(func(step, p string) error {
+		if step != "mkdir" || p != "f" || done {
+			return nil
+		}
+		entries, err := os.ReadDir(filepath.Join(c.dir, tmpDir))
+		if err != nil {
+			return err
+		}
+		for _, e := range entries {
+			if !strings.HasPrefix(e.Name(), "dir-") {
+				continue
+			}
+			at := filepath.Join(c.dir, tmpDir, e.Name())
+			if err := os.Rename(at, filepath.Join(c.dir, tmpDir, "moved-away")); err != nil {
+				return err
+			}
+			if err := os.Mkdir(at, 0o755); err != nil {
+				return err
+			}
+			done = true
+			return os.WriteFile(filepath.Join(at, "other.md"), []byte("o\n"), 0o644)
+		}
+		return nil
+	})
+	if !done {
+		t.Fatalf("nothing was exchanged: the test does not run what it names (%v)", err)
+	}
+	if fileHoldsOrNone(c.dir, "f/other.md") != "" {
+		t.Fatal("a directory that was not the Worker's got the name of a directory of the scope")
+	}
+	if err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "B\n" {
+		t.Fatalf("the revision is not applied: %v", err)
+	}
+	if !holdsAnywhere(t, c.dir, "o\n") {
+		t.Fatal("the file of the directory that was put in the staging directory is gone")
+	}
+	if c.journal() {
+		t.Fatal("the journal is left")
+	}
+}
+
 // W4. A path that waits for its way keeps the journal, whatever else the
 // run that found it so returns: the journal's staying is said by the
 // step, in the one place that says it (unfinished).

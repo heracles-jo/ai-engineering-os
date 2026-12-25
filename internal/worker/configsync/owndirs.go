@@ -35,8 +35,13 @@ import (
 //     the journal and the staging directory stay, the path is marked, and
 //     each later run proves again before it does anything there.
 //   - W5, directories made and removed (makeWay, clearWay): only where W1
-//     says, by tree.makeLevel and tree.removeLevel, each told in the
-//     journal before it is done, and none while the log cannot be written.
+//     says, by tree.makeLevel and tree.removeLevel, through the proven
+//     directory above and on the directory held, never by a name alone. A
+//     removal is told in the journal, durably, before it is made; a
+//     directory made is told right after it has its name (told before,
+//     a stop in between left a record of a directory that never was
+//     there, which no later run could prove). None is made or removed
+//     while the log cannot be written.
 //   - W6, what is not proven: a step of a journal written before the
 //     directories were recorded (taken as they are, as that build did); a
 //     system that gives no identity of a directory (every level is taken
