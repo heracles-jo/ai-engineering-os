@@ -709,17 +709,21 @@ func loadJournal(dir string) (*journal, error) {
 		return nil, fmt.Errorf("configsync: the journal is of version %d, which this Worker does not read: nothing is done in this scope until it is dealt with (docs/runbooks/RECOVERY.md)", j.Version)
 	}
 	j.Steps = map[string]*step{}
-	if j.Version == journalVersion {
-		raw, err := os.ReadFile(filepath.Join(dir, logFile))
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
-		}
-		n, err := j.replay(raw)
-		if err != nil {
-			return nil, err
-		}
-		j.logLen = int64(n)
+	// The log is read whatever the version of the head: a journal of
+	// version 1 had none when its Worker wrote it, and has the records of
+	// the recovery that took it up since (what it kept aside, what it
+	// marked), under no mark of a journal, as its head has none. Not
+	// read, they were cut off by the next recovery, and with them what
+	// that one owed (Codex R5-M1 in the eighth review).
+	raw, err := os.ReadFile(filepath.Join(dir, logFile))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
 	}
+	n, err := j.replay(raw)
+	if err != nil {
+		return nil, err
+	}
+	j.logLen = int64(n)
 	return &j, nil
 }
 

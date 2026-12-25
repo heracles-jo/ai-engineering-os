@@ -2429,6 +2429,12 @@ func (e *errNotUndone) Unwrap() []error {
 func (t tree) apply(a application, j *journal) error {
 	p, log, err := t.started(a.dir, j)
 	if err != nil {
+		var stays *errJournalStays
+		if errors.As(err, &stays) {
+			// The beginning failed after the journal told of something:
+			// it is taken up from the disk as after any stop.
+			return t.stopped(a, stays.err)
+		}
 		return err
 	}
 	err = t.forward(p, a, j.Changes)
@@ -2517,9 +2523,33 @@ func (t tree) takeUp(a application) error {
 		// What a merge wrote down is of an application, and there is
 		// none; a staging directory left is of none either.
 		dropKept(a.dir)
-		return t.sweep()
+		return t.keepLeft(a)
 	}
 	return t.recover(a, j, j.ToCommit == l.GitCommit || j.Kind == "put")
+}
+
+// keepLeft keeps whole a staging directory left where no journal is.
+// The keeping is told in a journal of its own, of no change, as every
+// keeping is (newPlacer), and ends as every journal does (conclude): the
+// names are flushed before the journal goes, and where the flush fails
+// the journal stays, and the next start flushes them. Kept with nothing
+// written down, a failed flush left nothing to find the keeping by (Codex
+// R5-M1 in the eighth review). Nothing is written where no staging
+// directory is left.
+func (t tree) keepLeft(a application) error {
+	if _, err := t.root.Lstat(tmpDir); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	j := &journal{Version: journalVersion, Kind: "put", FromCommit: a.l.GitCommit, ToCommit: a.l.GitCommit, ToRevision: a.l.RevisionID}
+	p, log, err := t.started(a.dir, j)
+	if err != nil {
+		return err
+	}
+	defer log.close()
+	defer p.close()
+	return t.conclude(p, a.dir, a.l, nil, false)
 }
 
 // errOtherDirectory: an application that did not end was made in another
@@ -2528,7 +2558,9 @@ var errOtherDirectory = errors.New("configsync: an application that did not end 
 
 // started writes the head of the journal j under dir, starts its log, and
 // begins placing (tree.begin). Where it cannot begin, nothing of the
-// journal stays.
+// journal stays, unless the beginning already kept something aside under
+// it (a staging directory left before): the journal that tells of that
+// stays then (*errJournalStays), and is taken up as after any stop.
 func (t tree) started(dir string, j *journal) (*placer, *fileLog, error) {
 	gen, err := newGen()
 	if err != nil {
@@ -2552,6 +2584,9 @@ func (t tree) started(dir string, j *journal) (*placer, *fileLog, error) {
 	p, err := t.begin(j, log)
 	if err != nil {
 		log.close()
+		if len(j.Kept) > 0 {
+			return nil, nil, &errJournalStays{err}
+		}
 		return nil, nil, errors.Join(err, removeJournal(dir))
 	}
 	return p, log, nil

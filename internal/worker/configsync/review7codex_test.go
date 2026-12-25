@@ -225,36 +225,29 @@ func TestR7CodexM1AVersionOneJournalFlushesWhatItKept(t *testing.T) {
 }
 
 // The same rule where no journal is: a staging directory left without one
-// is kept whole, and the keeping is flushed there and then (sweep).
+// is kept whole at the start, and the keeping is flushed before the start
+// is over (since the eighth review under a journal of its own, which is
+// gone again then: tree.keepLeft).
 func TestR7AStagingDirectoryKeptWithoutAJournalIsFlushed(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, tmpDir), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, tmpDir, "0"), []byte("B\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer root.Close()
+	dir, state, l, tr := keptScope(t)
 	var flushed []string
-	tr := tree{root: root, fault: func(step, p string) error {
+	err := tr(func(step, p string) error {
 		if step == "flushdir" {
 			flushed = append(flushed, p)
 		}
 		return nil
-	}}
-	if err := tr.sweep(); err != nil {
+	}).takeUp(application{dir: state, l: l})
+	if err != nil {
 		t.Fatal(err)
 	}
-	keptDir := false
-	for _, p := range flushed {
-		keptDir = keptDir || strings.HasPrefix(p, asideDir+"/")
+	if len(keptAside(t, dir)) != 1 {
+		t.Fatalf("kept: %q", keptAside(t, dir))
 	}
-	if !keptDir {
+	if !keptFlushed(flushed) {
 		t.Fatalf("the directory that kept the staging directory was not flushed: %q", flushed)
+	}
+	if _, err := os.Stat(filepath.Join(state, journalFile)); err == nil {
+		t.Fatal("a journal stays")
 	}
 }

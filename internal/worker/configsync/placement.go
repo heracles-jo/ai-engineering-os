@@ -2550,32 +2550,20 @@ func (p *placer) unlinkSeen(h *pin) error {
 	return p.d.unlink(h.o.Name)
 }
 
-// sweep keeps a staging directory that no journal tells of, whole: nothing
-// in it is known. A link or a file in its place is kept too (a link is not
-// followed). Nothing is deleted.
+// sweep keeps a staging directory that the journal does not tell of,
+// whole: nothing in it is known. A link or a file in its place is kept too
+// (a link is not followed). Nothing is deleted. It is run under a journal
+// (a placer's tree: keeping), also where a staging directory is found
+// with no application to take up (tree.keepLeft).
 func (t tree) sweep() error {
 	if _, err := t.root.Lstat(tmpDir); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
 		return err
 	}
-	if t.keeping != nil {
-		// A placer's: recorded in its journal, flushed by its ending.
-		return t.setAsidePath(tmpDir, tmpDir)
-	}
-	// No journal: the keeping is made durable here.
-	var kept []string
-	t.keeping = func(at string) error {
-		kept = append(kept, at)
-		return nil
-	}
-	if err := t.setAsidePath(tmpDir, tmpDir); err != nil {
-		return err
-	}
-	if t.unsynced {
-		return nil
-	}
-	return t.flushDirs(kept)
+	// Always a placer's: the name is recorded in its journal (keeping),
+	// and flushed by its ending.
+	return t.setAsidePath(tmpDir, tmpDir)
 }
 
 // keptTries bounds the names tried for one kept file: a name is taken only
