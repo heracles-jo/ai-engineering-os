@@ -199,11 +199,7 @@ type matrixCell struct {
 	// afterInto says the user changed the path right after a move that
 	// put a file there, before the Worker read it (owner decision 28).
 	afterInto bool
-	// displaced says a move of the Worker at the path came after a late
-	// action of the user there (it took what the user put there out of
-	// its place); unread, that the user acted at the path after a move
-	// there and before the Worker read what the move left ("held");
-	// unmade, that the run ended while the move of a removal (the path's
+	// unmade says that the run ended while the move of a removal (the path's
 	// file into the staging directory) was recorded and not made, with an
 	// action of the user at the path since the look, and with nothing on
 	// the disk to tell that the move was not made: the process died, or
@@ -224,11 +220,21 @@ type matrixCell struct {
 	// move (nothing was done in the staging directory), and the journal
 	// tells it was not made; of the undoing of a new file, both readings
 	// leave the path as the record says: no such case in either (the
-	// seventh review). actedSince, pending, recorded, first and undoing
-	// are what these are reckoned from (first: the boundary is the record
-	// of the move itself).
-	displaced, unread, unmade, actedSince, pending, recorded, first, undoing bool
-	stopDid                                                                  int
+	// seventh review). actedSince, recorded, first and undoing are what
+	// it is reckoned from (first: the boundary is the record of the move
+	// itself).
+	unmade, actedSince, recorded, first, undoing bool
+	stopDid                                      int
+	// unjudged says a move of the Worker at the path was made (the
+	// boundary "after") and what the Worker found of it is not in the
+	// journal yet; took, that this move came after a late action of the
+	// user at the path (it took what the user put there out of its
+	// place); judging, that the record of what the Worker found is being
+	// written (its boundary "journal" was passed: the record is in the
+	// log when the next boundary comes). doubt says a run ended by a stop
+	// while a move that took the user's out was unjudged: the next start
+	// finds the save, and does not know when it came.
+	unjudged, took, judging, doubt bool
 	// stagingMade are the contents an outside action made in the staging
 	// directory; into28 is one of them that a move of the Worker put at
 	// the path, with no action of the user at the path after (owner
@@ -277,9 +283,6 @@ func (m *matrixCell) acts() {
 	}
 	if m.moved {
 		m.afterMove, m.afterLast = true, true
-	}
-	if m.pending {
-		m.unread = true
 	}
 	m.into28 = ""
 	data, err := os.ReadFile(m.abs(matrixPath))
@@ -550,23 +553,25 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 		i := len(*trace)
 		*trace = append(*trace, step+" "+p)
 		m.first = false
+		if m.judging {
+			m.judging, m.unjudged, m.took = false, false, false
+		}
 		if p == matrixPath {
 			switch step {
 			case "place":
 				m.looked = true
 			case "journal":
 				m.first, m.recorded = !m.recorded, true
+				m.judging = m.unjudged
 			case "after":
-				m.moved, m.afterLast, m.pending = true, false, true
-				if m.actedSince {
-					m.displaced = true
-				}
+				m.moved, m.afterLast = true, false
+				m.unjudged, m.took = true, m.actedSince
 				m.actedSince = false
 				if data, err := os.ReadFile(m.abs(matrixPath)); err == nil && m.stagingMade[string(data)] {
 					m.into28 = string(data)
 				}
 			case "held":
-				m.pending, m.recorded = false, false
+				m.recorded = false
 			}
 		}
 		if step == "undo" {
@@ -596,8 +601,11 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 			// The removal's own move is the first at the path: a later
 			// one puts a save back (its file is at its name in the
 			// staging directory until it is made, and the journal tells).
-			if m.actedSince && m.recorded && !m.pending && run.op.then == "" && !m.undoing && !m.moved && !m.first && untold {
+			if m.actedSince && m.recorded && run.op.then == "" && !m.undoing && !m.moved && !m.first && untold {
 				m.unmade, m.stopDid = true, m.did
+			}
+			if m.unjudged && m.took {
+				m.doubt = true
 			}
 			stop = a.name + " at " + step + " " + p
 			return a.do(m)
@@ -802,8 +810,10 @@ func (res matrixResult) check(run matrixRun) []string {
 	}
 	// I2, the mark that must be there: the user changed the path right
 	// after a move put a file there, before the Worker read it. What the
-	// Worker found was not what it moved there (owner decision 28).
-	if m.afterInto && !uncertain {
+	// Worker found was not what it moved there (owner decision 28). Said
+	// here of a cell with something done in the staging directory; of any
+	// other, by the one expectation below.
+	if m.afterInto && m.staged && !uncertain {
 		bad = append(bad, "the path was changed right after a move put a file there, and is not marked")
 	}
 	// Owner decision 28, the outcome it decided: an object somebody put in
@@ -814,31 +824,51 @@ func (res matrixResult) check(run matrixRun) []string {
 	if m.into28 != "" && (!uncertain || !there || at != m.into28) {
 		bad = append(bad, fmt.Sprintf("%q, which was not the Worker's, was moved to the path; the path holds %q (marked %v): owner decision 28 keeps it there, marked", m.into28, at, uncertain))
 	}
-	// I2, the mark that must not be there. With no stop and nothing done
-	// in the staging directory, the one thing that makes a path
-	// uncertain is the user changing it right after a move put a file
-	// there (afterInto). Any other mark is wrong, whatever else the user
-	// did and whether the application failed (Codex R5-M5, the first
-	// false pass: a save given back in a failing application, marked).
-	if !res.stopped && !m.staged && !m.afterInto && uncertain {
-		bad = append(bad, "marked where nothing could make it uncertain")
-	}
-	if res.stopped && !m.staged && !m.displaced && !m.unread && !m.unmade && uncertain {
-		// A stop, nothing done in the staging directory, and nothing the
-		// user did at the path was taken out of its place by a move of
-		// the Worker or left unread by it, or met a move recorded and not
-		// made: every move is found made or not made as the journal
-		// recorded it, and what the user did after the Worker read the
-		// path is an ordinary change (Codex
-		// R5-M5, the first wrong outcome of the sixth review: before, any
-		// action of the user after the look excused a mark).
-		bad = append(bad, "marked after a stop, and nothing the user did was displaced or left unread by the Worker")
-	}
-	// The mark that must be there after such an end: the move of a
-	// removal was recorded and not made, the user acted at the path, and
-	// the disk does not tell that the move was not made (unmade).
-	if res.stopped && m.unmade && m.did == m.stopDid && !m.staged && !uncertain && recorded != "" {
-		bad = append(bad, "a removal recorded was not made, the disk does not tell so, the user had acted at the path, and the path is not marked")
+	// I2, the mark of a cell with nothing done in the staging directory:
+	// the oracle says whether the path is marked, and the other answer is
+	// wrong (Codex R5-M5; the pre-verification of the ninth round, PRE-7:
+	// before, a cell that ended by a stop was excused a mark, or its
+	// absence, wherever a move had come after an action of the user, or
+	// an action after a move). A path is marked there for three things,
+	// and for nothing else:
+	//   - the user changed it right after a move put a file there, before
+	//     the Worker read it (afterInto: owner decision 28), stop or not;
+	//   - a run ended by a stop while a move that took the user's out of
+	//     the path was not judged in the journal (doubt): the next start
+	//     finds the save, puts it back and marks the path (J3). That the
+	//     same save found without a stop is an ordinary change is what
+	//     the code does today; whether the two should differ is asked of
+	//     the owner (ADR-037, Q-A), and this line follows the code until
+	//     it is answered;
+	//   - a run ended while the move of a removal was recorded and not
+	//     made, the user had acted at the path, and the disk does not tell
+	//     that the move was not made (unmade).
+	// What the user did after the Worker read the path and recorded what
+	// it found is an ordinary change, with a stop after it or without.
+	// Of a cell with something done in the staging directory only the
+	// two lines above are said: what else holds there waits for the
+	// owner's answer (fault-model row 12).
+	if !m.staged {
+		want, why := false, "nothing could make it uncertain"
+		switch {
+		case m.afterInto:
+			want, why = true, "the path was changed right after a move put a file there"
+		case res.stopped && m.doubt:
+			want, why = true, "a run ended while a move that took the user's out of the path was not judged"
+		case res.stopped && m.unmade && m.did != m.stopDid:
+			// No cell acts after such an end: one that did would have
+			// to say here what holds of it.
+			bad = append(bad, "the oracle does not say whether the path is marked: a removal recorded and not made, and an action after the stop")
+			want = uncertain
+		case res.stopped && m.unmade:
+			want, why = true, "a removal recorded was not made, the disk does not tell so, and the user had acted at the path"
+		}
+		switch {
+		case want && !uncertain:
+			bad = append(bad, "not marked, and "+why)
+		case !want && uncertain:
+			bad = append(bad, "marked, and "+why)
+		}
 	}
 	if run.fail != failNone && res.ledger.GitCommit == matrixTo {
 		bad = append(bad, "recorded as applied")
@@ -862,6 +892,25 @@ func (res matrixResult) check(run matrixRun) []string {
 	}
 	return bad
 }
+
+// inverted is the outcome with the mark of the path the other way, and
+// nothing else changed.
+func (res matrixResult) inverted() matrixResult {
+	marks := map[string]conflict{}
+	for p, c := range res.ledger.Uncertain {
+		marks[p] = c
+	}
+	if _, marked := marks[matrixPath]; marked {
+		delete(marks, matrixPath)
+	} else {
+		marks[matrixPath] = conflict{Mine: sha256Hex([]byte(res.files[matrixPath]))}
+	}
+	res.ledger.Uncertain = marks
+	return res
+}
+
+// refused says the oracle refuses the outcome.
+func (res matrixResult) refused(run matrixRun) bool { return len(res.check(run)) > 0 }
 
 type matrixCellSpec struct {
 	run  matrixRun
@@ -985,7 +1034,17 @@ func TestPlacementInterleavings(t *testing.T) {
 				done := make(chan judged, 1)
 				go func() {
 					res := runMatrix(t, c.run)
-					done <- judged{res.check(c.run), res.inert, res.errs}
+					bad := res.check(c.run)
+					if len(bad) == 0 && !res.cell.staged {
+						// The oracle judges the mark: the same outcome
+						// with the mark of the path the other way is
+						// refused, in every cell with nothing done in
+						// the staging directory.
+						if !res.inverted().refused(c.run) {
+							bad = append(bad, "the oracle accepts this outcome with the mark of the path inverted")
+						}
+					}
+					done <- judged{bad, res.inert, res.errs}
 				}()
 				select {
 				case got := <-done:

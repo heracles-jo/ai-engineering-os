@@ -80,16 +80,18 @@ func (t tree) reach(dir string) error {
 				return err
 			}
 		case errors.Is(err, fs.ErrNotExist):
-			if w.gone(level) {
-				return fs.ErrNotExist
+			if err := w.at(k, level, "", false); err != nil {
+				return err
 			}
-			return errUnproven
+			return fs.ErrNotExist
 		case errors.Is(err, errUnsafePath):
 			return errUnproven
 		case err != nil:
 			return err
-		case !w.ok(k, level, id):
-			return errUnproven
+		default:
+			if err := w.at(k, level, id, true); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -104,23 +106,32 @@ func (t tree) proven(p string) error {
 }
 
 // makeLevel makes the directory level of the scope where nothing has the
-// name, and gives made its identity: read by name after the making here
-// (W6).
-func (t tree) makeLevel(_ *staging, _, level string, made func(id string) error) error {
+// name: intent before (with no identity: the directory is made at its
+// name here, and has none before), outcome after, with the identity read
+// by name after the making (W6).
+func (t tree) makeLevel(_ *staging, _, level string, intent func(id string) error, outcome func(id string, made bool) error) error {
 	if err := t.reach(path.Dir(level)); err != nil {
 		return err
 	}
-	if err := t.check("mkdir", level); err != nil {
+	if err := intent(""); err != nil {
 		return err
 	}
-	if err := t.root.Mkdir(level, 0o755); err != nil {
-		return err
+	err := t.check("mkdir", level)
+	if err == nil {
+		err = t.root.Mkdir(level, 0o755)
 	}
-	id, err := t.dirID(level)
-	if err != nil {
-		return err
+	id := ""
+	if err == nil {
+		// What has the name is another's when it cannot be read as a
+		// directory: judged as any found there.
+		if id, err = t.dirID(level); err != nil {
+			err = fs.ErrExist
+		}
 	}
-	return made(id)
+	if oerr := outcome(id, err == nil); oerr != nil {
+		return oerr
+	}
+	return err
 }
 
 // errStays is what the intent of removeLevel returns for a directory that
@@ -129,8 +140,10 @@ var errStays = errors.New("configsync: the directory stays")
 
 // removeLevel removes the directory level of the scope when it is empty
 // and the one t proves, and says whether it did: by name here, after the
-// proof and intent (W6).
-func (t tree) removeLevel(_ *staging, _, level string, intent func(id string) error, note func(id string, made bool) error) (bool, error) {
+// proof and intent, the name read once more right before (W6). outcome is
+// told what came of it; errUnproven where the name does not lead to the
+// directory that was looked at.
+func (t tree) removeLevel(level string, intent func(id string) error, outcome func(id string, removed bool) error) (bool, error) {
 	if err := t.reach(level); err != nil {
 		return false, err
 	}
@@ -141,13 +154,25 @@ func (t tree) removeLevel(_ *staging, _, level string, intent func(id string) er
 	if entries, err := fs.ReadDir(t.root.FS(), level); err != nil || len(entries) > 0 {
 		return false, err
 	}
+	named := func() bool {
+		now, err := t.dirID(level)
+		return err == nil && now == id
+	}
 	if err := intent(id); err != nil {
 		return false, err
 	}
-	if t.root.Remove(level) != nil {
-		return false, note(id, true)
+	if named() {
+		if err = t.root.Remove(level); err == nil {
+			return true, outcome(id, true)
+		}
 	}
-	return true, nil
+	if err := outcome(id, false); err != nil {
+		return false, err
+	}
+	if !named() {
+		return false, errUnproven
+	}
+	return false, nil
 }
 
 func (t tree) makeDirs(dir string) error {

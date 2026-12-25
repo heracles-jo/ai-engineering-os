@@ -10,18 +10,20 @@ import (
 	"time"
 )
 
-// The directories on the way to a path (ADR-037 W1–W6; A 7, I5). One rule,
-// kept in this file and in tree.dirAt:
+// The directories on the way to a path (ADR-037 W1–W6, and "한 단계의 기록
+// 규약"; A 7, I5). One rule, kept in this file and in tree.dirAt:
 //
-//   - W1, one judge (knows). Whether the directory at a level is the one
-//     the Worker knows is said from the journal alone. The last record of
-//     the level decides: made by the Worker with an identity, it must be
-//     that directory; removed by the Worker, nothing there is the Worker's
-//     (no move of an application goes there; an undoing, which undoes that
-//     removal, goes into what took its place). With no record of the
-//     level, it must be the directory the Worker looked at when it judged
-//     the change (step.Ways). A level that is missing and that the Worker
-//     did not remove was moved away by somebody else.
+//   - W1, one judge (level, knows). Whether the directory at a level is
+//     the one the Worker knows is said from the journal alone. A step
+//     knows one directory at each level of its way: the one the Worker
+//     looked at when it judged the change (step.Ways), changed, in the
+//     order of the log, only by what the Worker did to that directory:
+//     removed, the step knows the level gone; a directory made by the
+//     Worker at a level the step knows gone is the one it knows then. A
+//     level the step knows gone holds nothing of the Worker's (no move of
+//     an application goes there; an undoing, which undoes that removal,
+//     goes into what took its place). A level that is missing and that
+//     the Worker did not remove was moved away by somebody else.
 //   - W2, proof at the operation (way, tree.dirAt). Every move at a path,
 //     and every read a conclusion is drawn from, is made through
 //     directories opened one from the other and judged on their handles.
@@ -36,12 +38,11 @@ import (
 //     each later run proves again before it does anything there.
 //   - W5, directories made and removed (makeWay, clearWay): only where W1
 //     says, by tree.makeLevel and tree.removeLevel, through the proven
-//     directory above and on the directory held, never by a name alone. A
-//     removal is told in the journal, durably, before it is made; a
-//     directory made is told right after it has its name (told before,
-//     a stop in between left a record of a directory that never was
-//     there, which no later run could prove). None is made or removed
-//     while the log cannot be written.
+//     directory above. Each is told in the journal as an intent, on the
+//     disk before the act, and as an outcome after it (dirEvent): what an
+//     intent without an outcome did is read from the level itself by the
+//     next operation there (settle). None is made or removed while the
+//     log cannot be written.
 //   - W6, what is not proven: a step of a journal written before the
 //     directories were recorded (taken as they are, as that build did); a
 //     system that gives no identity of a directory (every level is taken
@@ -51,12 +52,51 @@ import (
 // What the identity is: device and inode where the system gives directory
 // handles, the volume and file index on Windows; elsewhere none.
 
-// dirEvent is the record of a directory of the scope the Worker made
-// (Made) or removed in this application, with its identity.
+// The states of a dirEvent. Two are intents, on the disk before the act
+// they tell of; two are facts, what the Worker did; dirNot says that the
+// act of the intent before it was not made.
+const (
+	// dirMaking: the directory ID, made in the staging directory and
+	// held, is about to get the name. On the disk before the rename.
+	dirMaking = "making"
+	// dirMade: the directory ID has the name, and is of the Worker's own
+	// making. On the disk before anything is moved into it.
+	dirMade = "made"
+	// dirRemoving: the directory ID at the name, seen empty, is about to
+	// be removed. On the disk before the removal.
+	dirRemoving = "removing"
+	// dirRemoved: the Worker removed the directory ID.
+	dirRemoved = "removed"
+	// dirNot: the act of the intent before was not made; what was known
+	// of the level before that intent holds again. After a removal not
+	// made, on the disk before anything else is done through the level.
+	dirNot = "not"
+)
+
+// dirEvent is one record of a directory of the scope in the protocol of
+// its level (ADR-037 "한 단계의 기록 규약"): what the Worker is about to
+// do to the directory ID at Path, or what it did. Records tell only what
+// the Worker did: an act that failed adds no fact (dirNot).
+//
+// Made is how the builds before State said it (true: made; false:
+// removed, written before the removal): such a record is read as that
+// build read it.
 type dirEvent struct {
-	Path string `json:"path"`
-	ID   string `json:"id"`
-	Made bool   `json:"made,omitempty"`
+	Path  string `json:"path"`
+	ID    string `json:"id"`
+	State string `json:"state,omitempty"`
+	Made  bool   `json:"made,omitempty"`
+}
+
+// kind is the state of e, also of a record written before State was.
+func (e dirEvent) kind() string {
+	switch {
+	case e.State != "":
+		return e.State
+	case e.Made:
+		return dirMade
+	}
+	return dirRemoved
 }
 
 // levels are the directories on the way to at, the top first: "d" and
@@ -74,59 +114,182 @@ func levels(at string) []string {
 	return out
 }
 
-// lastAt is the last the journal tells of the directory at level.
-func (p *placer) lastAt(level string) (dirEvent, bool) {
-	if p.lastDir == nil {
-		p.lastDir = map[string]dirEvent{}
-	}
-	for ; p.lastN < len(p.j.Dirs); p.lastN++ {
-		p.lastDir[p.j.Dirs[p.lastN].Path] = p.j.Dirs[p.lastN]
-	}
-	e, ok := p.lastDir[level]
-	return e, ok
+// wayLog is what the journal tells of one level, in order: the facts
+// (made, removed), and the intent that has no outcome yet.
+type wayLog struct {
+	acts    []dirEvent
+	pending *dirEvent
 }
 
-// knows is the one judge (W1): whether the directory with the identity id
-// at level, the k-th on the way to a path whose step looked at ways, is
-// the one the Worker knows; back for an undoing.
-func (p *placer) knows(ways []string, k int, level, id string, back bool) bool {
-	if id == "" {
-		return true // no identity on this system (W6)
+// wayOf reads what the journal tells of the directory at level.
+func (p *placer) wayOf(level string) *wayLog {
+	if p.ways == nil {
+		p.ways = map[string]*wayLog{}
 	}
-	if e, ok := p.lastAt(level); ok {
-		if e.Made {
-			return e.ID == id
+	for ; p.waysN < len(p.j.Dirs); p.waysN++ {
+		e := p.j.Dirs[p.waysN]
+		w := p.ways[e.Path]
+		if w == nil {
+			w = &wayLog{}
+			p.ways[e.Path] = w
 		}
-		return back
+		switch e.kind() {
+		case dirMaking, dirRemoving:
+			w.pending = &e
+		case dirMade, dirRemoved:
+			w.acts, w.pending = append(w.acts, e), nil
+		default:
+			w.pending = nil
+		}
 	}
-	return k < len(ways) && ways[k] == id
+	if w := p.ways[level]; w != nil {
+		return w
+	}
+	return &wayLog{}
+}
+
+// knows is what a step that looked at ways knows of the directory at
+// level, the k-th on its way (W1): its identity, or that the Worker
+// removed it and made none since (gone). ok is false for a level the step
+// did not look at.
+func (p *placer) knows(ways []string, k int, level string) (id string, gone, ok bool) {
+	if k >= len(ways) {
+		return "", false, false
+	}
+	id = ways[k]
+	for _, e := range p.wayOf(level).acts {
+		switch {
+		case e.kind() == dirRemoved && !gone && e.ID == id:
+			gone = true
+		case e.kind() == dirMade && gone:
+			id, gone = e.ID, false
+		}
+	}
+	return id, gone, true
+}
+
+// madeHere says whether the last the Worker did at level was to make the
+// directory id: it is of the Worker's own making, and still the level's.
+func (p *placer) madeHere(level, id string) bool {
+	w := p.wayOf(level)
+	if w.pending != nil || len(w.acts) == 0 {
+		return false
+	}
+	last := w.acts[len(w.acts)-1]
+	return last.kind() == dirMade && last.ID == id
+}
+
+// settle concludes an intent of level that has no outcome in the journal
+// (a stop came between the two, or the outcome was not on the disk yet),
+// from what the level holds now: the directory id, or nothing (there
+// false). The directory of a making that has the name was made; the
+// directory of a removal that still has the name was not removed. Each of
+// these two is on the disk before the caller goes on: what follows moves
+// through the directory. The other two say what the intent and the level
+// say together already.
+func (p *placer) settle(level, id string, there bool) error {
+	e := p.wayOf(level).pending
+	if e == nil {
+		return nil
+	}
+	// With no identity (W6), a directory at the name is the one.
+	is := there && (id == e.ID || id == "" || e.ID == "")
+	switch {
+	case e.State == dirMaking && is:
+		made := e.ID
+		if made == "" {
+			made = id
+		}
+		return p.note(dirEvent{Path: level, ID: made, State: dirMade}, true)
+	case e.State == dirMaking:
+		return p.note(dirEvent{Path: level, ID: e.ID, State: dirNot}, false)
+	case is:
+		return p.note(dirEvent{Path: level, ID: e.ID, State: dirNot}, true)
+	}
+	return p.note(dirEvent{Path: level, ID: e.ID, State: dirRemoved}, false)
+}
+
+// level is the one judge (W1), asked by tree.dirAt for each level it
+// opens: whether what is at level, the k-th on the way to a path whose
+// step is st, is what that step knows; id is the identity of the
+// directory there, read on its handle, or nothing is there (there
+// false); back for an undoing. nil: proven. fs.ErrNotExist: missing, and
+// the Worker may make it (it removed the directory, or st is nil: the
+// look that judges a change, which takes every level as it is; so does a
+// step of a journal written before the directories were recorded, W6).
+// errUnproven: not the one the step knows. Any other error is of the
+// journal's log.
+//
+// The rows are the table of ADR-037 ("복구가 (log, disk)의 모든 쌍에서
+// 결론짓는 것"); its test is TestWhatTheJournalAndTheDiskSayOfALevel.
+func (p *placer) level(st *step, k int, level, id string, there, back bool) error {
+	if err := p.settle(level, id, there); err != nil {
+		return err
+	}
+	if st == nil || len(st.Ways) == 0 {
+		if !there {
+			return fs.ErrNotExist
+		}
+		return nil
+	}
+	known, gone, ok := p.knows(st.Ways, k, level)
+	switch {
+	case !ok:
+		return errUnproven
+	case gone && !there:
+		return fs.ErrNotExist
+	case gone:
+		// What took the place of the directory the Worker removed: an
+		// undoing goes into it; no move of an application does.
+		if back {
+			return nil
+		}
+		return errUnproven
+	case !there:
+		// Moved away, or removed, by somebody else.
+		return errUnproven
+	case id == "" || id == known:
+		return nil
+	}
+	return errUnproven
 }
 
 // way is the proof of the directories on the way to at, for the step st
-// of the path (nil: the look that judges the change, which takes every
-// level as it is and has the missing ones made); back for an undoing. nil
-// for a path at the top.
+// of the path (nil: the look that judges the change); back for an
+// undoing. nil for a path at the top.
 func (p *placer) way(at string, st *step, back bool) *way {
 	dir := path.Dir(at)
 	if dir == "." {
 		return nil
 	}
-	// A step with no directories recorded is of a journal written before
-	// they were (W6).
-	asIs := st == nil || len(st.Ways) == 0
-	return &way{
-		dir: dir,
-		ok: func(k int, level, id string) bool {
-			return asIs || p.knows(st.Ways, k, level, id, back)
-		},
-		gone: func(level string) bool {
-			if asIs {
-				return true
-			}
-			e, ok := p.lastAt(level)
-			return ok && !e.Made
-		},
+	return &way{dir: dir, at: func(k int, level, id string, there bool) error {
+		return p.level(st, k, level, id, there, back)
+	}}
+}
+
+// goneFor says whether a directory on the way to at is one the step st
+// knows gone: the Worker removed it and made none there since. Nothing of
+// the Worker's is under it, and no move of the application was made
+// through it: nothing is moved through a level before the record of its
+// making is on the disk. What the levels hold is looked at first, so
+// that an intent a stop left without its outcome is concluded (settle).
+func (p *placer) goneFor(at string, st *step) (bool, error) {
+	if st == nil || len(st.Ways) == 0 {
+		return false, nil
 	}
+	err := p.via(at, st, false).reach(path.Dir(at))
+	if p.broken != nil {
+		return false, p.broken
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, errUnsafePath) {
+		return false, err
+	}
+	for k, level := range levels(at) {
+		if _, gone, ok := p.knows(st.Ways, k, level); ok && gone {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // via is the tree whose operations at the path at prove its way (W2).
@@ -149,11 +312,16 @@ func (p *placer) looked(at string) ([]string, error) {
 		return nil, nil
 	}
 	var ids []string
-	err := p.t.through(&way{
-		dir:  dir,
-		ok:   func(k int, _, id string) bool { ids = append(ids[:k], id); return true },
-		gone: func(string) bool { return true },
-	}).reach(dir)
+	err := p.t.through(&way{dir: dir, at: func(k int, level, id string, there bool) error {
+		if err := p.settle(level, id, there); err != nil {
+			return err
+		}
+		if !there {
+			return fs.ErrNotExist
+		}
+		ids = append(ids[:k], id)
+		return nil
+	}}).reach(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -180,8 +348,10 @@ func (p *placer) seen(at string, st *step, back bool) (*pin, error) {
 }
 
 // ownDir says whether h, an entry of the staging directory, is a
-// directory the journal tells of: one the Worker took there from a level
-// to remove it, when a stop came in between (tree.removeLevel).
+// directory the journal tells of: one the Worker made there to give it a
+// name in the scope (dirMaking), and that did not get it. (A record of a
+// build before the states is of a directory that build moved there to
+// remove it.)
 func (p *placer) ownDir(h *pin) bool {
 	if h.f == nil || h.o.ID == "" || h.o.Sum != unsafe {
 		return false
@@ -190,7 +360,7 @@ func (p *placer) ownDir(h *pin) bool {
 		return false
 	}
 	for _, e := range p.j.Dirs {
-		if e.ID == h.o.ID {
+		if e.ID == h.o.ID && (e.State == dirMaking || e.State == "") {
 			return true
 		}
 	}
@@ -204,27 +374,60 @@ func (p *placer) ownDir(h *pin) bool {
 // back, or to be occupied; nothing is moved, made or removed; the journal
 // stays (unfinished) and the path is marked (uncertainties). Each later
 // run reads the path through its way again (seen), and goes on only when
-// the way is proven.
+// the way is proven. A run that finds the path waiting as the journal
+// says already adds nothing to the log: a path that waits costs one
+// record, not one for each run that looks at it.
 func (p *placer) unproven(at string, st *step) error {
 	if st.state() == stateNone {
 		return refuse("apply.changed_meanwhile")
 	}
 	st.Unproven = true
-	if err := p.rec(at, true); err != nil {
-		return err
+	if !p.told(at, st) {
+		if err := p.rec(at, true); err != nil {
+			return err
+		}
 	}
 	return fmt.Errorf("configsync: %s waits: %w", at, errUnproven)
 }
 
-// note records e in the journal; durable, on the disk before the caller
-// goes on.
-func (p *placer) note(e dirEvent, durable bool) error {
-	p.j.Dirs = append(p.j.Dirs, e)
-	if p.log == nil {
-		return nil
-	}
-	if err := p.write(e.Path, record{Way: &e}); err != nil || !durable {
+// again proves the way of a path that waited (W4), where the application
+// ended and nothing is undone: the directories a removal emptied go once
+// the way is proven. Under a level the step knows gone there is nothing
+// to prove: the Worker removed that directory itself.
+func (p *placer) again(at string, st *step) error {
+	gone, err := p.goneFor(at, st)
+	if err != nil {
 		return err
+	}
+	if !gone {
+		h, err := p.seen(at, st, false)
+		if err != nil {
+			return err
+		}
+		h.close()
+	}
+	st.Unproven = false
+	if err := p.rec(at, false); err != nil {
+		return err
+	}
+	if st.state() == stateTaken && !gone {
+		return p.cleared(at, st)
+	}
+	return nil
+}
+
+// note adds e to what the journal tells of the directories; durable, on
+// the disk before the caller goes on. A record that cannot be written is
+// not told (the placer is broken then: write).
+func (p *placer) note(e dirEvent, durable bool) error {
+	if p.log != nil {
+		if err := p.write(e.Path, record{Way: &e}); err != nil {
+			return err
+		}
+	}
+	p.j.Dirs = append(p.j.Dirs, e)
+	if p.log == nil || !durable {
+		return nil
 	}
 	return p.sync()
 }
@@ -242,10 +445,11 @@ const wayTries = 4
 // makeWay has the directories on the way to at there, each the one the
 // Worker knows (W1), making those that are missing where it may: for the
 // look that judges a change (st nil), and where the Worker removed the
-// directory itself. errUnproven where the way is not the Worker's. The
-// directory made is told in the journal right after it has its name (W5),
-// durably with the next durable record, which is before anything is moved
-// into it; none is made while the log cannot be written.
+// directory itself. errUnproven where the way is not the Worker's. Each
+// making is told before the directory gets its name, and that it got it
+// right after, both on the disk before makeWay returns (W5): nothing is
+// moved into a directory the journal does not durably tell as made. None
+// is made while the log cannot be written.
 func (p *placer) makeWay(at string, st *step, back bool) error {
 	via := p.via(at, st, back)
 	for _, level := range levels(at) {
@@ -263,9 +467,19 @@ func (p *placer) makeWay(at string, st *step, back bool) error {
 			if err := p.ensure(); err != nil {
 				return err
 			}
-			err = via.makeLevel(p.d, p.dirName(), level, func(id string) error {
-				return p.note(dirEvent{Path: level, ID: id, Made: true}, false)
-			})
+			err = via.makeLevel(p.d, p.dirName(), level,
+				func(id string) error {
+					return p.note(dirEvent{Path: level, ID: id, State: dirMaking}, true)
+				},
+				func(id string, made bool) error {
+					if made {
+						return p.note(dirEvent{Path: level, ID: id, State: dirMade}, true)
+					}
+					return p.note(dirEvent{Path: level, ID: id, State: dirNot}, false)
+				})
+			if p.broken != nil {
+				return p.broken
+			}
 			// Somebody made one there in that instant: it is judged as
 			// any directory found there.
 			if err != nil && !errors.Is(err, fs.ErrExist) {
@@ -281,14 +495,15 @@ func (p *placer) makeWay(at string, st *step, back bool) error {
 // made, only those the Worker made itself in this application (a
 // directory made for a file that was not put there, or that was taken
 // out again). The first that is not empty, or not the Worker's, stays,
-// and those above it. Each removal is in the journal, durably, before it
-// is made (W5): a stop of the machine in between leaves an empty
-// directory, never a directory gone that the journal does not tell of.
+// and those above it. Each removal is told in the journal before it is
+// made, on the disk (W5), and what came of it after: a removal that was
+// not made is told so, on the disk, before anything else is done there.
 //
-// The error is errUnproven where a level is not the one the Worker knows
-// (it stays, and the caller reacts as to any way not proven: unproven),
-// or is of the journal's log: a removal that cannot be recorded is not
-// made, and the caller stops before another move (J6; Codex R8-M1).
+// The error is errUnproven where a level is not the one the Worker knows,
+// or was moved away in the instant of its removal (it stays, and the
+// caller reacts as to any way not proven: unproven), or is of the
+// journal's log: a removal that cannot be recorded is not made, and the
+// caller stops before another move (J6; Codex R8-M1).
 func (p *placer) clearWay(at string, st *step, made bool) error {
 	ls := levels(at)
 	via := p.via(at, st, false)
@@ -297,27 +512,41 @@ func (p *placer) clearWay(at string, st *step, made bool) error {
 		if p.broken != nil {
 			return p.broken
 		}
-		if err := p.ensure(); err != nil {
-			return err
-		}
-		removed, err := via.removeLevel(p.d, p.dirName(), level,
+		var stop error
+		removed, err := via.removeLevel(level,
 			func(id string) error {
-				if e, ok := p.lastAt(level); made && (!ok || !e.Made || e.ID != id) {
+				if made && !p.madeHere(level, id) {
 					return errStays
 				}
-				return p.note(dirEvent{Path: level, ID: id}, true)
+				if err := p.note(dirEvent{Path: level, ID: id, State: dirRemoving}, true); err != nil {
+					return err
+				}
+				// The seam, between the intent, on the disk, and the
+				// removal. Stopped here, nothing is removed, and the
+				// intent has no outcome: the next operation at the level
+				// concludes it (settle).
+				stop = p.t.check("rmdir", level)
+				return stop
 			},
-			func(id string, there bool) error {
-				return p.note(dirEvent{Path: level, ID: id, Made: there}, false)
+			func(id string, removed bool) error {
+				if removed {
+					return p.note(dirEvent{Path: level, ID: id, State: dirRemoved}, false)
+				}
+				return p.note(dirEvent{Path: level, ID: id, State: dirNot}, true)
 			})
 		switch {
 		case p.broken != nil:
 			return p.broken
+		case stop != nil:
+			return stop
 		case errors.Is(err, errUnproven):
 			return err
+		case errors.Is(err, fs.ErrNotExist):
+			// Nothing is there (the Worker removed it, or never made
+			// it): the one above is looked at.
 		case err != nil || !removed:
-			// Not empty, to stay, gone by the Worker's own removal, or
-			// not to be looked at: it stays, and those above it.
+			// Not empty, to stay, or not to be removed: it stays, and
+			// those above it.
 			return nil
 		}
 	}

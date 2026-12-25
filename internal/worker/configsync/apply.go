@@ -72,19 +72,18 @@ type tree struct {
 // way is how the directories on the way to the paths of one directory of
 // the scope are proven (ADR-037 W1, W2). Each level is opened from the
 // handle of the one above, following no link, and what that handle is on
-// is judged by ok; where the system gives no directory handles, by name,
+// is judged by at; where the system gives no directory handles, by name,
 // right before the operation (W6).
 type way struct {
 	// dir is the directory the paths are in.
 	dir string
-	// ok says whether the directory with the identity id at level, the
-	// k-th on the way, is the one the Worker knows.
-	ok func(k int, level, id string) bool
-	// gone says whether nothing at level is as the Worker knows it: it
-	// removed the directory there itself, or looks at the level for the
-	// first time. Missing so, the level is missing (fs.ErrNotExist);
-	// missing otherwise, somebody else moved it away (errUnproven).
-	gone func(level string) bool
+	// at judges level, the k-th on the way: the directory there has the
+	// identity id, or nothing is there (there false). nil: it is the one
+	// the Worker knows. fs.ErrNotExist: it is missing, and the Worker may
+	// make it. errUnproven: it is not the one the Worker knows, or is
+	// missing and the Worker did not remove it. Any other error stops
+	// the operation as it is (placer.level).
+	at func(k int, level, id string, there bool) error
 }
 
 // errUnproven: a directory on the way to a path is not the one the Worker

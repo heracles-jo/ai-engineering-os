@@ -2779,12 +2779,22 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 		// in place when the stop came, goes back now, as it does while
 		// the Worker runs (give): it is the user's latest (ADR-037 A
 		// 1).
+		// And a path that waited for its way is proven again (W4): the
+		// wait ends when the directory the step knows is back, here as
+		// in an undoing (again).
 		for _, c := range j.Changes {
 			st := j.Steps[c.Path]
-			if st == nil || st.Save == nil || st.Uncertain {
+			if st == nil {
 				continue
 			}
-			if err := p.give(c.Path, st, nil, nil); err != nil && ruleOf(err) != "apply.changed_meanwhile" {
+			var err error
+			if st.Save != nil && !st.Uncertain {
+				err = p.give(c.Path, st, nil, nil)
+			}
+			if err == nil && st.Unproven {
+				err = p.again(c.Path, st)
+			}
+			if err != nil && ruleOf(err) != "apply.changed_meanwhile" {
 				left = errors.Join(left, err)
 			}
 		}
