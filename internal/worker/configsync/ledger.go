@@ -412,9 +412,19 @@ func synced(dir string) bool {
 	return !no
 }
 
+// syncFaults, in tests, holds for a directory of records what flushing its
+// names returns (a func() error): an error that comes after the write it
+// follows took effect. In the Worker it is empty.
+var syncFaults sync.Map
+
 func syncDir(dir string) error {
 	if !synced(dir) {
 		return nil
+	}
+	if fault, ok := syncFaults.Load(dir); ok {
+		if err := fault.(func() error)(); err != nil {
+			return err
+		}
 	}
 	d, err := os.Open(dir)
 	if err != nil {
