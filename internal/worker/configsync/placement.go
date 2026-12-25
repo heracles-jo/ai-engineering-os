@@ -1639,10 +1639,21 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 	if p.unfinished() {
 		return &errJournalStays{errLeftToDo}
 	}
-	var kept []string
-	p.t.keptAt = func(at string) { kept = append(kept, at) }
+	// Each name something is kept as is recorded, durably, before it is
+	// used: a recovery after a stop flushes it too (Codex R5-M1, the
+	// sixth review).
+	p.t.keeping = func(at string) error {
+		if err := p.write("", record{Kept: at}); err != nil {
+			return err
+		}
+		if err := p.sync(); err != nil {
+			return err
+		}
+		p.j.Kept = append(p.j.Kept, at)
+		return nil
+	}
 	_, err := p.clean()
-	p.t.keptAt = nil
+	p.t.keeping = nil
 	if err != nil {
 		return &errJournalStays{err}
 	}
@@ -1652,7 +1663,7 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 	// R5-M1). One flush for every ending: an application, its undoing,
 	// the recovery's corrections, the clean-up.
 	if !p.t.unsynced {
-		paths := kept
+		paths := append([]string(nil), p.j.Kept...)
 		for _, c := range p.j.Changes {
 			paths = append(paths, c.Path)
 		}
@@ -2472,6 +2483,11 @@ func (t tree) setAside(d *staging, name, at string) error {
 		if err := t.makeDirs(path.Dir(to)); err != nil {
 			return fmt.Errorf("configsync: make the directory of kept files: %w", err)
 		}
+		if t.keeping != nil {
+			if err := t.keeping(to); err != nil {
+				return err
+			}
+		}
 		err := t.moveToKept(d, name, to)
 		if errors.Is(err, errNoSwap) {
 			err = t.keepByLink(d, name, to)
@@ -2485,9 +2501,6 @@ func (t tree) setAside(d *staging, name, at string) error {
 			return err
 		case err != nil:
 			return fmt.Errorf("configsync: keep what was left in the staging directory: %w", err)
-		}
-		if t.keptAt != nil {
-			t.keptAt(to)
 		}
 		return nil
 	}
@@ -2508,11 +2521,19 @@ func (t tree) setAsidePath(from, at string) error {
 		if err := t.makeDirs(path.Dir(to)); err != nil {
 			return err
 		}
+		if t.keeping != nil {
+			if err := t.keeping(to + "/x"); err != nil {
+				return err
+			}
+		}
 		err := t.renameOS(from, to, noReplace)
 		if errors.Is(err, errNoSwap) {
 			// The directory made for it is not one made alone.
 			t.removeEmpty(to)
-			if to, err = t.keptAlone(at, n); err == nil {
+			if to, err = t.keptAlone(at, n); err == nil && t.keeping != nil {
+				err = t.keeping(to + "/x")
+			}
+			if err == nil {
 				err = t.asideUnswapped(from, to, at)
 			}
 		}
@@ -2524,9 +2545,6 @@ func (t tree) setAsidePath(from, at string) error {
 		}
 		if t.kept != nil {
 			t.kept(1)
-		}
-		if t.keptAt != nil {
-			t.keptAt(to + "/x")
 		}
 		return nil
 	}

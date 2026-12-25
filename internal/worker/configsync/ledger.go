@@ -291,13 +291,19 @@ type journal struct {
 	// both are read from the log (logFile), not from the head.
 	Stage string           `json:"-"`
 	Steps map[string]*step `json:"-"`
+	// Kept are the names in the kept directory the ending of this
+	// journal keeps something as, each recorded before it is used
+	// (tree.keeping): what is flushed before the journal goes, also by
+	// the recovery after a stop (Codex R5-M1). Read from the log.
+	Kept []string `json:"-"`
 	// logLen is how much of the log is whole records of this journal:
 	// what follows is cut before anything is added (openLog).
 	logLen int64
 }
 
 // record is one line of the journal's log: the staging directory the
-// Worker made (Stage), or what is now known of one path (Path, Step),
+// Worker made (Stage), what is now known of one path (Path, Step), or a
+// name in the kept directory something is about to be kept as (Kept),
 // whole, with the mark of the journal it is of (G). The last line of a
 // path is what is known of it.
 type record struct {
@@ -305,6 +311,7 @@ type record struct {
 	Stage string `json:"stage,omitempty"`
 	Path  string `json:"path,omitempty"`
 	Step  *step  `json:"step,omitempty"`
+	Kept  string `json:"kept,omitempty"`
 }
 
 // newGen makes the mark of a journal.
@@ -472,13 +479,13 @@ var errDamaged = errors.New("configsync: the journal's log is damaged: it is not
 // it stands, with a record of j after it is damage (errDamaged): what j
 // recorded is not read as nothing.
 func (j *journal) replay(raw []byte) (int, error) {
-	j.Stage, j.Steps = "", map[string]*step{}
+	j.Stage, j.Steps, j.Kept = "", map[string]*step{}, nil
 	read := func(line []byte) (record, bool) {
 		var r record
 		if json.Unmarshal(line, &r) != nil {
 			return r, false
 		}
-		return r, r.Stage != "" || (r.Path != "" && r.Step != nil)
+		return r, r.Stage != "" || (r.Path != "" && r.Step != nil) || r.Kept != ""
 	}
 	n := 0
 	for n < len(raw) {
@@ -506,9 +513,12 @@ func (j *journal) replay(raw []byte) (int, error) {
 			}
 			break
 		}
-		if r.Stage != "" {
+		switch {
+		case r.Stage != "":
 			j.Stage = r.Stage
-		} else {
+		case r.Kept != "":
+			j.Kept = append(j.Kept, r.Kept)
+		default:
 			j.Steps[r.Path] = r.Step
 		}
 		n += end + 1
