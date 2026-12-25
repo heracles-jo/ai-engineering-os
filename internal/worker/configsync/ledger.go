@@ -186,6 +186,16 @@ type proposed struct {
 // maxUnanswered is how many sent proposals whose answer did not come the
 // ledger of a scope keeps, the last (Proposed) included, while no bundle
 // of a proposal is kept to be sent again (publish).
+//
+// A bundle that is kept need not be the bundle of a proposal that still
+// waits (Codex round 6 §5): a later proposal's stays after that one was
+// refused, and names a commit no proposal of the record holds. Then the
+// limit is not used (keptBundle) and the last is not sent again
+// (sentBundle): one new proposal is made for the event, kept with its
+// bundle and sent again until an answer. The ones before it are never
+// sent again; they stay, one more for each such event, until a revision
+// is applied (the next record drops them). TestR6RAKeptBundleNeedNotBeOfAProposalThatWaits
+// pins the distinction.
 const maxUnanswered = 8
 
 // proposals are the proposals of l whose answer is not known, the last
