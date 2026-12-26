@@ -20,7 +20,7 @@ import (
 // flushedLog follows how much of the log of sc's journal the Worker of e
 // put on the disk, and returns a function that cuts the log there: what
 // was appended since is lost, as by a stop of the machine.
-func (e *env) flushedLog(sc *Scope) (lose func()) {
+func (e *env) flushedLog(sc *Scope) (lose func() (lost int64)) {
 	at := filepath.Join(e.stateDir, ledgerDir, sc.ID, logFile)
 	durable := int64(0)
 	e.syncer.flushed = func() {
@@ -28,18 +28,19 @@ func (e *env) flushedLog(sc *Scope) (lose func()) {
 			durable = info.Size()
 		}
 	}
-	return func() {
+	return func() int64 {
 		e.t.Helper()
 		info, err := os.Stat(at)
 		if err != nil {
 			e.t.Fatal(err)
 		}
-		if durable == 0 || info.Size() <= durable {
-			e.t.Fatalf("the log holds %d bytes, %d of them flushed: nothing is lost, and the test does not run what it names", info.Size(), durable)
+		if durable == 0 || info.Size() < durable {
+			e.t.Fatalf("the log holds %d bytes, %d of them flushed: the test does not run what it names", info.Size(), durable)
 		}
 		if err := os.Truncate(at, durable); err != nil {
 			e.t.Fatal(err)
 		}
+		return info.Size() - durable
 	}
 }
 
@@ -61,7 +62,9 @@ func TestR10ARemovalWhoseOutcomeIsLostIsNoDeletionOfTheUsers(t *testing.T) {
 			if !e.crashAt(justMoved, "b.md") {
 				t.Fatal("the Worker did not stop after its move of b.md: the test does not run what it names")
 			}
-			lose()
+			if lose() == 0 {
+				t.Fatal("the log was all on the disk: nothing is lost, and the test does not run what it names")
+			}
 			staged := e.stagedHolding("personal", "B\n")
 			if len(staged) != 1 {
 				t.Fatalf("the file taken out of b.md is at %v", staged)

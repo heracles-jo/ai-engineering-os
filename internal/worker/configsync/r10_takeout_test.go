@@ -477,3 +477,39 @@ func TestR10WhatAStopOfTheMachineLeavesOfTheFileIsNoSave(t *testing.T) {
 		}
 	}
 }
+
+// The undoing's move is on the disk's log before it is made. A save lands
+// at the path of a new file in the instant the Worker takes that file
+// back, the machine stops right after the move, and what was written to
+// the log and not flushed is lost: the save is known as what came out, and
+// goes back to its path.
+func TestR10ASaveTakenOutByAnUndoingGoesBackAfterTheLogLostItsEnd(t *testing.T) {
+	t.Parallel()
+	e, _, _ := atFirstOwn(t, map[string]string{"b.md": "b1\n"}, map[string]string{"a.md": "A\n", "b.md": "b2\n"})
+	lose := e.flushedLog(e.personal)
+	moves, failed := 0, false
+	if !e.stopAt(func(step, p string) error {
+		switch {
+		case step == "record" && !failed:
+			failed = true
+			return fmt.Errorf("the disk said no")
+		case step == "rename" && p == "a.md":
+			if moves++; moves == 2 {
+				saveByRename(t, e.path("personal/a.md"), "mine\n")
+			}
+		case step == justMoved && p == "a.md" && moves == 2:
+			panic(crash{})
+		}
+		return nil
+	}) || fileHoldsOrNone(e.path("personal"), "a.md") != "" {
+		t.Fatal("the Worker did not stop with the save taken out: the test does not run what it names")
+	}
+	lose()
+	e.plane.publish(e.personal, map[string]string{"b.md": "b1\n"})
+	e.restart()
+	e.someLooks(4)
+	e.holds("personal/a.md", "mine\n")
+	if got := e.keptOf("personal"); len(got) != 0 {
+		t.Errorf("kept %+v: the save is the user's at its path", got)
+	}
+}
