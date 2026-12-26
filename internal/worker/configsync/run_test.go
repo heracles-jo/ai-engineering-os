@@ -2990,8 +2990,8 @@ func TestWhatWasNotWatchedIsNotOld(t *testing.T) {
 // holds something else, cannot be read, was there when it was gone, or
 // when what could not be looked at may be it. Whether the age of what it
 // did not forget goes on is the next look's to say, by the file's stamp
-// (ADR-037 C 4, TestTheAgeOfAFileThatWasOnlyTouched): it does when the
-// mode alone changed, and begins again when the times were set.
+// (ADR-037 C 4, TestTheAgeOfAFileThatWasOnlyTouched): it begins again
+// when the times were set, and when the mode alone changed too.
 func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	t.Parallel()
 	e, c := d2(t)
@@ -3055,12 +3055,14 @@ func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	}
 }
 
-// Under Run: a process that only sets the mode of a file again and again
-// does not put its publication off. One that sets its times does, for as
-// long as it goes on: the Worker cannot tell that from a file written
-// again and again with the same content, which is not content that stayed
-// (ADR-037 C 4; the rule itself, on a clock of the test:
+// Under Run: a process that sets the times of a file, or only its mode,
+// again and again puts its publication off for as long as it goes on: the
+// Worker cannot tell either from a file written again and again with the
+// same content, which is not content that stayed (ADR-037 C 4 and its
+// addition of 2026-12-26; the rule itself, on a clock of the test:
 // TestTheAgeOfAFileThatWasOnlyTouched). When it stops, the file goes.
+// (Until that addition the mode case went on changing the mode until the
+// file was published.)
 func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 	t.Parallel()
 	for _, how := range []string{"times", "mode"} {
@@ -3082,11 +3084,9 @@ func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 				return os.Chmod(p, os.FileMode(0o600+(i%2)*0o044))
 			})
 			defer stop()
-			if how == "times" {
-				// The times are set a few times, and then no more.
-				waitFor(t, "the times set a few times", func() bool { return steps.Load() >= 5 })
-				stop()
-			}
+			// It is touched a few times, and then no more.
+			waitFor(t, "the file touched a few times", func() bool { return steps.Load() >= 5 })
+			stop()
 			waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 			if n := stop(); n < 3 {
 				t.Fatalf("only %d steps of activity", n)

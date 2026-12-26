@@ -140,12 +140,14 @@ func TestTheSameContentAGlanceSawWrittenAgainDidNotStay(t *testing.T) {
 	}
 }
 
-// What a write changes of a file, and what it does not. A file whose mode
-// alone changed holds what it held: its age goes on. A file whose times
-// were set cannot be told from one written again with the same content
-// (the size is the same, the modification time is another): its age begins
-// again at the look that finds it so, which is late and never early
-// (ADR-037 C 4).
+// A file whose times were set cannot be told from one written again with
+// the same content (the size is the same, the modification time is
+// another), and one whose mode alone changed cannot be told from one
+// written again with its modification time set back
+// (TestAFileWrittenAgainWithItsTimeSetBackDidNotStay): the age of either
+// begins again at the look that finds it so, which is late and never early
+// (ADR-037 C 4 and its addition of 2026-12-26. Until then the age of a
+// file whose mode alone changed went on, and this test said so.)
 func TestTheAgeOfAFileThatWasOnlyTouched(t *testing.T) {
 	for _, how := range []string{"mode", "times"} {
 		t.Run(how, func(t *testing.T) {
@@ -172,12 +174,8 @@ func TestTheAgeOfAFileThatWasOnlyTouched(t *testing.T) {
 			e.syncer.sawChange(e.syncer.glance(), "notes.md")
 			now = now.Add(4 * time.Second)
 			e.mustOnce()
-			want := 1
-			if how == "times" {
-				want = 0
-			}
-			if n := len(e.plane.published); n != want {
-				t.Fatalf("%d publications at the look after the quiet time; want %d", n, want)
+			if n := len(e.plane.published); n != 0 {
+				t.Fatalf("%d publications at the look after the quiet time of the first sighting", n)
 			}
 			now = now.Add(4 * time.Second)
 			e.mustOnce()
