@@ -130,3 +130,13 @@ $ go test -tags integration -count=2 -p 1 ./internal/tenant/... ./internal/ident
 ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	29.922s
 ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	28.345s
 container는 두 번 모두 지워졌다(docker ps -a --filter label=aeos.owner=local에 남은 것이 없다). 접속 URL과 비밀번호는 적지 않았다(실행마다 새로 만든 값이고 그 process 밖으로 나가지 않았다).
+
+## 6. task를 DONE으로 적었을 때의 규칙 검사 (status)
+
+task P1-005C의 status를 DONE으로 적고 BL-026과 BL-031을 닫은 기록의 마지막 tree에서(branch agent/P1-GATE-5. 같은 기록이 task P1-004K도 DONE으로 적었다)
+$ python3 context/evidence/OPS-009/registry_rules_check.py   (exit status 0. 끝 줄만 옮겼다. 출력 전체: context/evidence/P1-005C/registry_rules_check.txt)
+total flagged: 0
+$ python3 context/evidence/OPS-009/conservation_check.py   (exit status 0. 끝 줄만 옮겼다. 출력 전체: context/evidence/P1-005C/conservation_check.txt)
+flagged: 0
+두 항목을 닫지 않고 status만 DONE으로 적으면 R07이 건다(열린 항목을 DONE인 task에 둘 수 없다): 그래서 같은 변경에서 닫았다.
+이 기록의 앞의 commit들의 tree에서는 R15 하나가 걸린다(일곱 줄: 감사 보고, 인계 문서, 상태 문서의 수의 문장이 registry의 새 수를 따라오기 전이다). 그 문장들은 마지막 commit이 고쳤다.

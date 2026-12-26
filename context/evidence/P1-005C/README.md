@@ -933,3 +933,20 @@ BL-281의 줄 가운데 둘은 계기가 "PR #58이 main에 들어간 뒤의 기
 | `PR #58 기록 확인 리뷰(47b8a6d) / Claude reviewer L2` | (11) | task P1-004K는 DONE이다([증거](../P1-004K/README.md)). task P1-004M은 IN_REVIEW이고 까닭이 적혀 있다([증거](../P1-004M/README.md)의 "IN_REVIEW로 둔 까닭") |
 
 장부의 두 지적(4차와 5차의 Claude reviewer의 L2)에 `after_merge`를 더했다. 처분의 kind와 수는 그대로다. BL-279와 BL-282에는 계기가 이 기록인 줄이 없다(registry의 줄 1450개에서 "들어간 뒤의 기록"을 찾았다: 위의 둘뿐이다).
+
+### 수의 문장과 두 검사의 출력 (2026-12-26, 같은 branch의 마지막 기록 commit)
+
+이 기록(branch `agent/P1-GATE-5`의 commit들)의 끝이다. registry의 `incremental_checks`에 서른째 확인을 적었고, `context/HANDOFF.md`(이 task와 task P1-004K, P1-004M의 인계에 줄 하나씩, 앞의 줄들에 날짜를 단 고침, 수의 문장), `context/PROJECT_STATUS.md`(마지막 줄), 감사 보고서(새 절 "PR #58의 merge 뒤의 기록 (2026-12-26, `main` b329f7b)", 통계 표와 표들의 그 항목들의 줄)를 registry의 수에 맞췄다. 수의 변화는 그 절의 표에 있다.
+
+| 무엇 | 결과 |
+|---|---|
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | 종료 상태 0, `total flagged: 0`. 출력을 이 directory의 `registry_rules_check.txt`에 다시 냈다(`eb02ed5` 때의 출력을 덮었다) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | 종료 상태 0, `flagged: 0`. 출력을 이 directory의 `conservation_check.txt`에 다시 냈다 |
+| 두 출력과 둔 파일의 견줌(`cmp`) | 다시 돌린 출력이 둔 파일과 byte까지 같다 |
+| `python3 scripts/validate_bundle.py` | 통과 |
+| `mise exec -- make docs-check` | 통과 |
+| `git diff --check` (이 기록의 commit들) | 출력 없음 |
+
+`delivery_check.txt`에 6을 더했다(task를 DONE으로 적었을 때의 규칙 검사). [P1-004K의 같은 파일](../P1-004K/delivery_check.txt)에는 5를 더했다. 이 기록의 앞의 commit들의 tree에서는 규칙 검사의 R15 하나가 걸린다(수의 문장이 따라오기 전이다): 한 commit씩 떼어 보면 그렇고, 이 commit의 tree에서는 걸린 것이 없다.
+
+작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: 이 기록의 commit들 모두(branch `agent/P1-GATE-5`에서 `cc43c5d` 뒤).
