@@ -137,24 +137,32 @@ func TestD29TheQuestionToTheFileSystemLeavesNothing(t *testing.T) {
 	}
 }
 
-// Item 4: where the staging directory's place holds a link, nothing is
-// asked through it and nothing is made beyond it.
+// Item 4: the question needs no staging directory. Where that place
+// holds a link, the question is answered all the same, nothing is asked
+// through the link and nothing is made beyond it, and the link is as it
+// was. (Before the ninth review the question was asked in the staging
+// directory, and was not asked at all here: the look then went on without
+// an answer, Codex R9-H4.)
 func TestD29TheQuestionIsNotAskedThroughALink(t *testing.T) {
 	t.Parallel()
 	dir, elsewhere := t.TempDir(), t.TempDir()
 	if err := os.Symlink(elsewhere, filepath.Join(dir, tmpDir)); err != nil {
 		t.Fatal(err)
 	}
+	was := everything(t, dir)
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if err := (tree{root: root}).probe(); !errors.Is(err, errUnsafePath) {
-		t.Fatalf("asked through a link: %v, want errUnsafePath", err)
+	if err := (tree{root: root}).probe(); err != nil {
+		t.Fatalf("the question: %v, want an answer", err)
 	}
 	if got := everything(t, elsewhere); len(got) != 1 {
 		t.Fatalf("the Worker wrote where the link leads: %v", got)
+	}
+	if diff := sameEverything(was, everything(t, dir)); diff != "" {
+		t.Fatalf("the question changed the directory: %s", diff)
 	}
 }
 

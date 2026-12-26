@@ -26,3 +26,16 @@ func TestDescribeConfigSaysARefusedScope(t *testing.T) {
 		t.Fatalf("the status says:\n%s\nwant:\n%s", out.String(), want)
 	}
 }
+
+// A scope whose file system could not be asked (no answer: an error of
+// the disk, a directory that takes no new name) is said too: no answer is
+// no permission, and the status does not pass it over in silence.
+func TestDescribeConfigSaysAScopeThatCouldNotBeAsked(t *testing.T) {
+	var out bytes.Buffer
+	describeConfig(&out, []configsync.ScopeStatus{{Name: "shared", Seq: 1, Files: 3, Unasked: true}})
+	want := "Configuration, shared scope: revision 1 (3 files)\n" +
+		"Configuration, shared scope: the file system of its directory could not be asked whether it can be synced. Until it answers, the Worker and the commands do nothing there: nothing is applied, published or removed. Run the command again; if it stays so, see the Worker's log (the directory may not be writable, or the disk fails).\n"
+	if out.String() != want {
+		t.Fatalf("the status says:\n%s\nwant:\n%s", out.String(), want)
+	}
+}
