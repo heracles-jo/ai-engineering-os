@@ -204,7 +204,7 @@ func TestR8FilesWrittenAgainWhoseBeginningFailedHandTheirJournalToTheRecovery(t 
 			defer root.Close()
 			l := e.onDisk(sc)
 			r := repo{git: e.syncer.git, dir: filepath.Join(dir, repoDir)}
-			_, runErr := e.syncer.settle(ctx, dir, tree{root: root, fault: note}, r, &l)
+			_, runErr := e.syncer.settle(ctx, dir, tree{root: root, fault: note}, r, &l, func() error { return nil })
 			if !*failed || runErr == nil {
 				t.Fatalf("the beginning did not fail as the test says (failed %v): %v", *failed, runErr)
 			}
