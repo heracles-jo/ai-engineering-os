@@ -1,14 +1,11 @@
 package configsync
 
 import (
-	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
 
 // The reproductions of the fourth review of P1-003J that are of the
@@ -215,47 +212,6 @@ func TestR4WhatAStartReadsOfAJournalCutAnywhere(t *testing.T) {
 	})
 }
 
-// Codex R4-H8, the copy. Where nothing is renamed without replacing and no
-// hard link is made, what is left in the staging directory is kept by a
-// copy. An object nobody knows can be larger than a file of a revision
-// may be: it is kept whole, or it stays where it is. It is never deleted
-// after a copy of its beginning was made.
-func TestR4CodexH8WhatIsKeptByACopyIsWhole(t *testing.T) {
-	t.Parallel()
-	tr, dir, _ := r4Tree(t, func(step, _ string) error {
-		switch step {
-		case "rename":
-			return errNoSwap
-		case "link":
-			return errors.ErrUnsupported
-		}
-		return nil
-	})
-	p, err := tr.begin(&journal{Version: journalVersion}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer p.close()
-	big := bytes.Repeat([]byte("0123456789abcdef"), configspec.MaxFileBytes/16+512)
-	if err := os.WriteFile(filepath.Join(dir, tmpDir, "stranger"), big, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_, _ = p.clean()
-	whole := 0
-	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
-		}
-		if data, err := os.ReadFile(p); err == nil && bytes.Equal(data, big) {
-			whole++
-		}
-		return nil
-	})
-	if whole == 0 {
-		t.Fatalf("an object of %d bytes left in the staging directory is nowhere whole", len(big))
-	}
-}
-
 // r4Contents are the contents of the regular files under dir, anywhere.
 func r4Contents(t *testing.T, dir string) map[string]bool {
 	t.Helper()
@@ -270,78 +226,4 @@ func r4Contents(t *testing.T, dir string) map[string]bool {
 		return nil
 	})
 	return out
-}
-
-// Codex R4-H8, the link. Where nothing is renamed without replacing, what
-// is left in the staging directory is kept by a hard link, and its name in
-// the staging directory is removed then. Another object is put at that
-// name between the two: it is not the one that was kept, and it is not
-// deleted.
-func TestR4CodexH8ANameIsRemovedOnlyWhileItHoldsWhatWasKept(t *testing.T) {
-	t.Parallel()
-	var dir string
-	swapped := false
-	tr, dir, _ := r4Tree(t, func(step, _ string) error {
-		switch step {
-		case "rename":
-			return errNoSwap
-		case "kept":
-			if !swapped {
-				swapped = true
-				saveByRename(t, filepath.Join(dir, tmpDir, "stranger"), "another\n")
-			}
-		}
-		return nil
-	})
-	p, err := tr.begin(&journal{Version: journalVersion}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer p.close()
-	if err := os.WriteFile(filepath.Join(dir, tmpDir, "stranger"), []byte("first\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_, _ = p.clean()
-	if !swapped {
-		t.Fatal("no boundary between the keeping and the removal of the name was passed")
-	}
-	got := r4Contents(t, dir)
-	if !got["first\n"] || !got["another\n"] {
-		t.Fatalf("left: %v", got)
-	}
-}
-
-// Codex R4-H8, the staging directory's place. A file is where the staging
-// directory goes, on a file system with no rename that replaces nothing;
-// it is kept under the kept directory. Somebody makes a file at the very
-// name it is kept as, right before it is moved there: neither is lost.
-func TestR4CodexH8WhatIsKeptReplacesNothing(t *testing.T) {
-	t.Parallel()
-	var dir string
-	hit := false
-	tr, dir, _ := r4Tree(t, func(step, p string) error {
-		switch step {
-		case "rename":
-			return errNoSwap
-		case "aside":
-			if !hit {
-				hit = true
-				if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(p)), []byte("somebody's\n"), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-		}
-		return nil
-	})
-	if err := os.WriteFile(filepath.Join(dir, tmpDir), []byte("left\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	_ = tr.sweep()
-	if !hit {
-		t.Fatal("no boundary before the move to the kept directory was passed")
-	}
-	got := r4Contents(t, dir)
-	if !got["left\n"] || !got["somebody's\n"] {
-		t.Fatalf("left: %v", got)
-	}
 }

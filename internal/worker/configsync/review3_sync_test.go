@@ -142,11 +142,15 @@ func TestR3CodexH1AVersionOneJournalWithTheFileGone(t *testing.T) {
 	e.waits(e.personal, "a.md")
 }
 
-// Codex H2a, Claude R3-M1: a save by rename right before the move (after
-// the Worker read what the path held and recorded the move) is the user's
-// latest: it ends in place, not only in the kept directory, as an ordinary
-// change of this PC, in a replacement, a removal, and the undoing of a
-// replacement after the record failed.
+// Codex H2a, Claude R3-M1: a save right before the move (after the Worker
+// read what the path held and recorded the move) is the user's latest: it
+// ends in place, not only in the kept directory, in a replacement, a
+// removal, and the undoing of a replacement after the record failed.
+// Written in place, it is the object the Worker read and holds: an
+// ordinary change of this PC. Made by a rename, it is another object, which
+// nothing tells from one put into the staging directory: it is in place
+// all the same, the path is marked, and nothing of it is published (owner
+// decision 29, item 1).
 func TestR3CodexH2aASaveRightBeforeTheMoveEndsInPlace(t *testing.T) {
 	t.Parallel()
 	const save = "the user's save\n"
@@ -160,54 +164,66 @@ func TestR3CodexH2aASaveRightBeforeTheMoveEndsInPlace(t *testing.T) {
 		{"a removal", map[string]string{"b.md": "b2\n"}, false, 1},
 		{"the undoing of a replacement", map[string]string{"a.md": "B\n", "b.md": "b2\n"}, true, 2},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, c.second)
-			moves, failed := 0, false
-			e.syncer.fault = func(step, p string) error {
-				switch {
-				case step == "rename" && p == "a.md":
-					if moves++; moves == c.at {
-						saveByRename(t, e.path("personal/a.md"), save)
+		for _, inPlace := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, in place=%v", c.name, inPlace), func(t *testing.T) {
+				t.Parallel()
+				e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, c.second)
+				moves, failed := 0, false
+				e.syncer.fault = func(step, p string) error {
+					switch {
+					case step == "rename" && p == "a.md":
+						if moves++; moves == c.at {
+							if inPlace {
+								writeInPlace(t, e.path("personal/a.md"), save)
+							} else {
+								saveByRename(t, e.path("personal/a.md"), save)
+							}
+						}
+					case step == "record" && c.failRecord && !failed:
+						failed = true
+						return errors.New("the disk said no")
 					}
-				case step == "record" && c.failRecord && !failed:
-					failed = true
-					return errors.New("the disk said no")
+					return nil
 				}
-				return nil
-			}
-			_ = e.once()
-			if moves < c.at {
-				t.Fatalf("%d moves of the path", moves)
-			}
-			check := func(when string) {
-				t.Helper()
-				if got := fileHolds(t, e.path("personal/a.md")); got != save {
-					t.Fatalf("%s: a.md holds %q; the save is %v", when, got, e.keptOf("personal"))
+				_ = e.once()
+				if moves < c.at {
+					t.Fatalf("%d moves of the path", moves)
 				}
-				if got := e.keptOf("personal"); len(got) != 0 {
-					t.Fatalf("%s: kept %+v", when, got)
+				check := func(when string) {
+					t.Helper()
+					if got := fileHolds(t, e.path("personal/a.md")); got != save {
+						t.Fatalf("%s: a.md holds %q; the save is %v", when, got, e.keptOf("personal"))
+					}
+					if got := e.keptOf("personal"); len(got) != 0 {
+						t.Fatalf("%s: kept %+v", when, got)
+					}
+					if u := e.unsure(e.personal); inPlace && len(u) != 0 {
+						t.Fatalf("%s: a save written in place waits as uncertain: %v", when, u)
+					} else if !inPlace && fmt.Sprint(u) != "[a.md]" {
+						t.Fatalf("%s: marked %v; want a.md: what came out is not proven to be a save", when, u)
+					}
 				}
-				if u := e.unsure(e.personal); len(u) != 0 {
-					t.Fatalf("%s: the save waits as uncertain: %v", when, u)
+				check("after the look")
+				e.syncer.fault = nil
+				e.someLooks(4)
+				check("after four more looks")
+				e.neverPublished("a.md", "B\n")
+				if !inPlace {
+					e.neverPublished("a.md", save)
 				}
-			}
-			check("after the look")
-			e.syncer.fault = nil
-			e.someLooks(4)
-			check("after four more looks")
-			e.neverPublished("a.md", "B\n")
-		})
+			})
+		}
 	}
 }
 
 // Codex H2b (a): a save right before the first exchange, another right
 // before the exchange that gives the first its place back, and a stop:
-// before the Worker recorded what came out of that exchange, or right
-// after the next one (which puts the second save in place and takes the
-// first out). After the start the latest save is in place and the earlier
-// one is kept: neither is lost, the earlier one is not left in place over
-// the later, and it is not deleted as a file of the Worker's.
+// right after that exchange, or before the Worker recorded what came out
+// of it. The Worker makes one correction and no more (owner decision 29,
+// item 3): after the start the first save stays in place, the second,
+// which the correction took out, is kept, and the path is marked. Neither
+// is lost, neither is deleted as a file of the Worker's, neither is
+// published, and no further move is made at the path.
 func TestR3CodexH2bACorrectiveExchangeCutShort(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -218,7 +234,7 @@ func TestR3CodexH2bACorrectiveExchangeCutShort(t *testing.T) {
 		moves int
 	}{
 		{"before the record of what came out", "journal", 2},
-		{"right after the exchange that takes the first save out", justMoved, 3},
+		{"right after the exchange that gives the first save its place", justMoved, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -250,13 +266,25 @@ func TestR3CodexH2bACorrectiveExchangeCutShort(t *testing.T) {
 				t.Fatalf("the application did not stop where the test stops it (%d moves)", moves)
 			}
 			e.restart()
+			after := 0
+			e.syncer.fault = func(step, p string) error {
+				if step == "rename" && p == "a.md" {
+					after++
+				}
+				return nil
+			}
 			e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "b.md": "b3\n"})
 			e.someLooks(4)
-			e.holds("personal/a.md", "two\n")
-			if got, want := e.keptOf("personal"), []kept{{"a.md", "one\n"}}; fmt.Sprint(got) != fmt.Sprint(want) {
+			e.holds("personal/a.md", "one\n")
+			if got, want := e.keptOf("personal"), []kept{{"a.md", "two\n"}}; fmt.Sprint(got) != fmt.Sprint(want) {
 				t.Fatalf("kept %+v; want %+v", got, want)
 			}
+			e.waits(e.personal, "a.md")
+			if after != 0 {
+				t.Fatalf("%d more moves at the path after the one correction", after)
+			}
 			e.neverPublished("a.md", "one\n")
+			e.neverPublished("a.md", "two\n")
 			e.neverPublished("a.md", "")
 		})
 	}
@@ -508,7 +536,10 @@ func TestR3CodexH9ANameLikeTheWorkersIsNotTheWorkers(t *testing.T) {
 // Codex N1: a save made right before the exchange is given its place back,
 // and the application is undone: the save is an ordinary change of this
 // PC, in no conflict with a revision that leaves the file as it was, and
-// is published.
+// is published. The save is written in place: it is the object the Worker
+// read at the path and holds through the move, which is what proves it a
+// save made there (owner decision 29, item 1; the same save by a rename:
+// TestR3CodexH2aASaveRightBeforeTheMoveEndsInPlace).
 func TestR3CodexN1ASaveGivenBackIsAnOrdinaryChange(t *testing.T) {
 	t.Parallel()
 	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"a.md": "B\n", "b.md": "b2\n"})
@@ -516,7 +547,7 @@ func TestR3CodexN1ASaveGivenBackIsAnOrdinaryChange(t *testing.T) {
 	e.syncer.fault = func(step, p string) error {
 		if step == "rename" && p == "a.md" && !saved {
 			saved = true
-			saveByRename(t, e.path("personal/a.md"), "one\n")
+			writeInPlace(t, e.path("personal/a.md"), "one\n")
 		}
 		return nil
 	}

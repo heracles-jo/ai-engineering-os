@@ -1,13 +1,9 @@
 package configsync
 
 import (
-	"bytes"
 	"errors"
-	"fmt"
-	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -244,24 +240,15 @@ func fileIs(t *testing.T, path, want string) {
 	}
 }
 
-// noSwap makes a tree's system one without an exchange (errNoSwap).
-func noSwap(step, _ string) error {
-	if step == "rename" {
-		return errNoSwap
-	}
-	return nil
-}
-
 // What was taken out of its place and put back is not left under the
 // staging directory; an earlier save that cannot be put back (the path
 // was saved again since) is kept, under the path's own name (ADR-037 A 1,
-// A 5): it is never removed. With an exchange and without one.
+// A 5): it is never removed.
 func TestWhatWasHeldIsNotLeftBehind(t *testing.T) {
 	t.Parallel()
 	sum := func(s string) string { return sha256Hex([]byte(s)) }
-	for _, swaps := range []bool{true, false} {
-		t.Run(fmt.Sprintf("an exchange: %v", swaps), func(t *testing.T) {
-			t.Parallel()
+	{
+		{
 			t.Run("a removal, put back", func(t *testing.T) {
 				t.Parallel()
 				c := change{Path: "a.md", Before: sum("a1\n")}
@@ -274,9 +261,6 @@ func TestWhatWasHeldIsNotLeftBehind(t *testing.T) {
 				p.t.fault = func(step, path string) error {
 					if step == "after" {
 						save()
-					}
-					if !swaps {
-						return noSwap(step, path)
 					}
 					return nil
 				}
@@ -303,9 +287,6 @@ func TestWhatWasHeldIsNotLeftBehind(t *testing.T) {
 					case "held":
 						second()
 					}
-					if !swaps {
-						return noSwap(step, path)
-					}
 					return nil
 				}
 				if err := p.commit([]change{c}); ruleOf(err) != "apply.changed_meanwhile" {
@@ -324,81 +305,6 @@ func TestWhatWasHeldIsNotLeftBehind(t *testing.T) {
 					t.Fatalf("kept %d: %+v", n, got)
 				}
 			})
-		})
-	}
-}
-
-// ADR-037 A 8: where the file system makes no hard links, files are put in
-// place as before, with nothing held, and the Worker says so once a
-// scope. A link refused for one file only, or any other error making it,
-// refuses the application instead: it is tried again at its time, and
-// nothing is put in place with nothing held.
-func TestWhereNoLinkCanBeMade(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct {
-		name string
-		// err is what making a link for a.md (and f/g.md) returns;
-		// probe, what making one for a file of the Worker's own returns.
-		err, probe error
-		placed     bool
-	}{
-		{"the file system makes none", errors.ErrUnsupported, nil, true},
-		{"refused, and for a file of the Worker's own too", os.ErrPermission, os.ErrPermission, true},
-		{"refused for this file only", os.ErrPermission, nil, false},
-		{"another error", errors.New("too many links"), nil, false},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			e, first, second := atFirst(t)
-			var logs bytes.Buffer
-			e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
-			e.syncer.fault = func(step, path string) error {
-				switch {
-				case step == "rename":
-					// A system without an exchange: the links decide.
-					return errNoSwap
-				case step != "link":
-				case path == "a.md" || path == "f/g.md":
-					return c.err
-				case path == tmpDir+"/probe":
-					return c.probe
-				}
-				return nil
-			}
-			e.mustOnce()
-			warned := strings.Count(logs.String(), `"msg":"files are put in place with nothing held`)
-			if !c.placed {
-				e.wantFiles(withFirst)
-				if r := e.last(e.shared); !r.Failed || r.Reason != "apply.failed" || r.FailedRevisionID != second.ID || r.AppliedRevisionID != first.ID {
-					t.Fatalf("reported %+v", r)
-				}
-				if warned != 0 {
-					t.Fatalf("warned %d times", warned)
-				}
-				e.syncer.fault = noSwap
-				e.mustOnce()
-				e.wantFiles(withSecond)
-				return
-			}
-			e.wantFiles(withSecond)
-			e.wantReport(e.shared, Report{AppliedRevisionID: second.ID, Drift: 1})
-			// Once a scope, though another revision is put in place so.
-			third := map[string]string{}
-			for k, v := range secondFiles {
-				third[k] = v
-			}
-			third["a.md"] = "a3\n"
-			e.plane.publish(e.shared, third)
-			e.mustOnce()
-			if got, err := os.ReadFile(e.path("shared/a.md")); err != nil || string(got) != "a3\n" {
-				t.Fatalf("a.md: %q, %v", got, err)
-			}
-			if warned := strings.Count(logs.String(), `"msg":"files are put in place with nothing held`); warned != 1 {
-				t.Fatalf("warned %d times, want once:\n%s", warned, logs.String())
-			}
-			if warned := strings.Count(logs.String(), `"msg":"files are put in place without an exchange`); warned != 1 {
-				t.Fatalf("warned %d times of no exchange, want once:\n%s", warned, logs.String())
-			}
-		})
+		}
 	}
 }

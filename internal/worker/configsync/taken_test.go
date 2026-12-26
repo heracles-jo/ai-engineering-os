@@ -342,7 +342,8 @@ func TestARemovalWithoutTheStagingDirectory(t *testing.T) {
 
 // On macOS and Linux the files are put in place by the exchange, with no
 // warning: on the file system the tests run on (on CI, Linux's). Where
-// the system has none, it says so once.
+// the system has none the scope is refused and nothing is placed (owner
+// decision 29, item 4): no file is put in place in another way.
 func TestTheExchangeIsUsedWhereTheSystemHasIt(t *testing.T) {
 	t.Parallel()
 	e, _, _ := atFirst(t)
@@ -357,15 +358,15 @@ func TestTheExchangeIsUsedWhereTheSystemHasIt(t *testing.T) {
 	}
 	e.mustOnce()
 	e.wantFiles(withSecond)
-	warned := strings.Count(logs.String(), `"msg":"files are put in place without an exchange`)
+	warned := strings.Count(logs.String(), `"msg":"a scope is not synced`)
 	switch runtime.GOOS {
 	case "darwin", "linux":
 		if warned != 0 || swapped == 0 {
-			t.Fatalf("exchanges %d, warned %d times:\n%s", swapped, warned, logs.String())
+			t.Fatalf("exchanges %d, refused %d times:\n%s", swapped, warned, logs.String())
 		}
 	default:
-		if warned != 1 {
-			t.Fatalf("warned %d times, want once:\n%s", warned, logs.String())
+		if warned == 0 || swapped != 0 {
+			t.Fatalf("exchanges %d, refused %d times; want every scope refused and nothing placed:\n%s", swapped, warned, logs.String())
 		}
 	}
 }

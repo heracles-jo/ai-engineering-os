@@ -206,6 +206,9 @@ type wayCell struct {
 	swapped uint64
 	// applied says the record named the revision after some run.
 	applied bool
+	// users is the directory that holds a file of the user's the
+	// revision does not touch (d/sub, with b.md), where the cell has one.
+	users uint64
 }
 
 func waySum(s string) string {
@@ -246,7 +249,32 @@ func newWayCell(t *testing.T, op wayOp) *wayCell {
 	}
 	t.Cleanup(func() { root.Close() })
 	c.root = root
+	c.users = dirIno(t, filepath.Join(c.dir, "d", "sub"))
 	return c
+}
+
+// usersDirectoryStands holds the cell against the condition of owner
+// decision 29, item 9: a directory of the user's with content is never
+// removed and never moved by the Worker. The directory that held b.md
+// when the cell began is the same directory still (its inode), holds the
+// file still, and is under a name somebody else gave it: where it was, or
+// where the change of the cell moved it. It is in neither of the Worker's
+// own directories.
+func (c *wayCell) usersDirectoryStands(when string) {
+	c.t.Helper()
+	if c.users == 0 {
+		return
+	}
+	for _, at := range []string{"d/sub", "d-away/sub", "d/sub-away"} {
+		full := filepath.Join(c.dir, filepath.FromSlash(at))
+		if dirIno(c.t, full) == c.users {
+			if got := fileHoldsOrNone(c.dir, at+"/b.md"); got != "b\n" {
+				c.t.Errorf("%s: the user's directory is at %s, and its file b.md holds %q", when, at, got)
+			}
+			return
+		}
+	}
+	c.t.Errorf("%s: the user's directory with a file in it is at none of the names it was given: removed, or moved by the Worker (%v)", when, everything(c.t, c.dir))
 }
 
 func (c *wayCell) app(l *ledger) application {
@@ -331,6 +359,7 @@ func (c *wayCell) check(change wayChange, when string) {
 	journal := c.journal()
 	_, marked := l.Uncertain[wayPath]
 	at := fileHoldsOrNone(c.dir, wayPath)
+	c.usersDirectoryStands(when)
 	// No loss: what the path held before is somewhere (the path, the
 	// directory moved away, the staging directory, the kept directory)
 	// while the revision is not applied.
@@ -643,8 +672,9 @@ func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 // and is kept as what is not known, and the Worker makes the level again.
 //
 // (Another program acting inside the staging directory is row 12 of the
-// fault model, whose answer is awaited. This pins what the code does now
-// in that event, not an answer to it.)
+// fault model. Owner decision 29, items 1 and 2: what the Worker's
+// records do not identify there is neither made part of the scope nor
+// deleted; it is kept.)
 func TestWhatGetsTheNameOfALevelIsTheDirectoryTheWorkerMade(t *testing.T) {
 	t.Parallel()
 	c := wayOne(t, map[string]string{"top.md": "t\n"}, change{Path: "f/y.md", Before: absent, After: waySum("B\n")})

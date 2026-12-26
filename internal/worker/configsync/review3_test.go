@@ -30,6 +30,7 @@ type boundary struct {
 var (
 	stopHere     = actionNamed("stop")
 	savedByMove  = actionNamed("save by rename")
+	savedInPlace = actionNamed("write in place")
 	stagedEvil   = actionNamed("staged replaced by rename")
 	stagedInside = actionNamed("staged written in place")
 	stagedGone   = action{"the staged entry deleted", false, func(m *matrixCell) error {
@@ -206,8 +207,11 @@ func TestCodexH1VersionOneJournalStates(t *testing.T) {
 
 // Codex H2a, Claude R3-M1: a save by rename at the boundary right before
 // the move (after the Worker read what the path held and recorded the
-// move) is the user's latest, in place, as an ordinary change: a
-// replacement, a removal, and the undoing after the record failed.
+// move) is the user's latest, and it ends in place: a replacement, a
+// removal, and the undoing after the record failed. What came out of the
+// path is another object than the one the Worker read there, and nothing
+// tells it from one put into the staging directory: the path is marked,
+// and nothing of it is published or deleted (owner decision 29, item 1).
 func TestCodexH2aSaveRightBeforeTheMove(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -222,8 +226,33 @@ func TestCodexH2aSaveRightBeforeTheMove(t *testing.T) {
 			if !res.cell.acted || res.files[matrixPath] != res.cell.latest {
 				t.Fatalf("the path holds %q, the save was %q", res.files[matrixPath], res.cell.latest)
 			}
+			if !uncertainAt(res) {
+				t.Fatal("an object that is not proven to be a save went back unmarked (owner decision 29, item 1)")
+			}
+		})
+	}
+}
+
+// The same save written in place (the object the Worker read at the path
+// and holds through the move) is proven to be a save made at the path: it
+// ends in place as an ordinary change of this PC, unmarked (owner decision
+// 29, item 1: what is confirmed as a user's save is an ordinary change).
+func TestD29ASaveInPlaceRightBeforeTheMoveIsOrdinary(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		op   matrixOp
+		fail failMode
+		n    int
+	}{{"replace", matrixOps[0], failNone, 0}, {"remove", matrixOps[2], failNone, 0}, {"undo after the record failed", matrixOps[0], failAfter, 1}} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			res := reproduce(t, c.op, c.fail, boundary{at: "rename d/a.md", n: c.n, do: savedInPlace})
+			if !res.cell.acted || res.files[matrixPath] != res.cell.latest {
+				t.Fatalf("the path holds %q, the save was %q", res.files[matrixPath], res.cell.latest)
+			}
 			if uncertainAt(res) {
-				t.Fatal("the save is marked uncertain (Codex N1)")
+				t.Fatal("a save written in place is marked (Codex N1)")
 			}
 		})
 	}
@@ -397,7 +426,9 @@ func stopDesk(d *desk, run func()) (stopped bool) {
 // the command's exchange and comes out of it, and the command stops before
 // that save went back. A command's journal is of an application that ended
 // (nothing of it is undone): the Worker that starts next gives the save its
-// place back all the same, and it is an ordinary change of this PC.
+// place back all the same. It came out as another object than the one the
+// command read at the path: it is in place, and the path is marked (owner
+// decision 29, item 1).
 func TestR3CodexH2bACommandStoppedBeforeASaveWentBack(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -429,9 +460,8 @@ func TestR3CodexH2bACommandStoppedBeforeASaveWentBack(t *testing.T) {
 	e.restart()
 	e.someLooks(4)
 	e.holds("personal/a.md", "saved meanwhile\n")
-	if u := e.unsure(e.personal); len(u) != 0 {
-		t.Fatalf("the save that went back is marked: %v", u)
-	}
+	e.waits(e.personal, "a.md")
+	e.neverPublished("a.md", "saved meanwhile\n")
 	if got := e.keptOf("personal"); len(got) != 0 {
 		t.Fatalf("kept %+v: the save is in place, and nothing else was the user's", got)
 	}

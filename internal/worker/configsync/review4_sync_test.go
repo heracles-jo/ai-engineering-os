@@ -92,7 +92,9 @@ func TestR4CodexH2ARemovalWhoseFileIsGoneWhileApplyingIsNoDeletion(t *testing.T)
 // exchange and comes out of it; the user then deletes the file the Worker
 // put there, and the Worker stops before the save went back. The deletion
 // is the user's latest: after the start the path stays empty, the save is
-// kept and is not proposed.
+// kept and is not proposed. What came out was another object than the one
+// the Worker read at the path: the path is marked for it (owner decision
+// 29, item 1), and the deletion is not undone.
 func TestR4CodexH3ADeletionAfterASaveCameOutIsNotUndoneAfterAStart(t *testing.T) {
 	t.Parallel()
 	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"a.md": "B\n", "b.md": "b1\n"})
@@ -121,16 +123,15 @@ func TestR4CodexH3ADeletionAfterASaveCameOutIsNotUndoneAfterAStart(t *testing.T)
 	e.holds("personal/a.md", "")
 	e.keeps("personal", "a.md", "one\n")
 	e.neverPublished("a.md", "one\n")
-	if u := e.unsure(e.personal); len(u) != 0 {
-		t.Fatalf("a deletion the user made after the Worker's file was in place is marked: %v", u)
-	}
+	e.waits(e.personal, "a.md")
 }
 
 // Codex R4-H3, second sequence. A save lands right before the Worker's
 // exchange, and the Worker stops right after it. After the start the
 // Worker gives the save its place back by an exchange; a second save lands
-// right before that exchange and comes out of it. The second save is the
-// latest: it ends in place, the first is kept.
+// right before that exchange and comes out of it. The Worker makes that
+// one correction and no more (owner decision 29, item 3): the first save
+// stays in place, the second is kept, and the path is marked.
 func TestR4CodexH3ASaveRightBeforeTheExchangeOfARecovery(t *testing.T) {
 	t.Parallel()
 	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"a.md": "B\n", "b.md": "b1\n"})
@@ -163,9 +164,11 @@ func TestR4CodexH3ASaveRightBeforeTheExchangeOfARecovery(t *testing.T) {
 	if !again {
 		t.Fatal("the recovery made no exchange at the path")
 	}
-	e.holds("personal/a.md", "two\n")
-	e.keeps("personal", "a.md", "one\n")
+	e.holds("personal/a.md", "one\n")
+	e.keeps("personal", "a.md", "two\n")
+	e.waits(e.personal, "a.md")
 	e.neverPublished("a.md", "one\n")
+	e.neverPublished("a.md", "two\n")
 }
 
 // Codex R4-H3, third sequence. A save lands right before the Worker's
@@ -353,43 +356,6 @@ func TestR4CodexH7APutThatFailsMidwayKeepsItsJournal(t *testing.T) {
 	}
 }
 
-// Codex R4-H9. On a file system with no exchange the undoing renames what
-// stood at the path over the Worker's file. What it renames is replaced in
-// the staging directory right before: what lands is not what the Worker
-// held. It is read back, as after an exchange: the path is marked, and
-// what is there is not proposed.
-func TestR4CodexH9WhatAnUndoingWithoutAnExchangePutsBackIsReadBack(t *testing.T) {
-	t.Parallel()
-	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"a.md": "B\n", "b.md": "b1\n"})
-	moves, failed, swapped := 0, false, false
-	e.syncer.fault = func(step, p string) error {
-		switch {
-		case step == "record" && !failed:
-			failed = true
-			return errors.New("the record could not be written")
-		case step == "rename":
-			if p == "a.md" {
-				if moves++; moves == 2 {
-					// The move of the undoing.
-					swapped = e.replaceStaged("personal", "A\n", "unsigned\n")
-				}
-			}
-			return errNoSwap
-		}
-		return nil
-	}
-	_ = e.once()
-	if !swapped {
-		t.Fatalf("the undoing moved nothing to the path (%d moves, the record failed: %v)", moves, failed)
-	}
-	e.restart()
-	e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "b.md": "b3\n"})
-	e.someLooks(4)
-	e.neverPublished("a.md", "unsigned\n")
-	e.waits(e.personal, "a.md")
-	e.holds("personal/a.md", "unsigned\n")
-}
-
 // Codex R4-M2. The directory of a file is moved away while the Worker
 // removes the file: nothing is at the path, and nothing is where its
 // directory was. That is no removal somebody else made of the file: the
@@ -464,42 +430,6 @@ func TestR4CodexM3ADeletionAfterThePlacementIsAnOrdinaryChangeWhenUndone(t *test
 				t.Fatal("the journal is left")
 			}
 		})
-	}
-}
-
-// Codex R4-M4. A file system that has no exchange, no rename that replaces
-// nothing and no hard link, for the files of the scope and for those of
-// the staging directory alike. A first revision is placed by a copy; the
-// Worker's own staged file is then deleted from the staging directory, the
-// journal goes, and the looks that follow fail at nothing.
-func TestR4CodexM4CleaningEndsWhereNothingIsRenamedOrLinked(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	e.plane.scopes = []*Scope{e.personal}
-	e.syncer.fault = func(step, _ string) error {
-		switch step {
-		case "rename":
-			return errNoSwap
-		case "link":
-			return errors.ErrUnsupported
-		}
-		return nil
-	}
-	e.plane.publish(e.personal, map[string]string{"a.md": "A\n"})
-	for i := range 3 {
-		if err := e.once(); err != nil {
-			t.Fatalf("look %d: %v", i+1, err)
-		}
-	}
-	e.holds("personal/a.md", "A\n")
-	if j := e.journalOf(e.personal); j != nil {
-		t.Fatal("the journal is left")
-	}
-	if _, err := os.Lstat(e.path("personal/" + tmpDir)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("the staging directory is left: %v", err)
-	}
-	if got := e.keptOf("personal"); len(got) != 0 {
-		t.Fatalf("kept %+v: the staged file was the Worker's own", got)
 	}
 }
 

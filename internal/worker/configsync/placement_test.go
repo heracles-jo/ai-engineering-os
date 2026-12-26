@@ -189,16 +189,16 @@ func TestH2AWriteAfterTheExchangeStaysAsAConflict(t *testing.T) {
 	}
 }
 
-// Codex H2: of three saves by rename around the exchange, the latest is
-// in place, and a save that came out of an exchange and is not the latest
-// is kept, by the path's name: one saved right before the exchange (it
-// comes out of it), one right before it is given its place back (it comes
-// out of that exchange, and the first is in place), one right before the
-// second is given its place (it replaces the first where the user saved
-// it, as any save replaces the one before; it comes out, and goes in place
-// last). The boundary is the last before each exchange (the seam "rename":
-// after the Worker read what the path holds and recorded the move).
-func TestH2ThreeSavesAroundTheExchange(t *testing.T) {
+// Codex H2, as owner decision 29 (item 3) settled it: of saves by rename
+// around the exchange, one saved right before the exchange comes out of
+// it, and one saved right before the first is given its place back comes
+// out of that exchange. The Worker makes that one correction and no more:
+// the first save stays in place, the second is kept by the path's name,
+// the path is marked, and no third move is made (a third save would be
+// made at the boundary of one: the test offers it). The boundary is the
+// last before each exchange (the seam "rename": after the Worker read what
+// the path holds and recorded the move).
+func TestH2SavesAroundTheExchangeAreFollowedOnce(t *testing.T) {
 	t.Parallel()
 	e, first, second := atFirst(t)
 	exchanges := 0
@@ -213,15 +213,16 @@ func TestH2ThreeSavesAroundTheExchange(t *testing.T) {
 		return nil
 	}
 	_ = e.once()
-	if exchanges != 4 {
-		t.Fatalf("%d exchanges", exchanges)
+	if exchanges != 2 {
+		t.Fatalf("%d exchanges; want the application's and one correction", exchanges)
 	}
-	e.holds("shared/a.md", "save3\n")
+	e.holds("shared/a.md", "save1\n")
 	got := keptFiles(t, e.path("shared"))
 	sort.Slice(got, func(i, j int) bool { return got[i].content < got[j].content })
 	if want := []kept{{"a.md", "save2\n"}}; fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("kept %+v; want %+v", got, want)
 	}
+	e.waits(e.shared, "a.md")
 	if r := e.last(e.shared); !r.Failed || r.Reason != "apply.changed_meanwhile" || r.FailedRevisionID != second.ID || r.AppliedRevisionID != first.ID {
 		t.Fatalf("reported %+v", r)
 	}
@@ -599,49 +600,13 @@ func TestM5ALongNameLeftInStagingIsKept(t *testing.T) {
 			put = true
 			e.write("shared/"+tmpDir+"/"+long, "unknown\n")
 		}
-		return noSwap(step, p)
+		return nil
 	}
 	_ = e.once()
 	if got := keptFiles(t, e.path("shared")); fmt.Sprint(got) != fmt.Sprint([]kept{{long, "unknown\n"}}) {
 		t.Fatalf("kept %+v", got)
 	}
 	e.wantFilesButKept(withSecond)
-}
-
-// Codex M6: a removal whose file held a save is put back where the file
-// system has neither an exchange nor links: the Worker says so. The
-// revision changes nothing but that removal (the third review: another
-// change of the revision could give the warning by itself).
-func TestM6APutBackWithNothingHeldIsWarned(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	e.plane.scopes = []*Scope{e.shared}
-	e.plane.publish(e.shared, map[string]string{"keep.md": "k\n", "b.md": "b1\n"})
-	e.looks(2)
-	e.plane.publish(e.shared, map[string]string{"keep.md": "k\n"})
-	var logs bytes.Buffer
-	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
-	saved := false
-	e.syncer.fault = func(step, p string) error {
-		switch {
-		case step == "rename":
-			return errNoSwap
-		case step == "link":
-			return errors.ErrUnsupported
-		case step == "place" && p == "b.md" && !saved:
-			saved = true
-			writeInPlace(t, e.path("shared/b.md"), "saved\n")
-		}
-		return nil
-	}
-	_ = e.once()
-	if !saved {
-		t.Fatal("the application never reached the step")
-	}
-	e.holds("shared/b.md", "saved\n")
-	if !strings.Contains(logs.String(), `"msg":"files are put in place with nothing held`) {
-		t.Fatalf("no warning:\n%s", logs.String())
-	}
 }
 
 // Codex M6: the tree a command opens (Resolve) warns as the Worker's does.
@@ -661,13 +626,11 @@ func TestM6TheCommandsTreeWarns(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer d.close()
-	if d.t.unheld == nil || d.t.unswapped == nil || d.t.kept == nil {
+	if d.t.kept == nil {
 		t.Fatal("the tree of a command does not warn")
 	}
-	d.t.unheld()
-	d.t.unswapped()
 	d.t.kept(1)
-	for _, want := range []string{"with nothing held", "without an exchange", "are kept in " + asideDir} {
+	for _, want := range []string{"are kept in " + asideDir} {
 		if !strings.Contains(logs.String(), want) {
 			t.Fatalf("no warning %q: %s", want, logs.String())
 		}

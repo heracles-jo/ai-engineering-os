@@ -16,7 +16,11 @@ import (
 // staging name. The objects are W (the Worker's file), F (what the path
 // held, as it was read), U (a save that is to go back), nothing (∅) and
 // another object (o), each at the path and at the name by a link of the
-// one recorded, so that identity and content are the recorded ones.
+// one recorded, so that identity and content are the recorded ones. The
+// name may also hold f: the object the path held before the move (From:
+// F, or W for a move that undoes), written since it was read (the
+// identity recorded, another content); nothing, where the path held
+// nothing.
 //
 // A cell is two letters. The state: D done (the forward move verified,
 // or, for an undoing not made, the forward move as it was), S a save that
@@ -24,9 +28,14 @@ import (
 // before, W waits (uncertain, marked), - not made (as before the move).
 // What becomes of the object at the name: d deletable (the Worker's own,
 // or what the path held), k kept, s the save to go back, - nothing
-// recorded.
+// recorded. A third letter, ?, says the path is marked for what came out
+// of it: an object that is not proven to be a save made at the path
+// (step.Doubt; owner decision 29, item 1).
 
 var judgeObjects = []string{"W", "F", "U", "∅", "o"}
+
+// judgeNames are what the staging name may hold.
+var judgeNames = []string{"W", "F", "U", "∅", "o", "f"}
 
 // judgeOps: the move, the object moved and what the path held before
 // (From), as each live site records them.
@@ -77,6 +86,14 @@ func judgeCell(t *testing.T, opIndex int, p, s string, live bool) string {
 			if err := os.WriteFile(at, []byte("other\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}
+		case "f":
+			if op.from == "∅" {
+				return
+			}
+			if err := os.Link(filepath.Join(dir, tmpDir, "obj-"+op.from), at); err != nil {
+				t.Fatal(err)
+			}
+			writeInPlace(t, at, "written since\n")
 		default:
 			if err := os.Link(filepath.Join(dir, tmpDir, "obj-"+what), at); err != nil {
 				t.Fatal(err)
@@ -139,125 +156,128 @@ func judgeCode(st *step, op string) string {
 	case in(st.Kept):
 		name = "k"
 	}
+	if st.Doubt {
+		return state + name + "?"
+	}
 	return state + name
 }
 
 // judgeTable is the expected table: for each operation, after a stop and
 // live, a row per what the path holds (W F U ∅ o), a cell per what the
-// staging name holds (W F U ∅ o). It is the table of ADR-037 ("판정의
+// staging name holds (W F U ∅ o f). It is the table of ADR-037 ("판정의
 // 표"), line by line.
 var judgeTable = map[string][5]string{
 	"place stop": {
-		"Ss Dd Ss W- Ss", // p W
-		"-- Wk Wk W- Wk", // p F
-		"-- Wk Wk W- Wk", // p U
-		"-- Wk Wk W- Wk", // p ∅
-		"-- Wk Wk W- Wk", // p o
+		"Ss? Dd Ss? W- Ss? Ss?", // p W
+		"-- Wk Wk W- Wk Wk",     // p F
+		"-- Wk Wk W- Wk Wk",     // p U
+		"-- Wk Wk W- Wk Wk",     // p ∅
+		"-- Wk Wk W- Wk Wk",     // p o
 	},
 	"place live": {
-		"Ss Dd Ss D- Ss", // p W
-		"Wk Wd Wk W- Wk", // p F
-		"Wk Wd Wk W- Wk", // p U
-		"Wk Wd Wk W- Wk", // p ∅
-		"Wk Wd Wk W- Wk", // p o
+		"Ss? Dd Ss? D- Ss? Ss", // p W
+		"Wk Wd Wk W- Wk Wk",    // p F
+		"Wk Wd Wk W- Wk Wk",    // p U
+		"Wk Wd Wk W- Wk Wk",    // p ∅
+		"Wk Wd Wk W- Wk Wk",    // p o
 	},
 	"new stop": {
-		"Dk Dk Dk D- Dk", // p W
-		"-- Wk Wk W- Wk", // p F
-		"-- Wk Wk W- Wk", // p U
-		"-- Wk Wk W- Wk", // p ∅
-		"-- Wk Wk W- Wk", // p o
+		"Dk Dk Dk D- Dk D-", // p W
+		"-- Wk Wk W- Wk W-", // p F
+		"-- Wk Wk W- Wk W-", // p U
+		"-- Wk Wk W- Wk W-", // p ∅
+		"-- Wk Wk W- Wk W-", // p o
 	},
 	"new live": {
-		"Dk Dk Dk D- Dk", // p W
-		"Wk Wk Wk W- Wk", // p F
-		"Wk Wk Wk W- Wk", // p U
-		"Wk Wk Wk W- Wk", // p ∅
-		"Wk Wk Wk W- Wk", // p o
+		"Dk Dk Dk D- Dk D-", // p W
+		"Wk Wk Wk W- Wk W-", // p F
+		"Wk Wk Wk W- Wk W-", // p U
+		"Wk Wk Wk W- Wk W-", // p ∅
+		"Wk Wk Wk W- Wk W-", // p o
 	},
 	"take stop": {
-		"Wk Dd Wk W- Wk", // p W
-		"-k Dd -k -- -k", // p F
-		"Wk Dd Wk W- Wk", // p U
-		"Ss Dd Ss W- Ss", // p ∅
-		"Wk Dd Wk W- Wk", // p o
+		"Wk Dd Wk W- Wk Wk",     // p W
+		"-k Dd -k -- -k Wk",     // p F
+		"Wk Dd Wk W- Wk Wk",     // p U
+		"Ss? Dd Ss? W- Ss? Ss?", // p ∅
+		"Wk Dd Wk W- Wk Wk",     // p o
 	},
 	"take live": {
-		"Uk Dd Uk W- Uk", // p W
-		"-k Dd -k -- -k", // p F
-		"Uk Dd Uk W- Uk", // p U
-		"Ss Dd Ss W- Ss", // p ∅
-		"Uk Dd Uk W- Uk", // p o
+		"Uk? Dd Uk? W- Uk? Uk", // p W
+		"-k Dd -k -- -k Uk",    // p F
+		"Uk? Dd Uk? W- Uk? Uk", // p U
+		"Ss? Dd Ss? W- Ss? Ss", // p ∅
+		"Uk? Dd Uk? W- Uk? Uk", // p o
 	},
 	"give stop": {
-		"Wk Wk Ss W- Wk", // p W
-		"Wk Wk Ss W- Wk", // p F
-		"Ud Ss Ss W- Ss", // p U
-		"Wk Wk Ss W- Wk", // p ∅
-		"Wk Wk Ss W- Wk", // p o
+		"Wk Wk Ss W- Wk Wk", // p W
+		"Wk Wk Ss W- Wk Wk", // p F
+		"Ud Wk Wk W- Wk Wk", // p U
+		"Wk Wk Ss W- Wk Wk", // p ∅
+		"Wk Wk Ss W- Wk Wk", // p o
 	},
 	"give live": {
-		"Wd Wk Wk W- Wk", // p W
-		"Wd Wk Wk W- Wk", // p F
-		"Ud Ss Ss U- Ss", // p U
-		"Wd Wk Wk W- Wk", // p ∅
-		"Wd Wk Wk W- Wk", // p o
+		"Wd Wk Wk W- Wk Wk", // p W
+		"Wd Wk Wk W- Wk Wk", // p F
+		"Ud Wk Wk U- Wk Wk", // p U
+		"Wd Wk Wk W- Wk Wk", // p ∅
+		"Wd Wk Wk W- Wk Wk", // p o
 	},
 	"give-into-empty stop": {
-		"Wk Wk Ss W- Wk", // p W
-		"Wk Wk Ss W- Wk", // p F
-		"Uk Uk Uk U- Uk", // p U
-		"Wk Wk Ss W- Wk", // p ∅
-		"Wk Wk Ss W- Wk", // p o
+		"Wk Wk Ss W- Wk W-", // p W
+		"Wk Wk Ss W- Wk W-", // p F
+		"Uk Uk Uk U- Uk U-", // p U
+		"Wk Wk Ss W- Wk W-", // p ∅
+		"Wk Wk Ss W- Wk W-", // p o
 	},
 	"give-into-empty live": {
-		"Wk Wk Wk W- Wk", // p W
-		"Wk Wk Wk W- Wk", // p F
-		"Uk Uk Uk U- Uk", // p U
-		"Wk Wk Wk W- Wk", // p ∅
-		"Wk Wk Wk W- Wk", // p o
+		"Wk Wk Wk W- Wk W-", // p W
+		"Wk Wk Wk W- Wk W-", // p F
+		"Uk Uk Uk U- Uk U-", // p U
+		"Wk Wk Wk W- Wk W-", // p ∅
+		"Wk Wk Wk W- Wk W-", // p o
 	},
 	"back stop": {
-		"Wk D- Wk W- Wk", // p W
-		"Bd Ss Ss W- Ss", // p F
-		"Wk D- Wk W- Wk", // p U
-		"Wk D- Wk W- Wk", // p ∅
-		"Wk D- Wk W- Wk", // p o
+		"Wk D- Wk W- Wk Wk",     // p W
+		"Bd Ss? Ss? W- Ss? Ss?", // p F
+		"Wk D- Wk W- Wk Wk",     // p U
+		"Wk D- Wk W- Wk Wk",     // p ∅
+		"Wk D- Wk W- Wk Wk",     // p o
 	},
 	"back live": {
-		"Wd Wk Wk W- Wk", // p W
-		"Bd Ss Ss B- Ss", // p F
-		"Wd Wk Wk W- Wk", // p U
-		"Wd Wk Wk W- Wk", // p ∅
-		"Wd Wk Wk W- Wk", // p o
+		"Wd Wk Wk W- Wk Wk",    // p W
+		"Bd Ss? Ss? B- Ss? Ss", // p F
+		"Wd Wk Wk W- Wk Wk",    // p U
+		"Wd Wk Wk W- Wk Wk",    // p ∅
+		"Wd Wk Wk W- Wk Wk",    // p o
 	},
 	"draw stop": {
-		"Bd Dk Dk D- Dk", // p W
-		"Bd Uk Uk U- Uk", // p F
-		"Bd Uk Uk U- Uk", // p U
-		"Bd Ss Ss B- Ss", // p ∅
-		"Bd Uk Uk U- Uk", // p o
+		"Bd Dk Dk D- Dk Uk?",    // p W
+		"Bd Uk? Uk? U- Uk? Uk?", // p F
+		"Bd Uk? Uk? U- Uk? Uk?", // p U
+		"Bd Ss? Ss? B- Ss? Ss?", // p ∅
+		"Bd Uk? Uk? U- Uk? Uk?", // p o
 	},
 	"draw live": {
-		"Bd Dk Dk D- Dk", // p W
-		"Bd Uk Uk U- Uk", // p F
-		"Bd Uk Uk U- Uk", // p U
-		"Bd Ss Ss B- Ss", // p ∅
-		"Bd Uk Uk U- Uk", // p o
+		"Bd Dk Dk D- Dk Uk",    // p W
+		"Bd Uk? Uk? U- Uk? Uk", // p F
+		"Bd Uk? Uk? U- Uk? Uk", // p U
+		"Bd Ss? Ss? B- Ss? Ss", // p ∅
+		"Bd Uk? Uk? U- Uk? Uk", // p o
 	},
 	"put-back stop": {
-		"Wk D- Wk W- Wk", // p W
-		"Bk Bk Bk B- Bk", // p F
-		"Wk D- Wk W- Wk", // p U
-		"Wk D- Wk W- Wk", // p ∅
-		"Wk D- Wk W- Wk", // p o
+		"Wk D- Wk W- Wk W-", // p W
+		"Bk Bk Bk B- Bk B-", // p F
+		"Wk D- Wk W- Wk W-", // p U
+		"Wk D- Wk W- Wk W-", // p ∅
+		"Wk D- Wk W- Wk W-", // p o
 	},
 	"put-back live": {
-		"Wk Wk Wk W- Wk", // p W
-		"Bk Bk Bk B- Bk", // p F
-		"Wk Wk Wk W- Wk", // p U
-		"Wk Wk Wk W- Wk", // p ∅
-		"Wk Wk Wk W- Wk", // p o
+		"Wk Wk Wk W- Wk W-", // p W
+		"Bk Bk Bk B- Bk B-", // p F
+		"Wk Wk Wk W- Wk W-", // p U
+		"Wk Wk Wk W- Wk W-", // p ∅
+		"Wk Wk Wk W- Wk W-", // p o
 	},
 }
 
@@ -270,7 +290,7 @@ func TestJudgeTable(t *testing.T) {
 			fmt.Fprintf(&got, "\t%q: {\n", op.name+[]string{" stop", " live"}[m])
 			for r, p := range judgeObjects {
 				var cells []string
-				for _, s := range judgeObjects {
+				for _, s := range judgeNames {
 					cells = append(cells, judgeCell(t, i, p, s, live))
 				}
 				row := strings.Join(cells, " ")

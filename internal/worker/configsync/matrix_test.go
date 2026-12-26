@@ -1,6 +1,6 @@
 // The interleavings are run where the Worker places by an exchange
-// (ADR-037 A 1): elsewhere the limit owner decision 27 accepted (A 8)
-// makes some of the invariants untrue by design.
+// (ADR-037 A 1): elsewhere every scope is refused and nothing is placed
+// (owner decision 29, item 4).
 
 //go:build darwin || linux
 
@@ -235,6 +235,30 @@ type matrixCell struct {
 	// while a move that took the user's out was unjudged: the next start
 	// finds the save, and does not know when it came.
 	unjudged, took, judging, doubt bool
+	// state is the directory of the cell's record and journal. id is
+	// which object the path held after the user's last action there (""
+	// for none). other says a move of the Worker took out of the path an
+	// object that is not the one the Worker read there (the journal's
+	// record of the move names that one): what came out is not proven to
+	// be a save, and the path is marked, stop or not (owner decision 29,
+	// item 1). second says the user acted at the path while the Worker
+	// gave a save its place back, and that move was made: the one
+	// correction did not end with a path the Worker can establish, and
+	// the path is marked (item 3).
+	state         string
+	id            string
+	other, second bool
+	// unread says the Worker moved something at the path and has not read
+	// what came out of it (from the boundary "after" to the next).
+	// wroteOut are the contents written, in that instant, into the very
+	// object the Worker read at the path and moved out of it: the object
+	// is proven (the journal's record of the move names it), and a write
+	// into it is not told from one through a descriptor a program of the
+	// user opened at the path. It is the user's file, written: where the
+	// Worker goes on it is a save like any other, and after a stop it is
+	// put back and the path marked (owner decision 29, item 1).
+	unread   bool
+	wroteOut map[string]bool
 	// stagingMade are the contents an outside action made in the staging
 	// directory; into28 is one of them that a move of the Worker put at
 	// the path, with no action of the user at the path after (owner
@@ -264,6 +288,34 @@ func (m *matrixCell) content(tag string) string {
 	return c
 }
 
+// identity is which object the path holds now, as the Worker names
+// objects; "" where none is.
+func (m *matrixCell) identity() string {
+	root, err := os.OpenRoot(m.dir)
+	if err != nil {
+		m.t.Fatal(err)
+	}
+	defer root.Close()
+	id, _ := (tree{root: root}).identity(matrixPath)
+	return id
+}
+
+// moving is the move the journal last recorded for the path before it
+// was made: its kind, and which object the Worker read at the path right
+// before ("" for none).
+func (m *matrixCell) moving() (kind, from string) {
+	for _, r := range protoRecords(m.t, filepath.Join(m.state, logFile), -1) {
+		if r.Path != matrixPath || r.Step == nil || r.Step.Moving == nil {
+			continue
+		}
+		kind, from = r.Step.Kind, ""
+		if r.Step.From != nil {
+			from = r.Step.From.ID
+		}
+	}
+	return kind, from
+}
+
 // replacing notes what is at rel before an outside action replaces it.
 func (m *matrixCell) replacing(rel string) {
 	if data, err := os.ReadFile(m.abs(rel)); err == nil {
@@ -285,6 +337,7 @@ func (m *matrixCell) acts() {
 		m.afterMove, m.afterLast = true, true
 	}
 	m.into28 = ""
+	m.id = m.identity()
 	data, err := os.ReadFile(m.abs(matrixPath))
 	if err != nil {
 		m.latest = ""
@@ -403,12 +456,27 @@ func (m *matrixCell) writeEntry() error {
 		return nil
 	}
 	m.replacing(tmpDir + "/" + name)
+	out := false
+	if _, from := m.moving(); m.unread && from != "" {
+		if root, err := os.OpenRoot(m.dir); err == nil {
+			id, _ := (tree{root: root}).identity(tmpDir + "/" + name)
+			root.Close()
+			out = id == from
+		}
+	}
 	f, err := os.OpenFile(m.abs(tmpDir+"/"+name), os.O_WRONLY|os.O_TRUNC|syscall.O_NOFOLLOW, 0)
 	if err != nil {
 		return nil
 	}
 	m.tampered()
-	_, _ = f.WriteString(m.content("evil"))
+	c := m.content("evil")
+	if out {
+		if m.wroteOut == nil {
+			m.wroteOut = map[string]bool{}
+		}
+		m.wroteOut[c] = true
+	}
+	_, _ = f.WriteString(c)
 	f.Close()
 	return nil
 }
@@ -509,7 +577,7 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 	// No cell stops the machine: what is written is not flushed.
 	unsyncedDirs.Store(state, true)
 	defer unsyncedDirs.Delete(state)
-	m := &matrixCell{t: t, dir: dir, made: map[string]bool{}, gone: map[string]bool{}}
+	m := &matrixCell{t: t, dir: dir, state: state, made: map[string]bool{}, gone: map[string]bool{}}
 	res.cell = m
 	if err := os.WriteFile(m.abs("other.md"), []byte("o\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -552,7 +620,7 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 	at := func(trace *[]string, acts map[int]action, step, p string) error {
 		i := len(*trace)
 		*trace = append(*trace, step+" "+p)
-		m.first = false
+		m.first, m.unread = false, false
 		if m.judging {
 			m.judging, m.unjudged, m.took = false, false, false
 		}
@@ -566,8 +634,16 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 			case "after":
 				m.moved, m.afterLast = true, false
 				m.unjudged, m.took = true, m.actedSince
-				m.actedSince = false
-				if data, err := os.ReadFile(m.abs(matrixPath)); err == nil && m.stagingMade[string(data)] {
+				if kind, from := m.moving(); m.actedSince {
+					switch {
+					case kind == moveGive:
+						m.second = true
+					case from != "" && from != m.id:
+						m.other = true
+					}
+				}
+				m.actedSince, m.unread = false, true
+				if data, err := os.ReadFile(m.abs(matrixPath)); err == nil && m.stagingMade[string(data)] && !m.wroteOut[string(data)] {
 					m.into28 = string(data)
 				}
 			case "held":
@@ -793,10 +869,17 @@ func (res matrixResult) check(run matrixRun) []string {
 	// path, whatever was done in the staging directory, and a mark does
 	// not excuse its going (Codex R5-M5, the second false pass).
 	decided28 := uncertain && m.staged && !m.afterLast
+	// Owner decision 29, item 3: the Worker gives a save its place back
+	// once. Where the user saved again while it did, that later save came
+	// out of the path by the Worker's move, and no second move puts it
+	// back: the path holds the earlier save, marked, and the later one is
+	// kept (I4 says it is somewhere). A save made after that move is the
+	// latest at the path, as above.
+	decided29 := uncertain && m.second && !m.afterLast
 	switch {
 	case asBefore:
 		// The path's content is not judged; the mark and the record are.
-	case acted && decided28:
+	case acted && (decided28 || decided29):
 	case acted && (there != (m.latest != "") || (there && at != m.latest)):
 		// I1.
 		bad = append(bad, fmt.Sprintf("the user's latest %q is not at the path, which holds %q (there %v)", m.latest, at, there))
@@ -805,6 +888,9 @@ func (res matrixResult) check(run matrixRun) []string {
 	case uncertain:
 	case !there && recorded != "":
 		bad = append(bad, fmt.Sprintf("the path is gone (the record says %q) and not marked: a deletion would be published", recorded))
+	case there && m.wroteOut[at]:
+		// The user's file, written before the Worker read what came out
+		// of the path, and given its place back: a save like any other.
 	case there && at != recorded:
 		bad = append(bad, fmt.Sprintf("the path holds %q (the record says %q) and is not marked", at, recorded))
 	}
@@ -824,35 +910,60 @@ func (res matrixResult) check(run matrixRun) []string {
 	if m.into28 != "" && (!uncertain || !there || at != m.into28) {
 		bad = append(bad, fmt.Sprintf("%q, which was not the Worker's, was moved to the path; the path holds %q (marked %v): owner decision 28 keeps it there, marked", m.into28, at, uncertain))
 	}
+	// Owner decision 29, item 1 (I3): an object somebody made in the
+	// staging directory is not proven to be a save made at the path,
+	// wherever a move of the Worker took it and whenever it was made.
+	// Where the path ends holding it, the path is marked: it is not
+	// published as a change of this PC, by this look or a later one.
+	// Not said of what was written into the proven object before the
+	// Worker read it (wroteOut): that is the user's file, written.
+	if there && m.stagingMade[at] && !m.wroteOut[at] && !uncertain {
+		bad = append(bad, fmt.Sprintf("the path holds %q, which somebody made in the staging directory, and is not marked: it would be published as a change of this PC", at))
+	}
 	// I2, the mark of a cell with nothing done in the staging directory:
 	// the oracle says whether the path is marked, and the other answer is
 	// wrong (Codex R5-M5; the pre-verification of the ninth round, PRE-7:
 	// before, a cell that ended by a stop was excused a mark, or its
 	// absence, wherever a move had come after an action of the user, or
-	// an action after a move). A path is marked there for three things,
+	// an action after a move). A path is marked there for five things,
 	// and for nothing else:
 	//   - the user changed it right after a move put a file there, before
 	//     the Worker read it (afterInto: owner decision 28), stop or not;
+	//   - a move of the Worker took out of the path an object that is not
+	//     the one the Worker read there (other): a save made by a rename
+	//     in the instant before the move, which nothing the Worker can
+	//     read tells from an object put into the staging directory. It
+	//     goes back in place, or is kept where the user has put something
+	//     else there since, and the path is marked, stop or not (owner
+	//     decision 29, item 1);
+	//   - the user acted at the path while the Worker gave a save its
+	//     place back, and that move was made (second): the Worker makes
+	//     one correction and no more, and the path is marked (item 3);
 	//   - a run ended by a stop while a move that took the user's out of
 	//     the path was not judged in the journal (doubt): the next start
-	//     finds the save, puts it back and marks the path (J3). That the
-	//     same save found without a stop is an ordinary change is what
-	//     the code does today; whether the two should differ is asked of
-	//     the owner (ADR-037, Q-A), and this line follows the code until
-	//     it is answered;
+	//     finds the save, and holds nothing that proves where it came
+	//     from: it puts it back and marks the path (J3; item 1). The same
+	//     object, written in place and found without a stop, is the one
+	//     the Worker read and held: an ordinary change;
 	//   - a run ended while the move of a removal was recorded and not
 	//     made, the user had acted at the path, and the disk does not tell
 	//     that the move was not made (unmade).
 	// What the user did after the Worker read the path and recorded what
 	// it found is an ordinary change, with a stop after it or without.
-	// Of a cell with something done in the staging directory only the
-	// two lines above are said: what else holds there waits for the
-	// owner's answer (fault-model row 12).
+	// Of a cell with something done in the staging directory the lines
+	// above say what must be marked (owner decisions 28 and 29, item 1:
+	// what the Worker did not make and cannot prove a save is never at
+	// the path unmarked); a mark more is not refused there, for what the
+	// Worker cannot prove it marks.
 	if !m.staged {
 		want, why := false, "nothing could make it uncertain"
 		switch {
 		case m.afterInto:
 			want, why = true, "the path was changed right after a move put a file there"
+		case m.other:
+			want, why = true, "a move took out of the path an object that is not the one the Worker read there"
+		case m.second:
+			want, why = true, "the user acted at the path while a save was given its place back"
 		case res.stopped && m.doubt:
 			want, why = true, "a run ended while a move that took the user's out of the path was not judged"
 		case res.stopped && m.unmade && m.did != m.stopDid:
@@ -925,12 +1036,6 @@ func matrixCells(t *testing.T) []matrixCellSpec {
 			trace := runMatrix(t, base).trace
 			for i := range trace {
 				for _, a := range matrixActions {
-					if !a.path && a.name != "stop" && a.name != "crash" && strings.HasPrefix(trace[i], "after ") {
-						// The staging directory changed in the instant
-						// after a move: not run in the cells while the
-						// question about it is with the owner (above).
-						continue
-					}
 					r := base
 					r.at = map[int]action{i: a}
 					name := fmt.Sprintf("%s/fails=%v/%d %s/%s", op.name, fail, i, trace[i], a.name)
