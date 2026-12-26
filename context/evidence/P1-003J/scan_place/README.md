@@ -1,25 +1,52 @@
 # P1-003J · 비밀 검사에만 쓰는 파일의 자리 (2026-12-26)
 
-[ADR-014](../../../../docs/adr/ADR-014.md)의 2026-12-26 추가의 증거다. 구현한 agent의 자체 검증이고 독립 리뷰가 아니다. code는 commit `da235d4`이고 그 뒤에는 문서와 증거만 바뀌었다. 기준은 main `b329f7b`다.
+[ADR-014](../../../../docs/adr/ADR-014.md)의 2026-12-26 추가의 증거다. 구현한 agent의 자체 검증이고 독립 리뷰가 아니다. 기준은 main `b329f7b`다.
 
 **이 변경이 보이는 것은 검사에 드는 시간이 준다는 것까지다. "2,000개가 30초 안에 닿는다"는 보이지 않는다**: 바꾼 뒤에도 30초를 넘은 표본이 있다.
 
 ## 시험
+마지막 code는 `e2aa8fc`다(독립 리뷰 1차 뒤의 수정). 첫 code `da235d4`에서 한 것은 그렇게 적었다.
+
 | 무엇 | 어디 | 결과 | 파일 |
 |---|---|---|---|
-| 새 test를 옛 code에 | Mac 1 | 모두 실패(뒤에 더한 test 넷 — 기록의 나이, link를 한 번 읽는 것, 소유자, 다른 사용자의 directory — 은 옛 code에 돌리지 않았다) | [tests_before.txt](tests_before.txt) |
-| 통합 test 전체, clone에서 | Mac 2 | 통과 | [integration_mac2.txt](integration_mac2.txt) |
-| `internal/configrepo`, race detector | Mac 2 | 통과 | [race_mac2.txt](race_mac2.txt) |
-| 정말로 찬 2 MiB tmpfs, Compose의 사용자, root로 만든 다른 사용자의 directory와 그 변형 하나 | Linux container, network 없음 | 통과, 변형은 검출 | [linux.sh](linux.sh), [linux.txt](linux.txt) |
-| 변형 34개 | Mac 1 | 모두 검출 | [mutations.py](mutations.py), [mutations.txt](mutations.txt) |
-| `make check` | Mac 1 | 통과(exit 0. 화면의 package는 network 없이 설치) | |
+| `make go-check`(형식, vet, 모든 단위 test, build) | Mac 2 | 통과 | |
+| `internal/configrepo`, race detector | Mac 2 | 통과([race_mac2.txt](race_mac2.txt)) | |
+| 변형 57개 | Mac 2 | 모두 검출 | [mutations.py](mutations.py), [mutations.txt](mutations.txt) |
+| `make docs-check compose-check contract-check` | Mac 1 | 통과 | |
+| 정말로 찬 2 MiB tmpfs, Compose의 사용자, 다른 사용자, memory | Linux container, network 없음 | 통과. 져야 하는 변형은 졌다 | [linux.sh](linux.sh), [linux.txt](linux.txt) |
+| 앞의 build(`b329f7b`)로 되돌리기: 절차서의 명령을 그대로 꺼내 돌렸다 | Mac 1 | 통과 | [rollback.sh](rollback.sh), [rollback.txt](rollback.txt) |
+| 새 test를 이 변경 전의 code에 | Mac 1, 첫 code의 test | 모두 실패(기록의 나이, link를 한 번 읽는 것, 소유자, 다른 사용자의 directory의 test는 돌리지 않았다) | [tests_before.txt](tests_before.txt) |
+| **통합 test 전체** | Mac 2, **첫 code `da235d4`** | 통과. **마지막 code로는 돌리지 않았다**: Mac 2에 `postgres:18.7` image가 없고 내려받지 않기로 했다 | [integration_mac2.txt](integration_mac2.txt) |
+| **화면의 검사(`make web-check`)** | Mac 1, 첫 code에서 `make check`의 일부로 | 통과. 그 뒤 화면은 바뀌지 않았다 | |
 
-첫 변형 실행(35개)은 29개를 검출했다. 살아남은 넷과 build되지 않은 둘이 있었다. 파일 하나만 들어가지 않는 경우, 절대 경로가 아닌 기록, 다른 사용자의 directory의 test를 더했고, build되지 않은 둘은 변형을 고쳤다. 다른 사용자의 directory는 root가 있어야 해서 `linux.sh`로 옮겼다. 통합 test의 첫 실행은 clone이 아니라 풀어 놓은 archive에서 해서 `TestBackupRestore`가 실패했다(그 test는 checkout이 필요하다).
+`linux.sh`를 돌린 뒤에 제품 code는 바뀌지 않았고 test 셋이 더해지거나 엄해졌다.
+
+## 치우는 쪽과 검사의 경합 (독립 리뷰 1차: Codex M1, Claude M1)
+첫 code에서는 만들어졌고 아직 lock이 없는 directory를 치우는 쪽이 지울 수 있었고, Claude reviewer는 다른 사용자가 그 이름을 가져가 token이 든 올리기 370번 가운데 1번이 받아들여지는 것을 보였다. 고친 것은 ADR-014의 추가 5번이다(차례, 이름과 물건). 확인한 것:
+
+- 기록, 만들기, lock의 사이마다, 그리고 쓴 뒤와 검사한 뒤에 치우기를 부른다. 같은 서버에서와 다른 process에서. 앞의 셋에서는 기다리고, 어디서도 지우지 않으며, 올리기는 받아들여진다.
+- lock 뒤, 쓴 뒤, 검사한 뒤에 그 이름을 비우거나, 깨끗한 파일이 든 다른 directory나 link로 바꾼다: 비밀이 든 revision은 받아들여지지 않고 `scan.failed`이며, 이름을 가져간 것은 지워지지 않는다. 검사 뒤에 보는 것을 뺀 변형에서는 이 test가 받아들여진 비밀을 잡는다.
+- Linux container에서 uid 502가 비는 이름을 모두 가져가고 uid 501의 서버가 쉬지 않고 치우는 동안 token이 든 것을 370번 올렸다: 370번 모두 token 때문에 거부, 검사 실패 0, 받아들임 0, 다른 사용자가 읽은 파일 0. 차례를 뺀 변형에서는 검사 실패 8, 받아들임 0. 둘 다 뺀 변형에서는 검사 실패 2, 받아들임 0이다: **reviewer가 본 받아들임 자체는 이 실행에서 다시 나오지 않았다.** 받아들여질 수 있다는 것은 위의 정해진 순서의 test가 보인다.
+
+변형의 첫 실행(57개)은 51개를 검출했다. 둘은 build되지 않아 변형을 고쳤고, 넷은 살아남아 test를 더하거나 엄하게 했다.
 
 ## memory
-한도의 revision(파일 2,000개, 16 MiB) 넷을 동시에 검사했다([peak_test.go.txt](peak_test.go.txt), [peak_linux.txt](peak_linux.txt)). `/tmp`의 최대는 194,640 KiB(약 190 MiB)다. directory가 파일마다 15단계면 186,640 KiB와 inode 129,229개이고 slab이 약 100 MiB 는다. 합은 약 290 MiB, 끝난 뒤는 0이다. 이 측정은 commit하기 전의 code로 했고 마지막 code로 다시 하지 않았다. gitleaks process 자체의 memory는 전과 같고 여기에 넣지 않았다.
+[linux.txt](linux.txt)의 끝에 매개변수와 표본이 있다. revision은 한도에 맞췄다: manifest를 넣어 파일 2,000개, 16,725,480 byte(파일마다 directory 1단계)와 16,775,887 byte(허용되는 가장 깊은 15단계). 한도는 16,777,216 byte다. 넷을 동시에 검사했고, 파일·inode·slab·container 전체를 같은 때에 5 ms 간격으로 읽었다.
+
+| | 1단계 | 15단계 |
+|---|---|---|
+| 파일, 계산 | 190 MiB | 190 MiB |
+| 파일, 잰 최대 | 190 MiB | 190 MiB |
+| inode | 24,016 | 135,960 |
+| slab이 는 것, 잰 최대 | 31 MiB | 102 MiB |
+| 파일과 slab, 같은 때의 최대 | 221 MiB | 293 MiB |
+| container 전체의 최대(gitleaks, git, test 자신의 파일을 넣은 것) | 801 MiB(앞 107) | 859 MiB(앞 284) |
+
+앞의 판은 15단계를 파일 1,900개로 쟀는데 그 수를 적지 않았고 기본값으로는 한도를 넘었다(Codex M2). 그 수와 도구는 지웠다.
 
 ## 앞과 뒤 (두 Mac, 파일 2,000개, directory마다 20개)
+**첫 code `da235d4`로 잰 것이다.** 마지막 code가 더한 것은 lock 하나와 확인 두 번이고, 두 Mac의 실행은 다시 하지 않았다. 서버의 받기만 Mac 2에서 두 code를 번갈아 다시 쟀다([native_mac2.txt](native_mac2.txt)): 첫 code와 마지막 code 모두 중앙값 약 1.00초(각각 32번, 0.98–1.04초와 0.98–1.06초).
+
 trace를 넣은 사본 둘을 번갈아 돌렸다: 앞은 `52b8242`(설정 저장소는 main과 같다), 뒤는 거기에 이 변경만. 실행 넷, 쪽마다 추가·수정 표본 16개([measured.txt](measured.txt)). load는 Mac 1의 1분 평균이고 **표본의 앞과 뒤에만 쟀다: 도중의 값은 없다.** 실행 넷 동안 다른 agent가 Mac 1에서 일하고 있었고(그 작업 tree의 파일 시각이 그 사이에 있다), 무엇을 언제 돌렸는지는 여기 기록에 없다. 두 쪽의 load가 같지 않았다(시작 때의 중앙값 앞 12, 뒤 29).
 
 | | 앞: 중앙값 / 최대 | 뒤: 중앙값 / 최대 |
@@ -53,4 +80,4 @@ trace를 넣은 사본 둘을 번갈아 돌렸다: 앞은 `52b8242`(설정 저�
 **뺀 것.** load를 일부러 걸어 비교한 실행 둘(10:38:45, 10:46:10 UTC 시작)은 표에 없다. 뒤의 것에는 다른 agent가 일부러 건 load(10:46–10:55)가 겹쳤고, 앞의 것은 짝이 없다.
 
 ## 2분 한도
-바꾼 뒤 검사는 가장 길 때 3.5초, 받기 전체는 9.0초다(시작 load 최대 95). 앞에서는 86.1초였고, 원인을 찾던 실행에서는 103초였다. 잰 크기(약 1.7 MB)와 load에서는 한도에 가깝지 않다. 16 MiB의 revision을 bind mount와 높은 load에서 재지는 않았다. 한도는 바꾸지 않았다.
+바꾼 뒤 검사는 가장 길 때 3.5초, 받기 전체는 9.0초다(시작 load 최대 95). 앞에서는 86.1초였고, 원인을 찾던 실행에서는 103.4초였다([diagnosis_sample.txt](diagnosis_sample.txt)). 잰 크기(약 1.7 MB)와 load에서는 한도에 가깝지 않다. 16 MiB의 revision을 bind mount와 높은 load에서 재지는 않았다. 한도는 바꾸지 않았다.

@@ -1,4 +1,3 @@
-da235d4 P1-003J: tests of the scan's place that the mutants asked for
-load averages: 1.38 2.07 2.58
-ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	62.909s
-exit 0
+commit e2aa8fc
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	78.800s
+race exit 0

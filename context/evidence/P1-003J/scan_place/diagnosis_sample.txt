@@ -1,0 +1,7 @@
+# python3 abstat.py on the run of 2026-12-26 08:53:31 UTC: 52b8242 with trace points only (before this change), Mac 1 at the load shown, one sample of each kind, seconds
+A>B add    load  28.8 total  136.6 receive  107.5 check  103.4 layout   53.0 gitleaks 13.5+12.8
+A>B modify load  73.8 total  130.5 receive  101.3 check   96.4 layout   49.8 gitleaks 12.9+11.6
+A>B remove load  69.4 total    8.3 receive    1.3 check    0.6 layout    0.0 gitleaks 0.1+0.1
+B>A add    load  67.5 total   47.7 receive   29.3 check   27.4 layout   23.2 gitleaks 1.9+0.9
+B>A modify load  46.4 total   21.4 receive    4.3 check    3.9 layout    1.6 gitleaks 1.0+0.6
+B>A remove load  29.1 total    5.7 receive    0.1 check    0.1 layout    0.0 gitleaks 0.0+0.0

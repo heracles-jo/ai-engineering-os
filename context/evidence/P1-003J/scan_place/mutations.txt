@@ -1,36 +1,59 @@
 control: pass
-the place is beside the repositories: detected TestAFullTemporarySpaceRefuses TestALinkToTheTemporaryDirectoryIsReadOnce TestAStartRemovesWhatAKilledServerLaidOut TestOpenRefusesATemporaryDirectoryOthersCanChange TestTheScanIsLaidOutInAPrivateTemporaryDirectory TestTheScanLeavesNothingOnEveryWayOut TestTheSelfTestSpeaksForThePlaceOfTheScan TestTheSweepRemovesAnAbandonedLayout TestTheTemporaryDirectoryIsDecidedAtTheStart
-the self-test is in another place: detected TestTheScanIsLaidOutInAPrivateTemporaryDirectory TestTheSelfTestSpeaksForThePlaceOfTheScan TestTheTemporaryDirectoryIsDecidedAtTheStart
-no sweep before the self-test: detected TestAStartRemovesWhatAKilledServerLaidOut
-no sweep with staging: detected TestARecordStaysAsLongAsItMayBeNeeded TestTheSweepRemovesAnAbandonedLayout
-the layout is not removed: detected TestAFullTemporarySpaceRefuses TestTheScanIsLaidOutInAPrivateTemporaryDirectory TestTheScanLeavesNothingOnEveryWayOut TestTheTemporaryDirectoryIsDecidedAtTheStart
-the self-test's layout is not removed: detected TestAFullTemporarySpaceRefuses TestARecordStaysAsLongAsItMayBeNeeded TestAStartRemovesWhatAKilledServerLaidOut TestOpenNeedsAScannerThatWorks TestTheScanIsLaidOutInAPrivateTemporaryDirectory TestTheScanLeavesNothingOnEveryWayOut TestTheSweepRemovesAnAbandonedLayout TestTheTemporaryDirectoryIsDecidedAtTheStart
-the commit's write error is ignored: detected TestAFullTemporarySpaceRefuses
-a neutral copy's write error is ignored: detected TestAFullTemporarySpaceRefuses
-a named copy's write error is ignored: detected TestAFullTemporarySpaceRefuses
-files are readable by others: detected TestTheScanIsLaidOutInAPrivateTemporaryDirectory
-the directory is readable by others: detected TestTheScanIsLaidOutInAPrivateTemporaryDirectory
-the name is known before: detected TestAStartTouchesNothingElse TestTheScanIsLaidOutInAPrivateTemporaryDirectory
-the record is not written: detected TestARecordStaysAsLongAsItMayBeNeeded TestAStartRemovesWhatAKilledServerLaidOut TestAStartTouchesNothingElse TestTheSweepRemovesAnAbandonedLayout
-the record does not say where: detected TestAStartRemovesWhatAKilledServerLaidOut
-a relative place in a record is used: detected TestAStartTouchesNothingElse
-the layout is not locked: detected TestAStartTouchesNothingElse
-a sweep does not ask for the lock: detected TestAStartTouchesNothingElse
-a sweep follows a record to anything: detected TestAStartTouchesNothingElse
-a sweep reads any file as a record: detected TestAStartTouchesNothingElse TestOpenRefusesAGitThatIsTooOld TestTheSelfTestSpeaksForThePlaceOfTheScan
-a young record without a directory goes: detected TestARecordStaysAsLongAsItMayBeNeeded
-an old record without a directory stays: detected TestARecordStaysAsLongAsItMayBeNeeded
-a half-written record stays: detected TestARecordStaysAsLongAsItMayBeNeeded
-a record being written goes: detected TestARecordStaysAsLongAsItMayBeNeeded
-the record goes though the layout stays: detected TestARecordStaysAsLongAsItMayBeNeeded
+the place is beside the repositories: detected TestALayoutTakesNothingThatIsThere
+the self-test is in another place: detected TestAnErrorOfALayoutNamesNoPath
 the place is not made absolute: detected TestTheTemporaryDirectoryIsDecidedAtTheStart
 a link to the place is read each time: detected TestALinkToTheTemporaryDirectoryIsReadOnce
 a place others can change is used: detected TestOpenRefusesATemporaryDirectoryOthersCanChange
 the owner of the place is not looked at: detected TestTheOwnerOfTheTemporaryDirectoryCounts
 a place of the group is used: detected TestOpenRefusesATemporaryDirectoryOthersCanChange
 a place of all is used: detected TestOpenRefusesATemporaryDirectoryOthersCanChange
-a sticky place is refused: detected TestOpenRefusesATemporaryDirectoryOthersCanChange TestTheOwnerOfTheTemporaryDirectoryCounts
+a sticky place is refused: detected TestOpenRefusesATemporaryDirectoryOthersCanChange
 any directory is the server's: detected TestTheOwnerOfTheTemporaryDirectoryCounts
-a full space is not the scanner's failure: detected TestAFullTemporarySpaceRefuses
-the refusal names the file: detected TestAFullTemporarySpaceRefuses
-34/34 detected
+a layout is made without the turn: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+a sweep decides without the turn: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+the turn ends before the directory is made: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+the turn ends before the layout is locked: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+a sweep keeps the turn while it removes: detected TestTheSweepRemovesAnAbandonedLayout
+waiting for the turn ignores the check's time: detected TestWaitingForALayoutEndsWithTheCheck
+a layout is not looked at when it was locked: detected TestALayoutWhoseNameIsAnothersIsNotUsed
+a layout is not looked at after the scan: detected TestALayoutWhoseNameIsAnothersIsNotUsed
+any directory of the name will do: detected TestALayoutWhoseNameIsAnothersIsNotUsed
+a link of the name will do: detected TestALayoutBehindALinkIsNotIntact
+what took the name is removed: detected TestALayoutWhoseNameIsAnothersIsNotUsed
+the directory is readable by others: detected TestTheScanIsLaidOutInAPrivateTemporaryDirectory
+the name is known before: detected TestNoSecretIsAcceptedWhateverSweeps
+a directory that is there is taken: detected TestALayoutTakesNothingThatIsThere
+the record is not written: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+the record comes after the directory: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+the record does not say where: detected TestALayoutIsHeldUntilItIsGone
+the layout is not removed: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+the self-test's layout is not removed: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+the lock is free before the removal: detected TestALayoutIsHeldUntilItIsGone
+the directory stays open: detected TestNoDescriptorStaysOpen
+the lock is never released: detected TestARecordStaysAsLongAsItMayBeNeeded
+the record goes though the layout stays: detected TestARecordStaysAsLongAsItMayBeNeeded
+no sweep before the self-test: detected TestAStartSweepsOnce
+a start sweeps twice: detected TestAStartSweepsOnce
+a running server does not sweep: detected TestTheSweepRemovesAnAbandonedLayout
+an upload waits for the sweep: detected TestTheSweepRemovesAnAbandonedLayout
+a sweep waits long for what is in use: detected TestLayoutsInUseDoNotHoldASweepUp
+a relative place in a record is used: detected TestAStartTouchesNothingElse
+a sweep follows a record to anything: detected TestAStartTouchesNothingElse
+a sweep reads any file as a record: detected TestOpenRefusesAGitThatIsTooOld
+a young record without a directory goes: detected TestARecordStaysAsLongAsItMayBeNeeded
+an old record without a directory stays: detected TestARecordStaysAsLongAsItMayBeNeeded
+a half-written record stays: detected TestARecordStaysAsLongAsItMayBeNeeded
+a record being written goes: detected TestARecordStaysAsLongAsItMayBeNeeded
+a record is old after two seconds: detected TestARecordStaysAsLongAsItMayBeNeeded
+the commit's write error is ignored: detected TestAFullTemporarySpaceRefuses
+a neutral copy's write error is ignored: detected TestAFullTemporarySpaceRefuses
+a named copy's write error is ignored: detected TestAFullTemporarySpaceRefuses
+the neutral directory's error is ignored: detected TestAFullTemporarySpaceRefuses
+a named directory's error is ignored: detected TestAFullTemporarySpaceRefuses
+the neutral directory's error is not the scanner's: detected TestAFullTemporarySpaceRefuses
+a named directory's error is not the scanner's: detected TestAFullTemporarySpaceRefuses
+a full space is not the scanner's failure: detected TestALayoutWhoseNameIsAnothersIsNotUsed
+an error repeats the path: detected TestAnErrorOfALayoutNamesNoPath
+an error does not say which directory: detected TestAnErrorOfALayoutNamesNoPath
+out of time is not said: detected TestWaitingForALayoutEndsWithTheCheck
+57/57 detected

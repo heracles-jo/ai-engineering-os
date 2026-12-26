@@ -1,17 +1,62 @@
 == a full tmpfs of 2 MiB
 === RUN   TestAReallyFullTemporarySpaceRefuses
-    scanplace_test.go:295: configrepo: the secret scan could not be completed: the files could not be laid out (no space left on device)
---- PASS: TestAReallyFullTemporarySpaceRefuses 
+    scanplace_test.go:319: configrepo: the secret scan could not be completed: the files could not be laid out in the temporary directory (TMPDIR): no space left on device
+--- PASS: TestAReallyFullTemporarySpaceRefuses
 PASS
-== the package's tests as they are, as the Compose user, /tmp a tmpfs
+== the package's tests of the scan's place, as the Compose user, /tmp a tmpfs
 PASS
 == root: another user's directory
 === RUN   TestAStartLeavesAnotherUsersDirectory
---- PASS: TestAStartLeavesAnotherUsersDirectory 
+--- PASS: TestAStartLeavesAnotherUsersDirectory
 PASS
-== the same with a sweep that does not look at the owner: must fail
+== the same when nothing looks at the owner: must fail
 === RUN   TestAStartLeavesAnotherUsersDirectory
-    scanplace_unix_test.go:74: a sweep removed another user's file: lstat /tmp/TestAStartLeavesAnotherUsersDirectory4220125409/001/aeos-scan-ffffffffffffffffffffffffffffffff/x: no such file or directory
---- FAIL: TestAStartLeavesAnotherUsersDirectory 
+    scanplace_unix_test.go:75: a sweep removed another user's file: lstat /tmp/TestAStartLeavesAnotherUsersDirectory1063813719/001/aeos-scan-ffffffffffffffffffffffffffffffff/x: no such file or directory
+--- FAIL: TestAStartLeavesAnotherUsersDirectory
 FAIL
 detected
+== another user takes every name that becomes free, and a sweep runs without pause
+=== RUN   TestAnotherUserNeverGetsAScan
+    scanplace_linux_test.go:111: 370 uploads with a token: 370 refused for it, 0 scans failed, 0 accepted
+--- PASS: TestAnotherUserNeverGetsAScan
+PASS
+the other user took 370 names and read 0 files of revisions
+== the same without the turn, the name still looked at
+=== RUN   TestAnotherUserNeverGetsAScan
+    scanplace_linux_test.go:111: 370 uploads with a token: 362 refused for it, 8 scans failed, 0 accepted
+    scanplace_linux_test.go:113: not every upload was refused for its token
+--- FAIL: TestAnotherUserNeverGetsAScan
+FAIL
+the other user took 364 names and read 0 files of revisions
+== the same with neither, as in the first version: must fail
+=== RUN   TestAnotherUserNeverGetsAScan
+    scanplace_linux_test.go:111: 370 uploads with a token: 368 refused for it, 2 scans failed, 0 accepted
+    scanplace_linux_test.go:113: not every upload was refused for its token
+--- FAIL: TestAnotherUserNeverGetsAScan
+FAIL
+the other user took 368 names and read 0 files of revisions
+detected
+== the memory of four scans, 1 directories for each file
+=== RUN   TestTheMemoryOfFourScans
+    scanplace_linux_test.go:154: a revision: 2000 files with the manifest (limit 2000), 16725480 bytes with the manifest's 347673 (limit 16777216), 1 directories for each file; 1999 files of 8193 bytes, 0 of 4097
+    scanplace_linux_test.go:159: calculated: 2 copies of 6082 pages, 4 checks: 190 MiB of files
+    scanplace_linux_test.go:232: 4 checks at once took 7.1 s, 960 samples; the whole container before: 107 MiB
+    scanplace_linux_test.go:229: observed, when the files were the most: files 190 MiB, inodes 24016, slab 31 MiB more than before; files and slab together 221 MiB; the whole container 548 MiB
+    scanplace_linux_test.go:229: observed, when the slab was the most: files 190 MiB, inodes 24016, slab 31 MiB more than before; files and slab together 221 MiB; the whole container 726 MiB
+    scanplace_linux_test.go:229: observed, when both together were the most: files 190 MiB, inodes 24016, slab 31 MiB more than before; files and slab together 221 MiB; the whole container 726 MiB
+    scanplace_linux_test.go:229: observed, when the container was the most: files 190 MiB, inodes 24016, slab 31 MiB more than before; files and slab together 221 MiB; the whole container 801 MiB
+    scanplace_linux_test.go:229: observed, after: files 0 MiB, inodes 0, slab 0 MiB more than before; files and slab together 0 MiB; the whole container 272 MiB
+--- PASS: TestTheMemoryOfFourScans
+PASS
+== the memory of four scans, 15 directories for each file
+=== RUN   TestTheMemoryOfFourScans
+    scanplace_linux_test.go:154: a revision: 2000 files with the manifest (limit 2000), 16775887 bytes with the manifest's 566016 (limit 16777216), 15 directories for each file; 1958 files of 8193 bytes, 41 of 4097
+    scanplace_linux_test.go:159: calculated: 2 copies of 6095 pages, 4 checks: 190 MiB of files
+    scanplace_linux_test.go:232: 4 checks at once took 8.3 s, 1240 samples; the whole container before: 284 MiB
+    scanplace_linux_test.go:229: observed, when the files were the most: files 190 MiB, inodes 135960, slab 102 MiB more than before; files and slab together 292 MiB; the whole container 626 MiB
+    scanplace_linux_test.go:229: observed, when the slab was the most: files 190 MiB, inodes 135960, slab 102 MiB more than before; files and slab together 293 MiB; the whole container 831 MiB
+    scanplace_linux_test.go:229: observed, when both together were the most: files 190 MiB, inodes 135960, slab 102 MiB more than before; files and slab together 293 MiB; the whole container 831 MiB
+    scanplace_linux_test.go:229: observed, when the container was the most: files 190 MiB, inodes 135960, slab 102 MiB more than before; files and slab together 293 MiB; the whole container 859 MiB
+    scanplace_linux_test.go:229: observed, after: files 0 MiB, inodes 0, slab -30 MiB more than before; files and slab together -30 MiB; the whole container 107 MiB
+--- PASS: TestTheMemoryOfFourScans
+PASS

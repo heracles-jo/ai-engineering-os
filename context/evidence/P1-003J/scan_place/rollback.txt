@@ -1,0 +1,19 @@
+the new build started, checked an upload and stopped
+== before going back: the new build once more, then the earlier one
+the new build was killed in a scan
+  copies: 1, records: 1
+the new build started, checked an upload and stopped
+  copies: 0, records: 0
+the old build started, checked an upload and stopped
+  copies: 0, records: 0
+== the earlier build runs already
+the new build was killed in a scan
+  copies: 1, records: 1
+the old build started, checked an upload and stopped
+  copies: 1, records: 1
+aeos-scan-00000000000000000000000000000000
+  copies: 2, records: 1
+nothing is left
+  copies: 1, records: 0
+the old build started, checked an upload and stopped
+done
