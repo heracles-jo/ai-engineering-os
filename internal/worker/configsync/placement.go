@@ -1221,7 +1221,12 @@ func (p *placer) takeOut(pr *prepared) error {
 		if rerr := p.rec(at, true); rerr != nil {
 			return rerr
 		}
-		err = p.take(at, st.To, via)
+		// The record of the other name was made durable since the last
+		// look: the path is looked at again before this attempt too
+		// (Codex R9-M1).
+		if err = still(via, at, pr.now); err == nil {
+			err = p.take(at, st.To, via)
+		}
 	}
 	if err != nil {
 		st.moved()
@@ -1493,12 +1498,47 @@ func (p *placer) recheck() error {
 }
 
 // settleAll takes up every move a stop cut short.
+//
+// The moves of an application are recorded a batch at a time and made one
+// after the other, in the order of the changes, and what each did is
+// appended to the log before the next is made (commitAll). So of the
+// moves the journal still tells as recorded, only the first can have been
+// made when the stop came: the Worker had not come to the others. A file
+// that was to be taken out of such a path, and is not at its name of the
+// staging directory, was not taken out by the Worker: the move was not
+// made, and whatever the path holds now (the file as it was, a save made
+// while the Worker was down, nothing) is the user's, as on any path the
+// application had not touched (Codex R9-M1). Where something is at that
+// name, the two ends say what happened, as for the first (judge): after a
+// stop of the machine that lost what was appended last, a move that was
+// made can look like one the Worker had not come to, and its file is at
+// that name then.
 func (p *placer) settleAll() error {
+	first := true
 	for _, c := range p.j.Changes {
-		if st := p.j.Steps[c.Path]; st != nil && st.Moving != nil {
-			if err := p.judge(c.Path, st, false); err != nil {
+		st := p.j.Steps[c.Path]
+		if st == nil || st.Moving == nil {
+			continue
+		}
+		if st.Kind == moveTake && !first {
+			x, err := p.pin(st.To)
+			if err != nil {
 				return err
 			}
+			x.close()
+			if x.o.ID == "" {
+				st.moved()
+				if err := p.rec(c.Path, true); err != nil {
+					return err
+				}
+				continue
+			}
+		}
+		if !backward(st.Kind) {
+			first = false
+		}
+		if err := p.judge(c.Path, st, false); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -1518,14 +1558,14 @@ func (p *placer) settleAll() error {
 // live says the move's call returned: it was made, and what the Worker
 // read at the path right before it (From) is held open still. Three rows
 // differ by it. What came out of the path and is not what the path held
-// as it was read goes back in place, and is an ordinary change only where
-// it is proven a save made at the path: the very object the Worker read
-// there and holds, its content written since. Any other object (a save by
-// a rename in the instant before the move, which nothing tells from an
-// object somebody put into the staging directory), and whatever is found
-// after a stop, when nothing is held, is not proven: it goes back or is
-// kept all the same, never published and never deleted, and the path is
-// marked (Doubt; owner decision 29, item 1: this is the one place that
+// as it was read is not proven a save made at the path: another object (a
+// save by a rename in the instant before the move, which nothing tells
+// from an object somebody put into the staging directory), the object
+// read with other content (written in place in that instant, or through
+// its name in the staging directory after the move), and whatever is
+// found after a stop, when nothing is held. It goes back or is kept all
+// the same, never published and never deleted, and the path is marked
+// (Doubt; owner decision 29, items 1 and 3: this is the one place that
 // says so, live and after a stop). What comes out of the one move that
 // gives a save its place back, when it is not what was there, is kept,
 // and the path waits as it is: no second correction is made (item 3).
