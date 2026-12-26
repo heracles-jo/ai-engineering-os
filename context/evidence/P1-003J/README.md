@@ -156,6 +156,117 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## `533f887`의 CI 실패 셋과 main `b329f7b`의 merge (2026-12-26)
+
+구현한 agent가 적는다(독립 검증이 아니다). `533f887`의 CI(run 51889915694, pull request #50)는 job 셋이 실패했다(linux amd64의 go·web·docs와 integration, macos arm64 go. compose와 e2e는 통과). 조정 agent가 log 셋과 함께 넘겼고, 실패마다 원인을 먼저 찾았다. 이 절의 commit은 push되지 않았다: push와 CI는 조정 agent의 일이고, 고친 head의 run은 이 기록에 없다.
+
+| 실패 | job | 원인 | 제품인가 test인가 | commit |
+|---|---|---|---|---|
+| `internal/telemetry`의 `TestNoLogCallCarriesAnError`(`sync.go:558`) | 셋 다 | 거절의 log 줄이 두 flag를 거절(`Unsupported`, 명령이 돌려주는 오류 type이다)에서 log 호출의 인자 안에서 읽었다: ADR-024 결정 7은 log 호출의 인자 어디에도 `error`인 값을 두지 않는다. 그 규칙은 main `14ac171`의 merge로 들어왔다 | 제품(log 호출의 꼴). 그 줄이 싣는 것은 바뀌지 않았다 | `4b389c9` |
+| `TestR7PersonalMadeAnewIsReboundAndMarksFollow`(`r7_marks_test.go:153`) | Linux 둘 | 지우고 다시 만든 directory가 지운 것과 같은 device:inode를 받았다. test가 "새 directory의 identity는 옛것과 다르다"고 가정했다 | test의 가정. 제품은 두 경우 모두 옳다(아래) | `8c8dcbe` |
+| `TestTheDirectoryProtocolEndsAfterASecondStop` 등의 "too many open files" | macOS | test가 process의 죽음으로 끝낸 실행(test가 받는 panic)이 쥐고 있던 staging directory의 handle이 그 test process에 닫히지 않고 남았다: package의 test가 끝날 때 12,084개 | test가 죽음을 흉내 내는 방식. 돌아오는 길에서는 제품이 descriptor를 남기지 않는다(test 둘). 고친 곳은 제품 세 군데의 `defer`(panic이 지나갈 때도 닫는다: 도는 Worker에는 달라지는 것이 없다)와 test의 장치 | test `054daa3`·`508a851`, 제품 `cce4993` |
+
+### 1. log 호출 (ADR-024)
+
+`Syncer.refuses`의 `s.log.Warn(..., "journalLeft", u.Journal, "stagingLeft", u.Staged)`에서 `u`가 `Unsupported`이고 그 type이 `Error()`를 가진다. test는 인자 안의 식마다 type을 보므로 `u`가 걸린다. 오류의 글은 그 줄에 실린 적이 없다(고정된 말, 고정 code `scope.unsupported_filesystem`, bool 둘). 고친 것: 두 값을 호출 전에 읽는다. 줄의 말과 속성 다섯은 그대로이고(`refuse_test.go`가 값으로 본다: `TestD29…` 통과), RECOVERY의 글도 그대로다. `851c537` 뒤에 이 branch가 더한 log 호출은 이것 하나다(`git diff 851c537..533f887`의 나머지 log 호출 셋은 main의 merge가 가져온 Control Plane의 것이다). 고치기 전 `go test -run TestNoLogCallCarriesAnError ./internal/telemetry/`는 CI와 같은 줄로 실패했고(26 packages, 120 log calls), 고친 뒤 `go test ./internal/telemetry/`는 ok다.
+
+### 2. 다시 만든 directory가 같은 identity를 받을 때
+
+**단언이 본 것.** `c.In != now || c.In == old`: 표시가 지금의 directory를 이름하고, 그것이 지운 directory가 아니어야 한다. Linux에서 둘의 identity가 같아 뒤의 절이 참이 되었다(그래서 실패의 글이 같은 두 값을 찍었다).
+
+**`851c537`에서 왜 통과했는가.** 그 test는 `1cf52a9`부터 그대로 있었다. 지운 번호를 다음에 만드는 directory가 받는 것은 그 사이에 같은 file system에 다른 것이 만들어지지 않았을 때다: 나란히 도는 다른 test가 그 순간 파일을 만들면 번호가 달라진다. 통과는 그 우연이었다. 측정(Linux container, 아래 "Linux에서 돌린 것"):
+
+| 실행 | `533f887`의 test와 제품(`4b389c9`의 binary) | `851c537` |
+|---|---|---|
+| 그 test만(`-test.run '^TestR7PersonalMadeAnewIsReboundAndMarksFollow$' -test.count=10`), 이 agent | 10번 가운데 10번 실패 | 10번 가운데 10번 실패 |
+| `-test.run MadeAnew -test.count=10`(나란히 도는 `TestR6RSharedDirectoryMadeAnewUnderTheSameNameIsAnother`와 함께), 이 agent | 10번 가운데 5번 실패(한 실행), 다른 실행에서 10번 가운데 6번 통과 | 10번 가운데 2번 실패(한 실행), 다른 실행에서 7번 통과 |
+| `-test.run MadeAnew -test.count=5`, 조정 agent(두 번째 Mac의 container, TMPDIR을 ext4 volume과 overlay에) | 5번 가운데 2번(ext4), 1번(overlay) 실패 | 재지 않았다 |
+
+`8c8dcbe`의 commit message는 "by itself: every time … among the parallel tests: now and then"이라고 적었다. "by itself"는 첫 줄의 실행(그 test 하나만)이고 그 실행에서는 열 번에 열 번이다. 조정 agent의 실행은 둘째 줄의 꼴(나란히 도는 test가 하나 있다)이고 거기서는 열 번에 세 번이다. message만 읽으면 Linux에서 늘 실패한 것으로 읽힐 수 있다: 그렇지 않다는 것을 여기 적는다(commit은 고치지 않는다).
+
+**같은 identity일 때 Worker가 내리는 결론.** 제품은 "지운 것을 다시 만들었는가"를 identity로 정하지 않는다.
+
+- `personal/`(게시와 지움이 있는 scope): directory는 Worker가 그 안에 쓴 표식(`.aeos-dir`의 무작위 값)과 장부의 `Dir`로 안다(`sync.go`의 묶음, ADR-016 결정 11). 다시 만든 directory에는 표식이 없으므로 번호가 같아도 새 directory다: 장부를 다시 묶고(`rebind`: `Unplaced`에 revision의 파일 전부, `Surveyed`를 내린다), 거기 없는 파일을 지운 것으로 게시하지 않고, revision의 파일을 다시 놓고, 기다리는 경로의 표시는 남기되 그 경로에는 쓰지 않는다. 그 look 전에는 명령이 `ErrOtherDirectory`로 거절한다(`manage.go`의 표식 비교). 옛 directory가 "비워진 것"으로 읽히는 길은 없다: 그렇게 읽으려면 표식이 남아 있어야 한다.
+- `shared/`(받기만 한다. 표식이 없다): 게시되는 것이 없고, look은 없는 파일을 다시 쓰되 기다리는 경로에는 쓰지 않는다. identity가 쓰이는 곳은 `config resolve`가 "표시가 찾은 그 directory인가"를 보는 한 곳(`foundHere`)이고, 번호가 같으면 그 비교가 가르지 못해 내용의 비교(`lastFound`)만 남는다. 그 경우에 명령이 할 수 있는 것과 결정 29의 1번 안이라고 본 까닭은 ADR-037 "남는 한계" 18에 적었다(수용된 한계가 아니다).
+
+**재현.** identity를 바꿔 끼우는 seam은 없다(`tree.self`는 file system에 직접 묻는다). 대신 Linux에서 그 순서를 돌리면 같은 번호가 나온다. 새 test 셋(`madeanew_test.go`)은 어느 번호를 받든 통과하고 받은 쪽을 log에 적는다: Linux container에서 `-test.count=5`와 `-test.count=3`으로 돌렸을 때 매번 "has the identity of the one removed: true"였고(조정 agent의 두 번째 Mac의 container에서도 매번 true), macOS(APFS)에서는 false다.
+
+| test | 보는 것 |
+|---|---|
+| `TestADirectoryMadeAnewIsANewOneWhateverItsIdentity` | `personal/`을 지우고 파일 하나만 넣어 다시 만든다. look 전의 `resolve` 둘이 `ErrOtherDirectory`. look 셋마다: 장부의 `Dir`이 새 표식이고 directory의 표식과 같다, 게시 0건(없는 `a.md`를 지운 것으로 내지 않는다), `b.md` 그대로, `a.md`는 기다리고 쓰이지 않으며 표시는 "파일 없음, 이 directory". 그 뒤 `resolve --theirs`가 revision의 파일을 쓴다 |
+| `TestASharedDirectoryMadeAnewIsNotActedOnBeforeALook` | `shared/`를 지우고 빈 채로 다시 만든다. look 전의 `resolve` 둘이 거절하고 표시가 남고 directory는 빈 그대로. look 뒤: `b.md`가 다시 쓰이고 `a.md`는 쓰이지 않는다, 게시 0건 |
+| `TestASharedDirectoryMadeAnewWithTheSameFileIsToldApartOnlyByItsIdentity` | 다시 만든 `shared/`의 그 경로에 마지막 look이 찾은 것과 같은 내용. 번호가 다르면 명령이 거절하고, 같으면 요청대로 한다(`--theirs`: 공유 설정의 파일, `--mine`: 그대로). 어느 쪽이든 그 밖의 것은 바뀌지 않고 게시 0건 |
+| `TestR7PersonalMadeAnewIsReboundAndMarksFollow`(고친 것) | 지우는 directory를 test가 끝날 때까지 열어 둔다: 열려 있는 directory의 번호는 다시 나가지 않으므로 두 system 모두에서 새 directory의 identity가 다르고, 단언 둘이 그대로 뜻을 가진다(느슨하게 하지 않았다) |
+
+test로 두지 않고 한 번 돌려 본 것(Linux container, 같은 번호): 다시 만든 `shared/`의 그 경로에 **다른** 내용의 파일이 있으면 `--theirs`는 거절하고, `--mine`은 표시를 끝내고 파일을 그대로 둔다(그 뒤 look 둘을 지나도 그 내용 그대로, 게시 0건). 빈 directory면 둘 다 거절한다.
+
+### 3. descriptor
+
+**잰 것**(macOS arm64. package의 test 전체를 도는 동안 process의 열린 descriptor를 20 ms마다 `/dev/fd`로 센 `TestMain`을 `-overlay`로 끼운 것이다: 저장소에 두지 않았다. 세는 쪽이 `/dev/fd`를 여는 순간이 이 절의 새 test 하나의 셈에 끼어들어 그 실행들에서는 그 test가 실패한다: 끼우지 않은 실행에서는 통과한다).
+
+| tree | 가장 많을 때 | test가 다 끝났을 때 | 가장 많을 때의 내용 |
+|---|---|---|---|
+| `533f887`의 제품과 test(`8c8dcbe`의 tree) | 12,165 | 12,084 | staging directory(`.aeos-tmp`)의 handle 11,705 |
+| 제품을 고친 것(`cce4993`의 제품, 장치는 전 그대로) | 2,295 | 130 | 규약의 칸(cell)이 test가 끝날 때까지 쥔 directory handle 2,090 |
+| `cce4993`(장치도: 칸이 실행마다 directory를 열고 닫는다) | 646 | 54 | staging의 파일과 scope의 파일 574(`.aeos-tmp/gone` 239, `.aeos-tmp/<번호>` 181, `d/a.md` 154): 죽은 실행이 쥐고 있던 것으로 본다(이름이 칸의 것이다. 하나씩 따라가 확인하지는 않았다) |
+| `508a851`(죽음 열여섯마다 수거) | 560 | 54 | 파일 1,999개의 revision을 적용하는 test 둘의 staging 파일 508 |
+| `851c537`(CI가 통과한 commit. 견주려고 쟀다) | 5,919 | 5,840 | staging directory의 handle 5,622: 같은 쌓임이 그때도 있었다 |
+
+이 Mac의 한도는 soft 245,760(Go의 runtime이 시작할 때 soft를 hard까지 올린다: shell의 soft를 256으로 두고 재도 같다)이라 `533f887`에서도 통과했다. hosted macOS runner의 한도는 재지 못했다(그 runner에서 실행해 보지 않았다). 그 runner에서 `851c537`은 통과했고 `533f887`은 실패했으므로, 거기서도 이 Mac과 같은 수가 열린다면 한도는 5,919와 12,165 사이다. 쌓임은 `851c537`에도 있었고, 그 뒤의 commit(결정 29의 구현과 그 test)이 죽음으로 끝나는 실행을 두 배쯤으로 늘려 한도를 넘겼다.
+
+**새는 것인가.** 돌아오는 길에서는 아니다. `descriptors_test.go`의 둘이 고치기 전의 제품(`8c8dcbe`)에서 통과한다.
+
+- `TestNoApplicationLeavesADescriptorOpen`: 묶음 열의 경계마다 오류로 끝난 적용 519개와 그 뒤의 시작들: 앞뒤의 수가 같다.
+- `TestNoLookLeavesADescriptorOpen`: Worker의 look(revision 적용, 바뀐 것 없음, 다시 시작한 Worker의 첫 look, 거절된 scope, 여덟 걸음마다의 실패(그 look에서 되돌림 12, journal이 남음 10)와 그것을 이어받는 look): 내내 5개.
+- 저장소에 두지 않은 전수 실행(같은 test의 처음 꼴): look의 모든 걸음에서 한 번 실패와 그 뒤 내내 실패, 두 scope로 181걸음(335 s), `personal/`만으로 89걸음(154 s): 수가 달라진 곳이 없다.
+
+남는 것은 죽음의 흉내다. test는 seam에서 panic을 내고 받아 같은 process에서 이어 간다. 그때 실행이 쥔 것 가운데 staging directory의 handle(정수 descriptor)은 아무도 닫지 않고, 파일(`os.File`)은 runtime이 수거할 때 닫힌다. 죽음 하나가 남기는 것을 쟀다(묶음 열, 경계 345개): 고치기 전 2–7개, 수거 둘 뒤에도 모든 칸에서 1개. 고친 뒤 수거 뒤 0개.
+
+**고친 것.**
+
+- 제품(`cce4993`): 적용(`tree.apply`), 다시 쓰기(`Syncer.put`), 명령(`desk.resolve`)이 placer와 journal의 log를 전과 같은 자리에서 닫고, 같은 둘을 `defer`로도 닫는다. `tree.begin`은 넘겨주지 못한 placer를 닫는다. Worker는 panic을 받지 않으므로(`internal/worker`, `cmd/worker`에 `recover()`가 없다) 도는 Worker에서 달라지는 것은 없다. 두 번 닫는 것은 아무 일도 아니다(`placer.close`는 닫은 handle을 잊고, 닫힌 `os.File`은 다시 닫히지 않는다).
+- test(`054daa3`): `TestARunThatDiedHoldsNoDescriptor`(죽음 1,175개: 적용, 명령의 실행, 죽음 뒤의 시작의 경계마다. 고치기 전의 제품에서 첫 죽음에 실패: "6 descriptors are open after it, 5 were before"). 규약의 칸은 실행마다 directory를 열고 닫는다(process가 그러듯이). 명령의 걸음을 옮겨 적은 장치도 제품처럼 `defer`로 닫는다.
+- test(`508a851`): 죽음을 받는 두 장치(`wayCell.guarded`, matrix)가 열여섯 번마다 수거한다. 세는 test 둘은 세기 전에 한 번 수거한다.
+
+**`ulimit -n 256`.** 조정 agent가 시킨 대로 그 한도에서 package를 돌렸다. `508a851`의 tree에서도 실패한다(top-level 73개, "too many open files" 198줄). 까닭은 넓이만이 아니다: 제품이 적용 하나에서 staging의 파일을 묶음(256개, `stageBatch`)만큼 한꺼번에 열어 둔다. 파일 1,999개의 revision을 적용하는 test는 혼자 돌아도 256을 넘는다. 이것은 제품의 설계 상수이고 이 차례에 바꾸지 않았다(ADR-037 "남는 한계" 19에 적었다). 한도 1,024(`ulimit -n 1024`, hard도 1,024)에서는 `508a851`의 package 전체가 PASS다("too many open files" 0줄): 한도 256에서의 실패는 그 묶음 크기와 나란히 도는 큰 revision의 test 때문이고, 쌓임 때문이 아니다.
+
+### Linux에서 돌린 것
+
+이 PC의 Docker(linux/arm64)에서, git 2.47.3이 든 Debian 13 image(이 PC에 이미 있던 것. 새로 받지 않았다)를 `--rm --network none`으로 띄우고, macOS에서 `GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go test -c`로 만든 package의 test binary를 읽기 전용으로 넣어 돌렸다. `/tmp`는 container의 overlay다(ext4 위). 이 agent가 띄운 container뿐이고 다른 container는 건드리지 않았다.
+
+- 위 표의 실행들.
+- package 전체(`8c8dcbe`의 tree): 첫 실행은 둘이 실패했다(`TestR3CodexM1AWriteOfTheSameLengthIsNotWhatArrivedWhole`: "published "half\n" within 5 s of the write", `TestR6S7AFaultOfGitIsNoVerdictOnARevision/ls-tree_-r_-z_-l`: "git was not asked"). 그때 같은 PC에서 이 agent가 build와 다른 test를 함께 돌리고 있었다. 둘만 따로 `-test.count=3`으로 돌리면 `851c537`과 이 tree 모두 통과하고, 다른 것을 돌리지 않으며 package 전체를 다시 돌린 것은 PASS다. 시간에 기대는 test가 load에서 실패한 것으로 보지만 원인을 확인한 것은 아니다. CI의 Linux job에서는 그 둘이 실패하지 않았다.
+- `cce4993` 뒤의 tree는 Linux에서 돌리지 않았다(push 뒤 CI).
+
+### main `b329f7b`의 merge (`830641b`)
+
+조정 agent의 지시로 합쳤다(PR #58이 main에 들어온 뒤 #50이 CONFLICTING이었다). 겹친 파일은 `context/BACKLOG.yaml` 하나, 자리는 `incremental_checks`의 끝이다(양쪽이 같은 entry 뒤에 더했다). 둘 다 두었다: main의 여섯을 main의 순서로, 그 뒤에 이 branch의 하나(2026-12-26, main `14ac171`). 합친 결과를 양쪽·공통 조상과 JSON으로 견주었다:
+
+| 본 것 | 결과 |
+|---|---|
+| 항목 | 284(공통 조상 280, 이 branch 280, main 284: BL-281–BL-284는 main의 것). 양쪽이 다 고친 항목 0. 한쪽만 고친 항목은 고친 쪽 그대로 |
+| 이 branch가 고친 줄 번호 셋(BL-089, BL-090, BL-094의 `docs/adr/ADR-016.md:168`) | 그대로 |
+| BL-086 | main의 것과 같다(`TestSavesThatGoOnDoNotPutOffLooksForGood/a_file_that_keeps_changing`의 member 줄 포함) |
+| `incremental_checks` | 30(공통 조상 23 + 이 branch 1 + main 6). 어느 쪽의 entry도 빠지지 않았고 겹친 것이 없다 |
+| `rules`, `exceptions`, `values`, `policy` 등 | 양쪽이 같다. `updated`는 main의 것 |
+| `context/ACTIVE_TASKS.yaml`(자동으로 합쳐졌다) | task 66. 양쪽이 다 고친 task 0 |
+
+### 실행한 명령과 결과 (이 기록의 tree, macOS arm64)
+
+| 명령 | 종료 상태와 결과 |
+|---|---|
+| `gofmt -l internal cmd` | 출력 없음 |
+| `GOOS={darwin,linux,windows,freebsd} GOARCH=arm64 go vet ./internal/worker/... ./cmd/worker/... ./internal/telemetry/` | 넷 다 0 |
+| `go build ./...` | 0 |
+| `go test -count=1 -timeout 60m ./internal/worker/... ./cmd/worker/... ./internal/telemetry/`(`508a851`의 code. 한도는 이 Mac의 것) | 0: `internal/worker` 178.6 s, `internal/worker/configsync` 581.7 s, `cmd/worker` 2.6 s, `internal/telemetry` 1.3 s |
+| package의 test binary를 `bash -c 'ulimit -n 1024; …'`로(`508a851`) | 0, PASS |
+| 같은 것을 `ulimit -n 256`으로(`508a851`의 code, commit 직전의 tree) | 1: top-level 73개 실패, "too many open files" 198줄. 까닭은 위 |
+| CI에서 실패한 셋을 이름으로: `TestNoLogCallCarriesAnError`, `TestR7PersonalMadeAnewIsReboundAndMarksFollow`, `TestTheDirectoryProtocolEndsAfterASecondStop` | 통과(뒤의 것은 네 subtest, 칸 840·843개를 적은 줄이 보인다) |
+| `go test -run Descriptor`를 고치기 전의 제품(`8c8dcbe`의 `sync.go`·`manage.go`·`placement.go`를 `-overlay`로)에 | `TestARunThatDiedHoldsNoDescriptor`만 실패, 나머지 둘 통과 |
+| registry와 문서의 검사 | CIREGISTRY |
+
+돌리지 않은 것: `-race`, `make check`, `make test-integration`(조정 agent가 두 번째 Mac에서 돌린다), `cce4993` 뒤의 tree의 Linux 실행, hosted macOS runner에서의 실행, Windows·FreeBSD(vet만), 한도 256인 Worker가 큰 revision을 만났을 때의 동작.
+
 ## main `14ac171`을 합친 뒤의 맞춤 (2026-12-26)
 
 조정 agent가 후보 `14cfc0e` 위에 main `14ac171`을 합쳤다(merge commit `c0d28af`: 겹친 자리 없이 자동으로 합쳐졌다고 알려 왔다. 이 branch가 main과 갈라진 자리는 `b0eca3d`였다). 그 tree에서 조정 agent가 돌린 `context/evidence/OPS-009/registry_rules_check.py`가 스물셋을 냈다(R12 다섯, R17 셋, R23 열다섯). 아래는 그 맞춤이고 구현한 agent의 기록이다: **독립 검증이 아니다.** 제품 code와 test는 바꾸지 않았다.
