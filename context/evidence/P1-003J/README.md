@@ -156,6 +156,99 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 리뷰 11차의 수정 (`e15f562` 뒤의 commit, 2026-12-27)
+
+구현한 agent(Claude Code)의 자체 검증이다: **독립 리뷰가 아니다.** finding을 닫는 것은 그것을 낸 reviewer다. 리뷰 11차(`e15f562`, CI run 51994314455, 다섯 job 통과, macOS configsync 571.9 s): Codex FAIL(닫힌 것 R9-H1, R9-H4, R9-M1, R10-M1), Claude PASS와 낮은 것 셋. 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md) "리뷰 11차의 수정", "제안: 소유자가 정할 경계 셋", 결정 C의 2026-12-27 문단이다. 새 장치를 더하지 않고 원인을 뺐다: 이 회차에서 지운 것은 온전히 들어온 파일의 2초 길과 glance의 읽기, 복구의 표시(`markLeft`, `half`), journal을 손으로 지우는 길이다.
+
+### finding마다: 고치기 전, commit, test
+
+| finding | 고치기 전 | 제품 | test |
+|---|---|---|---|
+| R11-H3 git의 보고를 지우는 일이 옆 directory의 파일을 지운다 | 실패를 보았다 | `44ef1b6` | `TestR11OnlyGitsOwnReportOfItsEndIsRemoved` |
+| R9-H3 `reborn`: 복구가 본 것을 증거로 적는다 | 여덟 경우 모두 다시 만든 파일을 지웠다 | `e5164a2` | `TestR11WhatARecoveryFindsIsNoEvidence`(제안된 칸에 기댄다) |
+| R10-H3 표식의 꼴과 같은 남의 파일을 지운다 | 실패를 보았다 | `31b0c8b` | `TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted`, `TestR11MarkingLeavesNothingBeside`. main에서 올린 장부: `TestR11TheMarkTheRecordNamesStaysOverAnUpgrade` |
+| R11-M1, R9-M3 attribute가 게시를 붙잡는다, 초안의 `half`가 2초에 나간다 | 다섯 경우 실패 | `7c32d36` | `TestR11AttributesDoNotHoldASavedFileBack`, `TestR11HalfADraftIsNotPublishedAfterItsMove`, `TestR11AFileMovedToItsPathWaitsAsAnyOther`, `TestR11AHalfThatWasReadAsSomethingElseDidNotStay`, `TestR11AnAgeIsNotKeptOverATimeNobodyWatched` |
+| R11-M2 시각이 없는 `shared/`를 다시 mount하면 약속한 표시가 없다 | 표시를 더하지 않고 약속을 거두었다: 기다린다 | `9650b56` | `TestR11ASharedDirectoryRemountedWithNoBirthTimeWaits` |
+| R11-M3 거절될 scope의 장부가 써진다 | 여섯 경우 가운데 넷에서 `state.json`이 써졌다 | `1110fa7` | `TestR11NothingStoredOfAScopeChangesOnceItIsRefused` |
+| R11-H2 옛 build가 새 칸을 무시하고 읽는다 | version을 4로 두면 test가 실패한다 | `843e70c`(**제안, 승인되지 않았다**) | `TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten`, `TestStoredNothingThisWorkerLeavesIsReadByMain` |
+| R10-H2, R11-M4 손의 길이 반쯤 된 것을 게시한다 | Codex의 재현을 읽고 길을 바꾸었다(옛 길은 고치지 않고 없앴다) | `9650b56`, runbook `1959342` | `TestR11AScopeSetAsideComesAnewAndOnlyWhatIsCopiedBackIsPublished`(12칸), `TestR11WhatIsCopiedBackTooEarlyIsHeldAndNotLost`, `TestR11ARecoveryGoesOnPastAPathThatWaits` |
+| R10-M3 정체만 뺀 변형이 살아남는다 | 변형이 살아남았다 | 없음 | `TestR10ARemovalIsOfTheDirectoryThatWasTold`(시각을 말하는 곳과 말하지 않는 곳) |
+| R11-M5 살아남은 변형 둘, 잃은 것이 0 byte인 test | 둘 다 살아남았다 | 없음 | `TestR11ARecoveryGoesOnPastAPathThatWaits`, `TestR11AnUndoingWhoseFileIsNotWhereItTookItIsNotDone`, `TestR10ASaveTakenOutByAnUndoingGoesBackAfterTheLogLostItsEnd`(옮긴 뒤의 모든 기록에서 멈추고, 적어도 한 멈춤에서 실제로 byte를 잃었는지 본다) |
+| Claude N1 저장의 표시(`half`의 한 갈래) | 그 code를 지웠다 | `9650b56` | 필요 없다 |
+| Claude N2 Worker의 파일을 내리는 일 | 변형이 살아남았다 | 없음 | `TestR11TheWorkersOwnFilesAreFlushedBeforeTheyAreNamed` |
+| Claude N3 CI의 시간 | 571.9 s | 없음 | 아래 "시간" |
+| R10-H1(link), R11-H1, R9-H2, R9-H3의 남은 것 | **열려 있다**: 소유자가 정한다 | 없음 | `TestR11LimitAPlaceholderPutBackReadsAsAPathNotComeTo`, `TestR11LimitADirectoryWhosePlaceIsTakenIsKept`가 지금의 동작과 되찾는 길을 고정한다 |
+| R9-M4 큰 revision의 시간 | **열려 있다**: merge된 code로 두 Mac에서 잰다 | 없음 | 없음 |
+
+**다시 열어 둔 것 하나.** `TestAFileWrittenAgainWithItsTimeSetBackDidNotStay`가 고정하던 역사(R9-M3의 "repeat")의 한 부분은 이제 한계다: 12초 동안의 모든 look이 같은 쓰다 만 내용을 읽고 그 사이에 다른 내용이 있었으며 쓰는 쪽이 매번 수정 시각을 되돌리면 게시된다. 총괄 agent가 정한 규칙(내용을 다시 읽어 같으면 나이를 잇는다)의 값이고, ADR-037 결정 C에 적었다.
+
+**log와 경로.** 총괄 agent는 status와 log가 기다리는 경로를 말하게 하라고 했다. log에는 경로를 적지 않았다: [ADR-024](../../../docs/adr/ADR-024.md)의 승인된 규칙이 막는다. log는 까닭의 낱말과 `see`(볼 곳)를 말하고 경로와 directory는 `config status`가 말한다.
+
+### 시간: 같은 disk를 남기는 멈춤은 하나만 돌린다
+
+다시 뜬 Worker가 아는 것은 disk뿐이다. 두 멈춤이 남긴 disk(모든 이름의 정체, mode, 내용)가 같으면 그 뒤의 시작도 같다. 그래서 disk의 digest(`onDisk`)를 경계마다 적고 같은 것은 하나만 돌린다(`79cc598`, `5296e1c`). 오류로 끊는 칸은 실행이 이어지므로 줄이지 않았다. 더 뺀 것:
+
+- 장부의 기록이 실패하는 실행을 그 기록 **앞에서** 끝내는 칸(기록이 성공하는 실행의 칸과 같다). 읽어서만이 아니라 한 번 견주었다: 빼는 칸 852개 가운데 825개를 두 실행에서 모두 돌려 경계의 줄, 복구의 경계, 판정, 돌려준 오류, 할 수 있던 행동이 같았고 다른 것은 0이었다(경계의 이름에 든 시각만 지우고 견주었다). 나머지 27개는 하나씩 짝짓지 않았다(`f9c3b52`).
+- 둘째 멈춤의 묶음 하나(겹친 directory의 묶음이 품는다), 거절된 scope의 칸 28 → 7.
+- `TestARunThatDiedHoldsNoDescriptor`는 다른 test가 돌 수 없는 동안 30초를 썼다. 한 묶음의 실행을 나란히 돌리고 끝난 뒤에 센다. 잃은 것: 새는 실행을 하나로 짚지 못하고 묶음으로 짚는다. 적용의 끝에서 닫지 않는 변형을 여전히 잡는다(열린 것 178, 전 5).
+- 다른 test와 함께 돌 수 있는 여느 test 열하나를 나란히 돌린다.
+
+| test | 전 | 뒤 |
+|---|---|---|
+| `TestTheDirectoryProtocolEndsAfterASecondStop` | 멈춤 둘의 칸 5,857 | 725 |
+| `TestTheDirectoryProtocolEndsByItself` | 경계마다 셋 | 장부가 써지는 실행은 다른 disk마다, 실패하는 실행은 기록 뒤만 |
+| `TestPlacementInterleavings` | 41,558칸(31,459 실행) | 35,526칸(26,451 실행) |
+| package 전체, 두 번째 Mac(10 core) | `34c65f2` 381.2 s, `79cc598` 299.3 s, `5a72cf1` 310.7 s(다른 작업의 test와 함께) | `f9c3b52` **280.8 s**(530 test) |
+| package 전체, 같은 Mac에서 `GOMAXPROCS=3` | `e15f562` 479.2 s | `5a72cf1` 376.8 s, `f9c3b52` **364.9 s** |
+
+CI의 macOS runner는 core가 셋이다. `e15f562`가 그 CI에서 571.9 s였고 이 Mac에서 `GOMAXPROCS=3`으로 479.2 s였다. 그 비율이면 `f9c3b52`는 CI에서 435 s쯤이다. **추정이다**: 이 Mac의 core는 열이고 file system 호출은 그 수에 묶이지 않는다. 이 묶음의 CI는 아직 없다.
+
+### Mutation
+
+`go test -overlay`로 하나씩 넣었다. 줄인 test가 잡던 것을 잃지 않았는지는 같은 변형을 줄이기 전의 test(`34c65f2`)와 줄인 뒤의 test에 대어 보았다.
+
+| 자리 | 변형 | 줄이기 전의 sweep | 줄인 뒤의 sweep | package의 나머지 |
+|---|---|---|---|---|
+| directory의 기록(`owndirs.go`) | 지움 앞을 내리지 않는다, 지워진 것을 "안 했다"로, 안 한 것을 "지웠다"로 결론짓는다, 없어진 것을 말하지 않는다, 만든 것을 적지 않는다, 제 의도를 결론짓는다, `making`의 결론을 바꾼다(P2–P5, P7, P8, P11) | 일곱 다 잡힘 | 일곱 다 잡힘 | |
+| 같은 자리 | 만들기 앞을 내리지 않는다(P1), 지운 것을 적지 않는다(P6) | 살아남음 | 살아남음 | 잡힘: `TestWhatIsOnTheDiskBeforeEachActOfTheProtocol`, `TestARemovalWithoutItsOutcomeUnderAnIdentityGivenAgain`와 `TestARunThatDiedHoldsNoDescriptor` |
+| `conclude` | 끝내기 앞을 내리지 않는다(P9) | 살아남음 | 살아남음 | **살아남음** |
+| 되돌리기 | 앞에서부터 되돌린다(P10) | 살아남음 | 살아남음 | **살아남음** |
+| 옮기기의 판정(`placement.go`, X2–X4) | 셋 | 셋 다 잡힘 | 셋 다 잡힘(`TestPlacementInterleavings`) | |
+| 같은 자리 | 되돌리기의 첫 오류를 버린다(X1) | 살아남음 | 살아남음 | 잡힘: `TestAFailedSettlingMarksWhatItFoundUncertain`, `TestR7NoRebindWhileAJournalExists` |
+| 이 회차에 test가 없던 곳 | 정체를 견주지 않는다, 첫 오류에서 멈춘다, 다시 서 있을 때의 오류를 뺀다, 제 파일을 내리지 않는다, 옮기기의 기록을 내리지 않는다, journal을 version 4로 쓴다, 묻지 않고 장부를 쓴다 | | 일곱 다 잡힘(이름한 test) | |
+
+줄인 sweep이 놓친 것은 줄이기 전에도 놓치던 것뿐이다. "줄인 뒤"의 P와 X는 `5a72cf1`의 sweep으로 돌렸다. `f9c3b52`의 sweep으로는 matrix를 가르는 X2–X4와 P3을 되풀이했고 넷 다 잡혔다. "나머지"는 긴 sweep 셋과 `TestTheProductsPaceAcrossTwoPCs`를 뺀 package 전체다. P9와 P10은 이번에 넣은 code가 아니다. 결과가 같다고 보인 것이 아니라 **가르는 test가 없다**: P9는 전원이 끊긴 때만 다를 수 있고, P10은 경로들이 서로 기대는 때만 다를 수 있다고 읽었다.
+
+### 실행한 명령과 결과
+
+code와 test는 `f9c3b52`가 마지막이다. 그 뒤의 commit은 문서와 기록뿐이다. 두 번째 Mac에서는 다른 작업도 돌고 있었다.
+
+| 명령 | 어디서 | 결과 |
+|---|---|---|
+| `go test -count=1 ./internal/worker/configsync` | 두 번째 Mac, macOS arm64, APFS | 통과, 280.8 s. 시작할 때 load average 8.6 |
+| 같은 것, `GOMAXPROCS=3` | 같은 Mac | 통과, 364.9 s |
+| 같은 package(ext4 volume, superuser) | Linux arm64 container | 통과 512, 실패 0, 건너뜀 18, 72 s |
+| `go test -race -count=1 -timeout 60m ./internal/worker/configsync` | 두 번째 Mac | 통과, 479.5 s |
+| `go test ./internal/worker ./cmd/worker/... ./internal/telemetry` | 두 번째 Mac | 통과(158.5 s, 0.6 s, 1.0 s) |
+| `go vet` (`internal/worker`, `cmd/worker`, `internal/telemetry`) | darwin, linux, windows, freebsd | 넷 다 0 |
+| `make docs-check` | 첫 번째 Mac | 종료 code 0 |
+| `adr_limits_check.py HEAD`, `registry_rules_check.py`, `instruction22_reach.py` | 첫 번째 Mac | 종료 code 0. 한계의 줄: 같음 292, 고쳐짐 27(덧붙음 21, 다시 씀 6), 더해짐 0, 없어짐 0. 규칙에 걸린 것 0 |
+| `scripts/test-integration.sh -run TestP1GateSmoke` | 첫 번째 Mac | 종료 code 0 |
+
+### 제안 commit을 뺄 수 있는가
+
+**`git revert`만으로는 더 이상 빠지지 않는다**(2026-12-27, 사본에서 해 보았다). 새것부터 아홉(`0a37e4e`, `843e70c`, `7df1e40`과 10차의 test·글 여섯)은 충돌 없이 빠지고, 그 앞의 일곱(`3bf7479`, `2c1fed0`, `3308780`, `1295eed`, `ce74227`, `b077d75`, `2323c31`)은 충돌한다: 이 회차의 `e5164a2`가 적어 둔 시각 위에 서 있기 때문이다(code는 `placement.go`, `sync.go`, `apply.go`, `binding.go`, `owndirs.go`, `status.go`). 소유자가 저장하는 칸을 승인하지 않으면 손으로 빼야 하고, 그때 R9-H3와 R10-M3, R11-H2가 다시 열린다. 그렇게 빼 보지는 않았다. 앞 회차의 "뺄 수 있다"는 `03ad319`까지의 것이다.
+
+### 하지 않은 것, 재지 않은 것
+
+- `making`의 기록과 그 앞의 내림은 `e5164a2` 뒤로 결론을 바꾸지 않는다(결론이 언제나 `not`이다. code를 읽은 것이다). 지울 수 있을지 모르나 이번에 지우지 않았다: 기록의 순서를 바꾸는 일이라 따로 본다.
+
+- 두 Mac 사이의 지연(모든 파일이 12초가 된 뒤와 큰 revision). 소유자 결정 29·30의 조건이다.
+- version 5로 되풀이한 두 build의 교차 실행(저장 형식의 표). reader의 규칙은 test에 있다.
+- 새 길을 두 Mac 사이에서 사람이 runbook만 보고 해 본 것. test가 같은 걸음을 한다.
+- 전원이 끊긴 뒤의 disk, Windows와 FreeBSD에서 돌리기(`go vet`만 했다).
+- CI: 이 묶음은 push 전이다.
+
 ## 리뷰 10차의 수정 (`dc5d200` 뒤의 commit, 2026-12-27)
 
 구현한 agent(Claude Code)의 자체 검증이다: **독립 리뷰가 아니다.** finding을 닫는 것은 그것을 낸 reviewer다. 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md) "리뷰 10차의 수정"(L–O), "만들어진 시각을 적어 두고 같은지로 견준다", 한계 22·23, "승인을 기다리는 것" 10–12다. 소유자 결정 30의 원문은 [context/audits/2026-12-27_OWNER_DECISION_30.md](../../audits/2026-12-27_OWNER_DECISION_30.md)다.
@@ -195,12 +288,12 @@
 
 | 자리 | 변형 | 결과 |
 |---|---|---|
-| 지움이 Worker의 파일 위로 옮긴다(`onto`, `moveOnto`, `spot`, `judged`) | 빈 이름으로 옮긴다, 바로 앞에서 보지 않는다, stamp를 견주지 않는다, 쓰인 것을 그대로 받는다, "서 있으면 하지 않았다"를 뺀다, 기록하지 않는다, 내리지 않는다, Worker의 것으로 적지 않는다, 표시 없는 빈 파일로 만든다 | 아홉 다 잡혔다 |
+| 지움이 Worker의 파일 위로 옮긴다(`onto`, `moveOnto`, `spot`, `judged`) | 빈 이름으로 옮긴다, 바로 앞에서 보지 않는다, stamp를 견주지 않는다, 쓰인 것을 그대로 받는다, "서 있으면 하지 않았다"를 뺀다, 기록하지 않는다, 내리지 않는다, Worker의 것으로 적지 않는다, 표시 없는 빈 파일로 만든다 | (2026-12-27 고침, 리뷰 11차) 여덟이 잡혔다. "내리지 않는다"는 잡히지 않고 있었다(Claude 리뷰의 S3, package 전체를 통과했다). 이제 `TestR11TheWorkersOwnFilesAreFlushedBeforeTheyAreNamed`가 잡는다 |
 | 같은 자리, 처음에 살아남은 셋 | 마지막 보기(`still`)를 뺀다 / 둘째 시도에 첫 파일의 stamp를 쓴다 / 파일이 없어진 뒤 기록을 지우는 줄을 뺀다 | 앞의 둘은 `TestR10ASaveBeforeTheLastLookIsNeverMoved`와 `TestR10NothingIsMovedOverWhatIsNotTheWorkersOwnFile`의 더한 단언이 잡는다. 셋째는 같은 동작이라 **그 줄을 지웠다**(`3d39532`) |
 | 새 파일의 되돌리기(`withdraw`) | 판정에서 뺀다, identity로 알아보지 않는다, directory를 사용자의 것으로 보지 않는다, 옮기기의 기록을 내리지 않는다 | 넷 다 잡힌다. 뒤의 둘은 test를 더한 뒤다(`TestR10ASaveTakenOutByAnUndoingGoesBackAfterTheLogLostItsEnd`) |
-| 같은 자리 | Worker의 파일이 그 이름에 다시 서 있을 때의 오류를 뺀다 | **살아남는다**: 옮긴 뒤 다른 프로그램이 `.aeos-tmp`에 그 identity로 되써 넣어야 닿는다. 둘째 방어로 남겼다 |
-| 복구가 끝까지 판정하고 표시한다(M) | 반쯤 된 것을 표시하지 않는다, 이어 할 수 없는 journal의 경로를 표시하지 않는다, 언제나 표시한다, 표식을 보지 않는다 | 넷 다 잡혔다 |
-| 같은 자리 | 첫 오류에서 되돌리기를 멈춘다 | **살아남는다**: 판정은 그 앞에서 모두 끝나고 되돌리기는 경로마다 다시 판정하므로 결과가 같다고 읽었다. test로 보인 것은 아니다 |
+| 같은 자리 | Worker의 파일이 그 이름에 다시 서 있을 때의 오류를 뺀다 | (2026-12-27 고침, 리뷰 11차) 닿는 길이 있다. `TestR11AnUndoingWhoseFileIsNotWhereItTookItIsNotDone`이 잡는다 |
+| 복구가 끝까지 판정하고 표시한다(M. (2026-12-27 고침, 리뷰 11차) 표시는 지웠다: 이 행의 code는 없다) | 반쯤 된 것을 표시하지 않는다, 이어 할 수 없는 journal의 경로를 표시하지 않는다, 언제나 표시한다, 표식을 보지 않는다 | 넷 다 잡혔다 |
+| 같은 자리 | 첫 오류에서 되돌리기를 멈춘다 | (2026-12-27 고침, 리뷰 11차) "결과가 같다"는 **틀렸다**: 뒤의 경로가 되돌려지지 않은 채 남는다. 이제 `TestR11ARecoveryGoesOnPastAPathThatWaits`가 잡는다 |
 | 만들어진 시각(제안. `binding.go`, `owndirs.go`, `placement.go`, `sync.go`, `ledger.go`) | 스물셋 | 스물셋 다 잡힌다. 처음에 살아남은 일곱(지운 것과 만든 것의 시각 둘, 저장을 되돌려 놓기, 치우기 둘, 표식 없는 remount, 다른 것으로 드러난 `shared/`)은 test를 더했다(`1d6d990`, `2f65ca0`, `e364409`, `97b9fb9`) |
 | 앞 회차의 공백과 low | m8, a1b, a1c, 첫 묶음 뒤를 내리지 않는다, 방해받은 물음을 거절로 읽는다, 죽은 git의 보고를 지우지 않는다 | 여섯 다 잡혔다 |
 
@@ -1272,14 +1365,16 @@ fault 경계 둘(`note`, `mkdir`)이 늘어 칸은 35,038에서 38,084가 되었
 | 1 | `state.json` version 2(main), version 1 | 전부 읽고 첫 look에 version 3으로 다시 쓴다: 모든 칸이 그대로이고 더해진 칸이 없으며 version만 다르다. 그 뒤 다섯 look이 `ok`, 보이는 파일과 두 scope의 head가 main이 제 사본에서 이어 간 것과 같고, 게시 1건도 같고, 사용자의 내용을 잃지 않았다. **[실행·교차 A]** **[실행·test]** `TestStoredARecordOfMainIsReadWholeAndWrittenForward`(main이 쓴 장부 둘), `TestR6S3ARecordOfBeforeIsWrittenForward`, `TestARecordOfTheVersionBefore`(version 1) | main은 version 3의 장부를 읽지 않는다: look마다 `the record of this scope is of another scope or another version`, state directory와 sync directory에 아무것도 쓰지 않고, 게시하지 않고, 명령은 `ErrNoOwnScope`의 글로 답한다. 이 build로 돌아오면 그대로 이어 간다. **[실행·교차 D, E]** **[실행·규칙]** `TestStoredNothingThisWorkerLeavesIsReadByMain`(일곱 상태), `TestR6S3AWorkerOfBeforeDoesNotReadWhatThisOneWrote` | 이 build의 첫 look을 모든 단계에서 죽였다. main이 아직 읽는 장부의 scope에는 이 build가 한 것이 없다(state도 directory도 main이 둔 그대로). 그 밖의 멈춤에서는 장부가 이미 version 3이라 main이 거절한다. **[실행·교차 G]**(57 멈춤) **[실행·test]** `TestStoredAStoppedUpgradeLeavesMainItsOwnStateOrARecordItDoesNotRead`(74 멈춤, 장부가 아직 main의 것인 경우 22) |
 | 2 | `journal.json` version 1(main이 적용 중에 멈춘 것) | 읽고 끝낸다. main의 적용 열한 단계 × (그대로, 멈춘 뒤 사용자가 저장) 22칸 모두: journal이 없어지고, 다섯 look이 `ok`, 사용자의 내용을 잃지 않았고, 보이는 파일이 main이 제 사본에서 복구한 것과 같다. 이 build는 그에 더해 옛 build가 놓았던 경로를 `uncertain`으로 표시하고(그대로: 많게는 넷, 저장한 경우: `d/e.md`) 남은 staging을 `.aeos-kept`에 둔다: version 1에는 경로마다의 기록이 없어 검증할 수 없기 때문이다. **[실행·교차 B]** **[실행·test]** `TestStoredAJournalOfMainIsReadAsWritten`(main이 쓴 journal 둘), `TestCodexH1VersionOneJournalStates`, `TestR3CodexH1AVersionOneJournalWithTheFileGone`, `TestR4AVersionOneJournalWhosePathCannotBeReadStays`, `TestR7CodexM1…`, `TestR8CodexM1…` | **[없음]** 이 build는 version 1을 쓰지 않는다 | main의 journal(version 1)이 이 build가 올려 쓴 장부(version 3) 옆에 남은 멈춤 19곳: main은 장부로 거절하고 아무것도 바꾸지 않는다(제 journal을 이어 하지 않는다). 이 build가 돌아와 끝낸다. **[실행·교차 G, C]** |
 | 3 | journal version 2·3(개발 build `86c0978`, `d02c806`) | 읽지 않는다. look마다, 그리고 journal을 읽는 명령마다 `the journal is of version <n>, which this Worker does not read`로 거절하고 journal·log·scope directory에 아무것도 쓰지 않으며 게시하지 않는다. 다른 scope는 따른다. **옆의 장부가 version 2이면 그 장부만 version 3으로 다시 쓴다**(모든 칸 그대로: 아래 "찾은 것" 2). **[실행·교차 I]**(22 멈춤) **[실행·test]** `TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten`(12칸: version 2, 3, 아직 없는 version × 두 scope × 장부 version 3·2) | **[추론]** 이 build는 쓰지 않는다. main이 그 journal을 만나면 제 규칙(version이 1이 아니면 `the journal is of another version`)으로 거절한다: 같은 code 길을 version 4의 journal로 돌린 것이 4행의 F다 | version 3의 장부 옆의 version 2·3 journal: 위 test의 여섯 칸. byte 그대로 거절한다. **[실행·test]** |
-| 4 | journal version 4의 옛 꼴: `root`·`ways` 없음(`a47726a`, `ad319a7`), `ways` 없음(`ea32584`), `unproven` 없음(`851c537`), directory 단계의 기록 앞(`9a1f65f`) | 읽고 끝낸다: `a47726a` 32, `ad319a7` 38, `851c537` 110, `9a1f65f` 114 멈춤(그대로와 저장한 경우) 모두 journal이 없어지고 look이 `ok`이고 사용자의 내용을 잃지 않았다. `ea32584`의 38 멈춤은 journal이 아니라 **장부의 `bound`** 때문에 그 scope를 거절한다(7행): 아무것도 쓰지 않고 journal이 남는다. **[실행·교차 I]** **[실행·test]** `TestStoredJournalsOfEarlierBuildsOfThisBranchAreRead`(다섯 build의 journal과 log), ADR-037 W6의 test(`ways` 없는 step) | 이 build가 적용의 58 단계마다 멈춘 것을 main이 만난다: 58곳 모두 장부로 거절하고 아무것도 바꾸지 않고 게시하지 않는다. 이 build가 돌아와 끝낸다. **[실행·교차 E]** **[실행·규칙]** 위 `…IsReadByMain` | 이 build의 journal 옆 장부를 손으로 version 2로 되돌린 여섯 멈춤(생기지 않는 조합을 일부러 만든 것): main은 look과 모든 명령에서 `the journal is of another version`으로 거절하고 아무것도 바꾸지 않는다. **[실행·교차 F]** |
+| 4 | journal version 4의 옛 꼴: `root`·`ways` 없음(`a47726a`, `ad319a7`), `ways` 없음(`ea32584`), `unproven` 없음(`851c537`), directory 단계의 기록 앞(`9a1f65f`). (2026-12-27 고침, 리뷰 11차) 이제 version 4는 어느 꼴이든 **거절된다**(version 5가 된 까닭: ADR-037). 이 행의 교차 실행은 그때의 build의 것이다. 지금의 답은 3행과 같다: `TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten`(version 4의 견본을 이름으로) | 읽고 끝낸다: `a47726a` 32, `ad319a7` 38, `851c537` 110, `9a1f65f` 114 멈춤(그대로와 저장한 경우) 모두 journal이 없어지고 look이 `ok`이고 사용자의 내용을 잃지 않았다. `ea32584`의 38 멈춤은 journal이 아니라 **장부의 `bound`** 때문에 그 scope를 거절한다(7행): 아무것도 쓰지 않고 journal이 남는다. **[실행·교차 I]** **[실행·test]** `TestStoredJournalsOfEarlierBuildsOfThisBranchAreRead`(다섯 build의 journal과 log), ADR-037 W6의 test(`ways` 없는 step) | 이 build가 적용의 58 단계마다 멈춘 것을 main이 만난다: 58곳 모두 장부로 거절하고 아무것도 바꾸지 않고 게시하지 않는다. 이 build가 돌아와 끝낸다. **[실행·교차 E]** **[실행·규칙]** 위 `…IsReadByMain` | 이 build의 journal 옆 장부를 손으로 version 2로 되돌린 여섯 멈춤(생기지 않는 조합을 일부러 만든 것): main은 look과 모든 명령에서 `the journal is of another version`으로 거절하고 아무것도 바꾸지 않는다. **[실행·교차 F]** |
 | 5 | `journal.log` | version 4의 log는 읽는다(4행). version 3의 log는 journal과 함께 거절된다(3행). 가운데가 상한 log와 다른 journal의 log는 거절한다. main의 journal(version 1) 옆에 이 build가 쓰는 log는 멈춤을 건너 남는다. **[실행·교차 I]** **[실행·test]** `TestR4CodexH10ALogDamagedInTheMiddleIsRefused`, `TestR4CodexH10TheLogOfAnotherJournalIsNotRead`, `TestR7CodexM1AVersionOneJournalFlushesWhatItKept`, `TestR8CodexM1AVersionOneJournalKeepsItsFlushesOverAStop` | main의 code에는 이 파일이 없다. 장부로 거절하므로 byte 그대로 남는다(E의 58곳에서 state directory가 바뀌지 않았다). **[실행·교차 E]** | 이 build가 main의 journal을 이어 하다 멈춘 곳(G에서 장부는 version 3이고 journal은 version 1인 19곳): main은 state directory에 아무것도 쓰지 않았다(log가 있든 없든). **[실행·교차 G]** |
 | 6 | `sent.bundle`과 제안의 칸(`proposed.at`, `unanswered`) | main의 장부의 `proposed`(`commit`, `changes`: `at`도 bundle도 없다)는 그대로 읽히고, 이 build가 이어 가 게시가 1건이고 head가 main이 이어 간 것과 같다. 개발 build가 남긴 `proposed`와 `sent.bundle`(쉬는 상태 다섯 가운데 넷): 제안이 보내져 게시되고 bundle은 답 뒤에 없어지며 기다리는 표시는 남는다. **[실행·교차 A, I]** **[실행·test]** 위 `…OfMainIsReadWhole…`(`proposed`가 그대로), `TestUnansweredProposalsOfAnOlderLedgerAreBounded`, `TestR5S6…` 둘, `TestR6RAKeptBundleNeedNotBeOfAProposalThatWaits` | main이 장부를 읽지 않으므로 bundle과 제안의 기록이 byte 그대로 남는다. 이 build로 돌아오면 답을 받지 못한 제안을 보내 게시한다(1건). **[실행·교차 D]** | 답을 받지 못한 제안이 있는 채 장부를 손으로 버리고 main을 띄웠다: 아무도 그 제안을 다시 보내지 않고(게시 0), 게시되지 않은 지움은 head의 내용으로 다시 써진다. RECOVERY "맞춰 보기" 4·4a가 경고하는 그대로다. **[실행·교차 D]**(`nq3`) |
 | 7 | 장부의 `uncertain`, `uncertain.<p>.in`, 거둔 `bound` | main의 장부에는 없다. 개발 build의 장부: `uncertain`만 있는 것(`a47726a`의 version 2, `.in` 없음)과 `.in`이 있는 것 모두 읽고 표시가 남는다. `bound`가 있는 장부(`ea32584`)는 `is not what this Worker wrote (json: unknown field "bound")`로 거절하고 아무것도 쓰지 않는다. **[실행·교차 I]** **[실행·test]** `TestR8ARecordWithTheWithdrawnEntryIsNotRead`, `r6s_record_test.go`의 모르는 칸의 줄들 | main이 읽지 않으므로 표시가 남는다(돌아온 뒤 두 scope의 표시가 그대로였다). main의 `config status`는 그 scope를 **기다리는 경로 없이** 보여 준다. **[실행·교차 D]** | **[없음]** 표시가 있는 version 3의 장부 옆에 main의 journal이 생기는 길이 없다(main은 그 scope에서 아무것도 하지 않는다) |
-| 8 | 이 build만 쓰는 journal의 꼴: 머리의 `root`·`dir`, 변경이 없는 journal(`put`·명령·보관), `unproven`으로 기다리는 경로, directory 단계의 기록 | **[없음]** 옛 build는 쓰지 않는다(없는 채 읽는 것은 4행) | 적용이 멈춘 것, 윗 directory를 기다리는 경로, 변경이 없는 journal을 남긴 상태 각각에서 main의 두 규칙이 장부도 journal도 읽지 않는다. 적용이 멈춘 것은 main의 code로도 돌렸다(4행 E). **[실행·규칙]** `TestStoredNothingThisWorkerLeavesIsReadByMain` **[실행·교차 E]** | **[없음]** |
+| 8 | 이 build만 쓰는 journal의 꼴: 머리의 `root`·`dir`, 변경이 없는 journal(`put`·명령·보관), `unproven`으로 기다리는 경로, directory 단계의 기록. (2026-12-27 고침, 리뷰 11차) version 5(제안)로 쓴다 | **[없음]** 옛 build는 쓰지 않는다(없는 채 읽는 것은 4행) | 적용이 멈춘 것, 윗 directory를 기다리는 경로, 변경이 없는 journal을 남긴 상태 각각에서 main의 두 규칙이 장부도 journal도 읽지 않는다. 적용이 멈춘 것은 main의 code로도 돌렸다(4행 E). **[실행·규칙]** `TestStoredNothingThisWorkerLeavesIsReadByMain` **[실행·교차 E]** | **[없음]** |
 | 9 | scope directory의 `.aeos-tmp`, `.aeos-kept`(저장 형식은 아니다: 두 build가 서로의 것을 어떻게 다루는가) | main이 남긴 `.aeos-tmp`를 이 build는 지우지 않고 통째로 `.aeos-kept/<시각>-<번호>/.aeos-tmp`로 옮겨 둔다. **[실행·교차 B, G]** **[실행·test]** `…AStoppedUpgrade…`(main의 staging에 파일을 둔다) | 장부가 version 3이면 main은 둘 다 손대지 않는다(`nq2`). 제 장부가 있으면 `.aeos-kept`를 지우지 않고 그 안의 파일을 `path.hidden`으로 보여 준다(`mq6`). **장부 없이 시작하면** `.aeos-kept`는 남기고 `personal/`의 것을 보류(`held`)로 적지만(`nq5`), **`.aeos-tmp` 안의 것은 지운다**(`nq4`: 사용자의 내용을 잃었다. 아래 "찾은 것" 1). **[실행·교차 D, H]** | 이 build가 main의 `.aeos-tmp`를 옮기다 멈춘 곳(G의 단계 2–7): 장부가 이미 version 3이라 main은 손대지 않고, 이 build가 돌아와 마친다. **[실행·교차 G]** |
 | 10 | `docs/runbooks/P1_GATE_SMOKE.md`의 23행·161행 | **[추론]** 저장되는 것이 아니다: 결정의 표 5번에 함께 든 gate 절차 문서의 두 곳이고, version 사이에 검증할 동작이 없다 | | |
 | 11 | (2026-12-26 추가, 엔진 쪽) **거절된 scope**(결정 29의 4번: 그 directory의 file system에 맞바꾸기가 없다)에 앞선 build가 남긴 것: main과 개발 build의 journal 일곱(version 1 둘, 2, 3, version 4 셋)과 그 log, 옆의 장부(version 3, version 2), `.aeos-tmp`의 파일, 멈춘 뒤의 사용자의 저장 | 읽지도 올려 쓰지도 않는다. 세 look 뒤 그 scope의 state directory가 byte까지 그대로이고(journal을 집지 않고, version으로 거절하지도 않고, **version 2의 장부도 올려 쓰지 않는다**: 3행·"찾은 것" 2와 다른 점이다) scope directory의 모든 것이 그대로다. status가 거절과 함께 남은 것(journal, staging)을 말하고, `config resolve`·`add`·`diff`가 같은 글로 거절한다("Worker를 돌리라"가 아니다). 다른 scope는 따른다. **[실행·test]** `TestStoredWhatAnEarlierBuildLeftInARefusedScopeIsLeft` 28칸(journal 일곱 × `personal`·`shared` × 장부 둘). 거절하는 file system은 test의 seam이 만든다: 실제로 맞바꾸기가 없는 file system에서 돌린 것이 아니다 | **[없음]** 거절은 저장하지 않으므로 이 build가 그 scope에 남기는 것이 없다: main이 만나는 것은 거절 전의 것 그대로다 | **[추론]** 거절이 풀리면(sync directory를 옮겨 다시 띄운다) 남아 있던 journal은 2–4행의 길로 간다. 그 이음을 한 실행으로 돌린 test는 없다 |
+
+(2026-12-27 고침, 리뷰 11차) 이 표의 교차 실행은 version 4를 쓰던 build로 한 것이다. version 5로 교차 실행을 되풀이하지 않았다: main과 version 4를 읽던 build의 reader의 규칙을 test에 옮겨 댔다(`TestStoredNothingThisWorkerLeavesIsReadByMain`). 9·11행의 칸 수는 줄었다(거절된 scope는 28에서 7: 장부와 journal의 조합이 같은 자리에서 거절된다).
 
 **센 것.** 칸 28개(행 10은 한 칸) 가운데 실행 22(교차 실행이 든 것 21, package의 test만인 것 1), 추론 2(3행의 내림, 10행), 없음 4. (2026-12-26 추가) 행 11을 더하면 칸 31개 가운데 실행 23(package의 test만인 것 2), 추론 3, 없음 5다. 실행한 칸도 한 환경의 것이다: 아래 "실행하지 않은 것".
 
