@@ -176,13 +176,7 @@ func (r repo) store(ctx context.Context, view gitexec.View, work string, content
 	}
 	marks := filepath.Join(work, "marks")
 	if _, err := r.git.Run(ctx, view, &stream, "-c", "fastimport.unpackLimit=0", "fast-import", "--quiet", "--export-marks="+marks); err != nil {
-		// A command that dies (a full disk) leaves a report of that in
-		// the repository, one for every look: the repository holds
-		// nothing the Worker made. The error says what was wrong.
-		reports, _ := filepath.Glob(filepath.Join(r.dir, "fast_import_crash_*"))
-		for _, report := range reports {
-			_ = os.Remove(report)
-		}
+		r.dropCrashReports()
 		return nil, err
 	}
 	listed, err := os.ReadFile(marks)
@@ -204,6 +198,26 @@ func (r repo) store(ctx context.Context, view gitexec.View, work string, content
 		return nil, errors.New("configsync: git did not write every file of the proposal")
 	}
 	return ids, nil
+}
+
+// dropCrashReports removes what a command that died (a full disk) left of
+// itself in the repository, one report for every look: the repository
+// holds nothing the Worker made, and the error says what was wrong. The
+// repository's own directory is read, and only an ordinary file of the
+// exact name git gives a report goes: fast_import_crash_ and the number of
+// the process. (Asked of the path as a pattern, the reports of another
+// directory were named and removed: Codex R11-H3.)
+func (r repo) dropCrashReports() {
+	entries, err := os.ReadDir(r.dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		pid, report := strings.CutPrefix(e.Name(), "fast_import_crash_")
+		if report && pid != "" && strings.Trim(pid, "0123456789") == "" && e.Type().IsRegular() {
+			_ = os.Remove(filepath.Join(r.dir, e.Name()))
+		}
+	}
 }
 
 // propose builds the commit that holds the revision l follows with the
