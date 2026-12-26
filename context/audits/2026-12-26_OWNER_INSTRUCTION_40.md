@@ -240,6 +240,89 @@ Claude Code, Codex, Antigravity 및 향후 AEOS 내부 Orchestrator가 개발을
 이번 정책을 위해 새로운 관리 시스템이나 대규모 OPS Task를 개발하지 않으며 기존 제품 개발을 지연시키지 않는다.
 ```
 
+## 원문 3 (핵심 비전과 프로젝트 정체성)
+
+이 글은 위 둘을 옮긴 뒤에 왔다. 조정 agent가 소유자가 더한 셋째 글이라고 건넨 파일을 byte까지 그대로 옮겼다(76행 4386 byte). 위 첫 문단의 "원문 둘"과 "파일 둘"은 이 글이 오기 전에 쓴 것이고 고치지 않았다. 이 글이 소유자의 것이라는 근거가 조정 agent의 전달뿐이라는 것, 파일을 만들 때 빠진 것이 있는지와 받은 시각을 이 기록의 작성자가 모른다는 것은 이 글에도 같다. 아래에서 이 글의 행은 "원문 3 N행"으로 적는다.
+
+```text
+# AEOS 핵심 비전 및 프로젝트 정체성 보완
+
+현재 진행 중인 개발, 테스트, 독립 리뷰, PR 처리 및 Phase 전환 작업을 중단하지 말고 기존 README 개선 및 지속적인 문서 최신화 정책에 다음 내용을 추가 반영한다.
+
+## 1. 프로젝트의 핵심 정체성
+
+AEOS를 단순한 멀티 에이전트 오케스트레이션, 분산 장비 관리 또는 AI 개발 자동화 플랫폼으로 정의하지 않는다.
+
+AEOS의 궁극적인 목표는 사용할수록 개인과 조직의 지식, 경험, 판단 능력 및 소프트웨어 개발 역량이 지속적으로 발전하는 Self-Evolving AI Engineering OS를 구축하는 것이다.
+
+다음 영역을 프로젝트의 핵심 비전으로 명시한다.
+
+- Distributed Multi-Agent Orchestration
+- Autonomous Software Engineering
+- Adaptive Intelligence
+- Self-Evolving Knowledge System
+- Personal Intelligence
+- Collective Intelligence
+- Governed Continuous Self-Improvement
+
+## 2. LLM Wiki를 넘어서는 지식 진화 시스템
+
+초기 설계의 Collective Memory, Self-Evolving Knowledge, Collective Evolution 및 Governed Self-Evolving 관련 정책을 실제 PRD, ADR, 아키텍처 및 로드맵과 대조하여 확인한다.
+
+지식 시스템은 단순한 문서 저장소, RAG 또는 LLM Wiki 수준에 머무르지 않고 다음 방향을 목표로 한다.
+
+- 사용자 및 에이전트의 경험과 작업 결과 축적
+- 개인별·팀별·조직별 지식 및 기억 관리
+- 성공과 실패 경험의 학습 및 재활용
+- 지식의 정확성, 신뢰도, 최신성 평가
+- 중복 및 상충하는 지식의 탐지와 검증
+- 지식 간 관계 발견 및 재구성
+- 기존 지식과 새로운 경험을 결합한 지식 발전
+- Skills, Prompt, 개발 정책 및 작업 방식의 지속적인 개선
+- 검증된 개인 지식의 권한 기반 조직 지식 공유
+- 축적된 지식을 활용한 개인화 및 선제적 지원
+- 개선 결과를 다시 평가하고 경험으로 축적하는 순환 구조
+
+자가개선은 무제한적인 자기 수정이 아니라 기존 권한, 검증, 감사, 개인정보 보호 및 Governance 정책의 통제하에서 이루어지는 구조로 표현한다.
+
+## 3. 프로젝트 문서 반영
+
+다음 문서 및 설명에 핵심 비전이 일관되게 나타나도록 개선한다.
+
+- GitHub Repository Description 및 About
+- README의 Overview, Vision, Design Philosophy
+- Core Features 및 Technical Differentiation
+- 전체 시스템 아키텍처
+- 지식 및 경험의 축적·검증·진화 흐름도
+- 개인 지능 및 집단 지능 아키텍처
+- Phase별 로드맵
+- 영어 기준 및 모든 기존 다국어 README
+
+README 방문자가 프로젝트 소개 초기부터 AEOS의 핵심 차별점과 장기적인 발전 방향을 이해할 수 있게 구성한다.
+
+현재 구현된 기능과 개발 중인 기능, 미래 목표를 명확히 구분하고 미구현 기능을 구현 완료된 것처럼 표현하지 않는다.
+
+## 4. 지속적인 문서 최신화
+
+기존 Continuous Documentation Evolution 정책에 이 핵심 비전을 포함한다.
+
+향후 P2 및 이후 모든 Phase에서 관련 기능과 아키텍처가 발전할 때 영어 및 다국어 README, 아키텍처, 로드맵을 실제 구현 상태에 맞추어 별도 사용자 지시 없이 갱신한다.
+
+기존 공통 개발 지침 및 문서 관리 정책에 반영하여 세션 재시작 또는 개발 에이전트 변경 이후에도 유지되도록 한다.
+
+## 5. 기존 개발 진행 보장
+
+- 현재 진행 중인 개발을 중단하거나 재시작하지 않는다.
+- 기존 P1 수용 기준 및 Phase Gate를 변경하지 않는다.
+- 새로운 P1 필수 구현 항목을 추가하지 않는다.
+- 기존 품질 및 데이터 유실 방지 기준을 유지한다.
+- 기존 설계에 누락되거나 불명확한 부분이 발견되면 해당 근거와 차이를 기록하고 적절한 후속 Phase에서 검토한다.
+- 문서 개선은 가능한 경우 별도로 병렬 진행하되 핵심 개발의 병목을 만들지 않는다.
+- 기존 PR 처리 및 Phase 전환 절차를 유지한다.
+
+이번 지시의 목적은 새로운 프로젝트 범위를 추가하는 것이 아니라 기존 AEOS의 핵심 비전과 기술적 차별점을 모든 프로젝트 소개 및 문서에 정확하게 표현하고 지속적으로 유지하는 것이다.
+```
+
 ## 이 지시가 바꾸는 것과 바꾸지 않는 것
 
 - **바꾸는 것 — README와 그 언어**: root의 `README.md`가 영어 기준 문서가 되고("영어를 프로젝트 문서의 기준 언어로 지정한다", 1–8절 83행) 한국어·일본어·중국어 간체 README가 생긴다(87–90행). 자리는 "기존 저장소 문서 구조에 맞춰 일관된 경로"(92행)다: OPS-017은 root의 `README.ko.md`, `README.ja.md`, `README.zh-CN.md`로 정했고(root의 README 옆, 한 가지 이름 규칙) 네 파일 모두 맨 위에 다른 언어로 가는 줄을 둔다(94행). 83행의 "프로젝트 문서의 기준 언어"를 이 작업은 README에 대한 것으로 읽었다: 기존 설계 문서·ADR·기록은 한국어 그대로이고 옮기지 않았다(원문은 README 넷만 "제공한다"고 한다, 85행).
@@ -253,3 +336,30 @@ Claude Code, Codex, Antigravity 및 향후 AEOS 내부 Orchestrator가 개발을
 - **읽으면서 걸린 것 4 — GitHub Description과 Topics가 최신으로 두는 것에 들어 있다**(9절 32행): 1–8절 114행의 승인은 "이번 요청"의 것이다. 뒤의 변경에 다시 승인이 필요한지는 원문이 말하지 않는다. AGENTS.md의 절은 9절의 목록대로 그것을 적되 1–8절 116행의 제한(공개 범위, 권한, 보호 규칙, license 정책은 바꾸지 않는다)을 함께 적었다. 이 항목이 저장소 설정을 바꾸는 근거로 얼마나 넓게 쓰이는지는 소유자가 정할 일이다.
 - **읽으면서 걸린 것 5 — 리뷰의 범위**: "문서 변경만을 이유로 이미 검증된 제품 코드의 전체 독립 리뷰를 반복하지 않는다"(9절 46행)와 "제품 코드의 불필요한 전체 재리뷰를 발생시키지 않는다"(1–8절 164행)는 문서의 변경을 리뷰하지 않는다는 말이 아니다. 독립 리뷰 둘과 merge 조건은 그대로다(9절 48행): 줄이는 것은 문서만 바뀐 diff 때문에 제품 code 전체를 다시 리뷰하는 일이다.
 - **정확성의 기준**(원문 1의 7절): "실제 존재하는 파일, 명령어, 설치 절차, 링크 및 기술 스택만 기술한다"(134행). 상태 표기 다섯(138–142행). "현재 Phase와 개발 진척률이 실제 저장소 상태와 일치하도록"(146행). "아직 구현되지 않은 기능을 구현 완료된 것처럼 작성하지 않는다"(26행). Reference 다섯은 "실제 분석, 채택 및 반영 기록을 근거로"(128행) 쓰고 "직접적인 기술 채택과 설계상 참고를 구분한다"(130행): 저장소의 기록(`docs/architecture/REFERENCE_ANALYSIS.md`, `docs/architecture/COMMAND_CENTER_GAP.md` 5–6절, ADR-039)에는 직접적인 기술 채택이 없으므로 README는 그렇게 적는다.
+
+## 원문 3이 바꾸는 것과 바꾸지 않는 것
+
+- **바꾸는 것 — 문서가 프로젝트를 소개하는 방식**: "AEOS를 단순한 멀티 에이전트 오케스트레이션, 분산 장비 관리 또는 AI 개발 자동화 플랫폼으로 정의하지 않는다"(원문 3 7행). 목표는 9행, 핵심 비전의 일곱 영역은 13–19행, 반영할 곳 여덟은 45–52행이다. OPS-017은 README 네 언어의 첫 문단과 Project Overview, 새 절 Vision과 Technical Differentiation, Design Philosophy의 한 항목, System Architecture의 그림과 글, Development Roadmap의 한 문단을 고쳤고 `docs/architecture/DIAGRAMS.md`에 10절(지식과 경험의 흐름)과 11절(개인 지능과 집단 지능)을 더했다. GitHub Description과 Topics(45행)는 저장소의 파일이 아니므로 제안을 보고한다: 적용은 조정 agent의 일이다.
+- **바꾸는 것 — 문서 최신화 규칙에 비전이 들어간다**(60–64행): AGENTS.md의 "문서의 지속 최신화"에 한 항목을 더한다(더하기만, 별도 commit). AGENTS.md는 gate 파일이므로 위 "읽으면서 걸린 것 2"가 그대로 적용된다.
+- **바꾸지 않는 것**: 진행 중인 개발(68행), P1 수용 기준과 Phase gate(69행), "새로운 P1 필수 구현 항목을 추가하지 않는다"(70행), 품질과 데이터 유실 방지 기준(71행), PR 처리와 Phase 전환 절차(74행). "이번 지시의 목적은 새로운 프로젝트 범위를 추가하는 것이 아니라"(76행). 그래서 이 변경은 문서뿐이다: PRD, 명세, ADR, 정책, 로드맵, acceptance case, task 목록은 고치지 않았다. 아래 표의 차이도 그 문서들을 고쳐서 닫지 않는다.
+- **표현의 기준**: "현재 구현된 기능과 개발 중인 기능, 미래 목표를 명확히 구분하고 미구현 기능을 구현 완료된 것처럼 표현하지 않는다"(56행). README는 일곱 영역마다 상태와 Phase를 붙였고 P0–P1의 기반 말고는 모두 계획이라고 적었다. "자가개선은 무제한적인 자기 수정이 아니라"(39행)는 EVOLUTION 명세 2행과 5행, POL-027의 문장으로 적었다.
+- **읽으면서 걸린 것 6 — 영역의 이름**: 일곱 영역의 영어 이름과 "Self-Evolving AI Engineering OS"는 이 지시 전의 저장소에 없다(`032cbfa`에서 `*.md`, `*.yaml`, `*.json`, `*.csv`를 검색했다). 설계는 그 내용을 정책의 이름(POL-009·POL-010, POL-021, POL-013–POL-015, POL-017, POL-027)으로 가지고 있다. README는 소유자의 이름을 쓰고 옆에 설계의 근거를 적었다. 정책의 이름과 문장은 바꾸지 않았다.
+- **읽으면서 걸린 것 7 — "개발 정책"의 개선**(34행): 34행은 "Skills, Prompt, 개발 정책 및 작업 방식의 지속적인 개선"을 지식 시스템의 방향으로 든다. EVOLUTION 명세 2행의 진화 범위는 agent role, skill, prompt, memory indexing, routing weights, plan strategies이고, 같은 행이 "Do not self-edit policy gates, quotas, audit or release validity"라고 한다. 정책의 변경은 ADR과 승인이다(AGENTS.md 2행). 39행의 "기존 권한, 검증, 감사, 개인정보 보호 및 Governance 정책의 통제하에서"와 함께 읽어 README는 정책을 자동 진화의 범위 밖으로 적었다. 시스템이 정책의 개선을 제안하는 것까지를 뜻하는지는 원문이 말하지 않는다: 아래 표의 7번이다.
+
+### 기존 설계와의 차이 (원문 3 72행)
+
+"기존 설계에 누락되거나 불명확한 부분이 발견되면 해당 근거와 차이를 기록하고 적절한 후속 Phase에서 검토한다"(72행)에 따른 기록이다. 대조한 것: 정책 서른(`policies/POLICY_REGISTRY.yaml`, `docs/PROJECT_CONSTITUTION.md`), `docs/PRD.md`, `docs/specifications/`의 KNOWLEDGE·EVOLUTION·TENANT·EVALUATION·SDLC·ORCHESTRATION, `docs/architecture/ARCHITECTURE.md`, `docs/ROADMAP.md`, `docs/TASK_CATALOG.md`, ADR-003, ADR-020. 일곱 영역 가운데 넷(Distributed Multi-Agent Orchestration, Autonomous Software Engineering, Self-Evolving Knowledge System, Governed Continuous Self-Improvement), 열한 방향 가운데 셋(27행 경험과 작업 결과의 축적, 30행 정확성·신뢰도·최신성의 평가, 31행 중복·상충의 탐지와 검증), 39행의 통제는 기존 설계에 있다. 선제적 지원(36행)도 있다(POL-017, EVOLUTION 3행). 아래는 없거나 다르게 적힌 것이다. "검토할 Phase"는 이 기록의 작성자가 로드맵의 범위에 맞추어 고른 제안이고 결정이 아니다. P1에 더하는 것은 없다.
+
+| # | 원문 3의 항목 | 기존 설계에 있는 것 | 차이 | 검토할 Phase |
+|---|---|---|---|---|
+| 1 | Adaptive Intelligence (15행) | POL-006(결과 학습), POL-011, POL-016, ORCHESTRATION 6행의 점수, EVALUATION 2행의 layer 6 | 하나의 영역으로 정의되어 있지 않다. "판단 능력"(9행)이 자라는 것을 요구로 적은 문장이 없다 | P3 (routing과 평가), P6 |
+| 2 | Personal Intelligence (17행), 개인화 (36행) | POL-013(사용자 학습, 개인/팀 기억), KNOWLEDGE 4행(preference 기억, user correction supersedes), TENANT 2행(기본 개인 tenant), PRD 9행 | 선호와 학습의 기억이 지원을 개인에 어떻게 맞추는지의 명세가 없다 | P4 (기억), P6 (능동 실행) |
+| 3 | Collective Intelligence (18행), 개인별·팀별·조직별 기억 (28행) | POL-013은 개인과 팀의 기억을 든다. TENANT 2행에 Organization→Team 계층이 있다. KNOWLEDGE의 범위는 tenant scope다 | 팀 기억의 범위가 KNOWLEDGE 명세에 없다. 조직 기억은 이름이 없다. 팀에서 조직으로 올리는 절차가 없다 | P4 (P4-002), P7 (P7-001) |
+| 4 | 성공과 실패 경험의 학습 및 재활용 (29행) | POL-006, KNOWLEDGE 3행(Issue, Fix, SOLVES, CAUSED_BY, LEARNED_FROM), ROADMAP 40행과 50행, SELF_DEVELOPMENT_RUNBOOK 49행과 51행 | 이 저장소 자신의 개발에 대해서는 적혀 있다(ADR-020, runbook). 제품의 지식 명세에는 성공과 실패의 구분과 재활용의 규칙이 없다 | P4, P6 |
+| 5 | 지식 간 관계 발견 및 재구성 (32행) | KNOWLEDGE 2행(후보 사실과 entity의 추출), 3행(종류가 정해진 edge, 출처·confidence·validity, 수동 수정의 version) | 이미 있는 지식 사이에서 새 관계를 찾는 것과 재구성은 명세에 없다 | P4 (P4-004) |
+| 6 | 기존 지식과 새로운 경험을 결합한 지식 발전 (33행) | KNOWLEDGE 3행의 SUPERSEDES, 2행의 publish version, 4행의 user correction supersedes, POL-014(stale 표기와 재생성), ROADMAP 50행(memory learning) | 결합하는 단계가 명세에 없다 | P4, P6 |
+| 7 | 개발 정책의 개선 (34행) | EVOLUTION 2행의 범위(agent role, skill, prompt, memory indexing, routing weights, plan strategies)와 "Do not self-edit policy gates, quotas, audit or release validity" | 다르게 적혀 있다: 정책은 진화의 범위 밖이고 ADR과 승인으로 바뀐다. 제안까지를 뜻하는지 원문이 말하지 않는다 | P6 (자체 개발은 P5) |
+| 8 | 검증된 개인 지식의 권한 기반 조직 공유 (35행) | TENANT 3행(분류·출처·license·review를 갖춘 명시적 export/import, approved sharing record), POL-026(공유 승인) | 권한은 있다. 검증을 공유의 조건으로 적은 문장은 없다(review는 있다). PRD 10행은 관리자가 기업 tenant에서 개인 기억의 공유를 금지하는 경우를 든다 | P4, P7 |
+| 9 | 개선 결과를 다시 평가하고 경험으로 축적하는 순환 (37행) | EVOLUTION 2행의 상태, EVALUATION 4행(후보의 평가)과 2행의 layer 6, SDLC 2행(observe→knowledge), POL-021(배포→학습) | 후보의 평가는 있다. 평가한 결과를 다시 경험으로 저장한다는 것은 이 저장소 자신의 개발에 대해서만 적혀 있다(SELF_DEVELOPMENT_RUNBOOK 49–51행) | P6 |
+
+`docs/architecture/DIAGRAMS.md`의 10절과 11절은 이 표의 2·3·5·6·8·9번에 해당하는 곳을 "not yet specified"로 표시해 그렸다.
