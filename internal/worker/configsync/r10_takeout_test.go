@@ -326,3 +326,92 @@ func TestR10NothingIsMovedOverWhatIsNotTheWorkersOwnFile(t *testing.T) {
 		})
 	}
 }
+
+// So it is for the Worker's own new file, taken out of its path again by
+// an undoing (withdraw): a directory somebody puts at the path in the
+// instant before that move is not moved either. It stays at its name with
+// what is in it, in every boundary after it and after a stop at any of
+// them; nothing came out of the path, so it is not marked. (Until
+// 2026-12-27 that move went to a free name and took the directory with
+// it.)
+func TestR10ADirectoryAtThePathOfAFileTheWorkerTakesBackIsNeverMoved(t *testing.T) {
+	t.Parallel()
+	const users = "the user's\n"
+	for _, content := range []bool{true, false} {
+		t.Run(fmt.Sprintf("content=%v", content), func(t *testing.T) {
+			t.Parallel()
+			// run makes the substitution and stops the Worker at the
+			// stop-th boundary after it (-1: it goes on); it returns how
+			// many came after.
+			run := func(stop int) (after int) {
+				e, _, _ := atFirstOwn(t, map[string]string{"b.md": "b1\n"}, map[string]string{"a.md": "A\n", "b.md": "b2\n"})
+				dir := e.path("personal/a.md")
+				var ino uint64
+				moves, failed := 0, false
+				stands := func(when string) {
+					t.Helper()
+					if now := dirIno(t, dir); now != ino {
+						t.Errorf("stop %d, %s: the user's directory is not at its name (inode %d, was %d)", stop, when, now, ino)
+					}
+					if content && fileHolds(t, filepath.Join(dir, "child.md")) != users {
+						t.Errorf("stop %d, %s: the user's file is not in the directory at its name", stop, when)
+					}
+					if got := e.stagedDirs("personal"); len(got) != 0 {
+						t.Errorf("stop %d, %s: a directory stands in the staging directory: %v", stop, when, got)
+					}
+				}
+				stopped := e.stopAt(func(step, p string) error {
+					switch {
+					case ino == 0 && step == "record" && !failed:
+						failed = true
+						return fmt.Errorf("the disk said no")
+					case ino == 0 && step == "rename" && p == "a.md":
+						if moves++; moves != 2 {
+							return nil
+						}
+						if err := os.Remove(dir); err != nil {
+							t.Fatal(err)
+						}
+						if err := os.Mkdir(dir, 0o755); err != nil {
+							t.Fatal(err)
+						}
+						if content {
+							if err := os.WriteFile(filepath.Join(dir, "child.md"), []byte(users), 0o644); err != nil {
+								t.Fatal(err)
+							}
+						}
+						ino = dirIno(t, dir)
+					case ino != 0:
+						stands(step + " " + p)
+						if after == stop {
+							panic(crash{})
+						}
+						after++
+					}
+					return nil
+				})
+				if ino == 0 || stopped != (stop >= 0) {
+					t.Fatalf("stop %d: substituted %v, stopped %v: the test does not run what it names", stop, ino != 0, stopped)
+				}
+				if stopped {
+					e.restart()
+				}
+				e.syncer.fault = nil
+				stands("when the look ended")
+				e.someLooks(3)
+				stands("after three looks")
+				e.noSpotKeptOrPlaced("after three looks")
+				if u := e.unsure(e.personal); len(u) != 0 {
+					t.Errorf("stop %d: marked %v: nothing came out of the path", stop, u)
+				}
+				if got := e.keptOf("personal"); len(got) != 0 {
+					t.Errorf("stop %d: the kept directory holds %+v", stop, got)
+				}
+				return after
+			}
+			for stop, n := 0, run(-1); stop < n; stop++ {
+				run(stop)
+			}
+		})
+	}
+}
