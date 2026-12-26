@@ -670,3 +670,107 @@ task P1-004J의 기록에서는 `delivery.pr`(올라가 있는 head와 conflict)
 | `python3 scripts/validate_bundle.py` | 종료 상태 0, `PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references.` |
 | `mise exec -- make check` | 종료 상태 0(351초. Go test의 package 25개 ok, 실패 없음) |
 | `git diff --check` | 종료 상태 0, 출력 없음 |
+
+### merge의 차례의 준비 (2026-12-26)
+
+조정 agent가 맡긴 일이다. 쓴 것은 위 "번호를 옮김 (2026-12-26)"을 쓴 agent(Claude)다: 이 PR의 구현자(Codex CLI)가 아니다. merge하지 않았다: 준비까지다. 독립 리뷰가 아니다.
+
+**합친 것.** PR #56(`a1836d8`), PR #60(`c9097a8`), PR #59(`c57fd0f`, 2026-12-26T00:17:08Z)가 main에 들어왔다. main `c57fd0f`를 이 branch에 합쳤다: merge commit `ac2cc5c`. PR #59는 squash merge여서 main의 tree가 그 PR의 마지막 commit `92d2210`의 tree와 같고(`72aa558`), 이 branch는 그 PR의 branch를 `b8e3929`까지만 담고 있었다(위 "번호를 옮김"의 `efe254f`). 이력이 이어지지 않아 git이 여덟 파일을 양쪽이 고친 것으로 보았다. 어느 쪽을 통째로 고르지 않고 파일마다 셋을 견주었다: 양쪽이 함께 담은 `b8e3929`의 것(S), main `c57fd0f`의 것(M), 이 branch `c91ee52`의 것(B).
+
+| 파일 | 견준 것 | 둔 것 |
+|---|---|---|
+| `context/PROJECT_STATUS.md` | M이 S와 같다(`git diff --quiet b8e3929 origin/main -- 파일`). 고친 것은 B뿐이다 | B |
+| `context/audits/2026-12-23_BACKLOG_AUDIT.md` | M이 S와 같다. 고친 것은 B뿐이다 | B |
+| `context/evidence/P1-004K/README.md` | B가 S와 같다(`git diff --quiet b8e3929 c91ee52 -- 파일`). 고친 것은 M뿐이다 | M |
+| `context/evidence/P1-004M/README.md` | B가 S와 같다. 고친 것은 M뿐이다 | M |
+| `context/evidence/P1-004M/review_findings.json` | B가 S와 같다. 고친 것은 M뿐이다 | M |
+| `context/ACTIVE_TASKS.yaml` | 양쪽이 고쳤다. S를 바탕으로 `git merge-file`: 겹친 자리 0. 결과를 task마다 견주었다(66개): M이 고친 것은 P1-004K와 P1-004M, B가 고친 것은 P1-004J, 양쪽이 함께 고친 task는 없다 | 합친 것 |
+| `context/BACKLOG.yaml` | 양쪽이 고쳤다. S를 바탕으로 `git merge-file`: 겹친 자리 0. 결과를 항목의 칸마다 견주었다(280개): M이 고친 것은 BL-278의 `note`와 `updated_at`, B가 고친 것은 BL-141과 BL-182, B가 더한 것은 BL-279와 BL-280과 `incremental_checks`의 줄 둘, 양쪽이 함께 고친 칸은 없다 | 합친 것 |
+| `context/HANDOFF.md` | 양쪽이 고쳤다. S를 바탕으로 `git merge-file`: 겹친 자리 0(M은 "P1-004M 인계"와 "P1-004K 인계"의 줄을, B는 "P1-004J 인계"의 절을 고쳤다) | 합친 것 |
+
+- 합친 결과가 `c91ee52`에 더한 것은 main이 `b8e3929` 뒤에 더한 것과 글자까지 같다: stage한 tree와 `c91ee52`의 차이가 `git diff b8e3929 origin/main`과 같다(파일 10개, 더한 568줄과 뺀 16줄. 파일마다의 수와 더하고 뺀 줄을 견주었다). 들어온 것은 PR #59의 merge의 차례의 기록(`92d2210`)과 PR #60의 파일 둘이다.
+- 이 PR이 main에 더하는 것은 합치기 전과 같다: `git diff origin/main...HEAD`(합친 뒤, 이 절의 기록 전)는 파일 15개, 더한 3184줄과 뺀 83줄이고 `git diff b8e3929...c91ee52`와 파일마다의 수와 더하고 뺀 줄이 같다.
+- 충돌하지 않은 것 가운데 이 PR의 제품 파일(`internal/backup`의 넷, `docs/adr/ADR-026.md`, `docs/runbooks/RECOVERY.md`)은 main이 건드리지 않았다.
+
+**기록 확인 리뷰가 남긴 low.** 두 reviewer가 `c91ee52`에서 낸 것이다(Codex CLI: PASS, low 2. Claude의 새 문맥 reviewer: PASS, low 3). 두 보고서의 원문을 읽고 적었다(보고서는 저장소에 없고 조정 agent의 작업 directory에 있다). **고쳤다는 것은 닫은 것이 아니다: 낸 reviewer가 닫는다.** 이 고침을 읽은 reviewer는 아직 없다.
+
+| 지적 | 낸 reviewer가 적은 것 | 한 것 |
+|---|---|---|
+| Codex CLI의 첫째 (low) | PR의 본문의 독립 리뷰 표가 reviewer B의 L2, L6, R2-2를 닫힌 것으로만 적는다. 장부는 reviewer가 닫은 몫과 BL-279에 올린 몫으로 가른다 | PR의 본문의 표의 그 두 칸에 날짜를 단 고침을 넣는다(저장소 밖이다: 이 commit을 올린 뒤에 한다). 장부와 task의 `delivery.review`는 처음부터 갈라 적고 있어 고치지 않았다 |
+| Codex CLI의 둘째 (low) | PR의 본문이 registry의 등록을 PR #53 뒤의 일로 적는다. 리뷰의 절에 공급자별 구성과 reviewer의 model이 없다 | 앞의 것은 조정 agent가 본문에서 이미 고쳤다("merge 전에 남은 것"의 2026-12-26의 글). 뒤의 것은 이 차례에 본문에 더하는 절에 적는다(구현 Codex CLI, reviewer 둘은 새 문맥의 Claude Code subagent이고 model은 claude-fable-5-2: task의 `delivery.review`가 조정 agent의 읽기로 적은 것이다) |
+| Claude reviewer L1 (low) | 장부의 "fixed"인 넷(1차 A의 L7, 1차 B의 L11, 2차 A의 N3, 2차 B의 R2-4)의 `disposition.where`가 `96c2c09`가 BL-141·BL-182의 `related_pr`과 `verification_evidence`를 채웠다고 적는다. `8c6ef59`가 그 칸들을 다시 비웠다(장부의 `note`는 그렇게 적는다) | [`review_findings.json`](review_findings.json)의 그 넷의 `where`의 끝에 날짜를 단 고침을 달았고 `note`에 한 문장을 더했다. `kind`, 심각도, 판정은 그대로다 |
+| Claude reviewer L2 (low) | 번호만 옮긴 commit `4a8e61a`는 그것 하나만으로는 R01이 통과하지 않는다(합친 tree는 통과한다. 위 "번호를 옮김"이 그렇게 적는다) | 고치지 않았다. 지나간 commit의 tree는 고칠 수 없다(commit을 고쳐 쓰거나 force push하지 않는다). 그 commit 하나만 떼어 검사하거나 bisect할 때만 드러난다. 앞의 PR들처럼 squash merge로 들어가면 그 commit은 main에 남지 않는다 |
+| Claude reviewer L3 (low) | task의 `delivery.pr`과 `delivery.ci`가 head `14d4b8a`, CONFLICTING, "지금의 head의 run은 아직 없다"를 지닌다(날짜가 있는 글이다) | 두 칸의 끝에 2026-12-26의 글을 더했다: 어느 문장이 그때의 글인가, 그 뒤의 head와 run(`c91ee52`의 run 51824764084: job 다섯 성공), 이 차례의 merge. `delivery.review`에도 기록 확인 리뷰의 판정을 더했다 |
+
+**승인.**
+
+| | |
+|---|---|
+| 누가 | 소유자의 위임을 받은 쪽. 댓글은 저장소 소유자의 GitHub 계정으로 적혔고 자기를 이렇게 적는다: "이는 ChatGPT가 소유자 위임에 따라 남긴 결정 기록이며, 독립 reviewer의 추가 PASS 또는 미결 사항에 대한 포괄적 승인이 아닙니다. 범위가 실질적으로 변경되는 경우 기존 승인 정책을 적용합니다." |
+| 언제 | 2026-12-25T23:33:56Z (2026-12-26 08:33 +09:00) |
+| 어디 | https://github.com/heracles-jo/ai-engineering-os/pull/57#issuecomment-8079134726 |
+| 든 head | "대상 head: `c91ee524c0fafe03ce5d93718fab82e0175ccf39`" |
+| 든 범위 | "승인 범위: ADR-026 보완, 기존 백업 형식과 호환되는 DB 권한 inventory 조회 설정 및 진단 메시지, RECOVERY.md 3단계 변경. BL-183의 별도 형식 변경은 제외" |
+| 위임의 기록 | [소유자 지시 39](../../audits/2026-12-26_OWNER_INSTRUCTION_39.md). 그 원문은 조정 agent가 건넨 글이다: 이 절의 작성자는 소유자의 말을 직접 확인하지 않았다 |
+
+댓글의 범위가 든 것은 이 PR이 승인을 구한 넷(task의 `delivery.approval`의 (1)–(4): ADR-026의 글, DB 권한의 inventory를 읽는 code, 명령의 거부 문장, 복구 runbook의 3단계)과 같은 것이라고 읽었다. 낱말은 다르다: 작성자의 읽기다. "BL-183의 별도 형식 변경은 제외"는 이 PR이 하지 않은 default ACL의 줄이다.
+
+**지금의 head는 그 댓글이 든 head(`c91ee52`)가 아니다.** 그 위에 commit 둘이 있다: main을 합친 `ac2cc5c`와 이 절을 싣는 기록의 commit. 그 댓글은 이 일을 미리 적는다: "실제 merge는 기존 필수 검증, 최신 main 기준 및 보호 규칙, 선행 PR/Backlog 번호 정합성 조건을 모두 충족할 때만 진행합니다. 선행 PR을 먼저 main에 반영하고 현재 작업 방식대로 base를 갱신하여 필요한 영향 범위 검증과 CI를 마칩니다." 이 commit들이 그 일이다(먼저 들어온 PR #56, #60, #59를 담은 main을 합쳤고, 아래의 검사를 돌렸으며, CI는 올린 뒤에 돈다).
+
+승인 범위가 든 것은 `c91ee52`와 같다(기록을 commit하기 전의 tree에서 돌렸다):
+
+```
+$ git diff --stat c91ee52 -- internal cmd web docs/adr/ADR-026.md docs/runbooks/RECOVERY.md
+(출력 없음)
+$ git diff --stat c91ee52 ac2cc5c
+ context/ACTIVE_TASKS.yaml                         |  22 +--
+ context/BACKLOG.yaml                              |   4 +-
+ context/HANDOFF.md                                |   4 +-
+ context/audits/2026-12-26_OWNER_INSTRUCTION_38.md | 216 ++++++++++++++++++++++
+ context/audits/2026-12-26_OWNER_INSTRUCTION_39.md |  73 ++++++++
+ context/evidence/P1-004K/README.md                |  30 +++
+ context/evidence/P1-004K/delivery_check.txt       |  81 ++++++++
+ context/evidence/P1-004M/README.md                | 100 +++++++++-
+ context/evidence/P1-004M/review_findings.json     |   2 +-
+ docs/adr/ADR-035.md                               |  52 ++++++
+ 10 files changed, 568 insertions(+), 16 deletions(-)
+```
+
+`c91ee52`와 달라진 것은 둘뿐이다: main이 들여온 것(위의 열 파일. PR #59의 기록과 PR #60의 파일 둘이고 이 PR의 diff가 아니다)과 이 절의 기록(아래 "바꾼 파일": 모두 `context/` 아래다). 그 댓글은 "범위가 실질적으로 변경되는 경우 기존 승인 정책을 적용합니다"라고도 적는다. 위의 diff가 보이는 것은 여기까지이고, 그것으로 충분한지를 이 절이 판정하지 않는다.
+
+task의 `delivery.approval`을 `YES`와 이 기록으로 적었다. registry의 BL-141과 BL-182의 `approval_status`는 `pending` 그대로 두었다: 항목을 닫는 변경(merge와 main의 확인 뒤)이 함께 고친다(닫힌 BL-151이 그 꼴이다).
+
+**이 commit이 함께 싣는 기록.** 먼저 들어온 PR #59(task P1-004M)의 merge 뒤의 사실이다: 그 task의 `delivery`, [`context/evidence/P1-004M/README.md`](../P1-004M/README.md)의 "merge 뒤의 기록 (2026-12-26)", [`delivery_check.txt`](../P1-004M/delivery_check.txt), 인계의 "P1-004M 인계"의 줄, `context/PROJECT_STATUS.md`의 끝 줄(PR #56, #60, #59의 merge), 그 PR의 마지막 확인 리뷰가 낸 low 여섯 가운데 다섯의 고침. **task P1-004M은 DONE으로 적지 않았다**(IN_REVIEW): 그 task의 항목 BL-276이 열려 있고(규칙 검사 R07), 그 항목은 reviewer가 medium으로 낸 것이어서 고친 것을 본 그 reviewer의 확인으로 닫히는데 그 확인을 적은 보고서가 없다. task P1-004K의 DONE과 BL-109를 가르는 것은 조정 agent가 PR #58 뒤의 기록에서 한다고 전했다: 이 commit은 하지 않았다.
+
+**수와 번호.** registry의 수는 `c91ee52`와 같다: 항목 280, 열린 것 235, task 66. 이 차례에 registry에서 바뀐 것은 main이 들여온 BL-278의 `note`의 한 군데와 `updated_at`뿐이고, 이 절의 기록은 registry를 바꾸지 않았다. `incremental_checks`에 기록을 더하지 않았다(항목의 내용, 상태, 줄, 수가 바뀌지 않았다). 이 task의 두 항목의 번호는 BL-279와 BL-280 그대로다: main의 마지막 항목이 BL-278이 되어 그 다음이다(규칙 검사 R01 ok).
+
+**branch.** 이 commit을 올린 다음 PR의 base를 `agent/P1-004M-1`에서 main으로 되돌린다. **PR #57을 merge할 때 branch `agent/P1-004J-1`을 지우지 않는다**: PR #58(task P1-005C)의 base가 그 branch다. 지우면 그 PR이 merge 없이 닫힌다. base를 되돌린 뒤에는 `agent/P1-004M-1`을 base로 둔 열린 PR이 없다(2026-12-26에 `gh pr list`로 읽은 것: 열린 PR은 #50, #57, #58이고 #58의 base는 위와 같다). `agent/P1-004K-1`과 `agent/P1-004M-1`도 이 차례에 지우지 않았다.
+
+**바꾼 파일**(기록의 commit. 모두 `context/` 아래다).
+
+| 파일 | 바꾼 것 |
+|---|---|
+| `context/ACTIVE_TASKS.yaml` | task P1-004J의 `delivery`의 pr·ci·review(끝에 2026-12-26의 글)와 approval(승인의 기록). task P1-004M의 `delivery`의 여섯 칸과 `note`의 끝. 두 task의 `status`는 IN_REVIEW 그대로다 |
+| `context/HANDOFF.md` | "P1-004J 인계"의 맨 위 줄. "P1-004M 인계"의 한 문장 뒤의 고침과 2026-12-26의 줄 |
+| `context/PROJECT_STATUS.md` | 끝의 줄 하나 |
+| [`review_findings.json`](review_findings.json) | 넷의 `disposition.where`의 끝과 `note`의 끝(Claude reviewer L1) |
+| 이 문서 | 이 절 |
+| [`registry_rules_check.txt`](registry_rules_check.txt), [`conservation_check.txt`](conservation_check.txt) | 바뀌지 않았다: 이 tree에서 명령으로 다시 냈고 둘 다 `c91ee52`에 commit된 것과 byte까지 같다(그래서 이 commit의 diff에 없다) |
+| `context/evidence/P1-004M/README.md` | 번호 목록의 고침, 한 문장 뒤의 고침, "merge 뒤의 기록 (2026-12-26)" |
+| `context/evidence/P1-004M/delivery_check.txt` | 새 파일 |
+
+`context/BACKLOG.yaml`, 감사 보고, `docs/`, 제품 code와 test, workflow, 검증 script는 이 commit이 바꾸지 않았다.
+
+**돌린 것**(기록까지 한 tree, commit 전. macOS arm64, 시스템의 python3, mise의 Go 1.27.5).
+
+| 명령 | 결과 |
+|---|---|
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | 종료 상태 0, `registry_rules_check: 280 items, 66 tasks`, `total flagged: 0`(R01, R07, R15 포함 규칙 스물일곱 모두 ok, 쓴 예외 넷). 출력을 다시 냈다: `registry_rules_check.txt`와 byte까지 같다 |
+| `python3 context/evidence/OPS-009/conservation_check.py` | 종료 상태 0, `flagged: 0`. 출력을 다시 냈다: `conservation_check.txt`와 byte까지 같다 |
+| `python3 scripts/validate_bundle.py` | 종료 상태 0, `PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references.` |
+| `mise exec -- make docs-check` | 종료 상태 0 |
+| `git diff --check` | 종료 상태 0, 출력 없음 |
+| `mise exec -- make check` | 종료 상태 0(Go test의 package 25개 ok, 실패 없음) |
+| 더한 줄의 비공개 정보 검사(`git diff c91ee52`의 더한 줄에서 host 이름, IP 주소, 계정 이름, home 경로를 찾았다) | 나온 것은 이 저장소의 공개 주소(PR의 댓글의 URL)뿐이다. 계정의 이름은 "저장소 소유자의 계정"으로만 적었다 |
+
+작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: main을 합친 `ac2cc5c`와 이 기록의 commit. 제품 code와 test는 이 둘에서 바뀌지 않았다.
