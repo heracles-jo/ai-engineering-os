@@ -320,7 +320,7 @@ func TestR9LimitADirectoryMadeAnewWithItsBirthTimeSetBackIsNotTold(t *testing.T)
 func (e *env) without(kind string) {
 	e.t.Helper()
 	name := e.path(kind)
-	birthless.Store(name, true)
+	birthless.Store(name, func(birth) birth { return birth{} })
 	e.t.Cleanup(func() { birthless.Delete(name) })
 }
 
