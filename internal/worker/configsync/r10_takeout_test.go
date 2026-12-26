@@ -77,12 +77,16 @@ func (e *env) noSpotKeptOrPlaced(when string) {
 func TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverMoved(t *testing.T) {
 	t.Parallel()
 	const users = "the user's\n"
-	// The boundaries of the removal nobody disturbs.
+	// The boundaries of the removal nobody disturbs, and whether each finds
+	// another disk than the one before (onDisk).
 	var trace []string
+	var other []bool
 	{
+		last := ""
 		e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
 		e.syncer.fault = func(step, p string) error {
-			trace = append(trace, step+" "+p)
+			now := onDisk(t, nil, e.path("personal"), filepath.Join(e.stateDir, ledgerDir))
+			trace, other, last = append(trace, step+" "+p), append(other, now != last), now
 			return nil
 		}
 		e.mustOnce()
@@ -104,6 +108,11 @@ func TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverMoved(t *testing.T) {
 			// stop -1: the Worker goes on. Otherwise it dies at the
 			// stop-th boundary after the substitution.
 			for stop := -1; stop < len(trace)-at && (stop < 0 || at == instant); stop++ {
+				if at > instant && !other[at] {
+					// Nothing changed since the boundary before, and
+					// the move is made.
+					continue
+				}
 				if !content && (at != instant || stop > 0) {
 					// The system refuses an empty one alike: the instant,
 					// and a stop right after it, are enough.
@@ -115,7 +124,7 @@ func TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverMoved(t *testing.T) {
 					e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
 					dir := e.path("personal/a.md")
 					var ino uint64
-					n, after := 0, 0
+					n, after, last, was := 0, 0, "", ""
 					stands := func(when string) {
 						t.Helper()
 						if now := dirIno(t, dir); now != ino {
@@ -144,6 +153,9 @@ func TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverMoved(t *testing.T) {
 							ino = dirIno(t, dir)
 						case ino != 0:
 							stands(step + " " + p)
+							if stop >= 0 && after <= stop {
+								was, last = last, onDisk(t, nil, e.path("personal"), filepath.Join(e.stateDir, ledgerDir))
+							}
 							if after == stop {
 								panic(crash{})
 							}
@@ -157,6 +169,9 @@ func TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverMoved(t *testing.T) {
 					}
 					if stop >= 0 && !stopped {
 						t.Skip("no such boundary after the substitution")
+					}
+					if stop > 0 && was == last {
+						t.Skip("a stop here leaves the disk of the boundary before, which is run")
 					}
 					if stopped {
 						e.restart()

@@ -509,8 +509,9 @@ func (c *protoCell) stays(level string) {
 func (e protoEvent) String() string { return strings.TrimSpace(e.step + " " + e.path) }
 
 // TestTheDirectoryProtocolEndsByItself: every batch × the record of the
-// revision written or not × every boundary of the run × how the Worker
-// is interrupted there.
+// revision written or not (then: every boundary after it, where the
+// Worker undoes) × every boundary of the run × how the Worker is
+// interrupted there.
 func TestTheDirectoryProtocolEndsByItself(t *testing.T) {
 	t.Parallel()
 	for _, b := range protoBatches {
@@ -531,7 +532,14 @@ func TestTheDirectoryProtocolEndsByItself(t *testing.T) {
 					t.Fatal("the run has no boundary: the test does not run what it names")
 				}
 				starts, cells, seen := map[int]int{}, 0, protoSeen{}
+				failed := !fails
 				for at, e := range events {
+					if !failed {
+						// Up to the record that fails the run is the one
+						// that is not told so, and is swept there.
+						failed = e.step == "record"
+						continue
+					}
 					for _, how := range []string{protoDeath, protoError, protoStop} {
 						if seen.again(how, e) {
 							continue
@@ -546,20 +554,23 @@ func TestTheDirectoryProtocolEndsByItself(t *testing.T) {
 						starts[c.quiet(where)]++
 					}
 				}
+				if cells == 0 {
+					t.Error("no boundary was interrupted: the test does not run what it names")
+				}
 				t.Logf("%d boundaries, %d cells; starts needed until the journal ended: %v", len(events), cells, starts)
 			})
 		}
 	}
 }
 
-// TestTheDirectoryProtocolEndsAfterASecondStop: the batches that empty a
-// directory and fill it again, and the one that empties two directories
+// TestTheDirectoryProtocolEndsAfterASecondStop: the batch that empties a
+// directory in another and fills it again, and the one that empties two
 // and makes two (several intents of one depth without an outcome),
 // stopped at every boundary, and the start after that stopped again at
 // every boundary of its own.
 func TestTheDirectoryProtocolEndsAfterASecondStop(t *testing.T) {
 	t.Parallel()
-	for _, b := range append(protoBatches[:2:2], protoBatches[len(protoBatches)-1]) {
+	for _, b := range []protoBatch{protoBatches[1], protoBatches[len(protoBatches)-1]} {
 		for _, how := range []string{protoDeath, protoStop} {
 			t.Run(b.name+", "+how, func(t *testing.T) {
 				t.Parallel()
