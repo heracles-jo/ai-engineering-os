@@ -290,9 +290,14 @@ type Syncer struct {
 	// that saw it changed saw arrive whole (wholeAt), until a look
 	// publishes its change; saw is what the last glance knew of that
 	// scope. Run keeps both. What a look finds there is taken as arrived
-	// whole only while the file is still that one, unchanged (arrived).
+	// whole only while the file is still that one, unchanged, and holds
+	// what the glance read in it (arrived).
 	whole map[string]observation
 	saw   view
+	// read is, by file (observation.id), what the glances read in the
+	// files of the owner's own scope (readAt), carried from one glance to
+	// the next for the files it sees again.
+	read map[string]readAt
 	// found is the paths the last look found changed in the owner's own
 	// scope (Run.freshIn).
 	found map[string]bool
@@ -1211,7 +1216,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		stamp := lc.stamps[p]
 		switch {
 		case !known || a.digest != digest:
-			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, whole: s.arrived(p, stamp.all), look: s.look}
+			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, whole: s.arrived(p, stamp.all, digest), look: s.look}
 			continue
 		case a.stamp.all == stamp.all:
 			// The very file the look before read, which nobody wrote
@@ -1220,12 +1225,12 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 			// Its mode, its owner or its links changed (what a write
 			// changes of a file is as it was): the content stayed. It is
 			// no longer the file a glance saw arrive whole (M1).
-			a.stamp, a.whole = stamp, s.arrived(p, stamp.all)
+			a.stamp, a.whole = stamp, s.arrived(p, stamp.all, digest)
 		default:
 			// Written again since the look before, or its times set: the
 			// same content found again is not content that stayed. Its
 			// age begins again.
-			a.since, a.stamp, a.whole, a.look = now, stamp, s.arrived(p, stamp.all), s.look
+			a.since, a.stamp, a.whole, a.look = now, stamp, s.arrived(p, stamp.all, digest), s.look
 		}
 		ages[p] = a
 		if a.look != s.look && !now.Before(s.ripeAt(a)) {
@@ -1398,7 +1403,7 @@ func (s *Syncer) observed(g glimpse, changed map[string]string) {
 					delete(ages, p)
 					continue
 				}
-				a.whole = s.arrived(p, a.stamp.all)
+				a.whole = s.arrived(p, a.stamp.all, a.digest)
 				ages[p] = a
 			}
 		}
@@ -1425,8 +1430,9 @@ func idsOf(seen map[string]observation) map[string]string {
 // wholeAt says whether the file a glance saw at p (o, now: what it knew)
 // arrived whole: it is another file than the glance before saw at p, and
 // that glance saw it, by its device and inode, at another path q, of the
-// same size and modification time, and this one knows q to hold no such
-// file (q is gone, or holds another file): it was moved from q to p, as a
+// same size and modification time, and read it there (observation.sum:
+// what a look reads at p is held against that, arrived), and this one
+// knows q to hold no such file (q is gone, or holds another file): it was moved from q to p, as a
 // save that writes another file and renames it over the one it saves
 // does (byID: the paths of was by file). What either glance does not know
 // (view.at: a glance stopped at its limit, an entry it could not tell of,
@@ -1457,6 +1463,10 @@ func wholeAt(p string, o observation, was, now view, byID map[string]string) boo
 	if from.size != o.size || from.mtime != o.mtime {
 		return false
 	}
+	if from.sum == "" || from.sum != o.sum {
+		// No glance read it at q: what it held there is not known.
+		return false
+	}
 	switch at, there := now.at(q); {
 	case there == notKnown:
 		return false
@@ -1466,15 +1476,21 @@ func wholeAt(p string, o observation, was, now view, byID map[string]string) boo
 	return true
 }
 
-// arrived says whether the file a look read at p, under stamp (stampOf),
-// is the file a glance saw arrive whole there (whole): the same file, with
-// the same stamp, which no write leaves as it was. A file written at p
-// since (in place, even to the same size with its modification time set
-// back) arrived otherwise, and waits the quiet time of a file being
-// written (M1).
-func (s *Syncer) arrived(p, stamp string) bool {
+// arrived says whether the file a look read at p, under stamp (stampOf)
+// and with the content digest, is the file a glance saw arrive whole
+// there (whole): the same file, with the same stamp, which no write
+// leaves as it was, and with the content a glance read in it where it was
+// before it came to p. A file written at p since (in place, even to the
+// same size with its modification time set back) arrived otherwise, and
+// waits the quiet time of a file being written (M1). So does one written
+// between the glance that read it and the glance that saw it at p: its
+// stamp is the one of that glance, and a move changes what a write
+// changes of a stamp, so only what was read tells (Codex R9-M3). A file
+// no glance read (larger than a revision takes, not to be read, changing
+// while it was read) arrived otherwise too.
+func (s *Syncer) arrived(p, stamp, digest string) bool {
 	o, ok := s.whole[p]
-	return ok && stamp != "" && o.stamp == stamp
+	return ok && stamp != "" && o.stamp == stamp && o.sum != "" && o.sum == digest
 }
 
 // holds says whether the file at p of the owner's directory holds what a

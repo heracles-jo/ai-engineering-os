@@ -4789,7 +4789,7 @@ func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 		}
 		defer top.Close()
 		v := newView()
-		glanceScope(func(string, string) {}, &v, top, "personal", limit)
+		glanceScope(func(string, string) {}, &v, top, "personal", limit, nil)
 		return v
 	}
 	mk := func(t *testing.T, dir string, files ...string) {
