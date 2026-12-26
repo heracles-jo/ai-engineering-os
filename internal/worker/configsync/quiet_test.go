@@ -1,6 +1,7 @@
 package configsync
 
 import (
+	"bytes"
 	"context"
 	"math"
 	"os"
@@ -8,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
 
 // quietEnv is an env whose looks keep the product's ages (ADR-034,
@@ -923,5 +926,176 @@ func TestWhatArrivedWholeIsForgottenOncePublished(t *testing.T) {
 	q.wantSent("notes.md", "v2\n")
 	if _, whole := q.syncer.whole["notes.md"]; whole {
 		t.Fatal("what arrived whole is kept after it was published")
+	}
+}
+
+// Codex R9-M3, "rename": a glance sees a draft, whole. It is moved into
+// place and, before the next glance, written again there to the same
+// length, its modification time set back. Nothing the file system tells
+// of the file without reading it tells this from the move alone (a move
+// changes the inode's time too). What the look reads is not what the
+// glance read in the draft: the file did not arrive whole, and waits as a
+// file that is being written.
+func TestAFileWrittenAgainRightAfterItsMoveDidNotArriveWhole(t *testing.T) {
+	t.Parallel()
+	q := newQuietEnv(t)
+	draft, notes := q.path("personal/draft.md"), q.path("personal/notes.md")
+	writeInPlace(t, draft, "done")
+	info, err := os.Stat(draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q.glance()
+	if err := os.Rename(draft, notes); err != nil {
+		t.Fatal(err)
+	}
+	writeInPlace(t, notes, "half")
+	if err := os.Chtimes(notes, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if now, err := os.Stat(notes); err != nil || now.Size() != info.Size() || !now.ModTime().Equal(info.ModTime()) || !os.SameFile(now, info) {
+		t.Fatalf("the file is not the draft with its size and time: the test does not run what it names (%v)", err)
+	}
+	q.glance()
+	q.mustOnce() // the content is found
+	for i := range 11 {
+		q.after(time.Second)
+		if n := len(q.plane.published); n != 0 {
+			t.Fatalf("published %q %d s after it was found", q.plane.sentFiles(t, 0)["notes.md"], i+1)
+		}
+	}
+	for range 4 {
+		q.after(time.Second)
+	}
+	q.wantSent("notes.md", "half")
+}
+
+// A draft the glances saw while it was written is read again when it is
+// seen with another size or time: once it is complete and moved into
+// place, it arrived whole, and goes after the quiet time.
+func TestADraftSeenWhileItWasWrittenArrivesWholeOnceItIsMoved(t *testing.T) {
+	t.Parallel()
+	q := newQuietEnv(t)
+	draft := q.path("personal/draft.md")
+	writeInPlace(t, draft, "v")
+	q.glance()
+	writeInPlace(t, draft, "v2\n")
+	q.glance()
+	if err := os.Rename(draft, q.path("personal/notes.md")); err != nil {
+		t.Fatal(err)
+	}
+	q.glance()
+	q.mustOnce()
+	if a := q.syncer.ages[q.personal.ID]["notes.md"]; !a.whole {
+		t.Fatalf("the draft that was moved is not taken as one that arrived whole: %+v", a)
+	}
+	for range 4 {
+		q.after(time.Second)
+	}
+	q.wantSent("notes.md", "v2\n")
+}
+
+// A draft no glance could read where it was, moved into place and
+// written again to the same length with its time set back: the glance
+// that sees it in place reads it there, and that is not what it held
+// before the move. It did not arrive whole.
+func TestADraftNoGlanceReadDidNotArriveWhole(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
+	}
+	q := newQuietEnv(t)
+	draft, notes := q.path("personal/draft.md"), q.path("personal/notes.md")
+	writeInPlace(t, draft, "done")
+	info, err := os.Stat(draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(draft, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	q.glance()
+	if o, seen := q.was.view.seen["draft.md"]; !seen || o.sum != "" {
+		t.Fatalf("the glance read the draft (%v, %q): the test does not run what it names", seen, o.sum)
+	}
+	if err := os.Rename(draft, notes); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(notes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeInPlace(t, notes, "half")
+	if err := os.Chtimes(notes, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	q.glance()
+	if o := q.was.view.seen["notes.md"]; o.sum == "" {
+		t.Fatal("the glance did not read the file in place: the test does not run what it names")
+	}
+	if _, whole := q.syncer.whole["notes.md"]; whole {
+		t.Fatal("a file no glance read before it was moved is taken as one that arrived whole")
+	}
+	q.mustOnce()
+	for i := range 11 {
+		q.after(time.Second)
+		if n := len(q.plane.published); n != 0 {
+			t.Fatalf("published %q %d s after it was found", q.plane.sentFiles(t, 0)["notes.md"], i+1)
+		}
+	}
+}
+
+// What the reading costs: a glance reads a file when it sees it for the
+// first time and when it sees it with another size or time, and not
+// otherwise. The file is made unreadable after the first glance: a glance
+// that read it again would know nothing of it; this one still knows what
+// it read. Written again and made readable, it is read again.
+func TestAGlanceReadsAFileOnceUntilItIsWrittenAgain(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
+	}
+	q := newQuietEnv(t)
+	notes := q.path("personal/notes.md")
+	writeInPlace(t, notes, "one\n")
+	q.glance()
+	first := q.was.view.seen["notes.md"].sum
+	if first != sha256Hex([]byte("one\n")) {
+		t.Fatalf("the glance read %q in a file it saw for the first time", first)
+	}
+	if err := os.Chmod(notes, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	q.glance()
+	if got := q.was.view.seen["notes.md"].sum; got != first {
+		t.Fatalf("a glance read the file again though nobody wrote it (it knows %q of it now)", got)
+	}
+	if err := os.Chmod(notes, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeInPlace(t, notes, "two!\n")
+	q.glance()
+	if got := q.was.view.seen["notes.md"].sum; got != sha256Hex([]byte("two!\n")) {
+		t.Fatalf("a glance did not read the file that was written again (it knows %q of it)", got)
+	}
+}
+
+// A glance reads no file larger than a revision takes: such a file is
+// never published, and reading it would cost every glance that sees it
+// written. One of exactly that size is read.
+func TestAGlanceDoesNotReadAFileLargerThanARevisionTakes(t *testing.T) {
+	t.Parallel()
+	q := newQuietEnv(t)
+	most := bytes.Repeat([]byte("x"), configspec.MaxFileBytes)
+	for name, data := range map[string][]byte{"most.md": most, "more.md": append(most[:len(most):len(most)], 'x')} {
+		if err := os.WriteFile(q.path("personal/"+name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	q.glance()
+	if got := q.was.view.seen["most.md"].sum; got != sha256Hex(most) {
+		t.Fatalf("the glance read %q in a file of the largest size a revision takes", got)
+	}
+	if o, seen := q.was.view.seen["more.md"]; !seen || o.sum != "" {
+		t.Fatalf("the glance read a file larger than a revision takes (seen %v, %q)", seen, o.sum)
 	}
 }
