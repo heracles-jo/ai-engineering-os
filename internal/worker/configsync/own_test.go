@@ -31,6 +31,7 @@ func (e *env) commitText(commit string) string {
 // AT-008: a file that was changed, added or removed on a PC reaches the
 // owner's other PC: the removal too.
 func TestPublishesWhatWasChangedHere(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	first := e.plane.publish(e.personal, map[string]string{"edit.md": "v1\n", "gone.md": "v1\n", "d/keep.md": "v1\n"})
 	e.mustOnce()
@@ -389,6 +390,7 @@ func TestTwoPCsChangeDifferentFiles(t *testing.T) {
 // A commit made on a head that is no longer the head is not taken: the
 // Worker follows and sends again.
 func TestAPublicationOnAnOldHeadIsSentAgain(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	first := e.plane.publish(e.personal, map[string]string{"a.md": "a1\n", "b.md": "b1\n"})
@@ -791,6 +793,7 @@ func TestAFileTheControlPlaneRefuses(t *testing.T) {
 // A refusal that names no file of the changes is about all of them: they
 // are not sent again for a while, unless they change.
 func TestChangesRefusedAsAWhole(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 	e.syncer.now = func() time.Time { return now }
@@ -825,6 +828,7 @@ func TestChangesRefusedAsAWhole(t *testing.T) {
 // A publication whose answer did not arrive may have happened. The file
 // it changed, changed again since, is the next change and no conflict.
 func TestAnAnswerThatDidNotArrive(t *testing.T) {
+	t.Parallel()
 	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "gone.md": "v1\n"})
 	e.write("personal/poem.md", poemTop)
 	e.remove("personal/gone.md")
@@ -852,6 +856,7 @@ func TestAnAnswerThatDidNotArrive(t *testing.T) {
 // own revision: the head is another commit, and it still has what this
 // Worker sent of the file.
 func TestAnAnswerThatDidNotArriveAndAnotherPCWentOn(t *testing.T) {
+	t.Parallel()
 	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x1\n"})
 	e.write("personal/poem.md", poemTop)
 	e.mustOnce()
@@ -1108,6 +1113,7 @@ func TestMoreContentThanARevisionHolds(t *testing.T) {
 // A bundle the Control Plane would not take for its size is not sent, and
 // the changes are not built again at every look.
 func TestChangesTooLargeToSend(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		limit func(s *Syncer)

@@ -228,20 +228,12 @@ func died() {
 // process could open no file. After a death at any boundary, of an
 // application, of a command's run, and of the start after a death, no
 // descriptor is left.
+//
+// The runs of one batch are made side by side, and the descriptors are
+// counted when they have all ended: the test is not parallel, so nothing
+// else runs then.
 func TestARunThatDiedHoldsNoDescriptor(t *testing.T) {
-	cells := 0
-	none := func(where string, base int) {
-		t.Helper()
-		cells++
-		now := collected(t)
-		for until := time.Now().Add(5 * time.Second); now > base && time.Now().Before(until); {
-			time.Sleep(10 * time.Millisecond)
-			now = collected(t)
-		}
-		if now > base {
-			t.Fatalf("%s: %d descriptors are open after it, %d were before", where, now, base)
-		}
-	}
+	var cells atomic.Int64
 	for i, b := range protoBatches {
 		for _, put := range []bool{false, true} {
 			if put && i >= 3 {
@@ -251,34 +243,47 @@ func TestARunThatDiedHoldsNoDescriptor(t *testing.T) {
 			}
 			whole := newProtoCell(t, b, false, put)
 			whole.run(protoFault{at: -1})
-			for at, e := range whole.runs[0] {
-				for _, how := range []string{protoDeath, protoStop} {
-					where := fmt.Sprintf("%s (a command's: %v), %s at boundary %d (%s)", b.name, put, how, at, e)
-					c := newProtoCell(t, b, false, put)
-					base := collected(t)
-					if hit, _ := c.run(protoFault{at, how}); !hit {
-						t.Fatalf("%s: the boundary was not reached", where)
-					}
-					none(where, base)
-					if i < 2 && !put && how == protoDeath {
-						// The start after, ended the same way: at some of
-						// its boundaries, others for each first death.
-						if _, ran := c.run(protoFault{at: -1}); ran {
-							for again := at % 5; again < len(c.runs[1]); again += 5 {
-								d := newProtoCell(t, b, false, false)
-								base := collected(t)
-								d.run(protoFault{at, how})
-								d.run(protoFault{again, how})
-								none(fmt.Sprintf("%s, then at boundary %d of the start after", where, again), base)
+			base := collected(t)
+			name := fmt.Sprintf("%s (a command's: %v)", b.name, put)
+			t.Run(name, func(t *testing.T) {
+				for at, e := range whole.runs[0] {
+					for _, how := range []string{protoDeath, protoStop} {
+						t.Run(fmt.Sprintf("%s at boundary %d (%s)", how, at, e), func(t *testing.T) {
+							t.Parallel()
+							c := newProtoCell(t, b, false, put)
+							if hit, _ := c.run(protoFault{at, how}); !hit {
+								t.Fatal("the boundary was not reached")
 							}
-						}
+							cells.Add(1)
+							if i >= 2 || put || how != protoDeath {
+								return
+							}
+							// The start after, ended the same way: at some of
+							// its boundaries, others for each first death.
+							if _, ran := c.run(protoFault{at: -1}); ran {
+								for again := at % 5; again < len(c.runs[1]); again += 5 {
+									d := newProtoCell(t, b, false, false)
+									d.run(protoFault{at, how})
+									d.run(protoFault{again, how})
+									cells.Add(1)
+								}
+							}
+						})
 					}
 				}
+			})
+			now := collected(t)
+			for until := time.Now().Add(5 * time.Second); now > base && time.Now().Before(until); {
+				time.Sleep(10 * time.Millisecond)
+				now = collected(t)
+			}
+			if now > base {
+				t.Fatalf("%s: %d descriptors are open after its runs, %d were before", name, now, base)
 			}
 		}
 	}
-	if cells < 500 {
-		t.Fatalf("%d cells: the test does not run what it names", cells)
+	if cells.Load() < 500 {
+		t.Fatalf("%d cells: the test does not run what it names", cells.Load())
 	}
-	t.Logf("%d runs died, at each boundary of %d batches: none left a descriptor open", cells, len(protoBatches))
+	t.Logf("%d runs died, at each boundary of %d batches: none left a descriptor open", cells.Load(), len(protoBatches))
 }

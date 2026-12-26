@@ -1319,13 +1319,24 @@ func TestPlacementInterleavings(t *testing.T) {
 		name  string
 		pairs bool
 		// died says the Worker dies here with nothing done on the disk
-		// since the boundary before, or, in the run whose record fails,
-		// before that record, as in the run whose record does not: its
-		// start is the one after a death there, and what is done in that
-		// recovery is run there.
+		// since the boundary before: its start is the one after a death
+		// there, and what is done in that recovery is run there.
 		died bool
 	}
-	diedBefore := 0
+	// ends says that an action ends the run whose record fails before
+	// that record is asked for (its own boundary included: the end there
+	// comes before it fails). Nothing in the run or in its recovery, which
+	// asks for no record, is then of that failure: the cell is the one of
+	// the run whose record is written, and is run there.
+	diedBefore, ended := 0, 0
+	ends := func(base matrixRun, trace []string, i int, a action) bool {
+		if base.fail != failAfter || a.name != "stop" && a.name != "crash" ||
+			slices.ContainsFunc(trace[:i], func(b string) bool { return strings.HasPrefix(b, "record") }) {
+			return false
+		}
+		ended++
+		return true
+	}
 	var (
 		first  []matrixCellSpec
 		firsts []single
@@ -1336,16 +1347,12 @@ func TestPlacementInterleavings(t *testing.T) {
 	for n, c := range bases {
 		base := matrixRun{op: c.run.op, fail: c.run.fail}
 		trace := undisturbed[n].trace
-		recorded := false
 		for i := range trace {
-			// (The boundary of the record itself included: the death there
-			// comes before it fails.)
-			recorded = recorded || i > 0 && strings.HasPrefix(trace[i-1], "record")
 			for _, a := range matrixActions {
 				r := base
 				r.at = map[int]action{i: a}
 				s := single{base, trace, i, a, fmt.Sprintf("%s/fails=%v/%d %s/%s", base.op.name, base.fail, i, trace[i], a.name), false, false}
-				s.died = a.name == "crash" && (i > 0 && undisturbed[n].disks[i] == undisturbed[n].disks[i-1] || base.fail == failAfter && !recorded)
+				s.died = a.name == "crash" && i > 0 && undisturbed[n].disks[i] == undisturbed[n].disks[i-1]
 				s.pairs = i+1 < len(trace) && a.name != "crash" && a.name != "stop"
 				if undisturbed[n].able[i]&matrixBit(a.name) == 0 {
 					// With another action at the next boundary it is the
@@ -1359,6 +1366,9 @@ func TestPlacementInterleavings(t *testing.T) {
 							idle(rr, fmt.Sprintf("%s, then %s", s.name, b.name), matrixAt{a.name, i, false}, why)
 						}
 					}
+					continue
+				}
+				if ends(base, trace, i, a) {
 					continue
 				}
 				// What the cells that continue this one are made from.
@@ -1437,6 +1447,9 @@ func TestPlacementInterleavings(t *testing.T) {
 						idle(rr, later, matrixAt{ln, k, false}, nothing(ln, lt[k]))
 						continue
 					}
+					if ends(s.base, lt, k, b) {
+						continue
+					}
 					add(rr, later, save{s, k, b, later, (ln == "save by rename" || ln == "write in place") && beforeAMove(lt[k])})
 				}
 			}
@@ -1456,6 +1469,7 @@ func TestPlacementInterleavings(t *testing.T) {
 				idle(rr, name, matrixAt{b.name, s.i + 1, false}, b.name+": its boundary of the application was not passed")
 			case g.able[s.i+1]&matrixBit(b.name) == 0:
 				idle(rr, name, matrixAt{b.name, s.i + 1, false}, nothing(b.name, g.trace[s.i+1]))
+			case ends(s.base, g.trace, s.i+1, b):
 			default:
 				add(rr, name, save{})
 			}
@@ -1472,6 +1486,9 @@ func TestPlacementInterleavings(t *testing.T) {
 		}
 		lt2 := told[n].trace
 		for at := sv.k + 1; at < len(lt2); at++ {
+			if ends(sv.s.base, lt2, at, actionNamed("stop")) {
+				continue
+			}
 			r3 := sv.s.base
 			r3.at = map[int]action{sv.s.i: sv.s.a, sv.k: sv.b, at: actionNamed("stop")}
 			third = append(third, matrixCellSpec{run: r3, name: fmt.Sprintf("%s, and %d %s/stop", sv.name, at, lt2[at])})
@@ -1486,7 +1503,8 @@ func TestPlacementInterleavings(t *testing.T) {
 	cells := ran + unrunCells
 	t.Logf("%d cells counted (every action in them did something); %d more have an action that does nothing, and are not counted", ran-inertRan, inertRan+unrunCells)
 	t.Logf("%d cells: %d were run and judged, %d of them inert (%d of those as a check of the ones not run); %d were not run, their action finding nothing to act on in the run they continue; and the %d runs nobody disturbs were judged", cells, ran, inertRan, len(checks), unrunCells, len(bases))
-	t.Logf("%d of the crashes leave the disk of another (the one before, or the same one of the run whose record is written): each was run, and the actions in the recovery after it only in the recovery after that one", diedBefore)
+	t.Logf("%d of the crashes leave the disk of the one before: each was run, and the actions in the recovery after it only in the recovery after that one", diedBefore)
+	t.Logf("%d cells end the run whose record fails before that record: each is the cell of the run whose record is written, and is run and counted there", ended)
 	for _, by := range []struct {
 		what string
 		n    map[string]int

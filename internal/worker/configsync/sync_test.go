@@ -159,6 +159,7 @@ func TestLeavesWhatWasChangedHere(t *testing.T) {
 
 // A revision is applied only as the Control Plane signed it.
 func TestRefusesWhatIsNotSigned(t *testing.T) {
+	t.Parallel()
 	other := spectest.NewAuthor(t)
 	for name, tt := range map[string]struct {
 		change func(e *env, head *Revision)
@@ -689,6 +690,7 @@ func TestRefusesAManifestThatIsNotTheSignedOne(t *testing.T) {
 // What arrives as the pack is read before git reads it, and must hold the
 // commit that was asked for.
 func TestRefusesAPackThatIsNotTheRevision(t *testing.T) {
+	t.Parallel()
 	for name, tt := range map[string]struct {
 		pack func(e *env, good []byte) []byte
 		rule string

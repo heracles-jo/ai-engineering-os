@@ -47,6 +47,7 @@ func stampAt(t *testing.T, p string) string {
 // (its stamp), whatever it holds; no timing is involved: the clock is the
 // test's.
 func TestTheSameContentWrittenAgainDidNotStay(t *testing.T) {
+	t.Parallel()
 	for _, content := range []string{"", "v2\n"} {
 		name := "an empty file"
 		if content != "" {
@@ -103,6 +104,7 @@ func TestTheSameContentWrittenAgainDidNotStay(t *testing.T) {
 // tests under GOMAXPROCS=1, while a glance vouched for the age). The age
 // begins again at the look that finds the file written again.
 func TestTheSameContentAGlanceSawWrittenAgainDidNotStay(t *testing.T) {
+	t.Parallel()
 	for _, content := range []string{"", "v2\n"} {
 		name := "an empty file"
 		if content != "" {
@@ -147,6 +149,7 @@ func TestTheSameContentAGlanceSawWrittenAgainDidNotStay(t *testing.T) {
 // goes on (Codex R11-M1; between 2026-12-26 and 2026-12-27 it began again
 // too).
 func TestTheAgeOfAFileThatWasOnlyTouched(t *testing.T) {
+	t.Parallel()
 	for _, how := range []string{"mode", "times"} {
 		t.Run(how, func(t *testing.T) {
 			e := newEnv(t)
