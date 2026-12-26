@@ -128,6 +128,10 @@ type protoCell struct {
 	// level; nothing is ever made in the staging directory to get its
 	// name later: Codex R9-H1).
 	mayStay map[string]bool
+	// synced has the run flush what it writes in the directory (the
+	// staged files, and the directories of its ending), as the Worker
+	// does; the journal's log is not flushed in a cell.
+	synced bool
 }
 
 func newProtoCell(t *testing.T, b protoBatch, fails, put bool) *protoCell {
@@ -221,7 +225,7 @@ func (c *protoCell) run(f protoFault) (hit, ran bool) {
 	logSyncFaults.Store(c.state, func() error { return event("flush", "") })
 	defer logSyncFaults.Delete(c.state)
 	defer func() { c.runs = append(c.runs, events) }()
-	tr := tree{root: root, fault: event, unsynced: true, kept: func(n int) { c.kept += n }}
+	tr := tree{root: root, fault: event, unsynced: !c.synced, kept: func(n int) { c.kept += n }}
 	l := c.record()
 	switch {
 	case !first:
