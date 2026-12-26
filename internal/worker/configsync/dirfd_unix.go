@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -356,7 +357,7 @@ func (t tree) identity(name string) (string, error) {
 		}
 		return "", pathErr(err)
 	}
-	return strconv.FormatUint(uint64(st.Dev), 10) + ":" + strconv.FormatUint(uint64(st.Ino), 10), nil
+	return idOf(&st), nil
 }
 
 // self is the identity of the scope's directory itself, from the handle
@@ -385,7 +386,7 @@ func identityOf(f *os.File) (string, error) {
 	if err := unix.Fstat(int(f.Fd()), &st); err != nil {
 		return "", err
 	}
-	return strconv.FormatUint(uint64(st.Dev), 10) + ":" + strconv.FormatUint(uint64(st.Ino), 10), nil
+	return idOf(&st), nil
 }
 
 // staging is the staging directory of one application, held by a handle
@@ -596,9 +597,22 @@ func stagingAt(top int) (*staging, error) {
 	return &staging{fd: fd, id: idOf(&st)}, nil
 }
 
+// idOf is the identity of the object st was read of: its device and
+// inode. Every identity the Worker reads of a scope's directory and of
+// what is in it is made here.
 func idOf(st *unix.Stat_t) string {
-	return strconv.FormatUint(uint64(st.Dev), 10) + ":" + strconv.FormatUint(uint64(st.Ino), 10)
+	id := strconv.FormatUint(uint64(st.Dev), 10) + ":" + strconv.FormatUint(uint64(st.Ino), 10)
+	if as, ok := identityAs.Load(id); ok {
+		return as.(string)
+	}
+	return id
 }
+
+// identityAs, in tests, has an identity the system gives read as another:
+// what a file system does that gives the inode number of an object that
+// was removed to the next one made (ext4 does; a test cannot make APFS do
+// it). It is empty outside tests.
+var identityAs sync.Map
 
 func (d *staging) close() { unix.Close(d.fd) }
 
