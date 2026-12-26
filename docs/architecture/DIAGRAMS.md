@@ -82,7 +82,7 @@ flowchart LR
 ```
 
 - A provider adapter does not branch on the operating system or name a shell; it calls the OS Adapter.
-- Each capability of a provider, for an OS and a CLI version, has one support state: `SUPPORTED`, `APPROVAL_REQUIRED`, `DISABLED_BY_POLICY`, `UNSUPPORTED` or `UNVERIFIED`. `Validate` allows `SUPPORTED`, and `APPROVAL_REQUIRED` with a recorded approval, and refuses the rest with a reason.
+- Each capability of a provider, for an OS, a CPU architecture and a CLI version, has one support state: `SUPPORTED`, `APPROVAL_REQUIRED`, `DISABLED_BY_POLICY`, `UNSUPPORTED` or `UNVERIFIED`. `Validate` allows `SUPPORTED`, and `APPROVAL_REQUIRED` with a recorded approval, and refuses the rest with a reason.
 - The user signs in inside the vendor's CLI. The adapter reads the sign-in state and never the credential.
 - Whether a surface of a CLI is officially supported is checked against the vendor's documentation by the P2 tasks before it is used.
 
@@ -165,7 +165,7 @@ sequenceDiagram
 - The first identity is created by redeeming a one-time setup code that the operator issues on the host.
 - Tenant and actor are taken from the session, never from a request field. A resource of another tenant answers 404.
 - A state-changing request from another origin is refused.
-- Audited changes are appended to the tenant's hash-chained audit log, which `aeos-controlplane audit verify` checks.
+- Audited changes are appended to the tenant's hash-chained audit log, which the Control Plane's `audit verify` command checks.
 - A Worker is authenticated differently: by an mTLS client certificate that the gateway checks against its record of issued certificates. That flow is in the README.
 
 Planned and not shown: OIDC and enterprise SSO, a policy engine, approvals bound to scope, risk and expiry ([security specification](../specifications/SECURITY.md)).

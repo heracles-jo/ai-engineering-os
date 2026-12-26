@@ -12,7 +12,7 @@ English is the base language of this README. Design documents, ADRs and status r
 
 AEOS addresses two problems described in the [PRD](docs/PRD.md): Skills, prompts, rules and MCP settings are synchronized by hand between machines, and the sessions and experience gathered with each AI tool stay separate. The goal is to operate AI-assisted development from one console, across machines and providers, starting as a single-user installation and extending to organizations.
 
-The repository builds two binaries:
+The repository builds two binaries. The programs call themselves `aeos-controlplane` and `aeos-worker`; the files that `make build` writes are `bin/controlplane` and `bin/worker`.
 
 - `aeos-controlplane`: REST API, event stream, Worker gateway, configuration store and the embedded web console.
 - `aeos-worker`: enrolls a machine, keeps a stream to the Control Plane and follows the owner's configuration. It runs no AI task yet.
@@ -29,7 +29,7 @@ Product requirements are thirty owner-decided policies in the [project constitut
 
 - **Policy first.** The thirty policies are the top-level requirements. A change to one needs an ADR and the owner's approval.
 - **Commercial AI through official surfaces only.** Local models (Ollama, Hermes) are out of scope. Subscription sign-in happens inside the vendor's official client on the user's machine. AEOS does not collect, relay or share credentials, does not work around quotas and does not switch to a paid API silently. `claude -p` is off by default; where a vendor's automation terms are unclear, use is limited to interactive work or a separately approved API path. Model names and reasoning options are checked per runtime, not assumed.
-- **Unverified means blocked.** A capability that has not been confirmed for a provider, OS and CLI version is treated as unavailable.
+- **Unverified means blocked.** A capability that has not been confirmed for a provider, OS, CPU architecture and CLI version is treated as unavailable.
 - **The Control Plane decides, the Worker executes.** Every control request passes authentication, authorization, policy and audit in the Control Plane. The console holds no command authority of its own.
 - **Go-first modular monolith.** One Control Plane binary and one Worker binary; services are split later along existing interfaces ([ADR-001](docs/adr/ADR-001.md)).
 - **Evidence over claims.** Results are recorded with the command that produced them. A platform is described by the strongest verification its evidence supports, and a mock test does not count as a provider integration.
@@ -51,7 +51,7 @@ Status labels used in this README:
 |---|---|---|
 | Identity and tenancy | One-time setup code, passphrase sign-in, cookie sessions, tenants with PostgreSQL row-level security, owner/admin/member roles | Implemented |
 | Worker enrollment | One-time enrollment code, key pair generated on the Worker, short-lived client certificate from an internal CA, renewal and revocation | Implemented |
-| Worker connection | Outbound mTLS gRPC stream to a dedicated gateway listener, heartbeat and lease, replay after reconnect, WSS fallback | Implemented |
+| Worker connection | Outbound mTLS gRPC stream to a dedicated gateway listener, heartbeat and lease, replay after reconnect, optional WSS fallback (off by default) | Implemented |
 | Configuration store | Git bundle upload, path, size and secret checks, compare-and-swap publication, signed revisions per scope, rollback as a new revision | Implemented |
 | Configuration synchronization | The Worker fetches, verifies and atomically applies revisions, publishes local changes, merges three ways and keeps conflicts on the machine | In Progress: data-safety fixes (task P1-003J) are in review |
 | Events and audit | Per-tenant event store served over SSE with replay; hash-chained audit log with verification and export | Implemented |
@@ -65,7 +65,7 @@ Status labels used in this README:
 | Sessions, runs and agent monitoring | Specification only | Planned (P2–P3) |
 | Multi-agent orchestration | Specification only | Planned (P3) |
 | Windows native Worker | Cross-compiles; no Windows implementation | Planned (P2) |
-| Knowledge and memory, autonomous SDLC, evolution, enterprise features | Roadmap only | Planned (P4–P7) |
+| Knowledge and memory, autonomous SDLC, evolution, enterprise features | Specifications only | Planned (P4–P7) |
 
 ## System Architecture
 
@@ -138,7 +138,7 @@ sequenceDiagram
 
 - The private key never leaves the Worker. It is kept in the OS keychain or, failing that, in an owner-only file that the Worker reports as weak protection.
 - The gateway accepts only certificates it has a record of issuing. Certificates are renewed over the stream; the procedure for the gateway's own certificate is in [WORKER_RENEWAL.md](docs/runbooks/WORKER_RENEWAL.md).
-- The transport is gRPC over TLS 1.3, with an authenticated WebSocket (WSS) fallback on the same listener. Control updates are stored and replayed after a reconnect.
+- The transport is gRPC over TLS 1.3. An authenticated WebSocket (WSS) fallback on the same listener is implemented and off by default: the Control Plane accepts it only when started with `--gateway-wss`, which the Compose definition does not pass. Control updates are stored and replayed after a reconnect.
 - Details: [Worker specification](docs/specifications/WORKER.md), [ADR-011](docs/adr/ADR-011.md), [ADR-013](docs/adr/ADR-013.md), [ADR-031](docs/adr/ADR-031.md), [ADR-033](docs/adr/ADR-033.md).
 
 ## Multi-Agent Orchestration
@@ -151,7 +151,7 @@ The [orchestration specification](docs/specifications/ORCHESTRATION.md) describe
 
 Status: **Planned (P2)**. No adapter code exists and the product has made no call to an AI provider.
 
-The contract in the [runtime specification](docs/specifications/RUNTIME.md) has five required operations (`Probe`, `Validate`, `Start`, `Cancel`, `Status`). Every capability carries one of five support states for a given provider, OS and CLI version: `SUPPORTED`, `APPROVAL_REQUIRED`, `DISABLED_BY_POLICY`, `UNSUPPORTED` or `UNVERIFIED`. Only the first, or the second with a recorded approval, may run. Usage and cost values are marked `ACTUAL`, `ESTIMATED`, `UNKNOWN` or `UNSUPPORTED`.
+The contract in the [runtime specification](docs/specifications/RUNTIME.md) has five required operations (`Probe`, `Validate`, `Start`, `Cancel`, `Status`). Every capability carries one of five support states for a given provider, OS, CPU architecture and CLI version: `SUPPORTED`, `APPROVAL_REQUIRED`, `DISABLED_BY_POLICY`, `UNSUPPORTED` or `UNVERIFIED`. Only the first, or the second with a recorded approval, may run. Usage and cost values are marked `ACTUAL`, `ESTIMATED`, `UNKNOWN` or `UNSUPPORTED`.
 
 The planned providers are Claude Code, Codex CLI and, as the third, Google Antigravity CLI ([ADR-005](docs/adr/ADR-005.md)). Provider adapters will reach the operating system only through an OS Adapter ([ADR-040](docs/adr/ADR-040.md)). Credentials stay in the vendor's client on the machine; the Control Plane holds a status and a reference. The [CLI capability matrix](docs/CLI_CAPABILITY_MATRIX.md) is a record from 2026-12-19 made from vendor documentation and local `--help` output, without sign-in, and is to be re-probed in P2.
 
@@ -172,7 +172,7 @@ flowchart TD
   learn["Worker B learns the new head"]
   verify{"Worker B verifies signature,<br/>sequence, pack and file hashes"}
   keep["Previous revision stays in place"]
-  apply["Atomic apply on machine B<br/>locally changed files are not overwritten"]
+  apply["Atomic apply on machine B"]
   report["Applied revision reported<br/>and shown in the console"]
   edit --> detect --> publish --> checks
   checks -- fail --> reject
@@ -185,11 +185,12 @@ flowchart TD
   verify -- pass --> apply --> report
 ```
 
+The intended rule is that the Worker replaces or removes a file only while it still holds what the previous revision put there. That rule does not hold in every case at this commit. The [P1 gate report](context/gates/P1_GATE.md) records three behaviours that task P1-003J is repairing: content written with a pause of more than two seconds can be published before the file is finished; a file reverted while its publication is being sent can be overwritten with the published content; and a save made at the instant the Worker puts a revision in place can be lost on that machine.
+
 - What is synchronized today is a directory given to the Worker with `--sync-dir`: `personal` (the owner's scope, published automatically) and `shared` (the organization's scope, received only; owners and admins publish it through the API). The real configuration directories of AI CLIs are not touched.
-- Revisions are Git commits with a manifest, signed with Ed25519 by the Control Plane. Credential files, machine paths, session records and executables are refused; uploads are scanned with gitleaks.
+- Revisions are Git commits with a manifest, signed with Ed25519 by the Control Plane. An upload is refused when a path matches a list of known credential file names, key file prefixes and extensions, or session directories and files; when a file is executable; when content contains the home-directory path of one machine in a recognised form; or when the default rules of gitleaks find a secret. These checks catch only what they recognise: a token in a format without a rule, a short password or a machine path in another form passes, and a published revision cannot be deleted ([ADR-014](docs/adr/ADR-014.md)). Keep secrets out of the synchronized directory.
 - Rollback publishes the content of an earlier revision as a new revision. History is not rewritten.
-- A registry that knows which file is a Skill, prompt, rule, MCP server, plugin or hook, and renders it into each provider's own format, is planned for P2 (task P2-015).
-- Open work: the P1 gate report lists three behaviours that can lose or prematurely publish a local edit. Their fixes are task P1-003J.
+- A registry that knows which file is a Skill, prompt, rule, MCP server, plugin or hook, and renders it into each provider's own format, is planned for P2 (task P2-015). For hooks and other executables the plan covers listing and display only; distributing them stays disabled pending a separate approval.
 - Details: [synchronization specification](docs/specifications/SYNC.md), [ADR-014](docs/adr/ADR-014.md) to [ADR-017](docs/adr/ADR-017.md), [ADR-034](docs/adr/ADR-034.md).
 
 ## Identity, Security and Governance
@@ -199,7 +200,7 @@ Implemented:
 - Local sign-in with an argon2id passphrase verifier and `HttpOnly`, `SameSite` session cookies. State-changing requests from another origin are refused. There are no bearer tokens ([ADR-010](docs/adr/ADR-010.md)).
 - Tenant and actor come from the session only. PostgreSQL row-level security and separate database roles enforce the tenant boundary ([ADR-006](docs/adr/ADR-006.md)); role decisions are a fixed, default-deny table in Go ([ADR-012](docs/adr/ADR-012.md)).
 - Worker identity is an mTLS client certificate from an internal CA, with a record of every issued certificate and revocation ([ADR-011](docs/adr/ADR-011.md)).
-- A hash-chained audit log per tenant, with `aeos-controlplane audit verify` and `export` ([ADR-024](docs/adr/ADR-024.md)).
+- A hash-chained audit log per tenant, with the Control Plane's `audit verify` and `audit export` commands ([ADR-024](docs/adr/ADR-024.md)).
 - Supply-chain checks (`make supply-chain`: SBOM, vulnerability and licence reports) and CI actions pinned to full commit ids ([ADR-032](docs/adr/ADR-032.md)).
 
 Planned: OIDC and enterprise SSO, a policy engine (OPA), risk-based approvals, sandboxing and egress allowlists ([security specification](docs/specifications/SECURITY.md)). The [threat model](docs/security/THREAT_MODEL.md) records which controls are implemented and which are only specified. The authentication and permission flow is drawn in [DIAGRAMS.md](docs/architecture/DIAGRAMS.md#7-authentication-and-authorization).
@@ -231,7 +232,7 @@ A distributed layout across macOS, Linux and Windows is drawn in [DIAGRAMS.md](d
 
 ## Technology Stack
 
-In use, with versions pinned in [`mise.toml`](mise.toml), [`go.mod`](go.mod) and [`web/package.json`](web/package.json) ([ADR-004](docs/adr/ADR-004.md), [ADR-009](docs/adr/ADR-009.md)):
+In use. Tool versions are pinned in [`mise.toml`](mise.toml), Go modules in [`go.mod`](go.mod), web dependencies in [`web/package.json`](web/package.json) and the PostgreSQL image in [`deploy/compose/compose.yaml`](deploy/compose/compose.yaml). Git has a minimum version, and Docker and Compose on the host are not pinned ([ADR-004](docs/adr/ADR-004.md), [ADR-009](docs/adr/ADR-009.md)).
 
 | Layer | Technology |
 |---|---|
@@ -268,7 +269,12 @@ context/        project status, tasks, handoff, gate reports, backlog, evidence
 
 The steps below start a local development deployment. It has been run on macOS arm64 with Docker Desktop and on Linux amd64 in CI. It is not a production deployment, and it does not replace a test on two machines.
 
-Prerequisites: a non-administrator account, mise, Docker Engine with the Compose plugin (run so far with Engine 28 and 29), Python 3.9 or later, OpenSSL, and Git 2.38 or later.
+Read [COMPOSE.md](docs/runbooks/COMPOSE.md) before running anything: it is the procedure, and what follows is a summary. Prerequisites as the runbook states them:
+
+- A non-administrator account.
+- A local Docker Engine of the machine's own architecture, version 28 or later, with Compose 2.26 or later. Before Engine 28 a port published on `127.0.0.1` can be reached from other machines on the same network segment. Remote Docker is not used.
+- Python 3.9 or later, OpenSSL and mise; Git in `PATH` for the Worker.
+- Encrypted storage for the development user's home directory and for Docker's disk.
 
 ```sh
 mise install                  # toolchain pinned in mise.toml
@@ -280,11 +286,11 @@ mise exec -- make dev-code    # print the one-time setup code for /setup
 2. On the Workers screen, issue an enrollment code. On the host, enroll and run a Worker:
 
    ```sh
-   bin/worker enroll --server <host:port> --server-fingerprint <fingerprint>
+   bin/worker enroll --server <host:gateway-port> --server-fingerprint <fingerprint>
    bin/worker run --sync-dir <directory>
    ```
 
-   The enrollment code is read from standard input or `AEOS_ENROLLMENT_CODE`, not from a flag. Use a directory of its own for `--sync-dir`.
+   `--server` takes the address of the Worker gateway (port 8443 by default), not the web port, and the fingerprint is the one the Workers screen shows. The enrollment code is read from standard input or `AEOS_ENROLLMENT_CODE`, not from a flag. Use a directory of its own for `--sync-dir`.
 3. Stop the deployment with `mise exec -- make dev-down`. The database volume and the development directory are kept.
 
 Ports, directories, certificate renewal and recovery are covered in [COMPOSE.md](docs/runbooks/COMPOSE.md) and [RECOVERY.md](docs/runbooks/RECOVERY.md); the two-machine procedure is in [P1_GATE_SMOKE.md](docs/runbooks/P1_GATE_SMOKE.md).
@@ -305,34 +311,52 @@ Run through mise so that the pinned toolchain is used:
 | `mise exec -- make docs-check` | Consistency of policies, traceability, acceptance cases and CI workflow rules, and the tests of the pull request audit tool. It checks records and runs no product tests |
 | `mise exec -- make supply-chain` | SBOM, vulnerability and licence reports |
 
-Development is carried out by AI coding agents under [AGENTS.md](AGENTS.md), with the owner approving policy changes and high-risk changes. An agent signs in to its vendor's CLI in the official way and starts from [`prompts/MASTER_PROMPT.md`](prompts/MASTER_PROMPT.md) and the prompt of the current phase in [`prompts/phases/`](prompts/phases/). Each task has an id in [`context/ACTIVE_TASKS.yaml`](context/ACTIVE_TASKS.yaml), its own worktree and branch (`agent/<task-id>-<attempt>`), and a pull request.
+Development is carried out by AI coding agents under [AGENTS.md](AGENTS.md), with the owner approving policy changes and high-risk changes. The user signs in to each vendor's CLI through the official client; an agent works in that signed-in environment and does not handle credentials. It starts from [`prompts/MASTER_PROMPT.md`](prompts/MASTER_PROMPT.md) and the prompt of the current phase in [`prompts/phases/`](prompts/phases/). Each task has an id, its own worktree and branch (`agent/<task-id>-<attempt>`) and a pull request. Tasks of the current phase are queued in [`context/ACTIVE_TASKS.yaml`](context/ACTIVE_TASKS.yaml), and the status log [`context/PROJECT_STATUS.md`](context/PROJECT_STATUS.md) is updated after a merge.
 
 ```mermaid
 flowchart TD
-  task["Task from ACTIVE_TASKS<br/>own worktree and branch"]
+  task["Task with its own worktree and branch"]
   impl["Implementation and self-check"]
   pr["Pull request"]
   ci{"CI on the latest commit"}
-  review{"Two independent reviews:<br/>another provider's model<br/>and a fresh-context reviewer"}
-  fix["Fix, then re-review the changed scope"]
+  cifix["Fix the failure"]
+  r1["First reviewer:<br/>the provider that did not implement the range"]
+  r2["Second reviewer:<br/>a fresh-context reviewer"]
+  collect["Both review reports received"]
+  findings{"High or medium findings?"}
+  fix["Fix in one batch"]
+  rereview["Each reviewer re-reads the changed scope<br/>and closes its findings"]
+  conds["Merge conditions checked:<br/>acceptance criteria met<br/>unit, integration and regression tests pass<br/>CI passes on the latest commit<br/>both reviews passed<br/>security and architecture policies observed<br/>base is the current main, no conflict<br/>history kept, rollback possible<br/>branch protection and required approvals met"]
+  ok{"All met?"}
+  report["No merge, reported"]
   risk{"High-risk change?<br/>migrations, auth, secrets,<br/>new dependencies, gate files"}
   owner["Explicit owner approval"]
   merge["Squash merge into main"]
   post["CI on main, status documents updated"]
   task --> impl --> pr
   pr --> ci
-  pr --> review
-  ci -- fail --> fix
-  review -- "high or medium findings" --> fix
-  fix --> pr
-  ci -- pass --> risk
-  review -- pass --> risk
+  pr --> r1
+  pr --> r2
+  ci -- fail --> cifix --> pr
+  r1 --> collect
+  r2 --> collect
+  collect --> findings
+  findings -- yes --> fix --> rereview --> findings
+  findings -- no --> conds
+  ci -- pass --> conds
+  conds --> ok
+  ok -- no --> report
+  ok -- yes --> risk
   risk -- yes --> owner --> merge
   risk -- no --> merge
   merge --> post
 ```
 
-The agent that wrote a change does not review or approve it. The rules are in [AGENTS.md](AGENTS.md), [ADR-018](docs/adr/ADR-018.md), [ADR-027](docs/adr/ADR-027.md) and [ADR-035](docs/adr/ADR-035.md); CI is described in [ADR-032](docs/adr/ADR-032.md) and [CI_RUNNERS.md](docs/runbooks/CI_RUNNERS.md). Through P3 development is centred on Claude Code, with a model of another provider (Codex CLI) as the first independent reviewer. Development by AEOS's own orchestrator with at least two providers is planned from P4 and depends on the [Development Transition Gate](docs/DEVELOPMENT_TRANSITION.md), whose ten conditions have not been run.
+The agent that wrote a change does not review or approve it. Two reviewers read the change independently of each other, where possible at the same commit. The first is a model of the provider that did not implement the reviewed range: Codex CLI when Claude Code implemented it, a fresh-context Claude Code reviewer when Codex implemented it. The second is a fresh-context reviewer that has received neither the author's context nor its conclusions. The fixes of a round start after both reports have arrived, and the reviewer that raised a finding closes it.
+
+A pull request is merged without asking the owner only when all the conditions in [AGENTS.md](AGENTS.md) hold: the acceptance criteria are met; unit, integration and regression tests pass; CI passes on the latest commit; both reviews pass; security and architecture policies are observed; the base is the current `main` and there is no conflict; the change has a history and can be rolled back; and the protection rules and required approvals of the target branch are satisfied. If one does not hold, the pull request is not merged and that is reported. High-risk changes wait for the owner's explicit approval even when all of them hold.
+
+Details are in [ADR-018](docs/adr/ADR-018.md), [ADR-027](docs/adr/ADR-027.md) and [ADR-035](docs/adr/ADR-035.md); CI is described in [ADR-032](docs/adr/ADR-032.md) and [CI_RUNNERS.md](docs/runbooks/CI_RUNNERS.md). Through P3 development is centred on Claude Code. Development by AEOS's own orchestrator with at least two providers is planned from P4 and depends on the [Development Transition Gate](docs/DEVELOPMENT_TRANSITION.md), whose ten conditions have not been run.
 
 ## Current Implementation Status
 
@@ -345,7 +369,7 @@ As of 2026-12-26:
 | P2–P7 | Planned. |
 
 - The [P1 gate report](context/gates/P1_GATE.md) of 2026-12-24 assesses sixteen of nineteen exit criteria as met. It is the authors' assessment, and the gate is to be judged again.
-- Open before the gate: the synchronization data-safety fixes of task P1-003J ([pull request #50](https://github.com/heracles-jo/ai-engineering-os/pull/50), in review), then a repeat of the two-machine synchronization and resource measurements on the merged code.
+- Open before the gate: the synchronization data-safety fixes of task P1-003J ([pull request #50](https://github.com/heracles-jo/ai-engineering-os/pull/50), in review), a repeat of the two-machine synchronization and resource measurements on the merged code, and two independent reviews of the reassessed gate report against the current `main` ([ADR-038](docs/adr/ADR-038.md)).
 - Acceptance cases of the thirty policies ([`evals/CASES.json`](evals/CASES.json)): 1 `PASSED`, 11 `PARTIAL`, 18 `NOT_RUN`. Seventeen of the `NOT_RUN` cases are first due in P2 or later.
 - No AI provider is connected, and nothing has been deployed to production.
 
@@ -388,7 +412,7 @@ Scope, gates and the planning estimate are in [ROADMAP.md](docs/ROADMAP.md); tas
 
 Five open-source projects are the official References of this project. Each was read at a pinned commit, without installing, building or running it. The analysis and the verdict on every idea are in [REFERENCE_ANALYSIS.md](docs/architecture/REFERENCE_ANALYSIS.md) and sections 5 and 6 of the [gap analysis](docs/architecture/COMMAND_CENTER_GAP.md); the rules for using a Reference are in [ADR-039](docs/adr/ADR-039.md).
 
-**Direct technical adoption: none.** No code, protocol definition, schema, UI text or asset of any Reference is in this repository, and none is a dependency. All five are design references: their ideas were compared with AEOS's own decisions, and tasks from P2 onwards re-read the relevant source before designing independently. P2 has not started, so no implementation has followed that procedure yet.
+**Direct technical adoption: none.** No code, protocol definition, schema, UI text or asset of any Reference is in this repository, and none is a dependency. All five are design references: their ideas were compared with AEOS's own decisions. From P2 onwards a task with a related Reference follows the procedure of ADR-039: it reuses the recorded analysis where that analysis covers the same feature at the same commit, reads the Reference's source only where the version, the feature or the recorded evidence requires it, and designs independently. P2 has not started, so no implementation has followed that procedure yet.
 
 | Reference | Area it informs | What the records show |
 |---|---|---|

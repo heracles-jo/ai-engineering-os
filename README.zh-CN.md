@@ -6,13 +6,13 @@
 
 AI Engineering OS（AEOS，暂定名）是一个自托管的 control plane，用于管理在多台机器上使用商用 AI coding CLI 进行的软件开发，目前仍在开发中。用 Go 编写的 Control Plane 管理身份、tenant、带签名的配置 revision、event 和审计日志；每台机器上的 native Worker 通过 mTLS 连接 Control Plane，并应用 Control Plane 发布的内容。项目共八个阶段（P0–P7），目前处于 P1。机器注册、Worker 连接、配置同步和最初的 console 页面已在 `main` 上。AI provider adapter、multi-agent orchestration、agent 监控和 Windows 支持只有规格，尚未实现。
 
-本文档是英文版 [README.md](README.md) 的译文。以英文版为准，内容不一致时以英文版为正确。本仓库的设计文档、ADR 和状态记录以韩语撰写。
+本文档是英文版 [README.md](README.md) 的译文。以英文版为准，内容不一致时以英文版为正确。图中的 label 和 code block 保留英文。本仓库的设计文档、ADR 和状态记录以韩语撰写。
 
 ## 项目概览
 
 AEOS 针对 [PRD](docs/PRD.md) 中描述的两个问题：Skill、prompt、规则和 MCP 设置需要在机器之间手工同步；每个 AI 工具的会话和积累的经验彼此分散。目标是在一个 console 中运营跨机器、跨 provider 的 AI 辅助开发，先面向个人使用，再扩展到组织。
 
-本仓库构建两个 binary：
+本仓库构建两个 binary。程序自称 `aeos-controlplane` 和 `aeos-worker`；`make build` 生成的文件是 `bin/controlplane` 和 `bin/worker`。
 
 - `aeos-controlplane`：REST API、event stream、Worker gateway、配置存储和内嵌的 web console。
 - `aeos-worker`：注册机器，保持与 Control Plane 的 stream，并遵循所有者的配置。目前不执行任何 AI task。
@@ -21,7 +21,7 @@ AEOS 针对 [PRD](docs/PRD.md) 中描述的两个问题：Skill、prompt、规�
 
 ## 背景与动机
 
-- 在一台机器上修改的设置，应当无需手工复制就到达用户的其他机器，并且不带上密钥和机器特有的路径。
+- 在一台机器上修改的设置，应当无需手工复制就到达用户的其他机器，并且不带上机密信息和机器特有的路径。
 - 不同厂商的 AI CLI 在认证、自动化手段和上报内容上各不相同。运营者需要在一处看清每台机器、每个 provider 能做什么，并且对未经验证的能力予以阻止，而不是报告成功。
 - 交给 AI agent 的工作需要与常规工程相同的管控：身份、权限、审批、审计、评审和可复现的验证。
 
@@ -29,7 +29,7 @@ AEOS 针对 [PRD](docs/PRD.md) 中描述的两个问题：Skill、prompt、规�
 
 - **策略优先。** 30 条策略是最高层的需求。修改策略需要 ADR 和所有者的批准。
 - **只用商用 AI，只走官方途径。** local 模型（Ollama、Hermes）不在范围内。订阅登录只在用户机器上的厂商官方 client 中进行。AEOS 不收集、不中转、不共享凭据，不绕过 quota，也不会悄悄切换到付费 API。`claude -p` 默认关闭；厂商的自动化许可范围不明确时，仅限交互式使用，或使用单独批准的 API 路径。模型名称和推理选项按 runtime 逐一确认，不做假设。
-- **未验证即阻止。** 对某个 provider、OS 和 CLI version 尚未确认的 capability，一律视为不可用。
+- **未验证即阻止。** 对某个 provider、OS、CPU architecture 和 CLI version 尚未确认的 capability，一律视为不可用。
 - **Control Plane 决定，Worker 执行。** 所有控制请求都经过 Control Plane 的认证、授权、策略和审计。console 本身不具有命令权限。
 - **Go-first 的 modular monolith。** 从一个 Control Plane binary 和一个 Worker binary 开始，之后沿现有 interface 拆分服务（[ADR-001](docs/adr/ADR-001.md)）。
 - **证据重于主张。** 结果与产生它的命令一起记录。平台只按证据所能支持的最强验证状态来描述，mock test 不算作 provider 集成。
@@ -51,8 +51,8 @@ AEOS 针对 [PRD](docs/PRD.md) 中描述的两个问题：Skill、prompt、规�
 |---|---|---|
 | 身份与 tenant | 一次性设置 code、passphrase 登录、cookie 会话、使用 PostgreSQL row-level security 的 tenant、owner/admin/member 角色 | 已实现 |
 | Worker 注册 | 一次性注册 code、在 Worker 上生成的 key pair、内部 CA 签发的短期 client 证书、续期与吊销 | 已实现 |
-| Worker 连接 | 连向专用 gateway listener 的出站 mTLS gRPC stream、heartbeat 与 lease、重连后的 replay、WSS fallback | 已实现 |
-| 配置存储 | Git bundle 上传，路径、大小和密钥检查，compare-and-swap 发布，按 scope 签名的 revision，以新 revision 形式进行的 rollback | 已实现 |
+| Worker 连接 | 连向专用 gateway listener 的出站 mTLS gRPC stream、heartbeat 与 lease、重连后的 replay、可选的 WSS fallback（默认关闭） | 已实现 |
+| 配置存储 | Git bundle 上传，路径、大小和机密信息检查，compare-and-swap 发布，按 scope 签名的 revision，以新 revision 形式进行的 rollback | 已实现 |
 | 配置同步 | Worker 获取并验证 revision，原子地应用，发布本地修改，进行 3-way merge，并把冲突保留在该机器上 | 进行中：数据安全性修复（task P1-003J）正在评审 |
 | Event 与审计 | 按 tenant 的 event 存储和支持 replay 的 SSE；hash chain 审计日志及其校验与导出 | 已实现 |
 | Backup 与恢复 | 封存的 backup 集、对照另行保管的 digest 进行校验、恢复演练 | 已实现 |
@@ -65,7 +65,7 @@ AEOS 针对 [PRD](docs/PRD.md) 中描述的两个问题：Skill、prompt、规�
 | 会话、run 与 agent 监控 | 仅有规格 | 计划 (P2–P3) |
 | Multi-agent orchestration | 仅有规格 | 计划 (P3) |
 | Windows native Worker | 仅能 cross compile，没有 Windows 实现 | 计划 (P2) |
-| 知识与记忆、自主 SDLC、演进、企业功能 | 仅有路线图 | 计划 (P4–P7) |
+| 知识与记忆、自主 SDLC、演进、企业功能 | 仅有规格 | 计划 (P4–P7) |
 
 ## 系统架构
 
@@ -138,7 +138,7 @@ sequenceDiagram
 
 - private key 不会离开 Worker。它保存在 OS keychain 中；做不到时保存在仅所有者可读的文件中，此时 Worker 会把保护级别上报为“弱”。
 - gateway 只接受有签发记录的证书。证书通过 stream 续期；更换 gateway 自身证书的步骤见 [WORKER_RENEWAL.md](docs/runbooks/WORKER_RENEWAL.md)。
-- 传输为 TLS 1.3 之上的 gRPC，并在同一 listener 上支持经过认证的 WebSocket（WSS）fallback。控制 update 会被保存，并在重连后 replay。
+- 传输为 TLS 1.3 之上的 gRPC。同一 listener 上经过认证的 WebSocket（WSS）fallback 已经实现，但默认关闭：只有以 `--gateway-wss` 启动 Control Plane 时才接受，而 Compose 定义没有传入这个 option。控制 update 会被保存，并在重连后 replay。
 - 详情：[Worker 规格](docs/specifications/WORKER.md)、[ADR-011](docs/adr/ADR-011.md)、[ADR-013](docs/adr/ADR-013.md)、[ADR-031](docs/adr/ADR-031.md)、[ADR-033](docs/adr/ADR-033.md)。
 
 ## Multi-Agent Orchestration
@@ -151,7 +151,7 @@ sequenceDiagram
 
 状态：**计划 (P2)**。没有 adapter 的 code，产品也从未调用过 AI provider。
 
-[runtime 规格](docs/specifications/RUNTIME.md)中的契约有五个必需的 operation（`Probe`、`Validate`、`Start`、`Cancel`、`Status`）。每个 capability 针对 provider、OS 和 CLI version 的组合，具有五种支持状态之一：`SUPPORTED`、`APPROVAL_REQUIRED`、`DISABLED_BY_POLICY`、`UNSUPPORTED`、`UNVERIFIED`。只有第一种，以及有审批记录的第二种可以运行。用量和费用的数值标注为 `ACTUAL`、`ESTIMATED`、`UNKNOWN` 或 `UNSUPPORTED`。
+[runtime 规格](docs/specifications/RUNTIME.md)中的契约有五个必需的 operation（`Probe`、`Validate`、`Start`、`Cancel`、`Status`）。每个 capability 针对 provider、OS、CPU architecture 和 CLI version 的组合，具有五种支持状态之一：`SUPPORTED`、`APPROVAL_REQUIRED`、`DISABLED_BY_POLICY`、`UNSUPPORTED`、`UNVERIFIED`。只有第一种，以及有审批记录的第二种可以运行。用量和费用的数值标注为 `ACTUAL`、`ESTIMATED`、`UNKNOWN` 或 `UNSUPPORTED`。
 
 计划中的 provider 是 Claude Code、Codex CLI，以及作为第三个的 Google Antigravity CLI（[ADR-005](docs/adr/ADR-005.md)）。provider adapter 只通过 OS Adapter 接触操作系统（[ADR-040](docs/adr/ADR-040.md)）。凭据留在机器上厂商的 client 中，Control Plane 只保存状态和引用。[CLI capability matrix](docs/CLI_CAPABILITY_MATRIX.md) 是 2026-12-19 仅根据厂商文档和本地 `--help` 输出、在未登录的情况下整理的时点记录，将在 P2 重新 probe。
 
@@ -172,7 +172,7 @@ flowchart TD
   learn["Worker B learns the new head"]
   verify{"Worker B verifies signature,<br/>sequence, pack and file hashes"}
   keep["Previous revision stays in place"]
-  apply["Atomic apply on machine B<br/>locally changed files are not overwritten"]
+  apply["Atomic apply on machine B"]
   report["Applied revision reported<br/>and shown in the console"]
   edit --> detect --> publish --> checks
   checks -- fail --> reject
@@ -185,11 +185,12 @@ flowchart TD
   verify -- pass --> apply --> report
 ```
 
+预期的规则是：只有当文件仍然是上一个 revision 放置的内容时，Worker 才会替换或删除它。在当前 commit 上，这条规则并非在所有情况下都成立。[P1 gate 报告](context/gates/P1_GATE.md)记录了 task P1-003J 正在修复的三种行为：中途停顿超过 2 秒后继续写入的内容，可能在文件写完之前就被发布；在发布发送期间被还原的文件，可能被已发布的内容覆盖；在 Worker 放置 revision 的那一瞬间所做的保存，可能在该机器上丢失。
+
 - 目前同步的是通过 `--sync-dir` 交给 Worker 的 directory：`personal` 是所有者的 scope，自动发布；`shared` 是组织的 scope，只接收（由 owner 和 admin 通过 API 发布）。AI CLI 真实的配置 directory 不会被触碰。
-- revision 是带 manifest 的 Git commit，由 Control Plane 用 Ed25519 签名。凭据文件、机器路径、会话记录和可执行文件会被拒绝；上传内容由 gitleaks 扫描。
+- revision 是带 manifest 的 Git commit，由 Control Plane 用 Ed25519 签名。以下情况的上传会被拒绝：路径命中已知的凭据文件名、密钥文件的前缀和扩展名、会话 directory 和文件的列表；文件是可执行文件；内容中含有可识别形式的机器 home directory 路径；gitleaks 的默认规则发现了机密信息。这些检查只能拦住它们认得的内容：规则之外格式的 token、较短的密码、其他形式的机器路径都会通过，而已发布的 revision 无法删除（[ADR-014](docs/adr/ADR-014.md)）。请不要把机密信息放进同步的 directory。
 - rollback 把较早 revision 的内容作为新的 revision 发布，不改写历史。
-- 能识别哪个文件是 Skill、prompt、规则、MCP server、plugin 或 hook，并将其转换为各 provider 自有格式的 registry，计划在 P2 实现（task P2-015）。
-- 未完成的工作：P1 gate 报告列出了三种可能丢失本地编辑或发布未写完内容的行为。对它们的修复是 task P1-003J。
+- 能识别哪个文件是 Skill、prompt、规则、MCP server、plugin 或 hook，并将其转换为各 provider 自有格式的 registry，计划在 P2 实现（task P2-015）。对于 hook 和其他可执行文件，计划只包括列出和显示；分发在另行批准之前保持禁用。
 - 详情：[同步规格](docs/specifications/SYNC.md)、[ADR-014](docs/adr/ADR-014.md)–[ADR-017](docs/adr/ADR-017.md)、[ADR-034](docs/adr/ADR-034.md)。
 
 ## 身份、安全与治理
@@ -199,7 +200,7 @@ flowchart TD
 - 使用 argon2id passphrase verifier 的本地登录，以及 `HttpOnly`、`SameSite` 的会话 cookie。来自其他 origin 的状态变更请求会被拒绝。没有 bearer token（[ADR-010](docs/adr/ADR-010.md)）。
 - tenant 和 actor 只取自会话。PostgreSQL row-level security 和分离的 database role 保证 tenant 边界（[ADR-006](docs/adr/ADR-006.md)）；角色判定是 Go code 中一张固定的表，默认拒绝（[ADR-012](docs/adr/ADR-012.md)）。
 - Worker 的身份是内部 CA 签发的 mTLS client 证书，所有签发的证书都有记录，并可吊销（[ADR-011](docs/adr/ADR-011.md)）。
-- 按 tenant 的 hash chain 审计日志，以及 `aeos-controlplane audit verify` 和 `export`（[ADR-024](docs/adr/ADR-024.md)）。
+- 按 tenant 的 hash chain 审计日志，以及 Control Plane 的 `audit verify` 和 `audit export` 命令（[ADR-024](docs/adr/ADR-024.md)）。
 - 供应链检查（`make supply-chain`：SBOM、漏洞和许可证报告），以及固定到完整 commit id 的 CI action（[ADR-032](docs/adr/ADR-032.md)）。
 
 计划：OIDC 与企业 SSO、策略 engine（OPA）、基于风险的审批、sandbox 与 egress 允许列表（[安全规格](docs/specifications/SECURITY.md)）。[威胁模型](docs/security/THREAT_MODEL.md)记录了哪些控制措施已实现、哪些仅有规格。认证与授权的流程见 [DIAGRAMS.md](docs/architecture/DIAGRAMS.md#7-authentication-and-authorization)。
@@ -231,7 +232,7 @@ flowchart TD
 
 ## 技术栈
 
-正在使用的技术，version 固定在 [`mise.toml`](mise.toml)、[`go.mod`](go.mod) 和 [`web/package.json`](web/package.json) 中（[ADR-004](docs/adr/ADR-004.md)、[ADR-009](docs/adr/ADR-009.md)）：
+正在使用的技术。工具的 version 固定在 [`mise.toml`](mise.toml)，Go module 固定在 [`go.mod`](go.mod)，web 依赖固定在 [`web/package.json`](web/package.json)，PostgreSQL image 固定在 [`deploy/compose/compose.yaml`](deploy/compose/compose.yaml)。Git 只规定了最低 version，host 上的 Docker 和 Compose 没有固定（[ADR-004](docs/adr/ADR-004.md)、[ADR-009](docs/adr/ADR-009.md)）。
 
 | 层 | 技术 |
 |---|---|
@@ -268,7 +269,12 @@ context/        project status, tasks, handoff, gate reports, backlog, evidence
 
 以下步骤启动一个本地开发部署。它在 macOS arm64 的 Docker Desktop 和 CI 的 Linux amd64 上运行过。它不是生产部署，也不能代替在两台机器上的验证。
 
-前提条件：非管理员账号、mise、带 Compose plugin 的 Docker Engine（迄今在 Engine 28 和 29 上运行过）、Python 3.9 及以上、OpenSSL、Git 2.38 及以上。
+在运行任何命令之前，请先阅读 [COMPOSE.md](docs/runbooks/COMPOSE.md)：它是操作步骤的原件，下面只是摘要。该 runbook 列出的前提条件：
+
+- 非管理员账号。
+- 与机器 architecture 相同的本地 Docker Engine 28 及以上，以及 Compose 2.26 及以上。在 Engine 28 之前，发布在 `127.0.0.1` 上的 port 可能被同一 network segment 上的其他机器访问。不使用远程 Docker。
+- Python 3.9 及以上、OpenSSL、mise；Worker 需要 `PATH` 中有 Git。
+- 开发用户的 home directory 和 Docker 的磁盘使用加密存储。
 
 ```sh
 mise install                  # toolchain pinned in mise.toml
@@ -280,11 +286,11 @@ mise exec -- make dev-code    # print the one-time setup code for /setup
 2. 在 Worker 页面签发注册 code。在 host 上注册并运行 Worker：
 
    ```sh
-   bin/worker enroll --server <host:port> --server-fingerprint <fingerprint>
+   bin/worker enroll --server <host:gateway-port> --server-fingerprint <fingerprint>
    bin/worker run --sync-dir <directory>
    ```
 
-   注册 code 从标准输入或 `AEOS_ENROLLMENT_CODE` 读取，而不是通过 flag 传入。`--sync-dir` 请使用专用的 directory。
+   `--server` 接收的是 Worker gateway 的地址（默认 port 为 8443），不是 web port；fingerprint 使用 Worker 页面上显示的那一个。注册 code 从标准输入或 `AEOS_ENROLLMENT_CODE` 读取，而不是通过 flag 传入。`--sync-dir` 请使用专用的 directory。
 3. 用 `mise exec -- make dev-down` 停止部署。database volume 和开发 directory 会保留。
 
 port、directory、证书续期和恢复见 [COMPOSE.md](docs/runbooks/COMPOSE.md) 和 [RECOVERY.md](docs/runbooks/RECOVERY.md)；两台机器的操作步骤见 [P1_GATE_SMOKE.md](docs/runbooks/P1_GATE_SMOKE.md)。
@@ -305,34 +311,52 @@ port、directory、证书续期和恢复见 [COMPOSE.md](docs/runbooks/COMPOSE.m
 | `mise exec -- make docs-check` | 策略、追踪表、验收用例和 CI workflow 规则的一致性，以及 pull request 审计工具的测试。它只检查记录，不运行产品测试 |
 | `mise exec -- make supply-chain` | SBOM、漏洞和许可证报告 |
 
-开发由 AI coding agent 按照 [AGENTS.md](AGENTS.md) 进行，策略变更和 high-risk 变更由所有者批准。agent 以官方方式登录厂商的 CLI，并从 [`prompts/MASTER_PROMPT.md`](prompts/MASTER_PROMPT.md) 和 [`prompts/phases/`](prompts/phases/) 中当前 Phase 的 prompt 开始。每个 task 在 [`context/ACTIVE_TASKS.yaml`](context/ACTIVE_TASKS.yaml) 中有一个 id，有自己的 worktree 和 branch（`agent/<task-id>-<attempt>`），以及一个 pull request。
+开发由 AI coding agent 按照 [AGENTS.md](AGENTS.md) 进行，策略变更和 high-risk 变更由所有者批准。厂商的 CLI 由用户本人通过官方 client 登录；agent 在这个已登录的环境中工作，不接触凭据。agent 从 [`prompts/MASTER_PROMPT.md`](prompts/MASTER_PROMPT.md) 和 [`prompts/phases/`](prompts/phases/) 中当前 Phase 的 prompt 开始。每个 task 都有 id、自己的 worktree 和 branch（`agent/<task-id>-<attempt>`）以及一个 pull request。当前 Phase 的 task 列在 [`context/ACTIVE_TASKS.yaml`](context/ACTIVE_TASKS.yaml) 中，状态日志 [`context/PROJECT_STATUS.md`](context/PROJECT_STATUS.md) 在 merge 之后更新。
 
 ```mermaid
 flowchart TD
-  task["Task from ACTIVE_TASKS<br/>own worktree and branch"]
+  task["Task with its own worktree and branch"]
   impl["Implementation and self-check"]
   pr["Pull request"]
   ci{"CI on the latest commit"}
-  review{"Two independent reviews:<br/>another provider's model<br/>and a fresh-context reviewer"}
-  fix["Fix, then re-review the changed scope"]
+  cifix["Fix the failure"]
+  r1["First reviewer:<br/>the provider that did not implement the range"]
+  r2["Second reviewer:<br/>a fresh-context reviewer"]
+  collect["Both review reports received"]
+  findings{"High or medium findings?"}
+  fix["Fix in one batch"]
+  rereview["Each reviewer re-reads the changed scope<br/>and closes its findings"]
+  conds["Merge conditions checked:<br/>acceptance criteria met<br/>unit, integration and regression tests pass<br/>CI passes on the latest commit<br/>both reviews passed<br/>security and architecture policies observed<br/>base is the current main, no conflict<br/>history kept, rollback possible<br/>branch protection and required approvals met"]
+  ok{"All met?"}
+  report["No merge, reported"]
   risk{"High-risk change?<br/>migrations, auth, secrets,<br/>new dependencies, gate files"}
   owner["Explicit owner approval"]
   merge["Squash merge into main"]
   post["CI on main, status documents updated"]
   task --> impl --> pr
   pr --> ci
-  pr --> review
-  ci -- fail --> fix
-  review -- "high or medium findings" --> fix
-  fix --> pr
-  ci -- pass --> risk
-  review -- pass --> risk
+  pr --> r1
+  pr --> r2
+  ci -- fail --> cifix --> pr
+  r1 --> collect
+  r2 --> collect
+  collect --> findings
+  findings -- yes --> fix --> rereview --> findings
+  findings -- no --> conds
+  ci -- pass --> conds
+  conds --> ok
+  ok -- no --> report
+  ok -- yes --> risk
   risk -- yes --> owner --> merge
   risk -- no --> merge
   merge --> post
 ```
 
-编写变更的 agent 不评审也不批准该变更。规则见 [AGENTS.md](AGENTS.md)、[ADR-018](docs/adr/ADR-018.md)、[ADR-027](docs/adr/ADR-027.md) 和 [ADR-035](docs/adr/ADR-035.md)；CI 的说明见 [ADR-032](docs/adr/ADR-032.md) 和 [CI_RUNNERS.md](docs/runbooks/CI_RUNNERS.md)。到 P3 为止，开发以 Claude Code 为中心，由另一厂商的 model（Codex CLI）担任第一位独立 reviewer。计划从 P4 起由 AEOS 自己的 orchestrator 和至少两个 provider 进行开发，这取决于 [Development Transition Gate](docs/DEVELOPMENT_TRANSITION.md)，该 gate 的十项条件尚未执行。
+编写变更的 agent 不评审也不批准该变更。两位 reviewer 相互独立地阅读变更，并尽可能在同一个 commit 上进行。第一位是没有实现被评审范围的那个 provider 的 model：由 Claude Code 实现时是 Codex CLI，由 Codex 实现时是全新上下文的 Claude Code reviewer。第二位是没有收到作者的上下文和结论的全新上下文 reviewer。一轮的修复在两份报告都到齐之后才开始，发现的问题由提出它的 reviewer 关闭。
+
+只有当 [AGENTS.md](AGENTS.md) 中的条件全部成立时，pull request 才会在不询问所有者的情况下 merge：验收标准已满足；单元、集成和回归测试通过；最新 commit 的 CI 通过；两项评审通过；遵守安全与架构策略；base 是当前的 `main` 且没有 conflict；变更有历史记录并且可以 rollback；满足目标 branch 的保护规则和必需的批准。有一项不成立就不 merge，并予以报告。high-risk 变更即使条件全部成立，也要等待所有者的明确批准。
+
+详情见 [ADR-018](docs/adr/ADR-018.md)、[ADR-027](docs/adr/ADR-027.md) 和 [ADR-035](docs/adr/ADR-035.md)；CI 的说明见 [ADR-032](docs/adr/ADR-032.md) 和 [CI_RUNNERS.md](docs/runbooks/CI_RUNNERS.md)。到 P3 为止，开发以 Claude Code 为中心。计划从 P4 起由 AEOS 自己的 orchestrator 和至少两个 provider 进行开发，这取决于 [Development Transition Gate](docs/DEVELOPMENT_TRANSITION.md)，该 gate 的十项条件尚未执行。
 
 ## 当前实现状态
 
@@ -345,7 +369,7 @@ flowchart TD
 | P2–P7 | 计划。 |
 
 - 2026-12-24 的 [P1 gate 报告](context/gates/P1_GATE.md)评估 19 项 exit criteria 中有 16 项已满足。这是编写方的评估，gate 将重新判定。
-- gate 之前尚未完成的工作：task P1-003J 的同步数据安全性修复（[pull request #50](https://github.com/heracles-jo/ai-engineering-os/pull/50)，评审中），以及在合并后的 code 上重新测量两台机器的同步和资源占用。
+- gate 之前尚未完成的工作：task P1-003J 的同步数据安全性修复（[pull request #50](https://github.com/heracles-jo/ai-engineering-os/pull/50)，评审中），在合并后的 code 上重新测量两台机器的同步和资源占用，以及对照当前 `main` 对重新评估的 gate 报告进行的两项独立评审（[ADR-038](docs/adr/ADR-038.md)）。
 - 30 条策略的验收用例（[`evals/CASES.json`](evals/CASES.json)）：`PASSED` 1 个，`PARTIAL` 11 个，`NOT_RUN` 18 个。`NOT_RUN` 中有 17 个要到 P2 或更晚的阶段才首次适用。
 - 没有连接任何 AI provider，也没有任何内容部署到生产环境。
 
@@ -388,7 +412,7 @@ flowchart LR
 
 本项目的官方 Reference 是五个 open source 项目。每个项目都只在固定的 commit 上阅读，没有安装、build 或运行。分析以及对每个想法的判定见 [REFERENCE_ANALYSIS.md](docs/architecture/REFERENCE_ANALYSIS.md) 和[差距分析](docs/architecture/COMMAND_CENTER_GAP.md)的第 5、6 节；使用 Reference 的规则见 [ADR-039](docs/adr/ADR-039.md)。
 
-**直接的技术采用：无。** 任何 Reference 的 code、protocol 定义、schema、界面文字或 asset 都不在本仓库中，它们也不是依赖项。五个项目都属于设计参考：它们的想法已与 AEOS 自己的决策做了对照，P2 及之后的 task 会在重新阅读相关 source 后独立设计。P2 尚未开始，因此还没有按该流程完成的实现。
+**直接的技术采用：无。** 任何 Reference 的 code、protocol 定义、schema、界面文字或 asset 都不在本仓库中，它们也不是依赖项。五个项目都属于设计参考，它们的想法已与 AEOS 自己的决策做了对照。从 P2 起，有相关 Reference 的 task 遵循 ADR-039 的流程：已记录的分析如果在同一个 commit 上覆盖了同一功能，就复用该分析；只有在 version、功能或已记录的证据有需要的地方才阅读 Reference 的 source；设计独立完成。P2 尚未开始，因此还没有按该流程完成的实现。
 
 | Reference | 参考的领域 | 记录所显示的内容 |
 |---|---|---|

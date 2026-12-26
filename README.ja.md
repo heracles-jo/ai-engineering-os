@@ -6,13 +6,13 @@
 
 AI Engineering OS（AEOS、仮称）は、複数のマシンで商用 AI coding CLI を使って行うソフトウェア開発を管理するための self-hosted control plane で、開発中です。Go で書かれた Control Plane が ID、tenant、署名付きの設定 revision、event、監査ログを管理し、各マシンの native Worker が mTLS で Control Plane に接続して、Control Plane が公開した内容を適用します。プロジェクトは 8 段階（P0–P7）のうち P1 にあります。マシンの登録、Worker の接続、設定の同期、最初の console 画面は `main` にあります。AI provider adapter、multi-agent orchestration、agent の監視、Windows 対応は仕様のみで、実装されていません。
 
-この文書は英語版 [README.md](README.md) の翻訳です。基準は英語版で、内容が異なる場合は英語版が正しいものです。このリポジトリの設計文書、ADR、状態の記録は韓国語で書かれています。
+この文書は英語版 [README.md](README.md) の翻訳です。基準は英語版で、内容が異なる場合は英語版が正しいものです。図の label と code block は英語のままです。このリポジトリの設計文書、ADR、状態の記録は韓国語で書かれています。
 
 ## プロジェクト概要
 
 AEOS は [PRD](docs/PRD.md) に書かれた二つの問題を扱います。Skill、prompt、ルール、MCP の設定をマシン間で手作業でそろえなければならないこと、そして AI ツールごとにセッションと蓄積した経験がばらばらになることです。目標は、複数のマシンと provider にまたがる AI 支援開発を一つの console から運用することで、個人利用から始めて組織へ広げます。
 
-このリポジトリは二つの binary を作ります。
+このリポジトリは二つの binary を作ります。プログラム自身が名乗る名前は `aeos-controlplane` と `aeos-worker` で、`make build` が作るファイルは `bin/controlplane` と `bin/worker` です。
 
 - `aeos-controlplane`: REST API、event stream、Worker gateway、設定ストア、組み込みの web console。
 - `aeos-worker`: マシンを登録し、Control Plane との stream を維持し、所有者の設定に従います。AI task はまだ実行しません。
@@ -29,7 +29,7 @@ AEOS は [PRD](docs/PRD.md) に書かれた二つの問題を扱います。Skil
 
 - **方針が先。** 30 の方針が最上位の要件です。方針の変更には ADR と所有者の承認が必要です。
 - **商用 AI のみ、公式の手段のみ。** local モデル（Ollama、Hermes）は対象外です。サブスクリプションのログインは、利用者のマシンにある提供元の公式 client の中だけで行います。AEOS は認証情報を収集・中継・共有せず、quota を回避せず、有料 API へ黙って切り替えません。`claude -p` は既定で無効です。提供元の自動化の許容範囲がはっきりしない場合は、対話的な作業に限るか、別途承認された API 経路を使います。モデル名と推論オプションは仮定せず、runtime ごとに確認します。
-- **検証されていないものは止める。** provider、OS、CLI version について確認されていない capability は、使えないものとして扱います。
+- **検証されていないものは止める。** provider、OS、CPU architecture、CLI version について確認されていない capability は、使えないものとして扱います。
 - **Control Plane が決め、Worker が実行する。** すべての制御要求は Control Plane の認証、認可、方針、監査を通ります。console 自体は命令の権限を持ちません。
 - **Go-first の modular monolith。** Control Plane の binary 一つと Worker の binary 一つから始め、サービスは既存の interface に沿って後で分割します（[ADR-001](docs/adr/ADR-001.md)）。
 - **主張より証拠。** 結果は、それを出したコマンドとともに記録します。プラットフォームは証拠が裏付ける最も強い検証状態でのみ記述し、mock test は provider 連携として数えません。
@@ -51,7 +51,7 @@ AEOS は [PRD](docs/PRD.md) に書かれた二つの問題を扱います。Skil
 |---|---|---|
 | ID と tenant | 一回限りの設定 code、passphrase によるログイン、cookie セッション、PostgreSQL の row-level security を使う tenant、owner/admin/member の役割 | 実装済み |
 | Worker の登録 | 一回限りの登録 code、Worker 上で生成する key pair、内部 CA が発行する短期の client 証明書、更新と失効 | 実装済み |
-| Worker の接続 | 専用の gateway listener への外向き mTLS gRPC stream、heartbeat と lease、再接続後の replay、WSS fallback | 実装済み |
+| Worker の接続 | 専用の gateway listener への外向き mTLS gRPC stream、heartbeat と lease、再接続後の replay、任意の WSS fallback（既定では無効） | 実装済み |
 | 設定ストア | Git bundle のアップロード、パス・サイズ・秘密情報の検査、compare-and-swap による公開、scope ごとの署名付き revision、新しい revision として行う rollback | 実装済み |
 | 設定の同期 | Worker が revision を取得して検証し、原子的に適用し、local の変更を公開し、3-way merge を行い、競合はそのマシンに残します | 進行中：データ安全性の修正（task P1-003J）がレビュー中です |
 | Event と監査 | tenant ごとの event ストアと replay 付きの SSE、hash chain の監査ログとその検証・書き出し | 実装済み |
@@ -65,7 +65,7 @@ AEOS は [PRD](docs/PRD.md) に書かれた二つの問題を扱います。Skil
 | セッション、run、agent の監視 | 仕様のみ | 計画 (P2–P3) |
 | Multi-agent orchestration | 仕様のみ | 計画 (P3) |
 | Windows native Worker | cross compile のみ。Windows 向けの実装はありません | 計画 (P2) |
-| 知識と記憶、自律 SDLC、進化、企業向け機能 | ロードマップのみ | 計画 (P4–P7) |
+| 知識と記憶、自律 SDLC、進化、企業向け機能 | 仕様のみ | 計画 (P4–P7) |
 
 ## システムアーキテクチャ
 
@@ -138,7 +138,7 @@ sequenceDiagram
 
 - private key は Worker の外に出ません。OS keychain に保管し、それができない場合は所有者だけが読めるファイルに置きます。その場合、Worker は保護の水準を「弱い」と報告します。
 - gateway は発行の記録がある証明書だけを受け付けます。証明書は stream 上で更新され、gateway 自身の証明書を替える手順は [WORKER_RENEWAL.md](docs/runbooks/WORKER_RENEWAL.md) にあります。
-- 転送は TLS 1.3 上の gRPC で、同じ listener で認証付きの WebSocket（WSS）fallback に対応します。制御の update は保存され、再接続後に replay されます。
+- 転送は TLS 1.3 上の gRPC です。同じ listener での認証付き WebSocket（WSS）fallback は実装されていますが、既定では無効です。Control Plane を `--gateway-wss` 付きで起動した場合にのみ受け付け、Compose の定義はこの option を渡しません。制御の update は保存され、再接続後に replay されます。
 - 詳細：[Worker 仕様](docs/specifications/WORKER.md)、[ADR-011](docs/adr/ADR-011.md)、[ADR-013](docs/adr/ADR-013.md)、[ADR-031](docs/adr/ADR-031.md)、[ADR-033](docs/adr/ADR-033.md)。
 
 ## Multi-Agent Orchestration
@@ -151,7 +151,7 @@ sequenceDiagram
 
 状態：**計画 (P2)**。adapter の code はなく、製品が AI provider を呼び出したこともありません。
 
-[runtime 仕様](docs/specifications/RUNTIME.md)の契約には、必須の operation が五つあります（`Probe`、`Validate`、`Start`、`Cancel`、`Status`）。すべての capability は、provider、OS、CLI version の組み合わせごとに五つの対応状態のいずれかを持ちます：`SUPPORTED`、`APPROVAL_REQUIRED`、`DISABLED_BY_POLICY`、`UNSUPPORTED`、`UNVERIFIED`。実行できるのは一つ目と、承認の記録がある二つ目だけです。使用量と費用の値には `ACTUAL`、`ESTIMATED`、`UNKNOWN`、`UNSUPPORTED` のいずれかを付けます。
+[runtime 仕様](docs/specifications/RUNTIME.md)の契約には、必須の operation が五つあります（`Probe`、`Validate`、`Start`、`Cancel`、`Status`）。すべての capability は、provider、OS、CPU architecture、CLI version の組み合わせごとに五つの対応状態のいずれかを持ちます：`SUPPORTED`、`APPROVAL_REQUIRED`、`DISABLED_BY_POLICY`、`UNSUPPORTED`、`UNVERIFIED`。実行できるのは一つ目と、承認の記録がある二つ目だけです。使用量と費用の値には `ACTUAL`、`ESTIMATED`、`UNKNOWN`、`UNSUPPORTED` のいずれかを付けます。
 
 計画している provider は Claude Code、Codex CLI、そして三つ目として Google Antigravity CLI です（[ADR-005](docs/adr/ADR-005.md)）。provider adapter は OS Adapter を通してのみ OS に触れます（[ADR-040](docs/adr/ADR-040.md)）。認証情報はマシン上の提供元の client の中に残り、Control Plane は状態と参照だけを持ちます。[CLI capability matrix](docs/CLI_CAPABILITY_MATRIX.md) は、2026-12-19 に提供元の文書と local の `--help` 出力だけから、ログインせずに作成した時点の記録で、P2 で改めて probe します。
 
@@ -172,7 +172,7 @@ flowchart TD
   learn["Worker B learns the new head"]
   verify{"Worker B verifies signature,<br/>sequence, pack and file hashes"}
   keep["Previous revision stays in place"]
-  apply["Atomic apply on machine B<br/>locally changed files are not overwritten"]
+  apply["Atomic apply on machine B"]
   report["Applied revision reported<br/>and shown in the console"]
   edit --> detect --> publish --> checks
   checks -- fail --> reject
@@ -185,11 +185,12 @@ flowchart TD
   verify -- pass --> apply --> report
 ```
 
+意図した規則は、ファイルが前の revision の置いた内容のままである場合に限り、Worker がそのファイルを置き換えるか削除する、というものです。この commit では、その規則がすべての場合に守られるわけではありません。[P1 gate 報告書](context/gates/P1_GATE.md)は、task P1-003J が修正している動作を三つ記録しています。2 秒を超える間を置いて書き継いだ内容は、ファイルが完成する前に公開されることがあります。公開を送信している間に元に戻したファイルは、公開した内容で上書きされることがあります。Worker が revision を置くまさにその瞬間の保存は、そのマシンで失われることがあります。
+
 - 現在同期されるのは、`--sync-dir` で Worker に渡した directory です。`personal` は所有者の scope で自動的に公開され、`shared` は組織の scope で受け取るだけです（owner と admin が API で公開します）。AI CLI の実際の設定 directory には触れません。
-- revision は manifest を持つ Git commit で、Control Plane が Ed25519 で署名します。認証情報のファイル、マシンのパス、セッションの記録、実行ファイルは拒否され、アップロードは gitleaks で検査されます。
+- revision は manifest を持つ Git commit で、Control Plane が Ed25519 で署名します。アップロードが拒否されるのは次の場合です。パスが、既知の認証情報ファイル名、鍵ファイルの接頭辞と拡張子、セッションの directory とファイルの一覧に該当する場合。ファイルが実行ファイルである場合。内容に、認識できる形式でマシンの home directory のパスが含まれる場合。gitleaks の既定のルールが秘密情報を検出した場合。これらの検査が捕まえるのは認識できるものだけです。ルールにない形式の token、短いパスワード、別の形式のマシンのパスは通過し、公開された revision は削除できません（[ADR-014](docs/adr/ADR-014.md)）。秘密情報は同期する directory に置かないでください。
 - rollback は以前の revision の内容を新しい revision として公開します。履歴は書き換えません。
-- どのファイルが Skill、prompt、ルール、MCP server、plugin、hook であるかを把握し、provider ごとの形式に変換する registry は P2 の計画です（task P2-015）。
-- 残っている作業：P1 gate の報告書は、local の編集を失う、または書きかけの内容を公開するおそれのある動作を三つ挙げています。その修正が task P1-003J です。
+- どのファイルが Skill、prompt、ルール、MCP server、plugin、hook であるかを把握し、provider ごとの形式に変換する registry は P2 の計画です（task P2-015）。hook とそのほかの実行ファイルについては一覧と表示までが計画で、配布は別途の承認があるまで無効のままです。
 - 詳細：[同期仕様](docs/specifications/SYNC.md)、[ADR-014](docs/adr/ADR-014.md)–[ADR-017](docs/adr/ADR-017.md)、[ADR-034](docs/adr/ADR-034.md)。
 
 ## ID、セキュリティ、ガバナンス
@@ -199,7 +200,7 @@ flowchart TD
 - argon2id の passphrase verifier を使う local ログインと、`HttpOnly`、`SameSite` のセッション cookie。別の origin からの状態変更要求は拒否します。bearer token はありません（[ADR-010](docs/adr/ADR-010.md)）。
 - tenant と actor はセッションからのみ決まります。PostgreSQL の row-level security と分離した database role が tenant の境界を守ります（[ADR-006](docs/adr/ADR-006.md)）。役割の判定は Go code 内の固定の表で、既定は拒否です（[ADR-012](docs/adr/ADR-012.md)）。
 - Worker の ID は内部 CA が発行した mTLS の client 証明書です。発行した証明書をすべて記録し、失効できます（[ADR-011](docs/adr/ADR-011.md)）。
-- tenant ごとの hash chain の監査ログと、`aeos-controlplane audit verify`、`export`（[ADR-024](docs/adr/ADR-024.md)）。
+- tenant ごとの hash chain の監査ログと、Control Plane の `audit verify`、`audit export` コマンド（[ADR-024](docs/adr/ADR-024.md)）。
 - サプライチェーンの検査（`make supply-chain`：SBOM、脆弱性とライセンスの報告）と、完全な commit id で固定した CI の action（[ADR-032](docs/adr/ADR-032.md)）。
 
 計画：OIDC と企業向け SSO、方針 engine（OPA）、リスクに基づく承認、sandbox と egress の許可リスト（[セキュリティ仕様](docs/specifications/SECURITY.md)）。[脅威モデル](docs/security/THREAT_MODEL.md)は、どの統制が実装済みで、どの統制が仕様のみかを記録しています。認証と認可の流れは [DIAGRAMS.md](docs/architecture/DIAGRAMS.md#7-authentication-and-authorization) にあります。
@@ -231,7 +232,7 @@ macOS、Linux、Windows にまたがる分散構成は [DIAGRAMS.md](docs/archit
 
 ## 技術スタック
 
-使用中のもの。version は [`mise.toml`](mise.toml)、[`go.mod`](go.mod)、[`web/package.json`](web/package.json) で固定しています（[ADR-004](docs/adr/ADR-004.md)、[ADR-009](docs/adr/ADR-009.md)）。
+使用中のもの。ツールの version は [`mise.toml`](mise.toml)、Go module は [`go.mod`](go.mod)、web の依存関係は [`web/package.json`](web/package.json)、PostgreSQL の image は [`deploy/compose/compose.yaml`](deploy/compose/compose.yaml) で固定しています。Git は最小 version だけを定めており、host の Docker と Compose は固定していません（[ADR-004](docs/adr/ADR-004.md)、[ADR-009](docs/adr/ADR-009.md)）。
 
 | 層 | 技術 |
 |---|---|
@@ -268,7 +269,12 @@ context/        project status, tasks, handoff, gate reports, backlog, evidence
 
 以下の手順は local の開発用配備を起動します。macOS arm64 の Docker Desktop と CI の Linux amd64 で実行したことがあります。本番配備ではなく、2 台のマシンでの検証の代わりにもなりません。
 
-前提：管理者ではないアカウント、mise、Compose plugin 付きの Docker Engine（これまでの実行は Engine 28 と 29）、Python 3.9 以上、OpenSSL、Git 2.38 以上。
+何かを実行する前に [COMPOSE.md](docs/runbooks/COMPOSE.md) を読んでください。手順の原本はその文書で、以下は要約です。その runbook が挙げる前提：
+
+- 管理者ではないアカウント。
+- マシンと同じ architecture の local Docker Engine 28 以上と、Compose 2.26 以上。Engine 28 より前では、`127.0.0.1` に公開した port に同じ network segment のほかのマシンから到達できることがあります。リモートの Docker は使いません。
+- Python 3.9 以上、OpenSSL、mise。Worker のために `PATH` 上の Git。
+- 開発用ユーザーの home directory と Docker のディスクには、暗号化されたストレージ。
 
 ```sh
 mise install                  # toolchain pinned in mise.toml
@@ -280,11 +286,11 @@ mise exec -- make dev-code    # print the one-time setup code for /setup
 2. Worker の画面で登録 code を発行します。host 上で Worker を登録して起動します。
 
    ```sh
-   bin/worker enroll --server <host:port> --server-fingerprint <fingerprint>
+   bin/worker enroll --server <host:gateway-port> --server-fingerprint <fingerprint>
    bin/worker run --sync-dir <directory>
    ```
 
-   登録 code は flag ではなく、標準入力または `AEOS_ENROLLMENT_CODE` から読み取ります。`--sync-dir` には専用の directory を使います。
+   `--server` には web の port ではなく Worker gateway のアドレス（既定の port は 8443）を渡し、fingerprint は Worker の画面に表示されたものを使います。登録 code は flag ではなく、標準入力または `AEOS_ENROLLMENT_CODE` から読み取ります。`--sync-dir` には専用の directory を使います。
 3. `mise exec -- make dev-down` で配備を停止します。database の volume と開発用 directory は残ります。
 
 port、directory、証明書の更新、復旧は [COMPOSE.md](docs/runbooks/COMPOSE.md) と [RECOVERY.md](docs/runbooks/RECOVERY.md) に、2 台のマシンでの手順は [P1_GATE_SMOKE.md](docs/runbooks/P1_GATE_SMOKE.md) にあります。
@@ -305,34 +311,52 @@ port、directory、証明書の更新、復旧は [COMPOSE.md](docs/runbooks/COM
 | `mise exec -- make docs-check` | 方針、追跡表、受け入れテスト、CI workflow のルールの整合性と、pull request 監査ツールのテスト。記録を検査するだけで、製品のテストは実行しません |
 | `mise exec -- make supply-chain` | SBOM、脆弱性とライセンスの報告 |
 
-開発は [AGENTS.md](AGENTS.md) に従って AI coding agent が行い、方針の変更と high-risk の変更は所有者が承認します。agent は提供元の CLI に公式の方法でログインし、[`prompts/MASTER_PROMPT.md`](prompts/MASTER_PROMPT.md) と [`prompts/phases/`](prompts/phases/) にある現在の Phase の prompt から始めます。task ごとに、[`context/ACTIVE_TASKS.yaml`](context/ACTIVE_TASKS.yaml) の id、専用の worktree と branch（`agent/<task-id>-<attempt>`）、pull request があります。
+開発は [AGENTS.md](AGENTS.md) に従って AI coding agent が行い、方針の変更と high-risk の変更は所有者が承認します。提供元の CLI には、利用者が公式 client で自らログインします。agent はそのログイン済みの環境で作業し、認証情報を扱いません。agent は [`prompts/MASTER_PROMPT.md`](prompts/MASTER_PROMPT.md) と [`prompts/phases/`](prompts/phases/) にある現在の Phase の prompt から始めます。task ごとに、id、専用の worktree と branch（`agent/<task-id>-<attempt>`）、pull request があります。現在の Phase の task は [`context/ACTIVE_TASKS.yaml`](context/ACTIVE_TASKS.yaml) にあり、状態の履歴 [`context/PROJECT_STATUS.md`](context/PROJECT_STATUS.md) は merge の後に更新します。
 
 ```mermaid
 flowchart TD
-  task["Task from ACTIVE_TASKS<br/>own worktree and branch"]
+  task["Task with its own worktree and branch"]
   impl["Implementation and self-check"]
   pr["Pull request"]
   ci{"CI on the latest commit"}
-  review{"Two independent reviews:<br/>another provider's model<br/>and a fresh-context reviewer"}
-  fix["Fix, then re-review the changed scope"]
+  cifix["Fix the failure"]
+  r1["First reviewer:<br/>the provider that did not implement the range"]
+  r2["Second reviewer:<br/>a fresh-context reviewer"]
+  collect["Both review reports received"]
+  findings{"High or medium findings?"}
+  fix["Fix in one batch"]
+  rereview["Each reviewer re-reads the changed scope<br/>and closes its findings"]
+  conds["Merge conditions checked:<br/>acceptance criteria met<br/>unit, integration and regression tests pass<br/>CI passes on the latest commit<br/>both reviews passed<br/>security and architecture policies observed<br/>base is the current main, no conflict<br/>history kept, rollback possible<br/>branch protection and required approvals met"]
+  ok{"All met?"}
+  report["No merge, reported"]
   risk{"High-risk change?<br/>migrations, auth, secrets,<br/>new dependencies, gate files"}
   owner["Explicit owner approval"]
   merge["Squash merge into main"]
   post["CI on main, status documents updated"]
   task --> impl --> pr
   pr --> ci
-  pr --> review
-  ci -- fail --> fix
-  review -- "high or medium findings" --> fix
-  fix --> pr
-  ci -- pass --> risk
-  review -- pass --> risk
+  pr --> r1
+  pr --> r2
+  ci -- fail --> cifix --> pr
+  r1 --> collect
+  r2 --> collect
+  collect --> findings
+  findings -- yes --> fix --> rereview --> findings
+  findings -- no --> conds
+  ci -- pass --> conds
+  conds --> ok
+  ok -- no --> report
+  ok -- yes --> risk
   risk -- yes --> owner --> merge
   risk -- no --> merge
   merge --> post
 ```
 
-変更を書いた agent は、その変更をレビューも承認もしません。ルールは [AGENTS.md](AGENTS.md)、[ADR-018](docs/adr/ADR-018.md)、[ADR-027](docs/adr/ADR-027.md)、[ADR-035](docs/adr/ADR-035.md) にあり、CI は [ADR-032](docs/adr/ADR-032.md) と [CI_RUNNERS.md](docs/runbooks/CI_RUNNERS.md) が説明しています。P3 までは Claude Code を中心に開発し、別の提供元の model（Codex CLI）が最初の独立 reviewer です。P4 からは AEOS 自身の orchestrator と二つ以上の provider で開発する計画で、これは [Development Transition Gate](docs/DEVELOPMENT_TRANSITION.md) に依存します。その gate の 10 の条件はまだ実行されていません。
+変更を書いた agent は、その変更をレビューも承認もしません。二人の reviewer が互いに独立して、可能なら同じ commit で変更を読みます。一人目は、レビュー対象の範囲を実装していない provider の model です。Claude Code が実装した場合は Codex CLI、Codex が実装した場合は新しい文脈の Claude Code reviewer です。二人目は、作成者の文脈も結論も受け取っていない新しい文脈の reviewer です。一回分の修正は両方の報告書が届いてから始め、指摘はそれを出した reviewer が閉じます。
+
+pull request は、[AGENTS.md](AGENTS.md) の条件がすべて満たされた場合に限り、所有者に確認せずに merge します。条件は、受け入れ基準の充足、単体・統合・回帰テストの合格、最新 commit での CI の合格、二つのレビューの合格、セキュリティとアーキテクチャの方針の順守、base が現在の `main` で conflict がないこと、変更履歴があり rollback できること、対象 branch の保護ルールと必須の承認を満たすことです。一つでも満たされなければ merge せずに報告します。high-risk の変更は、条件がすべて満たされていても所有者の明示的な承認を待ちます。
+
+詳細は [ADR-018](docs/adr/ADR-018.md)、[ADR-027](docs/adr/ADR-027.md)、[ADR-035](docs/adr/ADR-035.md) にあり、CI は [ADR-032](docs/adr/ADR-032.md) と [CI_RUNNERS.md](docs/runbooks/CI_RUNNERS.md) が説明しています。P3 までは Claude Code を中心に開発します。P4 からは AEOS 自身の orchestrator と二つ以上の provider で開発する計画で、これは [Development Transition Gate](docs/DEVELOPMENT_TRANSITION.md) に依存します。その gate の 10 の条件はまだ実行されていません。
 
 ## 現在の実装状況
 
@@ -345,7 +369,7 @@ flowchart TD
 | P2–P7 | 計画。 |
 
 - 2026-12-24 の [P1 gate 報告書](context/gates/P1_GATE.md)は、exit criteria 19 項目のうち 16 項目を充足と評価しています。これは作成側の評価で、gate は改めて判定されます。
-- gate の前に残っているもの：task P1-003J の同期データ安全性の修正（[pull request #50](https://github.com/heracles-jo/ai-engineering-os/pull/50)、レビュー中）、そして merge 後の code で 2 台のマシンの同期とリソース使用量を測り直すこと。
+- gate の前に残っているもの：task P1-003J の同期データ安全性の修正（[pull request #50](https://github.com/heracles-jo/ai-engineering-os/pull/50)、レビュー中）、merge 後の code で 2 台のマシンの同期とリソース使用量を測り直すこと、そして再評価した gate 報告書を現在の `main` に照らして読む二つの独立レビュー（[ADR-038](docs/adr/ADR-038.md)）。
 - 30 の方針の受け入れテスト（[`evals/CASES.json`](evals/CASES.json)）：`PASSED` 1、`PARTIAL` 11、`NOT_RUN` 18。`NOT_RUN` のうち 17 件は P2 以降で初めて対象になるものです。
 - 接続されている AI provider はなく、本番環境に配備したものもありません。
 
@@ -388,7 +412,7 @@ flowchart LR
 
 このプロジェクトの公式 Reference は五つの open source プロジェクトです。それぞれを固定した commit で読んだだけで、インストール、build、実行はしていません。分析と、アイデアごとの判定は [REFERENCE_ANALYSIS.md](docs/architecture/REFERENCE_ANALYSIS.md) と[差分分析](docs/architecture/COMMAND_CENTER_GAP.md)の第 5 節・第 6 節に、Reference の使い方のルールは [ADR-039](docs/adr/ADR-039.md) にあります。
 
-**直接の技術採用：なし。** どの Reference の code、protocol 定義、schema、画面の文言、asset もこのリポジトリにはなく、依存関係でもありません。五つとも設計上の参考です。そのアイデアを AEOS 自身の決定と照らし合わせており、P2 以降の task は関連する source を読み直したうえで独立に設計します。P2 は始まっていないため、その手順に従った実装はまだありません。
+**直接の技術採用：なし。** どの Reference の code、protocol 定義、schema、画面の文言、asset もこのリポジトリにはなく、依存関係でもありません。五つとも設計上の参考で、そのアイデアを AEOS 自身の決定と照らし合わせています。P2 以降は、関連する Reference がある task が ADR-039 の手順に従います。記録済みの分析が同じ機能を同じ commit で扱っていればその分析を再利用し、version、機能、または記録された根拠が必要とする箇所に限って Reference の source を読み、設計は独立に行います。P2 は始まっていないため、その手順に従った実装はまだありません。
 
 | Reference | 参考にした領域 | 記録が示すこと |
 |---|---|---|

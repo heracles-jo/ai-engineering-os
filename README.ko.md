@@ -6,13 +6,13 @@
 
 AI Engineering OS(AEOS, 가칭)는 여러 장비에서 상용 AI coding CLI를 써서 하는 소프트웨어 개발을 관리하기 위한 self-hosted control plane이며, 개발 중입니다. Go로 작성한 Control Plane이 신원, tenant, 서명된 설정 revision, event, 감사 기록을 관리하고, 각 장비의 native Worker가 mTLS로 Control Plane에 접속해 Control Plane이 게시한 내용을 적용합니다. 프로젝트는 여덟 단계(P0–P7) 가운데 P1에 있습니다. 장비 등록, Worker 연결, 설정 동기화, 첫 console 화면은 `main`에 있습니다. AI provider adapter, multi-agent orchestration, agent 모니터링, Windows 지원은 명세만 있고 구현되지 않았습니다.
 
-이 문서는 영어 [README.md](README.md)의 번역입니다. 기준 문서는 영어판이며, 두 문서가 다르면 영어판이 맞습니다. 이 저장소의 설계 문서, ADR, 상태 기록은 한국어로 작성되어 있습니다.
+이 문서는 영어 [README.md](README.md)의 번역입니다. 기준 문서는 영어판이며, 두 문서가 다르면 영어판이 맞습니다. 다이어그램의 label과 code block은 영어 그대로 둡니다. 이 저장소의 설계 문서, ADR, 상태 기록은 한국어로 작성되어 있습니다.
 
 ## 프로젝트 개요
 
 AEOS는 [PRD](docs/PRD.md)가 적은 두 가지 문제를 다룹니다. Skill, prompt, 규칙, MCP 설정을 장비 사이에서 손으로 맞춰야 하고, AI 도구마다 세션과 쌓인 경험이 따로 흩어집니다. 목표는 여러 장비와 provider에 걸친 AI 기반 개발을 하나의 console에서 운영하는 것이며, 개인용으로 시작해 조직으로 확장합니다.
 
-이 저장소는 binary 두 개를 만듭니다.
+이 저장소는 binary 두 개를 만듭니다. program이 스스로 밝히는 이름은 `aeos-controlplane`과 `aeos-worker`이고, `make build`가 만드는 파일은 `bin/controlplane`과 `bin/worker`입니다.
 
 - `aeos-controlplane`: REST API, event stream, Worker gateway, 설정 저장소, 내장 web console.
 - `aeos-worker`: 장비를 등록하고 Control Plane과의 stream을 유지하며 소유자의 설정을 따릅니다. 아직 AI task를 실행하지 않습니다.
@@ -29,7 +29,7 @@ AEOS는 [PRD](docs/PRD.md)가 적은 두 가지 문제를 다룹니다. Skill, p
 
 - **정책 우선.** 정책 30개가 최상위 요구사항입니다. 정책을 바꾸려면 ADR과 소유자의 승인이 필요합니다.
 - **상용 AI만, 공식 수단으로만.** local 모델(Ollama, Hermes)은 대상이 아닙니다. 구독 로그인은 사용자의 장비에 있는 공급자의 공식 client 안에서만 합니다. AEOS는 자격 증명을 수집·중계·공유하지 않고, quota를 우회하지 않으며, 유료 API로 조용히 전환하지 않습니다. `claude -p`는 기본으로 꺼져 있습니다. 공급자의 자동화 허용 범위가 불명확하면 대화형 작업으로 제한하거나 별도로 승인된 API 경로를 씁니다. 모델 이름과 추론 옵션은 가정하지 않고 runtime별로 확인합니다.
-- **검증되지 않은 것은 막습니다.** provider, OS, CLI version에 대해 확인되지 않은 capability는 쓸 수 없는 것으로 다룹니다.
+- **검증되지 않은 것은 막습니다.** provider, OS, CPU architecture, CLI version에 대해 확인되지 않은 capability는 쓸 수 없는 것으로 다룹니다.
 - **Control Plane이 결정하고 Worker가 실행합니다.** 모든 제어 요청은 Control Plane의 인증, 권한, 정책, 감사를 거칩니다. console 자체에는 명령 권한이 없습니다.
 - **Go-first modular monolith.** Control Plane binary 하나와 Worker binary 하나로 시작하고, 서비스는 기존 interface를 따라 나중에 분리합니다([ADR-001](docs/adr/ADR-001.md)).
 - **주장보다 증거.** 결과는 그것을 낸 명령과 함께 기록합니다. 플랫폼은 증거가 뒷받침하는 가장 강한 검증 상태로만 적고, mock test는 provider 연동으로 치지 않습니다.
@@ -51,7 +51,7 @@ AEOS는 [PRD](docs/PRD.md)가 적은 두 가지 문제를 다룹니다. Skill, p
 |---|---|---|
 | 신원과 tenant | 일회용 설정 code, passphrase 로그인, cookie 세션, PostgreSQL row-level security를 쓰는 tenant, owner/admin/member 역할 | 구현됨 |
 | Worker 등록 | 일회용 등록 code, Worker에서 만드는 key pair, 내부 CA가 발급하는 단기 client 인증서, 갱신과 폐기 | 구현됨 |
-| Worker 연결 | 전용 gateway listener로 나가는 mTLS gRPC stream, heartbeat와 lease, 재접속 뒤 replay, WSS fallback | 구현됨 |
+| Worker 연결 | 전용 gateway listener로 나가는 mTLS gRPC stream, heartbeat와 lease, 재접속 뒤 replay, 선택 사항인 WSS fallback(기본은 꺼짐) | 구현됨 |
 | 설정 저장소 | Git bundle 업로드, 경로·크기·비밀 검사, compare-and-swap 게시, scope별 서명된 revision, 새 revision으로 하는 rollback | 구현됨 |
 | 설정 동기화 | Worker가 revision을 받아 검증하고 원자적으로 적용하며, local 변경을 게시하고, 3-way 병합을 하고, 충돌은 그 장비에 남깁니다 | 진행 중: 데이터 안전성 수정(task P1-003J)이 리뷰 중입니다 |
 | Event와 감사 | tenant별 event 저장소와 replay를 지원하는 SSE, hash chain 감사 기록과 그 검증·내보내기 | 구현됨 |
@@ -65,7 +65,7 @@ AEOS는 [PRD](docs/PRD.md)가 적은 두 가지 문제를 다룹니다. Skill, p
 | 세션, run, agent 모니터링 | 명세만 있음 | 계획 (P2–P3) |
 | Multi-agent orchestration | 명세만 있음 | 계획 (P3) |
 | Windows native Worker | cross compile만 됩니다. Windows용 구현은 없습니다 | 계획 (P2) |
-| 지식과 기억, 자율 SDLC, 진화, 기업용 기능 | 로드맵만 있음 | 계획 (P4–P7) |
+| 지식과 기억, 자율 SDLC, 진화, 기업용 기능 | 명세만 있음 | 계획 (P4–P7) |
 
 ## 시스템 아키텍처
 
@@ -138,7 +138,7 @@ sequenceDiagram
 
 - private key는 Worker 밖으로 나가지 않습니다. OS keychain에 보관하고, 그것이 안 되면 소유자만 읽을 수 있는 파일에 두며 이때 Worker는 보호 수준을 "약함"으로 보고합니다.
 - gateway는 발급 기록이 있는 인증서만 받습니다. 인증서는 stream 위에서 갱신되고, gateway 자신의 인증서를 바꾸는 절차는 [WORKER_RENEWAL.md](docs/runbooks/WORKER_RENEWAL.md)에 있습니다.
-- 전송은 TLS 1.3 위의 gRPC이고, 같은 listener에서 인증된 WebSocket(WSS) fallback을 지원합니다. 제어 update는 저장되었다가 재접속 뒤에 replay됩니다.
+- 전송은 TLS 1.3 위의 gRPC입니다. 같은 listener의 인증된 WebSocket(WSS) fallback은 구현되어 있으나 기본으로 꺼져 있습니다. Control Plane을 `--gateway-wss`로 시작해야 받으며, Compose 구성은 이 option을 주지 않습니다. 제어 update는 저장되었다가 재접속 뒤에 replay됩니다.
 - 상세: [Worker 명세](docs/specifications/WORKER.md), [ADR-011](docs/adr/ADR-011.md), [ADR-013](docs/adr/ADR-013.md), [ADR-031](docs/adr/ADR-031.md), [ADR-033](docs/adr/ADR-033.md).
 
 ## Multi-Agent Orchestration
@@ -151,7 +151,7 @@ sequenceDiagram
 
 상태: **계획 (P2)**. adapter code는 없으며, 제품이 AI provider를 호출한 적도 없습니다.
 
-[runtime 명세](docs/specifications/RUNTIME.md)의 계약에는 필수 operation이 다섯 개 있습니다(`Probe`, `Validate`, `Start`, `Cancel`, `Status`). 모든 capability는 provider, OS, CLI version의 조합마다 지원 상태 다섯 가운데 하나를 갖습니다: `SUPPORTED`, `APPROVAL_REQUIRED`, `DISABLED_BY_POLICY`, `UNSUPPORTED`, `UNVERIFIED`. 실행되는 것은 첫째, 그리고 승인 기록이 있는 둘째뿐입니다. 사용량과 비용의 값에는 `ACTUAL`, `ESTIMATED`, `UNKNOWN`, `UNSUPPORTED` 가운데 하나를 함께 적습니다.
+[runtime 명세](docs/specifications/RUNTIME.md)의 계약에는 필수 operation이 다섯 개 있습니다(`Probe`, `Validate`, `Start`, `Cancel`, `Status`). 모든 capability는 provider, OS, CPU architecture, CLI version의 조합마다 지원 상태 다섯 가운데 하나를 갖습니다: `SUPPORTED`, `APPROVAL_REQUIRED`, `DISABLED_BY_POLICY`, `UNSUPPORTED`, `UNVERIFIED`. 실행되는 것은 첫째, 그리고 승인 기록이 있는 둘째뿐입니다. 사용량과 비용의 값에는 `ACTUAL`, `ESTIMATED`, `UNKNOWN`, `UNSUPPORTED` 가운데 하나를 함께 적습니다.
 
 계획한 provider는 Claude Code, Codex CLI, 그리고 세 번째로 Google Antigravity CLI입니다([ADR-005](docs/adr/ADR-005.md)). provider adapter는 OS Adapter를 통해서만 운영체제에 닿습니다([ADR-040](docs/adr/ADR-040.md)). 자격 증명은 장비에 있는 공급자의 client 안에 남고, Control Plane은 상태와 참조만 갖습니다. [CLI capability matrix](docs/CLI_CAPABILITY_MATRIX.md)는 2026-12-19에 공급자 문서와 local `--help` 출력만으로, 로그인 없이 작성한 시점 기록이며 P2에서 다시 probe합니다.
 
@@ -172,7 +172,7 @@ flowchart TD
   learn["Worker B learns the new head"]
   verify{"Worker B verifies signature,<br/>sequence, pack and file hashes"}
   keep["Previous revision stays in place"]
-  apply["Atomic apply on machine B<br/>locally changed files are not overwritten"]
+  apply["Atomic apply on machine B"]
   report["Applied revision reported<br/>and shown in the console"]
   edit --> detect --> publish --> checks
   checks -- fail --> reject
@@ -185,11 +185,12 @@ flowchart TD
   verify -- pass --> apply --> report
 ```
 
+의도한 규칙은 파일이 이전 revision이 놓은 내용 그대로일 때에만 Worker가 그 파일을 바꾸거나 지운다는 것입니다. 이 commit에서는 그 규칙이 모든 경우에 지켜지지는 않습니다. [P1 gate 보고서](context/gates/P1_GATE.md)는 task P1-003J가 고치고 있는 동작 세 가지를 기록합니다. 2초 넘게 쉬었다가 이어 쓴 내용은 파일이 완성되기 전에 게시될 수 있고, 게시를 보내는 사이에 되돌린 파일은 게시한 내용으로 덮어써질 수 있으며, Worker가 revision을 놓는 바로 그 순간의 저장은 그 장비에서 잃을 수 있습니다.
+
 - 지금 동기화되는 것은 `--sync-dir`로 Worker에 준 directory입니다. `personal`은 소유자의 scope로 자동 게시되고, `shared`는 조직의 scope로 받기만 합니다(owner와 admin이 API로 게시합니다). AI CLI의 실제 설정 directory는 건드리지 않습니다.
-- revision은 manifest가 있는 Git commit이고 Control Plane이 Ed25519로 서명합니다. 자격 증명 파일, 장비 경로, 세션 기록, 실행 파일은 거부되며 업로드는 gitleaks로 검사합니다.
+- revision은 manifest가 있는 Git commit이고 Control Plane이 Ed25519로 서명합니다. 업로드는 다음의 경우에 거부됩니다. 경로가 알려진 자격 증명 파일 이름, key 파일의 접두어와 확장자, 세션 directory와 파일의 목록에 해당할 때, 파일이 실행 파일일 때, 내용에 인식되는 형식의 장비 home directory 경로가 들어 있을 때, gitleaks의 기본 규칙이 비밀 값을 찾았을 때입니다. 이 검사는 아는 것만 잡습니다. 규칙에 없는 형식의 token, 짧은 비밀번호, 다른 형식의 장비 경로는 통과하며, 게시된 revision은 지울 수 없습니다([ADR-014](docs/adr/ADR-014.md)). 비밀 값은 동기화 directory에 두지 마십시오.
 - rollback은 이전 revision의 내용을 새 revision으로 게시합니다. 이력을 고쳐 쓰지 않습니다.
-- 어느 파일이 Skill, prompt, 규칙, MCP server, plugin, hook인지를 알고 provider별 형식으로 변환하는 registry는 P2의 계획입니다(task P2-015).
-- 남은 작업: P1 gate 보고서는 local 편집을 잃거나 쓰다 만 내용을 게시할 수 있는 동작 세 가지를 적고 있습니다. 그 수정이 task P1-003J입니다.
+- 어느 파일이 Skill, prompt, 규칙, MCP server, plugin, hook인지를 알고 provider별 형식으로 변환하는 registry는 P2의 계획입니다(task P2-015). hook과 그 밖의 실행 파일은 목록으로 보여 주는 데까지가 계획이고, 배포는 별도 승인이 있을 때까지 꺼 둡니다.
 - 상세: [동기화 명세](docs/specifications/SYNC.md), [ADR-014](docs/adr/ADR-014.md)–[ADR-017](docs/adr/ADR-017.md), [ADR-034](docs/adr/ADR-034.md).
 
 ## 신원, 보안, Governance
@@ -199,7 +200,7 @@ flowchart TD
 - argon2id passphrase verifier를 쓰는 local 로그인과 `HttpOnly`, `SameSite` 세션 cookie. 다른 origin에서 온 상태 변경 요청은 거부합니다. bearer token은 없습니다([ADR-010](docs/adr/ADR-010.md)).
 - tenant와 actor는 세션에서만 정해집니다. PostgreSQL row-level security와 분리된 database role이 tenant 경계를 지킵니다([ADR-006](docs/adr/ADR-006.md)). 역할 판단은 Go code의 고정된 표이며 기본은 거부입니다([ADR-012](docs/adr/ADR-012.md)).
 - Worker의 신원은 내부 CA가 발급한 mTLS client 인증서입니다. 발급한 인증서를 모두 기록하고 폐기할 수 있습니다([ADR-011](docs/adr/ADR-011.md)).
-- tenant별 hash chain 감사 기록과 `aeos-controlplane audit verify`, `export`([ADR-024](docs/adr/ADR-024.md)).
+- tenant별 hash chain 감사 기록과 Control Plane의 `audit verify`, `audit export` 명령([ADR-024](docs/adr/ADR-024.md)).
 - 공급망 검사(`make supply-chain`: SBOM, 취약점과 라이선스 보고서)와, 전체 commit id로 고정한 CI action([ADR-032](docs/adr/ADR-032.md)).
 
 계획: OIDC와 기업 SSO, 정책 engine(OPA), 위험 기반 승인, sandbox와 egress 허용 목록([보안 명세](docs/specifications/SECURITY.md)). [위협 모델](docs/security/THREAT_MODEL.md)은 어떤 통제가 구현되었고 어떤 통제가 명세뿐인지를 기록합니다. 인증과 권한의 흐름은 [DIAGRAMS.md](docs/architecture/DIAGRAMS.md#7-authentication-and-authorization)에 있습니다.
@@ -231,7 +232,7 @@ macOS, Linux, Windows에 걸친 분산 구성은 [DIAGRAMS.md](docs/architecture
 
 ## 기술 스택
 
-사용 중인 것. version은 [`mise.toml`](mise.toml), [`go.mod`](go.mod), [`web/package.json`](web/package.json)에 고정되어 있습니다([ADR-004](docs/adr/ADR-004.md), [ADR-009](docs/adr/ADR-009.md)).
+사용 중인 것. 도구의 version은 [`mise.toml`](mise.toml)에, Go module은 [`go.mod`](go.mod)에, web 의존성은 [`web/package.json`](web/package.json)에, PostgreSQL image는 [`deploy/compose/compose.yaml`](deploy/compose/compose.yaml)에 고정되어 있습니다. Git은 최소 version만 정해져 있고, host의 Docker와 Compose는 고정하지 않습니다([ADR-004](docs/adr/ADR-004.md), [ADR-009](docs/adr/ADR-009.md)).
 
 | 계층 | 기술 |
 |---|---|
@@ -268,7 +269,12 @@ context/        project status, tasks, handoff, gate reports, backlog, evidence
 
 아래 절차는 local 개발 배포를 띄웁니다. macOS arm64의 Docker Desktop과 CI의 Linux amd64에서 실행해 보았습니다. 운영 배포가 아니며, 두 장비에서 하는 검증을 대신하지 않습니다.
 
-준비물: 관리자가 아닌 계정, mise, Compose plugin이 있는 Docker Engine(지금까지 Engine 28과 29에서 실행), Python 3.9 이상, OpenSSL, Git 2.38 이상.
+무엇이든 실행하기 전에 [COMPOSE.md](docs/runbooks/COMPOSE.md)를 읽으십시오. 절차의 원본은 그 문서이고 아래는 요약입니다. 그 runbook이 적은 준비물:
+
+- 관리자가 아닌 계정.
+- 장비와 같은 architecture의 local Docker Engine 28 이상과 Compose 2.26 이상. Engine 28 전에는 `127.0.0.1`에 내놓은 port가 같은 network segment의 다른 장비에서 닿을 수 있습니다. 원격 Docker는 쓰지 않습니다.
+- Python 3.9 이상, OpenSSL, mise. Worker를 위해 `PATH`에 Git.
+- 개발용 사용자의 home directory와 Docker 디스크에는 암호화된 저장소.
 
 ```sh
 mise install                  # toolchain pinned in mise.toml
@@ -280,11 +286,11 @@ mise exec -- make dev-code    # print the one-time setup code for /setup
 2. Worker 화면에서 등록 code를 발급합니다. host에서 Worker를 등록하고 실행합니다.
 
    ```sh
-   bin/worker enroll --server <host:port> --server-fingerprint <fingerprint>
+   bin/worker enroll --server <host:gateway-port> --server-fingerprint <fingerprint>
    bin/worker run --sync-dir <directory>
    ```
 
-   등록 code는 flag가 아니라 표준 입력이나 `AEOS_ENROLLMENT_CODE`에서 읽습니다. `--sync-dir`에는 전용 directory를 씁니다.
+   `--server`에는 web port가 아니라 Worker gateway의 주소(기본 port 8443)를 주고, fingerprint는 Worker 화면에 표시된 것을 씁니다. 등록 code는 flag가 아니라 표준 입력이나 `AEOS_ENROLLMENT_CODE`에서 읽습니다. `--sync-dir`에는 전용 directory를 씁니다.
 3. `mise exec -- make dev-down`으로 배포를 내립니다. database volume과 개발 directory는 남습니다.
 
 port, directory, 인증서 갱신, 복구는 [COMPOSE.md](docs/runbooks/COMPOSE.md)와 [RECOVERY.md](docs/runbooks/RECOVERY.md)에, 두 장비 절차는 [P1_GATE_SMOKE.md](docs/runbooks/P1_GATE_SMOKE.md)에 있습니다.
@@ -305,34 +311,52 @@ port, directory, 인증서 갱신, 복구는 [COMPOSE.md](docs/runbooks/COMPOSE.
 | `mise exec -- make docs-check` | 정책, 추적표, 수용 시험, CI workflow 규칙의 정합성과 pull request 감사 도구의 test. 기록을 검사할 뿐 제품 test를 실행하지 않습니다 |
 | `mise exec -- make supply-chain` | SBOM, 취약점과 라이선스 보고서 |
 
-개발은 [AGENTS.md](AGENTS.md)에 따라 AI coding agent가 수행하고, 정책 변경과 high-risk 변경은 소유자가 승인합니다. agent는 공급자의 CLI에 공식 방식으로 로그인한 뒤 [`prompts/MASTER_PROMPT.md`](prompts/MASTER_PROMPT.md)와 [`prompts/phases/`](prompts/phases/)의 현재 Phase prompt에서 시작합니다. task마다 [`context/ACTIVE_TASKS.yaml`](context/ACTIVE_TASKS.yaml)의 id, 전용 worktree와 branch(`agent/<task-id>-<attempt>`), pull request가 있습니다.
+개발은 [AGENTS.md](AGENTS.md)에 따라 AI coding agent가 수행하고, 정책 변경과 high-risk 변경은 소유자가 승인합니다. 공급자의 CLI에는 사용자가 공식 client로 직접 로그인합니다. agent는 그렇게 로그인된 환경에서 작업하며 자격 증명을 다루지 않습니다. agent는 [`prompts/MASTER_PROMPT.md`](prompts/MASTER_PROMPT.md)와 [`prompts/phases/`](prompts/phases/)의 현재 Phase prompt에서 시작합니다. task마다 id, 전용 worktree와 branch(`agent/<task-id>-<attempt>`), pull request가 있습니다. 현재 Phase의 task는 [`context/ACTIVE_TASKS.yaml`](context/ACTIVE_TASKS.yaml)에 있고, 상태 이력 [`context/PROJECT_STATUS.md`](context/PROJECT_STATUS.md)는 merge 뒤에 갱신합니다.
 
 ```mermaid
 flowchart TD
-  task["Task from ACTIVE_TASKS<br/>own worktree and branch"]
+  task["Task with its own worktree and branch"]
   impl["Implementation and self-check"]
   pr["Pull request"]
   ci{"CI on the latest commit"}
-  review{"Two independent reviews:<br/>another provider's model<br/>and a fresh-context reviewer"}
-  fix["Fix, then re-review the changed scope"]
+  cifix["Fix the failure"]
+  r1["First reviewer:<br/>the provider that did not implement the range"]
+  r2["Second reviewer:<br/>a fresh-context reviewer"]
+  collect["Both review reports received"]
+  findings{"High or medium findings?"}
+  fix["Fix in one batch"]
+  rereview["Each reviewer re-reads the changed scope<br/>and closes its findings"]
+  conds["Merge conditions checked:<br/>acceptance criteria met<br/>unit, integration and regression tests pass<br/>CI passes on the latest commit<br/>both reviews passed<br/>security and architecture policies observed<br/>base is the current main, no conflict<br/>history kept, rollback possible<br/>branch protection and required approvals met"]
+  ok{"All met?"}
+  report["No merge, reported"]
   risk{"High-risk change?<br/>migrations, auth, secrets,<br/>new dependencies, gate files"}
   owner["Explicit owner approval"]
   merge["Squash merge into main"]
   post["CI on main, status documents updated"]
   task --> impl --> pr
   pr --> ci
-  pr --> review
-  ci -- fail --> fix
-  review -- "high or medium findings" --> fix
-  fix --> pr
-  ci -- pass --> risk
-  review -- pass --> risk
+  pr --> r1
+  pr --> r2
+  ci -- fail --> cifix --> pr
+  r1 --> collect
+  r2 --> collect
+  collect --> findings
+  findings -- yes --> fix --> rereview --> findings
+  findings -- no --> conds
+  ci -- pass --> conds
+  conds --> ok
+  ok -- no --> report
+  ok -- yes --> risk
   risk -- yes --> owner --> merge
   risk -- no --> merge
   merge --> post
 ```
 
-변경을 작성한 agent는 그 변경을 리뷰하거나 승인하지 않습니다. 규칙은 [AGENTS.md](AGENTS.md), [ADR-018](docs/adr/ADR-018.md), [ADR-027](docs/adr/ADR-027.md), [ADR-035](docs/adr/ADR-035.md)에 있고, CI는 [ADR-032](docs/adr/ADR-032.md)와 [CI_RUNNERS.md](docs/runbooks/CI_RUNNERS.md)가 설명합니다. P3까지는 Claude Code 중심으로 개발하고 다른 공급자의 model(Codex CLI)이 첫 독립 reviewer입니다. P4부터는 AEOS 자신의 orchestrator와 둘 이상의 provider로 개발할 계획이며, 이는 [Development Transition Gate](docs/DEVELOPMENT_TRANSITION.md)에 달려 있습니다. 그 gate의 조건 열 개는 아직 실행되지 않았습니다.
+변경을 작성한 agent는 그 변경을 리뷰하거나 승인하지 않습니다. reviewer 둘이 서로 독립적으로, 할 수 있으면 같은 commit에서 변경을 봅니다. 첫째는 리뷰하는 범위를 구현하지 않은 provider의 model입니다. Claude Code가 구현했으면 Codex CLI이고, Codex가 구현했으면 새 문맥의 Claude Code reviewer입니다. 둘째는 작성자의 문맥과 결론을 받지 않은 새 문맥의 reviewer입니다. 한 회차의 수정은 두 보고서가 모두 온 뒤에 시작하고, 결함은 그것을 낸 reviewer가 닫습니다.
+
+pull request는 [AGENTS.md](AGENTS.md)의 조건이 모두 충족될 때에만 소유자에게 묻지 않고 merge합니다. 조건은 수용 기준 충족, 단위·통합·회귀 test 통과, 최신 commit의 CI 통과, 두 리뷰의 통과, 보안과 아키텍처 정책 준수, base가 지금의 `main`이고 conflict가 없음, 변경 이력이 있고 rollback할 수 있음, 대상 branch의 보호 규칙과 필수 승인 충족입니다. 하나라도 아니면 merge하지 않고 보고합니다. high-risk 변경은 조건이 모두 충족되어도 소유자의 명시 승인을 기다립니다.
+
+상세는 [ADR-018](docs/adr/ADR-018.md), [ADR-027](docs/adr/ADR-027.md), [ADR-035](docs/adr/ADR-035.md)에 있고, CI는 [ADR-032](docs/adr/ADR-032.md)와 [CI_RUNNERS.md](docs/runbooks/CI_RUNNERS.md)가 설명합니다. P3까지는 Claude Code 중심으로 개발합니다. P4부터는 AEOS 자신의 orchestrator와 둘 이상의 provider로 개발할 계획이며, 이는 [Development Transition Gate](docs/DEVELOPMENT_TRANSITION.md)에 달려 있습니다. 그 gate의 조건 열 개는 아직 실행되지 않았습니다.
 
 ## 현재 구현 상태
 
@@ -345,7 +369,7 @@ flowchart TD
 | P2–P7 | 계획. |
 
 - 2026-12-24의 [P1 gate 보고서](context/gates/P1_GATE.md)는 exit criteria 열아홉 가운데 열여섯을 충족으로 평가합니다. 이는 작성 쪽의 평가이며 gate는 다시 판정합니다.
-- gate 전에 남은 것: task P1-003J의 동기화 데이터 안전성 수정([pull request #50](https://github.com/heracles-jo/ai-engineering-os/pull/50), 리뷰 중), 그리고 merge된 code로 두 장비의 동기화와 자원 사용을 다시 측정하는 것.
+- gate 전에 남은 것: task P1-003J의 동기화 데이터 안전성 수정([pull request #50](https://github.com/heracles-jo/ai-engineering-os/pull/50), 리뷰 중), merge된 code로 두 장비의 동기화와 자원 사용을 다시 측정하는 것, 그리고 다시 평가한 gate 보고서를 지금의 `main`에 대어 보는 독립 리뷰 둘([ADR-038](docs/adr/ADR-038.md)).
 - 정책 30개의 수용 시험([`evals/CASES.json`](evals/CASES.json)): `PASSED` 1, `PARTIAL` 11, `NOT_RUN` 18. `NOT_RUN` 가운데 열일곱은 P2 이후에 처음 도입되는 것입니다.
 - 연결된 AI provider는 없으며, 운영 환경에 배포한 것도 없습니다.
 
@@ -388,7 +412,7 @@ flowchart LR
 
 이 프로젝트의 공식 Reference는 open source 프로젝트 다섯입니다. 각각을 고정한 commit에서 읽기만 했고 설치, build, 실행은 하지 않았습니다. 분석과 생각마다의 판정은 [REFERENCE_ANALYSIS.md](docs/architecture/REFERENCE_ANALYSIS.md)와 [차이 분석](docs/architecture/COMMAND_CENTER_GAP.md) 5절·6절에, Reference를 쓰는 규칙은 [ADR-039](docs/adr/ADR-039.md)에 있습니다.
 
-**직접적인 기술 채택: 없음.** 어느 Reference의 code, protocol 정의, schema, 화면 문구, asset도 이 저장소에 없고, 의존성도 아닙니다. 다섯 모두 설계상 참고입니다. 그 생각을 AEOS의 결정과 대조했고, P2부터의 task는 관련 source를 다시 읽은 뒤 독립적으로 설계합니다. P2는 시작하지 않았으므로 그 절차를 따른 구현은 아직 없습니다.
+**직접적인 기술 채택: 없음.** 어느 Reference의 code, protocol 정의, schema, 화면 문구, asset도 이 저장소에 없고, 의존성도 아닙니다. 다섯 모두 설계상 참고이며, 그 생각을 AEOS의 결정과 대조했습니다. P2부터는 관련 Reference가 있는 task가 ADR-039의 절차를 따릅니다. 기록된 분석이 같은 기능을 같은 commit에서 다뤘으면 그 분석을 재사용하고, version이나 기능이나 기록된 근거가 요구하는 곳에서만 Reference의 source를 읽으며, 설계는 독립적으로 합니다. P2는 시작하지 않았으므로 그 절차를 따른 구현은 아직 없습니다.
 
 | Reference | 참고한 영역 | 기록이 보여 주는 것 |
 |---|---|---|
