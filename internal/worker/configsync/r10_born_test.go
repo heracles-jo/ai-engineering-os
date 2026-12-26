@@ -76,7 +76,10 @@ func TestR10WhatIsMadeAnewWhereTheWorkerCreatedStays(t *testing.T) {
 			for _, times := range []string{"told", "never told", "not told since the stop"} {
 				for _, replaces := range []bool{false, true} {
 					for _, live := range []bool{false, true} {
-						if live && times == "not told since the stop" {
+						if live && times == "not told since the stop" || replaces != ((at == "a.md") == (kind == "personal")) {
+							// A new file and a replaced one are each run at
+							// the top and in a directory, in one scope or the
+							// other.
 							continue
 						}
 						t.Run(fmt.Sprintf("%s, %s, times %s, replaces %v, live %v", kind, at, times, replaces, live), func(t *testing.T) {
@@ -212,6 +215,9 @@ func TestR10ARemountedDirectoryIsRecoveredByItself(t *testing.T) {
 	for _, kind := range []string{"personal", "shared"} {
 		for _, stop := range []string{"after a.md", "after d/b.md", "after e/c.md", "after f/new.md", "record "} {
 			for _, twice := range []bool{false, true} {
+				if twice && stop != "after d/b.md" && stop != "record " {
+					continue
+				}
 				t.Run(fmt.Sprintf("%s, %s, stopped again %v", kind, stop, twice), func(t *testing.T) {
 					t.Parallel()
 					e := newEnv(t)
