@@ -234,6 +234,15 @@ func TestR10AQuestionWithoutAnAnswerAtALaterLookStopsOnlyTheActing(t *testing.T)
 	if got := sink.refusals(); len(got) != 0 {
 		t.Errorf("no answer was said as a refusal: %q", got)
 	}
+	// What a person is told (Codex round 10, R10-M2, the second case): the
+	// log names the cause by a fixed word, and the status, which asks for
+	// itself and gets no answer either, says that it could not ask.
+	if got := sink.said("a scope was not followed this time", "cause"); len(got) != 1 || got[0] != CauseUnasked {
+		t.Errorf("the log names the cause %q; want %q once", got, CauseUnasked)
+	}
+	if st := e.asked(e.personal); !st.Unasked {
+		t.Errorf("the status does not say that the file system could not be asked: %+v", st)
+	}
 	if _, stalled := e.syncer.stalled[e.personal.ID]; stalled {
 		t.Errorf("no answer is remembered as a failure to write")
 	}
