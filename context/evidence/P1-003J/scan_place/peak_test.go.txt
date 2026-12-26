@@ -1,0 +1,76 @@
+package configrepo
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+// Not committed: four of the largest revisions checked at once.
+func TestZZPeak(t *testing.T) {
+	per, n := 1, 1999
+	fmt.Sscan(os.Getenv("ZZ_DIRS"), &per)
+	fmt.Sscan(os.Getenv("ZZ_FILES"), &n)
+	c, root := newClient(t), t.TempDir()
+	files := map[string]string{}
+	line := "setting = value of nothing in particular\n"
+	for i := range n {
+		dir := ""
+		for d := range per {
+			dir += fmt.Sprintf("d%d-%d/", i, d)
+		}
+		files[fmt.Sprintf("%sf%d.txt", dir, i)] = (fmt.Sprint(i, "\n") + strings.Repeat(line, 300))[:8199] + "\n"
+	}
+	c.revision(files)
+	raw := c.bundle("")
+	t.Setenv("TMPDIR", "/tmp")
+	s, err := Open(context.Background(), root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	look := func() string {
+		out, _ := exec.Command("sh", "-c", "df -k /tmp | tail -1 | awk '{print $3}'; df -i /tmp | tail -1 | awk '{print $3}'; awk '/^(anon|shmem|slab) /{printf \"%s=%d MiB \",$1,$2/1048576}' /sys/fs/cgroup/memory.stat").Output()
+		return strings.ReplaceAll(string(out), "\n", " ")
+	}
+	t.Log("before (KiB and inodes in /tmp, then the container):", look())
+	stop, done := make(chan bool), make(chan bool)
+	var most int
+	var at string
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(20 * time.Millisecond):
+				o := look()
+				var kb int
+				if fmt.Sscan(o, &kb); kb > most {
+					most, at = kb, o
+				}
+			}
+		}
+	}()
+	var wg sync.WaitGroup
+	began := time.Now()
+	for i := range 4 {
+		wg.Go(func() {
+			k := testKey
+			k.ScopeID[15] = byte(10 + i)
+			if _, err := s.Receive(context.Background(), k, "", bytes.NewReader(raw)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	close(stop)
+	<-done
+	t.Logf("four checks took %.1f s; at the most in /tmp: %s", time.Since(began).Seconds(), at)
+	t.Log("after:", look())
+}

@@ -1,0 +1,17 @@
+== a full tmpfs of 2 MiB
+=== RUN   TestAReallyFullTemporarySpaceRefuses
+    scanplace_test.go:295: configrepo: the secret scan could not be completed: the files could not be laid out (no space left on device)
+--- PASS: TestAReallyFullTemporarySpaceRefuses 
+PASS
+== the package's tests as they are, as the Compose user, /tmp a tmpfs
+PASS
+== root: another user's directory
+=== RUN   TestAStartLeavesAnotherUsersDirectory
+--- PASS: TestAStartLeavesAnotherUsersDirectory 
+PASS
+== the same with a sweep that does not look at the owner: must fail
+=== RUN   TestAStartLeavesAnotherUsersDirectory
+    scanplace_unix_test.go:74: a sweep removed another user's file: lstat /tmp/TestAStartLeavesAnotherUsersDirectory4220125409/001/aeos-scan-ffffffffffffffffffffffffffffffff/x: no such file or directory
+--- FAIL: TestAStartLeavesAnotherUsersDirectory 
+FAIL
+detected
