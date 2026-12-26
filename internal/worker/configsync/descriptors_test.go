@@ -8,6 +8,7 @@ import (
 	"os"
 	"runtime"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -46,6 +47,9 @@ func openDescriptors(t *testing.T) int {
 // of its boundaries, and each start after that takes the journal up.
 func TestNoApplicationLeavesADescriptorOpen(t *testing.T) {
 	cells := 0
+	// What the tests before this one left to the run time is closed
+	// before anything is counted.
+	collected(t)
 	for i, b := range protoBatches {
 		for _, fails := range []bool{false, true} {
 			if fails && i >= 3 {
@@ -107,7 +111,7 @@ func TestNoLookLeavesADescriptorOpen(t *testing.T) {
 	e.looks(2)
 	head := publish()
 	e.looks(2)
-	base := openDescriptors(t)
+	base := collected(t)
 	same := func(when string) {
 		t.Helper()
 		if now := openDescriptors(t); now != base {
@@ -196,6 +200,21 @@ func collected(t *testing.T) int {
 	runtime.GC()
 	time.Sleep(time.Millisecond)
 	return openDescriptors(t)
+}
+
+// deaths counts the runs that tests of this package ended as the death of
+// the process (a panic the test recovers).
+var deaths atomic.Int64
+
+// died is called where a test recovered such a death. The files the run
+// held are closed by nothing but the run time, when it collects the run:
+// every sixteenth death collects, so that the files of the dead runs of
+// the tests that run side by side do not add up to the limit of the
+// process before the run time comes to them by itself.
+func died() {
+	if deaths.Add(1)%16 == 0 {
+		runtime.GC()
+	}
 }
 
 // A death in the tests of this package is not the death of a process: the

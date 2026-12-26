@@ -297,6 +297,7 @@ func (c *wayCell) guarded(f func() error) (err error) {
 				panic(r)
 			}
 			err = errStop
+			died()
 		}
 		if c.record().GitCommit == "to" {
 			c.applied = true

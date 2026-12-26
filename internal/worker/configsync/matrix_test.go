@@ -747,6 +747,7 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 					panic(r)
 				}
 				err = errStop
+				died()
 			}
 			if err != nil {
 				res.errs = append(res.errs, err.Error())
