@@ -472,13 +472,13 @@ const gitWarning = "the configuration store is off, and would not start with the
 // database cannot be reached says so about its event listener, when it
 // gets to it before it is stopped. Those are not looked at. The sentence
 // in a line that is not such a record fails the test.
-func gitWarnings(t *testing.T, logs string) []map[string]any {
+func gitWarnings(t *testing.T, logs string) []string {
 	t.Helper()
-	var found []map[string]any
+	var found []string
 	for _, line := range strings.Split(logs, "\n") {
 		var record map[string]any
 		if json.Unmarshal([]byte(line), &record) == nil && record["msg"] == gitWarning {
-			found = append(found, record)
+			found = append(found, line)
 		}
 	}
 	if said := strings.Count(logs, "would not start with the git"); said != len(found) {
@@ -549,24 +549,16 @@ func TestServeWithoutTheStoreStartsWithAnOldGit(t *testing.T) {
 			t.Errorf("%s: the log holds %d warnings about the git of this host, want 1:\n%s", name, len(found), logs)
 			return
 		}
-		record := found[0]
-		if record["level"] != "WARN" {
-			t.Errorf("%s: the level of the warning is %v", name, record["level"])
+		// Keep the original JSON: decoding into a map loses earlier
+		// occurrences of a repeated key, including any text they leaked.
+		raw := found[0]
+		_, fields, _ := strings.Cut(raw, ",")
+		want := `"level":"WARN","msg":"` + gitWarning + `","errorClass":"internal","code":"config_store.git_unusable","required":"2.38.0"}`
+		if fields != want {
+			t.Errorf("%s: warning fields %s, want %s", name, fields, want)
 		}
-		want := map[string]any{"errorClass": "internal", "code": "config_store.git_unusable", "required": "2.38.0"}
-		for field, value := range want {
-			if record[field] != value {
-				t.Errorf("%s: the warning's %s is %v, want %v", name, field, record[field], value)
-			}
-		}
-		for field := range record {
-			if _, ok := want[field]; !ok && field != "time" && field != "level" && field != "msg" {
-				t.Errorf("%s: the warning has a field %q: %v", name, field, record[field])
-			}
-		}
-		raw, _ := json.Marshal(record)
 		for _, text := range []string{ends, filepath.Join(os.Getenv("PATH"), "git")} {
-			if strings.Contains(string(raw), text) {
+			if strings.Contains(raw, text) {
 				t.Errorf("%s: the warning repeats the refusal's text (%q): %s", name, text, raw)
 			}
 		}

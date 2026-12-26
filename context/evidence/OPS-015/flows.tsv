@@ -1,0 +1,32 @@
+번호	문서의 자리와 문장이 적는 흐름	읽은 호출 자리	읽은 단언의 줄	3차에 한 일	덧붙임
+F01	5.4 (가) handler가 보낸다	부르는 자리 `scripts/hook-handler.js:61–63`	단언을 인용하지 않는다	그대로다	머리말(`scripts/hook-handler.js:12–17`)은 머리말이 적은 것으로 따로 적었다
+F02	5.4 (다) guard를 거친다	부르는 자리 `server/routes/hooks.js:676–681,762–767`	—	옮겼다	3차 전의 (다)의 문단은 그 두 함수를 정의한 줄을 인용했다
+F03	5.4 (다) guard의 회귀 test 넷	test가 hook을 보내는 줄 `server/__tests__/awaiting-subagent-guard.test.js:76–92,118,129,142,163`	`server/__tests__/awaiting-subagent-guard.test.js:121–122,132–133,145–150,166–167`	옮겼다	3차 전에는 test 넷의 범위 전체(112–168)를 인용했다
+F04	5.4 (다) subagent의 JSONL을 읽는다	부르는 자리 `server/routes/hooks.js:1572–1624`	—	그대로다	test의 머리말(`subagent-attribution.test.js`)의 인용은 뺐다
+F05	5.4 (나) 뜰 때의 liveness reap	부르는 자리 `server/index.js:516–548`	—	그대로다
+F06	5.4 (나) 직접 띄운 실행의 행	부르는 자리 `server/index.js:649–661`, 질의 `server/lib/dashboard-runs.js:119–142`	—	그대로다
+F07	5.4 (나) Codex session의 상태를 다시 정한다	부르는 자리 `server/index.js:1244`, 그 sweep을 거는 자리 `server/index.js:1256–1265`	—	더했다	3차 전에는 부르는 줄을 인용하고도 "다시 뜰 때"라고 적었다: sweep을 거는 자리를 읽어 고쳤다
+F08	5.4 (라) 오류의 판정을 쓰는 자리	`server/routes/hooks.js:975,1184–1195,1208–1224,1784–1792,1896–1906`	—	더했다	3차 전에는 판정의 함수만 인용했다. 다섯 자리는 server와 scripts의 source를 그 이름으로 검색한 결과다
+F09	5.4 (라) 취소를 옮긴다	부르는 자리 `server/routes/hooks.js:1794–1817`, 옮기는 함수 `server/routes/hooks.js:241–263`	—	그대로다
+F10	5.4 (라) liveness reap이 Codex에도 돈다	부르는 자리 `server/routes/hooks.js:1930–1931`	—	그대로다
+F11	5.4 (라) 동기 판의 probe	쓰이는 자리 `server/routes/hooks.js:2032`	—	더했다	그렇게 부르는 자리는 읽은 범위에서 보지 못했다고 적었다
+F12	5.4 (라) 알림의 평가	부르는 자리 `server/routes/hooks.js:1532–1543`	—	그대로다
+F13	5.4 (라) 수집기의 시도 한도	쓰는 자리 `server/index.js:1137–1140`	뺐다	뺐다	한도를 셋으로 둔 test의 단언에 기대는 줄이 없다: 그 문장을 뺐다
+F14	5.4 (라) 잘못 끝낸 session이 되살아난다	(나)의 조건 `server/routes/hooks.js:623–650`	뺐다	뺐다	3차 전에는 test의 이름(`session-liveness.test.js`의 한 줄)을 근거로 적었다: 그 인용을 빼고 code의 조건에서 따라 나오는 말로 적었다
+F15	5.4 (마) stale을 보는 test	—	뺐다	뺐다	다시 읽지 않은 test의 한 줄이었다
+F16	5.4 (바) transcript를 읽고 token을 쓴다	읽는 자리 `server/routes/hooks.js:1056–1057`, subagent의 것을 합치는 자리 `server/routes/hooks.js:67–89`, 쓰는 자리 `server/routes/hooks.js:1355–1382`	—	그대로다	합치는 자리는 3차 수정 중의 재확인에서 더했다
+F17	5.4 (바) 묶음의 길도 같은 식으로 쓴다	쓰는 자리 `server/routes/hooks.js:2551–2676`	—	더했다
+F18	5.4 (바) 창 밖과 창 안의 test	test가 파일을 적는 줄 `server/__tests__/usage-dedup.test.js:292–316,325–346`	`server/__tests__/usage-dedup.test.js:317–321,322,347–348`	옮겼다	3차 전에는 두 case의 범위 전체를 인용했다. test 머리말의 인용과 다른 case의 문장은 뺐다
+F19	5.4 (자) Codex의 hook을 처리한다	부르는 자리 `server/routes/hooks.js:1472–1500`	—	그대로다
+F20	5.4 (자) hook으로 만든 행을 rollout이 생긴 뒤에 지운다	읽지 않았다	읽지 않았다	뺐다	3차 전에는 지우는 함수를 정의한 줄과 다른 test의 줄을 인용했다(R3-M2). 부르는 자리와 그 회귀 test는 읽지 않았고, 문장을 "더 분석하지 않았다"로 줄였다
+F21	5.5 hook token의 guard가 전용 경로에도 걸린다	거는 자리 `server/index.js:104,107`	—	더했다	M4
+F22	5.5 transcript의 조각을 덧붙인 뒤의 동기화	부르는 자리 `server/routes/hooks.js:2842–2856`	—	더했다	M4
+F23	5.5 test의 꼴	—	뺐다	뺐다	"더 분석하지 않았다"로 줄였다
+F24	5.3 `processEvent`를 부르는 자리	`server/routes/hooks.js:1522,2723`	—	더했다	3차 수정 중의 재확인에서 더했다: 앞의 글은 hook의 route만 적었다
+F25	5.4 (라) watchdog이 주기마다 돈다	부르는 자리 `server/routes/hooks.js:1705–1712,2700`	—	더했다	3차 수정 중의 재확인에서 더했다: 앞의 글은 주석과 상수의 줄을 인용했다
+F26	5.4 (라) 취소의 판정이 watchdog에 이른다	판정을 결과에 싣는 자리 `server/lib/transcript-cache.js:203–208,684–689`	—	더했다	3차 수정 중의 재확인에서 더했다: 앞의 글은 판정의 함수만 인용했다
+F27	5.4 (라) 수집기가 실패와 성공을 센다	부르는 자리 `server/index.js:1080–1082,1155–1177`	—	옮겼다	3차 수정 중의 재확인에서 더했다: 앞의 글은 helper의 정의와 건너뛰는 줄만 인용했다
+F28	5.4 (바) baseline을 0으로 쓰는 writer가 수리에 쓰인다	읽지 않았다	—	뺐다	3차 수정 중의 재확인에서 고쳤다: 쓰임을 적은 말을 정의의 주석이 적은 것으로 줄였다
+F29	5.4 (사) CLI를 띄운다	띄우는 자리 `server/lib/run-spawner.js:310–318`, route가 권한 mode를 넘기는 자리 `server/routes/run.js:416–425`	—	옮겼다	3차 수정 중의 재확인에서 더했다: 앞의 글은 두 파일의 머리말을 인용했다
+F30	5.4 (아) Kanban의 열을 가르는 판정	쓰는 자리 `client/src/pages/KanbanBoard.tsx:441,458`, 판정의 함수 `client/src/lib/types.ts:1358–1372`	—	더했다	3차 수정 중의 재확인에서 더했다
+F31	5.4 (자) Codex의 hook 여섯을 등록한다	읽지 않았다	—	뺐다	3차 수정 중의 재확인에서 고쳤다: 인용한 줄은 종류의 목록이다. "등록한다"를 목록의 말로 줄였고 설치하는 함수는 읽지 않았다고 적었다

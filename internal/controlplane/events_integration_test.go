@@ -4,8 +4,11 @@ package controlplane_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -16,6 +19,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/audit"
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/controlplane"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
@@ -243,6 +247,38 @@ func (c *client) enroll(name string) string {
 	machine := newClient(c.t, c.base)
 	enrolled := machine.want(http.MethodPost, "/v1/workers/enroll", enrollBody(c.t, code, csr), http.StatusCreated, "")
 	return enrolled["worker"].(map[string]any)["id"].(string)
+}
+
+// One stream only. Wait for the initial read before removing its member.
+// After a successful read of the hidden stream, wake the handler once
+// more. Reaching that next read means any resync has already been flushed.
+type removalProbe struct {
+	*events.Service
+	initial, processed chan struct{}
+	hidden             bool
+}
+
+func (p *removalProbe) Read(ctx context.Context, scope tenant.Scope, managers bool, after int64, limit int) ([]events.Stored, events.Position, error) {
+	if p.hidden {
+		if after == 1 {
+			close(p.processed)
+		}
+		return nil, events.Position{}, io.EOF
+	}
+	batch, pos, err := p.Store.Read(ctx, scope, managers, after, limit)
+	if err == nil && after == 1 {
+		if pos.Head == 1 {
+			select {
+			case <-p.initial:
+			default:
+				close(p.initial)
+			}
+		} else if pos.Head == 0 && len(batch) == 0 {
+			p.hidden = true
+			p.Notify(scope.TenantID)
+		}
+	}
+	return batch, pos, err
 }
 
 // AT-023 over HTTP against a real database: what changes in a tenant
@@ -507,9 +543,19 @@ func TestEventsOverHTTP(t *testing.T) {
 	// A second stream of bob's, on the server that looks at a session
 	// once an hour: it stays open, and shows what a stream reads between
 	// the removal and its next look.
-	unlooked := bob.events(live.URL, "")
+	probe := &removalProbe{Service: &events.Service{Store: events.NewStore(db.App), Hub: hub}, initial: make(chan struct{}), processed: make(chan struct{})}
+	o := options(time.Hour)
+	o.Events = probe
+	observed := httptest.NewServer(controlplane.NewRouter(o))
+	t.Cleanup(observed.Close)
+	unlooked := bob.events(observed.URL, "")
 	if m := unlooked.next(); m.event != "ready" || !at(m.id, orgID, 1) {
 		t.Fatalf("bob's second stream in the organization: %+v", m)
+	}
+	select {
+	case <-probe.initial:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the second stream did not read before removal")
 	}
 	if err := tenant.RemoveMember(ctx, db.App, orgScope, authz.RolePolicy{}, bobScope.UserID); err != nil {
 		t.Fatal(err)
@@ -522,8 +568,12 @@ func TestEventsOverHTTP(t *testing.T) {
 	if _, err := db.App.Exec(ctx, `SELECT pg_notify('aeos_events', $1)`, orgID); err != nil {
 		t.Fatal(err)
 	}
-	unlooked.quiet(time.Second)
-	unlooked.close()
+	unlooked.endedQuietly("after reading the hidden stream")
+	select {
+	case <-probe.processed:
+	default:
+		t.Fatal("the second stream did not process a hidden read and keep its cursor")
+	}
 	if f := bob.events(ticking.URL, start(orgID)); f.status != http.StatusUnauthorized {
 		t.Fatalf("a stream of a removed member: status %d", f.status)
 	}
@@ -596,4 +646,100 @@ func TestEventsOverHTTP(t *testing.T) {
 	last.next()
 	hub.Close()
 	last.ended("when the hub closed")
+}
+
+// Start the writers after Export has read the head but before it reads
+// the links. They must all commit before that query proceeds.
+type beforeLinks struct{ write func() }
+
+func (b *beforeLinks) TraceQueryStart(ctx context.Context, _ *pgx.Conn, q pgx.TraceQueryStartData) context.Context {
+	if b.write != nil && strings.Contains(q.SQL, "audit_links") {
+		b.write()
+		b.write = nil
+	}
+	return ctx
+}
+
+func (*beforeLinks) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
+func TestConcurrentWorkerEventsDuringAuditExport(t *testing.T) {
+	ctx := t.Context()
+	db := testdb.New(t)
+	scope, err := tenant.EnsurePersonalTenant(ctx, db.App, "alice", "Alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca, err := enrollment.InitAuthority(filepath.Join(t.TempDir(), "ca"), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := enrollment.NewService(db.App, ca, authz.RolePolicy{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const writers = 5
+	var jobs []func() error
+	for i := range writers {
+		code, err := service.IssueCode(ctx, scope, fmt.Sprintf("worker-%d", i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, csr := workerKey(t)
+		jobs = append(jobs, func() error {
+			result, err := service.Enroll(ctx, code.Code, csr)
+			if err != nil {
+				return err
+			}
+			id := result.Worker.ID
+			m := tenant.Mutation{Method: http.MethodPost, Path: "/v1/workers/" + tenant.FormatID(id) + "/revoke", Key: tenant.FormatID(id)}
+			_, _, err = service.Revoke(ctx, scope, m, id)
+			return err
+		})
+	}
+	var before, during bytes.Buffer
+	cp, err := audit.Export(ctx, db.Owner, scope.TenantID, &before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hook := &beforeLinks{write: func() {
+		done := make(chan error, writers)
+		for _, job := range jobs {
+			go func() { done <- job() }()
+		}
+		for range jobs {
+			if err := <-done; err != nil {
+				t.Error(err)
+			}
+		}
+	}}
+	cfg := db.Owner.Config().ConnConfig
+	cfg.Tracer = hook
+	conn, err := pgx.ConnectConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	got, err := audit.Export(ctx, conn, scope.TenantID, &during)
+	if err != nil || hook.write != nil || got != cp || !bytes.Equal(before.Bytes(), during.Bytes()) {
+		t.Fatalf("snapshot during writes: %+v, %v; want %+v", got, err, cp)
+	}
+	after, err := audit.Export(ctx, db.Owner, scope.TenantID, nil)
+	if err != nil || after.Count != cp.Count+2*writers {
+		t.Fatalf("audit after writes: %+v, %v", after, err)
+	}
+	batch, pos, err := events.NewStore(db.App).Read(ctx, scope, true, 0, 2*writers)
+	if err != nil || len(batch) != 2*writers || pos.Head != 2*writers {
+		t.Fatalf("events after writes: %d, %+v, %v", len(batch), pos, err)
+	}
+	state := map[string]string{}
+	for i, e := range batch {
+		previous := state[e.AggregateID]
+		if e.Seq != int64(i+1) || !(previous == "" && e.Type == events.WorkerEnrolled || previous == events.WorkerEnrolled && e.Type == events.WorkerRevoked) {
+			t.Fatalf("event %d: %s after %s for %s", e.Seq, e.Type, previous, e.AggregateID)
+		}
+		state[e.AggregateID] = e.Type
+	}
+	if len(state) != writers {
+		t.Fatalf("events for %d workers, want %d", len(state), writers)
+	}
 }

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -87,9 +88,7 @@ func TestWaitingForTheLockEnds(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer unlock()
-	// Long enough for the Worker to want it: its next renewal request
-	// comes with the next heartbeat answered.
-	time.Sleep(5 * testInterval)
+	waitForStateLock(t)
 	r.cancel()
 	select {
 	case err := <-r.done:
@@ -100,37 +99,32 @@ func TestWaitingForTheLockEnds(t *testing.T) {
 		t.Fatal("Run did not stop while it waited for the lock")
 	}
 
-	wait := commandLockWait
-	commandLockWait = 200 * time.Millisecond
-	t.Cleanup(func() { commandLockWait = wait })
-	trusted := make(chan error, 1)
-	go func() {
-		_, err := TrustServer(dir, "sha256:"+strings.Repeat("c", 64))
-		trusted <- err
-	}()
-	select {
-	case err := <-trusted:
-		if !errors.Is(err, ErrStateBusy) {
-			t.Fatalf("trust-server while the directory is held: %v", err)
+	// Exercise the full command budget without changing a package
+	// variable or waiting a minute. The lock remains held throughout.
+	synctest.Test(t, func(t *testing.T) {
+		for name, run := range map[string]func() error{
+			"trust-server":   func() error { _, err := TrustServer(dir, "sha256:"+strings.Repeat("c", 64)); return err },
+			"config history": func() error { _, err := ReadConfigHistory(context.Background(), dir, false, 1); return err },
+		} {
+			started := time.Now()
+			result := make(chan error, 1)
+			go func() { result <- run() }()
+			synctest.Wait()
+			select {
+			case err := <-result:
+				t.Fatalf("%s did not block: %v", name, err)
+			default:
+			}
+			select {
+			case err := <-result:
+				if !errors.Is(err, ErrStateBusy) || time.Since(started) != commandLockWait {
+					t.Errorf("%s: %v after %s", name, err, time.Since(started))
+				}
+			case <-time.After(commandLockWait + time.Second):
+				t.Fatalf("%s did not respect the command deadline", name)
+			}
 		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("trust-server waited for the held directory without end")
-	}
-	// A configuration command reads the enrollment under the lock too,
-	// and waits as long.
-	asked := make(chan error, 1)
-	go func() {
-		_, err := ReadConfigHistory(ctx, dir, false, 1)
-		asked <- err
-	}()
-	select {
-	case err := <-asked:
-		if !errors.Is(err, ErrStateBusy) {
-			t.Fatalf("a configuration command while the directory is held: %v", err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("a configuration command waited for the held directory without end")
-	}
+	})
 }
 
 // Stopped while it waits for the state directory to start again from
@@ -150,10 +144,15 @@ func TestStoppedWhileItStartsAgainFromZero(t *testing.T) {
 		}
 		return status.Error(codes.OutOfRange, "unknown seq")
 	}
-	r := start(t, dir, nil)
-	unlock := <-held
+	r := start(t, dir, beforeHeartbeats)
+	var unlock func()
+	select {
+	case unlock = <-held:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("gateway never took the lock before OutOfRange: %s", r.logs)
+	}
 	defer unlock()
-	time.Sleep(3 * testInterval)
+	waitForStateLock(t)
 	r.cancel()
 	select {
 	case err := <-r.done:
@@ -176,24 +175,18 @@ func TestReplacedWhileTheWorkerReads(t *testing.T) {
 	replaced := make(chan State, 1)
 	// The first reading of worker.json after the Worker starts is that of
 	// its enrollment: the replacement starts there. It waits for the
-	// lock the Worker holds; one that does not wait is done well within
-	// the second given to it.
+	// lock the Worker holds before the reading returns.
 	readStateFile = func(path string) ([]byte, error) {
 		raw, err := keyfile.Read(path)
 		if !fired.Swap(true) {
-			done := make(chan struct{})
 			go func() {
-				defer close(done)
 				st, err := Enroll(ctx, EnrollOptions{StateDir: dir, Server: p.addr, ServerPin: p.pin, Code: testCode, KeyStorage: StorageFile, Replace: true})
 				if err != nil {
 					t.Errorf("enroll --replace: %v", err)
 				}
 				replaced <- st
 			}()
-			select {
-			case <-done:
-			case <-time.After(time.Second):
-			}
+			waitForStateLock(t)
 		}
 		return raw, err
 	}

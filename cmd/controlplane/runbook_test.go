@@ -35,24 +35,14 @@ func TestTheRunbookSaysWhatUndoing00011Takes(t *testing.T) {
 	var item string
 	for _, line := range strings.Split(string(raw), "\n") {
 		if strings.HasPrefix(line, "- **migration 00011을 되돌린다**:") && strings.Contains(line, "goose") {
+			if item != "" {
+				t.Fatal("more than one rollback procedure for 00011")
+			}
 			item = line
 		}
 	}
 	if item == "" {
 		t.Fatal("the runbook has no item on undoing migration 00011 with goose")
-	}
-	for _, want := range []string{
-		"`controlplane migrate`는 올리기만 한다",
-		"`github.com/pressly/goose/v3` " + string(version[1]),
-		"`GOOSE_DRIVER=postgres`",
-		"`GOOSE_DBSTRING`",
-		"`GOOSE_MIGRATION_DIR=db/migrations`",
-		"이 절차는 해 보지 않았다",
-		"사람의 승인",
-	} {
-		if !strings.Contains(item, want) {
-			t.Errorf("the runbook's item on undoing 00011 does not say %s", want)
-		}
 	}
 	// The seventh review's A-L4, B-L15 and R7-4: the steps, in their
 	// order. The binary goes back first; goose runs in a tree that holds
@@ -62,18 +52,30 @@ func TestTheRunbookSaysWhatUndoing00011Takes(t *testing.T) {
 		t.Fatalf("the file the runbook names: %v", err)
 	}
 	steps := []string{
+		"`controlplane migrate`는 올리기만 한다",
+		"`github.com/pressly/goose/v3` " + string(version[1]),
+		"migration 소유자 role의 접속",
+		"이 절차는 해 보지 않았다",
+		"사람의 승인을 받은 뒤에 한다",
+		"**binary만 되돌리고 migration은 두는 쪽을 먼저 고려한다**",
 		"(1) **서버 binary를 이전 것으로 되돌린다**",
 		"(2) **00011 파일이 들어 있는 tree에서** 친다",
 		"`db/migrations/00011_audit_chain.sql`이 있는지",
+		"명령줄에 적지 않고 환경 변수로 준다",
+		"`GOOSE_DRIVER=postgres`",
+		"`GOOSE_DBSTRING`",
+		"`GOOSE_MIGRATION_DIR=db/migrations`",
 		"(3) `goose version`으로 지금 version이 11인지 본다. 11이 아니면 멈춘다.",
 		"(4) `goose down`을 한 번 친다.",
 		"(5) `goose version`으로 10이 되었는지 본다.",
+		// The second mention explains the effect. It is not a step.
+		"`goose down`은 `audit_links`",
 	}
 	at := -1
 	for _, step := range steps {
 		i := strings.Index(item, step)
-		if i < 0 {
-			t.Errorf("the runbook's item on undoing 00011 does not say %s", step)
+		if i < 0 || strings.Count(item, step) != 1 {
+			t.Errorf("the runbook's item on undoing 00011 must say %s exactly once", step)
 			continue
 		}
 		if i < at {
@@ -81,10 +83,24 @@ func TestTheRunbookSaysWhatUndoing00011Takes(t *testing.T) {
 		}
 		at = i
 	}
-	// goose is given no command but those, and no URL anywhere.
-	for _, command := range regexp.MustCompile("`goose ([a-z-]+)").FindAllStringSubmatch(item, -1) {
-		if command[1] != "version" && command[1] != "down" {
-			t.Errorf("the runbook's item on undoing 00011 has goose %s", command[1])
+	// Remove only the occurrences in their expected contexts. A second
+	// invocation (even unquoted or with flags) must not pass as prose.
+	rest := item
+	for _, step := range steps {
+		rest = strings.Replace(rest, step, "", 1)
+	}
+	for _, mention := range []string{"goose CLI", "`cmd/goose`", "goose가 읽는"} {
+		rest = strings.Replace(rest, mention, "", 1)
+	}
+	if regexp.MustCompile(`(?i)\bgoose\b`).MatchString(rest) {
+		t.Error("unexpected goose command in the rollback procedure")
+	}
+	// Reject other commands, including destructive SQL, in code spans.
+	for _, span := range regexp.MustCompile("`[^`]*`").FindAllString(rest, -1) {
+		switch span {
+		case "`go.mod`", "`DownTo`", "`db/migrations/migrations_integration_test.go`", "`workers.enrollment_trace`", "`Unavailable`", "`db/migrations/00011_*.sql`", "`audit_heads`", "`audit_log`", "`(created_at, id)`":
+		default:
+			t.Errorf("unexpected code in the rollback procedure: %s", span)
 		}
 	}
 	if regexp.MustCompile(`(?i)postgres(ql)?://`).MatchString(item) {

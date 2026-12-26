@@ -150,3 +150,19 @@ func TestEmitRefusesWhatIsNotAnEvent(t *testing.T) {
 		}
 	}
 }
+
+// Grants may reject an application write even when an assignment policy
+// was accidentally opened to all roles. Check the policy targets directly.
+func TestAssignmentPoliciesNameOnlyTheMigrationOwner(t *testing.T) {
+	raw, err := os.ReadFile("../../db/migrations/00010_events.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sql := strings.Join(strings.Fields(string(raw)), " ")
+	for _, table := range []string{"event_streams", "events", "event_epoch"} {
+		want := "CREATE POLICY " + table + "_assign ON " + table + " FOR ALL TO CURRENT_USER USING ("
+		if !strings.Contains(sql, want) {
+			t.Errorf("missing owner-only policy: %s", want)
+		}
+	}
+}

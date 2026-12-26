@@ -1,0 +1,732 @@
+{
+ "read_at_utc": "2026-12-24T13:30Z",
+ "main": "b0eca3d",
+ "main_audits": [
+  "context/audits/2026-12-21_OWNER_INSTRUCTION.md",
+  "context/audits/2026-12-21_OWNER_INSTRUCTION_2.md",
+  "context/audits/2026-12-21_OWNER_INSTRUCTION_3.md",
+  "context/audits/2026-12-21_OWNER_INSTRUCTION_4.md",
+  "context/audits/2026-12-21_OWNER_INSTRUCTION_5.md",
+  "context/audits/2026-12-21_PR_AUDIT.md",
+  "context/audits/2026-12-21_RECOVERY.md",
+  "context/audits/2026-12-21_docs_check_output.txt",
+  "context/audits/2026-12-21_pr_audit_mutations.txt",
+  "context/audits/2026-12-21_pr_audit_output.txt",
+  "context/audits/2026-12-22_OWNER_INSTRUCTION_10.md",
+  "context/audits/2026-12-22_OWNER_INSTRUCTION_11.md",
+  "context/audits/2026-12-22_OWNER_INSTRUCTION_6.md",
+  "context/audits/2026-12-22_OWNER_INSTRUCTION_7.md",
+  "context/audits/2026-12-22_OWNER_INSTRUCTION_8.md",
+  "context/audits/2026-12-22_OWNER_INSTRUCTION_9.md",
+  "context/audits/2026-12-23_BACKLOG_AUDIT.md",
+  "context/audits/2026-12-23_OWNER_APPROVALS_30_38.md",
+  "context/audits/2026-12-23_OWNER_INSTRUCTION_19.md",
+  "context/audits/2026-12-23_OWNER_INSTRUCTION_20.md",
+  "context/audits/2026-12-23_OWNER_INSTRUCTION_21.md",
+  "context/audits/2026-12-23_OWNER_INSTRUCTION_22.md",
+  "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md",
+  "context/audits/2026-12-24_OWNER_INSTRUCTION_24.md",
+  "context/audits/2026-12-24_OWNER_INSTRUCTION_25.md",
+  "context/audits/2026-12-24_OWNER_INSTRUCTION_26.md",
+  "context/audits/2026-12-24_OWNER_INSTRUCTION_28.md",
+  "context/audits/2026-12-24_OWNER_INSTRUCTION_29.md",
+  "context/audits/2026-12-24_OWNER_INSTRUCTION_30.md",
+  "context/audits/2026-12-24_OWNER_INSTRUCTION_31.md",
+  "context/audits/2026-12-24_OWNER_INSTRUCTION_32.md",
+  "context/audits/2026-12-24_OWNER_INSTRUCTION_33.md",
+  "context/audits/CLOSED_UNMERGED.json",
+  "context/audits/pr_audit_mutations.py"
+ ],
+ "pull_requests": [
+  {
+   "number": 50,
+   "branch": "agent/P1-003J-1",
+   "head": "b5593be",
+   "base": "main",
+   "mergeable": "MERGEABLE",
+   "merge_state": "UNSTABLE",
+   "draft": false,
+   "checks": {
+    "SUCCESS": 4,
+    "FAILURE": 1
+   },
+   "files": [
+    [
+     "context/ACTIVE_TASKS.yaml",
+     true
+    ],
+    [
+     "context/audits/2026-12-24_OWNER_DECISION_27.md",
+     false
+    ],
+    [
+     "context/audits/2026-12-24_OWNER_DECISION_28.md",
+     false
+    ],
+    [
+     "context/evidence/P1-003J/README.md",
+     false
+    ],
+    [
+     "docs/adr/ADR-015.md",
+     true
+    ],
+    [
+     "docs/adr/ADR-016.md",
+     true
+    ],
+    [
+     "docs/adr/ADR-034.md",
+     true
+    ],
+    [
+     "docs/adr/ADR-037.md",
+     false
+    ],
+    [
+     "docs/runbooks/P1_GATE_SMOKE.md",
+     true
+    ],
+    [
+     "docs/runbooks/RECOVERY.md",
+     true
+    ],
+    [
+     "go.mod",
+     true
+    ],
+    [
+     "internal/worker/await_test.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/apply.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/apply_test.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/dirfd_other.go",
+     false
+    ],
+    [
+     "internal/worker/configsync/dirfd_unix.go",
+     false
+    ],
+    [
+     "internal/worker/configsync/helpers_test.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/inflight_test.go",
+     false
+    ],
+    [
+     "internal/worker/configsync/inode_darwin.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/inode_linux.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/inode_other.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/ledger.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/manage.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/matrix_test.go",
+     false
+    ],
+    [
+     "internal/worker/configsync/memory_test.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/own_test.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/place_test.go",
+     false
+    ],
+    [
+     "internal/worker/configsync/placement.go",
+     false
+    ],
+    [
+     "internal/worker/configsync/placement_test.go",
+     false
+    ],
+    [
+     "internal/worker/configsync/propose.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/quiet_test.go",
+     false
+    ],
+    [
+     "internal/worker/configsync/rename_darwin.go",
+     false
+    ],
+    [
+     "internal/worker/configsync/rename_linux.go",
+     false
+    ],
+    [
+     "internal/worker/configsync/rename_unixother.go",
+     false
+    ],
+    [
+     "internal/worker/configsync/run.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/run_test.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/scan.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/sync.go",
+     true
+    ],
+    [
+     "internal/worker/configsync/taken_test.go",
+     false
+    ],
+    [
+     "internal/worker/configsync/unanswered_test.go",
+     false
+    ],
+    [
+     "internal/worker/helpers_test.go",
+     true
+    ]
+   ],
+   "task": "P1-003J",
+   "registry_items_on_main": [
+    [
+     "BL-069",
+     "merge",
+     "READY"
+    ],
+    [
+     "BL-070",
+     "merge",
+     "READY"
+    ],
+    [
+     "BL-189",
+     "merge",
+     "READY"
+    ]
+   ],
+   "approval_section": "### 승인과 high risk 점검\n- diff에 AGENTS.md의 high risk 목록에 드는 경로가 없다(`db/`, 인증·비밀, 의존성, 공개 계약, `.github/`, `scripts/`, `policies/`, `prompts/`, 지침 문서 모두 변경 없음).\n- C의 방식과 그 결과(약 5초 → 약 14–15초)는 소유자 지시 26 §2가 승인했다. 승인된 ADR-034·ADR-016·ADR-015의 글을 고친 곳은 이 변경이 바꾸는 동작을 날짜와 함께 덧붙인 것이다.\n- 한계 1의 `golang.org/x/sys`는 이 PR에 없다(새 직접 의존성은 승인 대상이다).",
+   "audits_added_by_head": [
+    "context/audits/2026-12-24_OWNER_DECISION_27.md",
+    "context/audits/2026-12-24_OWNER_DECISION_28.md"
+   ]
+  },
+  {
+   "number": 53,
+   "branch": "agent/OPS-014-1",
+   "head": "a238754",
+   "base": "main",
+   "mergeable": "MERGEABLE",
+   "merge_state": "CLEAN",
+   "draft": false,
+   "checks": {
+    "SUCCESS": 5
+   },
+   "files": [
+    [
+     "context/ACTIVE_TASKS.yaml",
+     true
+    ],
+    [
+     "context/BACKLOG.yaml",
+     true
+    ],
+    [
+     "context/HANDOFF.md",
+     true
+    ],
+    [
+     "context/PROJECT_STATUS.md",
+     true
+    ],
+    [
+     "context/audits/2026-12-23_BACKLOG_AUDIT.md",
+     true
+    ],
+    [
+     "context/audits/2026-12-24_OWNER_APPROVAL_PR52.md",
+     false
+    ],
+    [
+     "context/evidence/OPS-007/delivery_check.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-009/conservation_map.json",
+     true
+    ],
+    [
+     "context/evidence/OPS-013/backlog_changes.md",
+     true
+    ],
+    [
+     "context/evidence/OPS-013/delivery_check.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/README.md",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/conservation_check.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/conservation_map_removed.json",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/obligations.md",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/ordering_scan.py",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/ordering_scan.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/ordering_scan_read.json",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/pr_records.md",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/predecessors.py",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/predecessors.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/predecessors_old_tool.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/ready_members.md",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/registry_rules_check.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/relations.py",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/relations.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/resorted_inputs.py",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/resorted_inputs.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/review_findings.json",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/stale_numbers.py",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/stale_numbers.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/stale_numbers_read.json",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/totals.py",
+     false
+    ],
+    [
+     "context/evidence/OPS-014/totals.txt",
+     false
+    ]
+   ],
+   "task": "OPS-014",
+   "registry_items_on_main": [],
+   "approval_section": "### 승인\n이 PR은 `context/`의 기록만 바꾼다. ADR-018의 조건부 merge 대상으로 본다(리뷰 둘 통과와 최신 commit의 CI 성공 뒤).\n<url>",
+   "audits_added_by_head": [
+    "context/audits/2026-12-24_OWNER_APPROVAL_PR52.md"
+   ]
+  },
+  {
+   "number": 54,
+   "branch": "agent/OPS-015-1",
+   "head": "6a24eab",
+   "base": "main",
+   "mergeable": "MERGEABLE",
+   "merge_state": "UNSTABLE",
+   "draft": false,
+   "checks": {
+    "SUCCESS": 4,
+    "IN_PROGRESS": 1
+   },
+   "files": [
+    [
+     "context/audits/2026-12-24_OWNER_INSTRUCTION_34.md",
+     false
+    ],
+    [
+     "context/audits/2026-12-24_OWNER_INSTRUCTION_35.md",
+     false
+    ],
+    [
+     "context/evidence/OPS-015/README.md",
+     false
+    ],
+    [
+     "context/evidence/OPS-015/checks.py",
+     false
+    ],
+    [
+     "context/evidence/OPS-015/checks_output.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-015/cite_ranges.py",
+     false
+    ],
+    [
+     "context/evidence/OPS-015/cite_ranges_output.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-015/review_findings.json",
+     false
+    ],
+    [
+     "context/evidence/OPS-015/sweep.py",
+     false
+    ],
+    [
+     "context/evidence/OPS-015/sweep_check_output.txt",
+     false
+    ],
+    [
+     "context/evidence/OPS-015/sweep_list_857d687.tsv",
+     false
+    ],
+    [
+     "context/evidence/OPS-015/sweep_list_final.tsv",
+     false
+    ],
+    [
+     "context/evidence/OPS-015/sweep_results.tsv",
+     false
+    ],
+    [
+     "docs/TASK_CATALOG.md",
+     true
+    ],
+    [
+     "docs/adr/ADR-039.md",
+     true
+    ],
+    [
+     "docs/architecture/COMMAND_CENTER_GAP.md",
+     true
+    ],
+    [
+     "docs/architecture/REFERENCE_ANALYSIS.md",
+     true
+    ]
+   ],
+   "task": "OPS-015",
+   "registry_items_on_main": [],
+   "approval_section": "### 승인\n지시 35 §7이 이 범위의 문서 반영과 검증 뒤 merge를 승인했다. gate 파일은 바뀌지 않는다.\n<url>",
+   "audits_added_by_head": [
+    "context/audits/2026-12-24_OWNER_INSTRUCTION_34.md",
+    "context/audits/2026-12-24_OWNER_INSTRUCTION_35.md"
+   ]
+  },
+  {
+   "number": 55,
+   "branch": "agent/P1-001E-2",
+   "head": "16339a8",
+   "base": "main",
+   "mergeable": "MERGEABLE",
+   "merge_state": "CLEAN",
+   "draft": false,
+   "checks": {
+    "SUCCESS": 5
+   },
+   "files": [
+    [
+     "cmd/worker/runbook_test.go",
+     true
+    ],
+    [
+     "cmd/worker/spelling_test.go",
+     true
+    ],
+    [
+     "context/evidence/P1-001E/README.md",
+     false
+    ],
+    [
+     "internal/gateway/identity_test.go",
+     true
+    ],
+    [
+     "internal/gateway/lease_test.go",
+     false
+    ],
+    [
+     "internal/gateway/live_test.go",
+     true
+    ],
+    [
+     "internal/gateway/server_test.go",
+     true
+    ],
+    [
+     "internal/gateway/wss_test.go",
+     true
+    ],
+    [
+     "internal/testdb/context.go",
+     false
+    ],
+    [
+     "internal/testdb/context_test.go",
+     false
+    ],
+    [
+     "internal/testdb/testdb.go",
+     true
+    ],
+    [
+     "internal/worker/backoff_test.go",
+     false
+    ],
+    [
+     "internal/worker/config_test.go",
+     true
+    ],
+    [
+     "internal/worker/fallback_test.go",
+     true
+    ],
+    [
+     "internal/worker/handshake_test.go",
+     false
+    ],
+    [
+     "internal/worker/helpers_test.go",
+     true
+    ],
+    [
+     "internal/worker/keys_test.go",
+     true
+    ],
+    [
+     "internal/worker/lock_test.go",
+     true
+    ],
+    [
+     "internal/worker/renewal_test.go",
+     true
+    ],
+    [
+     "internal/worker/review3_test.go",
+     true
+    ],
+    [
+     "internal/worker/trust_test.go",
+     true
+    ],
+    [
+     "internal/worker/worker_test.go",
+     true
+    ]
+   ],
+   "task": "P1-001E",
+   "registry_items_on_main": [
+    [
+     "BL-056",
+     "no",
+     "READY"
+    ]
+   ],
+   "approval_section": "### 승인\nregistry의 BL-056은 승인 구분 `no`다(test만 바꾸는 경계 안에서). ADR-018의 조건부 merge 대상으로 본다(리뷰 둘 통과와 CI 성공 뒤). registry와 task 기록은 위 \"merge 전에 남은 것\"대로 이 PR 안에서 merge 전에 고친다.\n<url>",
+   "audits_added_by_head": []
+  },
+  {
+   "number": 56,
+   "branch": "agent/P1-004K-1",
+   "head": "c596ccc",
+   "base": "main",
+   "mergeable": "MERGEABLE",
+   "merge_state": "CLEAN",
+   "draft": false,
+   "checks": {
+    "SUCCESS": 5
+   },
+   "files": [
+    [
+     "cmd/controlplane/audit_output_integration_test.go",
+     false
+    ],
+    [
+     "cmd/controlplane/main.go",
+     true
+    ],
+    [
+     "cmd/controlplane/main_test.go",
+     true
+    ],
+    [
+     "cmd/controlplane/runbook_test.go",
+     true
+    ],
+    [
+     "cmd/controlplane/shutdown_test.go",
+     false
+    ],
+    [
+     "context/evidence/P1-004K/README.md",
+     false
+    ],
+    [
+     "docs/adr/ADR-024.md",
+     true
+    ],
+    [
+     "internal/controlplane/auth.go",
+     true
+    ],
+    [
+     "internal/controlplane/events.go",
+     true
+    ],
+    [
+     "internal/controlplane/events_integration_test.go",
+     true
+    ],
+    [
+     "internal/controlplane/events_test.go",
+     true
+    ],
+    [
+     "internal/controlplane/unverified_log_test.go",
+     true
+    ],
+    [
+     "internal/events/events_test.go",
+     true
+    ]
+   ],
+   "task": "P1-004K",
+   "registry_items_on_main": [
+    [
+     "BL-109",
+     "merge",
+     "READY"
+    ]
+   ],
+   "approval_section": "### 승인\n**merge 전에 소유자의 명시 승인이 필요하다**: 승인된 ADR-024의 글에 문단을 더한다(BL-109의 `approval_required: merge`, AGENTS.md의 명시 승인 대상). 리뷰 둘과 CI가 끝나면 승인을 요청한다.\n<url>",
+   "audits_added_by_head": []
+  },
+  {
+   "number": 57,
+   "branch": "agent/P1-004J-1",
+   "head": "90b5ac3",
+   "base": "main",
+   "mergeable": "MERGEABLE",
+   "merge_state": "UNSTABLE",
+   "draft": false,
+   "checks": {
+    "SUCCESS": 4,
+    "IN_PROGRESS": 1
+   },
+   "files": [
+    [
+     "context/evidence/P1-004J/README.md",
+     false
+    ],
+    [
+     "docs/adr/ADR-026.md",
+     true
+    ],
+    [
+     "docs/runbooks/RECOVERY.md",
+     true
+    ],
+    [
+     "internal/backup/backup.go",
+     true
+    ],
+    [
+     "internal/backup/backup_test.go",
+     true
+    ],
+    [
+     "internal/backup/inventory.go",
+     true
+    ],
+    [
+     "internal/backup/inventory_integration_test.go",
+     false
+    ]
+   ],
+   "task": "P1-004J",
+   "registry_items_on_main": [
+    [
+     "BL-141",
+     "merge",
+     "READY"
+    ],
+    [
+     "BL-182",
+     "merge",
+     "READY"
+    ]
+   ],
+   "approval_section": "### 승인\n**merge 전에 소유자의 명시 승인이 필요하다**: 승인된 ADR-026의 글에 문단을 더하고, DB 권한 inventory를 읽는 code를 고친다(BL-141·BL-182의 `approval_required: merge`, AGENTS.md의 명시 승인 대상). 리뷰 둘과 CI가 끝나면 승인을 요청한다.\n<url>",
+   "audits_added_by_head": []
+  }
+ ]
+}

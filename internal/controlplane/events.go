@@ -29,6 +29,9 @@ type EventService interface {
 	Done() <-chan struct{}
 }
 
+// BrowserShutdownTimeout bounds the wait for browser requests on shutdown (ADR-019).
+const BrowserShutdownTimeout = 10 * time.Second
+
 const (
 	// defaultEventKeepalive is how often a stream that has nothing to say
 	// says so, looks at its session again and reads the store whether or
@@ -278,8 +281,8 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 	// The server's limit on writing is for responses that end. This one
 	// does not: each write gets its own limit instead. (The limit on
 	// reading ended with the request: net/http lifts it once the request
-	// is read.) Once the stream has ended nothing more is written, and a
-	// write that is waiting then is given up.
+	// is read.) When the stream ends, stop sending events and give up
+	// any pending frame write.
 	var writing sync.Mutex
 	ended, inWrite := false, false
 	stop := context.AfterFunc(ctx, func() {
@@ -302,6 +305,10 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 		writing.Unlock()
 		defer func() {
 			writing.Lock()
+			// HTTP/2 resets even an idle stream when the deadline
+			// fires. Clear it after Write and Flush, including on
+			// failure, under the same lock as the shutdown cut.
+			_ = rc.SetWriteDeadline(time.Time{})
 			inWrite = false
 			writing.Unlock()
 		}()
@@ -319,6 +326,13 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 	// For a proxy that would otherwise hold the events back.
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
+	if r.ProtoMajor == 1 {
+		// net/http writes the terminating chunk after we return, then
+		// clears the connection deadline. Give that flush its own limit.
+		defer func() {
+			_ = rc.SetWriteDeadline(time.Now().Add(h.writeTimeout))
+		}()
+	}
 
 	var out bytes.Buffer
 	fmt.Fprintf(&out, "retry: %d\n\n", eventRetryMillis)
@@ -340,6 +354,19 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 		case <-ctx.Done():
 		}
 	}()
+
+	// A session check may finish after the hub closed but before its
+	// cancellation goroutine ran. Do not start another keepalive then.
+	keepalive := func() error {
+		select {
+		case <-h.events.Done():
+			return context.Canceled
+		default:
+		}
+		out.Reset()
+		control(&out, "keepalive", at.String(), "{}")
+		return send(out.Bytes())
+	}
 
 	for {
 		// Everything after the cursor, until the store has no more.
@@ -398,9 +425,7 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 		if owed {
 			// The look fell after a read, and what was read had
 			// nothing for this reader.
-			out.Reset()
-			control(&out, "keepalive", at.String(), "{}")
-			if err := send(out.Bytes()); err != nil {
+			if err := keepalive(); err != nil {
 				return
 			}
 		}
@@ -416,9 +441,7 @@ func (h *handler) streamEvents(w http.ResponseWriter, r *http.Request) {
 			if !current() {
 				return
 			}
-			out.Reset()
-			control(&out, "keepalive", at.String(), "{}")
-			if err := send(out.Bytes()); err != nil {
+			if err := keepalive(); err != nil {
 				return
 			}
 		}

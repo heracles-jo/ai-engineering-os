@@ -1,0 +1,118 @@
+task OPS-007의 delivery(pr, ci, review, merged, main_verified)의 근거를 돌리고 조회한 기록
+2026-12-24, task OPS-014의 작성 agent. branch agent/OPS-014-1의 worktree(origin/main b0eca3d에서 만들었다)에서 git fetch origin 뒤에 돌렸다. 모두 읽기만 한다.
+ADR-029 결정 5가 YES의 근거로 적는 것: ci는 PR의 최신 commit의 run id. main_verified는 점검 도구의 MERGED_INTO_MAIN, merge 뒤 main의 CI run, 그 뒤에 되돌려지지 않았다는 확인.
+task OPS-007은 PR 둘로 main에 들어왔다: #36(workflow와 검사)과 후속 #37(ADR-032·runbook·위협 모델·기록·증거, 리뷰의 수정). main의 그 task의 기록은 #37이 열려 있던 때의 것이었다.
+
+## 1. 두 PR의 상태 (pr, merged)
+
+$ gh pr view <번호> --json state,mergedAt,mergeCommit,headRefOid,baseRefName,headRefName   (2026-12-24T09:26:15Z. 값만 옮겼다)
+#36: state MERGED, mergedAt 2026-12-22T05:27:42Z, mergeCommit 5ad04ab9b0beb71302a65b9d9705c5c0a5861143, headRefOid 10e912e126511acfaafbd0e4a535ff8d62a68815, baseRefName main, headRefName agent/OPS-007-1
+#37: state MERGED, mergedAt 2026-12-24T00:19:35Z, mergeCommit cb37a8bef6aba36c176ff4964ebe9ab21936b29e, headRefOid 53eb69b76f95923566a951b749dc2b90c6797d6a, baseRefName main, headRefName agent/OPS-007-2
+$ git rev-parse 'cb37a8b^{tree}' '53eb69b76f95923566a951b749dc2b90c6797d6a^{tree}'
+99c8a9093d9f6c54983c0b5f05924af7212691ea
+99c8a9093d9f6c54983c0b5f05924af7212691ea
+$ git rev-parse '5ad04ab^{tree}' '10e912e126511acfaafbd0e4a535ff8d62a68815^{tree}'
+6b8a72c3539994bf9e1067eaf6bf40a28bdae633
+6b8a72c3539994bf9e1067eaf6bf40a28bdae633
+$ git rev-list --parents -n 1 cb37a8b
+cb37a8bef6aba36c176ff4964ebe9ab21936b29e 124cfa436b4fea6c6a2e5e4828226a1c1707d076
+두 squash merge 모두 그 tree가 PR의 마지막 commit의 tree와 같다. cb37a8b의 부모는 124cfa4 하나다.
+
+## 2. PR의 최신 commit의 CI run (ci)
+
+$ gh run list --commit 53eb69b76f95923566a951b749dc2b90c6797d6a --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt   (2026-12-24T09:26:15Z)
+[{"conclusion":"success","createdAt":"2026-12-24T00:04:00Z","databaseId":51469372667,"event":"pull_request","headBranch":"agent/OPS-007-2","status":"completed","updatedAt":"2026-12-24T00:16:51Z"}]
+$ gh run view 51469372667 --json headSha,event,status,conclusion,jobs   (job마다 이름, 결과, 시작과 끝만 옮겼다)
+headSha 53eb69b76f95923566a951b749dc2b90c6797d6a, event pull_request, status completed, conclusion success
+linux amd64 (go, web, docs)   success   00:04:02Z–00:07:27Z
+linux amd64 (integration)     success   00:04:03Z–00:16:51Z
+linux amd64 (e2e)             success   00:04:03Z–00:06:47Z
+linux amd64 (compose)         success   00:04:03Z–00:05:22Z
+macos arm64 (go)              success   00:04:03Z–00:10:53Z
+그 commit의 run은 이 하나다(PR #37의 마지막 commit).
+$ gh run list --commit 10e912e126511acfaafbd0e4a535ff8d62a68815 --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt
+[{"conclusion":"success","createdAt":"2026-12-22T05:16:18Z","databaseId":50979407387,"event":"pull_request","headBranch":"agent/OPS-007-1","status":"completed","updatedAt":"2026-12-22T05:22:31Z"}]
+$ gh run view 50979407387 --json headSha,event,status,conclusion,jobs
+headSha 10e912e126511acfaafbd0e4a535ff8d62a68815, event pull_request, status completed, conclusion success
+linux amd64 (go, web, docs)   success   2026-12-22 05:16:21Z–05:18:15Z
+linux amd64 (integration)     success   2026-12-22 05:16:21Z–05:22:30Z
+linux amd64 (e2e)             success   2026-12-22 05:16:20Z–05:19:09Z
+macos arm64 (go)              success   2026-12-22 05:16:20Z–05:19:45Z
+PR #36의 마지막 commit의 run이다(그때의 job은 넷이었다: compose job은 뒤에 PR #34가 더했다).
+
+## 3. 리뷰의 기록이 적는 것 (review)
+
+reviewer의 보고서는 저장소에 없다. 아래는 PR #37의 본문(gh pr view 37 --json body, 2026-12-24에 읽었다)의 "독립 리뷰" 표가 적는 것이고 작성 agent가 보고서를 읽은 것이 아니다.
+그 표를 글자 그대로 옮긴다(판정과 심각도를 줄이거나 바꾸지 않았다).
+| 대상 | Codex CLI | 새 문맥의 Claude reviewer |
+|---|---|---|
+| 1차 `5e8a496..890a30b` | **FAIL**: high 1, medium 5, low 8 | **FAIL**: high 1, medium 1, low 3 |
+| 2차 `3d3f456` | **FAIL**: high 1(H1 일부 열림), medium 2(N1, N2), low 5 | **PASS**: low 7 |
+| 3차 `16611df` | **FAIL**: H1 일부 열림(남은 것은 등록된 runner 둘에 대한 주인의 결정과 그 기록). low: N6, N7, N4의 나머지, L6 | **PASS**: 새 low 2(R3-1, R3-2) |
+| 4차 `921e729` | **PASS**: H1 닫힘, N6·N7 닫힘. low: N4의 나머지, N8(낡은 runner 문장), N9(변형 61→67), N10(자체 점검과 원인의 기록), L6(backlog) | **FAIL**: medium 1(R4-1: 통합 job의 한도 15분, 걸리는 시간 12분 40초–14분 45초), low 4(R4-2 따옴표 규칙을 지나가는 꼴, R4-3 낡은 runner 문장, R4-4 변형 수, R4-5 삭제 기록의 시각 줄). R3-1·R3-2 닫힘 |
+| 5차 `113a969` | **PASS**: N4·N9 닫힘, N8 일부 닫힘, N10·L6 열림(low). 새 low 2(N11: 잰 값의 요약이 부정확, N12: 이 PR 설명이 옛 한도를 적고 있었다). 제한 시간의 값은 규칙을 채운다고 확인 | `ba0924d`로 이어 본다 |
+| 5차 `ba0924d` (N8의 나머지를 고친 commit) | **PASS**: N4·N8·N9·N10 닫힘, L6 열림(low, backlog). low 3(N11: 잰 값의 요약 — 가장 긴 package는 242.4초, ADR-032 표의 macOS 범위. N12: 이 설명의 main 한도 둘이 틀렸다(15분인데 10분으로 적었다). N13: 앞의 두 run은 job 넷이었다). 제한 시간의 변경은 지시 6의 범위 안이고 검증을 줄이지 않는다고 확인 | **PASS**: R4-1(medium) 닫힘, R4-2–R4-5 닫힘. 새 low 1(R5-1, backlog: 잰 값의 요약 셋이 run과 다르다 — 가장 긴 package, ADR-032 표의 macOS 범위, `(go, web, docs)`의 범위) |
+| 6차 `53eb69b` (N11·R5-1의 잰 값을 고친 commit. N12·N13은 이 설명에서 고쳤다) | **PASS**: N11·N12·N13 닫힘. 열린 것은 L6(low, backlog)뿐. 새 결함 없음. workflow의 실행되는 줄이 바뀌지 않았음을 확인 | **PASS**: R5-1 (a)(b)(c) 닫힘. 새 결함 없음(비고: ADR-032의 `(e2e)` 범위 2분 23초–2분 28초는 그때의 값이고 뒤의 run은 2분 18초–2분 44초다. 한도에는 영향 없음) |
+그 본문의 문장: "merge 조건을 채웠다 (2026-12-24, 최종 commit `53eb69b`): 두 독립 reviewer 모두 그 commit에서 PASS(high·medium 없음), CI run 51469372667 성공(job 다섯)".
+6차가 본 commit 53eb69b가 merge된 PR의 마지막 commit이다(위 1의 headRefOid). 열린 L6과 6차의 비고는 context/BACKLOG.yaml의 BL-199에 있다.
+main에 있던 task의 기록(delivery.review)은 1차(둘 다 FAIL)까지만 적고 "같은 두 reviewer의 재확인은 PR #37에 적는다"고 적었다.
+
+## 4. merge 뒤 main의 CI run (main_verified)
+
+$ gh run list --commit cb37a8bef6aba36c176ff4964ebe9ab21936b29e --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt   (2026-12-24T09:26:15Z)
+[{"conclusion":"success","createdAt":"2026-12-24T00:19:39Z","databaseId":51471885521,"event":"push","headBranch":"main","status":"completed","updatedAt":"2026-12-24T00:34:27Z"}]
+$ gh run view 51471885521 --json headSha,event,status,conclusion,jobs
+headSha cb37a8bef6aba36c176ff4964ebe9ab21936b29e, event push, status completed, conclusion success
+linux amd64 (go, web, docs)   success   00:19:41Z–00:22:46Z
+linux amd64 (integration)     success   00:19:41Z–00:34:27Z
+linux amd64 (e2e)             success   00:19:42Z–00:22:10Z
+linux amd64 (compose)         success   00:19:41Z–00:20:43Z
+macos arm64 (go)              skipped
+macos job은 push의 run에서 돌지 않는다(.github/workflows/ci.yml의 그 job: if: github.event_name == 'pull_request'). 같은 tree의 PR run(위 2)에서는 success였다.
+$ gh run list --commit 5ad04ab9b0beb71302a65b9d9705c5c0a5861143 --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt
+[{"conclusion":"success","createdAt":"2026-12-22T05:27:44Z","databaseId":50981145345,"event":"push","headBranch":"main","status":"completed","updatedAt":"2026-12-22T05:32:58Z"}]
+$ gh run view 50981145345 --json headSha,event,status,conclusion,jobs
+headSha 5ad04ab9b0beb71302a65b9d9705c5c0a5861143, event push, status completed, conclusion success
+linux amd64 (go, web, docs)   success   2026-12-22 05:27:47Z–05:29:35Z
+linux amd64 (integration)     success   2026-12-22 05:27:47Z–05:32:57Z
+linux amd64 (e2e)             success   2026-12-22 05:27:47Z–05:30:26Z
+macos arm64 (go)              skipped
+PR #36의 merge 뒤 main의 run이다.
+
+## 5. 점검 도구의 판정 (main_verified)
+
+$ python3 scripts/pr-audit.py   (2026-12-24T09:20:57Z 뒤. origin/main은 b0eca3d)
+출력 76줄 가운데 아래 다섯만 보관한다. 첫 줄은 저장소의 주소를 적고, 끝 쪽의 줄들은 이 장비의 worktree 경로와 올리지 않은 local branch를 적는다: 그래서 나머지는 싣지 않았다.
+origin/main b0eca3d, 52 pull requests
+#36 agent/OPS-007-1 -> main head 10e912e merge 5ad04ab MERGED_INTO_MAIN
+#37 agent/OPS-007-2 -> main head 53eb69b merge cb37a8b MERGED_INTO_MAIN
+commits on origin/main that call themselves a revert (read them before a phase gate):
+merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 3
+exit 1
+"commits on origin/main that call themselves a revert"의 줄 바로 다음이 끝 줄이다: 그 목록은 비어 있다.
+exit 1은 끝 줄의 수 3 때문이고 PR #36·#37 때문이 아니다. 그 셋은 merge된 PR #24, #26, #32의 NOT_VERIFIED다. 앞서부터 있던 기록이다.
+
+## 6. 그 뒤에 되돌려지지 않았다는 확인 (main_verified)
+
+$ git merge-base --is-ancestor 5ad04ab origin/main ; echo $?     $ git merge-base --is-ancestor cb37a8b origin/main ; echo $?
+0                                                                 0
+$ git log --oneline cb37a8b..origin/main
+b0eca3d OPS-013: Command Center, runtime contract and cross-platform decisions as documents (ADR-039, ADR-040) (#52)
+1053caa OPS-009: backlog의 관리와 자동 개발 편입 (ADR-036) (#48)
+05edcbb OPS-012: Phase 전환의 사전 조건부 승인 (ADR-038, 소유자 지시 31) (#51)
+$ git diff --stat cb37a8b origin/main -- .github/workflows/ci.yml scripts/validate_bundle.py scripts/ci-preflight.sh scripts/test-integration.sh scripts/test-e2e.sh docs/adr/ADR-032.md docs/runbooks/CI_RUNNERS.md | wc -l
+0
+PR #37 뒤에 main에 들어온 commit 셋은 이 task가 바꾼 workflow, 검사, script, ADR-032, runbook을 건드리지 않았다: 그 파일들은 cb37a8b의 것 그대로다.
+$ git log --oneline 5ad04ab^..origin/main -- .github/workflows/ci.yml scripts/validate_bundle.py
+cb37a8b OPS-007 (후속): ADR-032·runbook·위협 모델, 리뷰 1차의 수정, 전달 기록 (#37)
+5d13406 P1-006: Compose 배포, 브라우저 TLS, 공급망 점검 (ADR-025) — #26의 복구 (#34)
+5ad04ab OPS-007: CI on GitHub's standard hosted runners (ADR-032) (#36)
+PR #36 뒤에 그 두 파일을 고친 것은 #34(compose job을 더했다)와 #37(이 task의 후속)뿐이다: 되돌린 것이 아니다.
+$ git show origin/main:.github/workflows/ci.yml | grep -n 'runs-on\|self-hosted'
+54:    runs-on: ubuntu-24.04
+118:    runs-on: ubuntu-24.04
+165:    runs-on: ubuntu-24.04
+224:    runs-on: ubuntu-24.04
+264:    runs-on: macos-15
+main의 job 다섯이 모두 GitHub-hosted runner의 label을 쓴다. self-hosted라는 낱말이 그 파일에 없다.
+이것은 적은 때의 확인이다. task OPS-014의 변경을 merge하기 전에 main이 움직였으면 그때 다시 본다.
