@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -72,8 +73,21 @@ import (
 // something: a stop the run did not end by, an action that changed
 // nothing (a file made where one is, an entry replaced where none is), or
 // a boundary the run never passed, makes the cell inert. Inert cells are
-// judged like the others, counted apart, and listed by kind in the log of
-// the test: they are not cells that passed what they name.
+// counted apart and listed by kind in the log of the test: they are not
+// cells that passed what they name.
+//
+// A cell whose last action finds nothing to act on (can) is the run
+// without that action, which is a cell itself or the run nobody
+// disturbed, and both are judged: it is counted as inert and not run. The
+// generator knows it from the run the cell continues, which says at each
+// boundary which actions find something (able). One in matrixCheckEvery
+// of these cells, of each action, is run all the same, and fails where
+// its action does something; so does any run in which an action that
+// found nothing changed something, and any cell that is run and whose
+// action does not find what the generator saw. An action that finds
+// something and changes nothing all the same, and a stop the run does
+// not end by, are known only by running: those cells are run and judged
+// like the others.
 //
 // What it does not prove: an action in the staging directory in the
 // instant between a move and the Worker's open of what the move put there
@@ -137,6 +151,35 @@ var matrixActions = []action{
 	{"a staged name made first", false, func(m *matrixCell) error { return m.preCreate() }},
 	{"stop", false, func(*matrixCell) error { return errStop }},
 	{"crash", false, func(*matrixCell) error { panic(crash{}) }},
+}
+
+// matrixCan says, by action, whether it finds what it acts on: where it
+// does not, the action changes nothing. An action that is not here always
+// finds it.
+var matrixCan = map[string]func(m *matrixCell) bool{
+	"delete":                     func(m *matrixCell) bool { return m.there(matrixPath) },
+	"create":                     func(m *matrixCell) bool { return !m.there(matrixPath) },
+	"staged replaced by rename":  func(m *matrixCell) bool { return m.entry() != "" },
+	"staged replaced by a link":  func(m *matrixCell) bool { return m.entry() != "" },
+	"staged written in place":    func(m *matrixCell) bool { return m.usersEntry() != "" },
+	"staging replaced by a link": func(m *matrixCell) bool { return m.there(tmpDir) },
+	"a staged name made first":   func(m *matrixCell) bool { return m.stagingIsADir() },
+}
+
+// can says whether the action finds what it acts on now.
+func (a action) can(m *matrixCell) bool {
+	finds := matrixCan[a.name]
+	return finds == nil || finds(m)
+}
+
+// matrixBit is the bit of the action in what able returns.
+func matrixBit(name string) uint16 {
+	for i, a := range matrixActions {
+		if a.name == name {
+			return 1 << i
+		}
+	}
+	panic(name)
 }
 
 // recoveryActions are the actions run at the boundaries of a recovery.
@@ -274,6 +317,28 @@ func (m *matrixCell) tampered() {
 }
 
 func (m *matrixCell) abs(rel string) string { return filepath.Join(m.dir, filepath.FromSlash(rel)) }
+
+// there says something is at rel: a file, a link, a directory.
+func (m *matrixCell) there(rel string) bool {
+	_, err := os.Lstat(m.abs(rel))
+	return err == nil
+}
+
+func (m *matrixCell) stagingIsADir() bool {
+	info, err := os.Lstat(m.abs(tmpDir))
+	return err == nil && info.IsDir()
+}
+
+// able says which of matrixActions find what they act on now, by
+// matrixBit: the others would change nothing.
+func (m *matrixCell) able() (mask uint16) {
+	for i, a := range matrixActions {
+		if a.can(m) {
+			mask |= 1 << i
+		}
+	}
+	return mask
+}
 
 func (m *matrixCell) content(tag string) string {
 	m.n++
@@ -455,16 +520,26 @@ func (m *matrixCell) replaceEntry(link bool) error {
 	return nil
 }
 
-func (m *matrixCell) writeEntry() error {
+// usersEntry is the entry of the staging directory that writeEntry
+// writes into, "" for none.
+func (m *matrixCell) usersEntry() string {
 	name := m.entry()
 	if name == "" {
-		return nil
+		return ""
 	}
 	// Into an object that holds what a user had: what came out of the
 	// path, or a copy of it. Not into a file the Worker is writing, or
 	// one that holds the revision's content: what is written into the
 	// Worker's own files is not anybody's.
 	if data, err := os.ReadFile(m.abs(tmpDir + "/" + name)); err != nil || len(data) == 0 || string(data) == matrixNext || string(data) == "z\n" {
+		return ""
+	}
+	return name
+}
+
+func (m *matrixCell) writeEntry() error {
+	name := m.usersEntry()
+	if name == "" {
 		return nil
 	}
 	m.replacing(tmpDir + "/" + name)
@@ -554,11 +629,35 @@ type matrixRun struct {
 	fail failMode
 	at   map[int]action
 	rec  map[int]action
+	// probe says at which boundaries (by index; of the recoveries, rec)
+	// the run tells which actions find something to act on (able, recAble
+	// of the result). nil for none.
+	probe func(i int, rec bool) bool
+}
+
+// matrixAt is an action at a boundary of a run, by index: of the
+// application, or of the recoveries (rec).
+type matrixAt struct {
+	action string
+	i      int
+	rec    bool
 }
 
 type matrixResult struct {
 	trace    []string // the boundaries of the application
 	recTrace []string // the boundaries of the recoveries
+	// able and recAble are, by boundary, the actions that found something
+	// to act on there before the boundary's own action (matrixCell.able),
+	// where the run was asked (matrixRun.probe); 0 elsewhere.
+	able, recAble []uint16
+	// unable are the actions of the run that found nothing to act on;
+	// reached, those of them that changed something all the same: can
+	// does not say what do does.
+	unable, reached []string
+	// nothing are the actions that changed nothing or whose boundary was
+	// not passed, by boundary (inert tells them with the boundary's
+	// name, which is not the same in two runs where it holds a time).
+	nothing []matrixAt
 	// stopped says a stop or a crash ended a run: it came back out of the
 	// application or the recovery it was put in.
 	stopped bool
@@ -629,9 +728,13 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 	stop := ""
 	// at runs the action of a boundary: of the application (trace, at)
 	// or of a recovery (recTrace, rec).
-	at := func(trace *[]string, acts map[int]action, step, p string) error {
+	at := func(trace *[]string, able *[]uint16, acts map[int]action, step, p string) error {
 		i := len(*trace)
 		*trace = append(*trace, step+" "+p)
+		*able = append(*able, 0)
+		if run.probe != nil && run.probe(i, trace == &res.recTrace) {
+			(*able)[i] = m.able()
+		}
 		m.first, m.unread = false, false
 		if m.judging {
 			m.judging, m.unjudged, m.took = false, false, false
@@ -701,8 +804,18 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 			stop = a.name + " at " + step + " " + p
 			return a.do(m)
 		}
+		unable := !a.can(m)
+		if unable {
+			res.unable = append(res.unable, a.name+" at "+step+" "+p)
+		}
 		did := m.did
 		err := a.do(m)
+		if unable && m.did != did {
+			res.reached = append(res.reached, a.name+" at "+step+" "+p)
+		}
+		if m.did == did {
+			res.nothing = append(res.nothing, matrixAt{a.name, i, trace == &res.recTrace})
+		}
 		switch {
 		case m.did == did:
 			res.inert = append(res.inert, a.name+" at "+step+" "+p+" changed nothing")
@@ -713,7 +826,7 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 	}
 	failed := false
 	fault := func(step, p string) error {
-		if err := at(&res.trace, run.at, step, p); err != nil {
+		if err := at(&res.trace, &res.able, run.at, step, p); err != nil {
 			return err
 		}
 		if run.fail == failMid && step == "after" && p == "z.md" && !failed {
@@ -773,7 +886,7 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 	// The restarts that follow: the record and the journal read again
 	// from the disk, a tree whose seam runs the recovery's actions. Three
 	// at most: a stop in a recovery is followed by another.
-	rfault := func(step, p string) error { return at(&res.recTrace, run.rec, step, p) }
+	rfault := func(step, p string) error { return at(&res.recTrace, &res.recAble, run.rec, step, p) }
 	for try := 0; try < 3; try++ {
 		j, err := loadJournal(state)
 		if err != nil {
@@ -802,11 +915,13 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 	for i, a := range run.at {
 		if i >= len(res.trace) {
 			res.inert = append(res.inert, a.name+": its boundary of the application was not passed")
+			res.nothing = append(res.nothing, matrixAt{a.name, i, false})
 		}
 	}
 	for i, a := range run.rec {
 		if i >= len(res.recTrace) {
 			res.inert = append(res.inert, a.name+": its boundary of the recovery was not passed")
+			res.nothing = append(res.nothing, matrixAt{a.name, i, true})
 		}
 	}
 	return res
@@ -1039,82 +1154,86 @@ func (res matrixResult) inverted() matrixResult {
 // refused says the oracle refuses the outcome.
 func (res matrixResult) refused(run matrixRun) bool { return len(res.check(run)) > 0 }
 
+// matrixCheckEvery: of the cells the generator counts as inert without
+// running them, one in so many of each action is run all the same.
+const matrixCheckEvery = 8
+
 type matrixCellSpec struct {
 	run  matrixRun
 	name string
+	// inert is, of a cell the generator counts as inert, what in it does
+	// nothing, as a run says it (matrixResult.inert), and idle the action
+	// and its boundary; "" and nil of a cell that is run for what it
+	// names.
+	inert string
+	idle  *matrixAt
 }
 
-func matrixCells(t *testing.T) []matrixCellSpec {
-	var cells []matrixCellSpec
-	for _, op := range matrixOps {
-		for _, fail := range []failMode{failNone, failMid, failAfter} {
-			base := matrixRun{op: op, fail: fail}
-			trace := runMatrix(t, base).trace
-			for i := range trace {
-				for _, a := range matrixActions {
-					r := base
-					r.at = map[int]action{i: a}
-					name := fmt.Sprintf("%s/fails=%v/%d %s/%s", op.name, fail, i, trace[i], a.name)
-					cells = append(cells, matrixCellSpec{r, name})
-					if a.name == "stop" || a.name == "crash" {
-						// The recovery that follows a stop or a crash (Codex
-						// R5-M5, the sixth review: crashes too), with every action at
-						// each of its boundaries.
-						rt := runMatrix(t, r).recTrace
-						for k := range rt {
-							for _, rn := range recoveryActions {
-								if rn != "stop" && !actionNamed(rn).path && strings.HasPrefix(rt[k], "after ") {
-									continue
-								}
-								rr := r
-								rr.rec = map[int]action{k: actionNamed(rn)}
-								cells = append(cells, matrixCellSpec{rr, fmt.Sprintf("%s, recovery %d %s/%s", name, k, rt[k], rn)})
-							}
+// matrixJudged is a cell that was run: what its run told the generator,
+// and what the oracle says of it.
+type matrixJudged struct {
+	trace, recTrace []string
+	able, recAble   []uint16
+	bad             []string
+	inert, errs     []string
+	hung            bool
+}
+
+// judgeMatrix runs the cells, as many at a time as there are processors,
+// and judges each.
+func judgeMatrix(t *testing.T, cells []matrixCellSpec) []matrixJudged {
+	out := make([]matrixJudged, len(cells))
+	var wg sync.WaitGroup
+	next := make(chan int)
+	for range max(runtime.GOMAXPROCS(0), 2) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range next {
+				c := cells[i]
+				done := make(chan matrixJudged, 1)
+				go func() {
+					res := runMatrix(t, c.run)
+					bad := res.check(c.run)
+					if len(bad) == 0 && !res.cell.staged {
+						// The oracle judges the mark: the same outcome
+						// with the mark of the path the other way is
+						// refused, in every cell with nothing done in
+						// the staging directory.
+						if !res.inverted().refused(c.run) {
+							bad = append(bad, "the oracle accepts this outcome with the mark of the path inverted")
 						}
 					}
-					if (a.name == "save by rename" || a.name == "write in place") && beforeAMove(trace[i]) {
-						// What follows a save made right before a move: the
-						// boundaries of this run, not of the one nobody
-						// disturbed.
-						lt := runMatrix(t, r).trace
-						for k := i + 2; k < len(lt); k++ {
-							for _, ln := range laterActions {
-								b := actionNamed(ln)
-								rr := base
-								rr.at = map[int]action{i: a, k: b}
-								later := fmt.Sprintf("%s, later %d %s/%s", name, k, lt[k], ln)
-								cells = append(cells, matrixCellSpec{rr, later})
-								if (ln != "save by rename" && ln != "write in place") || !beforeAMove(lt[k]) {
-									continue
-								}
-								// A second save right before the move that
-								// gives the first its place back, and a stop
-								// at every boundary after it.
-								lt2 := runMatrix(t, rr).trace
-								for n := k + 1; n < len(lt2); n++ {
-									r3 := base
-									r3.at = map[int]action{i: a, k: b, n: actionNamed("stop")}
-									cells = append(cells, matrixCellSpec{r3, fmt.Sprintf("%s, and %d %s/stop", later, n, lt2[n])})
-								}
-							}
-						}
+					// What the generator counts by, held to what the runs do.
+					for _, what := range res.reached {
+						bad = append(bad, what+" found nothing to act on and changed something: cells are counted as inert, and not run, by what it finds")
 					}
-					if i+1 >= len(trace) || a.name == "crash" || a.name == "stop" {
-						continue
+					switch {
+					case c.idle != nil && !slices.Contains(res.nothing, *c.idle):
+						bad = append(bad, fmt.Sprintf("counted as inert and not run (%s), and run as a check that is not so: what did nothing in it is %q", c.inert, res.inert))
+					case c.idle == nil && len(res.unable) > 0:
+						bad = append(bad, fmt.Sprintf("%q found nothing to act on, and did in the run this cell continues: the two runs differ", res.unable))
 					}
-					for _, b := range matrixActions {
-						if !b.path && b.name != "stop" && b.name != "crash" && strings.HasPrefix(trace[i+1], "after ") {
-							continue
-						}
-						r := base
-						r.at = map[int]action{i: a, i + 1: b}
-						cells = append(cells, matrixCellSpec{r, fmt.Sprintf("%s, then %s", name, b.name)})
-					}
+					// The cell's directories go with it: left to the end
+					// of the test, they are removed one after another.
+					_ = os.RemoveAll(res.cell.dir)
+					_ = os.RemoveAll(res.cell.state)
+					done <- matrixJudged{res.trace, res.recTrace, res.able, res.recAble, bad, res.inert, res.errs, false}
+				}()
+				select {
+				case out[i] = <-done:
+				case <-time.After(60 * time.Second):
+					out[i] = matrixJudged{hung: true}
 				}
 			}
-		}
+		}()
 	}
-	return cells
+	for i := range cells {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	return out
 }
 
 // inertKind is what did nothing without the boundary: the action and how
@@ -1133,83 +1252,252 @@ func inertKind(what string) string {
 
 func TestPlacementInterleavings(t *testing.T) {
 	t.Parallel()
-	cells := matrixCells(t)
 	var (
-		mu     sync.Mutex
 		failed []string
-		hung   []string
-		// inert counts, by what did nothing, the cells one of whose
-		// actions did nothing: they are judged, and not counted as cells
-		// that show what they name.
-		inert      = map[string]int{}
-		inertCells int
-		wg         sync.WaitGroup
-		next       = make(chan matrixCellSpec)
+		// ran counts the cells that were run; inertRan, those of them one
+		// of whose actions did nothing, and inert by what did nothing:
+		// they are judged, and not counted as cells that show what they
+		// name.
+		ran, inertRan int
+		inert         = map[string]int{}
+		// unrun counts the cells counted as inert and not run, by what
+		// does nothing in them; checks are those of them that are run all
+		// the same, and seen how many there were of each action.
+		unrunCells int
+		unrun      = map[string]int{}
+		checks     []matrixCellSpec
+		seen       = map[string]int{}
 	)
-	for range max(runtime.GOMAXPROCS(0), 2) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for c := range next {
-				type judged struct{ bad, inert, errs []string }
-				done := make(chan judged, 1)
-				go func() {
-					res := runMatrix(t, c.run)
-					bad := res.check(c.run)
-					if len(bad) == 0 && !res.cell.staged {
-						// The oracle judges the mark: the same outcome
-						// with the mark of the path the other way is
-						// refused, in every cell with nothing done in
-						// the staging directory.
-						if !res.inverted().refused(c.run) {
-							bad = append(bad, "the oracle accepts this outcome with the mark of the path inverted")
-						}
-					}
-					done <- judged{bad, res.inert, res.errs}
-				}()
-				select {
-				case got := <-done:
-					mu.Lock()
-					if len(got.bad) > 0 {
-						failed = append(failed, c.name+": "+strings.Join(got.bad, "; ")+fmt.Sprintf(" (the runs returned %q)", got.errs))
-					}
-					if len(got.inert) > 0 {
-						inertCells++
-						for _, what := range got.inert {
-							inert[inertKind(what)]++
-						}
-					}
-					mu.Unlock()
-				case <-time.After(60 * time.Second):
-					mu.Lock()
-					hung = append(hung, c.name)
-					mu.Unlock()
+	// judge runs the cells of a step of the generation. Those of the
+	// later steps are made from what the runs of this one told.
+	judge := func(cells []matrixCellSpec, counted bool) []matrixJudged {
+		got := judgeMatrix(t, cells)
+		var hung []string
+		for i, g := range got {
+			switch {
+			case g.hung:
+				hung = append(hung, cells[i].name)
+				continue
+			case len(g.bad) > 0:
+				failed = append(failed, cells[i].name+": "+strings.Join(g.bad, "; ")+fmt.Sprintf(" (the runs returned %q)", g.errs))
+			}
+			if !counted {
+				continue
+			}
+			ran++
+			if len(g.inert) > 0 {
+				inertRan++
+				for _, what := range g.inert {
+					inert[inertKind(what)]++
 				}
 			}
-		}()
+		}
+		if len(hung) > 0 {
+			sort.Strings(hung)
+			t.Fatalf("the run did not end: %s", strings.Join(hung, "; "))
+		}
+		return got
 	}
-	for _, c := range cells {
-		next <- c
+	// idle is a cell whose action finds nothing to act on, as the run it
+	// continues told: it is counted, and run only as a check.
+	idle := func(r matrixRun, name string, at matrixAt, why string) {
+		seen[at.action]++
+		if seen[at.action]%matrixCheckEvery == 1 {
+			checks = append(checks, matrixCellSpec{r, name, why, &at})
+			return
+		}
+		unrunCells++
+		unrun[inertKind(why)]++
 	}
-	close(next)
-	wg.Wait()
-	if len(hung) > 0 {
-		sort.Strings(hung)
-		t.Fatalf("the run did not end: %s", strings.Join(hung, "; "))
+	nothing := func(a, boundary string) string { return a + " at " + boundary + " changed nothing" }
+
+	// The runs nobody disturbs: their boundaries, and what each action
+	// finds at each. A cell whose one action finds nothing is such a run.
+	var bases []matrixCellSpec
+	for _, op := range matrixOps {
+		for _, fail := range []failMode{failNone, failMid, failAfter} {
+			bases = append(bases, matrixCellSpec{
+				run:  matrixRun{op: op, fail: fail, probe: func(int, bool) bool { return true }},
+				name: fmt.Sprintf("%s/fails=%v/nobody", op.name, fail),
+			})
+		}
 	}
+	undisturbed := judge(bases, false)
+
+	// One action at each boundary.
+	type single struct {
+		base  matrixRun
+		trace []string
+		i     int
+		a     action
+		name  string
+		pairs bool
+	}
+	var (
+		first  []matrixCellSpec
+		firsts []single
+	)
+	then := func(trace []string, i int, b action) bool {
+		return b.path || b.name == "stop" || b.name == "crash" || !strings.HasPrefix(trace[i+1], "after ")
+	}
+	for n, c := range bases {
+		base := matrixRun{op: c.run.op, fail: c.run.fail}
+		trace := undisturbed[n].trace
+		for i := range trace {
+			for _, a := range matrixActions {
+				r := base
+				r.at = map[int]action{i: a}
+				s := single{base, trace, i, a, fmt.Sprintf("%s/fails=%v/%d %s/%s", base.op.name, base.fail, i, trace[i], a.name), false}
+				s.pairs = i+1 < len(trace) && a.name != "crash" && a.name != "stop"
+				if undisturbed[n].able[i]&matrixBit(a.name) == 0 {
+					// With another action at the next boundary it is the
+					// cell of that action alone.
+					why := nothing(a.name, trace[i])
+					idle(r, s.name, matrixAt{a.name, i, false}, why)
+					for _, b := range matrixActions {
+						if s.pairs && then(trace, i, b) {
+							rr := base
+							rr.at = map[int]action{i: a, i + 1: b}
+							idle(rr, fmt.Sprintf("%s, then %s", s.name, b.name), matrixAt{a.name, i, false}, why)
+						}
+					}
+					continue
+				}
+				// What the cells that continue this one are made from.
+				switch {
+				case a.name == "stop" || a.name == "crash":
+					r.probe = func(_ int, rec bool) bool { return rec }
+				case (a.name == "save by rename" || a.name == "write in place") && beforeAMove(trace[i]):
+					r.probe = func(k int, rec bool) bool { return !rec && k > i }
+				case s.pairs:
+					r.probe = func(k int, rec bool) bool { return !rec && k == i+1 }
+				}
+				first, firsts = append(first, matrixCellSpec{run: r, name: s.name}), append(firsts, s)
+			}
+		}
+	}
+	told := judge(first, true)
+
+	// A second action: at a boundary of the recovery that follows a stop
+	// or a crash, at a boundary after a save made right before a move, at
+	// the next boundary.
+	type save struct {
+		s           single
+		k           int
+		b           action
+		name        string
+		beforeAMove bool
+	}
+	var (
+		second []matrixCellSpec
+		saves  []save
+	)
+	add := func(r matrixRun, name string, sv save) {
+		second, saves = append(second, matrixCellSpec{run: r, name: name}), append(saves, sv)
+	}
+	for n, s := range firsts {
+		g := told[n]
+		r := s.base
+		r.at = map[int]action{s.i: s.a}
+		if s.a.name == "stop" || s.a.name == "crash" {
+			// The recovery that follows a stop or a crash (Codex
+			// R5-M5, the sixth review: crashes too), with every action at
+			// each of its boundaries.
+			rt := g.recTrace
+			for k := range rt {
+				for _, rn := range recoveryActions {
+					if rn != "stop" && !actionNamed(rn).path && strings.HasPrefix(rt[k], "after ") {
+						continue
+					}
+					rr := r
+					rr.rec = map[int]action{k: actionNamed(rn)}
+					name := fmt.Sprintf("%s, recovery %d %s/%s", s.name, k, rt[k], rn)
+					if g.recAble[k]&matrixBit(rn) == 0 {
+						idle(rr, name, matrixAt{rn, k, true}, nothing(rn, rt[k]))
+						continue
+					}
+					add(rr, name, save{})
+				}
+			}
+		}
+		if (s.a.name == "save by rename" || s.a.name == "write in place") && beforeAMove(s.trace[s.i]) {
+			// What follows a save made right before a move: the
+			// boundaries of this run, not of the one nobody
+			// disturbed.
+			lt := g.trace
+			for k := s.i + 2; k < len(lt); k++ {
+				for _, ln := range laterActions {
+					b := actionNamed(ln)
+					rr := s.base
+					rr.at = map[int]action{s.i: s.a, k: b}
+					later := fmt.Sprintf("%s, later %d %s/%s", s.name, k, lt[k], ln)
+					if g.able[k]&matrixBit(ln) == 0 {
+						idle(rr, later, matrixAt{ln, k, false}, nothing(ln, lt[k]))
+						continue
+					}
+					add(rr, later, save{s, k, b, later, (ln == "save by rename" || ln == "write in place") && beforeAMove(lt[k])})
+				}
+			}
+		}
+		if !s.pairs {
+			continue
+		}
+		for _, b := range matrixActions {
+			if !then(s.trace, s.i, b) {
+				continue
+			}
+			rr := s.base
+			rr.at = map[int]action{s.i: s.a, s.i + 1: b}
+			name := fmt.Sprintf("%s, then %s", s.name, b.name)
+			switch {
+			case s.i+1 >= len(g.trace):
+				idle(rr, name, matrixAt{b.name, s.i + 1, false}, b.name+": its boundary of the application was not passed")
+			case g.able[s.i+1]&matrixBit(b.name) == 0:
+				idle(rr, name, matrixAt{b.name, s.i + 1, false}, nothing(b.name, g.trace[s.i+1]))
+			default:
+				add(rr, name, save{})
+			}
+		}
+	}
+	told = judge(second, true)
+
+	// A second save right before the move that gives the first its place
+	// back, and a stop at every boundary after it.
+	var third []matrixCellSpec
+	for n, sv := range saves {
+		if !sv.beforeAMove {
+			continue
+		}
+		lt2 := told[n].trace
+		for at := sv.k + 1; at < len(lt2); at++ {
+			r3 := sv.s.base
+			r3.at = map[int]action{sv.s.i: sv.s.a, sv.k: sv.b, at: actionNamed("stop")}
+			third = append(third, matrixCellSpec{run: r3, name: fmt.Sprintf("%s, and %d %s/stop", sv.name, at, lt2[at])})
+		}
+	}
+	judge(third, true)
+	judge(checks, true)
+
 	sort.Strings(failed)
 	// A cell whose injected action did nothing shows nothing of what it
-	// names: it is judged all the same, and not counted.
-	t.Logf("%d cells counted (every action in them did something); %d more ran an action that did nothing, and are not counted", len(cells)-inertCells, inertCells)
-	kinds := make([]string, 0, len(inert))
-	for k := range inert {
-		kinds = append(kinds, k)
-	}
-	sort.Strings(kinds)
-	for _, k := range kinds {
-		t.Logf("  did nothing, %d times: %s", inert[k], k)
+	// names: it is not counted.
+	cells := ran + unrunCells
+	t.Logf("%d cells counted (every action in them did something); %d more have an action that does nothing, and are not counted", ran-inertRan, inertRan+unrunCells)
+	t.Logf("%d cells: %d were run and judged, %d of them inert (%d of those as a check of the ones not run); %d were not run, their action finding nothing to act on in the run they continue; and the %d runs nobody disturbs were judged", cells, ran, inertRan, len(checks), unrunCells, len(bases))
+	for _, by := range []struct {
+		what string
+		n    map[string]int
+	}{{"did nothing, %d times: %s", inert}, {"not run, %d cells: %s", unrun}} {
+		kinds := make([]string, 0, len(by.n))
+		for k := range by.n {
+			kinds = append(kinds, k)
+		}
+		sort.Strings(kinds)
+		for _, k := range kinds {
+			t.Logf("  "+by.what, by.n[k], k)
+		}
 	}
 	if len(failed) > 0 {
-		t.Fatalf("%d of %d cells failed:\n%s", len(failed), len(cells), strings.Join(failed, "\n"))
+		t.Fatalf("%d of %d cells failed:\n%s", len(failed), cells, strings.Join(failed, "\n"))
 	}
 }
