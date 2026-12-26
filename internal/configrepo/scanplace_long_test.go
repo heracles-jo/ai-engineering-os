@@ -118,6 +118,50 @@ func TestAFileGitleaksCannotOpenIsNotAccepted(t *testing.T) {
 	}
 }
 
+// Anybody may put something into a shared temporary directory. Whatever is
+// at a name the server could be thought to ask for, the store opens (the
+// finding N7 of the review of dd2175c: the start asked for one fixed name,
+// and with this at it the server never started).
+func TestOpenAsksForNoNameOthersCanTake(t *testing.T) {
+	limit := 0
+	for !errors.Is(statLong(limit+1), syscall.ENAMETOOLONG) {
+		limit++
+	}
+	for what, put := range map[string]func(t *testing.T, at string){
+		"a file": func(t *testing.T, at string) { mustWrite(t, at, "") },
+		"a directory nobody may look into": func(t *testing.T, at string) {
+			if err := os.Mkdir(at, 0); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"a link to itself": func(t *testing.T, at string) { mustLink(t, at, at) },
+		// macOS counts what a link stands for, Linux does not.
+		"a link to a deep directory": func(t *testing.T, at string) {
+			base, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			mustLink(t, longDir(t, base, limit-200), at)
+		},
+	} {
+		t.Run(what, func(t *testing.T) {
+			temp := tempPlace(t)
+			at := filepath.Join(temp, scanDirPrefix+strings.Repeat("0", 32))
+			put(t, at)
+			before, err := os.Lstat(at)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Open(context.Background(), t.TempDir()); err != nil {
+				t.Errorf("the store does not open: %v", err)
+			}
+			if after, err := os.Lstat(at); err != nil || !os.SameFile(before, after) {
+				t.Errorf("what was there is not any more: %v", err)
+			}
+		})
+	}
+}
+
 // statLong looks at a path of size bytes, which leads nowhere.
 func statLong(size int) error {
 	_, err := os.Lstat("/" + strings.Repeat("n/", size/2+1)[:size-1])

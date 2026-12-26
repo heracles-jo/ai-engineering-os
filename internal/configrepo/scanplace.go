@@ -56,6 +56,15 @@ var leftLockWait = 100 * time.Millisecond
 
 var scanDirName = regexp.MustCompile(`^` + scanDirPrefix + `[0-9a-f]{32}$`)
 
+// newScanDirName draws the name of a layout. Whatever the server asks for in
+// the temporary directory has such a name: anybody may put something at one
+// that is known before.
+func newScanDirName() string {
+	raw := make([]byte, 16)
+	_, _ = rand.Read(raw)
+	return scanDirPrefix + hex.EncodeToString(raw)
+}
+
 func isScanDir(name string) bool { return scanDirName.MatchString(name) }
 
 // How a layout is written and removed, and a call at each step of its
@@ -132,7 +141,7 @@ func (p scanPlace) longestFits() error {
 	for i := configspec.MaxSegment; i < len(longest); i += configspec.MaxSegment + 1 {
 		longest[i] = '/'
 	}
-	_, err := os.Lstat(filepath.Join(p.dir, scanDirPrefix+strings.Repeat("0", 32), scanPaths, filepath.FromSlash(string(longest))))
+	_, err := os.Lstat(filepath.Join(p.dir, newScanDirName(), scanPaths, filepath.FromSlash(string(longest))))
 	if err == nil || errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -157,9 +166,7 @@ type layout struct {
 // make makes the directory of one layout. Its remove must be called on
 // every way out; what that cannot remove a later sweep does.
 func (p scanPlace) make(ctx context.Context) (*layout, error) {
-	raw := make([]byte, 16)
-	_, _ = rand.Read(raw)
-	name := scanDirPrefix + hex.EncodeToString(raw)
+	name := newScanDirName()
 	dir, record := filepath.Join(p.dir, name), filepath.Join(p.records, name)
 
 	wait, cancel := context.WithTimeout(ctx, ownLockWait)

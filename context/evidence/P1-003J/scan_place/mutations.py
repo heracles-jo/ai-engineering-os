@@ -96,6 +96,7 @@ MUTANTS = [
     # What gitleaks cannot open by the whole path.
     ("a start does not look whether the longest path fits", PLACE, "	if err := p.longestFits(); err != nil {", "	if err := p.longestFits(); false {"),
     ("the longest path is taken for one byte shorter", PLACE, "strings.Repeat(\"x\", configspec.MaxPathBytes)", "strings.Repeat(\"x\", configspec.MaxPathBytes-1)"),
+    ("a start asks for a name that is known before", PLACE, "newScanDirName(), scanPaths", "scanDirPrefix+strings.Repeat(\"0\", 32), scanPaths"),
     ("a file is not looked for by its whole path", PLACE, "	if _, err := os.Lstat(filepath.Join(l.dir, name)); err != nil {", "	if _, err := os.Lstat(filepath.Join(l.dir, name)); false {"),
     # What does not fit.
     ("the commit's write error is ignored", STORE, "neutralName(len(entries))), raw); err != nil {", "neutralName(len(entries))), raw); false {"),

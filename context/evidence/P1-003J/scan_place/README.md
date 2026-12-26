@@ -32,7 +32,7 @@
 
 함께 고친 test: 잠그는 것이 연 그것인지, lock을 못 잡으면 닫는지, `removeEmpty`가 주인을 보는지(root가 필요해 `linux.sh`에서만 돈다), 이름을 빼앗긴 뒤에 파일의 쓰기까지 가는지(파일 하나하나의 뒤에서 빼앗는다), 시간이 다한 것을 기다린 뒤 보는지.
 
-돌린 것(이 수정의 code):
+돌린 것(`dd2175c`. `mutations.txt`와 `linux.txt`는 위 절에 적은 만큼 새로 돌렸다):
 
 | 무엇 | 어디 | 결과 |
 |---|---|---|
@@ -43,6 +43,18 @@
 | `linux.sh` | Mac 1 | 통과([linux.txt](linux.txt)) |
 | `rollback.sh` | Mac 1 | 통과([rollback.txt](rollback.txt)) |
 | 통합 test | | **돌리지 않았다**: Mac 2에 `postgres:18.7` image가 없다. CI가 돌린다 |
+
+## 미리 아는 이름 (독립 리뷰, `dd2175c`의 N7)
+시작의 확인이 임시 directory에서 정해진 이름 하나(`aeos-scan-`과 0 서른둘)를 물었다. 공용 `/tmp`에서 다른 사용자가 그 이름에 무엇을 두면 서버가 시작하지 않았다. 지금은 검사의 directory와 같은 함수가 뽑은 난수 이름을 묻는다. `TestOpenAsksForNoNameOthersCanTake`가 그 이름에 네 가지를 둔다([known_name.txt](known_name.txt)):
+
+| 그 이름에 둔 것 | `dd2175c`, macOS | `dd2175c`, Linux | 고친 뒤, 둘 다 |
+|---|---|---|---|
+| 파일 | 열리지 않는다 | 열리지 않는다 | 열린다 |
+| 아무도 들어갈 수 없는 directory | 열리지 않는다 | 열리지 않는다 | 열린다 |
+| 자신을 가리키는 link | 열리지 않는다 | 열리지 않는다 | 열린다 |
+| 깊은 directory로 가는 link | 열리지 않는다 | 열린다(Linux는 link가 가리키는 길이를 세지 않는다) | 열린다 |
+
+돌린 것(Mac 1): `internal/configrepo` 전체를 `go test -race`로, `go vet ./...`를 여섯 대상으로, `linux.sh`([linux.txt](linux.txt)를 그 출력으로 바꿨다), `make docs-check`: 모두 통과. 변형은 더한 하나와 닿는 둘만 돌렸다: 모두 test가 잡는다. 다른 package의 test, 나머지 변형, `rollback.sh`, 통합 test는 이 수정 뒤에 돌리지 않았다. 임시 directory에서 server가 정해진 이름을 묻는 곳은 이것 하나였다: 시작 시험과 검사는 난수 이름을 만들고, 치우기와 절차서의 명령은 기록에 있는 난수 이름만 본다.
 
 ## 이름으로 여는 것 (독립 리뷰, `03ed7ad`의 N1–N4)
 치우는 쪽이 쓰이고 있는 directory의 lock을 기다리는 사이 검사가 끝나고, 비는 이름에 다른 사용자가 FIFO를 놓으면, 치우는 쪽이 `scanner/`의 lock을 잡은 채 끝없이 멈췄다(N1). 같은 까닭의 것을 이 변경 전체에서 찾았다. `03ed7ad`의 code에서 실패를 먼저 보았다([names_before.txt](names_before.txt), Mac 1).
@@ -105,7 +117,7 @@ Mac 1에서 차례로: `go test -race ./internal/configrepo`, `./cmd/controlplan
 | inode | 24,016 | 135,960 |
 | slab이 는 것, 잰 최대 | 31 MiB | 103 MiB |
 | 파일과 slab, 같은 때의 최대 | 221 MiB | 293 MiB |
-| container 전체의 최대(gitleaks, git, test 자신의 파일을 넣은 것) | 739 MiB(앞 109) | 862 MiB(앞 287) |
+| container 전체의 최대(gitleaks, git, test 자신의 파일을 넣은 것) | 710 MiB(앞 106) | 834 MiB(앞 296) |
 
 앞의 판은 15단계를 파일 1,900개로 쟀는데 그 수를 적지 않았고 기본값으로는 한도를 넘었다(Codex M2). 그 수와 도구는 지웠다.
 
