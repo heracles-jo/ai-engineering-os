@@ -331,9 +331,11 @@ func TestAPathThatWaitsAddsNothingToTheLogAtEachStart(t *testing.T) {
 // record fails. Nobody else touches anything. The Worker started again
 // applies the revision.
 func TestTheSyncerDoesNotWaitAfterItsOwnInterruptionInADirectoryMadeAgain(t *testing.T) {
+	t.Parallel()
 	for _, how := range []string{"death", "the record fails", "the flush of the record fails"} {
 		for n := 1; n <= 4; n++ {
 			t.Run(how+"/"+string(rune('0'+n)), func(t *testing.T) {
+				t.Parallel()
 				e, _, two := atFirstOwn(t,
 					map[string]string{"d/a/x.md": "A\n", "top.md": "t\n"},
 					map[string]string{"d/a/y.md": "B\n", "top.md": "t\n"})

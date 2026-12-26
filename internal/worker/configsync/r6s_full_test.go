@@ -61,6 +61,7 @@ exec %q "$@"
 // the next look applies the revision. (At d6e3586 each case is a refusal
 // kept for refusalRetry, and the head waits an hour after space returns.)
 func TestR6S7AFullDiskIsNoRefusalOfARevision(t *testing.T) {
+	t.Parallel()
 	bad := "fatal: pack has bad object at offset 12: inflate returned -3"
 	for _, c := range []struct{ name, first, inCheck string }{
 		{"no space in either repository",
@@ -109,6 +110,7 @@ func TestR6S7AFullDiskIsNoRefusalOfARevision(t *testing.T) {
 			"warning: early EOF"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			e.plane.scopes = []*Scope{e.shared}
 			e.plane.publish(e.shared, map[string]string{"a.md": "A\n"})
@@ -137,6 +139,7 @@ func TestR6S7AFullDiskIsNoRefusalOfARevision(t *testing.T) {
 // is still git's judgement of the pack: the refusal stands (ADR-037 known
 // limit 14 as before).
 func TestR6S7ABytesGitDoesNotTakeAreStillRefused(t *testing.T) {
+	t.Parallel()
 	for _, bad := range []string{
 		"error: inflate: data stream error (invalid code lengths set)\nfatal: pack has bad object at offset 12: inflate returned -3",
 		"fatal: early EOF",
@@ -152,6 +155,7 @@ func TestR6S7ABytesGitDoesNotTakeAreStillRefused(t *testing.T) {
 		"fatal: pack has 1 unresolved delta",
 	} {
 		t.Run(bad, func(t *testing.T) {
+			t.Parallel()
 			e := newEnv(t)
 			e.plane.scopes = []*Scope{e.shared}
 			e.plane.publish(e.shared, map[string]string{"a.md": "A\n"})
