@@ -665,60 +665,88 @@ func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 	}
 }
 
-// W5, making: what gets the name of a level is the directory the Worker
-// made and holds. In the instant between the making and the move (the
-// seam "mkdir"), the directory at its name in the staging directory is
-// exchanged for another, with a file in it. That one does not become a
-// directory of the scope: it is not moved, stays in the staging directory
-// and is kept as what is not known, and the Worker makes the level again.
-//
-// (Another program acting inside the staging directory is row 12 of the
-// fault model. Owner decision 29, items 1 and 2: what the Worker's
-// records do not identify there is neither made part of the scope nor
-// deleted; it is kept.)
-func TestWhatGetsTheNameOfALevelIsTheDirectoryTheWorkerMade(t *testing.T) {
+// W5, making: a directory of the scope is made at its name and nowhere
+// else. No directory stands in the staging directory at any boundary of
+// an application that makes two levels: one that did could be filled by
+// anybody before it got its name, and what was put into it entered the
+// scope with it (Codex R9-H1; the making before this one made the
+// directory in the staging directory, told its identity and moved it).
+func TestNoDirectoryIsMadeInTheStagingDirectory(t *testing.T) {
 	t.Parallel()
-	c := wayOne(t, map[string]string{"top.md": "t\n"}, change{Path: "f/y.md", Before: absent, After: waySum("B\n")})
-	done := false
+	c := wayOne(t, map[string]string{"top.md": "t\n"}, change{Path: "f/g/y.md", Before: absent, After: waySum("B\n")})
+	made := 0
 	err := c.apply(func(step, p string) error {
-		if step != "mkdir" || p != "f" || done {
-			return nil
+		if step == "mkdir" {
+			made++
 		}
-		entries, err := os.ReadDir(filepath.Join(c.dir, tmpDir))
-		if err != nil {
-			return err
-		}
+		entries, _ := os.ReadDir(filepath.Join(c.dir, tmpDir))
 		for _, e := range entries {
-			if !strings.HasPrefix(e.Name(), "dir-") {
-				continue
+			if e.IsDir() {
+				t.Errorf("at %s %s a directory stands in the staging directory: %s", step, p, e.Name())
 			}
-			at := filepath.Join(c.dir, tmpDir, e.Name())
-			if err := os.Rename(at, filepath.Join(c.dir, tmpDir, "moved-away")); err != nil {
-				return err
-			}
-			if err := os.Mkdir(at, 0o755); err != nil {
-				return err
-			}
-			done = true
-			return os.WriteFile(filepath.Join(at, "other.md"), []byte("o\n"), 0o644)
 		}
 		return nil
 	})
-	if !done {
-		t.Fatalf("nothing was exchanged: the test does not run what it names (%v)", err)
+	if made != 2 {
+		t.Fatalf("%d directories were made: the test does not run what it names (%v)", made, err)
 	}
-	if fileHoldsOrNone(c.dir, "f/other.md") != "" {
-		t.Fatal("a directory that was not the Worker's got the name of a directory of the scope")
-	}
-	if err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "B\n" {
+	if err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/g/y.md") != "B\n" {
 		t.Fatalf("the revision is not applied: %v", err)
-	}
-	if !holdsAnywhere(t, c.dir, "o\n") {
-		t.Fatal("the file of the directory that was put in the staging directory is gone")
 	}
 	if c.journal() {
 		t.Fatal("the journal is left")
 	}
+}
+
+// W5, making: the journal tells a making before, with no identity (the
+// directory has none yet), and that it was made right after, with the
+// identity of the directory at the name. A stop between the two leaves
+// the directory where it is: the next start does not know it for the
+// Worker's, so it does not remove it. The revision is undone (its file is
+// not there) or applied (it is), and in either case the directory is the
+// one that was made: an empty directory may stay behind, and nothing of
+// the user's is touched.
+func TestAStopBetweenAMakingAndItsRecordLeavesTheDirectory(t *testing.T) {
+	t.Parallel()
+	c := wayOne(t, map[string]string{"top.md": "t\n"}, change{Path: "f/y.md", Before: absent, After: waySum("B\n")})
+	f := filepath.Join(c.dir, "f")
+	var was uint64
+	notes := 0
+	_ = c.apply(func(step, p string) error {
+		if step == "note" && p == "f" {
+			if notes++; notes == 2 {
+				was = dirIno(t, f)
+				panic(crash{})
+			}
+		}
+		return nil
+	})
+	if was == 0 {
+		t.Fatal("the Worker did not stop between the making and its record: the test does not run what it names")
+	}
+	var told []string
+	for _, r := range protoRecords(t, filepath.Join(c.state, logFile), -1) {
+		if r.Way != nil && r.Way.Path == "f" {
+			told = append(told, r.Way.State+":"+r.Way.ID)
+		}
+	}
+	if strings.Join(told, " ") != "making:" {
+		t.Fatalf("the journal tells %v of the level; want the making alone, with no identity", told)
+	}
+	for range 2 {
+		c.restart(nil)
+	}
+	if c.journal() {
+		t.Fatal("the journal is left")
+	}
+	if got := dirIno(t, f); got != was {
+		t.Fatalf("the directory is gone or another (inode %d, was %d)", got, was)
+	}
+	switch got := fileHoldsOrNone(c.dir, "f/y.md"); {
+	case c.applied && got != "B\n", !c.applied && got != "":
+		t.Fatalf("applied %v, and f/y.md holds %q", c.applied, got)
+	}
+	t.Logf("after the stop the revision is applied: %v; the directory stays", c.applied)
 }
 
 // W4. A path that waits for its way keeps the journal, whatever else the

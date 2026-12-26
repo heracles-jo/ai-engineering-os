@@ -10,14 +10,15 @@ import (
 
 // Item 3: the one correction is not made a second time, and not made at
 // all where the path or the save changed right before it. A save written
-// in place came out of the Worker's exchange (the very object the Worker
-// read: a confirmed save, item 1) and is to go back; the record of that
-// move is written, and right then
+// in place came out of the Worker's exchange (the object the Worker read,
+// with other content) and is to go back; the record of that move is
+// written, and right then
 //
 //   - the user saves the file again, by a rename: the Worker's last look
 //     finds another object at the path and moves nothing. The later save
-//     is at its path, an ordinary change of this PC and not marked; the
-//     earlier one is kept;
+//     is at its path and stays; the earlier one is kept, and since it is
+//     not proven a save (it may have been written through its name in the
+//     staging directory: Codex R9-H1), the path is marked for it;
 //   - the save is gone from the staging directory (nothing the user does
 //     removes it there): the exchange fails, the path is as the Worker
 //     left it, and nobody can tell what became of the save. The path
@@ -33,7 +34,7 @@ func TestD29ACorrectionThatCannotBeMadeIsNotMadeAgain(t *testing.T) {
 		kept   string
 		marked string
 	}{
-		{"saved again before the correction", func(e *env) { saveByRename(e.t, e.path("personal/a.md"), second) }, second, "[{a.md " + first + "}]", "[]"},
+		{"saved again before the correction", func(e *env) { saveByRename(e.t, e.path("personal/a.md"), second) }, second, "[{a.md " + first + "}]", "[a.md]"},
 		{"the save is gone from staging", func(e *env) {
 			names := e.stagedHolding("personal", first)
 			if len(names) != 1 {

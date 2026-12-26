@@ -29,8 +29,11 @@ import (
 // What becomes of the object at the name: d deletable (the Worker's own,
 // or what the path held), k kept, s the save to go back, - nothing
 // recorded. A third letter, ?, says the path is marked for what came out
-// of it: an object that is not proven to be a save made at the path
-// (step.Doubt; owner decision 29, item 1).
+// of it: what is not the object read there with the content read is not
+// proven to be a save made at the path, the object read with other
+// content (f) included, which may have been written through its name in
+// the staging directory (step.Doubt; owner decision 29, items 1 and 3;
+// Codex R9-H1).
 
 var judgeObjects = []string{"W", "F", "U", "∅", "o"}
 
@@ -175,11 +178,11 @@ var judgeTable = map[string][5]string{
 		"-- Wk Wk W- Wk Wk",     // p o
 	},
 	"place live": {
-		"Ss? Dd Ss? D- Ss? Ss", // p W
-		"Wk Wd Wk W- Wk Wk",    // p F
-		"Wk Wd Wk W- Wk Wk",    // p U
-		"Wk Wd Wk W- Wk Wk",    // p ∅
-		"Wk Wd Wk W- Wk Wk",    // p o
+		"Ss? Dd Ss? D- Ss? Ss?", // p W
+		"Wk Wd Wk W- Wk Wk",     // p F
+		"Wk Wd Wk W- Wk Wk",     // p U
+		"Wk Wd Wk W- Wk Wk",     // p ∅
+		"Wk Wd Wk W- Wk Wk",     // p o
 	},
 	"new stop": {
 		"Dk Dk Dk D- Dk D-", // p W
@@ -203,11 +206,11 @@ var judgeTable = map[string][5]string{
 		"Wk Dd Wk W- Wk Wk",     // p o
 	},
 	"take live": {
-		"Uk? Dd Uk? W- Uk? Uk", // p W
-		"-k Dd -k -- -k Uk",    // p F
-		"Uk? Dd Uk? W- Uk? Uk", // p U
-		"Ss? Dd Ss? W- Ss? Ss", // p ∅
-		"Uk? Dd Uk? W- Uk? Uk", // p o
+		"Uk? Dd Uk? W- Uk? Uk?", // p W
+		"-k Dd -k -- -k Uk?",    // p F
+		"Uk? Dd Uk? W- Uk? Uk?", // p U
+		"Ss? Dd Ss? W- Ss? Ss?", // p ∅
+		"Uk? Dd Uk? W- Uk? Uk?", // p o
 	},
 	"give stop": {
 		"Wk Wk Ss W- Wk Wk", // p W
@@ -245,11 +248,11 @@ var judgeTable = map[string][5]string{
 		"Wk D- Wk W- Wk Wk",     // p o
 	},
 	"back live": {
-		"Wd Wk Wk W- Wk Wk",    // p W
-		"Bd Ss? Ss? B- Ss? Ss", // p F
-		"Wd Wk Wk W- Wk Wk",    // p U
-		"Wd Wk Wk W- Wk Wk",    // p ∅
-		"Wd Wk Wk W- Wk Wk",    // p o
+		"Wd Wk Wk W- Wk Wk",     // p W
+		"Bd Ss? Ss? B- Ss? Ss?", // p F
+		"Wd Wk Wk W- Wk Wk",     // p U
+		"Wd Wk Wk W- Wk Wk",     // p ∅
+		"Wd Wk Wk W- Wk Wk",     // p o
 	},
 	"draw stop": {
 		"Bd Dk Dk D- Dk Uk?",    // p W
@@ -259,11 +262,11 @@ var judgeTable = map[string][5]string{
 		"Bd Uk? Uk? U- Uk? Uk?", // p o
 	},
 	"draw live": {
-		"Bd Dk Dk D- Dk Uk",    // p W
-		"Bd Uk? Uk? U- Uk? Uk", // p F
-		"Bd Uk? Uk? U- Uk? Uk", // p U
-		"Bd Ss? Ss? B- Ss? Ss", // p ∅
-		"Bd Uk? Uk? U- Uk? Uk", // p o
+		"Bd Dk Dk D- Dk Uk?",    // p W
+		"Bd Uk? Uk? U- Uk? Uk?", // p F
+		"Bd Uk? Uk? U- Uk? Uk?", // p U
+		"Bd Ss? Ss? B- Ss? Ss?", // p ∅
+		"Bd Uk? Uk? U- Uk? Uk?", // p o
 	},
 	"put-back stop": {
 		"Wk D- Wk W- Wk W-", // p W

@@ -56,4 +56,3 @@ func TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted(t *testing.T) {
 		})
 	}
 }
-

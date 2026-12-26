@@ -280,9 +280,14 @@ func TestWhatWasHeldIsNotLeftBehind(t *testing.T) {
 				}
 				first := once(func() { writeInPlace(t, filepath.Join(dir, "a.md"), "first save\n") })
 				second := once(func() { saveByRename(t, filepath.Join(dir, "a.md"), "second save\n") })
+				// The first save is written in place right before the
+				// move, after the Worker's last look at the path (the
+				// seam "rename"): it comes out. Written any earlier, the
+				// last look sees it (the file's time stamp is another
+				// than at the reading), and nothing is moved.
 				p.t.fault = func(step, path string) error {
 					switch step {
-					case "swap", "link":
+					case "rename":
 						first()
 					case "held":
 						second()

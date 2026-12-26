@@ -233,11 +233,18 @@ func TestCodexH2aSaveRightBeforeTheMove(t *testing.T) {
 	}
 }
 
-// The same save written in place (the object the Worker read at the path
-// and holds through the move) is proven to be a save made at the path: it
-// ends in place as an ordinary change of this PC, unmarked (owner decision
-// 29, item 1: what is confirmed as a user's save is an ordinary change).
-func TestD29ASaveInPlaceRightBeforeTheMoveIsOrdinary(t *testing.T) {
+// The same save written in place, in that instant (after the Worker's last
+// look at the path, right before its move): what comes out is the object
+// the Worker read, with other content. Who wrote those bytes nothing says:
+// a write through the path before the move, or one through the object's
+// name in the staging directory after it (Codex R9-H1, third path). So it
+// ends in place like the save by rename, and the path is marked (owner
+// decision 29, items 1 and 3). Until the ninth review such a write counted
+// as proven by the object, and this test said "unmarked". A write in place
+// before the last look, or after the move was judged, is ordinary:
+// TestD29ASaveBeforeTheWorkersMoveMeetsTheRevisionAsEver and
+// TestD29ASaveAfterTheWorkersMoveIsOrdinary, both ways of saving.
+func TestD29ASaveInPlaceInTheInstantOfTheMoveGoesBackMarked(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name string
@@ -251,8 +258,8 @@ func TestD29ASaveInPlaceRightBeforeTheMoveIsOrdinary(t *testing.T) {
 			if !res.cell.acted || res.files[matrixPath] != res.cell.latest {
 				t.Fatalf("the path holds %q, the save was %q", res.files[matrixPath], res.cell.latest)
 			}
-			if uncertainAt(res) {
-				t.Fatal("a save written in place is marked (Codex N1)")
+			if !uncertainAt(res) {
+				t.Fatal("what was written into the object in the instant of the move went back unmarked (owner decision 29, items 1 and 3)")
 			}
 		})
 	}

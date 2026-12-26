@@ -1,6 +1,7 @@
 package configsync
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -146,11 +147,12 @@ func TestR3CodexH1AVersionOneJournalWithTheFileGone(t *testing.T) {
 // read what the path held and recorded the move) is the user's latest: it
 // ends in place, not only in the kept directory, in a replacement, a
 // removal, and the undoing of a replacement after the record failed.
-// Written in place, it is the object the Worker read and holds: an
-// ordinary change of this PC. Made by a rename, it is another object, which
-// nothing tells from one put into the staging directory: it is in place
-// all the same, the path is marked, and nothing of it is published (owner
-// decision 29, item 1).
+// Made by a rename, it is another object, which nothing tells from one put
+// into the staging directory; written in place, it is the object the
+// Worker read with other content, which nothing tells from a write through
+// its name in the staging directory (Codex R9-H1). Either way it is in
+// place, the path is marked, and nothing of it is published (owner
+// decision 29, items 1 and 3).
 func TestR3CodexH2aASaveRightBeforeTheMoveEndsInPlace(t *testing.T) {
 	t.Parallel()
 	const save = "the user's save\n"
@@ -197,9 +199,7 @@ func TestR3CodexH2aASaveRightBeforeTheMoveEndsInPlace(t *testing.T) {
 					if got := e.keptOf("personal"); len(got) != 0 {
 						t.Fatalf("%s: kept %+v", when, got)
 					}
-					if u := e.unsure(e.personal); inPlace && len(u) != 0 {
-						t.Fatalf("%s: a save written in place waits as uncertain: %v", when, u)
-					} else if !inPlace && fmt.Sprint(u) != "[a.md]" {
+					if u := e.unsure(e.personal); fmt.Sprint(u) != "[a.md]" {
 						t.Fatalf("%s: marked %v; want a.md: what came out is not proven to be a save", when, u)
 					}
 				}
@@ -208,9 +208,7 @@ func TestR3CodexH2aASaveRightBeforeTheMoveEndsInPlace(t *testing.T) {
 				e.someLooks(4)
 				check("after four more looks")
 				e.neverPublished("a.md", "B\n")
-				if !inPlace {
-					e.neverPublished("a.md", save)
-				}
+				e.neverPublished("a.md", save)
 			})
 		}
 	}
@@ -534,12 +532,13 @@ func TestR3CodexH9ANameLikeTheWorkersIsNotTheWorkers(t *testing.T) {
 }
 
 // Codex N1: a save made right before the exchange is given its place back,
-// and the application is undone: the save is an ordinary change of this
-// PC, in no conflict with a revision that leaves the file as it was, and
-// is published. The save is written in place: it is the object the Worker
-// read at the path and holds through the move, which is what proves it a
-// save made there (owner decision 29, item 1; the same save by a rename:
-// TestR3CodexH2aASaveRightBeforeTheMoveEndsInPlace).
+// and the application is undone. Since the ninth review the save, written
+// in place in the instant of the move, is not proven (it is the object
+// the Worker read, with bytes that may have been written through its name
+// in the staging directory): the path waits, and nothing is published.
+// The way out is the user's word: after 'config resolve --mine' the save
+// is an ordinary change of this PC, in no conflict with a revision that
+// leaves the file as it was, and is published once.
 func TestR3CodexN1ASaveGivenBackIsAnOrdinaryChange(t *testing.T) {
 	t.Parallel()
 	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"a.md": "B\n", "b.md": "b2\n"})
@@ -559,6 +558,13 @@ func TestR3CodexN1ASaveGivenBackIsAnOrdinaryChange(t *testing.T) {
 	// The head is now a revision that leaves a.md as it was.
 	e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "b.md": "b3\n"})
 	e.restart()
+	e.someLooks(4)
+	e.holds("personal/a.md", "one\n")
+	e.waits(e.personal, "a.md")
+	e.nothingPublished()
+	if err := Resolve(context.Background(), e.stateDir, "a.md", true); err != nil {
+		t.Fatal(err)
+	}
 	e.someLooks(4)
 	e.holds("personal/a.md", "one\n")
 	l := e.ledger(e.personal)

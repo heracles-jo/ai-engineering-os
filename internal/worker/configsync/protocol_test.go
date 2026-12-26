@@ -118,6 +118,16 @@ type protoCell struct {
 	// unbegun says the application did not begin: an error met it before
 	// its staging directory was recorded.
 	unbegun bool
+	// mayStay are the levels a stop, or an error of that record, met
+	// between the making of the directory and the record that it was
+	// made, on the disk. The
+	// directory has no identity before it is made, so the journal tells
+	// none: the next start does not know the directory there for the
+	// Worker's, and does not remove it. Where the application is then
+	// undone, the directory stays, empty (ADR-037, the making of a
+	// level; nothing is ever made in the staging directory to get its
+	// name later: Codex R9-H1).
+	mayStay map[string]bool
 }
 
 func newProtoCell(t *testing.T, b protoBatch, fails, put bool) *protoCell {
@@ -173,6 +183,14 @@ func (c *protoCell) run(f protoFault) (hit, ran bool) {
 		events = append(events, protoEvent{step, p})
 		if n == f.at {
 			hit = true
+			// The record that a directory was made is written right
+			// after the making (the seam "note" after the seam "mkdir"),
+			// and flushed right after that.
+			if made := n - 1; made >= 0 && events[made].step == "mkdir" && step == "note" && p == events[made].path {
+				c.stays(p)
+			} else if made := n - 2; f.how == protoStop && made >= 0 && events[made].step == "mkdir" && step == "flush" {
+				c.stays(events[made].path)
+			}
 			switch f.how {
 			case protoDeath:
 				panic(crash{})
@@ -366,10 +384,21 @@ func (c *protoCell) quiet(where string) (starts int) {
 	if !protoSame(files, want) {
 		t.Errorf("%s: the record names the revision %q, and the directory holds %v; want %v", where, l.GitCommit, files, want)
 	}
-	if len(empty) != 0 {
-		t.Errorf("%s: directories are left empty: %v", where, empty)
+	for _, level := range empty {
+		if !c.mayStay[level] {
+			t.Errorf("%s: directories are left empty: %v (a stop between a making and its record: %v)", where, empty, c.mayStay)
+			break
+		}
 	}
 	return starts
+}
+
+// stays notes that the directory level may stay, empty.
+func (c *protoCell) stays(level string) {
+	if c.mayStay == nil {
+		c.mayStay = map[string]bool{}
+	}
+	c.mayStay[level] = true
 }
 
 func (e protoEvent) String() string { return strings.TrimSpace(e.step + " " + e.path) }
