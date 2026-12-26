@@ -3,13 +3,16 @@
 package tenant_test
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/authz"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
@@ -469,6 +472,87 @@ func expire(t *testing.T, s tenant.Scope, key string) {
 	}
 }
 
+func TestCreateProjectKeyTimeout(t *testing.T) {
+	scope := newUser(t, randHex(8))
+	m := post(newKey(), "project")
+	tx, err := appPool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	first, replayed, err := tenant.NewService(tx, roles).CreateProject(ctx, scope, m, "project", "")
+	if err != nil || replayed {
+		t.Fatalf("first create: replayed=%v err=%v", replayed, err)
+	}
+
+	// Keep the caller's deadline well beyond the upper bound under test.
+	caller, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	start := time.Now()
+	done := blockedBy(t, tx, func(db tenant.Beginner) error {
+		_, _, err := tenant.NewService(db, roles).CreateProject(caller, scope, m, "project", "")
+		return err
+	})
+	err = <-done
+	if elapsed := time.Since(start); !errors.Is(err, context.DeadlineExceeded) || elapsed > 8*time.Second || caller.Err() != nil {
+		t.Fatalf("blocked create after %v: %v, want lock deadline within 8s", elapsed, err)
+	}
+	// A separate transaction cannot see the first request's uncommitted rows.
+	checkRows := func(want int) {
+		t.Helper()
+		wantCount(t, "projects", count(t, scope, `SELECT count(*) FROM projects`), want)
+		wantCount(t, "records for the key", count(t, scope, `SELECT count(*) FROM idempotency_keys WHERE key = $1`, m.Key), want)
+	}
+	checkRows(0)
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, replayed, err := tenant.NewService(appPool, roles).CreateProject(ctx, scope, m, "project", "")
+	if err != nil || !replayed || !sameProject(got, first) {
+		t.Fatalf("retry: %+v replayed=%v err=%v", got, replayed, err)
+	}
+	checkRows(1)
+}
+
+func TestIdempotentWaitsPastTenantLimit(t *testing.T) {
+	scope := newUser(t, randHex(8))
+	m := post(newKey(), "request")
+	tx, err := appPool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	first, replayed, err := tenant.Idempotent(ctx, tx, scope, m, nil, func(pgx.Tx) (string, error) {
+		return "stored", nil
+	})
+	if err != nil || replayed {
+		t.Fatalf("first request: replayed=%v err=%v", replayed, err)
+	}
+	caller, cancel := context.WithTimeout(ctx, 12*time.Second)
+	defer cancel()
+	done := blockedBy(t, tx, func(db tenant.Beginner) error {
+		got, replayed, err := tenant.Idempotent(caller, db, scope, m, nil, func(pgx.Tx) (string, error) {
+			return "", errors.New("duplicate executed the mutation")
+		})
+		if err == nil && (!replayed || got != first) {
+			return errors.New("duplicate did not replay the stored result")
+		}
+		return err
+	})
+	// Measure from the observed wait, not from starting the goroutine.
+	select {
+	case err := <-done:
+		t.Fatalf("duplicate returned before commit: %v", err)
+	case <-time.After(3100 * time.Millisecond):
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Requests with the same key that arrive together run the mutation once.
 func TestConcurrentRequestsWithOneKeyRunOnce(t *testing.T) {
 	svc := tenant.NewService(appPool, authz.RolePolicy{})
@@ -587,4 +671,95 @@ func TestOrganizationThroughTheService(t *testing.T) {
 	if err != nil || len(mine) != 1 || mine[0].Type != "personal" {
 		t.Fatalf("alice's tenants after the suspension: %+v, %v", mine, err)
 	}
+}
+
+// A nested transaction releases its savepoint on success, but its locks
+// live until the outer transaction ends. Probe from a different connection.
+func TestProjectMutationLocks(t *testing.T) {
+	s := newUser(t, randHex(8))
+	m := post(newKey(), "create")
+	probe := func(lock string) error {
+		return tenant.InScope(ctx, appPool, s, func(tx pgx.Tx) error {
+			var role string
+			return tx.QueryRow(ctx, `SELECT role FROM memberships
+				WHERE tenant_id = $1 AND user_id = $2 FOR `+lock+` NOWAIT`, s.TenantID, s.UserID).Scan(&role)
+		})
+	}
+	err := pgx.BeginFunc(ctx, appPool, func(tx pgx.Tx) error {
+		if _, _, err := tenant.NewService(tx, roles).CreateProject(ctx, s, m, "created", ""); err != nil {
+			return err
+		}
+		if err := probe("SHARE"); err != nil {
+			return err
+		}
+		var pgErr *pgconn.PgError
+		if !errors.As(probe("NO KEY UPDATE"), &pgErr) || pgErr.Code != "55P03" {
+			return errors.New("membership must block role changes")
+		}
+		key := strings.Join([]string{tenant.FormatID(s.TenantID), tenant.FormatID(s.UserID), m.Method, m.Path, m.Key}, "\n")
+		var acquired bool
+		if err := appPool.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock(1001, hashtext($1))`, key).Scan(&acquired); err != nil {
+			return err
+		}
+		if acquired {
+			return errors.New("another transaction acquired the same idempotency key")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := probe("NO KEY UPDATE"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTenantListBound(t *testing.T) {
+	s := newUser(t, randHex(8))
+	for range 500 {
+		newOrg(t, s, randHex(8))
+	}
+	list, err := tenant.NewService(appPool, roles).ListTenants(ctx, s.UserID)
+	if err != nil || len(list) != 500 || list[0].TenantID != s.TenantID {
+		t.Fatalf("expected personal tenant first and 500 results, got %d, err=%v", len(list), err)
+	}
+}
+
+func TestExpiredSweepBound(t *testing.T) {
+	s := newUser(t, randHex(8))
+	n, err := exec(s, `INSERT INTO idempotency_keys
+		(tenant_id,actor_user_id,method,path,key,request_hash,result,expires_at)
+		SELECT $1,$2,'POST','/v1/projects',lpad(i::text,16,'0'),$3,'{}',now() - interval '1 hour'
+		FROM generate_series(1,101) i`, s.TenantID, s.UserID, make([]byte, 32))
+	if err != nil || n != 101 {
+		t.Fatal("could not prepare expired records")
+	}
+	svc := tenant.NewService(appPool, roles)
+	for _, remaining := range []int{1, 0} {
+		mustCreate(t, svc, s, randHex(8))
+		wantCount(t, "remaining expired records", count(t, s,
+			`SELECT count(*) FROM idempotency_keys WHERE expires_at <= now()`), remaining)
+	}
+}
+
+// Freeze the stored JSON independently of the Go type used to decode it.
+func TestReplayStoredProject(t *testing.T) {
+	s := newUser(t, randHex(8))
+	m := post(newKey(), "original")
+	const stored = `{"ID":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],"Name":"original",
+		"Classification":"PUBLIC","Version":2,"CreatedAt":"2026-01-01T00:00:00Z","UpdatedAt":"2026-01-02T00:00:00Z"}`
+	_, err := exec(s, `INSERT INTO idempotency_keys
+		(tenant_id,actor_user_id,method,path,key,request_hash,result,expires_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,now() + interval '1 hour')`,
+		s.TenantID, s.UserID, m.Method, m.Path, m.Key, m.BodyHash[:], stored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, replayed, err := tenant.NewService(appPool, roles).CreateProject(ctx, s, m, "original", "PUBLIC")
+	if err != nil || !replayed || tenant.FormatID(got.ID) != "01020304-0506-0708-090a-0b0c0d0e0f10" ||
+		got.Name != "original" || got.Classification != "PUBLIC" || got.Version != 2 ||
+		got.CreatedAt.Format(time.RFC3339) != "2026-01-01T00:00:00Z" || got.UpdatedAt.Format(time.RFC3339) != "2026-01-02T00:00:00Z" {
+		t.Fatal("stored project was not replayed intact")
+	}
+	wantCount(t, "new projects", count(t, s, `SELECT count(*) FROM projects`), 0)
 }

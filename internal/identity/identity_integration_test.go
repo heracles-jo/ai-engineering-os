@@ -4,9 +4,11 @@ package identity_test
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base32"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -369,28 +371,50 @@ func TestLoginAndLockout(t *testing.T) {
 }
 
 // Attempts on one login name are counted one at a time. The test holds the
-// credential row, lets three sign-ins arrive, and releases it: each of them
+// credential row, lets both hash slots reach the row, and releases it: each of them
 // must have counted itself on top of the one before. If the count were read
 // without the row lock, they would all start from the same number.
 func TestSignInAttemptsAreCountedOneAtATime(t *testing.T) {
 	db := testdb.New(t)
 	svc := newService(t, db)
-	alice := bootstrap(t, db, svc)
+	first, _ := randomIdentity(t, db, svc)
 
-	const attempts = 3
+	const attempts = 2
 	results := make(chan error, attempts)
-	err := tenant.InScope(ctx, db.Owner, tenant.Scope{UserID: alice.UserID}, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT 1 FROM local_credentials WHERE user_id = $1 FOR UPDATE`, alice.UserID); err != nil {
+	err := tenant.InScope(ctx, db.Owner, tenant.Scope{UserID: first.UserID}, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT 1 FROM local_credentials WHERE user_id = $1 FOR UPDATE`, first.UserID); err != nil {
 			return err
 		}
-		for i := range attempts {
+		for range attempts {
 			go func() {
-				_, err := svc.Login(ctx, "alice", "guess while the row is held "+strings.Repeat("x", i))
+				_, err := svc.Login(ctx, first.LoginName, rand.Text())
 				results <- err
 			}()
 		}
-		time.Sleep(500 * time.Millisecond) // let the sign-ins reach the row
-		return nil
+		// Wait for both connections to block. With FOR UPDATE removed they
+		// both get as far as UPDATE with the same stale failure count.
+		observe, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		for {
+			var waiting int
+			if err := tx.QueryRow(observe, `SELECT count(DISTINCT pid) FROM pg_locks
+				WHERE NOT granted AND pid IN (
+					SELECT pid FROM pg_locks WHERE relation = 'local_credentials'::regclass
+					AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+				)`).Scan(&waiting); err != nil {
+				return fmt.Errorf("observe sign-ins waiting for local_credentials in pg_locks: %w", err)
+			}
+			if waiting == attempts {
+				return nil
+			}
+			select {
+			case <-results:
+				return errors.New("sign-in finished before the row was released")
+			case <-observe.Done():
+				return fmt.Errorf("after 5s, %d of %d sign-ins blocked on local_credentials", waiting, attempts)
+			case <-time.After(10 * time.Millisecond):
+			}
+		}
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -398,7 +422,7 @@ func TestSignInAttemptsAreCountedOneAtATime(t *testing.T) {
 	for range attempts {
 		wantErr(t, "guess", <-results, identity.ErrInvalidCredentials)
 	}
-	if n := count(t, db.App, alice.Scope(), `SELECT failed_attempts FROM local_credentials`); n != attempts {
+	if n := count(t, db.App, first.Scope(), `SELECT failed_attempts FROM local_credentials`); n != attempts {
 		t.Fatalf("failed_attempts = %d after %d sign-ins that overlapped, want %d", n, attempts, attempts)
 	}
 }
@@ -620,6 +644,63 @@ func TestSwitchTenant(t *testing.T) {
 		_, err = svc.SwitchTenant(ctx, s.Token, org.TenantID)
 		wantErr(t, "suspended", err, identity.ErrTenantNotFound)
 	})
+}
+
+// beforeBegin lets another transaction commit between two login phases.
+type beforeBegin struct {
+	tenant.Beginner
+	before func()
+}
+
+func (b beforeBegin) Begin(ctx context.Context) (pgx.Tx, error) {
+	b.before()
+	return b.Beginner.Begin(ctx)
+}
+
+func randomIdentity(t *testing.T, db *testdb.DB, svc *identity.Service) (identity.Session, string) {
+	t.Helper()
+	name, old := strings.ToLower(rand.Text()), rand.Text()
+	first, err := svc.RedeemSetupCode(ctx, identity.SetupInput{
+		Code: issue(t, db, ""), LoginName: name, DisplayName: name, Passphrase: old,
+	})
+	if err != nil {
+		t.Fatal("initial setup failed")
+	}
+	return first, old
+}
+
+func TestResetWinsOverInFlightLogin(t *testing.T) {
+	db := testdb.New(t)
+	svc := newService(t, db)
+	first, old := randomIdentity(t, db, svc)
+	code := issue(t, db, first.LoginName)
+	var reset identity.Session
+	// The first committed attempt is visible just before Login starts its
+	// session transaction. Redeem on another service before letting it start.
+	loginDB := beforeBegin{db.App, func() {
+		if reset.Token != "" || count(t, db.App, first.Scope(), `SELECT failed_attempts FROM local_credentials`) != 1 {
+			return
+		}
+		var resetErr error
+		reset, resetErr = svc.RedeemSetupCode(ctx, identity.SetupInput{Code: code, Passphrase: rand.Text()})
+		if resetErr != nil {
+			t.Fatal("reset failed")
+		}
+	}}
+	inFlight, err := identity.NewService(loginDB, fastParams)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := inFlight.Login(ctx, first.LoginName, old)
+	if reset.Token == "" || !errors.Is(err, identity.ErrInvalidCredentials) || got.Token != "" {
+		t.Fatal("expected a committed reset and a refused in-flight login")
+	}
+	if _, err := svc.Authenticate(ctx, reset.Token); err != nil {
+		t.Fatal("reset session was not usable")
+	}
+	if count(t, db.App, first.Scope(), `SELECT count(*) FROM sessions WHERE revoked_at IS NULL`) != 1 {
+		t.Fatal("only the reset session should be live")
+	}
 }
 
 func TestPassphraseResetRevokesSessions(t *testing.T) {
