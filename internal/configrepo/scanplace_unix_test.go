@@ -5,6 +5,8 @@ package configrepo
 import (
 	"io/fs"
 	"os"
+	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -44,5 +46,34 @@ func TestTheOwnerOfTheTemporaryDirectoryCounts(t *testing.T) {
 	}
 	if !isOwn(ownedInfo{0o700, me}) || isOwn(ownedInfo{0o700, other}) {
 		t.Error("isOwn does not tell the server's directories from another's")
+	}
+}
+
+// After the server's directory was gone another user took its name, which
+// anybody could read while it was there: what is in it is that user's. It
+// takes root to make such a directory (the evidence of P1-003J has the
+// command); isOwn is tested above for everybody.
+func TestAStartLeavesAnotherUsersDirectory(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root, to make a directory of another user")
+	}
+	temp := tempPlace(t)
+	s := newStore(t)
+	name := scanDirPrefix + strings.Repeat("f", 32)
+	dir := filepath.Join(temp, name)
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(dir, "x"), "x")
+	if err := os.Chown(dir, 12345, 12345); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(s.root, "scanner", name), temp+"\n")
+	s.sweepAll()
+	if _, err := os.Lstat(filepath.Join(dir, "x")); err != nil {
+		t.Errorf("a sweep removed another user's file: %v", err)
+	}
+	if left := listed(t, filepath.Join(s.root, "scanner")); len(left) != 0 {
+		t.Errorf("the record stays: %v", left)
 	}
 }

@@ -209,6 +209,7 @@ func TestAFullTemporarySpaceRefuses(t *testing.T) {
 	s, c := newStoreWith(t, inner), newClient(t)
 	commit := c.revision(basic)
 	raw := c.bundle("")
+	defer func() { layScanFile = os.WriteFile }()
 	refused := func(t *testing.T) {
 		t.Helper()
 		calls := inner.calls
@@ -233,19 +234,22 @@ func TestAFullTemporarySpaceRefuses(t *testing.T) {
 	// under both names.
 	const writes = 1 + 2*3
 	for at := range writes {
-		n := 0
-		full := func(name string, data []byte, mode fs.FileMode) error {
-			if n++; n > at {
-				// What a full disk leaves: the beginning.
-				_ = os.WriteFile(name, data[:len(data)/2], mode)
-				return &fs.PathError{Op: "write", Path: name, Err: syscall.ENOSPC}
+		// Nothing fits any more; or this file does not and the smaller ones
+		// after it do.
+		for _, last := range []int{writes, at + 1} {
+			n := 0
+			layScanFile = func(name string, data []byte, mode fs.FileMode) error {
+				if n++; n > at && n <= last {
+					// What a full disk leaves: the beginning.
+					_ = os.WriteFile(name, data[:len(data)/2], mode)
+					return &fs.PathError{Op: "write", Path: name, Err: syscall.ENOSPC}
+				}
+				return os.WriteFile(name, data, mode)
 			}
-			return os.WriteFile(name, data, mode)
+			refused(t)
+			layScanFile = os.WriteFile
+			nothingLeft(t, s, temp)
 		}
-		layScanFile = full
-		refused(t)
-		layScanFile = os.WriteFile
-		nothingLeft(t, s, temp)
 	}
 	// The directory itself cannot be made.
 	if os.Geteuid() != 0 {
@@ -424,8 +428,15 @@ func TestAStartTouchesNothingElse(t *testing.T) {
 	file := scanDirPrefix + strings.Repeat("c", 32)
 	mustWrite(t, filepath.Join(temp, file), "x")
 	mine := filepath.Join(temp, "mine")
-	for _, dir := range []string{other, mine} {
-		if err := os.Mkdir(dir, 0o700); err != nil {
+	// Where a record that is not absolute would lead from here.
+	t.Chdir(t.TempDir())
+	relative := scanDirPrefix + strings.Repeat("d", 32)
+	here, err := filepath.Abs(filepath.Join("relative", relative))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{other, mine, here} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
 		mustWrite(t, filepath.Join(dir, "x"), "x")
@@ -435,13 +446,13 @@ func TestAStartTouchesNothingElse(t *testing.T) {
 	mustWrite(t, filepath.Join(records, file), temp+"\n")
 	// Records that say what no server wrote.
 	mustWrite(t, filepath.Join(records, "mine"), temp+"\n")
-	mustWrite(t, filepath.Join(records, scanDirPrefix+strings.Repeat("d", 32)), "relative\n")
+	mustWrite(t, filepath.Join(records, relative), "relative\n")
 	mustWrite(t, filepath.Join(records, scanDirPrefix+strings.Repeat("e", 32)), "")
 
 	if _, err := open(context.Background(), first.root, first.git, &fakeScanner{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{keep, filepath.Join(other, "x"), filepath.Join(mine, "x"), filepath.Join(elsewhere, "precious"),
+	for _, path := range []string{keep, filepath.Join(other, "x"), filepath.Join(mine, "x"), filepath.Join(here, "x"), filepath.Join(elsewhere, "precious"),
 		filepath.Join(temp, link), filepath.Join(temp, file), filepath.Join(records, "mine"), filepath.Join(records, filepath.Base(live))} {
 		if _, err := os.Lstat(path); err != nil {
 			t.Errorf("a start removed what was not its own: %v", err)
