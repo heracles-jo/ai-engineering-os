@@ -156,6 +156,152 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 리뷰 9차의 수정, 원인 K: 한도 크기의 revision (`f6d2b69` 뒤의 commit, 2026-12-26)
+
+구현한 agent의 자체 검증이다: **독립 리뷰가 아니다.** 9차 묶음의 다른 원인(A–J)의 증거는 이 절에 없다(따로 적는다). 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md)의 결정 C "표가 기대는 것"의 2026-12-26 추가와 한계 20·21이다. 총괄 agent가 두 Mac의 trace에서 찾은 것(파일 2,000개의 revision이 30초를 넘는다)의 Worker 쪽 원인 셋과 다시 잰 값이다.
+
+| commit | 무엇 |
+|---|---|
+| `cc580c7` | K1: 한 묶음의 directory를 깊이마다 만들고 지운다(`placer.makeWays`, `placer.clearWays`) |
+| `e65663c` | K1의 test: 규약 표의 묶음 셋, `k1_ways_test.go` |
+| `fdbd486` | K2: 제안의 파일을 `git fast-import` 하나로(`repo.store`). 없앤 장치(256개 묶음, 남겨 두는 directory)의 test 둘을 함께 지웠다: 그 commit이 build되게 하려는 것이다 |
+| `0a83e03` | K2의 test(`r9_propose_test.go`) |
+| `cf25f49` | K1의 변형이 요구한 test 셋. `k1_ways_test.go`에 build 제약을 달았다(없어서 `e65663c`부터 windows·freebsd의 `go vet`이 실패했다) |
+| `83e9331` | K3: 일부를 게시한 look이 남은 것을 한 번 더 묻는다 |
+| `06fa713` | K3의 test |
+| `0adda49`, `0827e88` | K3의 막음(다시 묻는 look은 제 자신의 다음 look이 아니다)과 그 test. 아래 "K3의 첫 commit에 있던 결함" |
+
+`cc580c7`과 `e65663c`의 commit message는 제목 뒤에 빈 줄이 없다(쓴 agent의 실수다): `git log --oneline`이 첫 문단을 제목으로 보인다. 내용은 맞다. 고쳐 쓰지 않았다(amend와 rebase는 이 작업의 규칙이 금한다).
+
+### 고치기 전에 실패한 것
+
+| test | 고치기 전의 code에서 |
+|---|---|
+| `TestTheLogIsFlushedByTheDepthNotByTheDirectory` | directory 301개에 log의 내림이 만들기 608번·지우기 307번(상한 24). 지금은 12번·9번 |
+| 규약 표의 새 묶음 셋(directory 셋을 만든다, 셋을 비운다, 둘을 비우고 둘을 만든다) | "기계가 멈추면 남을 수 있는 것"을 directory 하나로 둔 옛 규칙으로는 실패한다(예: `a`, `b`, `c`가 빈 채 남는다): 넓어진 읽기(ADR-037 한계 21)가 여기서 보인다 |
+| `TestR9TheCommandsOfAProposalDoNotGrowWithItsFiles` | 게시하는 look의 `hash-object`가 파일 7개에 2번, 700개에 4번 |
+| `TestR9AProposalHoldsOnlyWhatItsLookRead` | 파일을 쓰는 명령(`fast-import`)이 돌지 않는다("the test does not run what it names") |
+| `TestWhatIsLeftWhenAPartIsSent` | "익은 나머지는 같은 look에서 간다"와 "look 하나는 두 번까지 게시한다"가 게시 1번으로 실패. 나머지 두 경우(아직 익지 않은 나머지, 받아들여지지 않은 일부)는 전에도 통과한다 |
+
+`TestWhatIsLeftWhenAPartIsSent`는 `TestARestThatRipensWhileAPartIsSent`를 대신한다: 그 test는 K3이 없앤 기다림(일부를 보낸 look 뒤의 quiet와 look 하나)을 고정하고 있었다. test가 틀린 쪽이다.
+
+**K3의 첫 commit(`83e9331`)에 있던 결함 하나와 test의 기대 하나**(package 전체를 돌려 찾았다. K3의 변형을 돌릴 때는 고른 test만 돌렸다: 그때 package 전체를 돌렸어야 했다).
+
+| 실패한 test | 무엇이었나 | 고친 것 |
+|---|---|---|
+| `TestAFileThatStaysGoesWhateverElseIsGoingOn`의 "a revision at the file limit with an addition pending" | **제품의 결함.** 일부를 보내는 데 2초 넘게 걸리자(파일 2,000개, 바쁜 PC), 그 look이 처음 본 지움이 다시 묻는 때에 "익었다"로 읽혀 둘째 게시에 들었다: 한 look이 처음 찾은 변경을 그 look이 게시했다(ADR-034 결정 2·8의 "두 번"은 look 둘이다) | 제품: 나이마다 그것을 시작한 look을 적고(`pathAge.look`), 그 look에서는 익지 않는다. test: `TestWhatIsLeftWhenAPartIsSent`에 두 경우("found first by the look that sent the part", "found written again by the look that sent the part")를 더했다. 둘 다 `83e9331`의 제품에서 게시 2번으로 실패한다 |
+| `TestAFailedPublicationIsRemembered`의 "another change"(두 원인 모두) | **test의 기대.** 보내지 못한 제안(v2)을 다시 보낸 look이, 앞의 look이 찾은 변경(v3)을 그 뒤에 따로 보내지 않는다고 적고 있었다(보내기 2번, 게시 1번). K3 뒤에는 같은 look이 v3을 그 revision 위에 보낸다(보내기 3번, 게시 2번) | test: 기대를 고치고 두 게시의 내용(v2, 그다음 v3)을 본다 |
+
+막음을 넣자 `TestTheAgeOfChanges`와 `TestWhatIsRipeMayGoAlone`이 실패했다: 둘은 판단하는 함수(`settled`)를 look 하나마다 한 번씩 직접 부르는데 look의 번호는 `Once`가 매긴다. 부를 때마다 번호를 하나 매기게 했다(기대는 그대로다).
+
+막음의 변형 셋: 다시 쓰인 것으로 찾은 변경에 look을 적지 않는다 → "found written again…"이 실패. 처음 찾은 변경에 look을 적지 않는다 → "found first…"가 실패. look의 번호가 늘 같다 → 어느 변경도 익지 않아 네 경우가 게시 0번으로 실패.
+
+### Mutation (고친 code를 하나씩 되돌리거나 깨고, 이름한 test가 잡는지)
+
+K1, 변형 열둘(`go test -overlay`, 고정한 package 사본에 대고).
+
+| # | 변형 | 결과 |
+|---|---|---|
+| m1 | 만들기의 의도를 쓴 뒤 내리지 않는다 | 검출: `TestWhatIsOnTheDiskBeforeEachActOfTheProtocol` |
+| m2 | 만들기의 결과를 쓴 뒤 내리지 않는다 | **처음의 test들은 놓쳤다.** 규약 표는 "남아도 되는 directory"를 실행의 내림 사건에서 계산해, 내림이 없어지면 허용도 같이 넓어졌다. `TestAStopAfterTheMakingsAreRecordedLeavesNoDirectory`를 더했다: 만들기와 그 기록이 끝난 뒤의 모든 경계에서 기계가 멈춰도 빈 directory가 남지 않는다. 변형에서는 파일을 준비하는 동안의 멈춤마다 그 깊이의 directory가 남는다 |
+| m3 | 지우기의 의도를 쓴 뒤 내리지 않는다 | 검출: 같은 test와 `TestTheDirectoryProtocolEndsByItself`, `…AfterASecondStop` |
+| m4 | `settle`이 지금 하는 일의 의도(`acting`)를 가리지 않는다 | 검출: test 일곱(`TestAnIntentOfTheBatchIsNotConcludedByItsOwnAct` 등) |
+| m5 | 하지 못한 지우기를 `not`으로 적지 않는다 | 검출: `TestARemovalTheWorkerDidNotMakeIsNotBelieved`, `TestADirectoryMadeAnewBetweenTheLookAndTheRemovalStays`(처음 쓴 변형은 build되지 않았다: 고쳐 다시 돌렸다) |
+| m6 | 파일을 놓는 변경 앞에서 지우지 않는다(묶음의 끝에서만) | 검출: test 다섯(`TestARecordOfADirectoryThatFailsStopsTheBatch` 등) |
+| m7 | 하지 못한 만들기를 `not`으로 적지 않는다 | **살아남는다, 같은 동작이다**: 결과 없는 만들기의 의도는 그 단계를 지나는 다음 일이나 복구가 그 단계를 보고 똑같이 `not`으로 결론짓는다(`settle`, 규약 표의 4번 줄). 달라지는 것은 그 줄을 누가 쓰는가뿐이다(처음 쓴 변형은 build되지 않았다: 고쳐 다시 돌렸다) |
+| m8 | 지우는 순간의 "본 그 directory인가"를 보지 않는다 | **살아남는다, 이 test들이 닿는 길에서는 같은 동작이다**: 그 단계로 가는 길을 지우기 전에 다시 증명하므로(`tree.dirAt` → `placer.level`), 사이에 바뀐 directory는 그 검사에 닿기 전에 거절된다. `TestADirectoryMadeAnewBetweenTheLookAndTheRemovalStays`가 그 경우를 고정한다(변형에서도 통과한다). 검사는 둘째 방어로 남겼다 |
+| m9 | "Worker가 만든 것만 지운다"(`made`)를 보지 않는다 | 검출: test 넷(`TestAnEmptyDirectoryOfTheUsersStaysAfterTheUndoing` 등) |
+| m10 | 증명하지 못한 경로를 알리지 않는다 | 검출: `TestAPathLeftWaitingByACommandEndsWhenItsWayIsBack` |
+| m11 | 하지 못한 지우기의 `not`을 내리지 않는다 | 검출: `TestWhatIsOnTheDiskBeforeEachActOfTheProtocol` |
+| m12 | 실패한 만들기가 묶음을 멈추지 않는다 | **처음의 test들은 놓쳤다**: 그 뒤에 경로마다의 만들기가 한 번 더 해 보아 성공했다. `TestAMakingThatFailsStopsTheBatch`를 더했다(변형에서는 한 적용이 같은 directory를 두 번 만들려 한다) |
+
+곧 열둘 가운데 처음의 test가 잡은 것 여덟, 놓쳐서 test를 더한 것 둘(m2, m12), 같은 동작이라 남는 것 둘(m7, m8).
+
+K2, 변형 셋: 제안을 만든 directory를 지우지 않는다 → `TestR9TheCommandsOfAProposal…`("7 files are left")와 `TestR9AProposalHoldsOnlyWhatItsLookRead`. `--local`을 뺀다 → 묶음의 객체가 하나 많다(바뀌지 않은 directory의 tree). 이름의 수를 세지 않는다 → 처음에는 살아남았고(그 뒤의 `mktree`가 빈 이름으로 실패해 게시는 어차피 없었다) `TestR9TheFilesOfAProposalAreNamedByGitOrNotAtAll`을 더해 잡았다.
+
+K3, 변형 셋: 한 번이라는 한도를 없앤다 → 게시 3번. 받아들여지지 않은 일부 뒤에도 다시 묻는다 → 보내기 2번. 일부를 보낼 때 남겨 둔 "확인할 것"을 지우지 않는다 → 다 보냈는데 확인하는 look이 한 번 더 예약된다. 셋 다 `TestWhatIsLeftWhenAPartIsSent`가 잡는다.
+
+### 잰 것
+
+**Worker가 하는 일, 파일 2,000개**(ADR-037의 표의 원본). 저장소에 두지 않은 test(`TestZZK4`: 두 PC를 한 process에, 1 KB 파일 2,000개를 directory 100개에, 기록을 평소처럼 내리고, test의 Control Plane 안에서 쓴 시간을 `Source`를 감싸 뺀다)를 세 tree에서 돌렸다: 작업 tree, `git archive`로 푼 `f6d2b69`와 `52b8242`. 표본 5개. 이 PC(Apple M1 Max, APFS), 재는 동안의 load average(1분)는 17.8 → 13.9 → 10.2 → 9.6이었다(다른 agent의 작업이 있었다). 초, 중앙값 · 가장 작은 값 · 가장 큰 값.
+
+| | `52b8242` | `f6d2b69` | 작업 tree(K1–K3) |
+|---|---|---|---|
+| 추가: 찾는 look | 0.33 · 0.32 · 0.34 | 0.33 · 0.33 · 0.34 | 0.33 · 0.32 · 0.46 |
+| 추가: 게시하는 look, 묶음을 보내기까지 | 2.43 · 2.37 · 2.47 | 2.47 · 2.42 · 2.54 | 0.61 · 0.58 · 0.74 |
+| 추가: 같은 look의 나머지(제 revision을 따르고 다시 읽는다) | 0.49 · 0.45 · 0.51 | 0.45 · 0.45 · 0.46 | 0.47 · 0.46 · 0.49 |
+| 추가: 받는 look | 2.52 · 2.46 · 2.74 | 2.41 · 2.39 · 2.48 | 1.55 · 1.53 · 1.57 |
+| 수정: 찾는 look | 0.34 · 0.33 · 0.37 | 0.33 · 0.33 · 0.37 | 0.33 · 0.33 · 0.38 |
+| 수정: 게시하는 look, 묶음을 보내기까지 | 2.45 · 2.40 · 2.49 | 2.48 · 2.42 · 2.62 | 0.72 · 0.61 · 0.87 |
+| 수정: 같은 look의 나머지 | 0.46 · 0.46 · 0.50 | 0.45 · 0.44 · 0.47 | 0.48 · 0.46 · 0.51 |
+| 수정: 받는 look | 2.12 · 2.10 · 2.15 | 2.13 · 2.00 · 2.20 | 2.10 · 2.09 · 2.13 |
+| 지움: 찾는 look | 0.11 · 0.11 · 0.11 | 0.11 · 0.11 · 0.13 | 0.24 · 0.11 · 0.24 |
+| 지움: 게시하는 look, 묶음을 보내기까지 | 0.21 · 0.20 · 0.22 | 0.20 · 0.19 · 0.22 | 0.23 · 0.20 · 0.34 |
+| 지움: 같은 look의 나머지 | 0.14 · 0.13 · 0.16 | 0.14 · 0.13 · 0.16 | 0.14 · 0.13 · 0.15 |
+| 지움: 받는 look | 2.04 · 2.01 · 2.05 | 2.04 · 2.02 · 2.52 | 1.55 · 1.53 · 1.57 |
+
+- 보내는 쪽의 2.4초가 0.6–0.7초가 된 것은 K2다. 받는 쪽의 추가와 지움이 줄어든 것(2.4–2.5초 → 1.55초, 2.04초 → 1.55초)은 K1이다(directory 100개). 수정은 directory를 만들지도 지우지도 않아 그대로다.
+- `52b8242`와 `f6d2b69`가 거의 같다: 그 사이의 변경(9차 묶음의 A–J)은 이 크기의 시간을 바꾸지 않았다.
+- 받는 look이 어디에 시간을 쓰는가(같은 tree, 표본 하나, fault 경계 사이의 시간을 경계의 이름으로 더했다). 추가 1.54초: 파일마다의 기록 0.23초(5,997줄), 놓기 0.23초, 놓은 뒤의 확인 0.20초, 이름을 다시 보는 일 0.16초, staging에 쓰기 0.16초, 옮기기 0.10초, log의 내림 29번 0.08초, directory 100개 만들기 0.06초, 마지막 경계 뒤(장부, 정리) 0.15초. 수정 2.15초: 옛 파일을 치우는 일 0.37초, 기록 0.33초, 이름 0.28초, 확인 0.25초, 놓기 0.22초, staging 0.17초, 옮기기 0.16초(3,998번), log의 내림 13번 0.07초, 마지막 경계 뒤 0.15초. 한 곳에 몰려 있지 않다.
+
+**K2: 쓰는 명령**(이 PC, load average 14–21, git 2.56.1, 셋의 중앙값. 두 길의 객체 id는 같다). 쓰기 + `pack-objects`의 초, 보내는 크기.
+
+| 내용 | `hash-object`(전) | `fast-import`(지금) |
+|---|---|---|
+| 작은 파일 2,000개 | 1.25 + 0.31, 585 KB | 0.09 + 0.02, 585 KB |
+| 8 KB 글 2,000개(16 MiB) | 1.56 + 0.75, 4.70 MB | 0.68 + 0.03, 4.70 MB |
+| 1 MiB 글 16개 | 0.22 + 2.12, 2.04 MB | 0.62 + 0.02, 2.46 MB |
+| 1 MiB 임의 내용 16개 | 0.44 + 1.27, 16.78 MB | 0.76 + 0.06, 16.78 MB |
+| 파일 하나 | 12.5 ms, 57 byte | 14.0 ms, 57 byte(`unpackLimit`을 두지 않으면 25.9 ms) |
+
+압축을 낮추면(`core.compression` 1 또는 0) 쓰기는 0.4–0.5초로 줄지만 보내는 크기가 는다(8 KB 글: 5.02 MB, 16.8 MB). 기본값을 그대로 두었다.
+
+**K2: 일부러 건 load 아래의 여유**(ADR-037 한계 20의 원본). 같은 PC(10 core). 돌기만 하는 process 80개와 64 KiB를 쓰고 내리는 process 8개를 띄우고 20초 뒤부터, 내용마다 다섯 번. 그동안 다른 agent의 test 고리 셋도 이 PC에서 돌고 있었다(그 agent의 측정 둘이 이 load와 겹쳐 버려졌다: 그쪽 기록에 있다). load average는 시작에 78, 끝에 219였다.
+
+| 내용 | `fast-import` 중앙값 · 가장 느린 것 | `pack-objects` 중앙값 · 가장 느린 것 |
+|---|---|---|
+| 작은 파일 2,000개 | 1.66 · 1.93초 | 0.14 · 0.26초 |
+| 8 KB 글 2,000개(16 MiB) | 12.94 · 14.52초 | 0.29 · 0.43초 |
+| 1 MiB 임의 내용 16개 | 15.42 · 16.14초 | 0.87 · 1.13초 |
+
+시한은 명령마다 30초다. 같은 load에서 전의 길을 재는 것은 첫 줄 뒤에 그만두었다(작은 파일 2,000개: 가장 느린 `hash-object` 묶음의 중앙값 2.00초·가장 느린 것 2.35초, `pack-objects` 2.15·2.93초). 그 견줌은 없다.
+
+**한 번의 저장이 revision 둘로 갈린 표본**(총괄 agent의 두 Mac trace를 읽기만 했다. 파일 2,000개, 추가·수정 표본 60개).
+
+| 보낸 쪽 · 변경 | 표본 | 갈린 것 | 갈린 표본의 저장 시간 |
+|---|---|---|---|
+| Mac 1 · 추가 | 15 | 3 | 1.25, 2.29, 2.68초 |
+| Mac 1 · 수정 | 15 | 4 | 0.23, 1.98, 2.55, 3.17초 |
+| Mac 2 · 추가 | 15 | 1 | 0.24초 |
+| Mac 2 · 수정 | 15 | 0 | |
+
+갈리지 않은 표본의 저장 시간은 중앙값 0.15–0.52초다. 줄마다 읽은 것은 넷이다(나머지 넷은 수만 셌다): 넷 모두 저장 동안 look의 전체 확인이 돌았고, 먼저 찾은 쪽을 보내는 look이 판단하는 순간에 나머지는 익기까지 0.06, 0.07, 0.11, 0.18초가 모자랐으며, 게시 뒤의 다시 판단은 넷 모두 "나머지가 갈 수 있다"였다(1,711개, 962개, 1,100개, 660개). K3이 쓰는 것이 그 답이다.
+
+### 실행한 명령과 결과 (macOS arm64, 구현한 agent의 실행)
+
+이 PC는 재는 동안 다른 agent의 작업으로 바빴다(load average를 줄마다 적었다): 시간은 이 PC의 그때 값이다.
+
+| 명령 | 결과 |
+|---|---|
+| `go test -count=1 -run 'Protocol\|Way\|Level\|Director\|^TestR9\|^TestR8\|^TestR7\|Journal\|Propos\|Publi\|Bundle\|Quarantine\|Intent\|Flushed' .`(K1·K2의 commit 전) | 0, 통과 905(하위 test 포함), 185.7초 |
+| `go test -count=1 -json .`(`06fa713`의 tree, load average 10 → 89) | **끝나지 못했다**: `go test`의 기본 시한 10분에 걸렸다(`panic: test timed out after 10m0s`). 그때까지 실패한 test는 없었다(통과 1,662). 이 package는 이 PC가 바쁠 때 10분을 넘는다: 아래의 실행은 `-timeout 30m`을 주었다(Makefile과 workflow는 건드리지 않았다. test 시간의 예산은 이 묶음에서 아직 맞추지 않았다) |
+| `go test -count=1 -timeout 30m -json .`(같은 tree, load average 46 → 42) | **1(실패)**, 613초. test 둘이 실패: 위 "K3의 첫 commit에 있던 결함 하나와 test의 기대 하나" |
+| 같은 명령(막음을 넣은 tree, load average 13 → 27) | **1(실패)**, 651초. `TestTheAgeOfChanges`와 `TestWhatIsRipeMayGoAlone`(위: 부를 때마다 look의 번호를 매기게 했다) |
+| 같은 명령(`0827e88`, load average 13 → 27, 도중에 83) | **0**, 642초. test 489개 통과(하위 test까지 1,765), 건너뜀 47, 실패 0 |
+| `GOOS=darwin\|linux\|windows\|freebsd go vet .`(`0827e88`) | 넷 다 0. `e65663c`부터 `cf25f49` 앞까지는 windows와 freebsd에서 실패했다(`k1_ways_test.go`에 build 제약이 없었다) |
+| `gofmt -l .` | 출력 없음 |
+| `make docs-check`(이 기록을 넣은 tree) | 0: `PASS: 30 policies / 30 trace rows / 30 acceptance cases`, `Ran 66 tests … OK` |
+| `python3 context/evidence/OPS-009/registry_rules_check.py`, `conservation_check.py`, `adr_limits_check.py HEAD` | 셋 다 0(`total flagged: 0`, `flagged: 0`). 이 절의 commit은 승인된 ADR을 건드리지 않았다 |
+
+K의 test가 package에 더한 시간(`0827e88`의 실행, 바쁜 PC에서의 값): `TestTheLogIsFlushedByTheDepthNotByTheDirectory` 55.8초, `TestR9TheCommandsOfAProposalDoNotGrowWithItsFiles` 20.2초. 둘 다 다른 test와 함께 돈다(`t.Parallel`). 조용한 장비에서의 값과 예산(두 번째 Mac 약 300초)에 대는 일은 하지 않았다.
+
+### 하지 않은 것, 재지 않은 것
+
+- 두 Mac의 측정(K1–K3 뒤)과 Linux image의 package 실행: 총괄 agent가 한다. 여기의 시간은 모두 한 PC의 것이다.
+- "모자란 0.06–0.2초를 기다려 한 revision으로 보낸다": 규칙을 바꾸는 일이라 만들지 않았다(ADR-037).
+- 받는 쪽의 수정 2.1초를 더 줄이는 것: 하지 않았다(위의 나눔: 한 곳에 몰려 있지 않다).
+- **확인만 한 것**(총괄 agent가 본 log "a scope was not followed this time", `fs.not_found`): directory 여럿을 지우는 동안 전체 확인이 윗 directory를 나열한 뒤 그 아래 directory가 지워지면 그것을 나열하는 호출이 "없다"로 실패하고(`tree.walk`), 그 look은 그 scope를 따르지 않는다. 다음 look(glance가 그 변화를 보므로 quiet 뒤, 아니면 주기)이 다시 본다. 고치지 않았다: 사라진 directory를 "비어 있다"로 읽으면 전체 확인 도중에 이름이 바뀐 directory가 한 look에서는 지움으로, 다음 look에서는 추가로 찾아져 revision 둘로 갈린다. 지금은 그 look을 통째로 버려 그렇게 되지 않는다. 경고 수준의 log가 해롭지 않은 경합에 나오는 것은 backlog 후보다(낮음).
+
 ## `533f887`의 CI 실패 셋과 main `b329f7b`의 merge (2026-12-26)
 
 구현한 agent가 적는다(독립 검증이 아니다). `533f887`의 CI(run 51889915694, pull request #50)는 job 셋이 실패했다(linux amd64의 go·web·docs와 integration, macos arm64 go. compose와 e2e는 통과). 조정 agent가 log 셋과 함께 넘겼고, 실패마다 원인을 먼저 찾았다. 이 절의 commit은 push되지 않았다: push와 CI는 조정 agent의 일이고, 고친 head의 run은 이 기록에 없다.
