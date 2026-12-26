@@ -1,9 +1,12 @@
+//go:build darwin || linux
+
 package configsync
 
 import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"testing"
 )
 
@@ -141,5 +144,156 @@ func TestAnIntentOfTheBatchIsNotConcludedByItsOwnAct(t *testing.T) {
 	p.acting = nil
 	if err := p.level(nil, 0, "c", "1:30", true, false); err != nil || len(log.recs) != 1 || log.recs[0].Way.State != dirNot {
 		t.Fatalf("the same intent, found by a later operation: %v, %d records", err, len(log.recs))
+	}
+}
+
+// The records that the directories of a depth were made are flushed
+// before the Worker goes on to anything else: a stop of the machine at
+// the first act after the makings (and at every later boundary) leaves no
+// directory behind, empty, that the journal does not know for the
+// Worker's. Without that flush the records wait for the next one, and a
+// stop while the files of the batch are prepared leaves every directory
+// of the batch's last depth.
+func TestAStopAfterTheMakingsAreRecordedLeavesNoDirectory(t *testing.T) {
+	t.Parallel()
+	for _, b := range protoBatches {
+		if b.name != "three directories made, one of them nested" && b.name != "two files into a new directory" && b.name != "two directories emptied and two made" {
+			continue
+		}
+		t.Run(b.name, func(t *testing.T) {
+			t.Parallel()
+			whole := newProtoCell(t, b, false, false)
+			whole.run(protoFault{at: -1})
+			events := whole.runs[0]
+			last := -1
+			for at, e := range events {
+				if e.step == "mkdir" {
+					last = at
+				}
+			}
+			if last < 0 {
+				t.Fatalf("no directory was made: %v", events)
+			}
+			// The first act after the makings and their records.
+			after := last + 1
+			for after < len(events) && (events[after].step == "note" || events[after].step == "flush") {
+				after++
+			}
+			if after == len(events) {
+				t.Fatalf("nothing follows the makings: %v", events)
+			}
+			for at := after; at < len(events); at++ {
+				c := newProtoCell(t, b, false, false)
+				where := fmt.Sprintf("the machine stops at boundary %d (%s)", at, events[at])
+				if hit, _ := c.run(protoFault{at, protoStop}); !hit {
+					t.Fatalf("%s: the boundary was not reached", where)
+				}
+				c.quiet(where)
+				if _, empty, _ := c.tree(); len(empty) != 0 {
+					t.Errorf("%s: directories are left empty: %v", where, empty)
+				}
+			}
+		})
+	}
+}
+
+// A directory is removed only if it is still the one that was looked at
+// when its removal was told (clearWays looks at the levels of a depth,
+// tells the removals, and then removes). Somebody removes the emptied
+// directory in between and makes another of the same name: that one is
+// theirs, and it stays. Two things keep it: the way to the level is
+// proven again before the removal (the directory there is not the one the
+// application saw, and the application is refused), and the removal is
+// of the identity that was told. The first alone holds in this test:
+// without the second the test passes as well.
+func TestADirectoryMadeAnewBetweenTheLookAndTheRemovalStays(t *testing.T) {
+	t.Parallel()
+	e, other := twoPCs(t, map[string]string{"e/x.md": "x\n", "f/y.md": "y\n", "top.md": "t\n"})
+	other.remove("personal/e/x.md")
+	other.remove("personal/f/y.md")
+	other.looks(2)
+	at, fresh := e.path("personal/e"), e.path("personal/fresh")
+	swapped, id := false, ""
+	e.syncer.fault = func(step, path string) error {
+		if step != "note" || path != "e" || swapped {
+			return nil
+		}
+		// The removal of e is being told: it was looked at, and found
+		// empty. The new directory exists before the old one goes, so
+		// that it is another object whatever the file system does with
+		// the numbers of removed ones.
+		swapped = true
+		if err := os.Mkdir(fresh, 0o755); err != nil {
+			t.Error(err)
+		}
+		id = trueID(t, fresh)
+		if err := os.Remove(at); err != nil {
+			t.Errorf("the directory was not empty when its removal was told: %v", err)
+		}
+		if err := os.Rename(fresh, at); err != nil {
+			t.Error(err)
+		}
+		return nil
+	}
+	_ = e.once()
+	if !swapped {
+		t.Fatal("the removal of the directory was not told: the test does not run what it names")
+	}
+	if info, err := os.Lstat(at); err != nil || !info.IsDir() || trueID(t, at) != id {
+		t.Fatalf("the directory somebody made while the removal was told: %v; want it there, as made", err)
+	}
+	var said Report
+	for _, r := range e.plane.reports {
+		if r.ScopeID == e.personal.ID {
+			said = r
+		}
+	}
+	// The application is refused and undone as far as it can be: the
+	// file it had taken out of the directory that is gone waits for the
+	// user, kept.
+	if _, marked := e.ledger(e.personal).Uncertain["e/x.md"]; !said.Failed || !marked {
+		t.Errorf("the scope is reported %+v, e/x.md marked: %v; want the application refused and the path waiting", said, marked)
+	}
+}
+
+// A making that fails stops the application there, as it did when each
+// path made its own directories: the directory is not made by a second
+// try of the same application, and nothing of the batch is placed. The
+// application is undone and tried again at its time.
+func TestAMakingThatFailsStopsTheBatch(t *testing.T) {
+	t.Parallel()
+	e, other := twoPCs(t, map[string]string{"top.md": "t\n"})
+	other.write("personal/m/a.md", "a\n")
+	other.write("personal/n/b.md", "b\n")
+	other.looks(2)
+	tries := map[string]int{}
+	e.syncer.fault = func(step, path string) error {
+		if step != "mkdir" {
+			return nil
+		}
+		tries[path]++
+		if path == "m" && tries[path] == 1 {
+			return errors.New("the disk said no")
+		}
+		return nil
+	}
+	_ = e.once()
+	if tries["m"] != 1 {
+		t.Fatalf("the making of m was come to %d times by one application; want once, and the application stopped (the makings: %v)", tries["m"], tries)
+	}
+	var said Report
+	for _, r := range e.plane.reports {
+		if r.ScopeID == e.personal.ID {
+			said = r
+		}
+	}
+	if !said.Failed {
+		t.Errorf("the scope is reported %+v; want the application failed", said)
+	}
+	e.wantFiles(map[string]string{"personal/top.md": "t\n"})
+	for _, d := range []string{"personal/m", "personal/n"} {
+		if _, err := os.Lstat(e.path(d)); !os.IsNotExist(err) {
+			t.Errorf("%s after the application that failed: %v; want nothing there", d, err)
+		}
 	}
 }
