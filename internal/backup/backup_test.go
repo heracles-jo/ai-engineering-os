@@ -11,11 +11,15 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -30,8 +34,9 @@ import (
 func init() { version.Commit = "fixture" }
 
 const (
-	tenantID = "018f0000-0000-7000-8000-000000000001"
-	scopeID  = "018f0000-0000-7000-8000-000000000002"
+	tenantID          = "018f0000-0000-7000-8000-000000000001"
+	scopeID           = "018f0000-0000-7000-8000-000000000002"
+	fixtureRevisionID = "018f0000-0000-7000-8000-000000000003"
 )
 
 // fixture is a configuration directory with one repository, one signed
@@ -124,7 +129,7 @@ func newFixture(t *testing.T) *fixture {
 	f.inv = Inventory{Postgres: 180007, Schema: 11, Watermark: time.Date(2026, 12, 21, 1, 0, 0, 0, time.UTC),
 		Tables:  map[string]string{`"public"."users"`: strings.Repeat("0", 64)},
 		Catalog: map[string][]string{"roles": {"aeos_app superuser=f"}, "row security": {"public.users enabled=t forced=t"}}}
-	f.sign(configspec.Record{TenantID: tenantID, ScopeID: scopeID, Kind: "user", RevisionID: "018f0000-0000-7000-8000-000000000003", Seq: 1,
+	f.sign(configspec.Record{TenantID: tenantID, ScopeID: scopeID, Kind: "user", RevisionID: fixtureRevisionID, Seq: 1,
 		GitCommit: f.commit, ManifestHash: sha256.Sum256([]byte(manifest)), PolicyVersion: configspec.PolicyVersion})
 	return f
 }
@@ -151,6 +156,12 @@ func (f *fixture) seal(name string) (root, digest string, err error) {
 
 func refused(t *testing.T, err error, reason string) {
 	t.Helper()
+	if strings.HasPrefix(reason, ErrInvalid.Error()+": ") {
+		if !errors.Is(err, ErrInvalid) || err.Error() != reason {
+			t.Fatalf("want exactly %q", reason)
+		}
+		return
+	}
 	if err == nil || !strings.Contains(err.Error(), reason) {
 		t.Fatalf("want a refusal that says %q, got: %v", reason, err)
 	}
@@ -209,7 +220,9 @@ func TestOfflineBackup(t *testing.T) {
 	t.Setenv("PATH", broken+string(os.PathListSeparator)+path)
 	_, err = Create(ctx, filepath.Join(f.dir, "unversioned"), f.config, "", f.capture, tools)
 	t.Setenv("PATH", path)
-	refused(t, err, "fixture: git is broken")
+	if err == nil || err.Error() != "backup: git version failed" {
+		t.Fatal("the failure to read the git version must not repeat stderr")
+	}
 	if _, err = os.Stat(filepath.Join(f.dir, "unversioned")); !os.IsNotExist(err) {
 		t.Fatal("a set made by a git that fails left a directory")
 	}
@@ -327,6 +340,13 @@ type refusal struct {
 	break_ func(f *fixture)
 }
 
+var (
+	fixturePath     = filepath.Join("repos", tenantID, scopeID+".git")
+	fsckFailure     = ErrInvalid.Error() + ": " + fixturePath + ": git fsck --strict failed"
+	revListFailure  = ErrInvalid.Error() + ": " + fixturePath + " does not hold every object of the signed revisions: git rev-list failed"
+	unpublishedPath = filepath.Join("repos", tenantID, "018f0000-0000-7000-8000-000000000009.git")
+)
+
 // outside is what makes git read something else than the objects a
 // repository holds: storage in another directory, a history that is cut
 // or rewritten, objects that stand in for others. fsck and cat-file
@@ -374,6 +394,22 @@ var outside = map[string]refusal{
 		f.write(included, "[remote \"origin\"]\n\turl = "+f.dir+"\n\tpromisor = true\n[extensions]\n\tpartialclone = origin\n")
 		f.git("", "config", "includeIf.gitdir:"+filepath.Join(f.dir, "restored")+"/**.path", included)
 	}},
+	// Each alone: a second forbidden key would hide a hole in the list.
+	"remote.origin.url": {refusedSetting, func(f *fixture) {
+		f.git("", "config", "remote.origin.url", "elsewhere")
+	}},
+	"extensions.worktreeconfig": {refusedSetting, func(f *fixture) {
+		f.git("", "config", "extensions.worktreeconfig", "true")
+	}},
+	"core.hookspath": {refusedSetting, func(f *fixture) {
+		f.git("", "config", "core.hookspath", "hooks")
+	}},
+	"core.sshcommand": {refusedSetting, func(f *fixture) {
+		f.git("", "config", "core.sshcommand", "unused")
+	}},
+	"core.attributesfile": {refusedSetting, func(f *fixture) {
+		f.git("", "config", "core.attributesfile", "attributes")
+	}},
 	// A setting that has git run a command of the host.
 	"a command of the host": {refusedSetting, func(f *fixture) {
 		f.git("", "config", "core.fsmonitor", filepath.Join(f.dir, "monitor"))
@@ -401,7 +437,7 @@ var outside = map[string]refusal{
 	}},
 	// fsck starts from the refs: it does not look at a commit none of
 	// them reaches, and the manifest of this one is still readable.
-	"a signed commit no ref reaches, a blob of it gone": {"does not hold every object of the signed revisions", func(f *fixture) {
+	"a signed commit no ref reaches, a blob of it gone": {revListFailure, func(f *fixture) {
 		f.git("", "update-ref", "-d", "refs/heads/main")
 		if err := os.Remove(filepath.Join(f.repo, "objects", f.notes[:2], f.notes[2:])); err != nil {
 			f.t.Fatal(err)
@@ -431,7 +467,7 @@ var outside = map[string]refusal{
 		other := u.git("", "commit-tree", "-m", "another", u.git("", "mktree"))
 		u.git("", "update-ref", "refs/replace/"+u.commit, other)
 	}},
-	"a repository no revision names, with an object that is not what its name says": {"fsck", func(f *fixture) {
+	"a repository no revision names, with an object that is not what its name says": {ErrInvalid.Error() + ": " + unpublishedPath + ": git fsck --strict failed", func(f *fixture) {
 		u := f.unpublished()
 		u.damage(u.notes)
 	}},
@@ -443,7 +479,7 @@ var outside = map[string]refusal{
 func (f *fixture) unpublished() *fixture {
 	f.t.Helper()
 	u := *f
-	u.repo = filepath.Join(filepath.Dir(f.repo), "018f0000-0000-7000-8000-000000000009.git")
+	u.repo = filepath.Join(filepath.Dir(f.repo), filepath.Base(unpublishedPath))
 	if err := os.MkdirAll(u.repo, 0700); err != nil {
 		f.t.Fatal(err)
 	}
@@ -488,6 +524,8 @@ func (f *fixture) common(name string) {
 // Each case removes one thing a set needs. Create must say which.
 func TestCreateRefuses(t *testing.T) {
 	record := func(f *fixture) configspec.Record { return f.inv.Revisions[0].Record }
+	missing := strings.Repeat("0", 40)
+	missingCommit := ErrInvalid.Error() + ": revision " + fixtureRevisionID + ": commit " + missing + " is not in " + fixturePath
 	cases := map[string]refusal{
 		"signature": {"the signature is not of key", func(f *fixture) {
 			f.inv.Revisions[0].Signature[0] ^= 1
@@ -514,7 +552,7 @@ func TestCreateRefuses(t *testing.T) {
 				f.t.Fatal(err)
 			}
 		}},
-		"git fsck": {"fsck", func(f *fixture) {
+		"git fsck": {fsckFailure, func(f *fixture) {
 			// The manifest of the commit is still readable: only fsck sees it.
 			if err := os.Remove(filepath.Join(f.repo, "objects", f.notes[:2], f.notes[2:])); err != nil {
 				f.t.Fatal(err)
@@ -522,13 +560,13 @@ func TestCreateRefuses(t *testing.T) {
 		}},
 		// The object is there under its name and holds another: rev-list
 		// does not read blobs, only fsck finds it (4th review F1).
-		"an object whose content is not its name": {"hash-path mismatch", func(f *fixture) {
+		"an object whose content is not its name": {fsckFailure, func(f *fixture) {
 			f.damage(f.notes)
 		}},
 		// An object only fsck --strict refuses (git fsck warns and goes on):
 		// a tree that writes a file mode with a leading zero (5th review
 		// B-L3). The signed commit is whole; another ref reaches this one.
-		"a tree only a strict fsck refuses": {"zeroPaddedFilemode", func(f *fixture) {
+		"a tree only a strict fsck refuses": {fsckFailure, func(f *fixture) {
 			blob, err := hex.DecodeString(f.notes)
 			if err != nil {
 				f.t.Fatal(err)
@@ -549,9 +587,9 @@ func TestCreateRefuses(t *testing.T) {
 			f.git("", "config", "remote.origin.url", f.dir)
 			f.git("", "config", "remote.origin.promisor", "true")
 		}},
-		"a signed revision whose commit the repository lacks": {"is not in repos", func(f *fixture) {
+		"a signed revision whose commit the repository lacks": {missingCommit, func(f *fixture) {
 			r := record(f)
-			r.GitCommit = strings.Repeat("0", 40)
+			r.GitCommit = missing
 			f.sign(r)
 		}},
 		"a signed revision with another manifest hash": {"is not the signed one", func(f *fixture) {
@@ -957,6 +995,8 @@ func TestRoleNamesThatNeedQuotes(t *testing.T) {
 				"format 0":  variant("Format", json.RawMessage("0")),
 				"not JSON":  raw[:len(raw)/2],
 				"no file":   variant("Files", json.RawMessage("{}")),
+				// Unmarshal still fills Format, Files and Inventory on this error.
+				"boolean Restore": variant("Restore", json.RawMessage("true")),
 			} {
 				f.write(filepath.Join(root, "manifest.json"), string(body))
 				lines, err := Roles(ctx, root, sum(body))
@@ -974,7 +1014,7 @@ func TestRoleNamesThatNeedQuotes(t *testing.T) {
 // not in sealedConfig. It says no text of the key: git may give a key cut
 // at a NUL, or with a password where the name would be (6th review B-M2,
 // 7th review B-M2, 8th review A1, B-M2, R5).
-const refusedSetting = "has a git setting that no repository of a set may have (only what git init writes): see it with git config --file config --no-includes --list in that repository"
+const refusedSetting = "has a git setting that no repository of a set may have (only what git init writes): from outside any repository, use git config --file /absolute/path/to/config --no-includes --name-only --list (RECOVERY.md step 3, do not share the output)"
 
 // A refusal of a git setting repeats no part of the key, the section
 // included, in Create and in Verify: keys git cuts at a NUL in a quoted
@@ -995,7 +1035,10 @@ func TestGitSettingNotRepeated(t *testing.T) {
 	} {
 		says := func(t *testing.T, err error) {
 			t.Helper()
-			refused(t, err, refusedSetting)
+			want := ErrInvalid.Error() + ": " + filepath.Join("repos", tenantID, scopeID+".git") + " " + refusedSetting
+			if !errors.Is(err, ErrInvalid) || err.Error() != want {
+				t.Fatal("the refusal must give just the repository and the fixed message")
+			}
 			for _, word := range tc.words {
 				if strings.Contains(strings.ToLower(err.Error()), strings.ToLower(word)) {
 					t.Fatalf("the refusal repeats %q of the key: %v", word, err)
@@ -1031,8 +1074,7 @@ func TestGitSettingNotRepeated(t *testing.T) {
 			says(t, Verify(context.Background(), root, f.relist(root), &f.inv))
 		})
 	}
-	// A line break in a quoted subsection: git reads no configuration, and
-	// what it says names the line, not what is on it.
+	// A line break in a quoted subsection: git reads no configuration.
 	h := newFixture(t)
 	secret := "DemoSecret-123"
 	config, err := os.ReadFile(filepath.Join(h.repo, "config"))
@@ -1041,9 +1083,8 @@ func TestGitSettingNotRepeated(t *testing.T) {
 	}
 	h.write(filepath.Join(h.repo, "config"), string(config)+"[url \"https://user:"+secret+"@localhost/\n\"]\n\tinsteadOf = test:\n")
 	_, _, err = h.seal("sealed")
-	refused(t, err, "has no configuration git can read")
-	if strings.Contains(err.Error(), secret) || strings.Contains(err.Error(), "localhost") {
-		t.Fatalf("the refusal repeats a configuration git could not read: %v", err)
+	if err == nil || err.Error() != ErrInvalid.Error()+": "+filepath.Join("repos", tenantID, scopeID+".git")+" has no configuration git can read" {
+		t.Fatal("the refusal of an unreadable configuration must not repeat stderr")
 	}
 }
 
@@ -1073,5 +1114,308 @@ func TestParameterGrantOrder(t *testing.T) {
 	want := []string{system, z, y, x, a, b, other}
 	if !slices.Equal(got, want) {
 		t.Fatalf("the grants in the order\n  %s\nwant\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
+	}
+}
+
+// Both grants to a sort before their options. Issuing the first option
+// must not release the second grant, even for the same role and privilege.
+func TestGrantOrderAcrossParameters(t *testing.T) {
+	first := "parameter log_lock_waits: SET to a by z grantable=f"
+	firstOption := "parameter log_lock_waits: SET to z by owner grantable=t"
+	second := "parameter log_min_duration_statement: SET to a by z grantable=f"
+	secondOption := "parameter log_min_duration_statement: SET to z by owner grantable=t"
+	got := inGrantOrder([]string{first, firstOption, second, secondOption})
+	if !slices.Equal(got, []string{firstOption, secondOption, first, second}) {
+		t.Fatalf("the grants of one parameter affected the other: %v", got)
+	}
+}
+
+// git config --name-only reads the key. The next command reads the
+// value too, and may repeat it on stderr when it is not a boolean.
+func TestGitSettingValueNotRepeated(t *testing.T) {
+	f := newFixture(t)
+	root, _, err := f.seal("sealed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel := filepath.Join("repos", tenantID, scopeID+".git")
+	want := ErrInvalid.Error() + ": " + rel + " is not a repository git can read: check its configuration (git for-each-ref failed)"
+	f.git("", "config", "core.bare", "odd-marker")
+	_, _, err = f.seal("broken")
+	if !errors.Is(err, ErrInvalid) || err.Error() != want {
+		t.Error("Create must refuse the odd value without git's stderr")
+	}
+	f.repo = filepath.Join(root, rel)
+	f.git("", "config", "core.bare", "odd-marker")
+	err = Verify(t.Context(), root, f.relist(root), &f.inv)
+	if !errors.Is(err, ErrInvalid) || err.Error() != want {
+		t.Error("Verify must refuse the odd value without git's stderr")
+	}
+}
+
+// Fail just the selected Run in Create. The preceding checks still run.
+// cat-file and rev-list need a signed record, whose path must consist of UUIDs.
+func TestGitFailures(t *testing.T) {
+	real := runGit
+	// Asking for an absent key gives a real exit status of 1.
+	g, err := gitexec.Find()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = g.Run(t.Context(), gitexec.View{}, nil, "config", "--file", os.DevNull, "--get", "fixture.absent")
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 1 {
+		t.Fatal("expected git config to exit with status 1")
+	}
+	for _, check := range []struct{ command, label, failure string }{
+		{"version", "git version", "backup: git version failed"},
+		{"config", "git config", " has no configuration git can read"},
+		{"for-each-ref", "git for-each-ref", " is not a repository git can read: check its configuration (git for-each-ref failed)"},
+		{"fsck", "git fsck --strict", ": git fsck --strict failed"},
+		{"cat-file", "git cat-file", ""},
+		{"rev-list", "git rev-list", " does not hold every object of the signed revisions: git rev-list failed"},
+	} {
+		t.Run(check.command, func(t *testing.T) {
+			f := newFixture(t)
+			path := fixturePath
+			if check.command != "cat-file" && check.command != "rev-list" && check.command != "version" {
+				rel := filepath.Join("repos", tenantID, "first\nsecond.git")
+				if err := os.Rename(f.repo, filepath.Join(f.config, rel)); err != nil {
+					t.Fatal(err)
+				}
+				path = strconv.Quote(rel)
+			}
+			invalidSet := check.command != "version"
+			prefix, failure := "backup: ", check.failure
+			if invalidSet {
+				failure = ErrInvalid.Error() + ": " + path + failure
+				prefix = ErrInvalid.Error() + ": " + path + ": "
+			}
+			if check.command == "cat-file" {
+				r := f.inv.Revisions[0]
+				failure = ErrInvalid.Error() + ": revision " + r.RevisionID + ": commit " + r.GitCommit + " is not in " + path
+			}
+			for _, tc := range []struct {
+				name string
+				err  error
+				want string
+			}{
+				{"failed", &gitexec.Error{Command: check.command, Stderr: "marker", Err: errors.New("exit")}, failure},
+				{"exit1", &gitexec.Error{Command: check.command, Stderr: "marker", Err: exit}, failure},
+				{"signal", nil, prefix + check.label + " was stopped by a signal"},
+				{"deadline", fmt.Errorf("git %s: %w", check.command, context.DeadlineExceeded), prefix + check.label + " timed out"},
+				{"cancel", fmt.Errorf("git %s: %w", check.command, context.Canceled), prefix + check.label + " was interrupted"},
+				{"limit", gitexec.ErrOutputLimit, prefix + check.label + " produced more output than the limit"},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					if tc.name == "signal" {
+						if runtime.GOOS == "windows" {
+							t.Skip("Windows has no POSIX shell signal termination status")
+						}
+						err := exec.Command("/bin/sh", "-c", "kill -KILL $$").Run()
+						var killed *exec.ExitError
+						if !errors.As(err, &killed) || killed.ExitCode() != -1 {
+							t.Fatal("expected the child to die by signal")
+						}
+						tc.err = &gitexec.Error{Command: check.command, Stderr: "marker", Err: killed}
+					}
+					t.Cleanup(func() { runGit = real })
+					runGit = func(g gitexec.Git, ctx context.Context, v gitexec.View, in io.Reader, args ...string) ([]byte, error) {
+						if args[0] == check.command {
+							return nil, tc.err
+						}
+						return real(g, ctx, v, in, args...)
+					}
+					_, _, err := f.seal(tc.name)
+					var failed *gitexec.Error
+					if err == nil || errors.Is(err, ErrInvalid) != invalidSet || err.Error() != tc.want || errors.As(err, &failed) {
+						t.Fatalf("want exactly %q, ErrInvalid=%t and no git error", tc.want, invalidSet)
+					}
+				})
+			}
+		})
+	}
+}
+
+func TestDisplayPathBytes(t *testing.T) {
+	for path, want := range map[string]string{
+		"경로\ufffd": "경로\ufffd",
+		"a\xffb":   "\"a\\xffb\"",
+		"a\x9b31m": "\"a\\x9b31m\"",
+		"a\x85b":   "\"a\\x85b\"",
+		"a\u0085b": "\"a\\u0085b\"",
+	} {
+		if got := displayPath(path); got != want {
+			t.Errorf("%q: got %q, want %q", path, got, want)
+		}
+	}
+}
+
+func TestRefusalPaths(t *testing.T) {
+	f := newFixture(t)
+	const entry = "first\nsecond"
+	repo := filepath.Join("repos", entry, "scope.git")
+	prefix := ErrInvalid.Error() + ": "
+	for _, tc := range []struct{ suffix, reason string }{
+		{"", "is a file where a repository directory belongs: git would read another directory"},
+		{"commondir", "takes the objects and refs of the repository from another directory"},
+		{"objects/info/alternates", "borrows objects from another repository"},
+		{"shallow", "cuts the history: the repository is not whole"},
+		{"info/grafts", "gives commits other parents than they name: the history is not the stored one"},
+		{"objects/pack/a.promisor", "leaves objects to a remote: the repository is not whole"},
+	} {
+		rel := filepath.Join(repo, tc.suffix)
+		refused(t, foreign(rel, false), prefix+strconv.Quote(rel)+" "+tc.reason)
+	}
+	for _, tc := range []struct{ rel, reason string }{
+		{filepath.Join("repos", entry), "is not a directory"},
+		{repo, "is a file where a repository directory belongs: git would read another directory"},
+	} {
+		root := t.TempDir()
+		f.write(filepath.Join(root, tc.rel), "")
+		_, err := repositories(root)
+		refused(t, err, prefix+strconv.Quote(tc.rel)+" "+tc.reason)
+	}
+	dir := filepath.Join(t.TempDir(), entry)
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := fileDigest(dir, io.Discard)
+	refused(t, err, prefix+strconv.Quote(dir)+" is not a regular file")
+
+	// No signed record could supply this name to rev-list.
+	refused(t, gitRefusal(gitexec.ErrOutputLimit, repo, "rev-list", ""), prefix+strconv.Quote(repo)+": git rev-list produced more output than the limit")
+
+	link := filepath.Join("repos", entry)
+	if err = os.Symlink(f.repo, filepath.Join(f.config, link)); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = f.seal("linked")
+	refused(t, err, prefix+strconv.Quote(link)+" is a symbolic link")
+
+	for _, tc := range []struct{ name, reason string }{
+		{"link", strconv.Quote(entry) + " is a symbolic link"},
+		{"extra", strconv.Quote(entry) + " is not in the manifest"},
+		{"changed", strconv.Quote(entry) + " is not the file that was sealed"},
+		{"missing", "1 sealed files are missing, among them " + strconv.Quote(entry)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := filepath.Join(t.TempDir(), "set")
+			if err := os.Mkdir(root, 0700); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(root, entry)
+			files := map[string]string{entry: sum(nil)}
+			switch tc.name {
+			case "link":
+				if err := os.Symlink(f.repo, path); err != nil {
+					t.Fatal(err)
+				}
+			case "extra":
+				files = map[string]string{"other": sum(nil)}
+				f.write(path, "")
+			case "changed":
+				f.write(path, "changed")
+			}
+			raw, err := json.Marshal(manifest{Format: manifestFormat, Files: files, Inventory: f.inv})
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.write(filepath.Join(root, "manifest.json"), string(raw))
+			refused(t, Verify(t.Context(), root, sum(raw), nil), prefix+tc.reason)
+		})
+	}
+	root := t.TempDir()
+	f.write(filepath.Join(root, "database.dump"), "PGDMP")
+	f.write(filepath.Join(root, repo, "config"), "")
+	// The directory has only a config, so git cannot list its refs.
+	real := runGit
+	t.Cleanup(func() { runGit = real })
+	runGit = func(g gitexec.Git, ctx context.Context, v gitexec.View, in io.Reader, args ...string) ([]byte, error) {
+		if args[0] == "for-each-ref" {
+			return []byte("replacement"), nil
+		}
+		return real(g, ctx, v, in, args...)
+	}
+	refused(t, check(t.Context(), root, Inventory{}), prefix+strconv.Quote(repo)+" replaces objects by others (refs/replace): git would not read what the revisions name")
+}
+
+func TestGitSettingPathOnOneLine(t *testing.T) {
+	f := newFixture(t)
+	root, _, err := f.seal("sealed")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel := filepath.Join("repos", tenantID, "first\nsecond.git")
+	for _, base := range []string{f.config, root} {
+		f.repo = filepath.Join(base, rel)
+		if err := os.Rename(filepath.Join(base, "repos", tenantID, scopeID+".git"), f.repo); err != nil {
+			t.Fatal(err)
+		}
+		f.git("", "config", "core.hookspath", "hooks")
+	}
+	want := ErrInvalid.Error() + ": " + strconv.Quote(rel) + " " + refusedSetting
+	_, _, err = f.seal("broken")
+	if !errors.Is(err, ErrInvalid) || err.Error() != want {
+		t.Error("Create must give the repository on one line")
+	}
+	err = Verify(t.Context(), root, f.relist(root), &f.inv)
+	if !errors.Is(err, ErrInvalid) || err.Error() != want {
+		t.Error("Verify must give the repository on one line")
+	}
+}
+
+// Create at b0eca3d, with the fixture's dump, no repositories or keys
+// and no signed revisions. Keep the original bytes and the digest it
+// returned: sealing again with this binary would test only a round trip.
+func TestSetSealedBeforeQuoteSetting(t *testing.T) {
+	const digest = "3646debafe3fa82269a3164ec4e6cc4bde97b3acb3131d6a003ccbf76eead760"
+	const raw = `{
+  "Format": 3,
+  "Created": "2026-12-24T12:30:12.218373Z",
+  "Restore": "docs/runbooks/RECOVERY.md",
+  "KeyRef": "the safe in the hall",
+  "Versions": {
+    "controlplane": "0.0.0-dev fixture",
+    "git": "git version 2.54.0 (Apple Git-157)",
+    "pg_dump": "pg_dump (PostgreSQL) fixture"
+  },
+  "Inventory": {
+    "Postgres": 180007,
+    "Schema": 11,
+    "Watermark": "2026-12-21T01:00:00Z",
+    "Tables": {
+      "\"public\".\"users\"": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "Catalog": {
+      "relations": [
+        "r public.users persistence=p replica=d",
+        "schema public"
+      ],
+      "row security": [
+        "public.users enabled=t forced=t"
+      ]
+    },
+    "Revisions": []
+  },
+  "Files": {
+    "database.dump": "d3f6f2a2fda39b3e845c096384e9854aac323b2ed8e847de65332ed32b3532be"
+  }
+}`
+	root := filepath.Join(t.TempDir(), "sealed")
+	f := fixture{t: t}
+	f.write(filepath.Join(root, "database.dump"), "PGDMPfixture")
+	f.write(filepath.Join(root, "manifest.json"), raw)
+	restored := Inventory{
+		Postgres: 180007, Schema: 11, Watermark: time.Now(),
+		Tables: map[string]string{`"public"."users"`: strings.Repeat("0", 64)},
+		Catalog: map[string][]string{
+			"relations":    {"r public.users persistence=p replica=d", "schema public"},
+			"row security": {"public.users enabled=t forced=t"},
+		},
+		Revisions: []revision{},
+	}
+	if err := Verify(t.Context(), root, digest, &restored); err != nil {
+		t.Fatal(err)
 	}
 }
