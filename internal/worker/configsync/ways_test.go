@@ -617,9 +617,15 @@ func TestADirectoryPutThereInTheInstantOfItsRemovalStays(t *testing.T) {
 // W5, making. The Worker makes the directory of a new file. In the
 // instant between the making and the directory's getting its name (the
 // seam "mkdir"), somebody makes a directory at the name, empty or with a
-// file in it. That directory is not replaced: it is the one the Worker
-// looks at then, and the new file goes into it. The directory the Worker
-// made never had the name, and does not stay.
+// file in it. That directory is not replaced, and what is in it stays.
+// The Worker made none (its making found the name taken). The directory
+// that is there was made when the journal was there already, and not by
+// the Worker: this application does not go through it
+// (apply.changed_meanwhile, nothing is left of it), and the next one,
+// whose journal is younger than the directory, puts the new file into it.
+// (Before the ninth review the first application went into it at once:
+// then nothing told such a directory from one made anew under the
+// identity of a directory the journal knew, errReborn.)
 func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 	t.Parallel()
 	for _, how := range []string{"empty", "with a file"} {
@@ -650,16 +656,30 @@ func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 			if how != "empty" && fileHoldsOrNone(c.dir, "f/user.md") != "u\n" {
 				t.Fatal("the file in the directory somebody made is gone")
 			}
-			if err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "B\n" {
-				t.Fatalf("the revision is not applied into the directory that is there: %v", err)
+			if ruleOf(err) != "apply.changed_meanwhile" || c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "" {
+				t.Fatalf("the application in whose instant the directory was made: %v, applied %v; want apply.changed_meanwhile and nothing put", err, c.applied)
 			}
-			for _, hidden := range []string{tmpDir, asideDir} {
-				if _, err := os.Lstat(filepath.Join(c.dir, hidden)); err == nil {
-					t.Errorf("%s is left", hidden)
+			left := func(when string) {
+				t.Helper()
+				for _, hidden := range []string{tmpDir, asideDir} {
+					if _, err := os.Lstat(filepath.Join(c.dir, hidden)); err == nil {
+						t.Errorf("%s: %s is left", when, hidden)
+					}
+				}
+				if c.journal() {
+					t.Fatalf("%s: the journal is left", when)
 				}
 			}
-			if c.journal() {
-				t.Fatal("the journal is left")
+			left("after the application that was refused")
+			if err := c.apply(nil); err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "B\n" {
+				t.Fatalf("the next application is not made into the directory that is there: %v", err)
+			}
+			left("after the next application")
+			if got := dirIno(t, f); got != there {
+				t.Fatalf("the directory somebody made is gone or another (inode %d, was %d)", got, there)
+			}
+			if how != "empty" && fileHoldsOrNone(c.dir, "f/user.md") != "u\n" {
+				t.Fatal("the file in the directory somebody made is gone")
 			}
 		})
 	}

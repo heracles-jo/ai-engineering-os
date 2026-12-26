@@ -39,3 +39,16 @@ func TestDescribeConfigSaysAScopeThatCouldNotBeAsked(t *testing.T) {
 		t.Fatalf("the status says:\n%s\nwant:\n%s", out.String(), want)
 	}
 }
+
+// A scope in which an application that did not end waits for a person is
+// said after the scope's own line, with what the Worker gave as the
+// reason and the place of the way out.
+func TestDescribeConfigSaysThatARecoveryWaits(t *testing.T) {
+	var out bytes.Buffer
+	describeConfig(&out, []configsync.ScopeStatus{{Name: "shared", Seq: 2, Files: 3, Waiting: "configsync: an application that did not end waits at d/a.md: see docs/runbooks/RECOVERY.md"}})
+	want := "Configuration, shared scope: revision 2 (3 files)\n" +
+		"Configuration, shared scope: RECOVERY WAITS. an application that did not end waits at d/a.md: see docs/runbooks/RECOVERY.md\n"
+	if out.String() != want {
+		t.Fatalf("the status says:\n%s\nwant:\n%s", out.String(), want)
+	}
+}

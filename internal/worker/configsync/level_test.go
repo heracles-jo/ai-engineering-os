@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"testing"
+	"time"
 )
 
 // The record protocol of one directory level (ADR-037 "한 단계의 기록
@@ -233,6 +234,56 @@ func TestTheEdgesOfWhatAStepKnowsOfALevel(t *testing.T) {
 		p := &placer{j: &journal{Dirs: c.dirs}}
 		if got := p.madeHere("d", c.id); got != c.want {
 			t.Errorf("of the Worker's own making, %s: %v; want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// The evidence of time at a level (placer.dated; ADR-037 W1, Codex R9-H3),
+// asked of a directory the identity has already accepted. since is when
+// the journal's head was made.
+func TestR9TheEvidenceOfTimeAtALevel(t *testing.T) {
+	t.Parallel()
+	since := time.Unix(1_700_000_000, 500)
+	at := func(d time.Duration) birth { return birth{at: since.Add(d), known: true} }
+	removedW := []dirEvent{lvRec(dirRemoving, lvW), lvRec(dirRemoved, lvW)}
+	madeZ := lvLog(removedW, []dirEvent{lvRec(dirMaking, lvZ), lvRec(dirMade, lvZ)})
+	for _, c := range []struct {
+		name  string
+		ways  []string
+		dirs  []dirEvent
+		id    string
+		born  birth
+		since time.Time
+		left  bool
+		want  error
+	}{
+		{"made before the journal", []string{lvW}, nil, lvW, at(-time.Nanosecond), since, true, nil},
+		{"made long before the journal", []string{lvW}, nil, lvW, at(-24 * time.Hour), since, false, nil},
+		{"made after the journal, a journal left by a run before", []string{lvW}, nil, lvW, at(time.Millisecond), since, true, errReborn},
+		{"made after the journal, the run's own journal", []string{lvW}, nil, lvW, at(time.Millisecond), since, false, errReborn},
+		{"the same stamp as the journal counts as after", []string{lvW}, nil, lvW, at(0), since, false, errReborn},
+		{"made after the journal by the Worker (its making is recorded)", []string{lvW}, madeZ, lvZ, at(time.Second), since, true, nil},
+		{"made after the journal, looked at by a step, made by the Worker", []string{lvZ}, []dirEvent{lvRec(dirMaking, lvZ), lvRec(dirMade, lvZ)}, lvZ, at(time.Second), since, true, nil},
+		{"a making recorded of another directory says nothing of this one", []string{lvW}, []dirEvent{lvRec(dirMaking, lvZ), lvRec(dirMade, lvZ)}, lvW, at(time.Second), since, true, errReborn},
+		{"what took the place of a directory the Worker removed is not asked", []string{lvW}, removedW, lvU, at(time.Second), since, true, nil},
+		{"the look that judges a change is not asked", nil, nil, lvU, at(time.Second), since, true, nil},
+		{"no identity, nothing to ask of", []string{""}, nil, "", at(time.Second), since, true, nil},
+		{"no birth time, a journal left by a run before", []string{lvW}, nil, lvW, birth{}, since, true, errUndated},
+		{"no birth time, the run's own journal: by the identity, as ever", []string{lvW}, nil, lvW, birth{}, since, false, nil},
+		{"no birth time of the journal's head, a journal left by a run before", []string{lvW}, nil, lvW, at(-time.Hour), time.Time{}, true, errUndated},
+		{"no birth time of the journal's head, the run's own journal", []string{lvW}, nil, lvW, at(time.Hour), time.Time{}, false, nil},
+	} {
+		p := &placer{j: &journal{Dirs: append([]dirEvent{}, c.dirs...), since: c.since}, log: &memLog{}, last: map[string]string{}, left: c.left}
+		var st *step
+		if c.ways != nil {
+			st = &step{Ways: c.ways}
+		}
+		err := p.dated(st, 0, "d", c.id, c.born)
+		switch {
+		case c.want == nil && err != nil:
+			t.Errorf("%s: %v, want proven", c.name, err)
+		case c.want != nil && (!errors.Is(err, c.want) || !errors.Is(err, errUnproven)):
+			t.Errorf("%s: %v, want %v, as a way that is not proven", c.name, err, c.want)
 		}
 	}
 }
