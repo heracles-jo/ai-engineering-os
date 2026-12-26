@@ -247,9 +247,7 @@ func TestR10TheWayOutPublishesNothingOfAnApplicationOfSeveralPaths(t *testing.T)
 			sc = e.shared
 		}
 		e.plane.scopes = []*Scope{sc}
-		if why == "no birth time" {
-			e.without(kind)
-		}
+		e.without(kind)
 		e.plane.publish(sc, before)
 		e.looks(2)
 		e.plane.publish(sc, next)

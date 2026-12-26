@@ -619,14 +619,12 @@ func TestADirectoryPutThereInTheInstantOfItsRemovalStays(t *testing.T) {
 // instant between the making and the directory's getting its name (the
 // seam "mkdir"), somebody makes a directory at the name, empty or with a
 // file in it. That directory is not replaced, and what is in it stays.
-// The Worker made none (its making found the name taken). The directory
-// that is there was made when the journal was there already, and not by
-// the Worker: this application does not go through it
-// (apply.changed_meanwhile, nothing is left of it), and the next one,
-// whose journal is younger than the directory, puts the new file into it.
-// (Before the ninth review the first application went into it at once:
-// then nothing told such a directory from one made anew under the
-// identity of a directory the journal knew, errReborn.)
+// The Worker made none (its making found the name taken), and nothing of
+// the application is in it yet: it is judged as any directory found there,
+// recorded with when it was made, and the new file is put into it by this
+// very application. (While a directory was told by whether it is younger
+// than the journal, this application refused it, and the next one put the
+// file there.)
 func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 	t.Parallel()
 	for _, how := range []string{"empty", "with a file"} {
@@ -657,30 +655,16 @@ func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 			if how != "empty" && fileHoldsOrNone(c.dir, "f/user.md") != "u\n" {
 				t.Fatal("the file in the directory somebody made is gone")
 			}
-			if ruleOf(err) != "apply.changed_meanwhile" || c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "" {
-				t.Fatalf("the application in whose instant the directory was made: %v, applied %v; want apply.changed_meanwhile and nothing put", err, c.applied)
+			if err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "B\n" {
+				t.Fatalf("the application in whose instant the directory was made: %v, applied %v; want it made into that directory", err, c.applied)
 			}
-			left := func(when string) {
-				t.Helper()
-				for _, hidden := range []string{tmpDir, asideDir} {
-					if _, err := os.Lstat(filepath.Join(c.dir, hidden)); err == nil {
-						t.Errorf("%s: %s is left", when, hidden)
-					}
-				}
-				if c.journal() {
-					t.Fatalf("%s: the journal is left", when)
+			for _, hidden := range []string{tmpDir, asideDir} {
+				if _, err := os.Lstat(filepath.Join(c.dir, hidden)); err == nil {
+					t.Errorf("%s is left", hidden)
 				}
 			}
-			left("after the application that was refused")
-			if err := c.apply(nil); err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "B\n" {
-				t.Fatalf("the next application is not made into the directory that is there: %v", err)
-			}
-			left("after the next application")
-			if got := dirIno(t, f); got != there {
-				t.Fatalf("the directory somebody made is gone or another (inode %d, was %d)", got, there)
-			}
-			if how != "empty" && fileHoldsOrNone(c.dir, "f/user.md") != "u\n" {
-				t.Fatal("the file in the directory somebody made is gone")
+			if c.journal() {
+				t.Fatal("the journal is left")
 			}
 		})
 	}
@@ -1102,7 +1086,7 @@ func TestARecordOfADirectoryThatFailsStopsTheBatch(t *testing.T) {
 }
 
 // A removal the journal tells of without its outcome, where the name has
-// a directory of the identity told, made after the journal began: the
+// a directory of the identity told, made at another time: the
 // removal was made, and the file system gave the identity to a directory
 // somebody made there since (ext4 gives the inode number again; a run of
 // the matrix on Linux met it). That directory is what took the place of
@@ -1165,9 +1149,9 @@ func TestARemovalWithoutItsOutcomeUnderAnIdentityGivenAgain(t *testing.T) {
 					t.Skipf("this file system gave the directory made anew another inode (%d, was %d)", got, was)
 				}
 			} else {
-				at := time.Now()
-				birthless.Store(c.dir, func(birth) birth { return birth{at: at, known: true} })
-				t.Cleanup(func() { birthless.Delete(c.dir) })
+				at := bornText(time.Now().Unix(), 5)
+				bornOther.Store(c.dir, func(string) string { return at })
+				t.Cleanup(func() { bornOther.Delete(c.dir) })
 			}
 			if _, err := c.restart(nil); err != nil {
 				t.Fatalf("the recovery: %v", err)
@@ -1190,10 +1174,9 @@ func TestARemovalWithoutItsOutcomeUnderAnIdentityGivenAgain(t *testing.T) {
 
 // Where the conclusion "removed" is wrong (ADR-037, limit 22): the
 // directory of the removal is still there, not removed, and the file
-// system says it was made after the journal began. The Worker does not
-// begin a removal of such a directory (the test below), so this takes a
-// time of making that changed after the Worker proved the level: a
-// program may set it (APFS lets it). Nothing is removed or overwritten by
+// system says it was made at another time than the removal told. This
+// takes a time of making that changed after the Worker told the removal:
+// a program may set it (APFS lets it). Nothing is removed or overwritten by
 // that reading: the Worker stops before the removal, the user saves a
 // file of their own in the directory, and the recovery puts the file of
 // the application back into it, leaves the user's file and the directory
@@ -1217,9 +1200,9 @@ func TestADirectoryReadAsRemovedThatWasNotKeepsWhatIsInIt(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(f, "mine.md"), []byte("the user's\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	at := time.Now()
-	birthless.Store(c.dir, func(birth) birth { return birth{at: at, known: true} })
-	t.Cleanup(func() { birthless.Delete(c.dir) })
+	at := bornText(time.Now().Unix(), 5)
+	bornOther.Store(c.dir, func(string) string { return at })
+	t.Cleanup(func() { bornOther.Delete(c.dir) })
 	// How the removal was concluded, as the log tells while it is there.
 	told := ""
 	if _, err := c.restart(func(string, string) error {
@@ -1255,21 +1238,17 @@ func TestADirectoryReadAsRemovedThatWasNotKeepsWhatIsInIt(t *testing.T) {
 	}
 }
 
-// Why the reading above needs a time that changed: a directory the user
-// puts at the name when the journal is there already, before the Worker
-// looks at the path, with the file the change expects in it, is not one
-// the Worker begins to remove. The evidence of time refuses it at the
-// first move through it (dated), so no removal of it is ever told, and
-// the user's directory and its file stay as they are.
-func TestADirectoryPutThereAfterTheJournalBeganIsNotOneTheWorkerRemoves(t *testing.T) {
+// A directory the user puts at the name when the journal is there already,
+// before the Worker looks at the path, with the file the change expects in
+// it, is as one put there before the application began: the change is
+// judged by what the Worker finds and records then. The file, which holds
+// what the revision before had, is removed as the revision says; what else
+// the user has in the directory stays, and so does the directory.
+func TestADirectoryPutThereBeforeTheWorkerLooksIsTakenAsItIs(t *testing.T) {
 	t.Parallel()
 	c := wayOne(t, map[string]string{"f/y.md": "A\n", "top.md": "t\n"}, change{Path: "f/y.md", Before: waySum("A\n"), After: absent})
 	f := filepath.Join(c.dir, "f")
-	if _, known := bornAt(f); !known {
-		t.Skip("this file system tells no time of making: the identity decides")
-	}
 	var users uint64
-	var seen []string
 	err := c.apply(func(step, p string) error {
 		if users == 0 {
 			// The first boundary of the application: its journal is
@@ -1280,26 +1259,24 @@ func TestADirectoryPutThereAfterTheJournalBeganIsNotOneTheWorkerRemoves(t *testi
 			if err := errors.Join(
 				os.Rename(f, filepath.Join(c.dir, "f-away")),
 				os.Mkdir(f, 0o755),
-				os.WriteFile(filepath.Join(f, "y.md"), []byte("A\n"), 0o644)); err != nil {
+				os.WriteFile(filepath.Join(f, "y.md"), []byte("A\n"), 0o644),
+				os.WriteFile(filepath.Join(f, "mine.md"), []byte("mine\n"), 0o644)); err != nil {
 				t.Error(err)
 			}
 			users = dirIno(t, f)
 		}
-		if p == "f" {
-			seen = append(seen, step)
-		}
 		return nil
 	})
-	if len(seen) != 0 {
-		t.Fatalf("the Worker came to the directory the user put there (%v; the application returned %v)", seen, err)
-	}
-	if err == nil {
-		t.Fatal("the application went through a directory made after its journal began")
+	if err != nil || c.journal() {
+		t.Fatalf("the application: %v, journal left %v", err, c.journal())
 	}
 	if got := dirIno(t, f); got != users {
 		t.Fatalf("the user's directory is gone or another (inode %d, was %d)", got, users)
 	}
-	if got := fileHoldsOrNone(c.dir, "f/y.md"); got != "A\n" {
-		t.Fatalf("the user's f/y.md holds %q", got)
+	if got := fileHoldsOrNone(c.dir, "f/mine.md"); got != "mine\n" {
+		t.Fatalf("the user's f/mine.md holds %q", got)
+	}
+	if _, err := os.Lstat(filepath.Join(f, "y.md")); err == nil {
+		t.Fatal("f/y.md is there: the revision removes it")
 	}
 }

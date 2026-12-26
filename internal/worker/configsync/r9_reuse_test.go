@@ -5,6 +5,7 @@ package configsync
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -12,12 +13,30 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // Codex R9-H3 (TestZZReuse): a directory made anew that the system gives
 // the identity of the one before it. An application that did not end was
 // made in the directory before; its journal must not be acted on in the
 // one made anew, at the top of the scope or at a level of a path.
+
+// bornAt is when what is at p was made, as the system gives it (bornOf),
+// "" where it gives none.
+func bornAt(t *testing.T, p string) string {
+	t.Helper()
+	f, err := os.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	var st unix.Stat_t
+	if err := unix.Fstat(int(f.Fd()), &st); err != nil {
+		t.Fatal(err)
+	}
+	return bornOf(int(f.Fd()), &st)
+}
 
 // trueID is the identity of what is at p as the system gives it, not as a
 // test has it read (identityAs).
@@ -64,8 +83,11 @@ type reuse struct {
 	// of the one removed (ext4), and is skipped where it does not (APFS).
 	real bool
 	// old: the directory made anew is given times before the journal's.
-	// Where that sets its birth time back (APFS), no evidence is left.
+	// Where that sets its birth time back (APFS), it says that it is older
+	// than the journal.
 	old bool
+	// alike: it is given the very birth time of the one before.
+	alike bool
 }
 
 func (c reuse) name() string {
@@ -108,7 +130,7 @@ func (c reuse) stoppedThenMadeAnew(t *testing.T) (e *env, sc, other *Scope, at s
 		t.Fatal("the Worker did not stop with a journal: the test does not run what it names")
 	}
 	dir := e.path(path.Join(c.kind, c.level))
-	was := trueID(t, dir)
+	was, wasBorn := trueID(t, dir), bornAt(t, dir)
 	wasFile, mark := "", ""
 	if c.file {
 		e.holds(c.kind+"/"+at, "B\n")
@@ -144,13 +166,26 @@ func (c reuse) stoppedThenMadeAnew(t *testing.T) (e *env, sc, other *Scope, at s
 		t.Skipf("this file system gave the directory made anew another inode (%s, was %s)", trueID(t, dir), was)
 	}
 	if c.old {
-		before, known := bornAt(dir)
+		before := bornAt(t, dir)
 		long := time.Now().Add(-24 * time.Hour)
 		if err := os.Chtimes(dir, long, long); err != nil {
 			t.Fatal(err)
 		}
-		if now, _ := bornAt(dir); !known || !now.Before(before) {
-			t.Skipf("this file system does not let the birth time of a directory be set back (%v, was %v)", now, before)
+		if now := bornAt(t, dir); now == before || now == wasBorn {
+			t.Skipf("this file system does not let the birth time of a directory be set back (%s, was %s)", now, before)
+		}
+	}
+	if c.alike {
+		var sec, nsec int64
+		if _, err := fmt.Sscanf(wasBorn, "%d.%09d", &sec, &nsec); err != nil {
+			t.Skipf("no birth time to give it (%q)", wasBorn)
+		}
+		at := time.Unix(sec, nsec)
+		if err := os.Chtimes(dir, at, at); err != nil {
+			t.Fatal(err)
+		}
+		if now := bornAt(t, dir); now != wasBorn {
+			t.Skipf("this file system does not let the birth time of a directory be set (%s, wanted %s)", now, wasBorn)
 		}
 	}
 	if c.mark {
@@ -259,7 +294,7 @@ func TestR9AJournalIsNotActedOnInADirectoryMadeAnewUnderTheSameIdentity(t *testi
 // identity is read as another here): ext4 does, as the Linux container of
 // this repository showed (ADR-037); APFS does not, and the test is
 // skipped there. What tells the directory made anew is its birth time,
-// later than the journal's.
+// which is not the one the journal names.
 //
 // Not in parallel with the other tests: the number is given again only
 // while nothing else is made on the file system between the removal and
@@ -288,20 +323,20 @@ func TestR9AJournalIsNotActedOnWhereTheFileSystemGivesTheInodeAgain(t *testing.T
 	}
 }
 
-// The limit of the evidence of time, pinned: a directory made anew under
-// the identity of the one before it AND given a birth time before the
-// journal's is not told from the one before, and the journal is acted on
-// in it (A is put back). It takes both at once. On APFS the birth time
-// can be set back (as here: a time before the birth is given as the
-// modification time) and the inode number is not given again, so this
-// runs only with the identity read as another; on ext4 the number is
-// given again and the birth time cannot be set from outside the kernel,
-// and the test is skipped. (ADR-037 states this as measured on these two
-// systems, not as a law of all.) In the owner's own directory the mark
-// would still tell a scope made anew; it does not tell a level.
-func TestR9LimitADirectoryMadeAnewWithItsBirthTimeSetBackIsNotTold(t *testing.T) {
+// The limit of the time of making, pinned: a directory made anew under the
+// identity of the one before it AND given the very birth time of that one,
+// to the nanosecond, is not told from it, and the journal is acted on in
+// it (A is put back). It takes both at once. On APFS a program can set the
+// birth time (as here: a time before the birth is given as the
+// modification time) and the inode number is not given again, so this runs
+// only with the identity read as another; on ext4 the number is given
+// again and the birth time cannot be set from outside the kernel, and the
+// test is skipped. (ADR-037 states this as measured on these two systems,
+// not as a law of all.) In the owner's own directory the mark would still
+// tell a scope made anew; it does not tell a level.
+func TestR9LimitADirectoryMadeAnewWithTheVeryBirthTimeIsNotTold(t *testing.T) {
 	t.Parallel()
-	c := reuse{kind: "shared", old: true}
+	c := reuse{kind: "shared", alike: true}
 	e, sc, _, at := c.stoppedThenMadeAnew(t)
 	e.syncer.fault = func(step, p string) error {
 		if step == "commit" {
@@ -316,12 +351,12 @@ func TestR9LimitADirectoryMadeAnewWithItsBirthTimeSetBackIsNotTold(t *testing.T)
 }
 
 // without has the file system of the scope's directory give no birth
-// times (birthless), as ext4 with inodes of 128 bytes does.
+// times (bornOther), as ext4 with inodes of 128 bytes does.
 func (e *env) without(kind string) {
 	e.t.Helper()
 	name := e.path(kind)
-	birthless.Store(name, func(birth) birth { return birth{} })
-	e.t.Cleanup(func() { birthless.Delete(name) })
+	bornOther.Store(name, func(string) string { return "" })
+	e.t.Cleanup(func() { bornOther.Delete(name) })
 }
 
 // Where the file system gives no birth time, nothing says that the
@@ -374,11 +409,11 @@ func TestR9WithNoBirthTimeAJournalLeftByAStopWaitsForAPerson(t *testing.T) {
 			if diff := sameEverything(was, everything(t, e.path(c.kind))); diff != "" {
 				t.Errorf("a journal left by a stop was acted on with no birth time to go by: %s", diff)
 			}
-			if !e.journalLeft(sc) || last == nil || !strings.Contains(last.Error(), "RECOVERY.md") || !strings.Contains(last.Error(), "does not say when") {
+			if !e.journalLeft(sc) || last == nil || !strings.Contains(last.Error(), "RECOVERY.md") || !strings.Contains(last.Error(), "nothing says when") {
 				t.Errorf("journal left %v; the look says %v; want that the recovery waits, why, and where to read on", e.journalLeft(sc), last)
 			}
 			st := e.asked(sc)
-			if !strings.Contains(st.Waiting, "RECOVERY.md") || !strings.Contains(st.Waiting, "does not say when") {
+			if !strings.Contains(st.Waiting, "RECOVERY.md") || !strings.Contains(st.Waiting, "nothing says when") {
 				t.Errorf("the status of the scope: %q; want that the recovery waits, why, and where to read on", st.Waiting)
 			}
 			e.holds(kindDirs[other.Kind]+"/other.md", "o\n")
@@ -460,8 +495,8 @@ func TestR9WithNoBirthTimeARunUndoesItsOwnApplication(t *testing.T) {
 	}
 }
 
-// The head of a journal is written once: its birth time is the time the
-// journal began, which is what a directory made after it is told by. At
+// The head of a journal is written once: whatever is found out later (a
+// volume that has another device number now, too) is told in the log. At
 // every step of an application that is undone, and of the recovery after
 // a stop, the head is the file it was at the first step.
 func TestR9TheHeadOfAJournalIsWrittenOnce(t *testing.T) {
@@ -485,11 +520,11 @@ func TestR9TheHeadOfAJournalIsWrittenOnce(t *testing.T) {
 				if err := json.Unmarshal(raw, &j); err != nil || j.Gen == "" {
 					t.Errorf("the head at the step %s: %v, %s", step, err, raw)
 				}
-				born, _ := bornAt(head)
+				born := bornAt(t, head)
 				if seen[j.Gen] == nil {
 					seen[j.Gen] = map[string]bool{}
 				}
-				seen[j.Gen][fileID(info)+" "+born.String()] = true
+				seen[j.Gen][fileID(info)+" "+born] = true
 				steps++
 			}
 			if step == stop {
