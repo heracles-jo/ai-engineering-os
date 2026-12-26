@@ -265,6 +265,7 @@ func TestR9WhenADirectoryWasMadeAtALevel(t *testing.T) {
 		{"made by the Worker, another time", []string{lvW}, []string{was}, made(lvZ, later), lvZ, was, true, errReborn},
 		{"made by the Worker under the identity of the one it removed", []string{lvW}, []string{was}, made(lvW, later), lvW, later, true, nil},
 		{"the same, and the time of the one it removed", []string{lvW}, []string{was}, made(lvW, later), lvW, was, true, errReborn},
+		{"the Worker removed another under the same identity", []string{lvW}, []string{was}, []dirEvent{{Path: "d", ID: lvW, Born: later, State: dirRemoving}, {Path: "d", ID: lvW, Born: later, State: dirRemoved}}, lvW, later, true, errReborn},
 		{"what took the place of a directory the Worker removed is not asked", []string{lvW}, []string{was}, removedW, lvU, later, true, nil},
 		{"the look that judges a change is not asked", nil, nil, nil, lvU, later, true, nil},
 		{"no identity, nothing to ask of", []string{""}, nil, nil, "", later, true, nil},
@@ -286,6 +287,23 @@ func TestR9WhenADirectoryWasMadeAtALevel(t *testing.T) {
 			t.Errorf("%s: %v, want proven", c.name, err)
 		case c.want != nil && (!errors.Is(err, c.want) || !errors.Is(err, errUnproven)):
 			t.Errorf("%s: %v, want %v, as a way that is not proven", c.name, err, c.want)
+		}
+	}
+}
+
+// The directory the Worker made is the one it made (placer.madeHere, which
+// an undoing asks before it removes one): the identity it recorded, and
+// not made at another time than it recorded.
+func TestR10WhatTheWorkerMadeIsNotWhatWasMadeAnewThere(t *testing.T) {
+	t.Parallel()
+	const at, other = "1700000000.000000500", "1700000000.000000501"
+	p := &placer{j: &journal{Dirs: []dirEvent{lvRec(dirMaking, ""), {Path: "d", ID: lvZ, Born: at, State: dirMade}}}, log: &memLog{}, last: map[string]string{}}
+	for _, c := range []struct {
+		id, born string
+		want     bool
+	}{{lvZ, at, true}, {lvZ, other, false}, {lvU, at, false}, {lvZ, "", true}} {
+		if got := p.madeHere("d", c.id, c.born); got != c.want {
+			t.Errorf("the directory %s made at %q: the Worker's %v, want %v", c.id, c.born, got, c.want)
 		}
 	}
 }
