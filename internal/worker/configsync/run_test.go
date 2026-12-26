@@ -603,8 +603,19 @@ func TestAnApplicationIsNoChangeOfTheDirectory(t *testing.T) {
 		return 0
 	})
 	waitFor(t, "the application", func() bool {
+		// Both, to their end: on a busy machine one can still be going on
+		// when the other's file is there.
+		for _, dir := range []string{"personal", "shared"} {
+			if _, err := os.Lstat(e.path(dir + "/" + tmpDir)); !errors.Is(err, fs.ErrNotExist) {
+				return false
+			}
+		}
 		raw, err := os.ReadFile(e.path("shared/team.md"))
-		return err == nil && string(raw) == "t2\n"
+		if err != nil || string(raw) != "t2\n" {
+			return false
+		}
+		_, err = os.Lstat(e.path("personal/new/deep.md"))
+		return err == nil
 	})
 	r.settle(t)
 	e.wantFiles(map[string]string{"personal/notes.md": "v2\n", "personal/new/deep.md": "d\n", "shared/team.md": "t2\n"})
