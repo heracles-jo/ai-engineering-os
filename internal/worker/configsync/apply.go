@@ -560,13 +560,18 @@ func (t tree) write(name string, content []byte) error {
 }
 
 // How a file is moved (rename): replacing nothing (noReplace), or
-// exchanging the two names in one step (exchange). The Worker makes no
-// rename that replaces what is at the other name.
+// exchanging the two names in one step (exchange). The Worker makes one
+// rename that replaces what is at the other name (onto): of a path's file
+// onto a file the Worker itself made for it in the staging directory a
+// moment before (placer.takeOut). The system refuses that
+// rename where the path holds a directory, with or without content, and
+// leaves it where it is, which neither of the other two does.
 type renameHow int
 
 const (
 	noReplace renameHow = iota
 	exchange
+	onto
 )
 
 var (

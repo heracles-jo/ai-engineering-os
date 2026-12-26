@@ -10,7 +10,9 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
@@ -264,16 +266,29 @@ func pinOf(f *os.File, name string) (*pin, error) {
 	if !info.Mode().IsRegular() {
 		return &pin{f: f, o: object{Name: name, ID: id, Sum: unsafe}}, nil
 	}
-	sum, err := sumOf(f)
+	sum, stamp, err := readHeld(f)
 	if err != nil {
 		f.Close()
 		return nil, err
 	}
-	stamp := ""
-	if after, err := f.Stat(); err == nil && stampOf(after) == stampOf(info) {
+	return &pin{f: f, o: object{Name: name, ID: id, Sum: sum}, stamp: stamp}, nil
+}
+
+// readHeld reads the regular file f: what it holds (sumOf), and the stamp
+// it had from before the reading to after it (stampOf), "" where it
+// changed in between.
+func readHeld(f *os.File) (sum, stamp string, err error) {
+	before, err := f.Stat()
+	if err != nil {
+		return "", "", err
+	}
+	if sum, err = sumOf(f); err != nil {
+		return "", "", err
+	}
+	if after, err := f.Stat(); err == nil && stampOf(after) == stampOf(before) {
 		stamp = stampOf(after).all
 	}
-	return &pin{f: f, o: object{Name: name, ID: id, Sum: sum}, stamp: stamp}, nil
+	return sum, stamp, nil
 }
 
 // pin holds what is at the path at of the scope, not following a link:
@@ -739,11 +754,20 @@ type prepared struct {
 	st   *step
 	now  *pin // what the path holds (From)
 	cand *pin // what goes there
+	// spot is, of a path whose file is taken out, the file the Worker
+	// made at the name the path's file is moved onto (placer.spot), held;
+	// spotStamp, its stamp while it was read as the Worker wrote it, after
+	// it was flushed (spotted), "" where it does not hold that any more.
+	spot      *os.File
+	spotStamp string
 }
 
 func (pr *prepared) close() {
 	pr.now.close()
 	pr.cand.close()
+	if pr.spot != nil {
+		pr.spot.Close()
+	}
 }
 
 // commit makes the changes. The paths are judged and their moves recorded
@@ -793,6 +817,13 @@ func (p *placer) commitAll(changes []change, each bool) error {
 				break
 			}
 			ready = append(ready, pr)
+		}
+		if stop == nil {
+			// The files the removals of the batch are moved onto are
+			// durable before the record of those moves is: after a stop
+			// of the machine, one that is recorded stands at its name
+			// unless its move was made.
+			stop = p.spotted(ready)
 		}
 		if stop != nil {
 			err := p.cancel(ready)
@@ -927,7 +958,13 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 			pr.close()
 			return nil, err
 		}
-		st.Moving, st.Kind, st.From, st.To = &now.o, moveTake, &now.o, st.fresh("held")
+		st.Moving, st.Kind, st.From = &now.o, moveTake, &now.o
+		if pr.spot, err = p.spot(st); err != nil {
+			pr.close()
+			return nil, fmt.Errorf("configsync: take %s away: %w", c.Path, err)
+		}
+		// (Flushed with the others of its batch, before the record of
+		// the move is: commitAll.)
 	default:
 		if err := p.t.check("swap", c.Path); err != nil {
 			pr.close()
@@ -1256,26 +1293,42 @@ func (p *placer) into(o *pin, at string, via tree) error {
 }
 
 // takeOut removes the file at the path (ADR-037 A 4): it is moved into the
-// staging directory in one step, replacing nothing, and read there at
-// once. One that is not the file the Worker read, with the content it
-// read, is a save made right before: it goes back in place, replacing
-// nothing (give). A file that is gone already, in the directory the
-// Worker knows, was removed by somebody else; where a directory on the
-// way is not the one the Worker knows, nothing is moved and the
-// application is refused (unproven). Where nothing is at the name the
-// file was moved to, nobody can tell what was taken out: the path is
-// uncertain, as it is after a stop (settle).
+// staging directory in one step, onto a file the Worker made there for it
+// (spot), and read there at once. One that is not the file the
+// Worker read, with the content it read, is a save made right before: it
+// goes back in place, replacing nothing (give). A file that is gone
+// already, in the directory the Worker knows, was removed by somebody
+// else; where a directory on the way is not the one the Worker knows,
+// nothing is moved and the application is refused (unproven). Where
+// nothing is at the name the file was moved to, nobody can tell what was
+// taken out: the path is uncertain, as it is after a stop (settle).
+//
+// A directory somebody put at the path in the instant before the move,
+// with content or without, is not moved: the system refuses to rename a
+// directory onto a file, and it stays where it is. The application is
+// refused as changed meanwhile, as for any change made before the Worker
+// looked. (Until 2026-12-27 the move replaced nothing and took whatever
+// the path held: a directory with all that was in it went into the
+// staging directory, and was put back and marked. Codex R9-H2; owner
+// decision 30: a user's data is not moved by force.)
 func (p *placer) takeOut(pr *prepared) error {
 	at, st := pr.c.Path, pr.st
 	via := p.via(at, st, false)
 	err := still(via, at, pr.now)
 	if err == nil {
-		err = p.take(at, st.To, via)
+		err = p.takeOnto(at, st.To, pr, via)
 	}
 	for n := 0; errors.Is(err, fs.ErrExist) && n < freshTries; n++ {
-		// The name was taken in the staging directory by something that
-		// is not the Worker's: another one.
-		st.To = st.fresh("held")
+		// The name in the staging directory holds something that is not
+		// the file the Worker made there: another name, and another file
+		// of the Worker's at it, durable before its record is.
+		pr.spot.Close()
+		if pr.spot, err = p.spot(st); err != nil {
+			break
+		}
+		if err = p.spotted([]*prepared{pr}); err != nil {
+			break
+		}
 		if rerr := p.rec(at, true); rerr != nil {
 			return rerr
 		}
@@ -1283,7 +1336,7 @@ func (p *placer) takeOut(pr *prepared) error {
 		// look: the path is looked at again before this attempt too
 		// (Codex R9-M1).
 		if err = still(via, at, pr.now); err == nil {
-			err = p.take(at, st.To, via)
+			err = p.takeOnto(at, st.To, pr, via)
 		}
 	}
 	if err != nil {
@@ -1357,6 +1410,125 @@ func (p *placer) clearedAll(paths []clearing) error {
 // directory, replacing nothing, through via, the proven way of the path.
 func (p *placer) take(at, to string, via tree) error {
 	return via.move(p.d, to, at, noReplace, true)
+}
+
+// spotText is what the file the Worker makes for a path's file to be
+// moved onto holds (spot): the mark of its journal (journal.Gen), which
+// no file of a user's holds. An empty file would be what a user's empty
+// file is, taken out of its path to that very name.
+func (p *placer) spotText() []byte {
+	return []byte("the Worker's own file: a file it takes out of its path is moved onto this one (journal " + p.j.Gen + ")\n")
+}
+
+// spot makes, for the path of st whose file is to be taken out, the file
+// it is moved onto: at a fresh name of the staging directory (st.To),
+// made by the Worker alone, holding the mark of the journal (spotText),
+// and recorded among the files the Worker made there for the path
+// (st.Own) before the move is. It is held; the caller flushes it
+// (spotted) before the record is made durable.
+//
+// It is the evidence of the move, on the disk: the move replaces it, so
+// while it stands at its name the move was not made, and once it is gone
+// from there the move was made, or somebody else removed it (judged). It
+// is never a save, never kept and never put at a path. The cleaning of the
+// staging directory deletes it as the Worker's own, by its identity and
+// content, after the log that says what became of the move is on the disk
+// (conclude): until then it stands, for the start after a further stop.
+func (p *placer) spot(st *step) (*os.File, error) {
+	var f *os.File
+	var err error
+	for range freshTries {
+		st.To = st.fresh("held")
+		if f, err = p.d.create(st.To); !errors.Is(err, fs.ErrExist) {
+			break
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	id, err := identityOf(f)
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
+	text := p.spotText()
+	st.Own = append(st.Own, object{Name: st.To, ID: id, Sum: sha256Hex(text)})
+	if _, err := f.Write(text); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+// spotted makes the files the removals among ready are moved onto durable
+// (spot), in a few calls, and reads each again: the stamp it has while it
+// holds what the Worker wrote is what the look right before its move goes
+// by (tree.moveOnto). One that holds anything else was written by somebody
+// since it was made, and has no stamp: nothing is moved onto it.
+func (p *placer) spotted(ready []*prepared) error {
+	var files []*os.File
+	for _, pr := range ready {
+		if pr.spot != nil && pr.spotStamp == "" {
+			files = append(files, pr.spot)
+		}
+	}
+	if len(files) > 0 && !p.t.unsynced {
+		if err := p.t.flushAll(files); err != nil {
+			return fmt.Errorf("configsync: flush the Worker's own files of the staging directory: %w", err)
+		}
+	}
+	want := sha256Hex(p.spotText())
+	for _, pr := range ready {
+		if pr.spot == nil || pr.spotStamp != "" {
+			continue
+		}
+		sum, stamp, err := readHeld(pr.spot)
+		if err != nil {
+			return err
+		}
+		if sum == want {
+			pr.spotStamp = stamp
+		}
+	}
+	return nil
+}
+
+// spotAt is the record of the file the Worker made at the name of the
+// staging directory for a taking-out of st's path (spot), nil where it
+// made none there.
+func (p *placer) spotAt(st *step, name string) *object {
+	sum := sha256Hex(p.spotText())
+	for i := range st.Own {
+		if st.Own[i].Name == name && st.Own[i].Sum == sum {
+			return &st.Own[i]
+		}
+	}
+	return nil
+}
+
+// unspot forgets the file the Worker made at name: it is gone from there
+// (the path's file was moved onto it, or somebody removed it), and its
+// identity names nothing of the Worker's from now on.
+func (p *placer) unspot(st *step, name string) {
+	sum := sha256Hex(p.spotText())
+	st.Own = slices.DeleteFunc(st.Own, func(o object) bool { return o.Name == name && o.Sum == sum })
+	if len(st.Own) == 0 {
+		st.Own = nil
+	}
+}
+
+// takeOnto moves the file at the path at onto the file the Worker made at
+// the name to of the staging directory (pr.spot), through via, the proven
+// way of the path (tree.moveOnto). Where the name does not hold that
+// file, as it was flushed, nothing is moved: fs.ErrExist, the name is
+// taken by something that is not the Worker's.
+func (p *placer) takeOnto(at, to string, pr *prepared, via tree) error {
+	err := via.moveOnto(p.d, to, at, pr.spot, pr.spotStamp)
+	if errors.Is(err, syscall.EISDIR) {
+		// A directory stands at the name now: nothing was moved.
+		return fmt.Errorf("configsync: a directory stands at %s of the staging directory: %w", to, fs.ErrExist)
+	}
+	return err
 }
 
 // errOther: right before a move that takes what the path holds out of
@@ -1565,45 +1737,26 @@ func (p *placer) recheck() error {
 	return nil
 }
 
-// settleAll takes up every move a stop cut short.
+// settleAll takes up every move a stop cut short: each is judged by what
+// is at its two ends (judge).
 //
 // The moves of an application are recorded a batch at a time and made one
-// after the other, in the order of the changes, and what each did is
-// appended to the log before the next is made (commitAll). So of the
-// moves the journal still tells as recorded, only the first can have been
-// made when the stop came: the Worker had not come to the others. A file
-// that was to be taken out of such a path, and is not at its name of the
-// staging directory, was not taken out by the Worker: the move was not
-// made, and whatever the path holds now (the file as it was, a save made
-// while the Worker was down, nothing) is the user's, as on any path the
-// application had not touched (Codex R9-M1). Where something is at that
-// name, the two ends say what happened, as for the first (judge): after a
-// stop of the machine that lost what was appended last, a move that was
-// made can look like one the Worker had not come to, and its file is at
-// that name then.
+// after the other, so a stop leaves several recorded of which the Worker
+// had come to one at most. Which, the disk says: a file that is taken out
+// of its path is moved onto a file the Worker made at the name (spot),
+// and that file stands there until the move is made. (Until 2026-12-27
+// nothing stood there, and a rule said it instead: of the moves still
+// recorded only the first can have been made. A stop of the machine that
+// lost the end of the log made a move that was made look like one the
+// Worker had not come to; with its file gone from the staging directory,
+// the path's emptiness was published as the user's removal: Codex round
+// 10, R10-H1. And a second stop, at the record of a later path, made that
+// path the first: an ordinary save there was marked, R9-M1.)
 func (p *placer) settleAll() error {
-	first := true
 	for _, c := range p.j.Changes {
 		st := p.j.Steps[c.Path]
 		if st == nil || st.Moving == nil {
 			continue
-		}
-		if st.Kind == moveTake && !first {
-			x, err := p.pin(st.To)
-			if err != nil {
-				return err
-			}
-			x.close()
-			if x.o.ID == "" {
-				st.moved()
-				if err := p.rec(c.Path, true); err != nil {
-					return err
-				}
-				continue
-			}
-		}
-		if !backward(st.Kind) {
-			first = false
 		}
 		if err := p.judge(c.Path, st, false); err != nil {
 			return err
@@ -1701,6 +1854,30 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		return nil, nil, err
 	}
 	st.moved()
+	if kind == moveTake {
+		// The file the Worker made at the name for the path's file to be
+		// moved onto (spot). While it stands there, that move was not
+		// made: it would have replaced it. Nothing came out of the path,
+		// and whatever the path holds (the file as it was, a save made
+		// while the Worker was down, nothing) is the user's, as on any
+		// path the application had not come to. Where it is gone from
+		// the name, its record goes (the identity names nothing of the
+		// Worker's), and the two ends say the rest: the move was made, or
+		// somebody removed the Worker's file.
+		//
+		// The record that says so needs no flush of its own: until the
+		// log is flushed, before the staging directory is cleaned
+		// (conclude), the file stands there and says the same.
+		if own := p.spotAt(st, name); own != nil && x.is(own) {
+			if err := p.rec(at, false); err != nil {
+				there.close()
+				x.close()
+				return nil, nil, err
+			}
+			return there, x, nil
+		}
+		p.unspot(st, name)
+	}
 	switch kind {
 	case moveTake, moveDraw:
 		switch {

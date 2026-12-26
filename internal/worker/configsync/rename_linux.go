@@ -18,6 +18,8 @@ func renameAt(fromDir int, from string, toDir int, to string, how renameHow) err
 		flags = unix.RENAME_EXCHANGE
 	case noReplace:
 		flags = unix.RENAME_NOREPLACE
+	case onto:
+		// A plain rename: none of the flags.
 	}
 	return renameErr(unix.Renameat2(fromDir, from, toDir, to, flags))
 }

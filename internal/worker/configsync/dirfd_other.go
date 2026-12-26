@@ -287,6 +287,8 @@ func (d *staging) names() ([]string, error) {
 
 func (t tree) move(*staging, string, string, renameHow, bool) error { return errNoSwap }
 
+func (t tree) moveOnto(*staging, string, string, *os.File, string) error { return errNoSwap }
+
 func (t tree) removeStaging() error { return t.removeDir(tmpDir) }
 
 func (t tree) moveToKept(d *staging, name, p string) error {
