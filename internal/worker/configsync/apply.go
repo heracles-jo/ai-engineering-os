@@ -101,19 +101,31 @@ type birth struct {
 // Where the system gives no such time, a run that began the journal
 // itself goes on by the identity, as it always did; a journal left by a
 // run before is not acted on through such a directory: errUndated.
+//
+// A time that is later than now is none (dated): the directory was made
+// while the clock was ahead, or the clock was set back since, and the
+// stamp says nothing about before or after the journal. Were it taken as
+// "made after", nothing could be applied under such a directory until
+// the clock has passed its stamp.
 var (
 	errReborn  = errors.New("the directory there was made after the application began, and not by the Worker: it is another directory under the same identity (docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로')")
-	errUndated = errors.New("the file system does not say when the directory there was made, so it cannot be told from one made anew under the same identity after the Worker stopped: a person ends this (docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로')")
+	errUndated = errors.New("the file system does not say when the directory there was made (or says a time later than now), so it cannot be told from one made anew under the same identity after the Worker stopped: a person ends this (docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로')")
 )
 
 // birthless, in tests, names the directories of scopes whose file system
-// is taken to give no birth time. Empty outside tests.
+// is taken to give other birth times than it does (a func(birth) birth:
+// none, as ext4 with small inodes; later ones, as of a directory made
+// while the clock was ahead). Empty outside tests.
 var birthless sync.Map
 
-// dated is b where the file system of the scope is asked for birth
-// times, and no birth where a test says it gives none.
+// dated is the birth time b as the evidence of time takes it: what the
+// file system of the scope gave (in tests, what the test says it gives
+// instead), and none where that is later than now.
 func (t tree) dated(b birth) birth {
-	if _, none := birthless.Load(t.root.Name()); none {
+	if as, other := birthless.Load(t.root.Name()); other {
+		b = as.(func(birth) birth)(b)
+	}
+	if b.known && b.at.After(time.Now()) {
 		return birth{}
 	}
 	return b

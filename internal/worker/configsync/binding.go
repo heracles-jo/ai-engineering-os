@@ -92,7 +92,7 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 // scope's directory itself, and say where its way out is written.
 var (
 	errRootReborn  = errors.New("the directory there was made after the application began: it is another directory under the same identity; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
-	errRootUndated = errors.New("the file system does not say when the directory there was made, so it cannot be told from one made anew under the same identity after the Worker stopped: a person ends this; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
+	errRootUndated = errors.New("the file system does not say when the directory there was made (or says a time later than now), so it cannot be told from one made anew under the same identity after the Worker stopped: a person ends this; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
 )
 
 // errUnmarked is why a journal of the owner's own directory is not taken

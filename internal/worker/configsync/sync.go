@@ -2640,19 +2640,13 @@ func (t tree) started(dir string, j *journal, marked bool) (*placer, *fileLog, e
 		return nil, nil, err
 	}
 	// The head is stamped later than everything that was there when this
-	// began (pastTheInstant), and the scope's directory is older than it:
-	// what is made after it is told by that (errReborn).
+	// began (pastTheInstant): what is made after it is told by that
+	// (errReborn).
 	if err := pastTheInstant(dir); err != nil {
 		return nil, nil, err
 	}
 	if err := j.save(dir); err != nil {
 		return nil, nil, err
-	}
-	if born, err := t.selfBorn(); err != nil || (born.known && !j.since.IsZero() && !born.at.Before(j.since)) {
-		if err == nil {
-			err = errors.New("configsync: the directory of the scope is stamped as made later than now (was the clock set back?): nothing is applied there until the clock is past that time")
-		}
-		return nil, nil, errors.Join(err, removeJournal(dir))
 	}
 	if t.began != nil {
 		t.began[dir] = gen
