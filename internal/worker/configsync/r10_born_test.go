@@ -51,6 +51,9 @@ func TestR10ADirectoryMadeAnewIsToldWhateverItsBirthTimeSays(t *testing.T) {
 					if n := len(e.plane.published); n != 0 {
 						t.Errorf("%d publications of a scope whose recovery waits", n)
 					}
+					if u := e.unsure(sc); kind == "shared" && level == "" && len(u) != 0 {
+						t.Errorf("marked %v: the directory is known to be another, and nothing in it is the application's", u)
+					}
 				})
 			}
 		}
