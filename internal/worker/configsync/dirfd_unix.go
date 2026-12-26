@@ -638,44 +638,69 @@ func (t tree) moveIn(d *staging, from, to string) error {
 	return renameAt(d.fd, from, d.fd, to, noReplace)
 }
 
+// flushGroup is how many directories flushDirs holds open at a time. The
+// directories of an ending are as many as the revision changed files in
+// (two thousand at most, and those above them), and a process may hold
+// fewer descriptors than that: held open all at once, the ending of an
+// application that made six hundred directories failed where the limit
+// was lower, and so did its undoing and the recovery after it, each at
+// the same place (Codex R9-M2).
+const flushGroup = 128
+
 // flushDirs makes the names in the directories of paths, in every
 // directory on the way to them (a directory the Worker made for a file is
 // a name in the one above), and in the staging directory, durable: what
 // was moved there stays moved after the machine stops. A directory that
 // is gone, or is none now, has nothing of the Worker's in it; one that
 // cannot be opened for any other reason is an error.
+//
+// The directories are flushed a group at a time (flushAll: on macOS one
+// flush of the drive for a group), and a group is closed before the next
+// is opened. All of them are flushed before flushDirs returns, which is
+// what its callers wait for before the journal goes; the order among
+// them carries nothing.
 func (t tree) flushDirs(paths []string) error {
 	seen := map[string]bool{}
-	var dirs []*os.File
+	var names []string
+	for _, p := range append([]string{tmpDir + "/x"}, paths...) {
+		for dir := path.Dir(p); !seen[dir]; dir = path.Dir(dir) {
+			seen[dir] = true
+			names = append(names, dir)
+			if dir == "." {
+				break
+			}
+		}
+	}
+	for len(names) > 0 {
+		n := min(flushGroup, len(names))
+		if err := t.flushGroupOf(names[:n]); err != nil {
+			return err
+		}
+		names = names[n:]
+	}
+	return nil
+}
+
+// flushGroupOf flushes the directories names, held open together.
+func (t tree) flushGroupOf(names []string) error {
+	dirs := make([]*os.File, 0, len(names))
 	defer func() {
 		for _, f := range dirs {
 			f.Close()
 		}
 	}()
-	for _, p := range append([]string{tmpDir + "/x"}, paths...) {
-		for dir := path.Dir(p); ; dir = path.Dir(dir) {
-			if seen[dir] {
-				break
+	for _, dir := range names {
+		fd, err := t.dirAt(dir)
+		switch {
+		case err == nil:
+			dirs = append(dirs, os.NewFile(uintptr(fd), dir))
+			// The seam, for tests of the order of the endings.
+			if err := t.check("flushdir", dir); err != nil {
+				return err
 			}
-			seen[dir] = true
-			fd, err := t.dirAt(dir)
-			if err == nil {
-				// The seam, for tests of the order of the endings.
-				if cerr := t.check("flushdir", dir); cerr != nil {
-					unix.Close(fd)
-					return cerr
-				}
-			}
-			switch {
-			case err == nil:
-				dirs = append(dirs, os.NewFile(uintptr(fd), dir))
-			case errors.Is(err, fs.ErrNotExist), errors.Is(err, errUnsafePath):
-			default:
-				return fmt.Errorf("configsync: open %s to make its names durable: %w", dir, err)
-			}
-			if dir == "." {
-				break
-			}
+		case errors.Is(err, fs.ErrNotExist), errors.Is(err, errUnsafePath):
+		default:
+			return fmt.Errorf("configsync: open %s to make its names durable: %w", dir, err)
 		}
 	}
 	return t.flushAll(dirs)
