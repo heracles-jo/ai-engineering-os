@@ -462,3 +462,28 @@ func TestR10ASaveIsNotGivenBackOverAFileMadeAgain(t *testing.T) {
 		})
 	}
 }
+
+// A volume that has another device number now, and the owner's directory on
+// it has no mark: the journal waits as it does without the other number
+// (TestR9AMarkRemovedInPlaceLeavesTheJournalUntilItIsWrittenBack).
+func TestR10ARemountedDirectoryWithoutItsMarkWaits(t *testing.T) {
+	t.Parallel()
+	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n"}, map[string]string{"a.md": "B\n"})
+	if !e.crashAt("record", "") || !e.journalLeft(e.personal) {
+		t.Fatal("the Worker did not stop with a journal: the test does not run what it names")
+	}
+	e.remounted(e.personal)
+	if err := os.Remove(e.path("personal/" + markFile)); err != nil {
+		t.Fatal(err)
+	}
+	e.plane.publish(e.personal, map[string]string{"a.md": "A\n"})
+	e.restart()
+	e.someLooks(3)
+	e.holds("personal/a.md", "B\n")
+	if !e.journalLeft(e.personal) {
+		t.Error("the journal was taken up in a directory without the mark it names")
+	}
+	if n := len(e.plane.published); n != 0 {
+		t.Errorf("%d publications", n)
+	}
+}
