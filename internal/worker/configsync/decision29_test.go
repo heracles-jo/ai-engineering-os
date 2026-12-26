@@ -14,15 +14,16 @@ import (
 )
 
 // What owner decision 29 (2026-12-26) settled, as the Worker does it
-// (ADR-037, "소유자 결정 29가 정한 것"): item 1, what came out of a path and
+// (ADR-037, "결함 모델", the addition of 2026-12-26 on rows 5, 12 and 14):
+// item 1, what came out of a path and
 // is not proven to be a save made there is neither published nor deleted;
 // item 2, a name of the Worker's own directories is deleted only while it
 // holds what the Worker's records identify; item 9, a directory of the
 // user's with content is never removed and never moved. Item 3 (one
 // correction and no more) is in the cases of review3_sync_test.go,
 // review4_sync_test.go and placement_test.go, and in the cells of the
-// matrix; item 4 (a scope on a file system without an exchange is
-// refused), in refuse_test.go.
+// matrix, and correction_test.go; item 4 (a scope on a file system without
+// an exchange is refused), in refuse_test.go.
 
 // everything is every entry under dir, with the content of the files: a
 // directory is "/", a link "-> target". Nothing is followed.

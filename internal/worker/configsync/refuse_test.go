@@ -19,7 +19,8 @@ import (
 // scope's directory does not exchange two names in one step, or rename
 // without replacing, the scope is refused. Nothing is applied, published
 // or deleted in it, what is there is left untouched, and the status and
-// the log say so (ADR-037, "소유자 결정 29가 정한 것"). There is no other
+// the log say so (ADR-037, "결함 모델", the addition of 2026-12-26 on rows
+// 5, 12 and 14). There is no other
 // way to move a file, and nothing of a refusal is stored: the Worker holds
 // the answer of the file system in memory, and the status and the commands
 // ask the file system themselves.

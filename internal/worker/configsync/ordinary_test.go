@@ -3,6 +3,7 @@
 package configsync
 
 import (
+	"errors"
 	"fmt"
 	"testing"
 )
@@ -271,5 +272,66 @@ func TestD29ASaveWhileTheWorkerWasDownIsOrdinary(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// The last look stands before the two moves of an undoing as before the
+// moves of an application (owner decision 29, item 1, the owner's third
+// text: an ordinary save by a rename is no doubt of the Worker's). An
+// application placed its files at a.md (which held a file) and at c.md
+// (which held none) and failed at the move of a later path; while it is undone, the
+// user saves the file by a rename after the Worker read its own file at
+// the path and before it moves it: at the record of that move. The Worker
+// looks once more right before the move, finds another object, and moves
+// nothing: the save is at its path, unmarked, an ordinary change of this
+// PC, and nothing of it is kept anywhere else.
+func TestD29ASaveBeforeAMoveOfAnUndoingIsOrdinary(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, path string }{
+		{"the path held a file", "a.md"},
+		{"the path held none", "c.md"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e, one, _ := atFirstOwn(t,
+				map[string]string{"a.md": "A\n", "z.md": "z1\n"},
+				map[string]string{"a.md": "B\n", "c.md": "new\n", "z.md": "z2\n"})
+			failed, undoing, acted := false, false, false
+			e.syncer.fault = func(step, p string) error {
+				switch {
+				case step == "rename" && p == "z.md" && !failed:
+					// The two files before it are placed.
+					failed = true
+					return errors.New("the disk fails")
+				case step == "undo" && p == c.path:
+					undoing = true
+				case step == "journal" && p == c.path && undoing && !acted:
+					acted = true
+					saveByRename(t, e.path("personal/"+c.path), "mine\n")
+				}
+				return nil
+			}
+			_ = e.once()
+			if !acted {
+				t.Fatalf("no move of the undoing was recorded at %s: the test does not run what it names", c.path)
+			}
+			check := func(when string) {
+				t.Helper()
+				e.holds("personal/"+c.path, "mine\n")
+				if u := e.unsure(e.personal); len(u) != 0 {
+					t.Fatalf("%s: marked %v: a save made before the Worker's move is no doubt of the Worker's", when, u)
+				}
+				if got := e.keptOf("personal"); len(got) != 0 {
+					t.Fatalf("%s: kept %+v: the save never left its path", when, got)
+				}
+			}
+			check("after the look that was undone")
+			if r := e.last(e.personal); !r.Failed || r.AppliedRevisionID != one.ID {
+				t.Fatalf("the look reported %+v", r)
+			}
+			e.syncer.fault = nil
+			e.someLooks(4)
+			check("after four more looks")
+		})
 	}
 }
