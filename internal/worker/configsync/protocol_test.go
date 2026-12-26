@@ -145,20 +145,25 @@ func newProtoCell(t *testing.T, b protoBatch, fails, put bool) *protoCell {
 	if err := l.save(w.state); err != nil {
 		t.Fatal(err)
 	}
-	root, err := os.OpenRoot(w.dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { root.Close() })
-	w.root = root
 	return &protoCell{wayCell: w, b: b, fails: fails, put: put}
 }
 
 // run runs one run of the Worker (the application first, then a start
 // after a stop), interrupted as f says, and says whether the boundary of
 // f was reached and whether a journal was there to take up.
+//
+// The directory is opened for the run and closed when it ends, as by a
+// process that ends: a cell holds no descriptor between its runs or after
+// them. A test makes thousands of cells before it ends, and a directory
+// held open by each until then was more than a process may hold (the
+// limit of a hosted macOS runner was met so).
 func (c *protoCell) run(f protoFault) (hit, ran bool) {
 	c.t.Helper()
+	root, err := os.OpenRoot(c.dir)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer root.Close()
 	first := len(c.runs) == 0
 	var events []protoEvent
 	logAt := filepath.Join(c.state, logFile)
@@ -198,7 +203,7 @@ func (c *protoCell) run(f protoFault) (hit, ran bool) {
 	logSyncFaults.Store(c.state, func() error { return event("flush", "") })
 	defer logSyncFaults.Delete(c.state)
 	defer func() { c.runs = append(c.runs, events) }()
-	tr := tree{root: c.root, fault: event, unsynced: true, kept: func(n int) { c.kept += n }}
+	tr := tree{root: root, fault: event, unsynced: true, kept: func(n int) { c.kept += n }}
 	l := c.record()
 	switch {
 	case !first:
@@ -219,6 +224,9 @@ func (c *protoCell) run(f protoFault) (hit, ran bool) {
 			if err != nil {
 				return err
 			}
+			// As desk.resolve: also when the run dies here.
+			defer pl.close()
+			defer log.close()
 			err = pl.stage(c.changes, c.content)
 			if err == nil {
 				err = pl.commit(c.changes)

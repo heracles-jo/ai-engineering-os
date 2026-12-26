@@ -130,7 +130,12 @@ func TestWhatIsOnTheDiskBeforeEachActOfTheProtocol(t *testing.T) {
 				})
 				defer logSyncFaults.Delete(c.state)
 				l := c.record()
-				tr := tree{root: c.root, fault: seam, unsynced: true}
+				root, err := os.OpenRoot(c.dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer root.Close()
+				tr := tree{root: root, fault: seam, unsynced: true}
 				_ = c.guarded(func() error {
 					j := &journal{Version: journalVersion, FromCommit: "from", ToCommit: "to", Changes: c.changes}
 					return tr.apply(c.app(&l), j)
