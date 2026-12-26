@@ -311,6 +311,15 @@ func TestStoredJournalsOfEarlierBuildsOfThisBranchAreRead(t *testing.T) {
 // written yet. In either scope the Worker says so by name at every look,
 // the commands refuse, and nothing is written: not the journal, not the
 // record, not a file of the scope. The other scope is followed.
+//
+// The record beside the journal is of this Worker's version, or of the
+// version before (the two builds wrote records of version 2). The record
+// of before is the one thing written: it is brought forward as any is,
+// with every entry as it was (the look writes it before it comes to the
+// journal, which is judged in one place: tree.ownJournal). It is by that
+// record that the commands can name the journal: beside a record of
+// before they would send the user to run the Worker, which does nothing
+// here. Leaving the record was tried and taken back for that reason.
 func TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten(t *testing.T) {
 	t.Parallel()
 	later := func(t *testing.T) []byte {
@@ -332,8 +341,9 @@ func TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten(t *test
 		{"version 3 of d02c806", func(t *testing.T) []byte { return storedFile(t, "dev-d02c806/journal.json") }, "dev-d02c806/journal.log", "the journal is of version 3, which this Worker does not read"},
 		{"a version not written yet", later, "dev-9a1f65f/journal.log", "the journal is of version 5, which this Worker does not read"},
 	} {
-		for _, kind := range []string{"user", "tenant"} {
-			t.Run(f.name+", "+kindDirs[kind], func(t *testing.T) {
+		for _, kind := range []string{"user", "tenant", "user, beside a record of version 2", "tenant, beside a record of version 2"} {
+			kind, older := strings.CutSuffix(kind, ", beside a record of version 2")
+			t.Run(f.name+", "+kindDirs[kind]+map[bool]string{true: ", record of version 2"}[older], func(t *testing.T) {
 				t.Parallel()
 				e := r5Both(t)
 				sc, other, in := e.personal, e.shared, ScopePersonal
@@ -341,6 +351,9 @@ func TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten(t *test
 					sc, other, in = e.shared, e.personal, ScopeShared
 				}
 				dir := filepath.Join(e.stateDir, ledgerDir, sc.ID)
+				if older {
+					e.editRecord(sc, func(m map[string]any) { m["version"] = 2 })
+				}
 				if err := os.WriteFile(filepath.Join(dir, journalFile), f.journal(t), 0o600); err != nil {
 					t.Fatal(err)
 				}
@@ -351,6 +364,10 @@ func TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten(t *test
 				}
 				e.write(kindDirs[kind]+"/a.md", "the user's, saved while the journal waits\n")
 				state, files := storedTree(t, dir), storedTree(t, e.path(kindDirs[kind]))
+				var record map[string]any
+				if err := json.Unmarshal(e.rawRecord(sc), &record); err != nil {
+					t.Fatal(err)
+				}
 				e.restart()
 				for look := range 3 {
 					if err := e.once(); err == nil || !strings.Contains(err.Error(), f.says) {
@@ -371,7 +388,23 @@ func TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten(t *test
 						t.Fatalf("diff: %v", err)
 					}
 				}
-				if d := storedDiff(state, storedTree(t, dir)); len(d) != 0 {
+				d := storedDiff(state, storedTree(t, dir))
+				if older {
+					if len(d) != 1 || d[0] != "changed "+ledgerFile {
+						t.Fatalf("beside a record of before, the state of the scope differs by %q", d)
+					}
+					var now map[string]any
+					if err := json.Unmarshal(e.rawRecord(sc), &now); err != nil {
+						t.Fatal(err)
+					}
+					if now["version"] != float64(ledgerVersion) {
+						t.Fatalf("the record is of version %v", now["version"])
+					}
+					now["version"] = record["version"]
+					if !reflect.DeepEqual(now, record) {
+						t.Fatalf("the record was written forward with more than its version changed:\n%v\n%v", record, now)
+					}
+				} else if len(d) != 0 {
 					t.Fatalf("the state of the scope was written: %q", d)
 				}
 				if d := storedDiff(files, storedTree(t, e.path(kindDirs[kind]))); len(d) != 0 {
