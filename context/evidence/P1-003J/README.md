@@ -248,7 +248,7 @@
 
 ### 제안 commit을 뺄 수 있는가
 
-사본에서 `git revert`로 "(proposed)"인 열하나를 새것부터 뺐다(2026-12-27). code는 충돌 없이 빠지고 `ce74227`만 ADR-037에서 글이 겹친다(승인 항목 11·12가 붙어 있다: 손으로 12를 뺀다). `r10_regress_test.go`의 한 test는 `emptyDirAt`의 전의 꼴로 두 줄을 맞춰야 한다. 그렇게 한 사본에서 `go vet` 넷이 깨끗하고 이름한 묶음(`TestR7`–`TestR10`, matrix, directory)이 통과했다(76.7 s).
+사본에서 `git revert`로 "proposed"인 열셋을 새것부터 뺐다(2026-12-27). code는 충돌 없이 빠지고 `ce74227`만 ADR-037에서 글이 겹친다(승인 항목 11·12가 붙어 있다: 손으로 12를 뺀다). `r10_regress_test.go`의 한 test는 `emptyDirAt`의 전의 꼴로 두 줄을 맞춰야 한다. 그렇게 한 사본에서 `go vet` 넷이 깨끗하고 이름한 묶음(`TestR7`–`TestR10`, directory)이 통과했다(75.1 s).
 
 ### 하지 않은 것, 재지 않은 것
 
