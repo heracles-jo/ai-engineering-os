@@ -48,7 +48,9 @@ type plane struct {
 	publishErr error
 	// attempts counts the bundles sent, taken or not.
 	attempts int
-	answer   *Published
+	// onAttempt, when set, runs when a bundle arrives, taken or not.
+	onAttempt func()
+	answer    *Published
 	// loseAnswer makes a publication happen and its answer not arrive.
 	loseAnswer bool
 	// delay, when set and true for a bundle, keeps the bundle in delayed
@@ -79,6 +81,9 @@ type sent struct {
 func (p *plane) Publish(_ context.Context, scopeID, parentID string, bundle []byte) (Published, error) {
 	p.t.Helper()
 	p.attempts++
+	if p.onAttempt != nil {
+		p.onAttempt()
+	}
 	if p.publishErr != nil {
 		return Published{}, p.publishErr
 	}

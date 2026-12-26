@@ -3075,28 +3075,107 @@ func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 // either side; TestTheProductsPace checks the arithmetic exactly.
 const listSlack = 50 * time.Millisecond
 
-// A rest that ripens while a part is sent is looked at again soon, not at
-// the interval: the look after the publication finds it ripe.
-func TestARestThatRipensWhileAPartIsSent(t *testing.T) {
+// K3: what is left when a part has been sent is asked once more by the
+// look that sent it. A rest that is ripe by then goes at once, on the
+// revision the part became; it did wait a quiet time after that look and
+// a whole look more. One that is not ripe yet is left to be confirmed at
+// its time, as before; a look publishes twice at most; and nothing more
+// is sent by a look whose part was not taken.
+func TestWhatIsLeftWhenAPartIsSent(t *testing.T) {
 	t.Parallel()
-	e, c := d2(t)
-	e.write("personal/a.md", "a1\n")
-	for i := range 4 {
-		e.write("personal/b.md", fmt.Sprintf("b%d\n", i+1))
+	// a.md is saved once and b.md before each of four looks a second
+	// apart: at 4 s a.md has waited for the rest and goes alone; b.md is
+	// b4 since the look at 3 s, and ripe at 5 s.
+	begin := func(t *testing.T) (*env, *clock, time.Time) {
+		e, c := d2(t)
+		began := c.at
+		e.write("personal/a.md", "a1\n")
+		for i := range 4 {
+			e.write("personal/b.md", fmt.Sprintf("b%d\n", i+1))
+			e.mustOnce()
+			c.pass(time.Second)
+		}
+		return e, c, began
+	}
+	t.Run("ripe when the part is sent: it goes in the same look", func(t *testing.T) {
+		t.Parallel()
+		e, c, _ := begin(t)
+		other := e.peer()
+		var heads []string
+		e.plane.onPublish = func() {
+			heads = append(heads, e.personal.Head.ID)
+			c.pass(2 * time.Second)
+		}
 		e.mustOnce()
-		c.pass(time.Second)
-	}
-	// a.md has waited 4 s; b.md is b4 since the last look. The
-	// publication takes two seconds: b.md is ripe when it is done.
-	e.plane.onPublish = func() { c.pass(2 * time.Second) }
-	e.syncer.unconfirmed = false
-	e.mustOnce()
-	if len(e.plane.published) != 1 {
-		t.Fatalf("%d publications", len(e.plane.published))
-	}
-	if !e.syncer.unconfirmed || e.syncer.ripe.After(c.at) {
-		t.Fatalf("left to be confirmed %v at %s; now is %s", e.syncer.unconfirmed, e.syncer.ripe, c.at)
-	}
+		if len(e.plane.published) != 2 {
+			t.Fatalf("%d publications by the look that sent the part", len(e.plane.published))
+		}
+		first, second := e.plane.sentFiles(t, 0), e.plane.sentFiles(t, 1)
+		if first["a.md"] != "a1\n" || first["b.md"] != "b0\n" || second["a.md"] != "a1\n" || second["b.md"] != "b4\n" {
+			t.Fatalf("published %v, then %v", first, second)
+		}
+		// The rest is made on the revision the part became.
+		if heads[1] == heads[0] || e.plane.published[1].parentID != heads[1] {
+			t.Fatalf("the rest was sent on %s; the part on %s, and it became %s", e.plane.published[1].parentID, e.plane.published[0].parentID, heads[1])
+		}
+		// Nothing is left: no look is made to confirm anything.
+		if e.syncer.unconfirmed {
+			t.Fatalf("left to be confirmed at %s though all was sent", e.syncer.ripe)
+		}
+		other.mustOnce()
+		other.wantFiles(map[string]string{"personal/a.md": "a1\n", "personal/b.md": "b4\n"})
+	})
+	t.Run("not ripe when the part is sent: it is left for its time", func(t *testing.T) {
+		t.Parallel()
+		e, c, began := begin(t)
+		e.plane.onPublish = func() { c.pass(500 * time.Millisecond) }
+		e.mustOnce()
+		if len(e.plane.published) != 1 {
+			t.Fatalf("%d publications", len(e.plane.published))
+		}
+		if want := began.Add(5 * time.Second); !e.syncer.unconfirmed || !e.syncer.ripe.Equal(want) {
+			t.Fatalf("left to be confirmed %v at %s; want at %s", e.syncer.unconfirmed, e.syncer.ripe, want)
+		}
+	})
+	t.Run("a look publishes twice at most", func(t *testing.T) {
+		t.Parallel()
+		e, c, began := begin(t)
+		// c.md is saved while the part is sent, which takes 4 s: the
+		// look finds it at 8 s, when b.md may go alone. b.md takes 4 s
+		// too: c.md is ripe at 10 s, before the look ends at 12 s, and
+		// waits for the next look.
+		e.plane.onPublish = func() {
+			if len(e.plane.published) == 0 {
+				e.write("personal/c.md", "c1\n")
+			}
+			c.pass(4 * time.Second)
+		}
+		e.mustOnce()
+		if len(e.plane.published) != 2 {
+			t.Fatalf("%d publications", len(e.plane.published))
+		}
+		if got := e.plane.sentFiles(t, 1); got["b.md"] != "b4\n" || got["c.md"] != "" {
+			t.Fatalf("the second publication holds %v", got)
+		}
+		if want := began.Add(10 * time.Second); !e.syncer.unconfirmed || !e.syncer.ripe.Equal(want) || want.After(c.at) {
+			t.Fatalf("left to be confirmed %v at %s; want at %s, which is past (now is %s)", e.syncer.unconfirmed, e.syncer.ripe, want, c.at)
+		}
+		e.plane.onPublish = nil
+		e.mustOnce()
+		if len(e.plane.published) != 3 || e.plane.sentFiles(t, 2)["c.md"] != "c1\n" {
+			t.Fatalf("%d publications after the look that follows", len(e.plane.published))
+		}
+	})
+	t.Run("a part that was not taken: nothing more is sent by that look", func(t *testing.T) {
+		t.Parallel()
+		e, c, _ := begin(t)
+		e.plane.publishErr = errors.New("the gateway cannot be reached")
+		e.plane.onAttempt = func() { c.pass(2 * time.Second) }
+		_ = e.once()
+		if e.plane.attempts != 1 || len(e.plane.published) != 0 {
+			t.Fatalf("%d attempts, %d publications", e.plane.attempts, len(e.plane.published))
+		}
+	})
 }
 
 // N15: a publication that failed is not sent again before its time
