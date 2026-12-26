@@ -191,14 +191,12 @@ func (p *placer) madeHere(level, id, born string) bool {
 // settle concludes an intent of level that has no outcome in the journal
 // (a stop came between the two, or the outcome was not on the disk yet),
 // from what the level holds now: the directory id, or nothing (there
-// false). A making that told no identity is concluded not made, whatever
-// the name has now (where the system gives identities); one that told it,
-// or of a system without identities, was made when the name has the
-// directory. The directory of a removal that still has the name was not
-// removed. A making concluded made and a removal concluded not made are
-// on the disk before the caller goes on: what follows moves through the
-// directory. The others say what the intent and the level say together
-// already.
+// false). A making is concluded not made, whatever the name has now: what
+// a recovery finds there is no evidence of the Worker's making (Codex
+// R9-H3). The directory of a removal that still has the name was not
+// removed; that is on the disk before the caller goes on: what follows
+// moves through the directory. The others say what the intent and the
+// level say together already.
 //
 // The identity alone does not say that the name still has the directory
 // of a removal: the system may have given it to one made since (ext4
@@ -220,22 +218,13 @@ func (p *placer) settle(level, id string, there bool, born string) error {
 	// With no identity (W6), a directory at the name is the one.
 	is := there && (id == e.ID || id == "" || e.ID == "")
 	switch {
-	case e.State == dirMaking && e.ID == "" && id != "":
-		// The making tells no identity, and the system gives one: the
-		// directory was made at its name, and the stop came before the
-		// Worker read which one the name has. Nothing says the one there
-		// now is of the Worker's making: it is not (it is used as any
-		// directory found there, and the Worker does not remove it).
-		return p.note(dirEvent{Path: level, State: dirNot}, false)
-	case e.State == dirMaking && is:
-		// Of a system that gives no identity, or of a build that made the
-		// directory in the staging directory and told its identity.
-		made := e.ID
-		if made == "" {
-			made = id
-		}
-		return p.note(dirEvent{Path: level, ID: made, Born: born, State: dirMade}, true)
 	case e.State == dirMaking:
+		// The making tells no identity: the directory is made at its
+		// name, and the stop came before the Worker read which one the
+		// name has. Nothing says that the one there now is of the
+		// Worker's making, and what is found is no evidence of it: it is
+		// used as any directory found there, and the Worker does not
+		// remove it.
 		return p.note(dirEvent{Path: level, ID: e.ID, State: dirNot}, false)
 	case is && !(id == e.ID && id != "" && remade(e.Born, born)):
 		return p.note(dirEvent{Path: level, ID: e.ID, Born: e.Born, State: dirNot}, true)

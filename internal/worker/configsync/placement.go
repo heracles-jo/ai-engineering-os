@@ -353,23 +353,26 @@ func (t tree) at(p string) (object, error) {
 	return h.o, nil
 }
 
-// is says whether h is the object o recorded: the same identity and the
-// same content. Of an object not held since, that is all there is to
-// know: another object may have its identity, and then has its content.
-func (h *pin) is(o *object) bool {
+// like says whether h has the identity and the content o was recorded
+// with. Another object may have both: the system gives an identity again.
+func (h *pin) like(o *object) bool {
 	return o != nil && h.o.ID != "" && h.o.ID == o.ID && h.o.Sum == o.Sum
 }
 
-// uncertainly says of an object that is o (is) that it may be another all
-// the same, made anew with the content under the identity o had: it was
-// made at another time than o, or nothing says when one of the two was
-// made (the file system, or a journal without it). It is asked where the
-// Worker would take the object from its path, or delete it, and take what
-// the user made again for its own: there such an object is neither the
-// Worker's nor known to be the user's, and identity and content alone
-// never take it away. Everywhere else is loses nothing.
+// is says whether h is the object o recorded: the same identity and
+// content (like), and no other time of making where both are known.
+func (h *pin) is(o *object) bool { return h.like(o) && !remade(o.Born, h.o.Born) }
+
+// uncertainly says of an object with the identity and content of o (like)
+// that it may be another all the same, made anew: it was made at another
+// time than o, or nothing says when one of the two was made (the file
+// system, or a journal without it). It is asked where the Worker would
+// take the object from its path, or delete it, and take what the user
+// made again for its own: there such an object is neither the Worker's
+// nor known to be the user's, and identity and content alone never take
+// it away. Everywhere else is loses nothing.
 func (h *pin) uncertainly(o *object) bool {
-	return h.is(o) && (h.o.Born == "" || h.o.Born != o.Born)
+	return h.like(o) && (h.o.Born == "" || h.o.Born != o.Born)
 }
 
 // placer places the changes of one application, keeping its journal.
@@ -1897,6 +1900,15 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		return nil, nil, err
 	}
 	st.moved()
+	// came is what the path held, by the record of the reading before the
+	// move, at the name it came out at. Where what is there now is that
+	// (x.is), this is what the step keeps of it, never what was found: the
+	// journal says what the Worker may delete, and what a recovery finds is
+	// compared with that and does not take its place. (The time of making
+	// of the file found was written down, and the cleaning that compares
+	// it found nothing amiss with a file made anew: Codex R9-H3.)
+	came := from
+	came.Name = x.o.Name
 	if kind == moveTake || kind == moveDraw {
 		// The file the Worker made at the name for the path's file to be
 		// moved onto (spot). While it stands there, that move was not
@@ -1919,7 +1931,7 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		// its identity says it is there. (What the move puts at the name
 		// was there beside it, and has another.)
 		own := p.spotAt(st, name)
-		if own != nil && (x.is(own) || (kind == moveDraw && x.o.ID == own.ID)) {
+		if own != nil && x.o.ID == own.ID && (kind == moveDraw || x.o.Sum == own.Sum) {
 			if err := p.rec(at, false); err != nil {
 				there.close()
 				x.close()
@@ -1934,9 +1946,9 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		case x.is(&from):
 			// Made.
 			if kind == moveTake {
-				st.Out, st.Taken = &x.o, true
+				st.Out, st.Taken = &came, true
 			} else {
-				st.Own, st.Back = append(st.Own, x.o), true
+				st.Own, st.Back = append(st.Own, came), true
 			}
 		case there.is(&from):
 			// Not made: anything at the name is not the Worker's.
@@ -1980,11 +1992,11 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		out := func() {
 			switch {
 			case kind == movePlace:
-				st.Out = &x.o
+				st.Out = &came
 			case kind == moveGive && !own:
-				st.Kept = append(st.Kept, x.o)
+				st.Kept = append(st.Kept, came)
 			default:
-				st.Own = append(st.Own, x.o)
+				st.Own = append(st.Own, came)
 			}
 		}
 		switch {
@@ -2363,7 +2375,7 @@ func (p *placer) withdraw(c change, st *step) error {
 				return perr
 			}
 			defer again.close()
-			if again.is(st.Placed) {
+			if again.like(st.Placed) {
 				return errors.New("configsync: the path changed while the file put there was taken back")
 			}
 			st.User, st.Placed = &again.o, nil
