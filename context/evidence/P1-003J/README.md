@@ -156,6 +156,84 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## `61f367b`의 Linux 실패: 결과 없는 지움의 결론 (2026-12-26)
+
+구현한 agent의 자체 검증이다: **독립 리뷰가 아니다.** 결정과 남는 것은 [ADR-037](../../../docs/adr/ADR-037.md) "한 단계의 기록 규약"의 2026-12-26 추가("위 (나)는 시각의 증거가 있는 곳에서 가른다")와 한계 22, 운영자가 보는 것은 [RECOVERY](../../../docs/runbooks/RECOVERY.md) "만들어진 시각 때문에 기다린다"다.
+
+**무엇이 실패했나.** `61f367b`(총괄 agent가 push한 것)의 Linux 실행 셋이 `TestPlacementInterleavings`의 41,114칸 가운데 한 칸에서 실패했다: 두 번째 Mac의 Linux container에서 `remove/fails=after/9 note d/crash, recovery 0 undo d/a.md/write in place`, hosted runner의 두 job(`linux amd64 (go, web, docs)`, `linux amd64 (integration)`)에서 `remove/fails=mid/16 note d/crash, recovery 2 undo d/a.md/save by rename`. 오류는 셋 다 `… d: the directory there was made after the application began, and not by the Worker: it is another directory under the same identity`이고 journal과 staging이 남았다. macOS의 실행에서는 나지 않았다.
+
+**원인.** test의 짜임이 아니라 제품이다. Worker가 비운 directory를 지우고 그 결과(`removed`)를 쓰기 전에 멈추면 journal에는 의도(`removing`)만 남는다. 복구는 그것을 identity만으로 결론지었다: 그 이름에 그 번호의 directory가 있으면 "지우지 않았다". ext4는 지운 directory의 번호를 다시 주므로, 멈춘 뒤 누가 그 이름에 다시 만든 directory가 그 번호를 받으면 "Worker가 알던 directory가 그대로 있다"가 되고, 바로 다음에 묻는 시각의 증거(원인 B의 `placer.dated`)가 그것을 "journal보다 뒤에 만들어진 다른 directory"로 거절했다. 아무것도 불확실하지 않은데 그 경로가 사람을 기다렸다. APFS는 새 번호를 주어 같은 역사가 "다른 directory" 칸으로 가서 스스로 끝난다. 실제 Worker가 만나는 조건 셋은 ADR-037의 그 문단에 있다.
+
+| commit | 무엇 |
+|---|---|
+| `83b7271` | `placer.settle`이 시각의 증거를 받는다: journal이 시작된 뒤 남이 만든 directory가 지움의 identity를 지니면 그 지움을 "했다"로 결론짓는다. 두 곳이 묻는 증거는 하나다(`placer.madeSince`) |
+| `5b9a7b3` | test: `TestARemovalWithoutItsOutcomeUnderAnIdentityGivenAgain`(두 꼴), `TestR9ARemovalWithoutItsOutcomeIsConcludedWithTheEvidenceOfTime`(결론의 표) |
+| `fb338d7` | test: `TestADirectoryReadAsRemovedThatWasNotKeepsWhatIsInIt`(한계 22), `TestADirectoryPutThereAfterTheJournalBeganIsNotOneTheWorkerRemoves`(그 한계가 좁은 까닭) |
+
+**고치기 전에 실패한 것.**
+
+- `TestARemovalWithoutItsOutcomeUnderAnIdentityGivenAgain/the_birth_told`: macOS에서 위 오류 글 그대로 실패. 이 PC의 Linux image에서 고치기 전의 binary로 `-test.count=20`: 20번 모두 실패.
+- 같은 test의 `the_inode_given_again`(지운 뒤 멈추고 다시 만든다. 번호가 다시 올 때만 돈다): 같은 20번 가운데 번호가 다시 온 7번을 돌아 7번 모두 실패, 13번 skip. macOS에서는 늘 skip이다(번호가 다시 오지 않는다).
+- 실패한 두 칸만 하나씩 차례로(scratch test, Linux image, 300번씩. "고치기 전"은 `settle`의 그 한 줄만 전의 것으로 되돌린 overlay다): 두 칸 다 300번에 300번 실패 → 고친 뒤 300번에 0번. 그 test가 적은 경계: `after`는 `… held d/a.md, note d, rmdir d, note d`(7·8·9), `mid`는 `stage z.md, journal z.md, commit d/a.md, place d/a.md, journal d/a.md, commit z.md, place z.md, swap z.md, exchange z.md, journal z.md, rename d/a.md, after d/a.md, journal d/a.md, held d/a.md, note d, rmdir d, note d`(14·15·16), `mid`의 복구는 `journal z.md, undo z.md, undo d/a.md, …`(0·1·2). 곧 두 칸은 같은 순간(`removed`의 기록 바로 앞)의 멈춤과 같은 순간(그 단계를 읽기 전)의 저장이다.
+- matrix 전체를 20번씩, 두 번째 Mac의 Linux(Docker VM의 volume을 임시 directory로, `-test.count=20 -test.run '^TestPlacementInterleavings$'`): `61f367b`의 binary는 **20번 가운데 9번 실패**(7번은 한 칸, 2번은 두 칸. 서로 다른 여섯 칸: `after/9` × recovery 0 × `write in place`, `mid/16` × recovery 0·1·2 × `write in place`·`save by rename`. 열한 번 모두 위 오류), `5b9a7b3`의 binary는 **20번 가운데 20번 통과**(한 번에 10.2–10.5초).
+
+**고친 뒤.** macOS: 위 test 넷과 `Level|Dated|Reborn|TestR9AJournal|TestR9WithNoBirth|TestR9Limit|TestSeveralIntents|Protocol|Way`에 맞는 test가 통과(61.2초). Linux image(`-test.count=20`): `the_birth_told` 20번 통과, `the_inode_given_again` 6번 통과·14번 skip, `TestADirectoryReadAsRemovedThatWasNotKeepsWhatIsInIt`·`TestADirectoryPutThereAfterTheJournalBeganIsNotOneTheWorkerRemoves`·`TestR9ARemovalWithoutItsOutcomeIsConcludedWithTheEvidenceOfTime` 각 20번 통과. `go vet`: darwin, linux, windows, freebsd에서 깨끗하다.
+
+**Mutation**(`go test -overlay`로 `owndirs.go`를 한 곳씩 바꿨다).
+
+| 바꾼 것 | 잡은 test |
+|---|---|
+| 결론에 시각의 증거를 쓰지 않는다(고치기 전의 것) | `TestR9ARemovalWithoutItsOutcomeIsConcludedWithTheEvidenceOfTime`, `…UnderAnIdentityGivenAgain/the_birth_told`, `TestADirectoryReadAsRemovedThatWasNotKeepsWhatIsInIt` |
+| Worker가 만든 directory의 예외를 뺀다 | `TestR9AJournalIsNotActedOnWhereTheFileSystemGivesTheInodeAgain`(셋), `TestR9TheEvidenceOfTimeAtALevel`, 결론의 표 |
+| 같은 stamp를 "앞"으로 센다 | 결론의 표, `TestR9TheEvidenceOfTimeAtALevel` |
+| 판정 앞의 결론(`way`)에 시각을 넘기지 않는다 | `…UnderAnIdentityGivenAgain/the_birth_told` |
+| 살아 있는 실행의 제 journal에는 시각을 묻지 않는다 | `TestADirectoryPutThereAfterTheJournalBeganIsNotOneTheWorkerRemoves`(Worker가 사용자의 directory를 지운다) |
+| 처음 보는 look(`looked`)의 결론에 시각을 넘기지 않는다 | **잡는 test가 없다. 같은 동작으로 본다**: 그 look은 제 journal을 시작한 실행에서만 돌고, 거기서 결과 없는 지움의 의도는 그 실행이 지금 하고 있는 것(`acting`)이라 결론을 내지 않는다. 규칙을 한 가지로 두려고 그 자리도 시각을 넘긴다 |
+
+마지막에서 둘째 줄의 test는 처음에 그 mutation을 잡지 못했다: file system이 시각을 주는지를 지워진 뒤의 directory에 물어 skip했다. 적용 전에 묻게 고쳤다(`fb338d7`에 든 것은 고친 것이다).
+
+**총괄 agent에게 한 말 가운데 틀렸던 것.** "journal이 시작된 뒤 사용자가 바꿔 놓은 directory를 Worker가 지우려다 멈추면 복구가 '지웠다'로 읽는다"고 보고했다. 그런 directory에는 Worker가 지움을 시작하지 않는다(살아 있는 실행의 제 journal도 시각을 묻는다). 틀리게 읽히는 것은 Worker가 그 단계를 증명한 뒤에 만들어진 시각이 바뀐 directory뿐이다: 한계 22를 그렇게 적었다.
+
+**돌리지 않은 것.** package 전체(이 절을 쓸 때까지. 이 PC는 다른 agent의 검증이 쓰고 있었다). hosted runner에서의 재현(push는 총괄 agent가 한다). 만들어진 시각을 실제 프로그램으로 뒤로 고친 directory(test는 file system의 답을 바꿔 끼운다).
+
+## 리뷰 9차의 수정, 원인 G의 첫째: glance가 읽은 내용 (Codex R9-M3의 "rename" 역사, 2026-12-26)
+
+구현한 agent의 자체 검증이다: **독립 리뷰가 아니다.** 결정은 [ADR-037](../../../docs/adr/ADR-037.md) 결정 C 2의 2026-12-26 추가와 승인 목록 10, [ADR-034](../../../docs/adr/ADR-034.md) 결정 1의 2026-12-26 추가다. R9-M3의 둘째 역사("repeat")는 이 절의 것이 아니다.
+
+**재현.** Codex의 역사 그대로를 test로 썼다(`TestAFileWrittenAgainRightAfterItsMoveDidNotArriveWhole`): glance가 초안을 본다 → 제자리로 옮긴다 → 다음 glance 전에 그 자리에서 같은 길이로 다시 쓰고 수정 시각을 되돌린다. 고치기 전: `published "half" 2 s after it was found`로 실패했다. glance가 ctime을 견주는데도 그런 까닭: 옮기기도 ctime을 바꾸므로, 옮긴 직후의 다시 쓰기는 읽지 않고 아는 값 어디에도 따로 남지 않는다.
+
+**고친 것**(product `c85cace`, test `d7b8a79`). glance가 `personal/`의 파일을 처음 볼 때와 읽은 뒤 크기나 수정 시각이 달라져 보일 때 한 번 읽고(`Syncer.reading`, `readAt`), 온전히 들어온 것의 조건에 "앞의 glance가 q에서 읽었다"(`wholeAt`)와 "look이 읽은 내용이 그것과 같다"(`arrived`)를 더했다. 구현하다 고친 것 하나: 처음에는 `wholeAt`의 조건이 없었다. 그러면 glance가 q에서 읽지 못한 초안을 옮긴 뒤 다시 쓴 자리에서 읽고 그것을 온전한 것으로 받는다. 그 조건을 더하고 test(`TestADraftNoGlanceReadDidNotArriveWhole`)로 고정했다.
+
+**Mutation**(`go test -overlay`).
+
+| 바꾼 것 | 잡은 test |
+|---|---|
+| `arrived`가 내용이 같은지를 보지 않는다(읽었는지만 본다) | `TestAFileWrittenAgainRightAfterItsMoveDidNotArriveWhole` |
+| `arrived`가 읽은 것을 아예 보지 않는다(고치기 전의 것) | 같은 test |
+| glance가 한 번 읽은 파일을 크기·시각이 달라져도 다시 읽지 않는다 | `TestADraftSeenWhileItWasWrittenArrivesWholeOnceItIsMoved`, `TestAGlanceReadsAFileOnceUntilItIsWrittenAgain` |
+| `wholeAt`이 q에서 읽었는지를 보지 않는다 | `TestADraftNoGlanceReadDidNotArriveWhole` |
+| glance가 볼 때마다 다시 읽는다 | `TestAGlanceReadsAFileOnceUntilItIsWrittenAgain`(이 mutation 때문에 더한 test다) |
+| glance의 크기 검사를 뺀다 | 잡는 test가 없었다: 그 검사는 죽은 code였다(`tree.measure`가 이미 revision이 받는 크기를 넘는 파일을 읽지 않는다). 검사를 지우고, 동작은 `TestAGlanceDoesNotReadAFileLargerThanARevisionTakes`로 고정했다 |
+
+**비용**(scratch test, 이 PC, macOS arm64, load average 17, 조건마다 다섯 번. 새 파일을 directory 100개에 쓰고 glance를 잰다. "읽지 않는다"는 `run.go`·`sync.go`를 앞 commit의 것으로 바꾼 overlay다).
+
+| 파일 | 처음 보는 glance: 읽는다 | 읽지 않는다 | 그 뒤의 glance: 읽는다 | 읽지 않는다 |
+|---|---|---|---|---|
+| 100 byte × 2,000 | 중앙값 111.1 ms, 최대 145.6 ms | 10.7 ms, 10.9 ms | 10.5 ms, 12.8 ms | 9.5 ms, 10.3 ms |
+| 1 KB × 2,000 | 114.4 ms, 155.0 ms | 11.1 ms, 12.8 ms | 10.3 ms, 19.2 ms | 9.3 ms, 11.3 ms |
+| 8 KB × 2,000 (16 MiB) | 118.0 ms, 118.3 ms | 10.5 ms, 17.0 ms | 10.1 ms, 11.2 ms | 9.3 ms, 12.0 ms |
+| 1 MiB × 16 | 10.3 ms, 10.6 ms | 0.7 ms, 0.9 ms | 0.5 ms, 0.6 ms | 0.5 ms, 0.6 ms |
+
+파일은 방금 쓴 것이라 OS의 cache에 있다. cache에 없는 파일(Worker를 막 띄웠을 때의 첫 glance)은 재지 않았다. 표의 가장 느린 줄에 더해지는 것은 ADR-037의 그 문단에 적었다(수정: 산수로 29.8–30.3초. 정해지지 않은 채다).
+
+**실행한 명령과 결과**(`d7b8a79`의 tree, macOS arm64. package 전체는 이 commit까지 돌리지 않았다).
+
+| 명령 | 결과 |
+|---|---|
+| `go test -count=1 -run 'Whole\|Arriv\|Glance\|Quiet\|Moved\|Rename\|TestAFileWrittenAgain\|TestTheProductsPace\|TestAWrite\|ZZ\|Age\|Ripe\|Unsure\|Draft\|Save\|TestR5S2\|TestR7Journal\|TestR8NoOther' .` | ok, 77.3초 |
+| `go vet .` (darwin, linux, windows, freebsd) | 깨끗하다 |
+| `gofmt -l .` | 없음 |
+
 ## 리뷰 9차의 수정, 원인 K: 한도 크기의 revision (`f6d2b69` 뒤의 commit, 2026-12-26)
 
 구현한 agent의 자체 검증이다: **독립 리뷰가 아니다.** 9차 묶음의 다른 원인(A–J)의 증거는 이 절에 없다(따로 적는다). 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md)의 결정 C "표가 기대는 것"의 2026-12-26 추가와 한계 20·21이다. 총괄 agent가 두 Mac의 trace에서 찾은 것(파일 2,000개의 revision이 30초를 넘는다)의 Worker 쪽 원인 셋과 다시 잰 값이다.
