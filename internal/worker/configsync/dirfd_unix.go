@@ -468,7 +468,11 @@ func (t tree) probe() error {
 		return id
 	}
 	// An exchange: each name holds the other file after it.
-	if err := renameAt(d.fd, a, d.fd, b, exchange); err != nil {
+	err = t.probeStep("exchange")
+	if err == nil {
+		err = renameAt(d.fd, a, d.fd, b, exchange)
+	}
+	if err != nil {
 		return err
 	}
 	if at(a) != held[1] || at(b) != held[0] {
@@ -491,7 +495,7 @@ func (t tree) probe() error {
 	if at(c) != held[1] || at(b) != held[0] {
 		return errNoSwap
 	}
-	return nil
+	return t.probeStep("checked")
 }
 
 // makeStaging makes the staging directory, replacing nothing: one that is

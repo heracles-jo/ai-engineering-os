@@ -517,6 +517,24 @@ func (t tree) probeFault() error {
 	return nil
 }
 
+// probeSteps, in tests, holds for a directory of a scope a func(step
+// string) error that is asked inside the question to its file system
+// (tree.probe), where probeFaults is asked before it: at "exchange",
+// right before the two names are exchanged (an error returned there is
+// what the exchange answers), and at "checked", after the last check of
+// the answer and before the question's own files are removed. In the
+// Worker it is empty.
+var probeSteps sync.Map
+
+// probeStep asks the test's seam of the tree's directory at step, nil in
+// the Worker.
+func (t tree) probeStep(step string) error {
+	if f, ok := probeSteps.Load(t.root.Name()); ok {
+		return f.(func(string) error)(step)
+	}
+	return nil
+}
+
 // asideDir, in the directory of a scope, is where a file the Worker took
 // out of its place and could not put back, or could not tell to be its
 // own, is kept (ADR-037 A 5): nothing a user saved is removed by a
