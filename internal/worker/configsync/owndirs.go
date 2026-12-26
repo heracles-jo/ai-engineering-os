@@ -192,7 +192,19 @@ func (p *placer) madeHere(level, id string) bool {
 // on the disk before the caller goes on: what follows moves through the
 // directory. The others say what the intent and the level say together
 // already.
-func (p *placer) settle(level, id string, there bool) error {
+//
+// The identity alone does not say that the name still has the directory
+// of a removal: the system may have given it to one made since (ext4
+// gives the inode number again). born is the evidence of time where the
+// caller has it (the zero birth where it has none). A directory there
+// that was made when the journal was there already, and not by the
+// Worker, is not the one the removal was told of: that one is gone, the
+// removal was made, and what is there took its place. (Concluded not
+// removed, it would be refused right after as a directory made anew
+// under the same identity, dated, and an ordinary stop would end with a
+// path that waits for a person.) Where the evidence does not say so, the
+// identity decides as before.
+func (p *placer) settle(level, id string, there bool, born birth) error {
 	e := p.wayOf(level).pending
 	if e == nil || p.acting[level] {
 		// (acting: the intent is this run's own, told for a batch, and
@@ -219,10 +231,27 @@ func (p *placer) settle(level, id string, there bool) error {
 		return p.note(dirEvent{Path: level, ID: made, State: dirMade}, true)
 	case e.State == dirMaking:
 		return p.note(dirEvent{Path: level, ID: e.ID, State: dirNot}, false)
-	case is:
+	case is && !(id == e.ID && id != "" && p.madeSince(level, id, born)):
 		return p.note(dirEvent{Path: level, ID: e.ID, State: dirNot}, true)
 	}
 	return p.note(dirEvent{Path: level, ID: e.ID, State: dirRemoved}, false)
+}
+
+// madeSince says that the directory id at level was made when the journal
+// was there already, and not by the Worker (no record of its making):
+// the evidence of time against its being a directory the journal was
+// written of (errReborn). False where the file system does not say when
+// it was made.
+func (p *placer) madeSince(level, id string, born birth) bool {
+	if !born.known || p.j.since.IsZero() || born.at.Before(p.j.since) {
+		return false
+	}
+	for _, e := range p.wayOf(level).acts {
+		if e.kind() == dirMade && e.ID == id {
+			return false
+		}
+	}
+	return true
 }
 
 // level is the one judge (W1), asked by tree.dirAt for each level it
@@ -239,7 +268,7 @@ func (p *placer) settle(level, id string, there bool) error {
 // The rows are the table of ADR-037 ("복구가 (log, disk)의 모든 쌍에서
 // 결론짓는 것"); its test is TestWhatTheJournalAndTheDiskSayOfALevel.
 func (p *placer) level(st *step, k int, level, id string, there, back bool) error {
-	if err := p.settle(level, id, there); err != nil {
+	if err := p.settle(level, id, there, birth{}); err != nil {
 		return err
 	}
 	if st == nil || len(st.Ways) == 0 {
@@ -286,21 +315,18 @@ func (p *placer) dated(st *step, k int, level, id string, born birth) error {
 	if _, gone, ok := p.knows(st.Ways, k, level); !ok || gone {
 		return nil
 	}
-	for _, e := range p.wayOf(level).acts {
-		if e.kind() == dirMade && e.ID == id {
-			return nil
-		}
-	}
 	switch {
-	case !born.known || p.j.since.IsZero():
-		if !p.left {
-			return nil
+	case p.madeSince(level, id, born):
+		p.why = fmt.Errorf("%w: %s: %w", errUnproven, level, errReborn)
+	case born.known && !p.j.since.IsZero(), !p.left:
+		return nil
+	default:
+		for _, e := range p.wayOf(level).acts {
+			if e.kind() == dirMade && e.ID == id {
+				return nil
+			}
 		}
 		p.why = fmt.Errorf("%w: %s: %w", errUnproven, level, errUndated)
-	case !born.at.Before(p.j.since):
-		p.why = fmt.Errorf("%w: %s: %w", errUnproven, level, errReborn)
-	default:
-		return nil
 	}
 	return p.why
 }
@@ -316,6 +342,11 @@ func (p *placer) way(at string, st *step, back bool) *way {
 	return &way{dir: dir, at: func(k int, level, id string, there bool, born birth) error {
 		if k == 0 {
 			p.why = nil
+		}
+		// An intent a stop left is concluded with the evidence of time
+		// too, before the level is judged (settle).
+		if err := p.settle(level, id, there, born); err != nil {
+			return err
 		}
 		if err := p.level(st, k, level, id, there, back); err != nil || !there {
 			return err
@@ -369,8 +400,8 @@ func (p *placer) looked(at string) ([]string, error) {
 		return nil, nil
 	}
 	var ids []string
-	err := p.t.through(&way{dir: dir, at: func(k int, level, id string, there bool, _ birth) error {
-		if err := p.settle(level, id, there); err != nil {
+	err := p.t.through(&way{dir: dir, at: func(k int, level, id string, there bool, born birth) error {
+		if err := p.settle(level, id, there, born); err != nil {
 			return err
 		}
 		if !there {
