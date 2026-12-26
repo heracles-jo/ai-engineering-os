@@ -38,7 +38,10 @@ import (
 //     too slow is, with its objects written;
 //   - "early": the real command writes everything, and of the names it
 //     gave only the first two are left: as a command that ended, without
-//     an error, before it had written every file.
+//     an error, before it had written every file;
+//   - "crash": the real command is given the beginning of its input only,
+//     and dies of it: git leaves a report of that in the repository
+//     (fast_import_crash_<pid>).
 func tellingGit(t *testing.T, s *Syncer, deadline time.Duration) (how, calls string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -66,6 +69,7 @@ mode=pass
 [ -n "$import" ] && [ -f '` + how + `' ] && mode=$(cat '` + how + `')
 case "$mode" in
 pass) exec "$real" "$@" ;;
+crash) head -c 40 | "$real" "$@"; exit $? ;;
 esac
 "$real" "$@" || exit 1
 case "$mode" in
@@ -198,8 +202,9 @@ func TestR9TheCommandsOfAProposalDoNotGrowWithItsFiles(t *testing.T) {
 }
 
 // A proposal holds nothing but what its own look read. The command that
-// writes the files is killed at its deadline after it wrote them, or ends
-// early with part of them named: nothing is published by that look, and
+// writes the files is killed at its deadline after it wrote them, ends
+// early with part of them named, or dies (a full disk does that at every
+// look): nothing is published by that look, and
 // nothing is left of what it wrote (not in the directory the proposal is
 // built in, and not in the Worker's repository, which holds what it was
 // sent and nothing it made). A file is saved again before the next look:
@@ -208,7 +213,7 @@ func TestR9TheCommandsOfAProposalDoNotGrowWithItsFiles(t *testing.T) {
 // written, is in no bundle.
 func TestR9AProposalHoldsOnlyWhatItsLookRead(t *testing.T) {
 	t.Parallel()
-	for _, fault := range []string{"killed", "early"} {
+	for _, fault := range []string{"killed", "early", "crash"} {
 		t.Run(fault, func(t *testing.T) {
 			t.Parallel()
 			const files = 40
