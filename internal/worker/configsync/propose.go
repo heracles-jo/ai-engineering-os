@@ -176,6 +176,13 @@ func (r repo) store(ctx context.Context, view gitexec.View, work string, content
 	}
 	marks := filepath.Join(work, "marks")
 	if _, err := r.git.Run(ctx, view, &stream, "-c", "fastimport.unpackLimit=0", "fast-import", "--quiet", "--export-marks="+marks); err != nil {
+		// A command that dies (a full disk) leaves a report of that in
+		// the repository, one for every look: the repository holds
+		// nothing the Worker made. The error says what was wrong.
+		reports, _ := filepath.Glob(filepath.Join(r.dir, "fast_import_crash_*"))
+		for _, report := range reports {
+			_ = os.Remove(report)
+		}
 		return nil, err
 	}
 	listed, err := os.ReadFile(marks)
