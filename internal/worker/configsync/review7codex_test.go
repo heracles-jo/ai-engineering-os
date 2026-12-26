@@ -161,8 +161,8 @@ func TestR7CodexM2ALaterParentSubstitutionIsNoActOfTheWorker(t *testing.T) {
 }
 
 // Codex R5-M1, continued in the seventh review (TestZZV1Kept): a journal
-// of version 1 (no staging directory recorded) is taken up with the staged
-// file of that application left at .aeos-tmp/0. The staging directory is
+// of version 1 (no staging directory recorded), of an application that
+// ended, is taken over with a file left at .aeos-tmp/0. The staging directory is
 // kept whole under .aeos-kept, and the directories that kept it are
 // flushed before the journal goes, whatever the journal's version.
 func TestR7CodexM1AVersionOneJournalFlushesWhatItKept(t *testing.T) {
@@ -181,7 +181,7 @@ func TestR7CodexM1AVersionOneJournalFlushesWhatItKept(t *testing.T) {
 	if err := l.save(state); err != nil {
 		t.Fatal(err)
 	}
-	head := map[string]any{"version": 1, "fromCommit": matrixFrom, "toCommit": matrixTo,
+	head := map[string]any{"version": 1, "fromCommit": matrixTo, "toCommit": matrixFrom,
 		"changes": []change{{Path: "a.md", Before: sha256Hex([]byte("A\n")), After: sha256Hex([]byte("B\n"))}}}
 	raw, _ := json.Marshal(head)
 	if err := os.WriteFile(filepath.Join(state, journalFile), raw, 0o600); err != nil {
@@ -192,10 +192,6 @@ func TestR7CodexM1AVersionOneJournalFlushesWhatItKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	j, err := loadJournal(state)
-	if err != nil || j == nil {
-		t.Fatalf("journal: %v", err)
-	}
 	var flushed []string
 	tr := tree{root: root, fault: func(step, p string) error {
 		if step == "flushdir" {
@@ -206,7 +202,7 @@ func TestR7CodexM1AVersionOneJournalFlushesWhatItKept(t *testing.T) {
 		return nil
 	}}
 	a := application{dir: state, l: &l, undo: func(p *placer) error { return p.undo() }}
-	if err := tr.recover(a, j, false); err != nil {
+	if err := tr.takeUp(a); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(state, journalFile)); err == nil {

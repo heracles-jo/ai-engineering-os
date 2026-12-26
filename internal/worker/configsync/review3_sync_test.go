@@ -118,30 +118,6 @@ func TestR3CodexH1ARemovalCutShortIsNoPublishedDeletion(t *testing.T) {
 	}
 }
 
-// Codex H1 (b): a journal an older Worker wrote (version 1), whose staging
-// directory is empty and whose file is gone: that Worker removed files in
-// place, and so may the user have. No deletion is published.
-func TestR3CodexH1AVersionOneJournalWithTheFileGone(t *testing.T) {
-	t.Parallel()
-	e, _, two := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
-	l := e.ledger(e.personal)
-	head := fmt.Sprintf(`{"version":1,"fromCommit":%q,"toCommit":%q,"changes":[{"path":"a.md","before":%q,"after":""}]}`,
-		l.GitCommit, two.GitCommit, sha256Hex([]byte("A\n")))
-	if err := os.WriteFile(filepath.Join(e.stateDir, ledgerDir, e.personal.ID, journalFile), []byte(head), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(e.path("personal/"+tmpDir), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	e.remove("personal/a.md")
-	e.restart()
-	e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "b.md": "b2\n"})
-	e.someLooks(4)
-	e.holds("personal/a.md", "")
-	e.nothingPublished()
-	e.waits(e.personal, "a.md")
-}
-
 // Codex H2a, Claude R3-M1: a save right before the move (after the Worker
 // read what the path held and recorded the move) is the user's latest: it
 // ends in place, not only in the kept directory, in a replacement, a

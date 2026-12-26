@@ -147,8 +147,7 @@ func TestWhatTheJournalAndTheDiskSayOfALevel(t *testing.T) {
 			lvGone.settled(lvW, lvProven, dirNot, dirRemoved)},
 		{"5: a removal of the directory the Worker made, without its outcome", []string{lvW}, lvLog(madeZ, []dirEvent{lvRec(dirRemoving, lvZ)}),
 			lvGone.settled(lvZ, lvProven, dirNot, dirRemoved)},
-		// Row 6: the look that judges a change, and a journal written
-		// before the directories were recorded (W6).
+		// Row 6: the look that judges a change.
 		{"6: the first look", nil, nil, lvAsIs},
 		{"6: the first look, whatever the Worker did there before", nil, removedW, lvAsIs},
 	} {
@@ -206,16 +205,16 @@ func TestWhatTheJournalAndTheDiskSayOfALevel(t *testing.T) {
 	}
 }
 
-// What the table above does not have as a column or a row: a system that
-// gives no identity of a directory takes every directory at a level as
-// the one (W6); a level the step did not look at is not proven; and the
+// What the table above does not have as a column or a row: a step that has
+// not looked at its way yet takes it as it is; a level the step did not
+// look at is not proven; and the
 // directory of the Worker's own making is the one whose making is the
 // last the Worker did at the level.
 func TestTheEdgesOfWhatAStepKnowsOfALevel(t *testing.T) {
 	t.Parallel()
 	p := &placer{j: &journal{}}
-	if err := p.level(&step{Ways: []string{""}}, 0, "d", "", true, false); err != nil {
-		t.Errorf("no identity on this system: %v", err)
+	if err := p.level(&step{}, 0, "d", lvW, true, false); err != nil {
+		t.Errorf("a step that has not looked at its way yet: %v", err)
 	}
 	if err := p.level(&step{Ways: []string{lvW}}, 1, "d/sub", lvU, true, false); !errors.Is(err, errUnproven) {
 		t.Errorf("a level the step did not look at: %v; want not proven", err)
@@ -276,7 +275,6 @@ func TestR9WhenADirectoryWasMadeAtALevel(t *testing.T) {
 		{"the Worker removed another under the same identity", []string{lvW}, []string{was}, []dirEvent{{Path: "d", ID: lvW, Born: later, State: dirRemoving}, {Path: "d", ID: lvW, Born: later, State: dirRemoved}}, lvW, later, true, errReborn},
 		{"what took the place of a directory the Worker removed is not asked", []string{lvW}, []string{was}, removedW, lvU, later, true, nil},
 		{"the look that judges a change is not asked", nil, nil, nil, lvU, later, true, nil},
-		{"no identity, nothing to ask of", []string{""}, nil, nil, "", later, true, nil},
 		{"none told now, a journal left by a run before", []string{lvW}, []string{was}, nil, lvW, "", true, errUndated},
 		{"none recorded, a journal left by a run before", []string{lvW}, nil, nil, lvW, was, true, errUndated},
 		{"none of either, a journal left by a run before", []string{lvW}, nil, nil, lvW, "", true, errUndated},

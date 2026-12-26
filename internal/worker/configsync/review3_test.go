@@ -4,7 +4,6 @@ package configsync
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -108,100 +107,6 @@ func TestCodexH1InterruptedRemovalIsNoDeletion(t *testing.T) {
 	res := reproduce(t, matrixOps[2], failNone, boundary{at: "after d/a.md", do: stagedGone}, boundary{at: "journal", n: 1, do: stopHere})
 	if !uncertainAt(res) {
 		t.Fatal("not marked")
-	}
-}
-
-// Codex H1 (b): a journal an older Worker wrote (version 1) says only what
-// was planned; that Worker removed files in place and renamed its staged
-// file over the old one. Each state such a journal can be found with: a
-// path that holds what it held before was not changed and is left; one
-// that holds neither that nor what was to be there is the user's and is
-// left, unmarked; one that holds what was to be there, or nothing where
-// something was, may be the Worker's doing or the user's: it is left as it
-// is and marked, so that neither an unmade deletion nor an unverified file
-// is published. Nothing is changed at any path.
-func TestCodexH1VersionOneJournalStates(t *testing.T) {
-	t.Parallel()
-	for _, op := range matrixOps {
-		for _, c := range []struct {
-			name, holds string
-			uncertain   bool
-		}{
-			{"what it held before", op.before, false},
-			{"what was to be there", op.then, op.before != op.then},
-			{"nothing", "", op.before != ""},
-			{"something else", "the user's\n", false},
-		} {
-			t.Run(op.name+"/the path holds "+c.name, func(t *testing.T) {
-				t.Parallel()
-				dir, state := t.TempDir(), t.TempDir()
-				if err := os.MkdirAll(filepath.Join(dir, tmpDir), 0o755); err != nil {
-					t.Fatal(err)
-				}
-				at := filepath.Join(dir, filepath.FromSlash(matrixPath))
-				if c.holds != "" {
-					if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
-						t.Fatal(err)
-					}
-					if err := os.WriteFile(at, []byte(c.holds), 0o644); err != nil {
-						t.Fatal(err)
-					}
-				}
-				sum := func(s string) string {
-					if s == "" {
-						return absent
-					}
-					return sha256Hex([]byte(s))
-				}
-				l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", RevisionID: "r-from", GitCommit: matrixFrom}
-				if err := l.save(state); err != nil {
-					t.Fatal(err)
-				}
-				head := map[string]any{"version": 1, "fromCommit": matrixFrom, "toCommit": matrixTo,
-					"changes": []change{{Path: matrixPath, Before: sum(op.before), After: sum(op.then)}}}
-				raw, _ := json.Marshal(head)
-				if err := os.WriteFile(filepath.Join(state, journalFile), raw, 0o600); err != nil {
-					t.Fatal(err)
-				}
-				root, err := os.OpenRoot(dir)
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer root.Close()
-				j, err := loadJournal(state)
-				if err != nil || j == nil {
-					t.Fatalf("journal: %v", err)
-				}
-				contents := map[string][]byte{sum(matrixPrev): []byte(matrixPrev)}
-				a := application{dir: state, l: &l, undo: func(p *placer) error {
-					p.old = func(s string) ([]byte, bool) { d, ok := contents[s]; return d, ok }
-					return p.undo()
-				}}
-				if err := (tree{root: root}).recover(a, j, false); err != nil {
-					t.Fatal(err)
-				}
-				var got ledger
-				if _, err := readJSON(filepath.Join(state, ledgerFile), &got); err != nil {
-					t.Fatal(err)
-				}
-				if _, u := got.Uncertain[matrixPath]; u != c.uncertain {
-					t.Fatalf("uncertain %v; want %v (%+v)", u, c.uncertain, got.Uncertain)
-				}
-				if got.GitCommit != matrixFrom {
-					t.Fatalf("the record names %q", got.GitCommit)
-				}
-				now, err := os.ReadFile(at)
-				if err != nil && !os.IsNotExist(err) {
-					t.Fatal(err)
-				}
-				if string(now) != c.holds {
-					t.Fatalf("the path holds %q; it held %q", now, c.holds)
-				}
-				if j, _ := loadJournal(state); j != nil {
-					t.Fatal("the journal is left")
-				}
-			})
-		}
 	}
 }
 

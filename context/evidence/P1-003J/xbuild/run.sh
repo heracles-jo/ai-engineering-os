@@ -3,7 +3,7 @@
 #
 #   XB_HOME=<an empty scratch directory> XB_REPO=<this repository> sh run.sh prep
 #     (with the Go of the repository: mise exec -- sh run.sh prep)
-#   XB_HOME=... sh run.sh all        (or one section: a b c d e f g h i)
+#   XB_HOME=... sh run.sh all        (or one section: a b c d e f g h i j)
 #   python3 analyse_af.py "$XB_HOME/xbrun"; python3 analyse_gi.py "$XB_HOME/xbrun"
 #
 # prep checks out a tree of each build under XB_HOME, copies the driver
@@ -12,7 +12,7 @@
 S=${XB_HOME:?set XB_HOME to a scratch directory}
 R=${XB_RUNS:-$S/xbrun}
 HERE=$(cd "$(dirname "$0")" && pwd)
-MAIN=b0eca3d                 # the Worker of main
+MAIN=${XB_MAIN:-b0eca3d}      # the Worker of main
 NEW=${XB_NEW:-f70a3ac}       # this build (the head of the branch when the runs were made)
 DEVS="86c0978 d02c806 a47726a ad319a7 ea32584 851c537 9a1f65f"
 M=main_$MAIN; N=new_$NEW
@@ -121,10 +121,28 @@ sec_i() {
     xb dev_$c dq-$c write-quiet; xb $N dq-$c follow
   done
 }
+# J. (2026-12-27, journal version 5, main at 7f88986) main stopped at every step of an application, met by this
+# build, which does nothing there; main then goes on. The reference is main alone. And the way out: a directory
+# renamed after the stop, the head back at the first revision, and the scope moved aside before this build starts.
+sec_j() {
+  i=7; while [ $i -le 19 ]; do
+    xb $M j-$i-a write-stop $i; xb $M j-$i-a follow
+    xb $M j-$i-b write-stop $i; xb $N j-$i-b refuse; xb $M j-$i-b follow
+    i=$((i+1))
+  done
+  for i in 10 13 16; do
+    xb $M jw-$i write-stop $i
+    mv "$R/jw-$i/sync/personal/d" "$R/jw-$i/sync/personal/other"
+    xb $M jw-$i head-back; xb $N jw-$i refuse
+    s=$(basename "$(dirname "$(grep -l '"kind": "user"' "$R"/jw-$i/state/config/*/state.json)")")
+    mkdir "$R/jw-$i/aside"; mv "$R/jw-$i/sync/personal" "$R/jw-$i/aside/personal"; mv "$R/jw-$i/state/config/$s" "$R/jw-$i/aside/$s"
+    xb $N jw-$i follow
+  done
+}
 
 case "$1" in
   prep) prep1 $MAIN $M; prep1 $NEW $N; for c in $DEVS; do prep1 $c dev_$c; done ;;
   all) for s in a b c d e f g h i; do sec_$s; done ;;
-  a|b|c|d|e|f|g|h|i) sec_$1 ;;
-  *) echo "usage: run.sh prep | all | a..i" >&2; exit 2 ;;
+  a|b|c|d|e|f|g|h|i|j) sec_$1 ;;
+  *) echo "usage: run.sh prep | all | a..j" >&2; exit 2 ;;
 esac

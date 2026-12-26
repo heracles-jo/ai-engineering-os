@@ -605,32 +605,6 @@ func newPlacer(t tree, j *journal, log journalLog) *placer {
 	return p
 }
 
-// fromVersion1 judges a journal an older Worker wrote (version 1), of an
-// application that did not end, which says only what was planned. That Worker removed a file in place and
-// renamed its staged file over the old one, keeping nothing: what it did
-// cannot be established. A path that holds what it held before was not
-// changed. One that holds neither that nor what was to be there is the
-// user's. Any other (what was to be there, or nothing where something
-// was) is uncertain: it may be the Worker's and may be the user's, and
-// nothing of it is published or undone until the user resolves it. A path
-// that cannot be looked at is an error: the journal stays until it can.
-func (p *placer) fromVersion1() error {
-	for i, c := range p.j.Changes {
-		now, err := p.t.at(c.Path)
-		if err != nil {
-			return fmt.Errorf("configsync: look at %s: %w", c.Path, err)
-		}
-		if now.Sum == c.Before {
-			continue
-		}
-		if now.Sum == c.After || now.Sum == absent {
-			st := p.step(c, i)
-			st.Uncertain, st.Mine = true, now.Sum
-		}
-	}
-	return nil
-}
-
 func (p *placer) close() {
 	if p.d != nil {
 		p.d.close()

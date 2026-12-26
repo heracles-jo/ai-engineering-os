@@ -401,6 +401,13 @@ func TestXB(t *testing.T) {
 		xbFinish(t, e, r, &logs, nil)
 	case "write-quiet":
 		xbWriteQuiet(t, dir, r, logger)
+	case "head-back":
+		// Another PC published what the first revision held again.
+		e := newEnv(t)
+		xbLoad(t, e, dir)
+		e.plane.publish(e.personal, map[string]string{"a.md": "A1\n", "b.md": "B1\n", "c.md": "C1\n", "d/e.md": "E1\n"})
+		xbDump(t, e, filepath.Join(dir, "plane"))
+		xbFinish(t, e, r, &logs, nil)
 	// --- reading ---
 	case "follow", "follow-faulted", "follow-crash", "refuse", "dropped":
 		e := newEnv(t)

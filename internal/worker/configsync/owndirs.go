@@ -41,11 +41,8 @@ import (
 //     intent without an outcome did is read from the level itself by the
 //     next operation there (settle). None is made or removed while the
 //     log cannot be written.
-//   - W6, what is not proven: a step of a journal written before the
-//     directories were recorded (taken as they are, as that build did); a
-//     system that gives no identity of a directory (every level is taken
-//     as the Worker's); a system without directory handles (W2 by name,
-//     right before the operation).
+//   - W6, what is not proven: a system without directory handles (W2 by
+//     name, right before the operation).
 //
 // What the identity is: device and inode where the system gives directory
 // handles, the volume and file index on Windows; elsewhere none.
@@ -58,8 +55,7 @@ const (
 	// before the making. It tells no identity: the directory has none
 	// before it is made. (A build before the ninth review made the
 	// directory in the staging directory first and told its identity
-	// here; so does no build now. Where the system gives no identity, W6,
-	// there is none to tell.)
+	// here; so does no build now.)
 	dirMaking = "making"
 	// dirMade: the directory ID has the name, and is of the Worker's own
 	// making. On the disk before anything is moved into it.
@@ -215,8 +211,6 @@ func (p *placer) settle(level, id string, there bool, born string) error {
 		// its act is the operation that goes through the level now.)
 		return nil
 	}
-	// With no identity (W6), a directory at the name is the one.
-	is := there && (id == e.ID || id == "" || e.ID == "")
 	switch {
 	case e.State == dirMaking:
 		// The making tells no identity: the directory is made at its
@@ -226,7 +220,7 @@ func (p *placer) settle(level, id string, there bool, born string) error {
 		// used as any directory found there, and the Worker does not
 		// remove it.
 		return p.note(dirEvent{Path: level, ID: e.ID, State: dirNot}, false)
-	case is && !(id == e.ID && id != "" && remade(e.Born, born)):
+	case there && id == e.ID && !remade(e.Born, born):
 		return p.note(dirEvent{Path: level, ID: e.ID, Born: e.Born, State: dirNot}, true)
 	}
 	return p.note(dirEvent{Path: level, ID: e.ID, Born: e.Born, State: dirRemoved}, false)
@@ -239,7 +233,8 @@ func (p *placer) settle(level, id string, there bool, born string) error {
 // false); back for an undoing. nil: proven. fs.ErrNotExist: missing, and
 // the Worker may make it (it removed the directory, or st is nil: the
 // look that judges a change, which takes every level as it is; so does a
-// step of a journal written before the directories were recorded, W6).
+// step that has not looked at its way yet: its file is staged, and nothing
+// was done at its path).
 // errUnproven: not the one the step knows. Any other error is of the
 // journal's log.
 //
@@ -271,7 +266,7 @@ func (p *placer) level(st *step, k int, level, id string, there, back bool) erro
 	case !there:
 		// Moved away, or removed, by somebody else.
 		return errUnproven
-	case id == "" || id == known:
+	case id == known:
 		return nil
 	}
 	return errUnproven
@@ -287,7 +282,7 @@ func (p *placer) level(st *step, k int, level, id string, there, back bool) erro
 // its record says when it was made. The reason is kept for what the step
 // is told (unproven).
 func (p *placer) dated(st *step, k int, level, id, born string) error {
-	if st == nil || len(st.Ways) == 0 || id == "" {
+	if st == nil || len(st.Ways) == 0 {
 		return nil
 	}
 	_, was, gone, ok := p.knows(st, k, level)

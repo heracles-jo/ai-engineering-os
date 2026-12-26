@@ -56,7 +56,9 @@ const (
 	// done at each path appended to it (logFile), every record with that
 	// mark, and in both the times of making (journal.RootBorn,
 	// step.WaysBorn, object.Born, dirEvent.Born). One of version 1, which
-	// an older Worker wrote, says only what was planned (recover).
+	// main's build wrote before this work was merged, says only what was
+	// planned: it is taken over only where the application it tells of
+	// ended (errOlderBuild).
 	// Versions 2 to 4 were written only by Workers built from this work
 	// before it was merged, and are refused (loadJournal):
 	// docs/runbooks/RECOVERY.md says what to do then. Version 4 is the one
@@ -729,6 +731,19 @@ func (l *ledger) forward() bool {
 
 func (l ledger) save(dir string) error { return writeJSON(filepath.Join(dir, ledgerFile), l) }
 
+// errOlderBuild: main's build (journal version 1) stopped in an application
+// that did not end. Its journal says what was planned and nothing of what
+// was done, so nothing tells what of the scope is the Worker's and what the
+// user's. That build goes by the paths of the plan, and published the half
+// of a revision under the new name of a directory the user had renamed
+// (Codex R12-H1); so did this one while it finished such a journal. It is
+// left as it is, with the record of before beside it, so that the build
+// that wrote both can still go on.
+var errOlderBuild = errors.New("configsync: an application that the Worker of before began did not end, and its journal does not say what was done: nothing is done in this scope, and what is stored of it is as that Worker left it")
+
+// loadJournal reads the journal in dir, nil where there is none. One of
+// version 1 is read only where the record beside it names its revision: the
+// application ended, and only the journal was left behind.
 func loadJournal(dir string) (*journal, error) {
 	var j journal
 	found, err := readJSON(filepath.Join(dir, journalFile), &j)
@@ -738,11 +753,19 @@ func loadJournal(dir string) (*journal, error) {
 	if j.Version != journalVersion && j.Version != 1 {
 		return nil, fmt.Errorf("configsync: the journal is of version %d, which this Worker does not read: nothing is done in this scope until it is dealt with: %s", j.Version, wayOut)
 	}
+	if j.Version == 1 {
+		var l struct{ GitCommit string }
+		if _, err := readJSON(filepath.Join(dir, ledgerFile), &l); err != nil {
+			return nil, err
+		}
+		if j.ToCommit != l.GitCommit {
+			return nil, fmt.Errorf("%w: %s", errOlderBuild, wayOut)
+		}
+	}
 	j.Steps = map[string]*step{}
 	// The log is read whatever the version of the head: a journal of
 	// version 1 had none when its Worker wrote it, and has the records of
-	// the recovery that took it up since (what it kept aside, what it
-	// marked), under no mark of a journal, as its head has none. Not
+	// the recovery that took it over since (what it kept aside), under no mark of a journal, as its head has none. Not
 	// read, they were cut off by the next recovery, and with them what
 	// that one owed (Codex R5-M1 in the eighth review).
 	raw, err := os.ReadFile(filepath.Join(dir, logFile))

@@ -290,6 +290,13 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 			opened.Close()
 		}
 	}()
+	// The journal is judged before the version of the record, as the Worker
+	// does: beside one that this Worker does not act on, a record of before
+	// stays as it is, and to run the Worker ends nothing.
+	j, err := loadJournal(dir)
+	if err != nil {
+		return nil, err
+	}
 	switch {
 	case l.Version != ledgerVersion && kind == "tenant":
 		return nil, errors.New("configsync: the record of the shared scope was written by a Worker of before; run the Worker, which brings it forward, then try again")
@@ -298,9 +305,7 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 		// forward at its first look.
 		return nil, ErrNoOwnScope
 	}
-	if j, err := loadJournal(dir); err != nil {
-		return nil, err
-	} else if j != nil {
+	if j != nil {
 		return nil, errors.New("configsync: an application did not end; run the Worker so that it is undone, then try again")
 	}
 	if err := realDir(target); err != nil {

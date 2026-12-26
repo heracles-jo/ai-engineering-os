@@ -55,7 +55,8 @@ func keptFlushed(flushed []string) bool {
 	return false
 }
 
-// A journal of version 1 is taken up, and its staging directory is kept
+// A journal of version 1, of an application that ended, is taken over, and
+// its staging directory is kept
 // whole; the name it is kept as is recorded. The recovery is interrupted
 // after the mark, before the names are flushed. The next recovery reads
 // that record, though the journal is of version 1, and flushes the
@@ -64,7 +65,7 @@ func keptFlushed(flushed []string) bool {
 func TestR8CodexM1AVersionOneJournalKeepsItsFlushesOverAStop(t *testing.T) {
 	t.Parallel()
 	dir, state, l, tr := keptScope(t)
-	head := map[string]any{"version": 1, "fromCommit": matrixFrom, "toCommit": matrixTo,
+	head := map[string]any{"version": 1, "fromCommit": matrixTo, "toCommit": matrixFrom,
 		"changes": []change{{Path: "a.md", Before: sha256Hex([]byte("A\n")), After: sha256Hex([]byte("B\n"))}}}
 	raw, _ := json.Marshal(head)
 	if err := os.WriteFile(filepath.Join(state, journalFile), raw, 0o600); err != nil {

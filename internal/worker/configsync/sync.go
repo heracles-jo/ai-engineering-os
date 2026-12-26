@@ -777,7 +777,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		err = l.save(dir)
 		return err != nil, err
 	}
-	if l.forward() {
+	if _, unread := (tree{root: root}).ownJournal(dir); unread == nil && l.forward() {
+		// (Where a journal is left that this Worker does not act on, the
+		// look ends at it below, in recover, and nothing stored is
+		// written: the build that wrote both can go on.)
+		//
 		// A record a Worker of before wrote is written as this one's
 		// before anything is done in the scope: whatever this Worker
 		// leaves here from now on (a path that waits for the user, a
@@ -2961,13 +2965,6 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 				left = errors.Join(left, err)
 			}
 		}
-	case j.Version == 1:
-		if left = p.fromVersion1(); left != nil {
-			break
-		}
-		// (No step of such a journal tells of a move: settleAll had
-		// nothing to judge.)
-		fallthrough
 	default:
 		if a.undo == nil {
 			// A command undoes nothing: the Worker that runs next does.

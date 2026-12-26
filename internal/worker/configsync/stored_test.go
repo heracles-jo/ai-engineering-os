@@ -221,10 +221,11 @@ func TestStoredARecordOfMainIsReadWholeAndWrittenForward(t *testing.T) {
 
 // Upgrade, the journal of main. The two journals are what main's Worker
 // left when it stopped in an application (before a file was placed, and
-// after the last). This Worker reads each as written: every entry of the
-// head with what it held. (What it then does with one is held by the
-// tests of a journal of version 1 and was run on main's own directories:
-// the table.)
+// after the last). Beside a record that names the revision the application
+// came from, as main leaves it, neither is read (errOlderBuild). Beside one
+// that names the revision it went to (main stops there too, between the
+// record and the removal of the journal) each is read as written: every
+// entry of the head with what it held.
 func TestStoredAJournalOfMainIsReadAsWritten(t *testing.T) {
 	t.Parallel()
 	for _, file := range []string{"main-b0eca3d/journal-stopped.json", "main-b0eca3d/journal-placed.json"} {
@@ -238,10 +239,6 @@ func TestStoredAJournalOfMainIsReadAsWritten(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, journalFile), raw, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			j, err := loadJournal(dir)
-			if err != nil || j == nil {
-				t.Fatalf("%v, %v", j, err)
-			}
 			var was struct {
 				Version              int
 				FromCommit, ToCommit string
@@ -253,6 +250,19 @@ func TestStoredAJournalOfMainIsReadAsWritten(t *testing.T) {
 			}
 			if len(was.Changes) != 4 || was.ToRevision == "" || was.FromCommit == "" {
 				t.Fatalf("the file is not what the test says: %+v", was)
+			}
+			if err := (ledger{Version: 2, ScopeID: "s", Kind: "user", GitCommit: was.FromCommit}).save(dir); err != nil {
+				t.Fatal(err)
+			}
+			if j, err := loadJournal(dir); !errors.Is(err, errOlderBuild) || j != nil {
+				t.Fatalf("beside the record of the revision before: %v, %v", j, err)
+			}
+			if err := (ledger{Version: 2, ScopeID: "s", Kind: "user", GitCommit: was.ToCommit}).save(dir); err != nil {
+				t.Fatal(err)
+			}
+			j, err := loadJournal(dir)
+			if err != nil || j == nil {
+				t.Fatalf("%v, %v", j, err)
 			}
 			if j.Version != 1 || j.FromCommit != was.FromCommit || j.ToCommit != was.ToCommit || j.ToRevision != was.ToRevision || !reflect.DeepEqual(j.Changes, was.Changes) {
 				t.Fatalf("read %+v, written %+v", j, was)
@@ -269,13 +279,10 @@ func TestStoredAJournalOfMainIsReadAsWritten(t *testing.T) {
 // record, not a file of the scope. The other scope is followed.
 //
 // The record beside the journal is of this Worker's version, or of the
-// version before (the two builds wrote records of version 2). The record
-// of before is the one thing written: it is brought forward as any is,
-// with every entry as it was (the look writes it before it comes to the
-// journal, which is judged in one place: tree.ownJournal). It is by that
-// record that the commands can name the journal: beside a record of
-// before they would send the user to run the Worker, which does nothing
-// here. Leaving the record was tried and taken back for that reason.
+// version before (the two builds wrote records of version 2). Neither is
+// written: the journal is judged before the record is brought forward
+// (follow, openLocked), and the commands name the journal whatever the
+// version of the record.
 func TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten(t *testing.T) {
 	t.Parallel()
 	later := func(t *testing.T) []byte {
@@ -327,10 +334,6 @@ func TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten(t *test
 				}
 				e.write(kindDirs[kind]+"/a.md", "the user's, saved while the journal waits\n")
 				state, files := storedTree(t, dir), storedTree(t, e.path(kindDirs[kind]))
-				var record map[string]any
-				if err := json.Unmarshal(e.rawRecord(sc), &record); err != nil {
-					t.Fatal(err)
-				}
 				e.restart()
 				for look := range 3 {
 					if err := e.once(); err == nil || !strings.Contains(err.Error(), f.says) {
@@ -351,23 +354,7 @@ func TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten(t *test
 						t.Fatalf("diff: %v", err)
 					}
 				}
-				d := storedDiff(state, storedTree(t, dir))
-				if older {
-					if len(d) != 1 || d[0] != "changed "+ledgerFile {
-						t.Fatalf("beside a record of before, the state of the scope differs by %q", d)
-					}
-					var now map[string]any
-					if err := json.Unmarshal(e.rawRecord(sc), &now); err != nil {
-						t.Fatal(err)
-					}
-					if now["version"] != float64(ledgerVersion) {
-						t.Fatalf("the record is of version %v", now["version"])
-					}
-					now["version"] = record["version"]
-					if !reflect.DeepEqual(now, record) {
-						t.Fatalf("the record was written forward with more than its version changed:\n%v\n%v", record, now)
-					}
-				} else if len(d) != 0 {
+				if d := storedDiff(state, storedTree(t, dir)); len(d) != 0 {
 					t.Fatalf("the state of the scope was written: %q", d)
 				}
 				if d := storedDiff(files, storedTree(t, e.path(kindDirs[kind]))); len(d) != 0 {
@@ -582,9 +569,7 @@ func TestStoredAStoppedUpgradeLeavesMainItsOwnStateOrARecordItDoesNotRead(t *tes
 // record beside each is of this Worker's version or of the version
 // before, and a file is left in the staging directory. At every look the
 // Worker does nothing there: it does not take the journal up, does not
-// refuse it by its version, and does not bring the record forward (in a
-// scope that is followed, a record of before is written forward before
-// the journal is judged: the test above). The commands answer the
+// refuse it by its version, and does not bring the record forward. The commands answer the
 // refusal, which says what to do, and not that the Worker is to be run,
 // which does nothing there. The other scope is followed.
 func TestStoredWhatAnEarlierBuildLeftInARefusedScopeIsLeft(t *testing.T) {

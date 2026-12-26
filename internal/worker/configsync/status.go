@@ -82,6 +82,8 @@ const (
 	CausePathMadeAnew = "path.directory_made_anew"
 	CausePathUndated  = "path.directory_undated"
 	CausePathUnproven = "path.directory_unproven"
+	// An application that main's build began did not end (errOlderBuild).
+	CauseOlderBuild = "journal.older_build"
 	// An application that did not end is left, and is not taken up now.
 	CauseUnfinished = "application.unfinished"
 	// None of these.
@@ -100,7 +102,7 @@ const wayOut = "docs/runbooks/RECOVERY.md 'scope를 옆으로 옮기고 새로 �
 // matter of the log, ADR-024: 'config status' names it.)
 func seeOf(cause string) string {
 	switch cause {
-	case CauseOtherDirectory, CauseRootMadeAnew, CauseRootUndated, CausePathMadeAnew, CausePathUndated, CausePathUnproven:
+	case CauseOlderBuild, CauseOtherDirectory, CauseRootMadeAnew, CauseRootUndated, CausePathMadeAnew, CausePathUndated, CausePathUnproven:
 		return "'config status', which names the path; " + wayOut
 	}
 	return "docs/runbooks/RECOVERY.md"
@@ -129,6 +131,8 @@ func causeOf(err error) string {
 		return CausePathUndated
 	case errors.Is(err, errUnproven):
 		return CausePathUnproven
+	case errors.Is(err, errOlderBuild):
+		return CauseOlderBuild
 	case errors.Is(err, errUnfinished):
 		return CauseUnfinished
 	}
@@ -197,8 +201,9 @@ func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 // it), or a path of it waits for a directory above it (W4: moved,
 // replaced, made anew, or nothing says when it was made). "" where no
 // journal is left, or the Worker takes it up by itself at its next look.
-// Nothing is done with the journal here, and a journal that cannot be read
-// says nothing here (the commands say that).
+// So does the journal of an application main's build did not end
+// (errOlderBuild). Nothing is done with the journal here, and one that
+// cannot be read says nothing here (the commands say that).
 //
 // The status did not begin the journal, so it reads it as a Worker does
 // that starts now. A Worker that began it itself and is still running
@@ -209,6 +214,9 @@ func waitingIn(dir string, root *os.Root) string {
 	j, err := (tree{root: root}).ownJournal(dir)
 	if errors.Is(err, errOtherDirectory) {
 		return fmt.Sprintf("%s (the directory given is %s)", err, root.Name())
+	}
+	if errors.Is(err, errOlderBuild) {
+		return err.Error()
 	}
 	if err != nil || j == nil {
 		return ""
