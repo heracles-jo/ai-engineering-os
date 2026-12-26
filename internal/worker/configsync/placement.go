@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"os"
 	"path"
-	"slices"
 	"strconv"
 	"syscall"
 	"time"
@@ -1545,17 +1544,6 @@ func (p *placer) spotAt(st *step, name string) *object {
 	return nil
 }
 
-// unspot forgets the file the Worker made at name: it is gone from there
-// (the path's file was moved onto it, or somebody removed it), and its
-// identity names nothing of the Worker's from now on.
-func (p *placer) unspot(st *step, name string) {
-	sum := sha256Hex(p.spotText())
-	st.Own = slices.DeleteFunc(st.Own, func(o object) bool { return o.Name == name && o.Sum == sum })
-	if len(st.Own) == 0 {
-		st.Own = nil
-	}
-}
-
 // takeOnto moves the file at the path at onto the file the Worker made at
 // the name to of the staging directory (pr.spot), through via, the proven
 // way of the path (tree.moveOnto). Where the name does not hold that
@@ -1913,9 +1901,9 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		// path the application had not come to; of a file taken back
 		// (moveDraw), the Worker's file stands at the path still, and the
 		// undoing takes it from there. Where it is gone from
-		// the name, its record goes (the identity names nothing of the
-		// Worker's), and the two ends say the rest: the move was made, or
-		// somebody removed the Worker's file.
+		// the name, the two ends say the rest: the move was made, or
+		// somebody removed the Worker's file. (Its record names nothing
+		// then: no other file holds the mark of this journal.)
 		//
 		// The record that says so needs no flush of its own: until the
 		// log is flushed, before the staging directory is cleaned
@@ -1928,7 +1916,6 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 			}
 			return there, x, nil
 		}
-		p.unspot(st, name)
 	}
 	switch kind {
 	case moveTake, moveDraw:
