@@ -363,13 +363,15 @@ func (h *pin) is(o *object) bool {
 
 // uncertainly says of an object that is o (is) that it may be another all
 // the same, made anew with the content under the identity o had: it was
-// made at another time than o, or the time is known of one of the two
-// only (a journal without it). It is asked where the Worker would take
-// the object from its path, or delete it, and take what the user made
-// again for its own: there such an object is neither the Worker's nor
-// known to be the user's. Everywhere else is loses nothing. (A time known
-// of neither says nothing: ADR-037, limit (나).)
-func (h *pin) uncertainly(o *object) bool { return h.is(o) && h.o.Born != o.Born }
+// made at another time than o, or nothing says when one of the two was
+// made (the file system, or a journal without it). It is asked where the
+// Worker would take the object from its path, or delete it, and take what
+// the user made again for its own: there such an object is neither the
+// Worker's nor known to be the user's, and identity and content alone
+// never take it away. Everywhere else is loses nothing.
+func (h *pin) uncertainly(o *object) bool {
+	return h.is(o) && (h.o.Born == "" || h.o.Born != o.Born)
+}
 
 // placer places the changes of one application, keeping its journal.
 type placer struct {
@@ -2514,7 +2516,12 @@ func (p *placer) clean() (int, error) {
 		}
 		mine := false
 		for k := range gone {
-			if h.is(&gone[k]) && !h.uncertainly(&gone[k]) {
+			// Where nothing says when files are made, this run's own are
+			// the ones it recorded (the names of the staging directory
+			// are the Worker's: owner decision 29, item 2). What a run
+			// before left is kept there.
+			ours := !p.left && h.o.Born == "" && gone[k].Born == ""
+			if h.is(&gone[k]) && (ours || !h.uncertainly(&gone[k])) {
 				mine = true
 				break
 			}

@@ -2738,7 +2738,7 @@ func (t tree) takeUp(a application) error {
 	j, err := t.ownJournal(a.dir)
 	if err != nil {
 		if errors.Is(err, errOtherDirectory) {
-			return errors.Join(err, t.markLeft(a, j))
+			return errors.Join(err, t.markLeft(a, j, err))
 		}
 		return err
 	}
@@ -2765,14 +2765,25 @@ func (j *journal) ended(l ledger) bool { return j.ToCommit == l.GitCommit || j.K
 // one whose files a look reads against the record and publishes, once no
 // journal stops it. Any other directory is made the record's anew first
 // (ledger.rebind), after which nothing found there is taken for a removal
-// or a change of the revision's files; the shared scope publishes nothing.
+// or a change of the revision's files. The shared scope publishes nothing,
+// and is marked only where the directory has the journal's identity and
+// nothing says when it was made (why: errRootUndated): there what the
+// Worker put may be a file the user made again, and stays until the user
+// says which is right. A path there that holds nothing is not marked.
 // What is marked already is not written again.
-func (t tree) markLeft(a application, j *journal) error {
-	if j.ended(*a.l) || !a.l.marked() || a.l.Dir == "" {
+func (t tree) markLeft(a application, j *journal, why error) error {
+	if j.ended(*a.l) {
 		return nil
 	}
-	if here, err := t.mark(); err != nil || here != a.l.Dir {
-		return err
+	if a.l.marked() {
+		if a.l.Dir == "" {
+			return nil
+		}
+		if here, err := t.mark(); err != nil || here != a.l.Dir {
+			return err
+		}
+	} else if !errors.Is(why, errRootUndated) {
+		return nil
 	}
 	u := map[string]conflict{}
 	for _, c := range j.Changes {
@@ -2783,6 +2794,11 @@ func (t tree) markLeft(a application, j *journal) error {
 		mine := unsafe
 		if now, err := t.at(c.Path); err == nil {
 			mine = now.Sum
+		}
+		if mine == absent && !a.l.marked() {
+			// Nothing of anybody's is there: the shared scope's file is
+			// written again.
+			continue
 		}
 		u[c.Path] = conflict{Base: c.Before, Mine: mine, Theirs: c.After}
 	}
