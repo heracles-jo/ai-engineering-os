@@ -553,10 +553,14 @@ func (s *Syncer) refuses(sc Scope, name, dir, target string, root *os.Root) (ref
 		s.probed[sc.ID] = probedDir{dir: at}
 		return false, nil
 	case errors.Is(err, errNoSwap):
-		u := refusalIn(sc.ID, sc.Kind, dir, target, root)
+		// The refusal is an error for the commands that return it. The log
+		// is given none (ADR-024): the fixed code and what was left there,
+		// read out of it here. Its text is what the status says.
+		left := refusalIn(sc.ID, sc.Kind, dir, target, root)
+		journalLeft, stagingLeft := left.Journal, left.Staged
 		s.probed[sc.ID] = probedDir{dir: at, refused: true}
 		s.log.Warn("a scope is not synced: the file system of its directory cannot exchange two files in one step or rename without replacing; nothing is applied, published or removed there (see 'config status')",
-			"scope", sc.ID, "dir", name, "code", UnsupportedFileSystem, "journalLeft", u.Journal, "stagingLeft", u.Staged)
+			"scope", sc.ID, "dir", name, "code", UnsupportedFileSystem, "journalLeft", journalLeft, "stagingLeft", stagingLeft)
 		return true, nil
 	case errors.Is(err, errUnsafePath):
 		// A link or a file stands where the staging directory goes: it
