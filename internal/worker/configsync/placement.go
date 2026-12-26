@@ -471,13 +471,22 @@ func (t tree) begin(j *journal, log journalLog) (*placer, error) {
 		j.Steps = map[string]*step{}
 	}
 	p := newPlacer(t, j, log)
+	begun := false
+	// The staging directory is held only by a placer that is handed on:
+	// not after an error, and not when a panic passes through here
+	// (tree.apply).
+	defer func() {
+		if !begun {
+			p.close()
+		}
+	}()
 	if err := p.t.sweep(); err != nil {
 		return nil, err
 	}
 	if err := p.ensure(); err != nil {
-		p.close()
 		return nil, err
 	}
+	begun = true
 	return p, nil
 }
 

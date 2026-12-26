@@ -528,6 +528,9 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		if err != nil {
 			return unresolved(p, err)
 		}
+		// Also when a panic passes through (tree.apply).
+		defer pl.close()
+		defer log.close()
 		err = pl.stage(c, content)
 		if err == nil {
 			err = pl.commit(c)

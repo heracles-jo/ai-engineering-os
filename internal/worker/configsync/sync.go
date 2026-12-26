@@ -2472,6 +2472,14 @@ func (t tree) apply(a application, j *journal) error {
 	if err != nil {
 		return err
 	}
+	// What the run holds open (the staging directory, the journal's log)
+	// is closed below, before what it left is taken up. It is closed also
+	// when a panic passes through here: that ends the Worker, which
+	// recovers none, but a test that ends a run so, as the death of the
+	// process, goes on in the same process, where a run that died holds
+	// nothing open. Closing again is nothing.
+	defer p.close()
+	defer log.close()
 	err = t.forward(p, a, j.Changes)
 	log.close()
 	p.close()
@@ -2927,6 +2935,9 @@ func (s *Syncer) put(ctx context.Context, dir string, t tree, r repo, l *ledger,
 	if err != nil {
 		return 0, err
 	}
+	// Also when a panic passes through (tree.apply).
+	defer p.close()
+	defer log.close()
 	err = p.stage(changes, content)
 	if err == nil {
 		err = p.commitAll(changes, true)
