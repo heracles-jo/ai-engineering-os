@@ -48,8 +48,8 @@ const (
 	// does not know of it (the paths that wait for the user, the proposals
 	// not answered: Codex R5-H9).
 	//
-	// PROPOSED, not approved: raising the version changes a stored format
-	// (ADR-018 decision 5) and waits for the owner's approval.
+	// Raising the version changes a stored format (ADR-018 decision 5):
+	// the owner approved it (decision 29 of 2026-12-26, item 5; ADR-037).
 	ledgerVersion = 3
 	// journalVersion is the form of the journal: 4 is a head written once
 	// (journalFile), with the mark of this journal (Gen), and what was
@@ -165,9 +165,9 @@ type conflict struct {
 	// directory Mine was found in: tree.self of the tree it was read
 	// through, written in the same save as Mine (markUncertain, sees).
 	// resolve acts only in that directory (foundHere). "" where the
-	// system gives no identity, and in a mark written before. An
-	// addition to the PROPOSED version 3 of this record, awaiting the
-	// owner's approval with it (ADR-018 decision 5).
+	// system gives no identity, and in a mark written before. Part of
+	// version 3 of this record as the owner approved it (decision 29,
+	// item 5).
 	In string `json:"in,omitempty"`
 }
 
