@@ -1,0 +1,132 @@
+task P1-005C의 delivery(pr, ci, review, approval, merged, main_verified)의 근거를 돌리고 조회한 기록
+2026-12-26(KST. UTC로는 2026-12-26T04:45Z–04:51Z), PR #58이 main에 들어간 뒤의 기록을 맡은 agent. branch agent/P1-GATE-5의 worktree에서 돌렸다(그 branch는 main b329f7b를 합친 commit 위에 있다. origin/main은 b329f7b). 조회는 읽기만 한다.
+ADR-029 결정 5가 YES의 근거로 적는 것: ci는 PR의 최신 commit의 run id. main_verified는 점검 도구의 MERGED_INTO_MAIN, merge 뒤 main의 CI run, 그 뒤에 되돌려지지 않았다는 확인.
+PR #58은 자기 delivery의 merged와 main_verified를 채울 수 없다(merge 뒤의 사실이다): 그래서 그 뒤의 기록 변경(branch agent/P1-GATE-5)이 싣는다.
+꼴은 context/evidence/P1-004J/delivery_check.txt와 같다. 계정의 이름은 싣지 않았다: 글쓴이와 merge한 쪽은 "저장소 소유자의 계정인가"의 참·거짓으로만 옮겼다.
+
+## 1. PR #58과 그 최신 commit의 CI run (pr, ci)
+
+$ gh pr view 58 --json state,mergedAt,mergeCommit,headRefOid   (2026-12-26T04:45Z. 값만 옮겼다)
+state MERGED, mergedAt 2026-12-26T04:20:57Z, mergeCommit b329f7b46396d812151153ee22fdf785fdcefb78, headRefOid eb02ed5ffd1fc1488909c1fdcc2d7c06b88ab06b
+$ gh pr view 58 --json mergedBy   (같은 때. mergedBy의 login이 gh repo view --json owner의 login과 같은가만 옮겼다)
+true
+$ gh run list --commit eb02ed5ffd1fc1488909c1fdcc2d7c06b88ab06b --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt   (2026-12-26T04:45Z)
+[{"conclusion":"success","createdAt":"2026-12-26T03:58:52Z","databaseId":51893634771,"event":"pull_request","headBranch":"agent/P1-005C-1","status":"completed","updatedAt":"2026-12-26T04:12:27Z"}]
+$ gh run view 51893634771 --json headSha,event,status,conclusion,attempt,jobs   (같은 때. job마다 이름과 결과만 옮겼다)
+headSha eb02ed5ffd1fc1488909c1fdcc2d7c06b88ab06b, event pull_request, status completed, conclusion success, attempt 1
+linux amd64 (go, web, docs)   success
+linux amd64 (e2e)             success
+linux amd64 (compose)         success
+linux amd64 (integration)     success
+macos arm64 (go)              success
+그 commit의 run은 이 하나다. 이것은 PR의 run이다: 아래 2의 main의 run과 다른 run이다.
+
+## 2. merge 뒤 main의 CI run (main_verified)
+
+$ gh run list --commit b329f7b46396d812151153ee22fdf785fdcefb78 --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt   (2026-12-26T04:45Z)
+[{"conclusion":"success","createdAt":"2026-12-26T04:21:00Z","databaseId":51895990888,"event":"push","headBranch":"main","status":"completed","updatedAt":"2026-12-26T04:33:52Z"}]
+$ gh run view 51895990888 --json headSha,event,status,conclusion,attempt,jobs   (같은 때. job마다 이름, 결과, 시작과 끝만 옮겼다)
+headSha b329f7b46396d812151153ee22fdf785fdcefb78, event push, status completed, conclusion success, attempt 1
+linux amd64 (integration)     success   04:21:03Z–04:33:51Z
+linux amd64 (compose)         success   04:21:03Z–04:22:19Z
+linux amd64 (e2e)             success   04:21:03Z–04:23:35Z
+linux amd64 (go, web, docs)   success   04:21:03Z–04:24:32Z
+macos arm64 (go)              skipped
+macos job은 push의 run에서 돌지 않는다(.github/workflows/ci.yml의 그 job: if: github.event_name == 'pull_request'). skipped는 통과가 아니라 돌지 않은 것이다. 같은 tree의 PR run(위 1)에서는 success였다.
+$ gh run view --job <linux amd64 (integration)의 job> --log | grep -E 'ok  .*internal/(tenant|identity)'   (2026-12-26T04:47Z. Go package의 결과 줄만 옮겼다)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	2.588s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	8.214s
+$ gh run view --job <linux amd64 (go, web, docs)의 job> --log | grep -E 'ok  .*internal/(tenant|identity)'   (같은 때)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	0.327s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	0.006s
+그 log는 package마다 한 줄을 내고 test의 이름은 내지 않는다.
+
+## 3. 점검 도구의 판정과 되돌려지지 않았다는 확인 (merged, main_verified)
+
+$ python3 scripts/pr-audit.py   (exit status 1. 머리 줄, PR #56–#60의 줄, 끝 줄만 옮겼다)
+origin/main b329f7b, 61 pull requests
+#56 agent/P1-004K-1 -> main head 179def3 merge a1836d8 MERGED_INTO_MAIN
+#57 agent/P1-004J-1 -> main head e9249b1 merge 14ac171 MERGED_INTO_MAIN
+#58 agent/P1-005C-1 -> main head eb02ed5 merge b329f7b MERGED_INTO_MAIN
+#59 agent/P1-004M-1 -> main head 92d2210 merge c57fd0f MERGED_INTO_MAIN
+#60 agent/OPS-016-1 -> main head f34a3f6 merge c9097a8 MERGED_INTO_MAIN
+merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 3
+exit status 1은 PR #58 때문이 아니다: 앞서부터 있던 셋(merge된 PR #24, #26, #32) 때문이다(context/evidence/P1-004J/delivery_check.txt의 3이 그 줄을 싣는다).
+$ git rev-parse 'b329f7b^{tree}' 'eb02ed5^{tree}'
+390820392d17086dccf96234fc6a2ef4fbb64648
+390820392d17086dccf96234fc6a2ef4fbb64648
+main의 tree가 리뷰와 CI를 지난 eb02ed5의 tree와 같다.
+$ git log -1 --format='%h parents: %p' b329f7b
+b329f7b parents: 14ac171
+$ git log --oneline b329f7b..origin/main | wc -l   (git fetch 뒤. origin/main은 b329f7b)
+0
+b329f7b는 읽은 때의 origin/main 자신이다: 그 뒤의 main commit이 없다.
+$ git ls-remote --heads origin agent/P1-004J-1 agent/P1-004K-1 agent/P1-004M-1 agent/P1-005C-1
+e9249b1979f44dd9c24b8c1be7377ea733d5b31d	refs/heads/agent/P1-004J-1
+179def3234bf34e0f0ca81f631762176bd6b0ae8	refs/heads/agent/P1-004K-1
+92d221030f90effe8cf7ab2406b47f6cdb7b1b8f	refs/heads/agent/P1-004M-1
+eb02ed5ffd1fc1488909c1fdcc2d7c06b88ab06b	refs/heads/agent/P1-005C-1
+네 branch는 지워지지 않았다.
+$ git merge-base --is-ancestor f9a6662 origin/main; echo "exit $?"
+exit 1
+$ git merge-base --is-ancestor 4a8e61a origin/main; echo "exit $?"
+exit 1
+번호만 옮긴 commit 둘(PR #58의 f9a6662, PR #57의 4a8e61a)은 main의 이력에 없다: 두 PR 모두 squash로 들어왔다(BL-281의 줄 `PR #58 기록 확인 리뷰(554d27e) / Claude reviewer L2`가 이 확인을 청했다).
+
+## 4. 승인과 리뷰의 댓글 (approval, review)
+
+$ gh pr view 58 --json comments   (2026-12-26T04:45Z. 댓글마다 자리, 만든 때, 글쓴이가 저장소 소유자의 계정인가만 옮겼다)
+pull/58#issuecomment-8079136355 createdAt 2026-12-25T23:34:01Z author_is_repository_owner true
+pull/58#issuecomment-8084393333 createdAt 2026-12-26T04:20:28Z author_is_repository_owner true
+issuecomment-8079136355가 승인의 기록이다(head 554d27e와 승인 범위를 든다). issuecomment-8084393333은 merge 전 마지막 확인이다(head eb02ed5: 기록 commit의 리뷰 네 회차의 판정, CI run 51893634771, base).
+$ git diff --stat 554d27e eb02ed5 -- . ':!context'
+ docs/adr/ADR-035.md | 52 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 52 insertions(+)
+$ git diff --stat 554d27e eb02ed5 -- internal docs/adr/ADR-012.md
+(출력 없음)
+승인의 댓글이 든 head와 merge된 head 사이에 context/ 밖에서 다른 것은 docs/adr/ADR-035.md 하나이고 그것은 main에서 온 것이다(PR #60, c9097a8). 이 task가 바꾼 제품 code·test(internal/tenant, internal/identity)와 ADR-012에는 차이가 없다.
+
+## 5. main에 있는 것 (BL-026과 BL-031의 verification_evidence)
+
+$ git ls-tree --name-only origin/main context/evidence/P1-005C/
+context/evidence/P1-005C/README.md
+context/evidence/P1-005C/conservation_check.txt
+context/evidence/P1-005C/mutations.py
+context/evidence/P1-005C/registry_rules_check.txt
+context/evidence/P1-005C/review_findings.json
+context/evidence/P1-005C/run.py
+$ git grep -n '^func <이름>(' origin/main -- internal   (이름마다 한 번씩. 파일과 줄만 옮겼다)
+TestResetWinsOverInFlightLogin           internal/identity/identity_integration_test.go:672
+TestAdvisoryLockDeadline                 internal/tenant/lock_test.go:52
+TestKeyLockContext                       internal/tenant/lock_test.go:104
+TestCreateProjectKeyTimeout              internal/tenant/service_integration_test.go:475
+TestIdempotentWaitsPastTenantLimit       internal/tenant/service_integration_test.go:517
+TestProjectMutationLocks                 internal/tenant/service_integration_test.go:678
+TestReplayStoredProject                  internal/tenant/service_integration_test.go:746
+TestTenantListBound                      internal/tenant/service_integration_test.go:717
+TestExpiredSweepBound                    internal/tenant/service_integration_test.go:728
+TestUnknownLoginChecksDummy              internal/identity/identity_test.go:181
+TestAcquireWaitIsBounded                 internal/identity/identity_test.go:142
+TestTriggerSerialisesOwnerRemoval        internal/tenant/members_integration_test.go:204
+TestOwnersCannotRemoveEachOtherAtOnce    internal/tenant/members_integration_test.go:187
+
+이 기록의 작성자가 다시 돌린 것(macOS arm64. main b329f7b를 합친 tree에서: 그 tree의 cmd, internal, api, db, context/evidence/P1-005C/는 origin/main의 것과 같다 — git diff --stat origin/main HEAD -- cmd internal api db context/evidence/P1-005C의 출력 없음).
+$ python3 context/evidence/P1-005C/run.py   (DB 없이. exit status 0. 출력 전체)
+integration skipped (AEOS_TEST_DATABASE_URL unset)
+P0-003 detected=0/0
+P0-004 detected=15/15
+P1-005A detected=6/6
+P1-005B detected=13/13
+P1-005C detected=5/5
+historical detected=34 total detected=39
+$ python3 context/evidence/P1-005C/run.py   (폐기용 PostgreSQL 18.7 container의 AEOS_TEST_DATABASE_URL을 실행 환경에만 주었다: scripts/test-integration.sh가 쓰는 image와 같은 것을 같은 꼴로 띄우고 끝난 뒤 지웠다. 2026-12-26T04:46:00Z–04:48:43Z. exit status 0. 결과의 줄)
+P0-003 detected=7/7
+P0-004 detected=15/15
+P1-005A detected=20/20
+P1-005B detected=44/44
+P1-005C detected=12/12
+historical detected=86 total detected=98
+$ go test -tags integration -count=2 -p 1 ./internal/tenant/... ./internal/identity/...   (같은 꼴의 폐기용 container. 2026-12-26T04:49:37Z–04:50:40Z. exit status 0)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	29.922s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	28.345s
+container는 두 번 모두 지워졌다(docker ps -a --filter label=aeos.owner=local에 남은 것이 없다). 접속 URL과 비밀번호는 적지 않았다(실행마다 새로 만든 값이고 그 process 밖으로 나가지 않았다).

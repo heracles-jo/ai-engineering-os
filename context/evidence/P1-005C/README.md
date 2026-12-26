@@ -881,4 +881,44 @@ task의 `delivery.approval`을 `YES`와 이 기록으로 적었다. registry의 
 | 더한 줄의 비공개 정보 검사(`git diff cfc2512`의 더한 줄 488개(빈 줄 28개를 포함한다)에서 host 이름, IP 주소, e-mail 주소, 계정 이름, home 경로와 임시 경로, token 꼴을 찾았다) | 나온 것은 이 저장소의 공개 주소 하나뿐이다: task 목록의 한 줄이 통째로 다시 적히면서 함께 든 앞의 글의 PR 댓글 주소다. 낱말 단위로 견주면(`git diff --word-diff`) 더한 글에는 하나도 없다 |
 | `mise exec -- make check` | 돌리지 않았다: `context/` 밖에서 바뀐 것이 없다(`git diff --stat cfc2512 -- . ':!context'`가 비어 있다) |
 
-작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: 이 절의 commit. 이 commit의 CI run은 올린 뒤에 돈다.
+작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: 이 절의 commit. 이 commit의 CI run은 올린 뒤에 돈다. (2026-12-26 고침: 이 절의 commit은 `eb02ed5`다. 두 reviewer가 `cfc2512..eb02ed5`를 읽었고 둘 다 PASS로 냈다. 그 commit의 CI run 51893634771은 첫 시도에서 성공으로 끝났다. PR #58은 그 head에서 main에 들어갔다: 아래 "merge 뒤의 기록: task P1-005C는 DONE이다 (2026-12-26)".)
+
+## merge 뒤의 기록: task P1-005C는 DONE이다 (2026-12-26)
+
+PR #58이 main에 들어간 뒤에, branch `agent/P1-GATE-5`에서 조정 agent가 맡긴 기록 agent(Claude)가 적었다. 그 branch에 main `b329f7b`를 먼저 합쳤다(충돌한 파일이 없었다). 제품 code와 test, 지침 문서, gate 파일은 고치지 않았다.
+
+| 무엇 | 사실 | 읽은 것 |
+|---|---|---|
+| merge | PR #58이 2026-12-26T04:20:57Z(KST 13:20)에 head `eb02ed5`에서 main에 들어갔다. squash merge `b329f7b`(부모는 `14ac171` 하나). main의 tree가 `eb02ed5`의 tree와 같다 | `gh pr view 58`, `git rev-parse` |
+| PR의 마지막 commit의 CI | run 51893634771(`eb02ed5`, pull_request): 첫 시도에서 success, job 다섯 성공 | `gh run view` |
+| merge 뒤 main의 CI | run 51895990888(`b329f7b`, push): 첫 시도에서 success. linux amd64의 job 넷 성공, macos arm64 (go)는 skipped(push에서는 돌지 않는다) | `gh run view` |
+| 점검 도구 | `#58 agent/P1-005C-1 -> main head eb02ed5 merge b329f7b MERGED_INTO_MAIN` | `python3 scripts/pr-audit.py` |
+| 마지막 확인 리뷰(`cfc2512..eb02ed5`) | Codex CLI: PASS(R4-L1, R4-L2를 닫음, 새 지적 없음). 새 문맥의 Claude reviewer: PASS(N-1, L-3, L-4를 닫음, 새 low L-5) | 두 보고서의 전문(저장소에 없다), PR의 댓글 issuecomment-8084393333 |
+| 승인 | PR의 댓글 issuecomment-8079136355(head `554d27e`). 그 head와 `eb02ed5` 사이에 `internal`과 `docs/adr/ADR-012.md`의 차이가 없다 | `git diff --stat` |
+
+명령과 출력은 [`delivery_check.txt`](delivery_check.txt)에 있다. task의 `delivery`의 여섯 칸(pr, ci, review, approval, merged, main_verified)을 이 사실로 적었다: 글이 있던 넷은 앞의 글을 "앞의 기록" 뒤에 그대로 두었고(approval은 뒤에 덧붙였다), `merged`와 `main_verified`의 앞의 값 `NO`는 새 값의 끝에 적었다.
+
+**task P1-005C는 DONE이다.** 같은 변경에서 이 task의 항목 둘을 닫았다(registry 규칙 3, ADR-036 적용 세부 2).
+
+| 항목 | 닫기 전 | 수용 기준에 댄 것 | 남은 것 |
+|---|---|---|---|
+| BL-026 | READY, Low, `no` | "변형 목록과 실행 script가 증거 directory에 있고 한 명령으로 다시 돌아 같은 검출 수를 낸다.": `mutations.py`와 `run.py`가 main에 있다. 닫기 전에 다시 돌렸다(아래) | 없다. runner에 대한 리뷰의 low 둘은 BL-281의 줄이다 |
+| BL-031 | READY, Low, `merge` | 수용 기준의 두 문장과 옮겨 온 구절 둘을 구절마다 main의 test에 대었다(`verification_evidence`의 (1)–(4)). 줄 열셋의 처리는 줄마다의 `evidence`에 있다 | 이 항목의 것은 없다. 하지 않은 줄의 일과 남은 일은 BL-281, BL-282, BL-283, BL-284, BL-032, BL-008, BL-188에 열려 있다 |
+
+**BL-031의 옮겨 온 첫 구절의 읽기**(위 "조정 agent가 정할 것" 10이 이 항목을 닫는 변경에 남긴 것). 구절 "advisory lock 대기에 상한이 있고 넘으면 정해진 오류로 답하며"는 tenant 자신의 작업(createTenant, createProject, 구성원 변경)의 몫으로 채워진 것으로 읽었다. 조정 agent가 1차 뒤에 그 줄을 ADR-012 한계 14(tenant의 작업)로 읽은 것(위 "1차의 결정")을 따랐다: 이 기록이 새로 정한 읽기가 아니다. 같은 key lock을 `tenant.Idempotent`로 쓰는 다른 작업과 그 밖의 대기의 몫은 BL-284가 그 구절의 글을 그대로 싣고 소유자에게 묻는다. BL-031의 `source_acceptance`에 그 구절의 `moved`를 적었다(간 곳 BL-284, 나눈 것이라는 `replaced`). **이 읽기가 맞는지는 이 기록의 독립 리뷰가 본다**: 맞지 않다고 나오면 BL-031은 닫힌 항목이 아니라 남은 몫이 있는 항목이다.
+
+**"조정 agent가 정할 것" 9**(PR #58의 merge 승인이 한도를 두지 않은 대기를 받아들인 한계로 만드는가)는 이 기록도 정하지 않았다. 승인의 기록이 적은 범위의 끝 문장("그 외 lock과 설정 게시·rollback·Worker 폐기 동작은 기존대로 유지")과 그 기록이 스스로 적은 한정("미결 사항에 대한 포괄적 승인이 아닙니다")을 BL-284의 `note`에 사실로 옮겼다. BL-284는 소유자의 답을 기다리는 그대로다.
+
+**이 task가 만든 항목 넷의 `related_pr`.** BL-281–BL-284의 `related_pr`은 null 그대로다: 그 칸은 그 항목의 일을 한 PR을 적고(ADR-036 적용 세부 2, 위 "자체 점검"), 그런 PR은 아직 없다. 나온 PR은 `source_pr`(58)이 적는다. BL-281과 BL-282의 `dependencies`의 "PR #58이 main에 들어간 뒤다"에는 채워졌다는 날짜 단 글을 더했다. 두 항목의 상태는 SCHEDULED 그대로다(줄마다의 계기는 그대로다).
+
+**닫기 전에 다시 돌린 것**(이 기록의 작성자, macOS arm64, main `b329f7b`를 합친 tree. 출력은 `delivery_check.txt`의 5).
+
+| 명령 | 결과 |
+|---|---|
+| `python3 context/evidence/P1-005C/run.py` (DB 없이) | 0. `historical detected=34 total detected=39` |
+| 같은 명령 (폐기용 PostgreSQL 18.7 container, 2분 43초) | 0. `P0-003 detected=7/7`, `P0-004 detected=15/15`, `P1-005A detected=20/20`, `P1-005B detected=44/44`, `P1-005C detected=12/12`, `historical detected=86 total detected=98` |
+| `go test -tags integration -count=2 -p 1 ./internal/tenant/... ./internal/identity/...` (같은 꼴의 container) | 둘 다 ok(29.9 s, 28.3 s) |
+
+**리뷰의 장부.** [`review_findings.json`](review_findings.json)에 9차(확인, `eb02ed5`: 둘 다 PASS)를 더했다. merge 전에는 그 회차의 결과가 PR의 댓글에만 있었다(마지막 확인은 그 확인이 본 commit에 들어갈 수 없다). 닫힌 것 다섯: Codex CLI의 R4-L1·R4-L2, Claude reviewer의 N-1·L-3·L-4(두 보고서의 "Closing table"의 "CLOSED"). 새 지적 하나: Claude reviewer의 L-5(low). 그 reviewer가 같은 보고서에 날짜를 달아 덧붙인 글("L-5 is (b): residual work that is already carried by a registry line as it stands at eb02ed5.")을 `clarification`에 옮기고, 새 줄을 더하지 않고 BL-086의 그 줄을 가리키는 등록으로 적었다. 처분이 바뀐 다섯은 앞의 처분을 `disposition.earlier`에 지닌다. 지금의 수: 지적 46 가운데 낸 reviewer가 닫은 것 31, registry의 줄로 등록해 열려 있는 것 12, 고쳤다고 적고 확인을 기다리는 것 3(구현의 독립 리뷰 1차와 2차의 low 셋: reviewer B의 L8과 N1, reviewer A의 R2-L1. 앞의 commit들에 있던 그대로다). task P1-004J의 장부는 고치지 않았다: 그 회차에 그 장부의 지적 가운데 닫히거나 새로 난 것이 없다.
+
+**이 절이 하지 않은 것.** Codex CLI가 9차에 적은, 이 PR의 것이 아닌 앞의 기록 하나(task P1-003J의 `delivery`가 PR이 없다고 적는다)는 고치지 않았다: 그 task의 기록(PR #50의 branch)의 것이다. 작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: 이 절을 실은 기록의 commit들(branch `agent/P1-GATE-5`).
