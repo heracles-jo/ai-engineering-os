@@ -24,10 +24,10 @@ const (
 	MaxFiles      = 2000
 	MaxTotalBytes = 16 << 20
 	// MaxSegment is the longest name and MaxDepth the most names a path
-	// may have.
+	// may have, MaxPathBytes the longest path.
 	MaxSegment   = 100
 	MaxDepth     = 16
-	maxPathBytes = 400
+	MaxPathBytes = 400
 )
 
 // PathChar reports whether c may be in a name of a path.
@@ -54,7 +54,7 @@ var (
 
 // CheckPath returns the rule a path breaks, or "".
 func CheckPath(path string) string {
-	if path == "" || len(path) > maxPathBytes {
+	if path == "" || len(path) > MaxPathBytes {
 		return "path.length"
 	}
 	segments := strings.Split(path, "/")
