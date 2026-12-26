@@ -306,6 +306,10 @@ type Syncer struct {
 	// the proposal built there last met its deadline, in this process:
 	// the objects it had written are still there (propose).
 	outgoing map[string]bool
+	// journals is, by state directory of a scope, the mark of the journal
+	// this Worker last began there, in this process (tree.began): any
+	// other journal found there was left by a run before.
+	journals map[string]string
 	// began is when the look that runs began: the memories of failures
 	// count from it, as the interval does.
 	began time.Time
@@ -701,7 +705,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 		return true
 	}
-	t := tree{root: root, fault: s.fault, flushed: s.flushed, wrote: wrote, kept: func(n int) {
+	if s.journals == nil {
+		s.journals = map[string]string{}
+	}
+	t := tree{root: root, fault: s.fault, flushed: s.flushed, wrote: wrote, began: s.journals, kept: func(n int) {
 		s.log.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", sc.ID, "files", n)
 	}}
 	r := repo{git: s.git, dir: filepath.Join(dir, repoDir)}
@@ -2632,8 +2639,24 @@ func (t tree) started(dir string, j *journal, marked bool) (*placer, *fileLog, e
 	if err := t.bind(j, marked); err != nil {
 		return nil, nil, err
 	}
+	// The head is stamped later than everything that was there when this
+	// began (pastTheInstant), and the scope's directory is older than it:
+	// what is made after it is told by that (errReborn).
+	if err := pastTheInstant(dir); err != nil {
+		return nil, nil, err
+	}
 	if err := j.save(dir); err != nil {
 		return nil, nil, err
+	}
+	j.since, _ = bornAt(filepath.Join(dir, journalFile))
+	if born, err := t.selfBorn(); err != nil || (born.known && !j.since.IsZero() && !born.at.Before(j.since)) {
+		if err == nil {
+			err = errors.New("configsync: the directory of the scope is stamped as made later than now (was the clock set back?): nothing is applied there until the clock is past that time")
+		}
+		return nil, nil, errors.Join(err, removeJournal(dir))
+	}
+	if t.began != nil {
+		t.began[dir] = gen
 	}
 	log, err := createLog(dir, gen)
 	if err != nil {
@@ -2819,6 +2842,7 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 		return err
 	}
 	defer p.close()
+	p.left = t.left(a.dir, j)
 	if err := p.settleAll(); err != nil {
 		return errors.Join(err, t.markUncertain(p.uncertainties(), a.l, a.dir))
 	}

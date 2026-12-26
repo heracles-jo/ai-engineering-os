@@ -328,7 +328,7 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 	}
 	git.OutputLimit = maxPackBytes
 	warn := slog.Default()
-	t := tree{root: opened, kept: func(n int) {
+	t := tree{root: opened, began: map[string]string{}, kept: func(n int) {
 		warn.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", l.ScopeID, "files", n)
 	}}
 	made = &desk{dir: dir, l: l, t: t, r: repo{git: git, dir: filepath.Join(dir, repoDir)}, closer: func() { opened.Close() }}

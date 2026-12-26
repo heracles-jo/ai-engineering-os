@@ -57,7 +57,7 @@ func (t tree) dirAt(dir string) (int, error) {
 			case errors.Is(err, unix.ENOENT):
 				// Missing: whether the Worker may make it, or somebody
 				// else moved it away, the way says.
-				if err := w.at(k, level, "", false); err != nil {
+				if err := w.at(k, level, "", false, birth{}); err != nil {
 					return -1, err
 				}
 				return -1, fs.ErrNotExist
@@ -73,7 +73,7 @@ func (t tree) dirAt(dir string) (int, error) {
 				unix.Close(next)
 				return -1, err
 			}
-			if err := w.at(k, level, idOf(&st), true); err != nil {
+			if err := w.at(k, level, idOf(&st), true, t.born(next, &st)); err != nil {
 				unix.Close(next)
 				return -1, err
 			}
@@ -364,6 +364,28 @@ func (t tree) identity(name string) (string, error) {
 // the tree holds (device and inode): what a journal is bound to, and what
 // a recovery compares before it takes the journal up (ADR-037 A 6).
 func (t tree) self() (string, error) { return t.identity(".") }
+
+// born is when the directory held open as fd, of which st was read, was
+// made (bornOf, dated).
+func (t tree) born(fd int, st *unix.Stat_t) birth {
+	at, known := bornOf(fd, st)
+	return t.dated(birth{at: at, known: known})
+}
+
+// selfBorn is when the scope's directory itself was made, read from the
+// handle the tree holds.
+func (t tree) selfBorn() (birth, error) {
+	fd, err := t.dirAt(".")
+	if err != nil {
+		return birth{}, err
+	}
+	defer unix.Close(fd)
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		return birth{}, err
+	}
+	return t.born(fd, &st), nil
+}
 
 // openFile opens the file name of the scope to read, not following a
 // link at it or on its way.

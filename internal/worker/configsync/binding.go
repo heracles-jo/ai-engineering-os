@@ -64,8 +64,36 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 	if err := owns(j.Root, j.Dir, here, mark); err != nil {
 		return nil, err
 	}
+	if j.Root == "" {
+		return j, nil
+	}
+	// The identity is the one the journal names. The evidence of time
+	// (errReborn, errUndated in apply.go) says whether the directory is:
+	// one made when the journal was there already is another, made anew.
+	// Where the system gives no such time, the owner's own directory has
+	// its mark, which a directory made anew has not; the shared one has
+	// nothing, and a journal a run before left there is not acted on.
+	born, err := t.selfBorn()
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case born.known && !j.since.IsZero():
+		if !born.at.Before(j.since) {
+			return nil, fmt.Errorf("%w; %w", errOtherDirectory, errRootReborn)
+		}
+	case j.Dir == "" && t.left(dir, j):
+		return nil, fmt.Errorf("%w; %w", errOtherDirectory, errRootUndated)
+	}
 	return j, nil
 }
+
+// errRootReborn and errRootUndated are errReborn and errUndated of the
+// scope's directory itself, and say where its way out is written.
+var (
+	errRootReborn  = errors.New("the directory there was made after the application began: it is another directory under the same identity; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
+	errRootUndated = errors.New("the file system does not say when the directory there was made, so it cannot be told from one made anew under the same identity after the Worker stopped: a person ends this; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
+)
 
 // errUnmarked is why a journal of the owner's own directory is not taken
 // up in a directory that has the identity the journal names and not its

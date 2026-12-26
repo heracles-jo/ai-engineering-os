@@ -268,6 +268,41 @@ func (p *placer) level(st *step, k int, level, id string, there, back bool) erro
 	return errUnproven
 }
 
+// dated is the evidence of time for a directory that level accepted by
+// its identity (errReborn, errUndated in apply.go): the directory id at
+// level, the k-th on the way of the step st, made at born. It is asked
+// only where the identity is all that says the directory is the one the
+// step knows: not of a look that takes the levels as they are, not of
+// what took the place of a directory the Worker removed (an undoing goes
+// into that whatever it is), and not of a directory this journal says
+// the Worker made (it was made after the journal began, by the Worker).
+// The reason is kept for what the step is told (unproven).
+func (p *placer) dated(st *step, k int, level, id string, born birth) error {
+	if st == nil || len(st.Ways) == 0 || id == "" {
+		return nil
+	}
+	if _, gone, ok := p.knows(st.Ways, k, level); !ok || gone {
+		return nil
+	}
+	for _, e := range p.wayOf(level).acts {
+		if e.kind() == dirMade && e.ID == id {
+			return nil
+		}
+	}
+	switch {
+	case !born.known || p.j.since.IsZero():
+		if !p.left {
+			return nil
+		}
+		p.why = fmt.Errorf("%w: %s: %w", errUnproven, level, errUndated)
+	case !born.at.Before(p.j.since):
+		p.why = fmt.Errorf("%w: %s: %w", errUnproven, level, errReborn)
+	default:
+		return nil
+	}
+	return p.why
+}
+
 // way is the proof of the directories on the way to at, for the step st
 // of the path (nil: the look that judges the change); back for an
 // undoing. nil for a path at the top.
@@ -276,8 +311,14 @@ func (p *placer) way(at string, st *step, back bool) *way {
 	if dir == "." {
 		return nil
 	}
-	return &way{dir: dir, at: func(k int, level, id string, there bool) error {
-		return p.level(st, k, level, id, there, back)
+	return &way{dir: dir, at: func(k int, level, id string, there bool, born birth) error {
+		if k == 0 {
+			p.why = nil
+		}
+		if err := p.level(st, k, level, id, there, back); err != nil || !there {
+			return err
+		}
+		return p.dated(st, k, level, id, born)
 	}}
 }
 
@@ -326,7 +367,7 @@ func (p *placer) looked(at string) ([]string, error) {
 		return nil, nil
 	}
 	var ids []string
-	err := p.t.through(&way{dir: dir, at: func(k int, level, id string, there bool) error {
+	err := p.t.through(&way{dir: dir, at: func(k int, level, id string, there bool, _ birth) error {
 		if err := p.settle(level, id, there); err != nil {
 			return err
 		}
@@ -380,6 +421,9 @@ func (p *placer) unproven(at string, st *step) error {
 		if err := p.rec(at, true); err != nil {
 			return err
 		}
+	}
+	if p.why != nil {
+		return fmt.Errorf("configsync: %s waits: %w", at, p.why)
 	}
 	return fmt.Errorf("configsync: %s waits: %w", at, errUnproven)
 }

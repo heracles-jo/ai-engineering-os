@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 )
 
 // UnsupportedFileSystem is the code of a scope the Worker refuses because
@@ -75,16 +76,57 @@ func refusedRoot(scopeID, kind, dir, target string, root *os.Root) error {
 
 // refusedDir is refusedRoot of the directory target, for the status. A
 // directory that is not there, or is none, is not asked and not refused.
-func refusedDir(scopeID, kind, dir, target string) error {
+// Where the file system answered that the Worker can sync there, waiting
+// says whether an application that did not end waits there for a person
+// (waitingIn).
+func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 	if info, err := os.Lstat(target); err != nil || !info.IsDir() {
-		return nil
+		return "", nil
 	}
 	opened, err := os.OpenRoot(target)
 	if err != nil {
-		return fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
+		return "", fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
 	}
 	defer opened.Close()
-	return refusedRoot(scopeID, kind, dir, target, opened)
+	if err := refusedRoot(scopeID, kind, dir, target, opened); err != nil || dir == "" {
+		return "", err
+	}
+	return waitingIn(dir, opened), nil
+}
+
+// waitingIn says, for the status, whether the journal left under dir
+// waits for a person in the directory root, and why: it is of another
+// directory than this one (ownJournal says which evidence is against
+// it), or a path of it waits for a directory above it (W4: moved,
+// replaced, made anew, or on a file system that does not say when it was
+// made). "" where no journal is left, or the Worker takes it up by
+// itself at its next look. Nothing is done with the journal here, and a
+// journal that cannot be read says nothing here (the commands say that).
+//
+// The status did not begin the journal, so it reads it as a Worker does
+// that starts now. A Worker that began it itself and is still running
+// goes on by the identity where the file system gives no birth time
+// (errUndated): there the status can say "waits" of a journal that
+// Worker takes up again at its next try.
+func waitingIn(dir string, root *os.Root) string {
+	j, err := (tree{root: root}).ownJournal(dir)
+	if errors.Is(err, errOtherDirectory) {
+		return err.Error()
+	}
+	if err != nil || j == nil {
+		return ""
+	}
+	var paths []string
+	for p, st := range j.Steps {
+		if st != nil && st.Unproven {
+			paths = append(paths, p)
+		}
+	}
+	if len(paths) == 0 {
+		return ""
+	}
+	sort.Strings(paths)
+	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew, or its file system does not say when it was made). Nothing is done in this scope until a person ends it: docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로'; the Worker's log says which directory and why"
 }
 
 // Error is what a person is told: the directory, the reason, and what to
@@ -146,6 +188,10 @@ type ScopeStatus struct {
 	// directory of the question while it was asked): the Worker and the
 	// commands do nothing there until it answers.
 	Unasked bool
+	// Waiting says, where it is not empty, that an application that did
+	// not end waits in this scope for a person, why, and where the way
+	// out is written: the Worker does nothing in the scope until then.
+	Waiting string
 }
 
 // Held is why a file that was in the directory before the Worker kept a
@@ -238,19 +284,22 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 			dir = filepath.Join(root, scopeID)
 		}
 		var u Unsupported
-		err := refusedDir(scopeID, kind, dir, target)
+		waiting, err := refusedDir(scopeID, kind, dir, target)
 		refused := errors.As(err, &u)
-		if err == nil {
+		if err == nil && waiting == "" {
 			continue
 		}
 		if at < 0 {
 			out = append(out, ScopeStatus{Name: name})
 			at = len(out) - 1
 		}
-		if refused {
+		switch {
+		case refused:
 			out[at].Unsupported = &u
-		} else {
+		case err != nil:
 			out[at].Unasked = true
+		default:
+			out[at].Waiting = waiting
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })

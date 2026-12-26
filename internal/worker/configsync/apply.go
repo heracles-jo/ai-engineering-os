@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
@@ -64,6 +65,58 @@ type tree struct {
 	// makes of the directories it goes through, at the time it is made
 	// (through; ADR-037 W2).
 	way *way
+	// began, when set, holds, by the directory of a scope's records, the
+	// mark (Gen) of the journal this run of the Worker, or this command,
+	// last began there (started): a journal with another mark was left
+	// by a run before (left). Kept in memory only.
+	began map[string]string
+}
+
+// left says whether the journal j under dir was left by a run before
+// this one: this run did not begin it, and did not see what happened to
+// the directory since it was written.
+func (t tree) left(dir string, j *journal) bool {
+	gen, ok := t.began[dir]
+	return !ok || gen != j.Gen
+}
+
+// birth is when a directory was made, as its file system says: known is
+// false where it says none.
+type birth struct {
+	at    time.Time
+	known bool
+}
+
+// The evidence of time (ADR-037 W1, Codex R9-H3). A file system can give
+// the identity of a directory that was removed to the next one made
+// (ext4 gives the inode number again), so the identity alone does not
+// say that a directory is the one a journal was written of. What the
+// Worker can read beside it, with nothing stored: the time the directory
+// was made, against the time the head of the journal was made
+// (journal.since). A directory made when the journal was there already,
+// and not by the Worker (no record of its making), is not the one the
+// journal means: errReborn. An equal stamp counts as made after (the
+// stamps are coarse where the system keeps them by the tick).
+//
+// Where the system gives no such time, a run that began the journal
+// itself goes on by the identity, as it always did; a journal left by a
+// run before is not acted on through such a directory: errUndated.
+var (
+	errReborn  = errors.New("the directory there was made after the application began, and not by the Worker: it is another directory under the same identity (docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로')")
+	errUndated = errors.New("the file system does not say when the directory there was made, so it cannot be told from one made anew under the same identity after the Worker stopped: a person ends this (docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로')")
+)
+
+// birthless, in tests, names the directories of scopes whose file system
+// is taken to give no birth time. Empty outside tests.
+var birthless sync.Map
+
+// dated is b where the file system of the scope is asked for birth
+// times, and no birth where a test says it gives none.
+func (t tree) dated(b birth) birth {
+	if _, none := birthless.Load(t.root.Name()); none {
+		return birth{}
+	}
+	return b
 }
 
 // way is how the directories on the way to the paths of one directory of
@@ -79,8 +132,9 @@ type way struct {
 	// the Worker knows. fs.ErrNotExist: it is missing, and the Worker may
 	// make it. errUnproven: it is not the one the Worker knows, or is
 	// missing and the Worker did not remove it. Any other error stops
-	// the operation as it is (placer.level).
-	at func(k int, level, id string, there bool) error
+	// the operation as it is (placer.level). born is when the directory
+	// there was made.
+	at func(k int, level, id string, there bool, born birth) error
 }
 
 // errUnproven: a directory on the way to a path is not the one the Worker

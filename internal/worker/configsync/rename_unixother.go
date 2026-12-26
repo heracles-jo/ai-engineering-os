@@ -2,7 +2,12 @@
 
 package configsync
 
-import "os"
+import (
+	"os"
+	"time"
+
+	"golang.org/x/sys/unix"
+)
 
 // renameAt: this system has no exchange and no rename that replaces
 // nothing the Worker knows of (errNoSwap): every scope is refused here
@@ -11,3 +16,6 @@ func renameAt(int, string, int, string, renameHow) error { return errNoSwap }
 
 // flushAll makes what was written to files durable, one by one.
 func (t tree) flushAll(files []*os.File) error { return syncEach(files, 1) }
+
+// bornOf: no birth time is read on this system (bornAt).
+func bornOf(int, *unix.Stat_t) (time.Time, bool) { return time.Time{}, false }

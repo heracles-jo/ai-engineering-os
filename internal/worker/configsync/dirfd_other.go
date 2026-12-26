@@ -76,7 +76,7 @@ func (t tree) reach(dir string) error {
 				return err
 			}
 		case errors.Is(err, fs.ErrNotExist):
-			if err := w.at(k, level, "", false); err != nil {
+			if err := w.at(k, level, "", false, birth{}); err != nil {
 				return err
 			}
 			return fs.ErrNotExist
@@ -85,7 +85,7 @@ func (t tree) reach(dir string) error {
 		case err != nil:
 			return err
 		default:
-			if err := w.at(k, level, id, true); err != nil {
+			if err := w.at(k, level, id, true, birth{}); err != nil {
 				return err
 			}
 		}
@@ -205,6 +205,9 @@ func (t tree) openFile(name string) (*os.File, error) {
 	}
 	return t.root.Open(name)
 }
+
+// selfBorn: no birth time is read on this system (bornAt).
+func (t tree) selfBorn() (birth, error) { return birth{}, nil }
 
 // self is the identity of the scope's directory itself (dirIdentity: on
 // Windows the volume serial number and the file index), "" where the

@@ -358,6 +358,13 @@ type placer struct {
 	// last is the last record of each path the log holds, as it was
 	// written or read (told).
 	last map[string]string
+	// left says the journal was left by a run before this one (tree.left):
+	// where the file system gives no birth time, nothing of it is done
+	// through a directory known by its identity alone (dated).
+	left bool
+	// why is the evidence of time against the way last proven, nil for
+	// none (dated).
+	why error
 }
 
 // told says whether the last record of the path at in the log says what
