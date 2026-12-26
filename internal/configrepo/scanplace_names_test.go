@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -155,67 +156,93 @@ func TestOnlyTheDirectoryItselfIsHeld(t *testing.T) {
 // Were a layout gone while it is laid out and its name somebody's
 // directory, nothing is written there: a pipe in it would hold the check up,
 // and a link would have the server write to its own files, or make new ones
-// among them.
+// among them. The name is taken before the first directory is made, and
+// after each file but the last.
 func TestNothingIsWrittenToWhatTookTheName(t *testing.T) {
-	for _, kind := range []string{"nothing", "pipes", "links", "a link to a directory"} {
-		t.Run(kind, func(t *testing.T) {
-			tempPlace(t)
-			s, c := newStore(t), newClient(t)
-			c.revision(basic)
-			raw := c.bundle("")
-			keys := t.TempDir()
-			own := filepath.Join(keys, "own")
-			mustWrite(t, own, "the server's")
-			var theirs string
-			take := func(layout string) {
-				if err := os.RemoveAll(layout); err != nil {
-					t.Error(err)
+	const files = 1 + 2*3 // the commit, and the three files under both names
+	names := []string{filepath.Join(scanPaths, filepath.FromSlash(ManifestPath))}
+	for path := range basic {
+		names = append(names, filepath.Join(scanPaths, filepath.FromSlash(path)))
+	}
+	for i := range 4 {
+		names = append(names, filepath.Join(scanNeutral, neutralName(i)))
+	}
+	put := func(t *testing.T, in string, name func(t *testing.T, at string)) {
+		for _, n := range names {
+			if err := os.MkdirAll(filepath.Join(in, filepath.Dir(n)), 0o777); err != nil {
+				t.Error(err)
+			}
+			name(t, filepath.Join(in, n))
+		}
+	}
+	for kind, take := range map[string]func(t *testing.T, layout, own string){
+		"nothing": func(*testing.T, string, string) {},
+		"pipes":   func(t *testing.T, layout, _ string) { put(t, layout, mustMkfifo) },
+		"links": func(t *testing.T, layout, own string) {
+			put(t, layout, func(t *testing.T, at string) { mustLink(t, filepath.Join(own, "own"), at) })
+		},
+		"links to a directory": func(t *testing.T, layout, own string) {
+			for _, d := range []string{scanNeutral, scanPaths} {
+				mustLink(t, own, filepath.Join(layout, d))
+			}
+		},
+	} {
+		for after := range files {
+			t.Run(fmt.Sprintf("%s, after %d files", kind, after), func(t *testing.T) {
+				tempPlace(t)
+				s, c := newStore(t), newClient(t)
+				c.revision(basic)
+				raw := c.bundle("")
+				own := t.TempDir()
+				mustWrite(t, filepath.Join(own, "own"), "the server's")
+				theirs := ""
+				swap := func(layout string) {
+					if err := os.RemoveAll(layout); err != nil {
+						t.Error(err)
+					}
+					if err := os.Mkdir(layout, 0o777); err != nil {
+						t.Error(err)
+					}
+					take(t, layout, own)
+					theirs = layout
 				}
-				theirs = filepath.Join(layout, "scan-neutral")
-				if err := os.Mkdir(layout, 0o777); err != nil {
-					t.Error(err)
-				}
-				switch kind {
-				case "nothing":
-					return
-				case "a link to a directory":
-					mustLink(t, keys, theirs)
-					return
-				}
-				if err := os.Mkdir(theirs, 0o777); err != nil {
-					t.Error(err)
-				}
-				for i := range 8 {
-					if at := filepath.Join(theirs, neutralName(i)); kind == "pipes" {
-						mustMkfifo(t, at)
-					} else {
-						mustLink(t, own, at)
+				written := 0
+				scanStep = func(step, dir string) {
+					if step != "written" {
+						return
+					}
+					if written++; written == after {
+						swap(dir)
 					}
 				}
-			}
-			was := layScanDir
-			defer func() { layScanDir = was }()
-			layScanDir = func(root *os.Root, name string, mode os.FileMode) error {
-				if theirs == "" {
-					take(filepath.Clean(root.Name()))
+				defer func() { scanStep = func(string, string) {} }()
+				was := layScanDir
+				defer func() { layScanDir = was }()
+				layScanDir = func(root *os.Root, name string, mode os.FileMode) error {
+					if after == 0 && theirs == "" {
+						swap(filepath.Clean(root.Name()))
+					}
+					return was(root, name, mode)
 				}
-				return was(root, name, mode)
-			}
-			inTime(t, "the check", func() {
-				if _, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(raw)); !errors.Is(err, ErrScanner) {
-					t.Errorf("got %v, want ErrScanner", err)
+				inTime(t, "the check", func() {
+					if _, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(raw)); !errors.Is(err, ErrScanner) {
+						t.Errorf("got %v, want ErrScanner", err)
+					}
+				})
+				if theirs == "" || written != after {
+					t.Fatalf("%d files were written, and the name was taken: %q", written, theirs)
+				}
+				if raw, err := os.ReadFile(filepath.Join(own, "own")); err != nil || string(raw) != "the server's" {
+					t.Errorf("the server's own file holds %q, %v", raw, err)
+				}
+				if now := listed(t, own); len(now) != 1 {
+					t.Errorf("made beside the server's own file: %v", now)
+				}
+				if now := listed(t, theirs); kind == "nothing" && len(now) != 0 {
+					t.Errorf("made in another's directory: %v", now)
 				}
 			})
-			if raw, err := os.ReadFile(own); err != nil || string(raw) != "the server's" {
-				t.Errorf("the server's own file holds %q, %v", raw, err)
-			}
-			if now := listed(t, filepath.Dir(theirs)); kind == "nothing" && len(now) != 0 {
-				t.Errorf("made in another's directory: %v", now)
-			}
-			if now := listed(t, keys); len(now) != 1 {
-				t.Errorf("made beside the server's own file: %v", now)
-			}
-		})
+		}
 	}
 }
 
@@ -272,8 +299,12 @@ func TestWhoStoppedWaitingIsToldSo(t *testing.T) {
 		how  func() (context.Context, context.CancelFunc)
 		want string
 	}{
-		"cancelled":   {func() (context.Context, context.CancelFunc) { return context.WithCancel(context.Background()) }, "cancelled"},
-		"out of time": {func() (context.Context, context.CancelFunc) { return context.WithTimeout(context.Background(), 1) }, "time"},
+		"cancelled": {func() (context.Context, context.CancelFunc) { return context.WithCancel(context.Background()) }, "cancelled"},
+		"out of time": {func() (context.Context, context.CancelFunc) {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
+			<-ctx.Done()
+			return ctx, cancel
+		}, "time"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ctx, cancel := ends.how()
@@ -332,4 +363,33 @@ func TestARecordThatIsNoFileIsNotRead(t *testing.T) {
 	s := newStore(t)
 	mustMkfifo(t, filepath.Join(s.scans.records, scanDirPrefix+strings.Repeat("0", 32)))
 	inTime(t, "the sweep", func() { s.scans.sweep(context.Background()) })
+}
+
+// What is locked is what is held: the lock goes with that descriptor, and
+// no second one, opened by the name, has it.
+func TestTheLockIsOfWhatIsHeld(t *testing.T) {
+	dir := t.TempDir()
+	l, err := hold(context.Background(), dir, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.unlock()
+	busy := func() bool {
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+		unlock, err := dirlock.Lock(ctx, dir, scanLockFile)
+		if err == nil {
+			unlock()
+		}
+		return errors.Is(err, dirlock.ErrBusy)
+	}
+	if !busy() {
+		t.Error("what is held is not locked")
+	}
+	if err := l.held.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if busy() {
+		t.Error("something else that was opened has the lock")
+	}
 }

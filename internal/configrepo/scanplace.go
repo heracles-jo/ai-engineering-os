@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/dirlock"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
@@ -37,6 +38,10 @@ const (
 	// layout says this and never a path: that may be one of the revision's.
 	inTemp    = "in the temporary directory (TMPDIR)"
 	inRecords = "in scanner/ of the configuration directory (--config-dir), where they are noted first"
+
+	// The two copies of a revision in its layout.
+	scanNeutral = "scan-neutral"
+	scanPaths   = "scan-paths"
 )
 
 // ownLockWait is how long a check waits for its turn to make a layout:
@@ -109,7 +114,29 @@ func newScanPlace(temp, records string) (scanPlace, error) {
 	if !namesAreSafe(info) {
 		return scanPlace{}, errors.New("configrepo: others can rename what is in the temporary directory (TMPDIR): it must be the server's user's or root's, and writable by the owner only or sticky")
 	}
-	return scanPlace{dir: dir, records: records}, nil
+	p := scanPlace{dir: dir, records: records}
+	if err := p.longestFits(); err != nil {
+		return scanPlace{}, err
+	}
+	return p, nil
+}
+
+// longestFits refuses a place in which the longest path a revision may have
+// would be longer than the system takes. The files are written through the
+// open directory, where only the end of the path counts, but gitleaks opens
+// them by the whole path, and leaves out without a word what it cannot
+// open. The system is asked and not a number: each has its own limit, and
+// says so before it looks whether anything is there.
+func (p scanPlace) longestFits() error {
+	longest := []byte(strings.Repeat("x", configspec.MaxPathBytes))
+	for i := configspec.MaxSegment; i < len(longest); i += configspec.MaxSegment + 1 {
+		longest[i] = '/'
+	}
+	_, err := os.Lstat(filepath.Join(p.dir, scanDirPrefix+strings.Repeat("0", 32), scanPaths, filepath.FromSlash(string(longest))))
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return fmt.Errorf("configrepo: the longest path a revision may have cannot be used in the temporary directory (TMPDIR): %s", cause(err))
 }
 
 // layout is the directory of one scan, while it is in use.
@@ -233,6 +260,20 @@ func removeEmpty(dir string) error {
 // errNotHeld is what intact and remove find when the name of a layout is
 // free or another's.
 var errNotHeld = errors.New("the directory is not the server's any more")
+
+// write writes a file to be scanned. What cannot be reached by its whole
+// path is an error, though it was written: gitleaks, which has only that,
+// would leave it out without a word.
+func (l *layout) write(name string, data []byte) error {
+	if err := layScanFile(l.root, name, data, 0o600); err != nil {
+		return scanLayout(inTemp, err)
+	}
+	if _, err := os.Lstat(filepath.Join(l.dir, name)); err != nil {
+		return scanLayout(inTemp, err)
+	}
+	scanStep("written", l.dir)
+	return nil
+}
 
 // named says the name of the layout still is that of the directory that is
 // held, and that it is the server's user's.

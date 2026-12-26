@@ -1006,14 +1006,13 @@ func (s *Store) check(ctx context.Context, q view, tip string, prerequisites []s
 		return Staged{}, err
 	}
 	defer laid.remove()
-	const neutral, real = "scan-neutral", "scan-paths"
-	if err := layScanDir(laid.root, neutral, 0o700); err != nil {
+	if err := layScanDir(laid.root, scanNeutral, 0o700); err != nil {
 		return Staged{}, scanLayout(inTemp, err)
 	}
 	files := make(map[string][32]byte, len(entries))
 	names := map[string]string{neutralName(len(entries)): commitName}
-	if err := layScanFile(laid.root, filepath.Join(neutral, neutralName(len(entries))), raw, 0o600); err != nil {
-		return Staged{}, scanLayout(inTemp, err)
+	if err := laid.write(filepath.Join(scanNeutral, neutralName(len(entries))), raw); err != nil {
+		return Staged{}, err
 	}
 	var manifestRaw []byte
 	for i, e := range entries {
@@ -1025,18 +1024,18 @@ func (s *Store) check(ctx context.Context, q view, tip string, prerequisites []s
 			files[e.path] = sha256.Sum256(content)
 		}
 		names[neutralName(i)] = e.path
-		if err := layScanFile(laid.root, filepath.Join(neutral, neutralName(i)), content, 0o600); err != nil {
-			return Staged{}, scanLayout(inTemp, err)
+		if err := laid.write(filepath.Join(scanNeutral, neutralName(i)), content); err != nil {
+			return Staged{}, err
 		}
 		// Under its own name too, for the rules that look at names. Only
-		// when every path passed: then each is plain and inside real.
+		// when every path passed: then each is plain and inside the directory.
 		if pathsOK {
-			target := filepath.Join(real, filepath.FromSlash(e.path))
+			target := filepath.Join(scanPaths, filepath.FromSlash(e.path))
 			if err := layScanDir(laid.root, filepath.Dir(target), 0o700); err != nil {
 				return Staged{}, scanLayout(inTemp, err)
 			}
-			if err := layScanFile(laid.root, target, content, 0o600); err != nil {
-				return Staged{}, scanLayout(inTemp, err)
+			if err := laid.write(target, content); err != nil {
+				return Staged{}, err
 			}
 		}
 	}
@@ -1062,13 +1061,13 @@ func (s *Store) check(ctx context.Context, q view, tip string, prerequisites []s
 		}
 	}
 	scanStep("laid out", laid.dir)
-	found, err := s.scanner.scan(ctx, filepath.Join(laid.dir, neutral))
+	found, err := s.scanner.scan(ctx, filepath.Join(laid.dir, scanNeutral))
 	if err != nil {
 		return Staged{}, err
 	}
 	report(found, func(file string) string { return names[file] })
 	if pathsOK && len(entries) > 0 {
-		if found, err = s.scanner.scan(ctx, filepath.Join(laid.dir, real)); err != nil {
+		if found, err = s.scanner.scan(ctx, filepath.Join(laid.dir, scanPaths)); err != nil {
 			return Staged{}, err
 		}
 		report(found, func(file string) string { return file })

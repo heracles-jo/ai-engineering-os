@@ -1,16 +1,16 @@
 control: pass
-the place is beside the repositories: detected TestATakenNameNeverHoldsASweepUp
+the place is beside the repositories: detected TestAFileGitleaksCannotOpenIsNotAccepted
 the self-test is in another place: detected TestAnErrorOfALayoutNamesNoPath
 the place is not made absolute: detected TestTheTemporaryDirectoryIsDecidedAtTheStart
 a link to the place is read each time: detected TestALinkToTheTemporaryDirectoryIsReadOnce
 a place others can change is used: detected TestOpenRefusesATemporaryDirectoryOthersCanChange
 the owner of the place is not looked at: detected TestTheOwnerOfTheTemporaryDirectoryCounts
 a place of the group is used: detected TestOpenRefusesATemporaryDirectoryOthersCanChange
-a place of all is used: detected TestTheScanLeavesNothingOnEveryWayOut
+a place of all is used: detected TestOpenRefusesATemporaryDirectoryOthersCanChange
 a sticky place is refused: detected TestOpenRefusesATemporaryDirectoryOthersCanChange
 any directory is the server's: detected TestTheOwnerOfTheTemporaryDirectoryCounts
 a layout is made without the turn: detected TestWhoStoppedWaitingIsToldSo
-a sweep decides without the turn: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+a sweep decides without the turn: detected TestATakenNameNeverHoldsASweepUp
 the turn ends before the directory is made: detected TestASweepNeverComesBetweenTheRecordAndTheLock
 the turn ends before the layout is locked: detected TestASweepNeverComesBetweenTheRecordAndTheLock
 a sweep keeps the turn while it removes: detected TestTheSweepRemovesAnAbandonedLayout
@@ -25,7 +25,7 @@ a directory that is there is taken: detected TestALayoutTakesNothingThatIsThere
 the record is not written: detected TestATakenNameNeverHoldsASweepUp
 the record comes after the directory: detected TestASweepNeverComesBetweenTheRecordAndTheLock
 the record does not say where: detected TestATakenNameNeverHoldsASweepUp
-the layout is not removed: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+the layout is not removed: detected TestAFileGitleaksCannotOpenIsNotAccepted
 the self-test's layout is not removed: detected TestATakenNameNeverHoldsASweepUp
 the lock is free before the removal: detected TestALayoutIsHeldUntilItIsGone
 the directory stays open: detected TestNoDescriptorStaysOpen
@@ -49,10 +49,10 @@ a sweep waits for each record: detected TestWaitingForTheRecordsEndsWithACancell
 a removal is repeated without the lock: detected TestAStartSweepsOnce
 the self-test does not look at its place again: detected TestTheSelfTestLooksAtItsPlaceAgain
 the directory is opened again by its name: detected TestATakenNameNeverHoldsASweepUp
-the lock is that of whatever has the name: detected TestLockOpenIsOfTheDirectoryNotTheName
+the lock is that of whatever has the name: detected TestLockOpenIsOfTheDirectoryNotTheName TestTheLockIsOfWhatIsHeld
 the lock closes the caller's directory: detected TestLockOpen
 a name is opened whatever it is: detected TestOnlyTheDirectoryItselfIsHeld
-the files are written by their names: detected TestAFullTemporarySpaceRefuses
+the files are written by their names: detected TestNothingIsWrittenToWhatTookTheName
 the directories are made by their names: detected TestNothingIsWrittenToWhatTookTheName
 the root is that of whatever has the name: detected TestTheRootIsWhatIsHeld
 opening the root waits for a pipe: detected TestTheRootIsWhatIsHeld
@@ -63,15 +63,20 @@ without the lock what is not empty goes too: detected TestRemoveEmptyRemovesNoth
 the lock's file keeps the directory: detected TestWhoStoppedWaitingIsToldSo
 a wait that ended before it began is a held lock: detected TestWhoStoppedWaitingIsToldSo
 a wait that ended before the layout's lock is a held lock: detected TestWhoStoppedWaitingIsToldSo
+the lock is taken by the name: detected TestTheLockIsOfWhatIsHeld
+what could not be locked stays open: detected TestNoDescriptorStaysOpen
+a start does not look whether the longest path fits: detected TestAFileGitleaksCannotOpenIsNotAccepted
+the longest path is taken for one byte shorter: detected TestAFileGitleaksCannotOpenIsNotAccepted
+a file is not looked for by its whole path: detected TestAFileGitleaksCannotOpenIsNotAccepted
 the commit's write error is ignored: detected TestAFullTemporarySpaceRefuses
 a neutral copy's write error is ignored: detected TestAFullTemporarySpaceRefuses
-a named copy's write error is ignored: detected TestAFullTemporarySpaceRefuses
+a named copy's write error is ignored: detected TestAFileGitleaksCannotOpenIsNotAccepted
 the neutral directory's error is ignored: detected TestAFullTemporarySpaceRefuses
 a named directory's error is ignored: detected TestAFullTemporarySpaceRefuses
 the neutral directory's error is not the scanner's: detected TestNothingIsWrittenToWhatTookTheName
-a named directory's error is not the scanner's: detected TestAFullTemporarySpaceRefuses
-a full space is not the scanner's failure: detected TestNothingIsWrittenToWhatTookTheName
-an error repeats the path: detected TestWhoStoppedWaitingIsToldSo
+a named directory's error is not the scanner's: detected TestNothingIsWrittenToWhatTookTheName
+a full space is not the scanner's failure: detected TestAFileGitleaksCannotOpenIsNotAccepted
+an error repeats the path: detected TestAFileGitleaksCannotOpenIsNotAccepted
 an error does not say which directory: detected TestAnErrorOfALayoutNamesNoPath
 out of time is not said: detected TestWaitingForALayoutEndsWithTheCheck
-75/75 detected
+80/80 detected

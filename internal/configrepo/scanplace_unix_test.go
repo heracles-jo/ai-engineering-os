@@ -97,6 +97,13 @@ func TestAnotherUsersDirectoryIsNotHeld(t *testing.T) {
 	if _, err := hold(context.Background(), dir, ""); !errors.Is(err, errNotHeld) {
 		t.Errorf("held with %v", err)
 	}
+	// Empty as it is, it is not removed either, though root could.
+	if err := removeEmpty(dir); !errors.Is(err, errNotHeld) {
+		t.Errorf("removed with %v", err)
+	}
+	if _, err := os.Lstat(dir); err != nil {
+		t.Errorf("another user's directory is gone: %v", err)
+	}
 }
 
 // A server lives long: neither a check nor a sweep leaves a descriptor open.
@@ -106,8 +113,19 @@ func TestNoDescriptorStaysOpen(t *testing.T) {
 	count := func() int { return len(listed(t, "/dev/fd")) }
 	// A file nobody refers to is closed by the collector, some time.
 	defer debug.SetGCPercent(debug.SetGCPercent(-1))
+	inUse, err := s.scans.make(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer inUse.remove()
 	before := count()
 	for range 40 {
+		// One whose lock another has.
+		ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
+		if _, err := hold(ctx, inUse.dir, ""); err == nil {
+			t.Fatal("held twice")
+		}
+		cancel()
 		l, err := s.scans.make(context.Background())
 		if err != nil {
 			t.Fatal(err)

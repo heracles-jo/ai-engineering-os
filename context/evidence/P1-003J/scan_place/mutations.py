@@ -16,7 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[4]
 PKG = "internal/configrepo/"
 PLACE, UNIX, STORE, SCAN = (PKG + n for n in ("scanplace.go", "scanplace_unix.go", "store.go", "scan.go"))
 LOCK, LOCK_UNIX = "internal/dirlock/dirlock.go", "internal/dirlock/dirlock_unix.go"
-RUN = "TestARemoval|TestTheScan|TestAFull|TestAStart|TestTheSweep|TestOpen|TestTheTemporary|TestTheSelfTest|TestTheOwner|TestARecord|TestALink|TestASweep|TestALayout|TestNoSecret|TestAnError|TestWaiting|TestLayouts|TestNoDescriptor|TestATaken|TestOnlyTheDirectory|TestWhoStopped|TestRemoveEmpty|TestLock|TestNothingIsWritten|TestTheRoot"
+RUN = "TestARemoval|TestTheScan|TestAFull|TestAStart|TestTheSweep|TestOpen|TestTheTemporary|TestTheSelfTest|TestTheOwner|TestARecord|TestALink|TestASweep|TestALayout|TestNoSecret|TestAnError|TestWaiting|TestLayouts|TestNoDescriptor|TestATaken|TestOnlyTheDirectory|TestWhoStopped|TestRemoveEmpty|TestLock|TestNothingIsWritten|TestTheRoot|TestAFileGitleaks|TestTheLockIs"
 
 MUTANTS = [
     # Which directory, and that it is decided once.
@@ -80,8 +80,8 @@ MUTANTS = [
     ("the lock is that of whatever has the name", LOCK_UNIX, "	return &lock{f: d, theirs: true}, nil", "	return open(d.Name(), \"\")"),
     ("the lock closes the caller's directory", LOCK_UNIX, "	if !l.theirs {", "	if true {"),
     ("a name is opened whatever it is", UNIX, "|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK", ""),
-    ("the files are written by their names", STORE, "layScanFile(laid.root, filepath.Join(neutral, neutralName(i)), content, 0o600)", "os.WriteFile(filepath.Join(laid.dir, neutral, neutralName(i)), content, 0o600)"),
-    ("the directories are made by their names", STORE, "layScanDir(laid.root, neutral, 0o700)", "errors.Join(layScanDir(laid.root, neutral, 0o700), os.MkdirAll(filepath.Join(laid.dir, neutral), 0o700))"),
+    ("the files are written by their names", PLACE, "layScanFile(l.root, name, data, 0o600)", "os.WriteFile(filepath.Join(l.dir, name), data, 0o600)"),
+    ("the directories are made by their names", STORE, "layScanDir(laid.root, scanNeutral, 0o700)", "errors.Join(layScanDir(laid.root, scanNeutral, 0o700), os.MkdirAll(filepath.Join(laid.dir, scanNeutral), 0o700))"),
     ("the root is that of whatever has the name", PLACE, "	if err == nil && !os.SameFile(held, inside) {", "	if err == nil && held == inside {"),
     ("opening the root waits for a pipe", PLACE, "l.dir + string(filepath.Separator) + \".\"", "l.dir"),
     ("the root stays open", PLACE, "		_ = l.root.Close()\n", ""),
@@ -91,13 +91,19 @@ MUTANTS = [
     ("the lock's file keeps the directory", PLACE, "	_ = os.Remove(filepath.Join(dir, scanLockFile))\n", ""),
     ("a wait that ended before it began is a held lock", PLACE, "	if err := wait.Err(); err != nil {", "	if err := wait.Err(); false {"),
     ("a wait that ended before the layout's lock is a held lock", PLACE, "	if err := ctx.Err(); err != nil {\n		return nil, err\n	}\n	held", "	held"),
+    ("the lock is taken by the name", PLACE, "dirlock.LockOpen(ctx, held, scanLockFile)", "dirlock.Lock(ctx, dir, scanLockFile)"),
+    ("what could not be locked stays open", PLACE, "	if err != nil {\n		_ = held.Close()\n", "	if err != nil {\n"),
+    # What gitleaks cannot open by the whole path.
+    ("a start does not look whether the longest path fits", PLACE, "	if err := p.longestFits(); err != nil {", "	if err := p.longestFits(); false {"),
+    ("the longest path is taken for one byte shorter", PLACE, "strings.Repeat(\"x\", configspec.MaxPathBytes)", "strings.Repeat(\"x\", configspec.MaxPathBytes-1)"),
+    ("a file is not looked for by its whole path", PLACE, "	if _, err := os.Lstat(filepath.Join(l.dir, name)); err != nil {", "	if _, err := os.Lstat(filepath.Join(l.dir, name)); false {"),
     # What does not fit.
-    ("the commit's write error is ignored", STORE, "neutralName(len(entries))), raw, 0o600); err != nil {", "neutralName(len(entries))), raw, 0o600); false {"),
-    ("a neutral copy's write error is ignored", STORE, "neutralName(i)), content, 0o600); err != nil {", "neutralName(i)), content, 0o600); false {"),
-    ("a named copy's write error is ignored", STORE, "layScanFile(laid.root, target, content, 0o600); err != nil {", "layScanFile(laid.root, target, content, 0o600); false {"),
-    ("the neutral directory's error is ignored", STORE, "layScanDir(laid.root, neutral, 0o700); err != nil {", "layScanDir(laid.root, neutral, 0o700); false {"),
+    ("the commit's write error is ignored", STORE, "neutralName(len(entries))), raw); err != nil {", "neutralName(len(entries))), raw); false {"),
+    ("a neutral copy's write error is ignored", STORE, "neutralName(i)), content); err != nil {", "neutralName(i)), content); false {"),
+    ("a named copy's write error is ignored", STORE, "laid.write(target, content); err != nil {", "laid.write(target, content); false {"),
+    ("the neutral directory's error is ignored", STORE, "layScanDir(laid.root, scanNeutral, 0o700); err != nil {", "layScanDir(laid.root, scanNeutral, 0o700); false {"),
     ("a named directory's error is ignored", STORE, "layScanDir(laid.root, filepath.Dir(target), 0o700); err != nil {", "layScanDir(laid.root, filepath.Dir(target), 0o700); false {"),
-    ("the neutral directory's error is not the scanner's", STORE, "	if err := layScanDir(laid.root, neutral, 0o700); err != nil {\n		return Staged{}, scanLayout(inTemp, err)", "	if err := layScanDir(laid.root, neutral, 0o700); err != nil {\n		return Staged{}, err"),
+    ("the neutral directory's error is not the scanner's", STORE, "	if err := layScanDir(laid.root, scanNeutral, 0o700); err != nil {\n		return Staged{}, scanLayout(inTemp, err)", "	if err := layScanDir(laid.root, scanNeutral, 0o700); err != nil {\n		return Staged{}, err"),
     ("a named directory's error is not the scanner's", STORE, "0o700); err != nil {\n				return Staged{}, scanLayout(inTemp, err)", "0o700); err != nil {\n				return Staged{}, err"),
     ("a full space is not the scanner's failure", PLACE, 'fmt.Errorf("%w: the files could not be laid out %s: %s", ErrScanner, where, cause(err))', 'fmt.Errorf("the files could not be laid out %s: %s", where, cause(err))'),
     ("an error repeats the path", PLACE, "ErrScanner, where, cause(err))", "ErrScanner, where, err.Error())"),

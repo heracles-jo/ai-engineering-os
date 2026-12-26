@@ -5,7 +5,7 @@
 **이 변경이 보이는 것은 검사에 드는 시간이 준다는 것까지다. "2,000개가 30초 안에 닿는다"는 보이지 않는다**: 바꾼 뒤에도 30초를 넘은 표본이 있다.
 
 ## 시험
-아래 표는 `e2aa8fc`(독립 리뷰 1차 뒤의 수정)의 것이다. 첫 code `da235d4`에서 한 것은 그렇게 적었다. **지금의 code에서 돌린 것은 다음 절이다.** `mutations.txt`, `linux.txt`, `rollback.txt`는 지금 code의 출력으로 바꿨다: 표의 결과는 그때의 것이다.
+아래 표는 `e2aa8fc`(독립 리뷰 1차 뒤의 수정)의 것이다. 첫 code `da235d4`에서 한 것은 그렇게 적었다. **지금의 code에서 돌린 것은 다음 절("너무 긴 경로")이다.** `mutations.txt`, `linux.txt`, `rollback.txt`는 지금 code의 출력으로 바꿨다: 표의 결과는 그때의 것이다.
 
 | 무엇 | 어디 | 결과 | 파일 |
 |---|---|---|---|
@@ -21,6 +21,29 @@
 
 `linux.sh`를 돌린 뒤에 제품 code는 바뀌지 않았고 test 셋이 더해지거나 엄해졌다.
 
+## 너무 긴 경로 (독립 리뷰, `dc13cda`의 L11)
+파일을 `os.Root`로 쓰면서 전체 경로가 system의 한도를 넘는 파일도 써졌고, gitleaks는 전체 경로로 열지 못하는 파일을 말없이 건너뛰었다. 파일 이름을 보는 규칙만 잡는 비밀이 그렇게 받아들여졌다. 그 전의 code는 쓰지 못해 거부했다. 이 test를 `dc13cda`에 돌린 것이 [long_before.txt](long_before.txt)다: 한도에서는 찾고, **1 byte만 넘어도 받아들였다**. macOS와 Linux 모두.
+
+| | 경로의 한도 | 임시 directory(link를 푼 것) | 지금 |
+|---|---|---|---|
+| macOS | 1,023 byte | 568 byte까지 | 그 안에서는 gitleaks가 비밀을 찾는다. 넘으면 저장소가 열리지 않고, 시작의 확인을 건너뛰게 해도 올리기가 `scan.failed`다 |
+| Linux(container) | 4,095 byte | 3,640 byte까지 | 같다 |
+| Windows | | | code를 읽기만 했다. `NOT_VERIFIED` |
+
+함께 고친 test: 잠그는 것이 연 그것인지, lock을 못 잡으면 닫는지, `removeEmpty`가 주인을 보는지(root가 필요해 `linux.sh`에서만 돈다), 이름을 빼앗긴 뒤에 파일의 쓰기까지 가는지(파일 하나하나의 뒤에서 빼앗는다), 시간이 다한 것을 기다린 뒤 보는지.
+
+돌린 것(이 수정의 code):
+
+| 무엇 | 어디 | 결과 |
+|---|---|---|
+| `go test -race`: `configspec`, `dirlock`, `configrepo`, `worker`, `worker/configsync`, `gateway`, `controlplane`, `telemetry`, `cmd/controlplane`, `cmd/worker` | Mac 2 | 통과 |
+| `go test ./...` | Mac 2 | 통과 |
+| 변형 80개 | Mac 2 | 80개를 모두 test가 잡는다([mutations.txt](mutations.txt)) |
+| `go vet ./...`, darwin·linux·windows의 arm64·amd64 | Mac 1 | 통과 |
+| `linux.sh` | Mac 1 | 통과([linux.txt](linux.txt)) |
+| `rollback.sh` | Mac 1 | 통과([rollback.txt](rollback.txt)) |
+| 통합 test | | **돌리지 않았다**: Mac 2에 `postgres:18.7` image가 없다. CI가 돌린다 |
+
 ## 이름으로 여는 것 (독립 리뷰, `03ed7ad`의 N1–N4)
 치우는 쪽이 쓰이고 있는 directory의 lock을 기다리는 사이 검사가 끝나고, 비는 이름에 다른 사용자가 FIFO를 놓으면, 치우는 쪽이 `scanner/`의 lock을 잡은 채 끝없이 멈췄다(N1). 같은 까닭의 것을 이 변경 전체에서 찾았다. `03ed7ad`의 code에서 실패를 먼저 보았다([names_before.txt](names_before.txt), Mac 1).
 
@@ -33,7 +56,7 @@
 | N3: directory를 만들고 lock을 잡지 못했다(Windows에서 lock 파일이 남는다) | 파일을 미리 두어 흉내 내면 directory와 기록이 남았다 | 남지 않는다. **Windows에서 돌린 것이 아니다**: vet만 했다 |
 | N4: 절차서의 명령을 다른 directory에서, 또는 읽을 수 없는 `scanner/`로 | "nothing is left" | `cannot look in: scanner/ of this directory` |
 
-돌린 것(같은 code):
+돌린 것(`dc13cda`. `mutations.txt`와 `linux.txt`는 그 뒤 지금 code의 출력으로 바꿨다):
 
 | 무엇 | 어디 | 결과 |
 |---|---|---|

@@ -1,0 +1,44 @@
+# TestAFileGitleaksCannotOpenIsNotAccepted on the code of dc13cda, 2026-12-27: macOS
+=== RUN   TestAFileGitleaksCannotOpenIsNotAccepted
+    scanplace_long_test.go:71: a path may have 1023 bytes, and the temporary directory 568
+=== RUN   TestAFileGitleaksCannotOpenIsNotAccepted/where_it_fits
+=== RUN   TestAFileGitleaksCannotOpenIsNotAccepted/where_it_does_not
+    scanplace_long_test.go:97: the store opened
+=== RUN   TestAFileGitleaksCannotOpenIsNotAccepted/when_the_start_did_not_look
+    scanplace_long_test.go:108: got <nil>, want ErrScanner
+    scanplace_long_test.go:111: the commit waits: <nil>
+=== RUN   TestAFileGitleaksCannotOpenIsNotAccepted/where_it_does_not#01
+    scanplace_long_test.go:97: the store opened
+=== RUN   TestAFileGitleaksCannotOpenIsNotAccepted/when_the_start_did_not_look#01
+    scanplace_long_test.go:108: got <nil>, want ErrScanner
+    scanplace_long_test.go:111: the commit waits: <nil>
+--- FAIL: TestAFileGitleaksCannotOpenIsNotAccepted (6.08s)
+    --- PASS: TestAFileGitleaksCannotOpenIsNotAccepted/where_it_fits (1.58s)
+    --- FAIL: TestAFileGitleaksCannotOpenIsNotAccepted/where_it_does_not (0.71s)
+    --- FAIL: TestAFileGitleaksCannotOpenIsNotAccepted/when_the_start_did_not_look (1.54s)
+    --- FAIL: TestAFileGitleaksCannotOpenIsNotAccepted/where_it_does_not#01 (0.67s)
+    --- FAIL: TestAFileGitleaksCannotOpenIsNotAccepted/when_the_start_did_not_look#01 (1.43s)
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo
+FAIL
+# The same in a Linux container
+=== RUN   TestAFileGitleaksCannotOpenIsNotAccepted
+    scanplace_long_test.go:71: a path may have 4095 bytes, and the temporary directory 3640
+=== RUN   TestAFileGitleaksCannotOpenIsNotAccepted/where_it_fits
+=== RUN   TestAFileGitleaksCannotOpenIsNotAccepted/where_it_does_not
+    scanplace_long_test.go:98: the store opened
+=== RUN   TestAFileGitleaksCannotOpenIsNotAccepted/when_the_start_did_not_look
+    scanplace_long_test.go:109: got <nil>, want ErrScanner
+    scanplace_long_test.go:112: the commit waits: <nil>
+=== RUN   TestAFileGitleaksCannotOpenIsNotAccepted/where_it_does_not#01
+    scanplace_long_test.go:98: the store opened
+=== RUN   TestAFileGitleaksCannotOpenIsNotAccepted/when_the_start_did_not_look#01
+    scanplace_long_test.go:109: got <nil>, want ErrScanner
+    scanplace_long_test.go:112: the commit waits: <nil>
+--- FAIL: TestAFileGitleaksCannotOpenIsNotAccepted (0.87s)
+    --- PASS: TestAFileGitleaksCannotOpenIsNotAccepted/where_it_fits (0.22s)
+    --- FAIL: TestAFileGitleaksCannotOpenIsNotAccepted/where_it_does_not (0.14s)
+    --- FAIL: TestAFileGitleaksCannotOpenIsNotAccepted/when_the_start_did_not_look (0.19s)
+    --- FAIL: TestAFileGitleaksCannotOpenIsNotAccepted/where_it_does_not#01 (0.12s)
+    --- FAIL: TestAFileGitleaksCannotOpenIsNotAccepted/when_the_start_did_not_look#01 (0.15s)
+FAIL

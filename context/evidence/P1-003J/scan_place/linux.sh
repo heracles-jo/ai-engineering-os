@@ -27,19 +27,27 @@ NOLOOK='.replace("func (l *layout) intact() error {\n", "func (l *layout) intact
 mutant noturn "$NOTURN"
 mutant neither "$NOTURN$NOLOOK"'.replace("if err = l.named(); err == nil {", "if err == nil {")'
 mutant locksfirst 's.replace("if err = l.named(); err == nil {", "if err == nil {")'
+mutant emptyowner 's.replace("if !there.IsDir() || !isOwn(there) {\n\t\treturn errNotHeld", "if !there.IsDir() {\n\t\treturn errNotHeld")'
+mutant anylength 's.replace("if err := p.longestFits(); err != nil {", "if err := p.longestFits(); false {").replace("if _, err := os.Lstat(filepath.Join(l.dir, name)); err != nil {", "if _, err := os.Lstat(filepath.Join(l.dir, name)); false {")'
 chmod -R a+rX "$WORK"
 run() { docker run --rm --pull=never --network none --read-only --cap-drop ALL -w /big -e HOME=/big --tmpfs /big:mode=1777 -v "$WORK:/t:ro" "$@"; }
 TMP=/tmp:mode=1777,nosuid,nodev
 echo "== a full tmpfs of 2 MiB"
 run -u 501:20 --tmpfs $TMP,size=2m -e AEOS_TEST_SMALL_TMP=1 -e AEOS_TEST_LARGE_TMP=/big --entrypoint /t/product.test $IMAGE -test.v -test.run TestAReallyFull
 echo "== the package's tests of the scan's place, as the Compose user, /tmp a tmpfs"
-run -u 501:20 --tmpfs $TMP,exec --entrypoint /t/product.test $IMAGE -test.run 'Scan|Place|Temporary|Sweep|AStart|Record|ALink|Open|Receive|Gitleaks|Layout|NoSecret|Waiting|Descriptor|TakenName|ItselfIsHeld|NothingIsWritten|TheRoot|ToldSo|RemoveEmpty'
+run -u 501:20 --tmpfs $TMP,exec --entrypoint /t/product.test $IMAGE -test.run 'Scan|Place|Temporary|Sweep|AStart|Record|ALink|Open|Receive|Gitleaks|Layout|NoSecret|Waiting|Descriptor|TakenName|ItselfIsHeld|NothingIsWritten|TheRoot|TheLockIs|ToldSo|RemoveEmpty'
 root() { run --cap-add CHOWN --cap-add DAC_OVERRIDE -u 0:0 --tmpfs $TMP --entrypoint "/t/$1.test" $IMAGE -test.v -test.run "TestAStartLeavesAnotherUsers|TestAnotherUsersDirectoryIsNotHeld"; }
 echo "== root: another user's directory"; root product
 echo "== the same when nothing looks at the owner: must fail"
 if root anyowner; then echo SURVIVED; exit 1; else echo detected; fi
 echo "== the same when a directory is locked before it is looked at: must fail"
 if root locksfirst; then echo SURVIVED; exit 1; else echo detected; fi
+echo "== the same when an empty directory is removed whoever has it: must fail"
+if root emptyowner; then echo SURVIVED; exit 1; else echo detected; fi
+long() { run -u 501:20 --tmpfs $TMP --entrypoint "/t/$1.test" $IMAGE -test.v -test.run TestAFileGitleaksCannotOpen; }
+echo "== a file whose whole path is too long for gitleaks"; long product
+echo "== the same when nothing looks at the length: must fail"
+if long anylength; then echo SURVIVED; exit 1; else echo detected; fi
 # Two users in one container: 502 takes the names, 501 is the server.
 beside() {
 	docker run -d --name "$NAME" --pull=never --network none --read-only --cap-drop ALL -w /big -e HOME=/big --tmpfs /big:mode=1777 --tmpfs $TMP -v "$WORK:/t:ro" \
