@@ -1122,9 +1122,43 @@ task P1-004M(PR #59)의 merge의 차례의 준비를 맡은 agent(Claude)가 조
 
 **적은 것.** task P1-004K의 `delivery`의 pr, ci, review, approval, merged, main_verified와 `note`의 2026-12-26의 글, 인계의 "P1-004K 인계"의 2026-12-26의 줄, 이 절, `delivery_check.txt`. review의 값은 PR의 마지막 확인의 댓글(issuecomment-8047125515)에서 옮긴 것이다.
 
-**하지 않은 것: task P1-004K는 DONE으로 적지 않았다(IN_REVIEW 그대로다).** DONE으로 적으려면 그 task의 항목 BL-109(READY, 줄 47)를 함께 갈라야 한다: 열린 항목을 DONE인 task에 둘 수 없다(registry 규칙 3). `status`만 DONE으로 바꾼 tree에서 `registry_rules_check.py`를 돌려 보았고(바꾼 것은 되돌렸다) 둘이 걸렸다: R07 "BL-109: open (READY) on task P1-004K which is DONE", R21 "BL-109: task P1-004K is DONE". 아래는 조정 agent가 정하고 그 기록이 할 일이다.
+**하지 않은 것: task P1-004K는 DONE으로 적지 않았다(IN_REVIEW 그대로다).** (2026-12-26 고침: 그 뒤의 기록이 DONE으로 적었다. 아래 "task P1-004K는 DONE이다 (2026-12-26, PR #58의 merge 뒤의 기록)".) DONE으로 적으려면 그 task의 항목 BL-109(READY, 줄 47)를 함께 갈라야 한다: 열린 항목을 DONE인 task에 둘 수 없다(registry 규칙 3). `status`만 DONE으로 바꾼 tree에서 `registry_rules_check.py`를 돌려 보았고(바꾼 것은 되돌렸다) 둘이 걸렸다: R07 "BL-109: open (READY) on task P1-004K which is DONE", R21 "BL-109: task P1-004K is DONE". 아래는 조정 agent가 정하고 그 기록이 할 일이다.
 
 1. BL-109의 줄 47 가운데 이 PR이 끝낸 것과 남은 것을 가르고, 남은 것을 어디에 두는가(새 task를 만들어 그 항목을 PARTIALLY_IMPLEMENTED로 두는가, 새 항목으로 나누는가: 새 항목은 번호를 쓰고 BL-279–BL-284는 PR #57과 #58이 쓴다). task P1-004M의 기록이 BL-109에 더한 `startBrowser`의 줄도 그때 다시 놓는다(그 task의 증거의 "merge 뒤의 기록이 할 일" 6).
 2. 이 merge를 기다리던 것을 다시 가른다: BL-275의 dependency 가운데 PR #56의 merge를 든 것, BL-276(task P1-004M), BL-277(task P1-004N). 수가 움직이면 감사 보고, 인계, 상태의 수의 문장도 함께다.
 3. 장부(`review_findings.json`)에 마지막 확인(`179def3`)의 닫음을 적는 것, registry의 `incremental_checks`에 이 merge의 점검을 적는 것, `context/PROJECT_STATUS.md`의 줄.
 4. 이 directory의 `registry_rules_check.txt`와 `conservation_check.txt`는 그 task의 기록 때의 것이고 이 절은 다시 내지 않았다.
+
+## task P1-004K는 DONE이다 (2026-12-26, PR #58의 merge 뒤의 기록)
+
+PR #58(task P1-005C)이 main에 들어간 뒤에, branch `agent/P1-GATE-5`에서 조정 agent가 맡긴 기록 agent(Claude)가 적었다. 위 절이 "조정 agent가 정하고 그 기록이 할 일"로 남긴 넷을 차례로 적는다. 위 절들의 글은 고치지 않았다(위의 한 문장에 날짜 단 고침을 더한 것 말고).
+
+**조건.** task의 `delivery`의 여덟이 모두 YES다(위 절과 [`delivery_check.txt`](delivery_check.txt)). 2026-12-26에 다시 본 것: `python3 scripts/pr-audit.py`가 origin/main `b329f7b`에서 `#56 agent/P1-004K-1 -> main head 179def3 merge a1836d8 MERGED_INTO_MAIN`을 내고, `a1836d8` 뒤의 main commit은 넷이다(`c9097a8`, `c57fd0f`, `14ac171`, `b329f7b`: PR #60, #59, #57, #58). 그 넷이 PR #56의 변경을 되돌리지 않았다는 것은 이렇게 보았다: `git diff --stat a1836d8 origin/main -- cmd/controlplane internal/events docs/adr/ADR-024.md`에 출력이 없다. `internal/controlplane`에서 다른 것은 PR #59가 고친 셋이다(`events.go`, `events_tls_test.go`, `write_limit_test.go`: event stream의 쓰기 기한의 수정이고 되돌린 것이 아니다). `docs/runbooks/RECOVERY.md`에서 다른 것은 PR #57이 고친 한 줄이다(backup 절차의 3단계: `cancelled` 행이 아니다).
+
+**1. BL-109: PARTIALLY_IMPLEMENTED.** 줄 마흔일곱 가운데 앞의 서른(최초 감사의 묶음 여섯과 그 아래의 스물넷)은 이 PR이 다룬 줄이고 줄마다의 결과가 위 "BL-109의 항목별 결과"와 "남은 부분과 이관"에 있다. 뒤의 열일곱은 이 PR의 기록이 남은 일로 더한 줄이고 일이 되지 않았다.
+
+| 뒤의 열일곱 | 수 | 무엇 |
+|---|---|---|
+| `P1-004K 뒤에 남은 것 / …` | 9 | 앞의 줄들의 남은 몫(구현자의 "남은 부분과 이관"에서 온 것 가운데 오늘 할 수 있는 것) |
+| `P1-004K 독립 리뷰 1차 / …` | 3 | reviewer A의 L4·L8, reviewer B의 L3 (low. 낸 reviewer가 등록을 받아들였다: 닫은 것이 아니다) |
+| `P1-004K 독립 리뷰 2차 뒤에 구현자가 남긴 것 / …` | 2 | HTTP/1.1이 wrapper를 거치지 않는 것을 보는 test, 확인과 기한 걸기 사이의 reset |
+| `P1-004K 바뀐 범위 재리뷰 / reviewer A R1` | 1 | low. 등록을 받아들였다 |
+| `P1-004K 기록의 리뷰 / Codex CLI M2 (2026-12-25, 재확인)` | 1 | 실은 구절(서버 쪽 읽기 기한의 길)의 남은 몫. low |
+| `P1-004M의 구현자가 그 task의 경로 밖에서 본 것 / …` | 1 | `startBrowser`의 줄. 이 task의 일이 아니다 |
+
+그래서 닫지 않았다: 상태를 READY에서 PARTIALLY_IMPLEMENTED로 고치고 `related_pr`(56), `related_commit`(`a1836d8`), `verification_evidence`(main에 있는 것과 "남은 것")를 채웠다. **나누지 않았다.** ADR-036 적용 세부 2는 "task 하나가 끝났는데 항목의 일부가 남으면 남은 것을 새 task에 잇거나 새 항목으로 나눈다"고 적고, 같은 ADR의 "한계" 5는 나누지 않으면 PARTIALLY_IMPLEMENTED로 남는다고 적는다. 새 항목은 새 번호를, 새 task는 task의 번호와 계획을 쓴다: 조정 agent가 이 기록에 새 번호를 쓰지 말라고 했고, 어느 쪽으로 할지는 조정 agent가 정한다. 그때까지: `related_task`는 P1-004K 그대로이고(끝난 몫은 그 task의 기록이다), 활성화 조건은 "지금 할 수 있다" 그대로이되 남은 줄을 맡은 task가 아직 없다고 적는다(남은 줄은 줄마다 오늘 할 수 있는 일이다. 그 말을 빼면 규칙 검사 R25가 `start_reading`을 둔 항목에 건다: 빼 보고 되돌렸다). 규칙 검사 R07은 열린 PARTIALLY_IMPLEMENTED 항목이 DONE인 task를 가리키는 것을 걸지 않는다.
+
+**2. 이 merge를 기다리던 것.** BL-277(task P1-004N)을 BLOCKED에서 READY로 다시 갈랐다: 막던 것은 PR #56의 merge 하나였고 task P1-004N의 `depends_on`(P1-004K)이 DONE이다. BL-275의 dependency 가운데 PR #56의 merge를 든 것(`reviewer B L6 (ADR-019의 몫)`의 줄)과 BL-276(task P1-004M)은 이 branch의 뒤의 기록 commit이 본다.
+
+**3. 장부.** [`review_findings.json`](review_findings.json)에 7차(마지막 확인, `179def3`)를 더했다. 이 기록의 작성자가 두 보고서의 전문을 읽었다(위 절은 PR의 댓글에서 옮겼다).
+
+| reviewer | 판정 | 닫은 것 | 열어 둔 것 |
+|---|---|---|---|
+| Codex CLI ("round 4") | PASS | N3 (low): "Closed at `0476706`". task OPS-015의 R9-L1 (low): "Closed at `179def3`" | 없다. "## 6. New findings" "**None.**" |
+| Claude reviewer B ("round 6") | PASS | R5-L1 (low): "**R5-L1 — closed by me.**" | O1 (medium): "still not closed". L3, L6의 ADR-019의 몫, R3-L1: "All three remain `registered` (accepted, not closed)." |
+
+reviewer A는 이 회차에 읽지 않았다. 처분이 바뀐 둘은 앞의 처분을 `disposition.earlier`에 지닌다. 지금의 수: 지적 36(medium 6, low 30) 가운데 낸 reviewer가 닫은 것 29, 등록해 열려 있는 것 7, 고쳤다고 적고 확인을 기다리는 것 0. 관찰 34. 등록된 일곱 가운데 medium은 O1 하나다: reviewer B가 "not a finding against PR #56"이라고 적은 것이고 task P1-004M의 항목 BL-276이 든다. R9-L1의 닫음은 [task OPS-015의 장부](../OPS-015/review_findings.json)에 적었다(그 장부의 지적 66이 모두 닫혔다).
+
+**4. 두 검사의 출력.** 이 directory의 `registry_rules_check.txt`와 `conservation_check.txt`는 PR #56의 기록 때의 것 그대로다. 이 기록의 출력은 그 기록의 증거 directory에 둔다.
+
+작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: 이 절을 실은 기록의 commit들(branch `agent/P1-GATE-5`).

@@ -1,5 +1,5 @@
 {
- "note": "task P1-004K(PR #56, BL-109)의 독립 리뷰가 낸 지적의 장부다(ADR-036 적용 세부 5: registry를 고치는 변경은 그 리뷰의 지적을 회차마다 장부에 적는다). 꼴은 context/evidence/OPS-014/review_findings.json과 같다. 2026-12-25에 기록 작성 agent(새 문맥의 Claude: 독립 reviewer가 아니다)가 두 reviewer의 회차마다의 보고서 여섯(reviewer A의 1·2·3차, reviewer B의 1·2·3차)을 직접 읽고 만들었다: 요약에서 옮긴 것이 아니다. 보고서의 원문은 저장소에 없다(조정 agent의 작업 directory에 있다). 심각도와 판정은 reviewer가 낸 그대로다. reviewer는 둘 다 새 문맥의 Claude Code subagent이고 model은 claude-fable-5-2다(조정 agent가 그 reviewer들의 transcript의 model 칸에서 읽은 것이다: 이 장부를 만든 agent가 확인한 것이 아니다). disposition의 kind는 셋을 섞지 않는다 — closed_by_reviewer: 그 reviewer가 그 회차의 보고서에서 닫았다고 적은 것. fixed: 고친 곳을 적은 것이고 그 reviewer의 확인을 기다린다(닫힌 것이 아니다). registered: 고치지 않고 registry의 항목의 줄로 등록한 것이고 그 reviewer의 확인을 기다린다(등록은 닫는 것이 아니다). 그 밖의 하나(reviewer B의 O1)는 2026-12-25의 보완 commit(4044a35)까지 등록되지 않았고(그때의 kind는 not_registered_yet이었다), main b02e29b를 합친 뒤의 기록 commit이 BL-048의 줄로 등록했다: 지금은 registered다. round_2·round_3은 그 reviewer가 그 회차에 그 지적에 대해 적은 것이다. 이 장부가 적는 마지막 회차는 바뀐 범위 재리뷰(3차, 읽은 commit 294843a)다: 그 뒤의 commit(main을 합친 e2e4f21, 기록의 commit 694679f, 이 장부를 더한 보완 commit)은 어느 reviewer도 아직 읽지 않았다. Claude가 쓴 commit(조정 agent의 c596ccc·bdb3129·294843a와 기록의 commit들)의 첫 reviewer는 ADR-027 적용 세부 1에 따라 다른 공급자여야 하고, 그 Codex CLI 리뷰는 이 장부를 처음 쓴 때에는 아직 하지 않은 것이었다. 2026-12-25에 왔다: 4차로 적었다(Codex CLI v0.179.0, model gpt-6.3-astra, reasoning effort high: 조정 agent가 알린 값이다. 읽은 head는 4044a35이고 범위는 Claude가 쓴 commit 다섯이다. 판정 FAIL, medium 2·low 2). 그 넷은 고쳤다고 적은 것이고(fixed) Codex CLI의 확인을 기다린다: 닫힌 것이 아니다. 4차의 번호는 이 장부 안의 순서이고 두 Claude reviewer의 3차를 잇는 같은 범위의 회차라는 뜻이 아니다. 4차 뒤의 commit(main b02e29b를 합친 b6df7e8, 그 뒤의 기록 commit 7da6040, Codex CLI의 리뷰 뒤의 수정 둘)은 어느 reviewer도 아직 읽지 않았다. registered_as는 항목마다의 목록이다(2026-12-25에 줄 넷이 다른 항목으로 가면서 그렇게 바꿨다). 이 장부는 registry의 항목 id와 줄의 id를 든다: id가 움직이면 함께 고친다(증거 README의 \"id가 움직일 때 함께 고칠 곳\"). 2026-12-25(bdaeef6의 재확인): 5차를 적었다. 세 reviewer가 같은 head bdaeef6을 읽었다 — Codex CLI(재확인: FAIL. M1과 M2는 일부 열려 있고 같은 지적으로 둔다: 둘째 수정을 `where`에, 앞의 수정을 `earlier`에 적었다. 새 N1 medium, N2 low. L1과 L2는 그 reviewer가 닫았다), Claude reviewer A(좁은 확인: PASS. R2, L3, L6을 닫았고 R1, L4, L8은 등록을 받아들였다), Claude reviewer B(그 reviewer의 4차: PASS. L4를 닫았고 L3, L6의 ADR-019의 몫, R3-L1은 등록을 받아들였다. O1은 medium 그대로 닫지 않았다. 새 low 둘 R4-L1, R4-L2). 5차의 번호도 이 장부 안의 순서다. round_5는 그 reviewer가 이 회차에 그 지적에 대해 적은 것이다: \"등록을 받아들였다\"는 닫은 것이 아니고 kind는 registered 그대로다. 기록 작성 agent가 세 보고서의 전문을 읽고 옮겼다(원문은 저장소에 없다). O1의 `item`은 그 줄이 옮겨 간 제 항목이다(Codex CLI의 N1). M2의 `registered_rest`는 그 지적의 남은 몫을 실은 줄이다: 그 줄의 등록은 M2를 닫지 않는다. 5차 뒤의 commit 둘(ADR-024의 두 문장을 바꾼 02b6e10, 이 장부를 고친 기록 commit)은 어느 reviewer도 아직 읽지 않았다. 이 장부가 드는 registry의 id 가운데 셋은 이 branch에서 매긴 번호다(증거 README의 id의 자리). 2026-12-25(merge의 차례): 6차를 적었다. 두 reviewer가 c8303a0을 읽어 둘 다 PASS로 냈다 — Codex CLI(M1, M2, N1, N2를 닫았다. 새 low N3. M2의 남은 몫의 줄의 심각도를 low로 답했다), Claude reviewer B(그 reviewer의 5차: R4-L1, R4-L2를 닫았다. 새 low R5-L1. O1은 medium 그대로 닫지 않았다). reviewer A는 이 회차에 읽지 않았다. round_6은 그 reviewer가 이 회차에 그 지적에 대해 적은 것이다: 등록을 받아들인 것은 닫은 것이 아니고 kind는 registered 그대로다. 기록 작성 agent가 두 보고서의 전문을 읽고 옮겼다(원문은 저장소에 없다). 6차 뒤에 main 61699d7을 합쳤고 이 task의 기록이 만든 항목 셋의 번호가 옮겨졌다: `id_moves`가 앞뒤의 번호와 읽는 법을 적는다. 앞의 덧붙임들이 \"이 branch에서 매긴 번호\"라고 적은 것은 옮기기 전의 일이다. 6차 뒤의 commit 둘(main을 합친 8321b9c, 이 장부를 고친 기록 commit)은 어느 reviewer도 아직 읽지 않았다.",
+ "note": "task P1-004K(PR #56, BL-109)의 독립 리뷰가 낸 지적의 장부다(ADR-036 적용 세부 5: registry를 고치는 변경은 그 리뷰의 지적을 회차마다 장부에 적는다). 꼴은 context/evidence/OPS-014/review_findings.json과 같다. 2026-12-25에 기록 작성 agent(새 문맥의 Claude: 독립 reviewer가 아니다)가 두 reviewer의 회차마다의 보고서 여섯(reviewer A의 1·2·3차, reviewer B의 1·2·3차)을 직접 읽고 만들었다: 요약에서 옮긴 것이 아니다. 보고서의 원문은 저장소에 없다(조정 agent의 작업 directory에 있다). 심각도와 판정은 reviewer가 낸 그대로다. reviewer는 둘 다 새 문맥의 Claude Code subagent이고 model은 claude-fable-5-2다(조정 agent가 그 reviewer들의 transcript의 model 칸에서 읽은 것이다: 이 장부를 만든 agent가 확인한 것이 아니다). disposition의 kind는 셋을 섞지 않는다 — closed_by_reviewer: 그 reviewer가 그 회차의 보고서에서 닫았다고 적은 것. fixed: 고친 곳을 적은 것이고 그 reviewer의 확인을 기다린다(닫힌 것이 아니다). registered: 고치지 않고 registry의 항목의 줄로 등록한 것이고 그 reviewer의 확인을 기다린다(등록은 닫는 것이 아니다). 그 밖의 하나(reviewer B의 O1)는 2026-12-25의 보완 commit(4044a35)까지 등록되지 않았고(그때의 kind는 not_registered_yet이었다), main b02e29b를 합친 뒤의 기록 commit이 BL-048의 줄로 등록했다: 지금은 registered다. round_2·round_3은 그 reviewer가 그 회차에 그 지적에 대해 적은 것이다. 이 장부가 적는 마지막 회차는 바뀐 범위 재리뷰(3차, 읽은 commit 294843a)다: 그 뒤의 commit(main을 합친 e2e4f21, 기록의 commit 694679f, 이 장부를 더한 보완 commit)은 어느 reviewer도 아직 읽지 않았다. Claude가 쓴 commit(조정 agent의 c596ccc·bdb3129·294843a와 기록의 commit들)의 첫 reviewer는 ADR-027 적용 세부 1에 따라 다른 공급자여야 하고, 그 Codex CLI 리뷰는 이 장부를 처음 쓴 때에는 아직 하지 않은 것이었다. 2026-12-25에 왔다: 4차로 적었다(Codex CLI v0.179.0, model gpt-6.3-astra, reasoning effort high: 조정 agent가 알린 값이다. 읽은 head는 4044a35이고 범위는 Claude가 쓴 commit 다섯이다. 판정 FAIL, medium 2·low 2). 그 넷은 고쳤다고 적은 것이고(fixed) Codex CLI의 확인을 기다린다: 닫힌 것이 아니다. 4차의 번호는 이 장부 안의 순서이고 두 Claude reviewer의 3차를 잇는 같은 범위의 회차라는 뜻이 아니다. 4차 뒤의 commit(main b02e29b를 합친 b6df7e8, 그 뒤의 기록 commit 7da6040, Codex CLI의 리뷰 뒤의 수정 둘)은 어느 reviewer도 아직 읽지 않았다. registered_as는 항목마다의 목록이다(2026-12-25에 줄 넷이 다른 항목으로 가면서 그렇게 바꿨다). 이 장부는 registry의 항목 id와 줄의 id를 든다: id가 움직이면 함께 고친다(증거 README의 \"id가 움직일 때 함께 고칠 곳\"). 2026-12-25(bdaeef6의 재확인): 5차를 적었다. 세 reviewer가 같은 head bdaeef6을 읽었다 — Codex CLI(재확인: FAIL. M1과 M2는 일부 열려 있고 같은 지적으로 둔다: 둘째 수정을 `where`에, 앞의 수정을 `earlier`에 적었다. 새 N1 medium, N2 low. L1과 L2는 그 reviewer가 닫았다), Claude reviewer A(좁은 확인: PASS. R2, L3, L6을 닫았고 R1, L4, L8은 등록을 받아들였다), Claude reviewer B(그 reviewer의 4차: PASS. L4를 닫았고 L3, L6의 ADR-019의 몫, R3-L1은 등록을 받아들였다. O1은 medium 그대로 닫지 않았다. 새 low 둘 R4-L1, R4-L2). 5차의 번호도 이 장부 안의 순서다. round_5는 그 reviewer가 이 회차에 그 지적에 대해 적은 것이다: \"등록을 받아들였다\"는 닫은 것이 아니고 kind는 registered 그대로다. 기록 작성 agent가 세 보고서의 전문을 읽고 옮겼다(원문은 저장소에 없다). O1의 `item`은 그 줄이 옮겨 간 제 항목이다(Codex CLI의 N1). M2의 `registered_rest`는 그 지적의 남은 몫을 실은 줄이다: 그 줄의 등록은 M2를 닫지 않는다. 5차 뒤의 commit 둘(ADR-024의 두 문장을 바꾼 02b6e10, 이 장부를 고친 기록 commit)은 어느 reviewer도 아직 읽지 않았다. 이 장부가 드는 registry의 id 가운데 셋은 이 branch에서 매긴 번호다(증거 README의 id의 자리). 2026-12-25(merge의 차례): 6차를 적었다. 두 reviewer가 c8303a0을 읽어 둘 다 PASS로 냈다 — Codex CLI(M1, M2, N1, N2를 닫았다. 새 low N3. M2의 남은 몫의 줄의 심각도를 low로 답했다), Claude reviewer B(그 reviewer의 5차: R4-L1, R4-L2를 닫았다. 새 low R5-L1. O1은 medium 그대로 닫지 않았다). reviewer A는 이 회차에 읽지 않았다. round_6은 그 reviewer가 이 회차에 그 지적에 대해 적은 것이다: 등록을 받아들인 것은 닫은 것이 아니고 kind는 registered 그대로다. 기록 작성 agent가 두 보고서의 전문을 읽고 옮겼다(원문은 저장소에 없다). 6차 뒤에 main 61699d7을 합쳤고 이 task의 기록이 만든 항목 셋의 번호가 옮겨졌다: `id_moves`가 앞뒤의 번호와 읽는 법을 적는다. 앞의 덧붙임들이 \"이 branch에서 매긴 번호\"라고 적은 것은 옮기기 전의 일이다. 6차 뒤의 commit 둘(main을 합친 8321b9c, 이 장부를 고친 기록 commit)은 어느 reviewer도 아직 읽지 않았다. 2026-12-26(task P1-004K를 DONE으로 적는 기록. PR #58의 merge 뒤, branch agent/P1-GATE-5에서 적었다): 7차를 적었다. 두 reviewer가 PR #56의 마지막 commit 179def3을 읽어 둘 다 PASS로 냈다 — Codex CLI(N3을 닫았다. task OPS-015의 R9-L1도 닫았다: 그 장부에 적었다. 새 지적 없음), Claude reviewer B(그 reviewer의 6차: R5-L1을 닫았다. 새 지적 없음. O1은 medium 그대로 닫지 않았고, L3, L6의 ADR-019의 몫, R3-L1은 등록을 받아들인 그대로다). reviewer A는 이 회차에 읽지 않았다. round_7은 그 reviewer가 이 회차에 그 지적에 대해 적은 것이다. 기록 작성 agent가 두 보고서의 전문을 읽고 옮겼다(원문은 저장소에 없다). 이 회차부터 reviewer의 말은 옮겨 적지 않고 글자 그대로 따왔다. 처분이 바뀐 둘(N3, R5-L1)은 앞의 처분을 `disposition.earlier`에 지닌다(`recorded_at`은 그것을 적은 commit 0476706이다). 앞의 덧붙임이 \"6차 뒤의 commit 둘은 어느 reviewer도 아직 읽지 않았다\"고 적은 것은 이 회차 전의 글이다. 지금의 수: 지적 36 가운데 낸 reviewer가 닫은 것 29, registry의 줄로 등록해 열려 있는 것 7, 고쳤다고 적고 확인을 기다리는 것 0. 등록된 일곱 가운데 medium은 reviewer B의 O1 하나다: 그 reviewer가 PR #56에 대한 지적이 아니라고 적은 것이고 task P1-004M의 항목이 든다. 이 기록의 commit은 어느 reviewer도 아직 읽지 않았다.",
  "rounds": [
   {
    "round": 1,
@@ -57,6 +57,16 @@
     "Claude reviewer B (새 문맥)": "PASS"
    },
    "reviewer": "Codex CLI(이 회차의 version과 model은 조정 agent가 알리지 않았다: 적지 않는다)와 앞의 회차와 같은 자리의 Claude reviewer B"
+  },
+  {
+   "round": 7,
+   "head": "179def3",
+   "range": "c8303a0..179def3: commit 셋, 기록만이다(main 61699d7을 합친 8321b9c, 이 task의 기록 0476706, task OPS-015의 merge 뒤의 기록 179def3). PR #56의 마지막 commit이고 이 head에서 main에 들어갔다(a1836d8, 2026-12-25T23:34:20Z). 두 reviewer가 같은 head를 읽었다. Codex CLI는 제 지적의 재확인과 바뀐 범위(그 reviewer의 넷째 보고: \"Independent other-provider review, round 4\"), Claude reviewer B는 좁은 확인(그 reviewer는 이 회차를 제 6차로 부른다: \"reviewer B, round 6: narrow confirmation at 179def3\"). Claude reviewer A는 이 회차에 읽지 않았다. 이 회차의 결과는 merge 전에는 PR의 댓글(issuecomment-8047125515)이 기록이었고 장부에는 task를 DONE으로 적는 이 기록이 적는다(2026-12-26, branch agent/P1-GATE-5)",
+   "verdicts": {
+    "Codex CLI": "PASS",
+    "Claude reviewer B (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI(이 회차의 version과 model은 보고서에 없다: 적지 않는다)와 앞의 회차와 같은 자리의 Claude reviewer B"
   }
  ],
  "findings": [
@@ -299,7 +309,8 @@
     "where": "고치지 않고 등록했다(기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1)). 등록은 이 지적을 닫지 않는다: 낸 reviewer가 그 commit을 보고 닫는다(아직 보지 않았다)"
    },
    "round_5": "등록을 받아들였다(registered-and-accepted). 닫은 것이 아니다: 일이 되지 않았다. BL-109의 줄이 module(internal/events)과 계기(그 policy들에 닿는 뒤의 migration)를 지닌다",
-   "round_6": "BL-109의 줄은 바뀌지 않았다: 등록을 받아들였다, 닫은 것이 아니다"
+   "round_6": "BL-109의 줄은 바뀌지 않았다: 등록을 받아들였다, 닫은 것이 아니다",
+   "round_7": "보고서: \"**R3-L1, L6 (ADR-019 share), L3 — unchanged.**\" \"The R3-L1 and L6 members in BL-275 are byte-identical to those in the old BL-272 at `bdaeef6`; the L3 member in BL-109 is unchanged. All three remain `registered` (accepted, not closed).\""
   },
   {
    "round": 1,
@@ -391,7 +402,8 @@
     }
    },
    "round_5": "ADR-019의 몫: 등록을 받아들였다(registered-and-accepted). 닫은 것이 아니다. 새 BLOCKED 항목의 줄이고 PR #56이 main에 들어가기를 기다리며 수용 기준 (5)가 싣는다",
-   "round_6": "ADR-019의 몫의 줄은 bdaeef6과 byte까지 같고 기다리는 항목에 그대로 있다: 등록을 받아들였다, 닫은 것이 아니다"
+   "round_6": "ADR-019의 몫의 줄은 bdaeef6과 byte까지 같고 기다리는 항목에 그대로 있다: 등록을 받아들였다, 닫은 것이 아니다",
+   "round_7": "보고서: \"**R3-L1, L6 (ADR-019 share), L3 — unchanged.**\" \"The R3-L1 and L6 members in BL-275 are byte-identical to those in the old BL-272 at `bdaeef6`; the L3 member in BL-109 is unchanged. All three remain `registered` (accepted, not closed).\""
   },
   {
    "round": 2,
@@ -496,7 +508,8 @@
     "task": "P1-004M"
    },
    "round_5": "등록이 충실하고 심각도가 지켜졌다. 닫지 않는다(not closed). BL-048의 줄이 내가 잰 값(ready 0.0초, INTERNAL_ERROR 10.0초, events.go), PR #56에 대한 지적이 아니고 그 PR을 붙들지 않는다는 것, 그것만 놓고 보면 medium이라는 것, 3차의 말을 지니고 등록이 닫는 것이 아니라고 스스로 적는다. task P1-004M의 `acceptance`는 내가 본 것을 요구로 바꾼 것이다. O1을 닫는 것은 PR #59의 수정을 기다린다: 그 PR은 여기서 리뷰하지 않았다. (이 말은 그 줄이 BL-048에 있던 bdaeef6을 보고 한 것이다)",
-   "round_6": "등록이 여전히 충실하고 medium이 지켜졌다. 닫지 않는다(not closed). 새 항목의 줄은 BL-048에서 받아들인 줄과 byte까지 같다(이름, 잰 값, 내 말, medium, \"PR #56에 대한 지적이 아니다\"). 새 자리: original_severity medium, task P1-004M과 서로 가리킨다, PR #56의 merge에 BLOCKED, 목표 P1. 수용 기준은 task P1-004M이 적는 대로의 내 관찰이다. 어디에도 O1이 닫힌 것으로 읽히지 않는다. 줄의 끝말(\"이 항목(task P1-001G)에 남는 것은 …\")은 BL-048을 두고 쓴 것이고 note가 그것을 설명한다: 줄을 그대로 옮긴 값으로 받아들인다. (Codex CLI도 6차에 적었다: O1 자체는 medium으로 열려 있고 처분은 reviewer B의 것이다)"
+   "round_6": "등록이 여전히 충실하고 medium이 지켜졌다. 닫지 않는다(not closed). 새 항목의 줄은 BL-048에서 받아들인 줄과 byte까지 같다(이름, 잰 값, 내 말, medium, \"PR #56에 대한 지적이 아니다\"). 새 자리: original_severity medium, task P1-004M과 서로 가리킨다, PR #56의 merge에 BLOCKED, 목표 P1. 수용 기준은 task P1-004M이 적는 대로의 내 관찰이다. 어디에도 O1이 닫힌 것으로 읽히지 않는다. 줄의 끝말(\"이 항목(task P1-001G)에 남는 것은 …\")은 BL-048을 두고 쓴 것이고 note가 그것을 설명한다: 줄을 그대로 옮긴 값으로 받아들인다. (Codex CLI도 6차에 적었다: O1 자체는 medium으로 열려 있고 처분은 reviewer B의 것이다)",
+   "round_7": "보고서: \"**O1 — still my member byte for byte, still not closed.**\" \"The member in BL-276 is byte-identical to the member I accepted in BL-048 at `bdaeef6` (script comparison), severity medium.\" \"Ledger: kind `registered`, item BL-276, and my round-5 words recorded as issued\" \"Nothing reads as closed.\" 머리에서는 이렇게 적었다: \"O1 (medium, registered, not a finding against PR #56, fixed by task P1-004M / PR #59)\". Codex CLI도 같은 head에서 적었다: \"Reviewer B's O1 remains open at medium severity, assigned to BL-276 and P1-004M.\""
   },
   {
    "round": 3,
@@ -545,7 +558,8 @@
     "where": "고치지 않고 등록했다(기록의 commit 694679f(2026-12-25, branch agent/P1-004K-1)). 증거의 3차의 표와 목록에도 심각도와 함께 실었다. reviewer가 청한 것은 P1-004M의 task 기록의 한 줄이다: main b02e29b를 합친 뒤의 기록 commit(2026-12-25)이 그 task의 기록을 만들며 `acceptance`에 그 문장을 적었다(context/ACTIVE_TASKS.yaml의 P1-004M). 그 단언을 실제로 고치는 것은 PR #59의 일이다. 등록은 이 지적을 닫지 않는다: 낸 reviewer가 그 commit을 보고 닫는다(아직 보지 않았다) 2026-12-25(Codex CLI의 M1 뒤): 이 줄은 오늘 시작할 수 없어 BL-109에서 기다리는 항목으로 옮겼다(줄의 이름과 글, 심각도는 그대로다). 옮긴 것은 이 지적을 닫지 않는다"
    },
    "round_5": "등록을 받아들였다(registered-and-accepted). 청한 것이 적혀 있다(task P1-004M의 `acceptance`의 문장). 닫은 것이 아니다: PR #59가 그 test를 바꾸고 reviewer가 그것을 볼 때 닫힌다. 심각도 없는 메모: 줄의 끝 \"그 기록은 그 task의 PR이 쓴다\"는 P1-004M의 기록이 이 branch에 생긴 지금도 남아 있다. 줄을 일부러 그대로 옮긴 것이고 항목의 note가 그 문장이 어디 있는지 적는다(받아들인다)",
-   "round_6": "줄은 bdaeef6과 byte까지 같고 기다리는 항목에 그대로 있다: 등록을 받아들였다, 닫은 것이 아니다"
+   "round_6": "줄은 bdaeef6과 byte까지 같고 기다리는 항목에 그대로 있다: 등록을 받아들였다, 닫은 것이 아니다",
+   "round_7": "보고서: \"**R3-L1, L6 (ADR-019 share), L3 — unchanged.**\" \"The R3-L1 and L6 members in BL-275 are byte-identical to those in the old BL-272 at `bdaeef6`; the L3 member in BL-109 is unchanged. All three remain `registered` (accepted, not closed).\""
   },
   {
    "round": 4,
@@ -592,7 +606,8 @@
      "severity": "low (Codex CLI, 6차: \"Low — backlog. BL-109 is the correct home under this rating\")"
     }
    },
-   "round_5": "일부 열려 있다(merge 전에 필수). 새 ADR과 runbook의 글은 INFO를 추정으로 바르게 적고 승인의 기록도 그 한계를 싣는다. runbook의 칸에는 따로 남은 지적이 없다. 덧붙이기만 했는지의 확인은 통과다(23행이 4044a35의 행과 승인된 e0dfb15의 행으로 시작한다). 남은 것 둘. (가) ADR-024 23행이 읽기 기한의 예를 처리가 기한을 넘기면 정해진 순서로 일어나는 일처럼 적는다: 뒤에서 도는 읽기가 기한까지 남아 있어야 하고(먼저 온 pipelined byte는 그 읽기를 끝낸다), 요청의 일반 취소만으로는 돌아온 오류가 `cancelled`로 분류된다는 것이 서지 않는다. (나) 더 무거운 것: task의 기록(ACTIVE_TASKS.yaml의 acceptance_result)과 BL-109의 note가 실은 취소의 구별이 채워졌고 BL-109에 남은 채워지지 않은 것은 `serve`의 시간뿐이라고 적는다. 실은 글이 구하는 글자 그대로의 구별은 새 ADR의 문단이 인정하는 추정보다 세다. cmd/controlplane/request_level_test.go 93–103행은 HTTP/1.1의 기한 경우를 건너뛰고 internal/controlplane/unverified_log_test.go 43–53행은 만들어 넣은 원인으로 분류의 식을 본다: 어느 것도 기록이 주장하는 일반적인 구별을 세우지 않는다. 뒤의 읽기의 예에 단서를 달고, 남은 범위가 풀리지 않는 한 글자 그대로의 구별을 일부로 적는다. task의 더 좁은 요구(수준의 결정을 적고 구현한다)는 채워질 수 있다. HTTP/1.1의 시간 조건을 실험으로 재현하지 않았다: \"This remains a documentation and acceptance-record finding\""
+   "round_5": "일부 열려 있다(merge 전에 필수). 새 ADR과 runbook의 글은 INFO를 추정으로 바르게 적고 승인의 기록도 그 한계를 싣는다. runbook의 칸에는 따로 남은 지적이 없다. 덧붙이기만 했는지의 확인은 통과다(23행이 4044a35의 행과 승인된 e0dfb15의 행으로 시작한다). 남은 것 둘. (가) ADR-024 23행이 읽기 기한의 예를 처리가 기한을 넘기면 정해진 순서로 일어나는 일처럼 적는다: 뒤에서 도는 읽기가 기한까지 남아 있어야 하고(먼저 온 pipelined byte는 그 읽기를 끝낸다), 요청의 일반 취소만으로는 돌아온 오류가 `cancelled`로 분류된다는 것이 서지 않는다. (나) 더 무거운 것: task의 기록(ACTIVE_TASKS.yaml의 acceptance_result)과 BL-109의 note가 실은 취소의 구별이 채워졌고 BL-109에 남은 채워지지 않은 것은 `serve`의 시간뿐이라고 적는다. 실은 글이 구하는 글자 그대로의 구별은 새 ADR의 문단이 인정하는 추정보다 세다. cmd/controlplane/request_level_test.go 93–103행은 HTTP/1.1의 기한 경우를 건너뛰고 internal/controlplane/unverified_log_test.go 43–53행은 만들어 넣은 원인으로 분류의 식을 본다: 어느 것도 기록이 주장하는 일반적인 구별을 세우지 않는다. 뒤의 읽기의 예에 단서를 달고, 남은 범위가 풀리지 않는 한 글자 그대로의 구별을 일부로 적는다. task의 더 좁은 요구(수준의 결정을 적고 구현한다)는 채워질 수 있다. HTTP/1.1의 시간 조건을 실험으로 재현하지 않았다: \"This remains a documentation and acceptance-record finding\"",
+   "round_7": "보고서(\"### Residual M2 obligation — Correctly recorded\"): 남은 몫의 줄(BL-109의 `P1-004K 기록의 리뷰 / Codex CLI M2 (2026-12-25, 재확인)`)이 `severity` low를 적고 그 값을 제 c8303a0의 리뷰의 것으로 밝힌다고 적었다. \"M2 itself was a medium documentation finding and is closed.\" \"Investigation of the HTTP/1.1 cancellation path and any consequent correction remain low-severity backlog work.\" \"Registration of that work does not satisfy the stronger carried acceptance clause.\" \"BL-109 remains the correct home for this obligation. I accept the updated record.\" M1, N1, N2, L1, L2는 표에서 \"Remains closed\" / \"Remain closed\"로 적었다"
   },
   {
    "round": 4,
@@ -686,9 +701,18 @@
    "about": "증거 README가 재생의 구절에 대해 없는 일곱째 dependency를 든다. 자리: context/evidence/P1-004K/README.md의 표 \"옮긴 것과 간 곳\"(reviewer가 본 때의 807행). 읽는 쪽이 그 표를 따라 기다리는 항목의 수용 기준 (7)을 거는 dependency를 찾으면 일곱째로 가게 되는데 registry에는 여섯이 있다: 여섯째가 R3-L1과 재생의 기준을 함께 싣고 뒤의 것에는 수정이 main에 들어가는 것을 더 구한다. 그 항목의 note는 여섯째로 바르게 적는다. 규칙: ADR-036 적용 세부 5와 12(옮긴 수용 의무와 그 선행 조건을 따라갈 수 있어야 한다). `dependencies의 일곱째`를 `dependencies의 여섯째`로 고친다. 밑의 dependency와 수용 기준은 맞다. merge를 막지 않는다 (reviewer B도 같은 것을 심각도 없는 메모로 적었다)",
    "required": "낮은 문서의 정정, backlog. merge를 막지 않는다",
    "disposition": {
-    "kind": "fixed",
-    "after_round": 6,
-    "where": "merge의 차례의 기록(2026-12-25, branch agent/P1-004K-1의 c8303a0 뒤의 commit 둘: main 61699d7을 합친 8321b9c와 그 뒤의 기록 commit): 증거 README의 그 표의 \"dependencies의 일곱째\"를 \"여섯째\"로 고쳤다. registry의 dependency와 수용 기준은 건드리지 않았다. 고쳤다는 주장이다: 낸 reviewer가 고친 것을 보고 닫는다(아직 보지 않았다)"
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "fixed_where": "merge의 차례의 기록(2026-12-25, branch agent/P1-004K-1의 c8303a0 뒤의 commit 둘: main 61699d7을 합친 8321b9c와 그 뒤의 기록 commit): 증거 README의 그 표의 \"dependencies의 일곱째\"를 \"여섯째\"로 고쳤다. registry의 dependency와 수용 기준은 건드리지 않았다. 고쳤다는 주장이다: 낸 reviewer가 고친 것을 보고 닫는다(아직 보지 않았다)",
+    "reviewer_said": "보고서의 머리: \"I close **N3 and R9-L1**.\" 표 \"1. Earlier findings\"의 행: \"N3\" | \"Low\" | \"**Closed at `0476706`**\". \"### N3 — Closed\": \"[README.md:807](context/evidence/P1-004K/README.md#L807) now identifies the sixth dependency.\" \"I checked the actual array\" \"BL-275 has six dependencies. Its sixth covers P1-004M's correction and explicitly requires that correction to enter main for replay criterion (7).\" \"The incorrect cross-reference has been corrected. The dependency and acceptance obligation remain intact.\"",
+    "earlier": [
+     {
+      "recorded_at": "0476706",
+      "kind": "fixed",
+      "after_round": 6,
+      "where": "merge의 차례의 기록(2026-12-25, branch agent/P1-004K-1의 c8303a0 뒤의 commit 둘: main 61699d7을 합친 8321b9c와 그 뒤의 기록 commit): 증거 README의 그 표의 \"dependencies의 일곱째\"를 \"여섯째\"로 고쳤다. registry의 dependency와 수용 기준은 건드리지 않았다. 고쳤다는 주장이다: 낸 reviewer가 고친 것을 보고 닫는다(아직 보지 않았다)"
+     }
+    ]
    }
   },
   {
@@ -699,9 +723,18 @@
    "about": "기록. 네 문장을 옮긴 까닭이 \"소유자의 2026-12-25의 우선순위 지시 §4–§6\"을 들고 그 말을 옮겨 적는데, 저장소에 그 지시의 기록이 없다: context/audits/ 아래에 마지막으로 놓인 지시는 2026-12-24의 33이고 그 구절은 이 commit이 쓴 파일들에만 나온다. 자리: context/ACTIVE_TASKS.yaml(task P1-004K와 P1-004N의 note), context/BACKLOG.yaml(다섯 줄의 새 항목의 deferral_reason, BL-109의 note), 증거 README의 \"bdaeef6의 재확인과 그 뒤의 수정\", 감사 보고서, 이 장부의 R4-L1. 읽는 쪽이 결정이 기대는 소유자의 말을 확인할 수 없다. 다른 소유자의 지시는 파일로 놓여 파일과 행으로 인용된다. 결정 자체는 조정 agent의 것으로 적혀 있고 이 PR의 승인으로 읽히지 않으므로 거짓으로 승인된 것은 없다. 그 지시의 기록을 놓거나, 인용을 저장소에 없는 출처를 가리키지 않게 고쳐 쓴다",
    "required": "다음 기록 commit이나 merge의 기록에서 고친다. registry의 줄은 필요 없다",
    "disposition": {
-    "kind": "fixed",
-    "after_round": 6,
-    "where": "merge의 차례의 기록(2026-12-25, branch agent/P1-004K-1의 c8303a0 뒤의 commit 둘: main 61699d7을 합친 8321b9c와 그 뒤의 기록 commit): 그 지시의 원문 기록을 놓았다(context/audits/2026-12-25_OWNER_INSTRUCTION_37.md: 조정 agent가 건넨 원문에서 client가 붙인 감싸는 줄 둘만 빼고 글자 그대로. 번호 37. 36의 원문 기록은 아직 어느 branch에도 없다고 그 기록과 인계에 적었다). reviewer가 든 일곱 자리의 인용이 그 파일과 절을 가리키게 고쳤다: 옮겨 적은 말은 옮겨 적은 말이라고 밝히고, 원문의 문장 둘(§5, §6)을 행과 함께 글자 그대로 옮겼다. 네 문장을 옮기는 결정은 조정 agent의 것으로 적힌 그대로다: 그 지시에 그 넷을 옮기라는 문장은 없다. 고쳤다는 주장이다: 낸 reviewer가 고친 것을 보고 닫는다(아직 보지 않았다)"
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "fixed_where": "merge의 차례의 기록(2026-12-25, branch agent/P1-004K-1의 c8303a0 뒤의 commit 둘: main 61699d7을 합친 8321b9c와 그 뒤의 기록 commit): 그 지시의 원문 기록을 놓았다(context/audits/2026-12-25_OWNER_INSTRUCTION_37.md: 조정 agent가 건넨 원문에서 client가 붙인 감싸는 줄 둘만 빼고 글자 그대로. 번호 37. 36의 원문 기록은 아직 어느 branch에도 없다고 그 기록과 인계에 적었다). reviewer가 든 일곱 자리의 인용이 그 파일과 절을 가리키게 고쳤다: 옮겨 적은 말은 옮겨 적은 말이라고 밝히고, 원문의 문장 둘(§5, §6)을 행과 함께 글자 그대로 옮겼다. 네 문장을 옮기는 결정은 조정 agent의 것으로 적힌 그대로다: 그 지시에 그 넷을 옮기라는 문장은 없다. 고쳤다는 주장이다: 낸 reviewer가 고친 것을 보고 닫는다(아직 보지 않았다)",
+    "reviewer_said": "\"**R5-L1 — closed by me.**\" \"The owner instruction is filed as `context/audits/2026-12-25_OWNER_INSTRUCTION_37.md` (380 lines). Its form matches records 33, 34 and 35 on main\" \"all eleven quoted strings occur verbatim in the fenced text at exactly the cited lines\" \"The seven citations\" \"now name the file, the sections and the lines.\" 닫음의 한계도 적었다: \"Limit of this closure: I cannot compare the filed text with the owner's original.\" 심각도 없는 메모 하나를 함께 적었다(관찰에 있다)",
+    "earlier": [
+     {
+      "recorded_at": "0476706",
+      "kind": "fixed",
+      "after_round": 6,
+      "where": "merge의 차례의 기록(2026-12-25, branch agent/P1-004K-1의 c8303a0 뒤의 commit 둘: main 61699d7을 합친 8321b9c와 그 뒤의 기록 commit): 그 지시의 원문 기록을 놓았다(context/audits/2026-12-25_OWNER_INSTRUCTION_37.md: 조정 agent가 건넨 원문에서 client가 붙인 감싸는 줄 둘만 빼고 글자 그대로. 번호 37. 36의 원문 기록은 아직 어느 branch에도 없다고 그 기록과 인계에 적었다). reviewer가 든 일곱 자리의 인용이 그 파일과 절을 가리키게 고쳤다: 옮겨 적은 말은 옮겨 적은 말이라고 밝히고, 원문의 문장 둘(§5, §6)을 행과 함께 글자 그대로 옮겼다. 네 문장을 옮기는 결정은 조정 agent의 것으로 적힌 그대로다: 그 지시에 그 넷을 옮기라는 문장은 없다. 고쳤다는 주장이다: 낸 reviewer가 고친 것을 보고 닫는다(아직 보지 않았다)"
+     }
+    ]
    }
   }
  ],
@@ -983,6 +1016,33 @@
    "about": "validate_bundle PASS, 두 registry 검사 0이고 둔 출력과 byte까지 같다, `git diff --check b02e29b..HEAD` 0, docs-check 66 OK, runbook test ok, 더한 628줄의 개인 정보 검사 0. `gh pr checks 56`(run 51660011761, head c8303a0): compose, go·web·docs, e2e는 통과이고 macos arm64와 integration은 마지막으로 읽은 때 대기였다. 확인하지 않은 것: 다른 reviewer들의 보고와 그 지적이 닫혔는지, PR #59의 code와 기록, Go의 unit·race·통합 suite의 재실행, 대기 중이던 CI job 둘의 마지막 결과",
    "disposition": {
     "what": "그대로 적어 둔다. 그 run은 기록 agent가 2026-12-25에 gh로 읽은 때 job 다섯 성공으로 끝나 있었다"
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Codex CLI",
+   "id": "새 지적이 없다는 것, 승인, 확인하지 못했다고 적은 것",
+   "about": "보고서: \"## 6. New findings\" \"**None.**\" \"The historical OPS-015 checker failure, outstanding instruction 36 record and residual HTTP/1.1 investigation are accurately disclosed. None constitutes a newly discovered defect in these commits.\" 번호를 옮긴 것과 main의 보존, 소유자 지시 37의 기록과 인용 일곱, task OPS-015의 merge 뒤의 기록(179def3), 수를 따로 견주고 세었다. 승인: \"**PR #56 still requires explicit owner approval before merge.**\" 한계: \"The coordinator's original incoming message was unavailable to me.\" \"I could not independently authenticate its claimed character-for-character identity with the external original or confirm the absence of instruction 36 on every unobserved remote branch.\" \"Reviewer B retains responsibility for closing R5-L1.\" 하지 않은 것: \"**Not checked** were the original external owner message, the other reviewer's unpublished full reports, a fresh historical `pr-audit.py` execution, full product or integration suites, live HTTP/1.1 cancellation behavior, or PR #59's implementation. I did not reopen previously passed product-code scope.\" 그 head의 CI run 51669599404는 볼 때 돌고 있었다고 적었다. 끝 줄: \"**VERDICT: PASS — N3 and R9-L1 closed. No new findings.** This verdict covers the requested independent-review range. It does not close reviewer B's findings, establish completion of current-head CI, supply owner approval or authorize bypassing any remaining merge condition.\"",
+   "disposition": {
+    "what": "그대로 적어 둔다. 그 run은 뒤에 job 다섯 성공으로 끝났고(task의 delivery.ci), 승인의 기록은 2026-12-25T23:33:41Z에 났으며(delivery.approval) PR은 그 뒤에 main에 들어왔다. R9-L1은 task OPS-015의 장부의 지적이다: 그 장부에 닫음을 적었다(context/evidence/OPS-015/review_findings.json)"
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "심각도 없는 메모와 179def3의 읽기",
+   "about": "보고서: \"I open no high, no medium and no new low.\" 심각도 없는 메모(\"Note, no severity\", \"Notes, no severity\"): (1) 소유자 지시 37의 기록의 끝 절이 \"P1 gate의 범위를 넓히지 않는 것\"과 \"리뷰의 반복을 줄이는 것\"을 \"바꾸는 것\" 아래에 든다: \"The quotes beside them are exact, so a reader is not misled.\" (2) task P1-004K의 `delivery.pr`과 `delivery.ci`는 c8303a0의 날짜 단 읽기다: \"The last confirmation for `179def3` and its run belongs on the PR.\" (3) \"The README's per-commit review table ends at `0476706`. `179def3` is another task's commit on this branch; who read it should be written at the merge record.\" (4) 제 5차의 메모 (다)에 대한 답을 받아들였다: \"I accept that\". BL-109의 M2의 남은 몫의 줄이 low가 된 것은 제 5차의 메모 (나)의 답이라고 적었다: \"I cannot check the value against that reviewer's report.\" 179def3은 둘째 reviewer로 읽었다(\"read as second reviewer\"): \"I found no defect in `179def3`.\" 승인: \"Nothing in the range reads as approval given for PR #56.\"",
+   "disposition": {
+    "what": "그대로 적어 둔다. (2)는 merge 뒤의 기록이 `delivery`를 merge된 head와 그 run으로 적어 풀렸다(2026-12-26, PR #59의 branch의 기록). (3) 179def3을 읽은 것은 이 회차의 두 reviewer다: 이 회차의 줄이 그것을 적는다"
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude reviewer B (새 문맥)",
+   "id": "돌린 것과 확인하지 않은 것",
+   "about": "보고서(\"## 4. Checks run\"): validate_bundle PASS, 두 registry 검사 0이고 둔 출력과 byte까지 같다, `git diff --check 61699d7..HEAD` 0, docs-check 66 OK, runbook test ok, 더한 1,443줄의 개인 정보 검사 0. `gh pr checks 56`(run 51669599404, head 179def3): \"compose pass, go/web/docs pass, e2e pass; integration and macos arm64 pending at my last read. I did not wait\". \"## Not checked\": \"The filed instruction 37 against the owner's original text.\" \"The PR #54 comment and the ninth-round reports behind OPS-015's `review`, and the other reviewers' reports and closures in this task's ledger.\" \"`scripts/pr-audit.py` (not run).\" \"PR #59's code and records.\" \"The Go unit, race and integration suites (not rerun; product code is unchanged by patch-id).\" \"The final result of the two pending CI jobs.\"",
+   "disposition": {
+    "what": "그대로 적어 둔다. 그 run은 뒤에 job 다섯 성공으로 끝났다(task의 delivery.ci: 기록 agent가 gh로 읽었다)"
    }
   }
  ],
