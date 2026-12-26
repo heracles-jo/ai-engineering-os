@@ -241,3 +241,31 @@ func TestR12AFileMadeAtTheTimeZeroIsAFileAsAnyOther(t *testing.T) {
 		t.Errorf("the report %+v, marked %v, kept %v", r, e.unsure(e.personal), e.keptOf("personal"))
 	}
 }
+
+// A volume that has another device number, and a directory on it that was
+// made at another time than the one the journal names: it waits, and what
+// is said of it is that it looks like the same directory after a remount.
+// That is where the operator begins (RECOVERY.md), and the time is not
+// what tells it from the right one.
+func TestR12ARemountedDirectoryMadeAtAnotherTimeWaitsAsRemounted(t *testing.T) {
+	t.Parallel()
+	e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n"}, map[string]string{"a.md": "B\n"})
+	if !e.crashAt("record", "") || !e.journalLeft(e.personal) {
+		t.Fatal("the Worker did not stop with a journal: the test does not run what it names")
+	}
+	e.remounted(e.personal)
+	e.madeAt("personal", e.path("personal"), bornText(1, 1))
+	e.restart()
+	e.someLooks(3)
+	if !e.journalLeft(e.personal) {
+		t.Error("the journal was taken up in a directory made at another time")
+	}
+	root, err := os.OpenRoot(e.path("personal"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if _, err := (tree{root: root}).ownJournal(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); !errors.Is(err, errRemounted) || errors.Is(err, errRootReborn) {
+		t.Errorf("the journal is refused with %v", err)
+	}
+}
