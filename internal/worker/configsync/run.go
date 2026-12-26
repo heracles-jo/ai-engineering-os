@@ -824,7 +824,7 @@ func glanceScope(emit func(key, value string), v *view, top *os.Root, name strin
 			name := e.Name()
 			if dir != "." {
 				name = dir + "/" + name
-			} else if name == tmpDir || name == asideDir || name == markFile {
+			} else if ownName(name) {
 				continue
 			}
 			if n++; n > limit {

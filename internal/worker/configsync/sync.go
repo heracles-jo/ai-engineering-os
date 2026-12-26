@@ -566,13 +566,10 @@ func (s *Syncer) refuses(sc Scope, name, dir, target string, root *os.Root) (ref
 		s.log.Warn("a scope is not synced: the file system of its directory cannot exchange two files in one step or rename without replacing; nothing is applied, published or removed there (see 'config status')",
 			"scope", sc.ID, "dir", name, "code", UnsupportedFileSystem, "journalLeft", journalLeft, "stagingLeft", stagingLeft)
 		return true, nil
-	case errors.Is(err, errUnsafePath):
-		// A link or a file stands where the staging directory goes: it
-		// is kept first, by a move that replaces nothing or is not made,
-		// and the question is asked at the next look.
-		return false, nil
 	default:
-		return false, err
+		// No answer is no permission: nothing is done in the scope
+		// before its file system answered (Codex R9-H4).
+		return false, fmt.Errorf("configsync: the file system of %s could not be asked whether it can be synced: %w", name, err)
 	}
 }
 

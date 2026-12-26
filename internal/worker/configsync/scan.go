@@ -133,7 +133,7 @@ func (t tree) walk() (map[string]string, map[string]int64, error) {
 			name := e.Name()
 			if dir != "." {
 				name = dir + "/" + name
-			} else if name == tmpDir || name == asideDir || name == markFile {
+			} else if ownName(name) {
 				continue
 			}
 			if len(found) >= maxScanned {

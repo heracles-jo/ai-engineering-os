@@ -51,26 +51,40 @@ func refusalIn(scopeID, kind, dir, target string, root *os.Root) Unsupported {
 	return u
 }
 
-// refusedDir asks the file system of target, the directory of a scope,
-// whether the Worker can sync there (tree.probe), and returns the refusal
-// where it cannot. A directory that is not there, or cannot be asked now
-// (a failure of the disk, which a look of the Worker reports as its own),
-// is not refused here. dir is the directory of the scope's records, ""
-// for none. The caller holds the lock of the state directory: the
-// question makes and removes files in the staging directory.
-func refusedDir(scopeID, kind, dir, target string) (Unsupported, bool) {
+// ErrUnasked says the file system of a scope's directory could not be
+// asked whether the Worker can sync there: no answer is no permission,
+// and nothing is done in the directory (Codex R9-H4).
+var ErrUnasked = errors.New("configsync: the file system of the directory could not be asked whether it can be synced, so nothing is done there; try again, and see the Worker's log if it stays so")
+
+// refusedRoot asks the file system of the directory of a scope, opened
+// as root (target, as the Worker was given it), whether the Worker can
+// sync there (tree.probe): the refusal where it cannot, ErrUnasked where
+// it gave no answer. dir is the directory of the scope's records, "" for
+// none. The caller holds the lock of the state directory: the question
+// makes and removes a directory of its own there.
+func refusedRoot(scopeID, kind, dir, target string, root *os.Root) error {
+	switch err := (tree{root: root}).probe(); {
+	case err == nil:
+		return nil
+	case errors.Is(err, errNoSwap):
+		return refusalIn(scopeID, kind, dir, target, root)
+	default:
+		return fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
+	}
+}
+
+// refusedDir is refusedRoot of the directory target, for the status. A
+// directory that is not there, or is none, is not asked and not refused.
+func refusedDir(scopeID, kind, dir, target string) error {
 	if info, err := os.Lstat(target); err != nil || !info.IsDir() {
-		return Unsupported{}, false
+		return nil
 	}
 	opened, err := os.OpenRoot(target)
 	if err != nil {
-		return Unsupported{}, false
+		return fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
 	}
 	defer opened.Close()
-	if err := (tree{root: opened}).probe(); !errors.Is(err, errNoSwap) {
-		return Unsupported{}, false
-	}
-	return refusalIn(scopeID, kind, dir, target, opened), true
+	return refusedRoot(scopeID, kind, dir, target, opened)
 }
 
 // Error is what a person is told: the directory, the reason, and what to
@@ -127,6 +141,11 @@ type ScopeStatus struct {
 	// the file system of its directory (AskFileSystems): whatever else
 	// is said above is of before that.
 	Unsupported *Unsupported
+	// Unasked says the file system of the scope's directory could not be
+	// asked this time (an error of the disk, or something changed the
+	// directory of the question while it was asked): the Worker and the
+	// commands do nothing there until it answers.
+	Unasked bool
 }
 
 // Held is why a file that was in the directory before the Worker kept a
@@ -218,15 +237,21 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 			scopeID = out[at].ScopeID
 			dir = filepath.Join(root, scopeID)
 		}
-		u, refused := refusedDir(scopeID, kind, dir, target)
-		if !refused {
+		var u Unsupported
+		err := refusedDir(scopeID, kind, dir, target)
+		refused := errors.As(err, &u)
+		if err == nil {
 			continue
 		}
 		if at < 0 {
-			out = append(out, ScopeStatus{Name: name, Unsupported: &u})
-			continue
+			out = append(out, ScopeStatus{Name: name})
+			at = len(out) - 1
 		}
-		out[at].Unsupported = &u
+		if refused {
+			out[at].Unsupported = &u
+		} else {
+			out[at].Unasked = true
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil

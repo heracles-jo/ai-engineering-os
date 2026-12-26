@@ -401,19 +401,30 @@ type staging struct {
 
 // probe asks the file system of the scope whether it does what every
 // move of the Worker rests on: exchange two names in one step, and rename
-// replacing nothing (ADR-037 A 1, 3). errNoSwap where it does either not:
-// the scope is refused then, and nothing is done in it (owner decision
-// 29, item 4). Any other error is no answer.
+// replacing nothing (ADR-037 A 1, 3). It has three answers. nil: it does
+// both. errNoSwap: it does one of them not; the scope is refused then,
+// and nothing is done in it (owner decision 29, item 4). Any other error
+// is no answer, and no permission: the look fails, a command refuses, and
+// each asks again (Codex R9-H4).
 //
-// It is asked with two empty files of the Worker's own, made alone in the
-// staging directory under names of this instant, held, and removed again
-// only where the name still holds the file made (a name another object
-// took is left). A staging directory that is there is used as it is and
-// nothing else in it is touched; one made for the question goes again.
-// Where a link or a file stands in the staging directory's place nothing
-// is asked (errUnsafePath): what is there is kept first, by a move that
-// replaces nothing, and the question is asked at the next look.
-func (t tree) probe() error {
+// It is asked in a directory of the question's own, made alone at the top
+// of the scope's directory under a name of this instant (probePrefix),
+// with two empty files made alone in it and held open. It needs no
+// staging directory, and touches none: whatever stands at that name, a
+// link or a file too, is as it was. (Only where the top takes no new
+// name for lack of permission is the question's directory made inside a
+// staging directory that is there, beside whatever that holds.) Each of the three checks says "it
+// does not" only where the two files are found as a rename that was not
+// made leaves them; any other finding is somebody else's doing in that
+// directory, and no answer.
+//
+// When it is done the question removes what it made and can still tell
+// to be that: a file while its name holds the object made, read from the
+// handle held, and that object is empty; the directory when it is the one
+// made, and empty (rmdir removes no other). Anything else stays where it
+// is (owner decision 29, items 1 and 2; Codex R9-H5): a directory with
+// that prefix is no part of the scope for any look (ownName).
+func (t tree) probe() (err error) {
 	if err := t.probeFault(); err != nil {
 		return err
 	}
@@ -422,78 +433,120 @@ func (t tree) probe() error {
 		return err
 	}
 	defer unix.Close(top)
-	d, err := stagingAt(top)
-	made := errors.Is(err, fs.ErrNotExist)
-	if made {
-		if err := unix.Mkdirat(top, tmpDir, 0o700); err != nil {
-			return &os.PathError{Op: "mkdir", Path: tmpDir, Err: err}
+	name := probePrefix + strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	err = unix.Mkdirat(top, name, 0o700)
+	if errors.Is(err, fs.ErrPermission) || errors.Is(err, unix.EROFS) {
+		// The top of the directory takes no new name (it is not to be
+		// written: the user's doing, or the disk's). Where a staging
+		// directory is there, as a directory, the question is asked in
+		// it, in a directory of its own as well: every move of the
+		// Worker begins or ends there. Else there is no answer.
+		if in, serr := stagingAt(top); serr == nil {
+			defer in.close()
+			top = in.fd
+			err = unix.Mkdirat(top, name, 0o700)
 		}
-		d, err = stagingAt(top)
 	}
 	if err != nil {
+		return &os.PathError{Op: "mkdir", Path: name, Err: err}
+	}
+	fd, err := unix.Openat(top, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return &os.PathError{Op: "open", Path: name, Err: err}
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		unix.Close(fd)
 		return err
 	}
+	d := &staging{fd: fd, id: idOf(&st)}
+	const a, b, c = "a", "b", "c"
+	var files [2]*os.File
+	var held [2]string
 	defer func() {
+		// The files of the question: each while its name holds the
+		// object made, which is held open here, and that object is
+		// empty.
+		for i, f := range files {
+			if f == nil {
+				continue
+			}
+			for _, at := range []string{a, b, c} {
+				id, _, ierr := d.identity(at)
+				info, serr := f.Stat()
+				if ierr == nil && serr == nil && id == held[i] && info.Size() == 0 {
+					_ = d.unlink(at)
+				}
+			}
+			f.Close()
+		}
 		d.close()
-		if made {
+		var now unix.Stat_t
+		if unix.Fstatat(top, name, &now, unix.AT_SYMLINK_NOFOLLOW) == nil && idOf(&now) == d.id {
 			// Only when it is empty.
-			_ = unix.Unlinkat(top, tmpDir, unix.AT_REMOVEDIR)
+			_ = unix.Unlinkat(top, name, unix.AT_REMOVEDIR)
 		}
 	}()
-	stem := "probe-" + strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano(), 10)
-	a, b, c := stem+"-a", stem+"-b", stem+"-c"
-	ids := map[string]bool{}
-	defer func() {
-		// The Worker's own files of this question, each by its identity.
-		for _, name := range []string{a, b, c} {
-			if id, _, err := d.identity(name); err == nil && ids[id] {
-				_ = d.unlink(name)
+	for i, at := range []string{a, b} {
+		if files[i], err = d.create(at); err != nil {
+			return err
+		}
+		if held[i], err = identityOf(files[i]); err != nil {
+			return err
+		}
+	}
+	// holds says which of the two files each name holds: 0, 1, or -1 for
+	// anything else, nothing included.
+	holds := func(names ...string) (out [3]int) {
+		for k, at := range names {
+			out[k] = -1
+			if id, _, err := d.identity(at); err == nil {
+				for i := range held {
+					if id == held[i] {
+						out[k] = i
+					}
+				}
 			}
 		}
-	}()
-	var held [2]string
-	for i, name := range []string{a, b} {
-		f, err := d.create(name)
-		if err != nil {
-			return err
-		}
-		defer f.Close()
-		if held[i], err = identityOf(f); err != nil {
-			return err
-		}
-		ids[held[i]] = true
+		return out
 	}
-	at := func(name string) string {
-		id, _, _ := d.identity(name)
-		return id
+	// answer says what a rename left: made, as it was (the file system
+	// said yes and did nothing), or neither.
+	answer := func(now, made, asBefore [3]int) error {
+		switch now {
+		case made:
+			return nil
+		case asBefore:
+			return errNoSwap
+		}
+		return errors.New("configsync: the directory of the question to the file system was changed while it was asked")
 	}
 	// An exchange: each name holds the other file after it.
 	err = t.probeStep("exchange")
 	if err == nil {
 		err = renameAt(d.fd, a, d.fd, b, exchange)
 	}
+	if err == nil {
+		err = answer(holds(a, b), [3]int{1, 0}, [3]int{0, 1})
+	}
 	if err != nil {
 		return err
 	}
-	if at(a) != held[1] || at(b) != held[0] {
-		return errNoSwap
-	}
 	// A rename that replaces nothing: refused over a name that is taken,
 	// made to one that is free.
-	if err := renameAt(d.fd, a, d.fd, b, noReplace); !errors.Is(err, fs.ErrExist) {
-		if err == nil || errors.Is(err, unix.EEXIST) {
-			err = errNoSwap
-		}
-		if !errors.Is(err, errNoSwap) {
-			return err
-		}
+	switch err := renameAt(d.fd, a, d.fd, b, noReplace); {
+	case errors.Is(err, fs.ErrExist):
+	case err == nil:
+		// It replaced: b's file is gone from its name.
 		return errNoSwap
+	default:
+		return err
 	}
 	if err := renameAt(d.fd, a, d.fd, c, noReplace); err != nil {
 		return err
 	}
-	if at(c) != held[1] || at(b) != held[0] {
-		return errNoSwap
+	if err := answer(holds(c, b, a), [3]int{1, 0, -1}, [3]int{-1, 0, 1}); err != nil {
+		return err
 	}
 	return t.probeStep("checked")
 }

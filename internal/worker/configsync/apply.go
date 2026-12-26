@@ -535,6 +535,20 @@ func (t tree) probeStep(step string) error {
 	return nil
 }
 
+// ownName says whether name, at the top of the directory of a scope, is
+// the Worker's own and no part of the scope: the look, the glance and the
+// counts leave it out.
+func ownName(name string) bool {
+	return name == tmpDir || name == asideDir || name == markFile || strings.HasPrefix(name, probePrefix)
+}
+
+// probePrefix begins the name of the directory the question to the file
+// system is asked in (tree.probe), at the top of the directory of a
+// scope: the rest is of the instant. It is gone when the question is
+// answered; one that is left (a stop in that instant, or something put
+// into it) is no part of the scope and is never used again.
+const probePrefix = ".aeos-probe-"
+
 // asideDir, in the directory of a scope, is where a file the Worker took
 // out of its place and could not put back, or could not tell to be its
 // own, is kept (ADR-037 A 5): nothing a user saved is removed by a

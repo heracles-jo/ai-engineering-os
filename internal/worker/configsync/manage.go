@@ -269,10 +269,27 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 	// record of before or an application that did not end, "run the
 	// Worker" would send a person to a Worker that does nothing there.
 	// The file system is asked here as the Worker asks it.
+	// The directory is opened once, and the one asked is the one the
+	// command then works in (Codex R9-H4). One that is not there, or is
+	// none, is not asked: the command says below what it is.
 	target := filepath.Join(w.SyncDir, kindDirs[l.Kind])
-	if u, refused := refusedDir(l.ScopeID, l.Kind, dir, target); refused {
-		return nil, u
+	var opened *os.Root
+	if realDir(target) == nil {
+		if opened, err = os.OpenRoot(target); err != nil {
+			return nil, fmt.Errorf("configsync: open %s: %w", target, err)
+		}
+		if err := refusedRoot(l.ScopeID, l.Kind, dir, target, opened); err != nil {
+			opened.Close()
+			return nil, err
+		}
 	}
+	// What follows returns the desk or closes the directory.
+	var made *desk
+	defer func() {
+		if made == nil && opened != nil {
+			opened.Close()
+		}
+	}()
 	switch {
 	case l.Version != ledgerVersion && kind == "tenant":
 		return nil, errors.New("configsync: the record of the shared scope was written by a Worker of before; run the Worker, which brings it forward, then try again")
@@ -289,22 +306,24 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 	if err := realDir(target); err != nil {
 		return nil, err
 	}
-	opened, err := os.OpenRoot(target)
-	if err != nil {
-		return nil, fmt.Errorf("configsync: open %s: %w", target, err)
+	if opened == nil {
+		// It became a directory since it was looked at above.
+		return nil, ErrUnasked
 	}
-	if mark, err := (tree{root: opened}).mark(); err != nil {
-		opened.Close()
-		return nil, err
-	} else if kind == "user" && mark != l.Dir {
-		// Not the directory the record is of. The Worker finds out
-		// what is in it at its next look.
-		opened.Close()
-		return nil, ErrOtherDirectory
+	// The mark is the Worker's in the owner's own directory only: in
+	// the shared one a file at that name is somebody else's, and is not
+	// read.
+	if kind == "user" {
+		if mark, err := (tree{root: opened}).mark(); err != nil {
+			return nil, err
+		} else if mark != l.Dir {
+			// Not the directory the record is of. The Worker finds out
+			// what is in it at its next look.
+			return nil, ErrOtherDirectory
+		}
 	}
 	git, err := gitexec.Find()
 	if err != nil {
-		opened.Close()
 		return nil, err
 	}
 	git.OutputLimit = maxPackBytes
@@ -312,7 +331,8 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 	t := tree{root: opened, kept: func(n int) {
 		warn.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", l.ScopeID, "files", n)
 	}}
-	return &desk{dir: dir, l: l, t: t, r: repo{git: git, dir: filepath.Join(dir, repoDir)}, closer: func() { opened.Close() }}, nil
+	made = &desk{dir: dir, l: l, t: t, r: repo{git: git, dir: filepath.Join(dir, repoDir)}, closer: func() { opened.Close() }}
+	return made, nil
 }
 
 // ownPath checks a path a person named: of the scope's directory, with

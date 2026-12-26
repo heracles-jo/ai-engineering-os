@@ -216,6 +216,11 @@ func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {
 			// says is of before it found that out.
 			fmt.Fprintf(out, "Configuration, %s scope: NOT SYNCED. %s\n", sc.Name, sc.Unsupported.Error())
 		}
+		if sc.Unasked {
+			// No answer is no permission: the Worker and the commands do
+			// nothing in this scope until the file system answers.
+			fmt.Fprintf(out, "Configuration, %s scope: the file system of its directory could not be asked whether it can be synced. Until it answers, the Worker and the commands do nothing there: nothing is applied, published or removed. Run the command again; if it stays so, see the Worker's log (the directory may not be writable, or the disk fails).\n", sc.Name)
+		}
 	}
 }
 
