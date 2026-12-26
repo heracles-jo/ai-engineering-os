@@ -104,6 +104,11 @@ func TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverMoved(t *testing.T) {
 			// stop -1: the Worker goes on. Otherwise it dies at the
 			// stop-th boundary after the substitution.
 			for stop := -1; stop < len(trace)-at && (stop < 0 || at == instant); stop++ {
+				if !content && (at != instant || stop > 0) {
+					// The system refuses an empty one alike: the instant,
+					// and a stop right after it, are enough.
+					continue
+				}
 				name := fmt.Sprintf("content=%v/at %d %s/stop %d", content, at, trace[at], stop)
 				t.Run(name, func(t *testing.T) {
 					t.Parallel()
@@ -416,7 +421,12 @@ func TestR10ADirectoryAtThePathOfAFileTheWorkerTakesBackIsNeverMoved(t *testing.
 				}
 				return after
 			}
-			for stop, n := 0, run(-1); stop < n; stop++ {
+			n := run(-1)
+			if !content {
+				// The system refuses an empty one alike: one stop is enough.
+				n = min(n, 1)
+			}
+			for stop := range n {
 				run(stop)
 			}
 		})

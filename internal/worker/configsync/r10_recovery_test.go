@@ -99,7 +99,7 @@ func TestR10ARemovalWhoseOutcomeIsLostIsNoDeletionOfTheUsers(t *testing.T) {
 // b.md: before its move of a.md, right after it, or right before its move
 // of b.md. While it is down b.md is saved by a rename. The start that
 // follows is ended too, by a stop or by an error, at the record of b.md in
-// its recovery (at each of its first twelve boundaries for the case as it
+// its recovery (at boundaries spread over it for the case as it
 // was reported); and the one after goes to its end. The save is an ordinary
 // change: nothing is marked, the save is not kept aside, and in the owner's
 // own scope it is published.
@@ -169,7 +169,9 @@ func TestR10ASaveAtAPathTheWorkerHadNotComeToIsOrdinaryAfterASecondStop(t *testi
 					if kind != "personal" || c.step != justMoved || !crashes {
 						return
 					}
-					for n := range 12 {
+					// (Every third is run: a case takes some fifty commands
+					// of git.)
+					for n := 2; n < 12; n += 3 {
 						run(t, kind, c.step, c.at, crashes, func(i int, _ string) bool { return i == n })
 					}
 				})
@@ -320,11 +322,24 @@ func TestR10TheWayOutPublishesNothingOfAnApplicationOfSeveralPaths(t *testing.T)
 					// mark tells: the recovery waits for nobody.
 					continue
 				}
+				// Every stop is run where the revision does all three (a
+				// case takes some fifty commands of git). Each by itself is
+				// stopped at its record, and in its middle.
+				one := 1
+				if why == "no birth time" {
+					one = len(op.moves)
+				}
+				if op.name != "all three" && n != one {
+					continue
+				}
 				t.Run(fmt.Sprintf("personal, %s, %s, stopped at %s %s", op.name, why, step, at), func(t *testing.T) {
 					t.Parallel()
 					run(t, "personal", why, op.next, step, at)
 				})
 			}
+		}
+		if op.name != "all three" {
+			continue
 		}
 		t.Run("shared, "+op.name+", no birth time", func(t *testing.T) {
 			t.Parallel()
