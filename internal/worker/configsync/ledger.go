@@ -51,14 +51,21 @@ const (
 	// Raising the version changes a stored format (ADR-018 decision 5):
 	// the owner approved it (decision 29 of 2026-12-26, item 5; ADR-037).
 	ledgerVersion = 3
-	// journalVersion is the form of the journal: 4 is a head written once
+	// journalVersion is the form of the journal: 5 is a head written once
 	// (journalFile), with the mark of this journal (Gen), and what was
 	// done at each path appended to it (logFile), every record with that
-	// mark. One of version 1, which an older Worker wrote, says only what
-	// was planned (recover). Versions 2 and 3 were written only by
-	// Workers built from this work before it was merged, and are refused
-	// (loadJournal): docs/runbooks/RECOVERY.md says what to do then.
-	journalVersion = 4
+	// mark, and in both the times of making (journal.RootBorn,
+	// step.WaysBorn, object.Born, dirEvent.Born). One of version 1, which
+	// an older Worker wrote, says only what was planned (recover).
+	// Versions 2 to 4 were written only by Workers built from this work
+	// before it was merged, and are refused (loadJournal):
+	// docs/runbooks/RECOVERY.md says what to do then. Version 4 is the one
+	// the owner approved (decision 29 of 2026-12-26, item 5). It has not
+	// the times of making, and a build that reads it would read this
+	// journal without them and act on it by identity and content alone,
+	// so the form that has them has a number of its own (Codex R11-H2).
+	// That number is proposed with them, and waits for the owner.
+	journalVersion = 5
 )
 
 // ledger is what the Worker knows of one scope between runs: the revision
@@ -320,8 +327,7 @@ type journal struct {
 	// (bornText), "" where it says none, or where the build that wrote the
 	// journal did not store it. With step.WaysBorn, object.Born and
 	// dirEvent.Born it is a stored field that is proposed and waits for
-	// the owner (ADR-037); a build that does not know them reads the
-	// journal without them.
+	// the owner (ADR-037).
 	RootBorn string `json:"rootBorn,omitempty"`
 	// Dir is the mark of the owner's own directory the journal is of
 	// (tree.mark), "" for the shared one: what binds the journal where
