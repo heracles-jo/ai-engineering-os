@@ -122,7 +122,12 @@ func randHex(n int) string {
 
 func newUser(t *testing.T, name string) tenant.Scope {
 	t.Helper()
-	s, err := tenant.EnsurePersonalTenant(ctx, appPool, "test|"+t.Name()+"|"+name, name)
+	return personal(t, randHex(16), name)
+}
+
+func personal(t *testing.T, subject, name string) tenant.Scope {
+	t.Helper()
+	s, err := tenant.EnsurePersonalTenant(ctx, appPool, subject, name)
 	if err != nil {
 		t.Fatalf("EnsurePersonalTenant(%s): %v", name, err)
 	}
@@ -281,8 +286,9 @@ func TestIdentityColumnsAreNotWritable(t *testing.T) {
 }
 
 func TestEnsurePersonalTenantIsIdempotent(t *testing.T) {
-	first := newUser(t, "alice")
-	second := newUser(t, "alice")
+	subject := randHex(16)
+	first := personal(t, subject, subject)
+	second := personal(t, subject, subject)
 	if first != second {
 		t.Fatalf("second call returned %v, want %v", second, first)
 	}
