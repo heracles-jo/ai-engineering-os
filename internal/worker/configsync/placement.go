@@ -362,6 +362,13 @@ type placer struct {
 	// where the file system gives no birth time, nothing of it is done
 	// through a directory known by its identity alone (dated).
 	left bool
+	// acting are the levels whose intent of a removal this run told for a
+	// batch and has not acted on yet (clearWays): settle leaves them.
+	acting map[string]bool
+	// later, where it is not nil, takes the paths whose directories are
+	// to go after a file was taken out (cleared), for the batch to clear
+	// them together (commitAll, clearWays).
+	later *[]clearing
 	// why is the evidence of time against the way last proven, nil for
 	// none (dated).
 	why error
@@ -757,8 +764,18 @@ func (p *placer) commitAll(changes []change, each bool) error {
 				pr.close()
 			}
 		}
-		var stop error
+		// The directories the batch needs, made a depth at a time.
+		var need []string
+		for _, c := range batch {
+			if c.After != absent {
+				need = append(need, c.Path)
+			}
+		}
+		stop := p.makeWays(need)
 		for k, c := range batch {
+			if stop != nil {
+				break
+			}
 			pr, err := p.prepare(start+k, c)
 			if err != nil {
 				if c.After != absent {
@@ -786,20 +803,53 @@ func (p *placer) commitAll(changes []change, each bool) error {
 			release()
 			return err
 		}
+		// The directories that removals emptied go together (clearWays):
+		// after a run of removals, before the next file is put (it may
+		// be put under one of them, which the Worker then makes again as
+		// it always did), and at the end of the batch.
+		var emptied []clearing
+		p.later = &emptied
+		clear := func() error {
+			paths := emptied
+			emptied = nil
+			if len(paths) == 0 {
+				return nil
+			}
+			p.later = nil
+			err := p.clearedAll(paths)
+			p.later = &emptied
+			return err
+		}
 		for n, pr := range ready {
-			err := p.finish(pr)
-			pr.close()
+			rest := ready[n+1:]
+			var err error
+			if pr.c.After != absent {
+				if err = clear(); err != nil {
+					rest = ready[n:]
+				}
+			}
 			if err == nil {
-				continue
+				err = p.finish(pr)
+				pr.close()
+				if err == nil {
+					continue
+				}
+				if each && ruleOf(err) == "apply.changed_meanwhile" {
+					first = errors.Join(first, err)
+					continue
+				}
+				err = errors.Join(err, clear())
 			}
-			if each && ruleOf(err) == "apply.changed_meanwhile" {
-				first = errors.Join(first, err)
-				continue
+			p.later = nil
+			err = errors.Join(err, p.cancel(rest))
+			for _, pr := range rest {
+				pr.close()
 			}
-			err = errors.Join(err, p.cancel(ready[n+1:]))
-			for _, rest := range ready[n+1:] {
-				rest.close()
-			}
+			return err
+		}
+		err := clear()
+		p.later = nil
+		if err != nil {
 			return err
 		}
 	}
@@ -1285,9 +1335,19 @@ func (p *placer) takeOut(pr *prepared) error {
 // way not proven as anywhere else (unproven): the revision is not
 // applied, and the file taken out waits where it is.
 func (p *placer) cleared(at string, st *step) error {
-	err := p.clearWay(at, st, false)
-	if errors.Is(err, errUnproven) {
-		return p.unproven(at, st)
+	if p.later != nil {
+		*p.later = append(*p.later, clearing{at, st})
+		return nil
+	}
+	return p.clearedAll([]clearing{{at, st}})
+}
+
+// clearedAll is cleared for the paths of a batch (clearWays): each path
+// whose way is not proven is told so (unproven).
+func (p *placer) clearedAll(paths []clearing) error {
+	unproven, err := p.clearWays(paths, false)
+	for _, c := range unproven {
+		err = errors.Join(err, p.unproven(c.at, c.st))
 	}
 	return err
 }

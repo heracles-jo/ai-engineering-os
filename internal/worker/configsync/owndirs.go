@@ -194,7 +194,9 @@ func (p *placer) madeHere(level, id string) bool {
 // already.
 func (p *placer) settle(level, id string, there bool) error {
 	e := p.wayOf(level).pending
-	if e == nil {
+	if e == nil || p.acting[level] {
+		// (acting: the intent is this run's own, told for a batch, and
+		// its act is the operation that goes through the level now.)
 		return nil
 	}
 	// With no identity (W6), a directory at the name is the one.
@@ -519,6 +521,101 @@ func (p *placer) makeWay(at string, st *step, back bool) error {
 	return nil
 }
 
+// makeWays makes the directories that are missing on the way to the paths
+// ats, before the changes of a batch are judged (the look that judges a
+// change takes every level as it is, as makeWay with no step does), a
+// depth at a time, the top first: the makings of a depth are told, all of
+// them on the disk by one flush; then each directory is made; then what
+// came of each is told, on the disk by one flush before a directory is
+// made in one of them, and before anything is moved into one. So W5 holds
+// as in makeWay, and a revision that makes two thousand directories costs
+// two flushes for each depth of a batch, not two for each directory.
+//
+// A stop between the two flushes leaves as many makings without an
+// outcome as the depth had, some made and some not, and loses the
+// outcomes written and not flushed: each is concluded where the level is
+// next gone through (settle), as one is; the directories that were made
+// stay behind empty, as one does.
+//
+// It only makes what is missing. A level that cannot be gone through or
+// made for another reason is left to the change it is on the way of
+// (prepare, by makeWay), which reacts as it always did. The error is of
+// the journal's log, or of a making that failed: the application stops.
+func (p *placer) makeWays(ats []string) error {
+	for depth := 0; ; depth++ {
+		var missing []string
+		asked, deeper := map[string]bool{}, false
+		for _, at := range ats {
+			ls := levels(at)
+			if depth >= len(ls) {
+				continue
+			}
+			deeper = true
+			level := ls[depth]
+			if asked[level] {
+				continue
+			}
+			asked[level] = true
+			if err := p.via(at, nil, false).reach(level); errors.Is(err, fs.ErrNotExist) {
+				missing = append(missing, level)
+			}
+		}
+		if !deeper {
+			return nil
+		}
+		if len(missing) == 0 {
+			continue
+		}
+		for _, level := range missing {
+			if err := p.note(dirEvent{Path: level, State: dirMaking}, false); err != nil {
+				return err
+			}
+		}
+		if err := p.sync(); err != nil {
+			return err
+		}
+		for _, level := range missing {
+			told := false
+			err := p.via(level, nil, false).makeLevel(level,
+				func() error { return p.broken },
+				func(id string, made bool) error {
+					told = true
+					if made {
+						return p.note(dirEvent{Path: level, ID: id, State: dirMade}, false)
+					}
+					return p.note(dirEvent{Path: level, ID: id, State: dirNot}, false)
+				})
+			if p.broken != nil {
+				return p.broken
+			}
+			if !told {
+				// The making was not come to (the directory above is not
+				// there any more, or is none).
+				if nerr := p.note(dirEvent{Path: level, State: dirNot}, false); nerr != nil {
+					return nerr
+				}
+			}
+			switch {
+			case err == nil, errors.Is(err, fs.ErrExist), errors.Is(err, fs.ErrNotExist), errors.Is(err, errUnsafePath):
+				// Made; or somebody made one there in that instant, or
+				// changed the directory above: judged by the change.
+			default:
+				return errors.Join(fmt.Errorf("configsync: make the directory %s: %w", level, err), p.sync())
+			}
+		}
+		if err := p.sync(); err != nil {
+			return err
+		}
+	}
+}
+
+// clearing is a path whose directories are to go where they are empty,
+// with its step.
+type clearing struct {
+	at string
+	st *step
+}
+
 // clearWay removes the directories on the way to at that are empty, the
 // deepest first, each only where it is the one the Worker knows (W1);
 // made, only those the Worker made itself in this application (a
@@ -534,50 +631,152 @@ func (p *placer) makeWay(at string, st *step, back bool) error {
 // journal's log: a removal that cannot be recorded is not made, and the
 // caller stops before another move (J6; Codex R8-M1).
 func (p *placer) clearWay(at string, st *step, made bool) error {
-	ls := levels(at)
-	via := p.via(at, st, false)
-	for k := len(ls) - 1; k >= 0; k-- {
-		level := ls[k]
+	unproven, err := p.clearWays([]clearing{{at, st}}, made)
+	if err == nil && len(unproven) > 0 {
+		return errUnproven
+	}
+	return err
+}
+
+// clearWays is clearWay for several paths, a depth at a time, the deepest
+// first: the removals of a depth are told, all of them on the disk by one
+// flush, and then made. So the files of two thousand directories removed
+// by a revision cost one flush for each depth of a batch, not one for
+// each directory. Each path is judged by its own step, as in clearWay;
+// unproven are the paths clearWay would have answered errUnproven for.
+// Any other error ends it for all of them.
+//
+// A stop after the flush leaves as many removals without an outcome as
+// the depth had, some made and some not: each is concluded where the
+// level is next gone through (settle), as one is. A directory that is
+// not removable any more when its turn comes (a file was put in it,
+// another has the name, it was moved away) is told as not removed, on the
+// disk, before anything else is done there.
+func (p *placer) clearWays(paths []clearing, made bool) (unproven []clearing, err error) {
+	// plan is one directory to remove: the identity it was seen empty
+	// under, the way it is removed through, and the paths it is on the
+	// way of.
+	type plan struct {
+		id   string
+		via  tree
+		over []int
+	}
+	deepest := 0
+	ways := make([][]string, len(paths))
+	for i, c := range paths {
+		ways[i] = levels(c.at)
+		deepest = max(deepest, len(ways[i]))
+	}
+	done := make([]bool, len(paths)) // the path's way is cleared as far as it goes
+	for depth := deepest; depth > 0; depth-- {
 		if p.broken != nil {
-			return p.broken
+			return nil, p.broken
 		}
-		var stop error
-		removed, err := via.removeLevel(level,
-			func(id string) error {
-				if made && !p.madeHere(level, id) {
-					return errStays
+		plans := map[string]*plan{}
+		var order []string
+		for i, c := range paths {
+			if done[i] || len(ways[i]) < depth {
+				continue
+			}
+			level := ways[i][depth-1]
+			via := p.via(c.at, c.st, false)
+			id, removable := "", false
+			_, err := via.removeLevel(level, func(found string) error {
+				id, removable = found, !made || p.madeHere(level, found)
+				return errStays
+			}, nil)
+			switch {
+			case p.broken != nil:
+				return nil, p.broken
+			case removable:
+				pl := plans[level]
+				if pl == nil {
+					pl = &plan{id: id, via: via}
+					plans[level] = pl
+					order = append(order, level)
 				}
-				if err := p.note(dirEvent{Path: level, ID: id, State: dirRemoving}, true); err != nil {
-					return err
+				if pl.id != id {
+					// Another directory than the one planned, in this
+					// instant: it stays.
+					done[i] = true
+					continue
 				}
-				// The seam, between the intent, on the disk, and the
-				// removal. Stopped here, nothing is removed, and the
-				// intent has no outcome: the next operation at the level
-				// concludes it (settle).
-				stop = p.t.check("rmdir", level)
-				return stop
-			},
-			func(id string, removed bool) error {
-				if removed {
-					return p.note(dirEvent{Path: level, ID: id, State: dirRemoved}, false)
+				pl.over = append(pl.over, i)
+			case errors.Is(err, errUnproven):
+				unproven, done[i] = append(unproven, c), true
+			case errors.Is(err, fs.ErrNotExist):
+				// Nothing is there (the Worker removed it, or never made
+				// it): the one above is looked at.
+			default:
+				// Not empty, to stay, or not to be removed: it stays, and
+				// those above it.
+				done[i] = true
+			}
+		}
+		if len(order) == 0 {
+			continue
+		}
+		for _, level := range order {
+			if err := p.note(dirEvent{Path: level, ID: plans[level].id, State: dirRemoving}, false); err != nil {
+				return nil, err
+			}
+		}
+		if err := p.sync(); err != nil {
+			return nil, err
+		}
+		p.acting = make(map[string]bool, len(order))
+		defer func() { p.acting = nil }()
+		for _, level := range order {
+			p.acting[level] = true
+		}
+		for _, level := range order {
+			pl := plans[level]
+			var stop error
+			told := false
+			removed, err := pl.via.removeLevel(level,
+				func(id string) error {
+					if id != pl.id {
+						return errStays
+					}
+					// The seam, between the intent, on the disk, and the
+					// removal. Stopped here, nothing is removed, and the
+					// intent has no outcome: the next operation at the level
+					// concludes it (settle).
+					stop = p.t.check("rmdir", level)
+					return stop
+				},
+				func(id string, removed bool) error {
+					told = true
+					if removed {
+						return p.note(dirEvent{Path: level, ID: id, State: dirRemoved}, false)
+					}
+					return p.note(dirEvent{Path: level, ID: id, State: dirNot}, true)
+				})
+			delete(p.acting, level)
+			switch {
+			case p.broken != nil:
+				return nil, p.broken
+			case stop != nil:
+				return nil, stop
+			}
+			if !told {
+				// The removal was not come to.
+				if nerr := p.note(dirEvent{Path: level, ID: pl.id, State: dirNot}, true); nerr != nil {
+					return nil, nerr
 				}
-				return p.note(dirEvent{Path: level, ID: id, State: dirNot}, true)
-			})
-		switch {
-		case p.broken != nil:
-			return p.broken
-		case stop != nil:
-			return stop
-		case errors.Is(err, errUnproven):
-			return err
-		case errors.Is(err, fs.ErrNotExist):
-			// Nothing is there (the Worker removed it, or never made
-			// it): the one above is looked at.
-		case err != nil || !removed:
-			// Not empty, to stay, or not to be removed: it stays, and
-			// those above it.
-			return nil
+			}
+			switch {
+			case errors.Is(err, errUnproven):
+				for _, i := range pl.over {
+					unproven, done[i] = append(unproven, paths[i]), true
+				}
+			case errors.Is(err, fs.ErrNotExist):
+			case err != nil || !removed:
+				for _, i := range pl.over {
+					done[i] = true
+				}
+			}
 		}
 	}
-	return nil
+	return unproven, nil
 }
