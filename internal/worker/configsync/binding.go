@@ -45,7 +45,8 @@ func (l *ledger) marked() bool { return l.Kind == "user" }
 
 // ownJournal is the journal left in dir when it is of the directory t
 // holds now (owns), nil when none is left. A journal of another directory
-// is errOtherDirectory, and stays.
+// is errOtherDirectory, and stays; it is returned with that error, for its
+// paths to be marked in the record (markLeft) and for nothing else.
 func (t tree) ownJournal(dir string) (*journal, error) {
 	j, err := loadJournal(dir)
 	if err != nil || j == nil {
@@ -62,7 +63,7 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 		}
 	}
 	if err := owns(j.Root, j.Dir, here, mark); err != nil {
-		return nil, err
+		return j, err
 	}
 	if j.Root == "" {
 		return j, nil
@@ -80,10 +81,10 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 	switch {
 	case born.known && !j.since.IsZero():
 		if !born.at.Before(j.since) {
-			return nil, fmt.Errorf("%w; %w", errOtherDirectory, errRootReborn)
+			return j, fmt.Errorf("%w; %w", errOtherDirectory, errRootReborn)
 		}
 	case j.Dir == "" && t.left(dir, j):
-		return nil, fmt.Errorf("%w; %w", errOtherDirectory, errRootUndated)
+		return j, fmt.Errorf("%w; %w", errOtherDirectory, errRootUndated)
 	}
 	return j, nil
 }

@@ -387,6 +387,10 @@ type placer struct {
 	// why is the evidence of time against the way last proven, nil for
 	// none (dated).
 	why error
+	// undoes says the journal is of an application that did not end, and
+	// is undone (tree.recover): what it did at a path, and is still there,
+	// is no revision's and no user's (journal.half).
+	undoes bool
 }
 
 // told says whether the last record of the path at in the log says what
@@ -1752,17 +1756,28 @@ func (p *placer) recheck() error {
 // the path's emptiness was published as the user's removal: Codex round
 // 10, R10-H1. And a second stop, at the record of a later path, made that
 // path the first: an ordinary save there was marked, R9-M1.)
+//
+// A path that cannot be judged now (its way is not proven, or an end of
+// its move cannot be read) stays as it is recorded, and the others are
+// judged all the same: what waits at one path is no reason to leave what
+// the application did at another (Codex round 10, R10-H2). Only where the
+// log cannot be written nothing more is done.
 func (p *placer) settleAll() error {
+	var first error
 	for _, c := range p.j.Changes {
 		st := p.j.Steps[c.Path]
 		if st == nil || st.Moving == nil {
 			continue
 		}
-		if err := p.judge(c.Path, st, false); err != nil {
-			return err
+		err := p.judge(c.Path, st, false)
+		if p.broken != nil {
+			return p.broken
+		}
+		if first == nil {
+			first = err
 		}
 	}
-	return nil
+	return first
 }
 
 // judge is the one place that says what a move recorded in st did
@@ -2340,9 +2355,33 @@ func (p *placer) unmade(at string, st *step) error {
 	return nil
 }
 
+// half says whether the path of st holds, or may hold, what an application
+// did there that is neither undone nor known to be the user's: a move not
+// judged, a save not back, and, of an application that is undone (undoes),
+// the Worker's file placed or a file taken out. While the journal is there
+// the Worker knows it for that; with the journal gone it would read as a
+// change of the user's.
+func (st *step) half(undoes bool) bool {
+	switch st.state() {
+	case stateMoving, stateSave:
+		return true
+	case stateTaken, statePlaced:
+		return undoes
+	}
+	return false
+}
+
 // uncertainties are the paths that ended uncertain (owner decision 28, or
-// not established after a stop), with what they hold.
+// not established after a stop), with what they hold. Where a path waits
+// for its way to be proven, a person may end the wait by removing the
+// journal: every other path the application left half made is among them
+// then (half), so that nothing of it is published as the user's, whatever
+// kept it from being undone (Codex round 10, R10-H2).
 func (p *placer) uncertainties() map[string]conflict {
+	waits := false
+	for _, st := range p.j.Steps {
+		waits = waits || st.Unproven
+	}
 	out := map[string]conflict{}
 	for _, c := range p.j.Changes {
 		st := p.j.Steps[c.Path]
@@ -2350,7 +2389,7 @@ func (p *placer) uncertainties() map[string]conflict {
 		case st == nil:
 		case st.Uncertain:
 			out[c.Path] = conflict{Base: c.Before, Mine: st.Mine, Theirs: c.After}
-		case st.Doubt, st.Unproven:
+		case st.Doubt, st.Unproven, waits && st.half(p.undoes):
 			// A save found after a stop: marked, whatever came of it
 			// since (J3). A path that waits for its way to be proven
 			// (W4): marked while it waits. Mine is what the path holds

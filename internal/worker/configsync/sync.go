@@ -2737,6 +2737,9 @@ func (t tree) takeUp(a application) error {
 	// stays, until its directory is back (ownJournal; Codex R6-H1).
 	j, err := t.ownJournal(a.dir)
 	if err != nil {
+		if errors.Is(err, errOtherDirectory) {
+			return errors.Join(err, t.markLeft(a, j))
+		}
 		return err
 	}
 	if j == nil {
@@ -2745,7 +2748,45 @@ func (t tree) takeUp(a application) error {
 		dropKept(a.dir)
 		return t.keepLeft(a)
 	}
-	return t.recover(a, j, j.ToCommit == l.GitCommit || j.Kind == "put")
+	return t.recover(a, j, j.ended(l))
+}
+
+// ended says whether the journal is of an application that ended: the
+// record l names its revision, or it is one of files written again (put).
+func (j *journal) ended(l ledger) bool { return j.ToCommit == l.GitCommit || j.Kind == "put" }
+
+// markLeft marks the paths at which the journal j, of an application that
+// did not end, says something may be left half made (step.half), where the
+// journal is not taken up in this directory (ownJournal): a person ends
+// that wait, and may end it by removing the journal. (Files written again
+// are the revision's, each where nothing was: with their journal gone
+// nothing of them reads as a change.) Only in the owner's own scope,
+// and only where the directory has the mark the record names: it is the
+// one whose files a look reads against the record and publishes, once no
+// journal stops it. Any other directory is made the record's anew first
+// (ledger.rebind), after which nothing found there is taken for a removal
+// or a change of the revision's files; the shared scope publishes nothing.
+// What is marked already is not written again.
+func (t tree) markLeft(a application, j *journal) error {
+	if j.ended(*a.l) || !a.l.marked() || a.l.Dir == "" {
+		return nil
+	}
+	if here, err := t.mark(); err != nil || here != a.l.Dir {
+		return err
+	}
+	u := map[string]conflict{}
+	for _, c := range j.Changes {
+		st := j.Steps[c.Path]
+		if st == nil || a.l.marks(c.Path) || !(st.Uncertain || st.Doubt || st.Unproven || st.half(true)) {
+			continue
+		}
+		mine := unsafe
+		if now, err := t.at(c.Path); err == nil {
+			mine = now.Sum
+		}
+		u[c.Path] = conflict{Base: c.Before, Mine: mine, Theirs: c.After}
+	}
+	return t.markUncertain(u, a.l, a.dir)
 }
 
 // keepLeft keeps whole a staging directory left where no journal is.
@@ -2999,11 +3040,11 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 		return err
 	}
 	defer p.close()
-	p.left = t.left(a.dir, j)
-	if err := p.settleAll(); err != nil {
-		return errors.Join(err, t.markUncertain(p.uncertainties(), a.l, a.dir))
+	p.left, p.undoes = t.left(a.dir, j), !ended && a.undo != nil
+	left := p.settleAll()
+	if p.broken != nil {
+		return errors.Join(left, t.markUncertain(p.uncertainties(), a.l, a.dir))
 	}
-	var left error
 	switch {
 	case ended:
 		// A save that came out when a file was put, and was to go back
@@ -3033,6 +3074,8 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 		if left = p.fromVersion1(); left != nil {
 			break
 		}
+		// (No step of such a journal tells of a move: settleAll had
+		// nothing to judge.)
 		fallthrough
 	default:
 		if a.undo == nil {
@@ -3040,6 +3083,8 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 			left = errors.New("configsync: an application of the Worker did not end here; run the Worker first, then try again")
 			break
 		}
+		// (A move settleAll could not judge is judged again there first:
+		// what still cannot be is told by the undoing.)
 		left = a.undo(p)
 	}
 	err = t.conclude(p, a.dir, a.l, left, true)
