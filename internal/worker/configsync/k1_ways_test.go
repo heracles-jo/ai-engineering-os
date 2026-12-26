@@ -68,8 +68,8 @@ func TestSeveralIntentsWithoutAnOutcomeAreConcludedEachFromItsOwnLevel(t *testin
 	intents := []dirEvent{
 		{Path: "a", State: dirMaking},
 		{Path: "b", State: dirMaking},
-		{Path: "c", ID: idC, State: dirRemoving},
-		{Path: "d", ID: idD, State: dirRemoving},
+		{Path: "c", ID: idC, Born: lvBorn(idC), State: dirRemoving},
+		{Path: "d", ID: idD, Born: lvBorn(idD), State: dirRemoving},
 	}
 	// What the level holds when the act was made, and when it was not.
 	acted := map[string]string{"a": "1:51", "b": "1:52", "c": "", "d": ""}
@@ -86,7 +86,7 @@ func TestSeveralIntentsWithoutAnOutcomeAreConcludedEachFromItsOwnLevel(t *testin
 				if mask&(1<<k) != 0 {
 					disk = acted[level]
 				}
-				err := p.level(nil, 0, level, disk, disk != "", false)
+				err := p.level(nil, 0, level, disk, lvBorn(disk), disk != "", false)
 				// The look that judges a change takes the level as it is.
 				if (disk == "") != errors.Is(err, fs.ErrNotExist) || (disk != "" && err != nil) {
 					t.Errorf("%s: %s holds %q, and the level is concluded %v", where, level, disk, err)
@@ -136,13 +136,13 @@ func TestSeveralIntentsWithoutAnOutcomeAreConcludedEachFromItsOwnLevel(t *testin
 func TestAnIntentOfTheBatchIsNotConcludedByItsOwnAct(t *testing.T) {
 	t.Parallel()
 	log := &memLog{}
-	p := &placer{j: &journal{Dirs: []dirEvent{{Path: "c", ID: "1:30", State: dirRemoving}}}, log: log, last: map[string]string{}}
+	p := &placer{j: &journal{Dirs: []dirEvent{{Path: "c", ID: "1:30", Born: lvBorn("1:30"), State: dirRemoving}}}, log: log, last: map[string]string{}}
 	p.acting = map[string]bool{"c": true}
-	if err := p.level(nil, 0, "c", "1:30", true, false); err != nil || len(log.recs) != 0 || p.wayOf("c").pending == nil {
+	if err := p.level(nil, 0, "c", "1:30", lvBorn("1:30"), true, false); err != nil || len(log.recs) != 0 || p.wayOf("c").pending == nil {
 		t.Fatalf("the level of an intent the run acts on now: %v, %d records, pending %v", err, len(log.recs), p.wayOf("c").pending)
 	}
 	p.acting = nil
-	if err := p.level(nil, 0, "c", "1:30", true, false); err != nil || len(log.recs) != 1 || log.recs[0].Way.State != dirNot {
+	if err := p.level(nil, 0, "c", "1:30", lvBorn("1:30"), true, false); err != nil || len(log.recs) != 1 || log.recs[0].Way.State != dirNot {
 		t.Fatalf("the same intent, found by a later operation: %v, %d records", err, len(log.recs))
 	}
 }

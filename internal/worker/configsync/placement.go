@@ -307,7 +307,7 @@ func (t tree) pin(at string) (*pin, error) {
 	if err == nil {
 		return t.pinOf(f, "")
 	}
-	id, serr := t.identity(at)
+	o, serr := t.entry(at)
 	switch {
 	case errors.Is(err, errUnproven), errors.Is(serr, errUnproven):
 		// Read through a way that is not proven (through): nothing is
@@ -320,7 +320,8 @@ func (t tree) pin(at string) (*pin, error) {
 	case serr != nil:
 		return nil, serr
 	}
-	return &pin{o: object{ID: id, Sum: unsafe}}, nil
+	o.Sum = unsafe
+	return &pin{o: o}, nil
 }
 
 // pin holds what is at name of the staging directory.
@@ -332,7 +333,7 @@ func (p *placer) pin(name string) (*pin, error) {
 	if err == nil {
 		return p.t.pinOf(f, name)
 	}
-	id, _, serr := p.d.identity(name)
+	o, serr := p.t.entryOf(p.d, name)
 	switch {
 	case errors.Is(serr, fs.ErrNotExist):
 		return &pin{o: object{Name: name}}, nil
@@ -340,7 +341,8 @@ func (p *placer) pin(name string) (*pin, error) {
 		return nil, serr
 	}
 	// A link, or something the Worker may not read.
-	return &pin{o: object{Name: name, ID: id, Sum: unsafe}}, nil
+	o.Name, o.Sum = name, unsafe
+	return &pin{o: o}, nil
 }
 
 // at is what is at the path p of the scope now, not held.
@@ -360,20 +362,16 @@ func (h *pin) like(o *object) bool {
 }
 
 // is says whether h is the object o recorded: the same identity and
-// content (like), and no other time of making where both are known.
+// content (like), made at the same time.
 func (h *pin) is(o *object) bool { return h.like(o) && !remade(o.Born, h.o.Born) }
 
 // uncertainly says of an object with the identity and content of o (like)
 // that it may be another all the same, made anew: it was made at another
-// time than o, or nothing says when one of the two was made (the file
-// system, or a journal without it). It is asked where the Worker would
-// take the object from its path, or delete it, and take what the user
-// made again for its own: there such an object is neither the Worker's
-// nor known to be the user's, and identity and content alone never take
-// it away. Everywhere else is loses nothing.
-func (h *pin) uncertainly(o *object) bool {
-	return h.like(o) && (h.o.Born == "" || h.o.Born != o.Born)
-}
+// time than o, or nothing says when. (A program can set that time of the
+// Worker's own file: on macOS, touch with an earlier time does.) It is
+// asked where what is not the Worker's would be taken for the user's: such
+// an object is neither known to be, and the path is marked.
+func (h *pin) uncertainly(o *object) bool { return h.like(o) && !h.is(o) }
 
 // placer places the changes of one application, keeping its journal.
 type placer struct {
@@ -395,10 +393,6 @@ type placer struct {
 	// last is the last record of each path the log holds, as it was
 	// written or read (told).
 	last map[string]string
-	// left says the journal was left by a run before this one (tree.left):
-	// where nothing says when a directory was made, nothing of it is
-	// done through one known by its identity alone (dated).
-	left bool
 	// acting are the levels whose intent of a removal this run told for a
 	// batch and has not acted on yet (clearWays): settle leaves them.
 	acting map[string]bool
@@ -407,7 +401,7 @@ type placer struct {
 	// them together (commitAll, clearWays).
 	later *[]clearing
 	// why is what the time of making says against the way last proven, nil for
-	// none (dated).
+	// none (level).
 	why error
 }
 
@@ -908,7 +902,8 @@ func (p *placer) cancel(ready []*prepared) error {
 // refused (apply.changed_meanwhile) when it does not hold what c says it
 // held before, or when a directory on the way is no directory; the staged
 // file is held and must be the one the Worker made, with its content
-// (apply.failed). The move is recorded, not yet durable.
+// (apply.failed). What nothing says the time of making of is not moved
+// (apply.no_birth_time). The move is recorded, not yet durable.
 func (p *placer) prepare(i int, c change) (*prepared, error) {
 	if err := p.t.check("commit", c.Path); err != nil {
 		return nil, err
@@ -927,6 +922,9 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 	// them or is not made (W2). Nothing is at stake at the path yet: a
 	// way that changed since is a change made meanwhile.
 	ways, borns, err := p.looked(c.Path)
+	if errors.Is(err, errNoBirth) {
+		return nil, refuse("apply.no_birth_time")
+	}
 	if err != nil {
 		return nil, refuse("apply.changed_meanwhile")
 	}
@@ -941,6 +939,13 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 	if now.o.Sum != c.Before || (now.o.Sum == unsafe && now.o.ID == "") {
 		now.close()
 		return nil, refuse("apply.changed_meanwhile")
+	}
+	if now.o.ID != "" && now.o.Born == "" {
+		// Nothing says when this one was made, though its file system
+		// tells it of others (tree.probe): once out of its path it could
+		// not be told from another, so it is not moved.
+		now.close()
+		return nil, refuse("apply.no_birth_time")
 	}
 	p.t.writes(c.Path)
 	if err := p.t.check("place", c.Path); err != nil {
@@ -2441,8 +2446,8 @@ func (p *placer) deletable() []object {
 }
 
 // clean empties the staging directory (ADR-037 A 5): a file goes only if
-// it is, held while it is judged, an object deletable records (identity
-// and content); it is first moved to a name of its own, and deleted only
+// it is, held while it is judged, an object deletable records (identity,
+// content and when it was made); it is first moved to a name of its own, and deleted only
 // if that name holds it. Anything else goes to the kept directory under
 // the name of its path (or its own name), and is counted. It returns how
 // many were kept.
@@ -2478,12 +2483,7 @@ func (p *placer) clean() (int, error) {
 		}
 		mine := false
 		for k := range gone {
-			// Where nothing says when files are made, this run's own are
-			// the ones it recorded (the names of the staging directory
-			// are the Worker's: owner decision 29, item 2). What a run
-			// before left is kept there.
-			ours := !p.left && h.o.Born == "" && gone[k].Born == ""
-			if h.is(&gone[k]) && (ours || !h.uncertainly(&gone[k])) {
+			if h.is(&gone[k]) {
 				mine = true
 				break
 			}

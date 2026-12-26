@@ -66,16 +66,14 @@ func TestR10ADirectoryMadeAnewIsToldWhateverItsBirthTimeSays(t *testing.T) {
 // removes what it put and makes it again with the same content, and the
 // file system gives the identities again. The head goes back. What the
 // user made is not taken out of its path by the undoing, and the path is
-// marked: where the times of making tell the two apart, and as well where
-// nothing says when files are made, from the start or since the stop
-// (identity and content alone take nothing away). In the shared directory
-// nothing says then, after a stop, that the directory is the journal's:
-// the whole of the journal waits, and no path is marked.
+// marked: the times of making tell the two apart. Where nothing says when
+// files are made since the stop (another volume at the name), the scope is
+// refused, and no path is marked.
 func TestR10WhatIsMadeAnewWhereTheWorkerCreatedStays(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"personal", "shared"} {
 		for _, at := range []string{"d/a.md", "a.md"} {
-			for _, times := range []string{"told", "never told", "not told since the stop"} {
+			for _, times := range []string{"told", "not told since the stop"} {
 				for _, replaces := range []bool{false, true} {
 					for _, live := range []bool{false, true} {
 						if live && times == "not told since the stop" || replaces != ((at == "a.md") == (kind == "personal")) {
@@ -102,9 +100,6 @@ func madeAgainWhereTheWorkerPutIt(t *testing.T, kind, at, times string, replaces
 		sc = e.personal
 	}
 	e.plane.scopes = []*Scope{sc}
-	if times == "never told" {
-		e.without(kind)
-	}
 	before := map[string]string{"keep.md": "k\n"}
 	if replaces {
 		before[at] = "old\n"
@@ -163,12 +158,10 @@ func madeAgainWhereTheWorkerPutIt(t *testing.T, kind, at, times string, replaces
 	e.someLooks(4)
 	e.holds(kind+"/"+at, "new\n")
 	want := "[" + at + "]"
-	if kind == "shared" && !live && times != "told" {
-		// Nothing says that the directory is the journal's: the whole of
-		// it waits, and the status says so.
+	if times != "told" {
 		want = "[]"
-		if st := e.asked(sc); !strings.Contains(st.Waiting, wayOut) {
-			t.Errorf("the status says %q; want that the recovery waits, and where the way out is", st.Waiting)
+		if st := e.asked(sc); st.Unsupported == nil || st.Unsupported.Code != NoBirthTime || !st.Unsupported.Journal {
+			t.Errorf("the status says %+v; want the scope refused, with the journal left", st.Unsupported)
 		}
 	}
 	if got := fmt.Sprint(e.unsure(sc)); got != want {
@@ -333,10 +326,8 @@ func TestR10ARenumberedRecordNamesEveryIdentityAnew(t *testing.T) {
 // A journal without the times of making (the file system told none when it
 // was written), in a directory whose file system tells them now:
 // what it lacks is not known, and the journal is not acted on where only
-// the identity would say that an object is the one. The shared directory
-// waits whole; in the owner's own one, which its mark tells, the path at
-// the top is not taken from the user and the one under a directory waits,
-// both marked. In either nothing is published.
+// the identity would say that an object is the one: it waits whole, and
+// nothing is published.
 func TestR10AJournalWithoutTheTimesOfMakingIsNotActedOnByIdentityAlone(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"personal", "shared"} {
@@ -386,12 +377,8 @@ func TestR10AJournalWithoutTheTimesOfMakingIsNotActedOnByIdentityAlone(t *testin
 			}
 			e.holds(kind+"/a.md", "A2\n")
 			e.holds(kind+"/d/b.md", "B2\n")
-			want := "[a.md d/b.md]"
-			if kind == "shared" {
-				want = "[]"
-			}
-			if got := fmt.Sprint(e.unsure(sc)); got != want {
-				t.Errorf("marked %s, want %s", got, want)
+			if got := e.unsure(sc); len(got) != 0 {
+				t.Errorf("marked %s, want none: the journal waits whole", got)
 			}
 			if n := len(e.plane.published); n != 0 {
 				t.Errorf("%d publications", n)
@@ -400,11 +387,11 @@ func TestR10AJournalWithoutTheTimesOfMakingIsNotActedOnByIdentityAlone(t *testin
 	}
 }
 
-// A stop, and nothing says when a file was made (never told). What the
-// stopped run left in the staging directory is kept, not deleted: that a
-// file there has the identity and the content of one the journal names
-// does not say that it is that file. Where the times are told, it is known
-// and the Worker deletes what is its to delete.
+// A stop, and nothing says when one file of the staging directory was
+// made, though its file system tells it of others: it is not taken for the
+// file the journal names by identity and content alone, and is kept, not
+// deleted. Where its time is told, it is known, and the Worker deletes what
+// is its to delete.
 func TestR10WhatAStopLeavesInTheStagingDirectoryIsKeptWhereNoTimeIsTold(t *testing.T) {
 	t.Parallel()
 	for _, told := range []bool{true, false} {
@@ -412,14 +399,18 @@ func TestR10WhatAStopLeavesInTheStagingDirectoryIsKeptWhereNoTimeIsTold(t *testi
 			t.Parallel()
 			e := newEnv(t)
 			e.plane.scopes = []*Scope{e.personal}
-			if !told {
-				e.without("personal")
-			}
 			e.plane.publish(e.personal, map[string]string{"a.md": "old\n"})
 			e.looks(2)
 			e.plane.publish(e.personal, map[string]string{"a.md": "new\n"})
-			if !e.crashAt("record", "") || !e.journalLeft(e.personal) || len(holdsUnder(t, e.path("personal/"+tmpDir), "old\n")) != 1 {
-				t.Fatal("the Worker did not stop with the old file in its staging directory: the test does not run what it names")
+			if !e.crashAt("record", "") || !e.journalLeft(e.personal) {
+				t.Fatal("the Worker did not stop: the test does not run what it names")
+			}
+			left := holdsUnder(t, e.path("personal/"+tmpDir), "old\n")
+			if len(left) != 1 {
+				t.Fatal("the old file is not in the staging directory: the test does not run what it names")
+			}
+			if !told {
+				e.untold("personal", filepath.Join(e.path("personal/"+tmpDir), left[0]))
 			}
 			e.restart()
 			e.someLooks(3)
@@ -441,17 +432,14 @@ func TestR10WhatAStopLeavesInTheStagingDirectoryIsKeptWhereNoTimeIsTold(t *testi
 // the Worker stopped before it gave it back; while it is down the user
 // removes what the Worker had put there and makes the file again, with the
 // same content, and it gets the same identity. The save is not put over
-// that file: it is another by its time of making, or nobody can tell, and
-// then the path waits. Both are there.
+// that file: it is another by its time of making, or nothing says when
+// this one was made; the path is marked. Both are there.
 func TestR10ASaveIsNotGivenBackOverAFileMadeAgain(t *testing.T) {
 	t.Parallel()
 	for _, told := range []bool{true, false} {
 		t.Run(fmt.Sprintf("told %v", told), func(t *testing.T) {
 			t.Parallel()
 			e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n"}, map[string]string{"a.md": "B\n"})
-			if !told {
-				e.without("personal")
-			}
 			file, saved := e.path("personal/a.md"), false
 			if !e.stopAt(func(step, p string) error {
 				if step == "rename" && p == "a.md" && !saved {
@@ -474,6 +462,9 @@ func TestR10ASaveIsNotGivenBackOverAFileMadeAgain(t *testing.T) {
 				t.Fatal(err)
 			}
 			readAs(t, file, was)
+			if !told {
+				e.untold("personal", file)
+			}
 			e.restart()
 			e.someLooks(3)
 			e.holds("personal/a.md", "B\n")

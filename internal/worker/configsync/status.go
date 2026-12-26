@@ -22,12 +22,17 @@ const UnsupportedFileSystem = "scope.unsupported_filesystem"
 // R12-H2), and cannot mark the directory without that.
 const MarkIsDirectory = "scope.mark_is_directory"
 
+// NoBirthTime is the code of a scope the Worker refuses because the file
+// system of its directory does not say when a file was made (ADR-037 W1;
+// proposed, waits for the owner).
+const NoBirthTime = "scope.no_birth_time"
+
 // Unsupported says that a scope is refused: in such a scope the Worker
 // applies, publishes and removes nothing, and leaves everything there as
 // it is. It is the answer of the file system of the scope's directory,
 // asked when it is needed (tree.probe) by the Worker, by the commands and
 // for the status, or what stands at the name of the mark (markTaken);
-// nothing of it is stored. Code says which of the two it is.
+// nothing of it is stored. Code says which condition refused it.
 type Unsupported struct {
 	Code    string
 	ScopeID string
@@ -73,14 +78,12 @@ const (
 	// one given for the scope.
 	CauseOtherDirectory = "journal.other_directory"
 	// The same, told by when it was made: the scope's directory was made
-	// at another time than the journal names, or nothing says when.
+	// at another time than the journal names.
 	CauseRootMadeAnew = "journal.directory_made_anew"
-	CauseRootUndated  = "journal.directory_undated"
 	// A directory above a path of the application is not shown to be the
 	// one the Worker worked in: it was made at another time than the
-	// journal names, nothing says when it was made, or it is another.
+	// journal names, or it is another.
 	CausePathMadeAnew = "path.directory_made_anew"
-	CausePathUndated  = "path.directory_undated"
 	CausePathUnproven = "path.directory_unproven"
 	// An application that main's build began did not end (errOlderBuild).
 	CauseOlderBuild = "journal.older_build"
@@ -102,7 +105,7 @@ const wayOut = "docs/runbooks/RECOVERY.md 'scope를 옆으로 옮기고 새로 �
 // matter of the log, ADR-024: 'config status' names it.)
 func seeOf(cause string) string {
 	switch cause {
-	case CauseOlderBuild, CauseOtherDirectory, CauseRootMadeAnew, CauseRootUndated, CausePathMadeAnew, CausePathUndated, CausePathUnproven:
+	case CauseOlderBuild, CauseOtherDirectory, CauseRootMadeAnew, CausePathMadeAnew, CausePathUnproven:
 		return "'config status', which names the path; " + wayOut
 	}
 	return "docs/runbooks/RECOVERY.md"
@@ -121,14 +124,10 @@ func causeOf(err error) string {
 		return CauseUnasked
 	case errors.Is(err, errRootReborn):
 		return CauseRootMadeAnew
-	case errors.Is(err, errRootUndated):
-		return CauseRootUndated
 	case errors.Is(err, errOtherDirectory):
 		return CauseOtherDirectory
 	case errors.Is(err, errReborn):
 		return CausePathMadeAnew
-	case errors.Is(err, errUndated):
-		return CausePathUndated
 	case errors.Is(err, errUnproven):
 		return CausePathUnproven
 	case errors.Is(err, errOlderBuild):
@@ -159,11 +158,23 @@ func refusedRoot(scopeID, kind, dir, target string, root *os.Root) error {
 	switch err := t.probe(); {
 	case err == nil:
 		return nil
-	case errors.Is(err, errNoSwap):
-		return refusalIn(UnsupportedFileSystem, scopeID, kind, dir, target, root)
+	case refusalCode(err) != "":
+		return refusalIn(refusalCode(err), scopeID, kind, dir, target, root)
 	default:
 		return fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
 	}
+}
+
+// refusalCode is the code of the refusal err, an answer of tree.probe, is:
+// "" for an error that is no answer.
+func refusalCode(err error) string {
+	switch {
+	case errors.Is(err, errNoSwap):
+		return UnsupportedFileSystem
+	case errors.Is(err, errNoBirth):
+		return NoBirthTime
+	}
+	return ""
 }
 
 // refusedDir is refusedRoot of the directory target, for the status. A
@@ -199,17 +210,11 @@ func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 // waits for a person in the directory root, and why: it is of another
 // directory than this one (ownJournal says which evidence is against
 // it), or a path of it waits for a directory above it (W4: moved,
-// replaced, made anew, or nothing says when it was made). "" where no
+// replaced or made anew). "" where no
 // journal is left, or the Worker takes it up by itself at its next look.
 // So does the journal of an application main's build did not end
 // (errOlderBuild). Nothing is done with the journal here, and one that
 // cannot be read says nothing here (the commands say that).
-//
-// The status did not begin the journal, so it reads it as a Worker does
-// that starts now. A Worker that began it itself and is still running
-// goes on by the identity where nothing says when a directory was made
-// (errUndated): there the status can say "waits" of a journal that
-// Worker takes up again at its next try.
 func waitingIn(dir string, root *os.Root) string {
 	j, err := (tree{root: root}).ownJournal(dir)
 	if errors.Is(err, errOtherDirectory) {
@@ -231,7 +236,7 @@ func waitingIn(dir string, root *os.Root) string {
 		return ""
 	}
 	sort.Strings(paths)
-	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew, or nothing says when it was made). Nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut
+	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew). Nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut
 }
 
 // Error is what a person is told: the directory, the reason, and what to
@@ -239,7 +244,11 @@ func waitingIn(dir string, root *os.Root) string {
 func (u Unsupported) Error() string {
 	why := "the file system there cannot exchange two files in one step or rename a file without replacing another, or part of the directory is on another volume. Without that the Worker cannot keep a file that is saved at the moment it puts another in its place"
 	todo := "put the Worker's sync directory (--sync-dir) on a local volume whose file system does both (for example APFS on macOS, ext4 on Linux) and start the Worker again."
-	if u.Code == MarkIsDirectory {
+	switch u.Code {
+	case NoBirthTime:
+		why = "the file system there does not say when a file was made (its birth time). Without that the Worker cannot tell its own files from files somebody made again while it was stopped"
+		todo = "put the Worker's sync directory (--sync-dir) on a local volume whose file system says it (for example APFS on macOS, ext4 with inodes of 256 bytes on Linux) and start the Worker again."
+	case MarkIsDirectory:
 		why = "a directory stands there at the name " + markFile + ", which the Worker's mark of the directory needs. The Worker does not move a directory of yours"
 		todo = "rename that directory; the Worker goes on at its next look."
 	}

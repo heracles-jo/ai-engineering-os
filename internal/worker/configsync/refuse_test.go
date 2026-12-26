@@ -51,13 +51,20 @@ func (e *env) asked(sc *Scope) ScopeStatus {
 // was asked.
 func noExchange(t *testing.T, dir string) (asked *int, back func()) {
 	t.Helper()
+	return answersNo(t, dir, errNoSwap)
+}
+
+// answersNo makes the file system of dir answer no, until the test ends or
+// back is called, and counts how often it was asked.
+func answersNo(t *testing.T, dir string, no error) (asked *int, back func()) {
+	t.Helper()
 	var mu sync.Mutex
 	n := 0
 	probeFaults.Store(dir, func() error {
 		mu.Lock()
 		defer mu.Unlock()
 		n++
-		return fmt.Errorf("asked: %w", errNoSwap)
+		return fmt.Errorf("asked: %w", no)
 	})
 	back = func() { probeFaults.Delete(dir) }
 	t.Cleanup(back)

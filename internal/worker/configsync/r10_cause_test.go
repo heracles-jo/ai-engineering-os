@@ -69,19 +69,18 @@ func TestR10TheStatusSaysItDidNotAskWhereItCannotLook(t *testing.T) {
 	}
 }
 
-// The third case: a recovery that waits because the file system gives no
-// birth time. The status says that it waits and that the log says why;
+// The third case: a recovery that waits because a directory was made at
+// another time than the journal names. The status says that it waits and that the log says why;
 // the log's line named only the class "internal". It now names the cause
 // by a fixed word: of the scope's directory itself, or of a directory
 // above a path.
 func TestR10TheLogNamesWhyARecoveryWaits(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ kind, level, want string }{
-		// The shared directory has no mark: a journal left there is not
-		// acted on at all, whatever the level of its paths.
-		{"shared", "", CauseRootUndated},
-		{"shared", "d", CauseRootUndated},
-		{"personal", "d", CausePathUndated},
+		{"shared", "", CauseRootMadeAnew},
+		{"personal", "", CauseRootMadeAnew},
+		{"shared", "d", CausePathMadeAnew},
+		{"personal", "d", CausePathMadeAnew},
 	} {
 		t.Run(c.kind+", level "+c.level, func(t *testing.T) {
 			t.Parallel()
@@ -91,14 +90,14 @@ func TestR10TheLogNamesWhyARecoveryWaits(t *testing.T) {
 				sc = e.personal
 			}
 			e.plane.scopes = []*Scope{sc}
-			e.without(c.kind)
-			at := path.Join(c.level, "a.md")
+			at := path.Join("d", "a.md")
 			e.plane.publish(sc, map[string]string{at: "A\n"})
 			e.looks(2)
 			e.plane.publish(sc, map[string]string{at: "B\n"})
 			if !e.crashAt("record", "") || !e.journalLeft(sc) {
 				t.Fatal("the Worker did not stop with a journal: the test does not run what it names")
 			}
+			e.madeAt(c.kind, e.path(path.Join(c.kind, c.level)), "1.000000005")
 			e.restart()
 			sink := &logSink{}
 			e.syncer.log = slog.New(sink)
@@ -123,7 +122,7 @@ func TestR10TheLogNamesWhyARecoveryWaits(t *testing.T) {
 					t.Errorf("the log does not say where the way out is: %q", see)
 				}
 			}
-			if st := e.asked(sc); !strings.Contains(st.Waiting, wayOut) || (c.kind == "personal" && !strings.Contains(st.Waiting, at)) {
+			if st := e.asked(sc); !strings.Contains(st.Waiting, wayOut) || (c.level != "" && !strings.Contains(st.Waiting, at)) {
 				t.Errorf("the status does not name the path and the way out: %q", st.Waiting)
 			}
 		})
@@ -137,7 +136,7 @@ func TestR10EveryCauseOfTheLogIsInTheRunbook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, cause := range []string{CauseUnasked, CauseOlderBuild, CauseOtherDirectory, CauseRootMadeAnew, CauseRootUndated, CausePathMadeAnew, CausePathUndated, CausePathUnproven, CauseUnfinished, CauseOther} {
+	for _, cause := range []string{CauseUnasked, CauseOlderBuild, CauseOtherDirectory, CauseRootMadeAnew, CausePathMadeAnew, CausePathUnproven, CauseUnfinished, CauseOther} {
 		if !strings.Contains(string(text), "`"+cause+"`") {
 			t.Errorf("docs/runbooks/RECOVERY.md does not name the cause %s", cause)
 		}

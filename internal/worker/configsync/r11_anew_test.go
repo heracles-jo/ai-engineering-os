@@ -3,7 +3,6 @@
 package configsync
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -58,7 +57,7 @@ func TestR11AScopeSetAsideComesAnewAndOnlyWhatIsCopiedBackIsPublished(t *testing
 	before := map[string]string{"a.md": "A\n", "d/b.md": "B\n", "d/keep.md": "k\n", "e/c.md": "C\n", "e/keep.md": "k\n", "z.md": "Z\n"}
 	next := map[string]string{"d/b.md": "other b\n", "d/keep.md": "k\n", "e/c2.md": "new c\n", "e/keep.md": "k\n", "z.md": "other z\n"}
 	for _, kind := range []string{"personal", "shared"} {
-		for _, why := range []string{"no birth time", "directories renamed", "the journal's log is damaged"} {
+		for _, why := range []string{"made anew by its time", "directories renamed", "the journal's log is damaged"} {
 			for _, stop := range []string{"in the middle", "before the record"} {
 				t.Run(fmt.Sprintf("%s, %s, stopped %s", kind, why, stop), func(t *testing.T) {
 					t.Parallel()
@@ -68,9 +67,6 @@ func TestR11AScopeSetAsideComesAnewAndOnlyWhatIsCopiedBackIsPublished(t *testing
 						sc = e.shared
 					}
 					e.plane.scopes = []*Scope{sc}
-					if why == "no birth time" {
-						e.without(kind)
-					}
 					e.plane.publish(sc, before)
 					e.looks(2)
 					e.plane.publish(sc, next)
@@ -82,6 +78,8 @@ func TestR11AScopeSetAsideComesAnewAndOnlyWhatIsCopiedBackIsPublished(t *testing
 						t.Fatal("the Worker did not stop with a journal: the test does not run what it names")
 					}
 					switch why {
+					case "made anew by its time":
+						e.madeAt(kind, e.path(kind), "1.000000005")
 					case "directories renamed":
 						// Each is moved away, and another with the same
 						// files stands at its name.
@@ -245,42 +243,5 @@ func TestR11ARecoveryGoesOnPastAPathThatWaits(t *testing.T) {
 			}
 			e.publishedLast("mine.md", "mine\n")
 		})
-	}
-}
-
-// The shared directory after a remount, where nothing says when it was
-// made: it cannot be told from another one, and the whole of the journal
-// waits. Nothing is changed or published, and the status names the
-// directory and the way out.
-func TestR11ASharedDirectoryRemountedWithNoBirthTimeWaits(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	e.plane.scopes = []*Scope{e.shared}
-	e.without("shared")
-	e.plane.publish(e.shared, map[string]string{"a.md": "A\n", "d/b.md": "B\n"})
-	e.looks(2)
-	e.plane.publish(e.shared, map[string]string{"a.md": "A2\n", "d/b.md": "B2\n"})
-	if !e.crashAt("record", "") {
-		t.Fatal("the Worker did not stop: the test does not run what it names")
-	}
-	e.remountedJournal(e.shared)
-	was := everything(t, e.path("shared"))
-	e.restart()
-	sink := &logSink{}
-	e.syncer.log = slog.New(sink)
-	for range 3 {
-		if err := e.once(); !errors.Is(err, errRemounted) {
-			t.Fatalf("the look says %v", err)
-		}
-	}
-	if d := sameEverything(was, everything(t, e.path("shared"))); d != "" {
-		t.Errorf("the directory changed: %s", d)
-	}
-	e.nothingPublished()
-	if st := e.asked(e.shared); !strings.Contains(st.Waiting, wayOut) || !strings.Contains(st.Waiting, e.path("shared")) {
-		t.Errorf("the status: %q", st.Waiting)
-	}
-	if got := sink.said("a scope was not followed this time", "cause"); len(got) != 3 || got[0] != CauseOtherDirectory {
-		t.Errorf("the log names the causes %q", got)
 	}
 }

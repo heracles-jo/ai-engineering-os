@@ -20,55 +20,44 @@ import (
 // told. Where the step knows the ways of its path that is proven by the
 // way as well (TestADirectoryMadeAnewBetweenTheLookAndTheRemovalStays);
 // where it knows none (a step that never went through them), the identity
-// told is all there is, and where the file system says when a directory
-// was made, that beside it: the directory somebody made at the name while
-// the removal was being told stays, with the one moved aside or removed
-// (Codex R10-M3 in the eleventh review: without a time of making only the
-// identity holds it).
+// told is all there is, with when the directory was made: the directory
+// somebody made at the name while the removal was being told stays, with
+// the one moved aside or removed (Codex R10-M3 in the eleventh review).
 func TestR10ARemovalIsOfTheDirectoryThatWasTold(t *testing.T) {
 	t.Parallel()
-	for _, times := range []string{"told", "not told"} {
-		t.Run("times "+times, func(t *testing.T) {
-			t.Parallel()
-			dir := t.TempDir()
-			if times == "not told" {
-				bornOther.Store(dir, func(string) string { return "" })
-				t.Cleanup(func() { bornOther.Delete(dir) })
-			}
-			d := filepath.Join(dir, "d")
-			if err := os.Mkdir(d, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			root, err := os.OpenRoot(dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer root.Close()
-			var there uint64
-			tr := tree{root: root, unsynced: true, fault: func(step, p string) error {
-				if step != "note" || p != "d" || there != 0 {
-					return nil
-				}
-				// The first stays, aside: another number on every system.
-				if err := errors.Join(os.Rename(d, filepath.Join(dir, "aside")), os.Mkdir(d, 0o755)); err != nil {
-					t.Error(err)
-				}
-				there = dirIno(t, d)
-				return nil
-			}}
-			st := &step{}
-			pl := &placer{t: tr, j: &journal{Changes: []change{{Path: "d/x.md"}}, Steps: map[string]*step{"d/x.md": st}}, log: &memLog{}, last: map[string]string{}}
-			defer pl.close()
-			if _, err := pl.clearWays([]clearing{{"d/x.md", st}}, false); err != nil {
-				t.Fatal(err)
-			}
-			if there == 0 {
-				t.Fatal("the removal was not told: the test does not run what it names")
-			}
-			if got := dirIno(t, d); got != there {
-				t.Errorf("the directory made while the removal was told is gone or another (inode %d, was %d)", got, there)
-			}
-		})
+	dir := t.TempDir()
+	d := filepath.Join(dir, "d")
+	if err := os.Mkdir(d, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	var there uint64
+	tr := tree{root: root, unsynced: true, fault: func(step, p string) error {
+		if step != "note" || p != "d" || there != 0 {
+			return nil
+		}
+		// The first stays, aside: another number on every system.
+		if err := errors.Join(os.Rename(d, filepath.Join(dir, "aside")), os.Mkdir(d, 0o755)); err != nil {
+			t.Error(err)
+		}
+		there = dirIno(t, d)
+		return nil
+	}}
+	st := &step{}
+	pl := &placer{t: tr, j: &journal{Changes: []change{{Path: "d/x.md"}}, Steps: map[string]*step{"d/x.md": st}}, log: &memLog{}, last: map[string]string{}}
+	defer pl.close()
+	if _, err := pl.clearWays([]clearing{{"d/x.md", st}}, false); err != nil {
+		t.Fatal(err)
+	}
+	if there == 0 {
+		t.Fatal("the removal was not told: the test does not run what it names")
+	}
+	if got := dirIno(t, d); got != there {
+		t.Errorf("the directory made while the removal was told is gone or another (inode %d, was %d)", got, there)
 	}
 }
 

@@ -197,13 +197,12 @@ func (p *placer) madeHere(level, id, born string) bool {
 // The identity alone does not say that the name still has the directory
 // of a removal: the system may have given it to one made since (ext4
 // gives the inode number again). born is when the directory there was
-// made, "" where the caller does not know it. Another time than the one
-// the removal was told with is another directory: the one of the removal
-// is gone, the removal was made, and what is there took its place.
-// (Concluded not removed, it would be refused right after as a directory
-// made anew under the same identity, dated, and an ordinary stop would
-// end with a path that waits for a person.) Where one of the two times is
-// not known, the identity decides.
+// made. Another time than the one the removal was told with is another
+// directory: the one of the removal is gone, the removal was made, and
+// what is there took its place. (Concluded not removed, it would be
+// refused right after as a directory made anew under the same identity,
+// level, and an ordinary stop would end with a path that waits for a
+// person.)
 func (p *placer) settle(level, id string, there bool, born string) error {
 	e := p.wayOf(level).pending
 	if e == nil || p.acting[level] {
@@ -229,19 +228,23 @@ func (p *placer) settle(level, id string, there bool, born string) error {
 // level is the one judge (W1), asked by tree.dirAt for each level it
 // opens: whether what is at level, the k-th on the way to a path whose
 // step is st, is what that step knows; id is the identity of the
-// directory there, read on its handle, or nothing is there (there
-// false); back for an undoing. nil: proven. fs.ErrNotExist: missing, and
+// directory there, read on its handle, and born when it was made, or
+// nothing is there (there false); back for an undoing. nil: proven. fs.ErrNotExist: missing, and
 // the Worker may make it (it removed the directory, or st is nil: the
 // look that judges a change, which takes every level as it is; so does a
 // step that has not looked at its way yet: its file is staged, and nothing
 // was done at its path).
-// errUnproven: not the one the step knows. Any other error is of the
-// journal's log.
+// errUnproven: not the one the step knows; where it has the identity of
+// that one and was made at another time, that is the reason kept for what
+// the step is told (errReborn; unproven). A directory the Worker made is
+// asked as any other is: its record says when it was made. Not asked is
+// what took the place of a directory the Worker removed: an undoing goes
+// into that whatever it is. Any other error is of the journal's log.
 //
 // The rows are the table of ADR-037 ("복구가 (log, disk)의 모든 쌍에서
 // 결론짓는 것"); its test is TestWhatTheJournalAndTheDiskSayOfALevel.
-func (p *placer) level(st *step, k int, level, id string, there, back bool) error {
-	if err := p.settle(level, id, there, ""); err != nil {
+func (p *placer) level(st *step, k int, level, id, born string, there, back bool) error {
+	if err := p.settle(level, id, there, born); err != nil {
 		return err
 	}
 	if st == nil || len(st.Ways) == 0 {
@@ -250,7 +253,7 @@ func (p *placer) level(st *step, k int, level, id string, there, back bool) erro
 		}
 		return nil
 	}
-	known, _, gone, ok := p.knows(st, k, level)
+	known, was, gone, ok := p.knows(st, k, level)
 	switch {
 	case !ok:
 		return errUnproven
@@ -266,37 +269,13 @@ func (p *placer) level(st *step, k int, level, id string, there, back bool) erro
 	case !there:
 		// Moved away, or removed, by somebody else.
 		return errUnproven
-	case id == known:
-		return nil
-	}
-	return errUnproven
-}
-
-// dated asks when the directory that level accepted by its identity was
-// made (errReborn, errUndated in apply.go): the directory id at level, the
-// k-th on the way of the step st, made at born. It is asked only where the
-// identity is all that says the directory is the one the step knows: not
-// of a look that takes the levels as they are, and not of what took the
-// place of a directory the Worker removed (an undoing goes into that
-// whatever it is). A directory the Worker made is asked as any other is:
-// its record says when it was made. The reason is kept for what the step
-// is told (unproven).
-func (p *placer) dated(st *step, k int, level, id, born string) error {
-	if st == nil || len(st.Ways) == 0 {
-		return nil
-	}
-	_, was, gone, ok := p.knows(st, k, level)
-	switch {
-	case !ok, gone:
-		return nil
+	case id != known:
+		return errUnproven
 	case remade(was, born):
 		p.why = fmt.Errorf("%w: %s: %w", errUnproven, level, errReborn)
-	case was != "" && born != "", !p.left:
-		return nil
-	default:
-		p.why = fmt.Errorf("%w: %s: %w", errUnproven, level, errUndated)
+		return p.why
 	}
-	return p.why
+	return nil
 }
 
 // way is the proof of the directories on the way to at, for the step st
@@ -311,15 +290,7 @@ func (p *placer) way(at string, st *step, back bool) *way {
 		if k == 0 {
 			p.why = nil
 		}
-		// An intent a stop left is concluded with the time of making too,
-		// before the level is judged (settle).
-		if err := p.settle(level, id, there, born); err != nil {
-			return err
-		}
-		if err := p.level(st, k, level, id, there, back); err != nil || !there {
-			return err
-		}
-		return p.dated(st, k, level, id, born)
+		return p.level(st, k, level, id, born, there, back)
 	}}
 }
 
@@ -360,15 +331,14 @@ func backward(kind string) bool {
 }
 
 // looked reads the identity of each directory on the way to at, and when
-// it was made (borns: nil where that is known of none), the top first,
-// each on its handle: fs.ErrNotExist where one is missing, errUnsafePath
-// where one is no directory.
+// it was made (borns), the top first, each on its handle: fs.ErrNotExist
+// where one is missing, errUnsafePath where one is no directory,
+// errNoBirth where nothing says when one was made.
 func (p *placer) looked(at string) (ids, borns []string, err error) {
 	dir := path.Dir(at)
 	if dir == "." {
 		return nil, nil, nil
 	}
-	known := false
 	err = p.t.through(&way{dir: dir, at: func(k int, level, id string, there bool, born string) error {
 		if err := p.settle(level, id, there, born); err != nil {
 			return err
@@ -376,15 +346,14 @@ func (p *placer) looked(at string) (ids, borns []string, err error) {
 		if !there {
 			return fs.ErrNotExist
 		}
+		if born == "" {
+			return errNoBirth
+		}
 		ids, borns = append(ids[:k], id), append(borns[:k], born)
-		known = known || born != ""
 		return nil
 	}}).reach(dir)
 	if err != nil {
 		return nil, nil, err
-	}
-	if !known {
-		borns = nil
 	}
 	return ids, borns, nil
 }

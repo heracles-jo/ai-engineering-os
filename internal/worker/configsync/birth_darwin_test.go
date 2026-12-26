@@ -8,5 +8,5 @@ func bornNamed(p string) (string, error) {
 	if err := unix.Lstat(p, &st); err != nil {
 		return "", err
 	}
-	return bornOf(-1, &st), nil
+	return bornOf(-1, "", &st), nil
 }

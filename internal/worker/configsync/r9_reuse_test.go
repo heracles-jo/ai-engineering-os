@@ -3,7 +3,6 @@
 package configsync
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,7 +35,7 @@ func bornAt(t *testing.T, p string) string {
 	if err := unix.Fstat(int(f.Fd()), &st); err != nil {
 		t.Fatal(err)
 	}
-	return bornOf(int(f.Fd()), &st)
+	return bornOf(int(f.Fd()), "", &st)
 }
 
 // trueID is the identity of what is at p as the system gives it, not as a
@@ -351,156 +350,29 @@ func TestR9LimitADirectoryMadeAnewWithTheVeryBirthTimeIsNotTold(t *testing.T) {
 	}
 }
 
-// without has the file system of the scope's directory give no birth
-// times (bornOther), as ext4 with inodes of 128 bytes does.
-func (e *env) without(kind string) {
+// madeAt has the file system of the scope's directory say of the one
+// object at name, as it is now, that it was made at at ("": nothing says
+// when), and of every other what it says.
+func (e *env) madeAt(kind, name, at string) {
 	e.t.Helper()
-	name := e.path(kind)
-	bornOther.Store(name, func(string) string { return "" })
-	e.t.Cleanup(func() { bornOther.Delete(name) })
+	was, err := bornNamed(name)
+	if err != nil || was == "" {
+		e.t.Fatalf("the birth time of %s: %q, %v", name, was, err)
+	}
+	scope := e.path(kind)
+	bornOther.Store(scope, func(born string) string {
+		if born == was {
+			return at
+		}
+		return born
+	})
+	e.t.Cleanup(func() { bornOther.Delete(scope) })
 }
 
-// Where the file system gives no birth time, nothing says that the
-// directory a journal names by its identity is not one made anew after
-// the Worker stopped. A journal left by a real stop is then not acted on:
-// in the shared directory not at all, in either scope not through a
-// directory above a path. Nothing is restored and nothing is removed:
-// what the Worker took out stays in the staging directory, the path
-// under a directory is marked, and the status says that the recovery
-// waits, why, and where the way out is written. The other scope goes on,
-// and nothing of the waiting one is published.
-func TestR9WithNoBirthTimeAJournalLeftByAStopWaitsForAPerson(t *testing.T) {
-	t.Parallel()
-	for _, c := range []reuse{{kind: "shared"}, {kind: "shared", level: "d"}, {kind: "personal", level: "d"}} {
-		t.Run(c.kind+", level "+c.level, func(t *testing.T) {
-			t.Parallel()
-			e := newEnv(t)
-			sc, other := e.shared, e.personal
-			if c.kind == "personal" {
-				sc, other = e.personal, e.shared
-			}
-			e.without(c.kind)
-			at := path.Join(c.level, "a.md")
-			keep := path.Join(c.level, "keep.md")
-			e.plane.publish(sc, map[string]string{at: "A\n", keep: "k\n"})
-			e.looks(2)
-			e.plane.publish(sc, map[string]string{at: "B\n", keep: "k\n"})
-			if !e.crashAt("record", "") || !e.journalLeft(sc) {
-				t.Fatal("the Worker did not stop with a journal: the test does not run what it names")
-			}
-			e.restart()
-			e.plane.publish(other, map[string]string{"other.md": "o\n"})
-			was := everything(t, e.path(c.kind))
-			if len(holdsUnder(t, e.path(c.kind+"/"+tmpDir), "A\n")) != 1 || was[filepath.FromSlash(at)] != "B\n" {
-				t.Fatalf("the stop did not leave B at the path and A in the staging directory: %v", was)
-			}
-			var last error
-			for look := range 4 {
-				last = e.once()
-				if look == 1 {
-					e.restart()
-				}
-			}
-			if diff := sameEverything(was, everything(t, e.path(c.kind))); diff != "" {
-				t.Errorf("a journal left by a stop was acted on with no birth time to go by: %s", diff)
-			}
-			if !e.journalLeft(sc) || last == nil || !strings.Contains(last.Error(), "nothing says when") {
-				t.Errorf("journal left %v; the look says %v; want that the recovery waits, and why", e.journalLeft(sc), last)
-			}
-			st := e.asked(sc)
-			if !strings.Contains(st.Waiting, wayOut) || !strings.Contains(st.Waiting, "nothing says when") {
-				t.Errorf("the status of the scope: %q; want that the recovery waits, why, and where to read on", st.Waiting)
-			}
-			e.holds(kindDirs[other.Kind]+"/other.md", "o\n")
-			for i, s := range e.plane.published {
-				if s.scopeID == sc.ID {
-					t.Errorf("publication %d is of the scope whose recovery waits", i)
-				}
-			}
-			// The way out (r11_anew_test.go tries it whole): the scope is
-			// set aside, and what the Worker had taken out with it.
-			aside := e.setAside(sc)
-			e.someLooks(3)
-			if st := e.asked(sc); e.journalLeft(sc) || st.Waiting != "" {
-				t.Errorf("after the way out: journal left %v, the status says %q", e.journalLeft(sc), st.Waiting)
-			}
-			if got := holdsUnder(t, aside, "A\n"); len(got) != 1 {
-				t.Errorf("what the Worker had taken out is in %v of what was set aside, want once", got)
-			}
-			// The scope is followed again.
-			e.plane.publish(sc, map[string]string{at: "B\n", keep: "k\n", "next.md": "n\n"})
-			e.someLooks(3)
-			e.holds(c.kind+"/next.md", "n\n")
-			e.holds(c.kind+"/"+at, "B\n")
-		})
-	}
-}
-
-// A run that began the journal itself goes on through its directories by
-// their identity where the file system gives no birth time, and nothing
-// waits. An ordinary application leaves nothing marked and nothing kept.
-// One that fails half way ends in the same run too, and this is what the
-// missing times cost: the files the Worker had put stay where they are,
-// every path of them marked, for nothing says that a file with the
-// identity and the content is not one the user made again (identity and
-// content alone take nothing away). Resolved, the paths are followed
-// again.
-func TestR9WithNoBirthTimeARunUndoesItsOwnApplication(t *testing.T) {
-	t.Parallel()
-	for _, kind := range []string{"personal", "shared"} {
-		e := newEnv(t)
-		sc := e.shared
-		if kind == "personal" {
-			sc = e.personal
-		}
-		e.plane.scopes = []*Scope{sc}
-		e.without(kind)
-		e.plane.publish(sc, map[string]string{"d/a.md": "A\n", "d/b.md": "b\n", "top.md": "t\n"})
-		e.looks(2)
-		e.plane.publish(sc, map[string]string{"d/a.md": "A1\n", "d/b.md": "b\n", "top.md": "t\n"})
-		e.someLooks(2)
-		e.holds(kind+"/d/a.md", "A1\n")
-		if got := e.keptOf(kind); len(got) != 0 || len(e.unsure(sc)) != 0 {
-			t.Fatalf("%s: an ordinary application kept %v and marked %v", kind, got, e.unsure(sc))
-		}
-		e.plane.publish(sc, map[string]string{"d/a.md": "A2\n", "d/b.md": "b2\n", "top.md": "t2\n"})
-		failed := false
-		e.syncer.fault = func(step, p string) error {
-			if step == "record" {
-				failed = true
-				return errors.New("the disk said no")
-			}
-			return nil
-		}
-		_ = e.once()
-		e.syncer.fault = nil
-		if !failed {
-			t.Fatal("the application did not come to its record: the test does not run what it names")
-		}
-		if e.journalLeft(sc) {
-			t.Fatalf("%s: the run did not end its own application", kind)
-		}
-		e.someLooks(2)
-		e.holds(kind+"/d/a.md", "A2\n")
-		e.holds(kind+"/top.md", "t2\n")
-		if got, st := fmt.Sprint(e.unsure(sc)), e.asked(sc); st.Waiting != "" || got != "[d/a.md d/b.md top.md]" {
-			t.Fatalf("%s: waiting %q, marked %s; want the three paths marked and nothing waiting", kind, st.Waiting, got)
-		}
-		if n := len(e.plane.published); n != 0 {
-			t.Errorf("%s: %d publications", kind, n)
-		}
-		for _, at := range []string{"d/a.md", "d/b.md", "top.md"} {
-			if _, err := ResolveIn(context.Background(), e.stateDir, kindDirs[sc.Kind], at, false); err != nil {
-				t.Fatalf("%s: config resolve --theirs %s: %v", kind, at, err)
-			}
-		}
-		e.restart()
-		e.someLooks(3)
-		e.holds(kind+"/d/a.md", "A2\n")
-		if got := e.unsure(sc); len(got) != 0 {
-			t.Errorf("%s: resolved, still marked %v", kind, got)
-		}
-	}
+// untold is madeAt of an object nothing says the time of.
+func (e *env) untold(kind, name string) {
+	e.t.Helper()
+	e.madeAt(kind, name, "")
 }
 
 // The head of a journal is written once: whatever is found out later (a

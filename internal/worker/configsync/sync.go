@@ -295,10 +295,6 @@ type Syncer struct {
 	// (one written again goes later). A file that is done is not held for
 	// one that keeps changing. New and Run make it deferMost quiet times.
 	groupWait time.Duration
-	// journals is, by state directory of a scope, the mark of the journal
-	// this Worker last began there, in this process (tree.began): any
-	// other journal found there was left by a run before.
-	journals map[string]string
 	// began is when the look that runs began: the memories of failures
 	// count from it, as the interval does.
 	began time.Time
@@ -643,15 +639,16 @@ func (q *question) act() error {
 	switch err := q.t.probe(); {
 	case err == nil:
 		s.probed[q.sc.ID] = probedDir{dir: q.at}
-	case errors.Is(err, errNoSwap):
+	case refusalCode(err) != "":
 		// The refusal is an error for the commands that return it. The log
 		// is given none (ADR-024): the fixed code and what was left there,
 		// read out of it here. Its text is what the status says.
-		left := refusalIn(UnsupportedFileSystem, q.sc.ID, q.sc.Kind, q.dir, q.target, q.t.root)
+		code := refusalCode(err)
+		left := refusalIn(code, q.sc.ID, q.sc.Kind, q.dir, q.target, q.t.root)
 		journalLeft, stagingLeft := left.Journal, left.Staged
 		s.probed[q.sc.ID] = probedDir{dir: q.at, refused: true}
-		s.log.Warn("a scope is not synced: the file system of its directory cannot exchange two files in one step or rename without replacing; nothing is applied, published or removed there (see 'config status')",
-			"scope", q.sc.ID, "dir", q.name, "code", UnsupportedFileSystem, "journalLeft", journalLeft, "stagingLeft", stagingLeft)
+		s.log.Warn("a scope is not synced: the file system of its directory does not do what the Worker rests on (code says which); nothing is applied, published or removed there (see 'config status')",
+			"scope", q.sc.ID, "dir", q.name, "code", code, "journalLeft", journalLeft, "stagingLeft", stagingLeft)
 		q.out = &notAllowed{}
 	default:
 		// No answer is no permission: nothing is done in the scope
@@ -816,10 +813,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 		return true
 	}
-	if s.journals == nil {
-		s.journals = map[string]string{}
-	}
-	t := tree{root: root, fault: s.fault, flushed: s.flushed, wrote: wrote, began: s.journals, kept: func(n int) {
+	t := tree{root: root, fault: s.fault, flushed: s.flushed, wrote: wrote, kept: func(n int) {
 		s.log.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", sc.ID, "files", n)
 	}}
 	r := repo{git: s.git, dir: filepath.Join(dir, repoDir)}
@@ -2736,9 +2730,6 @@ func (t tree) started(dir string, j *journal, marked bool) (*placer, *fileLog, e
 	if err := j.save(dir); err != nil {
 		return nil, nil, err
 	}
-	if t.began != nil {
-		t.began[dir] = gen
-	}
 	log, err := createLog(dir, gen)
 	if err != nil {
 		return nil, nil, errors.Join(err, removeJournal(dir))
@@ -2935,7 +2926,6 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 		return err
 	}
 	defer p.close()
-	p.left = t.left(a.dir, j)
 	left := p.settleAll()
 	if p.broken != nil {
 		return errors.Join(left, t.markUncertain(p.uncertainties(), a.l, a.dir))

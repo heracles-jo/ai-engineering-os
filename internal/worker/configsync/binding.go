@@ -23,8 +23,7 @@ import (
 // errRemounted is why a journal of what looks like the same directory
 // after a remount is not taken up either, where nothing else says that it
 // is: the inode (file index) is the same, the device (volume) number is
-// not, and when the directory was made is not known on both sides, or is
-// another time. (Where that time is known and the
+// not, and the directory was made at another time. (Where it was made at the
 // same, it is the directory: ownJournal.)
 var errRemounted = errors.New("it looks like the same directory after a remount (device number changed)")
 
@@ -73,7 +72,7 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 		return nil, err
 	}
 	err = owns(j.Root, j.Dir, here, mark)
-	if errors.Is(err, errRemounted) && born != "" && born == j.RootBorn {
+	if errors.Is(err, errRemounted) && !remade(j.RootBorn, born) {
 		// The same inode, made at the same time to the nanosecond: the
 		// same directory, on a volume that has another device number now.
 		// Its mark must hold as ever.
@@ -88,15 +87,9 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 		return j, nil
 	}
 	// The identity is the one the journal names. When it was made says
-	// whether the directory is (errReborn, errUndated in apply.go).
-	// Where that is not known, the owner's own directory has its mark,
-	// which a directory made anew has not; the shared one has nothing,
-	// and a journal a run before left there is not acted on.
-	switch {
-	case remade(j.RootBorn, born):
+	// whether the directory is (errReborn in apply.go).
+	if remade(j.RootBorn, born) {
 		return nil, fmt.Errorf("%w; %w", errOtherDirectory, errRootReborn)
-	case (born == "" || j.RootBorn == "") && j.Dir == "" && t.left(dir, j):
-		return nil, fmt.Errorf("%w; %w", errOtherDirectory, errRootUndated)
 	}
 	return j, nil
 }
@@ -172,12 +165,8 @@ func (st *step) renumbered(as func(string) string) *step {
 	return &c
 }
 
-// errRootReborn and errRootUndated are errReborn and errUndated of the
-// scope's directory itself.
-var (
-	errRootReborn  = errors.New("the directory there was made at another time than the one the application names: it is another directory under the same identity, or a program set that time")
-	errRootUndated = errors.New("nothing says when the directory there was made, or when the one the application names was, so it cannot be told from one made anew under the same identity after the Worker stopped")
-)
+// errRootReborn is errReborn of the scope's directory itself.
+var errRootReborn = errors.New("the directory there was made at another time than the one the application names (it is another directory under the same identity, or a program set that time), or nothing says when it was made")
 
 // errUnmarked is why a journal of the owner's own directory is not taken
 // up in a directory that has the identity the journal names and not its

@@ -64,19 +64,6 @@ type tree struct {
 	// makes of the directories it goes through, at the time it is made
 	// (through; ADR-037 W2).
 	way *way
-	// began, when set, holds, by the directory of a scope's records, the
-	// mark (Gen) of the journal this run of the Worker, or this command,
-	// last began there (started): a journal with another mark was left
-	// by a run before (left). Kept in memory only.
-	began map[string]string
-}
-
-// left says whether the journal j under dir was left by a run before
-// this one: this run did not begin it, and did not see what happened to
-// the directory since it was written.
-func (t tree) left(dir string, j *journal) bool {
-	gen, ok := t.began[dir]
-	return !ok || gen != j.Gen
 }
 
 // The time of making (ADR-037 W1, Codex R9-H3; stored: proposed, waits
@@ -86,29 +73,23 @@ func (t tree) left(dir string, j *journal) bool {
 // journal was written of. The journal says beside each identity when the
 // object was made, as the file system tells it (born), and the two are
 // compared by equality: no clock is asked, and nothing is said of before
-// and after. Another time than the recorded one is another object:
-// errReborn.
-//
-// Where one of the two is not known (the file system tells none, or the
-// journal was written by a build that did not store it), a run that began
-// the journal itself goes on by the identity, as it always did; a journal
-// left by a run before is not acted on through such a directory:
-// errUndated.
-var (
-	errReborn  = errors.New("the directory there was made at another time than the one the application names: it is another directory under the same identity, or a program set that time")
-	errUndated = errors.New("nothing says when the directory there was made, or when the one the application names was, so it cannot be told from one made anew under the same identity after the Worker stopped")
-)
+// and after. Another time than the recorded one is another object, and so
+// is one nothing says the time of: a scope whose file system does not tell
+// it is refused before anything is done there (tree.probe, errNoBirth;
+// proposed), and what lacks it on another is not taken for the Worker's.
+var errReborn = errors.New("the directory there was made at another time than the one the application names (it is another directory under the same identity, or a program set that time), or nothing says when it was made")
 
 // bornText is a time of making as the journal has it: seconds and
 // nanoseconds, "" for none.
 func bornText(sec, nsec int64) string { return fmt.Sprintf("%d.%09d", sec, nsec) }
 
-// remade says that two times of making are both known and are not one.
-func remade(was, now string) bool { return was != "" && now != "" && was != now }
+// remade says that an object made at now is not shown to be the one that
+// was made at was: the two are not one, or nothing says when it was made.
+func remade(was, now string) bool { return was == "" || was != now }
 
 // bornOther, in tests, names the directories of scopes whose file system
 // is taken to tell other times of making than it does (a func(string)
-// string: none, as ext4 with small inodes). Empty outside tests.
+// string: none, as ext4 with inodes of 128 bytes). Empty outside tests.
 var bornOther sync.Map
 
 // told is the time of making born as the scope's file system tells it (in
@@ -570,6 +551,10 @@ var (
 	// such a file system is refused before anything is done there
 	// (tree.probe), and a move that meets it later is not made.
 	errNoSwap = errors.New("configsync: the file system exchanges no files")
+	// errNoBirth: the file system does not say when a file was made. The
+	// Worker cannot tell its own from what somebody made anew under the
+	// same identity then, and the scope is refused as well (tree.probe).
+	errNoBirth = errors.New("configsync: the file system does not say when a file was made")
 	// errUnsafePath: a directory on the way is a link or a file now.
 	errUnsafePath = errors.New("configsync: a directory on the way is no directory now")
 )

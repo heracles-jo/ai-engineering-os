@@ -324,19 +324,39 @@ func (t tree) makeDirs(dir string) error {
 // identity says which file is at name of the scope (its device and inode),
 // not following a link: "" and fs.ErrNotExist where nothing is.
 func (t tree) identity(name string) (string, error) {
+	o, err := t.entry(name)
+	return o.ID, err
+}
+
+// entry is which object is at name of the scope, as identity says it, and
+// when it was made.
+func (t tree) entry(name string) (object, error) {
 	dir, err := t.dirAt(path.Dir(name))
 	if err != nil {
-		return "", err
+		return object{}, err
 	}
 	defer unix.Close(dir)
 	var st unix.Stat_t
 	if err := unix.Fstatat(dir, path.Base(name), &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
 		if errors.Is(err, unix.ENOENT) {
-			return "", fs.ErrNotExist
+			return object{}, fs.ErrNotExist
 		}
-		return "", pathErr(err)
+		return object{}, pathErr(err)
 	}
-	return idOf(&st), nil
+	return object{ID: idOf(&st), Born: t.told(bornOf(dir, path.Base(name), &st))}, nil
+}
+
+// entryOf is which object is at name of the staging directory d, as its
+// identity says it, and when it was made.
+func (t tree) entryOf(d *staging, name string) (object, error) {
+	var st unix.Stat_t
+	if err := unix.Fstatat(d.fd, name, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+		if errors.Is(err, unix.ENOENT) {
+			return object{}, fs.ErrNotExist
+		}
+		return object{}, err
+	}
+	return object{ID: idOf(&st), Born: t.told(bornOf(d.fd, name, &st))}, nil
 }
 
 // self is the identity of the scope's directory itself, from the handle
@@ -346,7 +366,7 @@ func (t tree) self() (string, error) { return t.identity(".") }
 
 // born is when the object held open as fd, of which st was read, was made
 // (bornOf), "" where the file system does not say.
-func (t tree) born(fd int, st *unix.Stat_t) string { return t.told(bornOf(fd, st)) }
+func (t tree) born(fd int, st *unix.Stat_t) string { return t.told(bornOf(fd, "", st)) }
 
 // selfBorn is when the scope's directory itself was made, read from the
 // handle the tree holds.
@@ -410,9 +430,13 @@ type staging struct {
 
 // probe asks the file system of the scope whether it does what every
 // move of the Worker rests on: exchange two names in one step, and rename
-// replacing nothing (ADR-037 A 1, 3). It has three answers. nil: it does
-// both. errNoSwap: it does one of them not; the scope is refused then,
-// and nothing is done in it (owner decision 29, item 4). Any other error
+// replacing nothing (ADR-037 A 1, 3); and whether it says when a file was
+// made, which tells the Worker's objects from others after a stop (W1).
+// It has these answers. nil: all of it. errNoSwap: it does one of the
+// moves not; the scope is refused then, and nothing is done in it (owner
+// decision 29, item 4). errNoBirth: it does not say when the scope's
+// directory, or a file made that instant, was made; the scope is refused
+// as well (proposed, waits for the owner). Any other error
 // is no answer, and no permission: the look fails, a command refuses, and
 // each asks again (Codex R9-H4).
 //
@@ -556,6 +580,20 @@ func (t tree) probe() (err error) {
 	}
 	if err := answer(holds(c, b, a), [3]int{1, 0, -1}, [3]int{-1, 0, 1}); err != nil {
 		return err
+	}
+	// When things are made: asked of the files made here, of which zero
+	// is no time, and of the directory every journal here names.
+	for _, f := range files {
+		if o, err := t.objectOf(f); err != nil {
+			return err
+		} else if o.Born == "" || o.Born == bornText(0, 0) {
+			return errNoBirth
+		}
+	}
+	if born, err := t.selfBorn(); err != nil {
+		return err
+	} else if born == "" {
+		return errNoBirth
 	}
 	return t.probeStep("checked")
 }
