@@ -4,9 +4,11 @@ package configsync
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -159,21 +161,70 @@ func TestR7H1SameRootPersonalMovedAsideWhileAJournalWaits(t *testing.T) {
 	e.deletionStands()
 }
 
-// The journal is bound by its directory's identity, not by the mark in
-// it: the mark removed in place while a journal waits leaves the journal
-// to be taken up (a binding by the mark would stop the scope for good).
-func TestR7DeletedMarkInPlaceStillTakesUpItsJournal(t *testing.T) {
+// journalDir is the mark the journal left for sc was written under (its
+// "dir"), as a person reads it from journal.json.
+func (e *env) journalDir(sc *Scope) string {
+	e.t.Helper()
+	raw, err := os.ReadFile(filepath.Join(e.stateDir, ledgerDir, sc.ID, journalFile))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	var head struct {
+		Dir string `json:"dir"`
+	}
+	if err := json.Unmarshal(raw, &head); err != nil || head.Dir == "" {
+		e.t.Fatalf("the journal names no mark: %v, %s", err, raw)
+	}
+	return head.Dir
+}
+
+// A journal of the owner's own directory is bound by the identity of the
+// directory and by the mark in it, both (Codex R9-H3): the mark removed
+// in place while a journal waits is evidence against the directory, and
+// the journal is not taken up. Nothing is written, in the directory or in
+// the record, look after look and after a restart. (Until the ninth
+// review the identity alone decided where there is one, and such a
+// journal was taken up: a directory made anew that the system gives the
+// same identity has no mark either.)
+//
+// The way out is the runbook's: the directory is the journal's own, so
+// the person writes the mark the journal names ("dir" in journal.json)
+// back into .aeos-dir, and the next look takes the journal up.
+func TestR9AMarkRemovedInPlaceLeavesTheJournalUntilItIsWrittenBack(t *testing.T) {
 	t.Parallel()
 	e := stoppedAfterARemovalOfAVerifiedPlacement(t)
+	before := e.stateBytes(e.personal)
+	mark := e.journalDir(e.personal)
+	if got := fileHolds(t, e.path("personal/"+markFile)); got != mark+"\n" {
+		t.Fatalf("the mark in the directory is %q and the journal names %q: the test does not run what it names", got, mark)
+	}
 	if err := os.Remove(e.path("personal/" + markFile)); err != nil {
 		t.Fatal(err)
 	}
-	e.someLooks(4)
-	if e.journalLeft(e.personal) {
-		t.Fatal("the journal of this very directory was not taken up")
+	was := everything(t, e.path("personal"))
+	for look := range 4 {
+		err := e.once()
+		if !errors.Is(err, errOtherDirectory) || !strings.Contains(err.Error(), "RECOVERY.md") || !strings.Contains(err.Error(), markFile) {
+			t.Fatalf("look %d: %v; want the journal left for a directory with its mark, and where to read on", look, err)
+		}
+		if look == 1 {
+			e.restart()
+		}
 	}
-	if got := fileHolds(t, e.path("personal/a.md")); got == "A\n" && e.ledger(e.personal).Unplaced["a.md"] {
-		t.Fatal("the removal was taken back")
+	if !bytes.Equal(e.stateBytes(e.personal), before) {
+		t.Fatal("a look wrote the record or the journal of a directory without its mark")
+	}
+	if diff := sameEverything(was, everything(t, e.path("personal"))); diff != "" {
+		t.Fatalf("a look changed the directory without its mark: %s", diff)
+	}
+	// The way out.
+	if err := os.WriteFile(e.path("personal/"+markFile), []byte(mark+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.restart()
+	e.deletionStands()
+	if e.journalLeft(e.personal) {
+		t.Fatal("the journal of this very directory, its mark written back, was not taken up")
 	}
 }
 
@@ -182,8 +233,10 @@ func TestR7DeletedMarkInPlaceStillTakesUpItsJournal(t *testing.T) {
 // of the directory is removed in place. The stalled look within the retry
 // time used to rebind the record over the journal; now it waits
 // (errUnfinished) and the record's directory stays. After the retry time
-// the journal is taken up first, and then the directory is taken as a
-// new one (ADR-037 limitation 18).
+// the journal is still not taken up, and the record still not rebound:
+// the directory has not the mark the journal was written under (R9-H3).
+// With the mark written back the journal ends, and the record is of the
+// directory it was of.
 func TestR7NoRebindWhileAJournalExists(t *testing.T) {
 	t.Parallel()
 	e := stoppedAfterARemovalOfAVerifiedPlacement(t)
@@ -197,6 +250,7 @@ func TestR7NoRebindWhileAJournalExists(t *testing.T) {
 		t.Fatal("the recovery did not fail: the test does not run what it names")
 	}
 	was := e.onDisk(e.personal).Dir
+	mark := e.journalDir(e.personal)
 	if err := os.Remove(e.path("personal/" + markFile)); err != nil {
 		t.Fatal(err)
 	}
@@ -208,12 +262,23 @@ func TestR7NoRebindWhileAJournalExists(t *testing.T) {
 		t.Fatalf("the record was rebound while a journal waits: dir %q (was %q), journal %v", l.Dir, was, e.journalLeft(e.personal))
 	}
 	c.pass(2100 * time.Millisecond)
+	if err := e.once(); !errors.Is(err, errOtherDirectory) {
+		t.Fatalf("the look after the retry time: %v, want the journal left for a directory with its mark", err)
+	}
+	if l := e.onDisk(e.personal); l.Dir != was || !e.journalLeft(e.personal) {
+		t.Fatalf("after the retry time: dir %q (was %q), journal %v; want both as they were", l.Dir, was, e.journalLeft(e.personal))
+	}
+	if err := os.WriteFile(e.path("personal/"+markFile), []byte(mark+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c.pass(4 * time.Second)
+	_ = e.once()
 	_ = e.once()
 	if e.journalLeft(e.personal) {
-		t.Fatal("the journal was not taken up after the retry time")
+		t.Fatal("the journal was not taken up with the mark written back")
 	}
-	if l := e.onDisk(e.personal); l.Dir == was || l.Dir == "" {
-		t.Fatalf("the directory without its mark was not taken as a new one: %q", l.Dir)
+	if l := e.onDisk(e.personal); l.Dir != was {
+		t.Fatalf("the record is of %q now, was of %q", l.Dir, was)
 	}
 }
 
