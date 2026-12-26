@@ -118,8 +118,11 @@ func notIn(found []string, allowed ...string) []string {
 func journalJudgedOutOfPlace(t *testing.T, c checked) []string {
 	t.Helper()
 	var wrong []string
+	// (status.go refusalIn, owner decision 29, item 4: it says only that
+	// a journal is there in a scope the Worker refuses, where nothing is
+	// done with it. It reads neither Root nor Dir: the next check.)
 	for _, at := range notIn(c.uses(c.top(t, "loadJournal")),
-		"binding.go ownJournal", "ledger.go openLog", "sync.go unfinished", "manage.go openLocked", "manage.go resolve") {
+		"binding.go ownJournal", "ledger.go openLog", "sync.go unfinished", "manage.go openLocked", "manage.go resolve", "status.go refusalIn") {
 		wrong = append(wrong, "reads a journal without ownJournal: "+at)
 	}
 	for _, at := range notIn(c.uses(c.member(t, "journal", "Root"), c.member(t, "journal", "Dir")),

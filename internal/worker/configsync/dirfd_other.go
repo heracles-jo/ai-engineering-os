@@ -13,25 +13,23 @@ import (
 // Where the system gives the Worker no directory handles (Windows), the
 // scope is changed through its os.Root, as before: a directory on the way
 // that becomes a link inside the scope between the look and the change is
-// followed, and nothing is exchanged (errNoSwap): the limit owner
-// decision 27 accepted for the systems without an exchange (ADR-037 A 8).
+// followed, and nothing is exchanged (errNoSwap). The Worker moves a file
+// in no other way, so every scope is refused here before anything is done
+// in it (probe; owner decision 29, item 4): what follows is what the
+// package needs to build, and nothing of it moves a file.
 
 // pathErr leaves the error as it is: the os.Root follows a link inside
 // the scope, so no error here says that a directory on the way is one.
 func pathErr(err error) error { return err }
 
-func (t tree) renameOS(from, to string, how renameHow) error {
-	if how != plain {
-		return errNoSwap
-	}
-	return t.root.Rename(from, to)
-}
+func (t tree) renameOS(string, string, renameHow) error { return errNoSwap }
 
-func (t tree) link(from, to, at string) error {
-	if err := t.check("link", at); err != nil {
+// probe: this system has no exchange (errNoSwap).
+func (t tree) probe() error {
+	if err := t.probeFault(); err != nil {
 		return err
 	}
-	return t.root.Link(from, to)
+	return errNoSwap
 }
 
 func (t tree) removeFile(name string) error {
@@ -58,8 +56,6 @@ func (t tree) removeDir(name string) error {
 	}
 	return t.root.Remove(name)
 }
-
-func (t tree) makeDirAlone(name string) error { return t.root.Mkdir(name, 0o755) }
 
 // reach proves the way to the directory dir of the scope (through): by
 // name here, level by level, right before the operation it is for. The
@@ -307,8 +303,6 @@ func (d *staging) rmdir(name string) error {
 	return d.r.Remove(name)
 }
 
-func (d *staging) link(from, to string) error { return d.r.Link(from, to) }
-
 func (d *staging) names() ([]string, error) {
 	entries, err := fs.ReadDir(d.r.FS(), ".")
 	if err != nil {
@@ -321,38 +315,7 @@ func (d *staging) names() ([]string, error) {
 	return out, nil
 }
 
-func (t tree) move(d *staging, name, p string, how renameHow, out bool) error {
-	if how != plain {
-		return errNoSwap
-	}
-	if err := t.proven(p); err != nil {
-		return err
-	}
-	if out {
-		return t.root.Rename(p, tmpDir+"/"+name)
-	}
-	return t.root.Rename(tmpDir+"/"+name, p)
-}
-
-func (t tree) linkIn(d *staging, name, p string) error {
-	if err := t.check("link", p); err != nil {
-		return err
-	}
-	if err := t.proven(p); err != nil {
-		return err
-	}
-	return t.root.Link(tmpDir+"/"+name, p)
-}
-
-func (t tree) linkOut(d *staging, p, name string) error {
-	if err := t.check("link", p); err != nil {
-		return err
-	}
-	if err := t.proven(p); err != nil {
-		return err
-	}
-	return t.root.Link(p, tmpDir+"/"+name)
-}
+func (t tree) move(*staging, string, string, renameHow, bool) error { return errNoSwap }
 
 func (t tree) removeStaging() error { return t.removeDir(tmpDir) }
 
@@ -360,19 +323,7 @@ func (t tree) moveToKept(d *staging, name, p string) error {
 	return t.move(d, name, p, noReplace, false)
 }
 
-func (t tree) moveIn(d *staging, from, to string) error {
-	if err := d.r.Link(from, to); err != nil {
-		return err
-	}
-	return d.r.Remove(from)
-}
-
-func (t tree) createFile(p string) (*os.File, error) {
-	if err := t.proven(p); err != nil {
-		return nil, err
-	}
-	return t.root.OpenFile(p, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
-}
+func (t tree) moveIn(*staging, string, string) error { return errNoSwap }
 
 // flushDirs: the names of a directory are not synced by themselves here.
 func (t tree) flushDirs([]string) error { return nil }

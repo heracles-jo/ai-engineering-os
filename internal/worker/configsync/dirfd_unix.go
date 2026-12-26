@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -118,10 +119,7 @@ func (t tree) reach(dir string) error {
 // A stop between the intent and the outcome is concluded by the next
 // operation at the level, from what the name holds (placer.settle). A
 // stop before the intent leaves an empty directory in the staging
-// directory that the journal does not tell of. Where the system has no
-// rename that replaces nothing, the directory is moved by a plain rename:
-// an empty directory made at the name in that instant is replaced (as the
-// Worker's moves of files are there, ADR-037 A 8).
+// directory that the journal does not tell of.
 func (t tree) makeLevel(d *staging, name, level string, intent func(id string) error, outcome func(id string, made bool) error) error {
 	parent, err := t.dirAt(path.Dir(level))
 	if err != nil {
@@ -165,9 +163,6 @@ func (t tree) makeLevel(d *staging, name, level string, intent func(id string) e
 		err = fs.ErrExist
 	default:
 		err = renameAt(d.fd, name, parent, base, noReplace)
-		if errors.Is(err, errNoSwap) {
-			err = renameAt(d.fd, name, parent, base, plain)
-		}
 		switch {
 		case err != nil:
 			unmake()
@@ -203,8 +198,10 @@ var errStays = errors.New("configsync: the directory stays")
 // file), and no directory is moved anywhere to be looked at. What is not
 // closed: a different empty directory put at the name between the last
 // check and the removal, two adjacent calls, is removed; no call removes
-// a directory by its handle. That is asked of the owner, with Q-B
-// (ADR-037 "열린 질문"); it is not an accepted limit.
+// a directory by its handle. Owner decision 29, item 9, accepts that and
+// no more: an empty directory put there in that instant may be removed; a
+// directory with content is never removed and never moved (the table of
+// TestD29AUsersDirectoryWithContentIsNeverRemovedOrMoved).
 //
 // errUnproven where the name does not lead to the directory held, before
 // the removal or after one that failed: it was moved away, or another
@@ -280,53 +277,10 @@ func (t tree) renameOS(from, to string, how renameHow) error {
 		return err
 	}
 	defer unix.Close(toDir)
-	if how != plain {
-		if err := t.check("rename", to); err != nil {
-			return err
-		}
+	if err := t.check("rename", to); err != nil {
+		return err
 	}
 	return renameAt(fromDir, path.Base(from), toDir, path.Base(to), how)
-}
-
-// makeDirAlone makes the directory name of the scope, whose directory is
-// there: fs.ErrExist where anything has the name.
-func (t tree) makeDirAlone(name string) error {
-	dir, err := t.dirAt(path.Dir(name))
-	if err != nil {
-		return err
-	}
-	defer unix.Close(dir)
-	if err := unix.Mkdirat(dir, path.Base(name), 0o755); err != nil {
-		return &os.PathError{Op: "mkdir", Path: name, Err: err}
-	}
-	return nil
-}
-
-// link makes to a hard link to the file from, both paths of the scope; it
-// replaces nothing. The fault seam is asked first with at, the path the
-// link is for.
-func (t tree) link(from, to, at string) error {
-	if err := t.check("link", at); err != nil {
-		return err
-	}
-	fromDir, err := t.dirAt(path.Dir(from))
-	if err != nil {
-		return err
-	}
-	defer unix.Close(fromDir)
-	toDir, err := t.dirAt(path.Dir(to))
-	if err != nil {
-		return err
-	}
-	defer unix.Close(toDir)
-	err = unix.Linkat(fromDir, path.Base(from), toDir, path.Base(to), 0)
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, unix.ENOTSUP), errors.Is(err, unix.EOPNOTSUPP), errors.Is(err, unix.ENOSYS):
-		return &os.LinkError{Op: "link", Old: from, New: to, Err: errors.ErrUnsupported}
-	}
-	return &os.LinkError{Op: "link", Old: from, New: to, Err: err}
 }
 
 // removeFile removes the file name of the scope: never a directory.
@@ -449,6 +403,101 @@ type staging struct {
 	id string
 }
 
+// probe asks the file system of the scope whether it does what every
+// move of the Worker rests on: exchange two names in one step, and rename
+// replacing nothing (ADR-037 A 1, 3). errNoSwap where it does either not:
+// the scope is refused then, and nothing is done in it (owner decision
+// 29, item 4). Any other error is no answer.
+//
+// It is asked with two empty files of the Worker's own, made alone in the
+// staging directory under names of this instant, held, and removed again
+// only where the name still holds the file made (a name another object
+// took is left). A staging directory that is there is used as it is and
+// nothing else in it is touched; one made for the question goes again.
+// Where a link or a file stands in the staging directory's place nothing
+// is asked (errUnsafePath): what is there is kept first, by a move that
+// replaces nothing, and the question is asked at the next look.
+func (t tree) probe() error {
+	if err := t.probeFault(); err != nil {
+		return err
+	}
+	top, err := t.dirAt(".")
+	if err != nil {
+		return err
+	}
+	defer unix.Close(top)
+	d, err := stagingAt(top)
+	made := errors.Is(err, fs.ErrNotExist)
+	if made {
+		if err := unix.Mkdirat(top, tmpDir, 0o700); err != nil {
+			return &os.PathError{Op: "mkdir", Path: tmpDir, Err: err}
+		}
+		d, err = stagingAt(top)
+	}
+	if err != nil {
+		return err
+	}
+	defer func() {
+		d.close()
+		if made {
+			// Only when it is empty.
+			_ = unix.Unlinkat(top, tmpDir, unix.AT_REMOVEDIR)
+		}
+	}()
+	stem := "probe-" + strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	a, b, c := stem+"-a", stem+"-b", stem+"-c"
+	ids := map[string]bool{}
+	defer func() {
+		// The Worker's own files of this question, each by its identity.
+		for _, name := range []string{a, b, c} {
+			if id, _, err := d.identity(name); err == nil && ids[id] {
+				_ = d.unlink(name)
+			}
+		}
+	}()
+	var held [2]string
+	for i, name := range []string{a, b} {
+		f, err := d.create(name)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		if held[i], err = identityOf(f); err != nil {
+			return err
+		}
+		ids[held[i]] = true
+	}
+	at := func(name string) string {
+		id, _, _ := d.identity(name)
+		return id
+	}
+	// An exchange: each name holds the other file after it.
+	if err := renameAt(d.fd, a, d.fd, b, exchange); err != nil {
+		return err
+	}
+	if at(a) != held[1] || at(b) != held[0] {
+		return errNoSwap
+	}
+	// A rename that replaces nothing: refused over a name that is taken,
+	// made to one that is free.
+	if err := renameAt(d.fd, a, d.fd, b, noReplace); !errors.Is(err, fs.ErrExist) {
+		if err == nil || errors.Is(err, unix.EEXIST) {
+			err = errNoSwap
+		}
+		if !errors.Is(err, errNoSwap) {
+			return err
+		}
+		return errNoSwap
+	}
+	if err := renameAt(d.fd, a, d.fd, c, noReplace); err != nil {
+		return err
+	}
+	if at(c) != held[1] || at(b) != held[0] {
+		return errNoSwap
+	}
+	return nil
+}
+
 // makeStaging makes the staging directory, replacing nothing: one that is
 // there is the Worker's only if its identity is ours (openStaging).
 func (t tree) makeStaging() (*staging, error) {
@@ -549,18 +598,6 @@ func (d *staging) rmdir(name string) error {
 	return nil
 }
 
-// link makes to another name of the object at from, replacing nothing.
-func (d *staging) link(from, to string) error {
-	err := unix.Linkat(d.fd, from, d.fd, to, 0)
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, unix.ENOTSUP), errors.Is(err, unix.EOPNOTSUPP), errors.Is(err, unix.ENOSYS), errors.Is(err, unix.EXDEV):
-		return &os.LinkError{Op: "link", Old: from, New: to, Err: errors.ErrUnsupported}
-	}
-	return &os.LinkError{Op: "link", Old: from, New: to, Err: err}
-}
-
 // names lists the entries of the directory, in the order of their names:
 // what is done with them one after the other (clean) is done in the same
 // order in every run and on every system, whatever order the file system
@@ -582,13 +619,9 @@ func (d *staging) names() ([]string, error) {
 // move moves name of the staging directory to p of the scope (out
 // false: in), or p to name (out true), as how says.
 func (t tree) move(d *staging, name, p string, how renameHow, out bool) error {
-	if how != plain {
-		// The seam, right before a move that exchanges or must replace
-		// nothing: errNoSwap for a system that has none, or any failure
-		// of the move.
-		if err := t.check("rename", p); err != nil {
-			return err
-		}
+	// The seam, right before the move: any failure of it.
+	if err := t.check("rename", p); err != nil {
+		return err
 	}
 	dir, err := t.dirAt(path.Dir(p))
 	if err != nil {
@@ -601,48 +634,6 @@ func (t tree) move(d *staging, name, p string, how renameHow, out bool) error {
 	return renameAt(d.fd, name, dir, path.Base(p), how)
 }
 
-// linkIn makes p of the scope a link to the file name of the staging
-// directory, replacing nothing.
-func (t tree) linkIn(d *staging, name, p string) error {
-	if err := t.check("link", p); err != nil {
-		return err
-	}
-	dir, err := t.dirAt(path.Dir(p))
-	if err != nil {
-		return err
-	}
-	defer unix.Close(dir)
-	err = unix.Linkat(d.fd, name, dir, path.Base(p), 0)
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, unix.ENOTSUP), errors.Is(err, unix.EOPNOTSUPP), errors.Is(err, unix.ENOSYS), errors.Is(err, unix.EXDEV):
-		return &os.LinkError{Op: "link", Old: name, New: p, Err: errors.ErrUnsupported}
-	}
-	return &os.LinkError{Op: "link", Old: name, New: p, Err: pathErr(err)}
-}
-
-// linkOut makes name of the staging directory a link to the file p of
-// the scope, replacing nothing.
-func (t tree) linkOut(d *staging, p, name string) error {
-	if err := t.check("link", p); err != nil {
-		return err
-	}
-	dir, err := t.dirAt(path.Dir(p))
-	if err != nil {
-		return err
-	}
-	defer unix.Close(dir)
-	err = unix.Linkat(dir, path.Base(p), d.fd, name, 0)
-	switch {
-	case err == nil:
-		return nil
-	case errors.Is(err, unix.ENOTSUP), errors.Is(err, unix.EOPNOTSUPP), errors.Is(err, unix.ENOSYS), errors.Is(err, unix.EXDEV):
-		return &os.LinkError{Op: "link", Old: p, New: name, Err: errors.ErrUnsupported}
-	}
-	return &os.LinkError{Op: "link", Old: p, New: name, Err: pathErr(err)}
-}
-
 // removeStaging removes the staging directory when it is empty.
 func (t tree) removeStaging() error { return t.removeDir(tmpDir) }
 
@@ -653,38 +644,12 @@ func (t tree) moveToKept(d *staging, name, p string) error {
 }
 
 // moveIn renames from to to, both names of the staging directory,
-// replacing nothing. Where no rename says so, by a hard link and the
-// removal of from.
+// replacing nothing.
 func (t tree) moveIn(d *staging, from, to string) error {
-	err := t.check("rename", tmpDir+"/"+from)
-	if err == nil {
-		err = renameAt(d.fd, from, d.fd, to, noReplace)
+	if err := t.check("rename", tmpDir+"/"+from); err != nil {
+		return err
 	}
-	if errors.Is(err, errNoSwap) {
-		if err := t.check("link", tmpDir+"/"+from); err != nil {
-			return err
-		}
-		if err := d.link(from, to); err != nil {
-			return err
-		}
-		return d.unlink(from)
-	}
-	return err
-}
-
-// createFile makes the file p of the scope, replacing nothing and
-// following no link, to write and to read back.
-func (t tree) createFile(p string) (*os.File, error) {
-	dir, err := t.dirAt(path.Dir(p))
-	if err != nil {
-		return nil, err
-	}
-	defer unix.Close(dir)
-	fd, err := unix.Openat(dir, path.Base(p), unix.O_RDWR|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o644)
-	if err != nil {
-		return nil, pathErr(&os.PathError{Op: "create", Path: p, Err: err})
-	}
-	return os.NewFile(uintptr(fd), p), nil
+	return renameAt(d.fd, from, d.fd, to, noReplace)
 }
 
 // flushDirs makes the names in the directories of paths, in every

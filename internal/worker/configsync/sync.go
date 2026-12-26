@@ -356,12 +356,10 @@ type Syncer struct {
 	// Run tells by them which changes after a look are its own.
 	wrote  map[string]map[string]bool
 	undone map[string]bool
-	// unheld is, by scope, whether files were put in place there with
-	// nothing held (tree.unheld): it is said once.
-	unheld map[string]bool
-	// unswapped is, by scope, whether files were put in place there
-	// without an exchange (tree.unswapped): it is said once.
-	unswapped map[string]bool
+	// probed is, by scope, the directory the file system was asked in
+	// (its identity) and whether the scope is refused there (refuses): it
+	// is asked once a directory, and said once.
+	probed map[string]probedDir
 	// crowded are the scopes whose changes are not sent for the
 	// proposals not answered (publish): said once in the log.
 	crowded map[string]bool
@@ -441,7 +439,7 @@ func New(o Options) (*Syncer, error) {
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
 		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, unsureAge: defaultTiming.unsure, whole: map[string]observation{}, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
-		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, unheld: map[string]bool{}, unswapped: map[string]bool{}, crowded: map[string]bool{}, retryAfter: o.Interval * 4 / 5}, nil
+		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, probed: map[string]probedDir{}, crowded: map[string]bool{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -525,6 +523,51 @@ func (s *Syncer) Once(ctx context.Context) error {
 	return first
 }
 
+// probedDir is the answer of the file system of one directory of a scope
+// (tree.probe): dir is the directory's identity.
+type probedDir struct {
+	dir     string
+	refused bool
+}
+
+// refuses asks, once for each directory a scope is given (at the first
+// look after the start, and again when the directory is another one),
+// whether its file system does what every move of the Worker rests on
+// (tree.probe), and says whether the scope is refused. The answer is held
+// in memory and stored nowhere: the status and the commands ask the file
+// system themselves (AskFileSystems, openLocked). A refusal is said once
+// in the log, when it is found; nothing in the directory, the record of
+// the scope or a journal left there is touched, and the look ends with no
+// failure. An error is no answer: the look fails, and asks again.
+func (s *Syncer) refuses(sc Scope, name, dir, target string, root *os.Root) (refused bool, err error) {
+	t := tree{root: root, fault: s.fault}
+	at, err := t.self()
+	if err != nil {
+		return false, err
+	}
+	if was, ok := s.probed[sc.ID]; ok && was.dir == at {
+		return was.refused, nil
+	}
+	switch err := t.probe(); {
+	case err == nil:
+		s.probed[sc.ID] = probedDir{dir: at}
+		return false, nil
+	case errors.Is(err, errNoSwap):
+		u := refusalIn(sc.ID, sc.Kind, dir, target, root)
+		s.probed[sc.ID] = probedDir{dir: at, refused: true}
+		s.log.Warn("a scope is not synced: the file system of its directory cannot exchange two files in one step or rename without replacing; nothing is applied, published or removed there (see 'config status')",
+			"scope", sc.ID, "dir", name, "code", UnsupportedFileSystem, "journalLeft", u.Journal, "stagingLeft", u.Staged)
+		return true, nil
+	case errors.Is(err, errUnsafePath):
+		// A link or a file stands where the staging directory goes: it
+		// is kept first, by a move that replaces nothing or is not made,
+		// and the question is asked at the next look.
+		return false, nil
+	default:
+		return false, err
+	}
+}
+
 // verify checks the head as a statement of the Control Plane: its form,
 // that it does not go back, and the signature. It returns the hash of the
 // manifest the signature covers.
@@ -602,6 +645,22 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err != nil {
 		return err
 	}
+	target := filepath.Join(s.o.SyncDir, name)
+	if err := realDir(target); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(target)
+	if err != nil {
+		return fmt.Errorf("configsync: open %s: %w", target, err)
+	}
+	defer root.Close()
+	// A scope whose file system does not do what every move rests on is
+	// refused before anything is written, in the directory or in its
+	// record (owner decision 29, item 4): this look, and every one after
+	// it in this directory, does nothing there and is no failure.
+	if refused, err := s.refuses(sc, name, dir, target, root); err != nil || refused {
+		return err
+	}
 	if l.forward() {
 		// A record a Worker of before wrote is written as this one's
 		// before anything is done in the scope: whatever this Worker
@@ -637,29 +696,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 		return true
 	}
-	target := filepath.Join(s.o.SyncDir, name)
-	if err := realDir(target); err != nil {
-		return err
-	}
-	root, err := os.OpenRoot(target)
-	if err != nil {
-		return fmt.Errorf("configsync: open %s: %w", target, err)
-	}
-	defer root.Close()
-	t := tree{root: root, fault: s.fault, flushed: s.flushed, wrote: wrote, unheld: func() {
-		// Once a scope, for as long as the Worker runs.
-		if !s.unheld[sc.ID] {
-			s.unheld[sc.ID] = true
-			s.log.Warn("files are put in place with nothing held: the file system makes no hard links, and a save made at that moment may be lost", "scope", sc.ID)
-		}
-	}, unswapped: func() {
-		// Once a scope, for as long as the Worker runs: the limit owner
-		// decision 27 accepted (ADR-037 A 8).
-		if !s.unswapped[sc.ID] {
-			s.unswapped[sc.ID] = true
-			s.log.Warn("files are put in place without an exchange: the system or the file system has none, and a save made at that moment may be lost", "scope", sc.ID)
-		}
-	}, kept: func(n int) {
+	t := tree{root: root, fault: s.fault, flushed: s.flushed, wrote: wrote, kept: func(n int) {
 		s.log.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", sc.ID, "files", n)
 	}}
 	r := repo{git: s.git, dir: filepath.Join(dir, repoDir)}

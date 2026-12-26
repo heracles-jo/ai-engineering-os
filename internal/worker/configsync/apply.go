@@ -12,6 +12,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
@@ -47,10 +48,6 @@ type tree struct {
 	// changed (the staging directory aside): Run tells by it what a look
 	// did itself.
 	wrote map[string]bool
-	// unheld, when set, is called when a file is placed with nothing
-	// held (noLinksHere); unswapped, when one is placed without an
-	// exchange (errNoSwap).
-	unheld, unswapped func()
 	// kept, when set, is told how many files a clean-up of the staging
 	// directory kept (clean).
 	kept func(n int)
@@ -484,58 +481,47 @@ func (t tree) write(name string, content []byte) error {
 	return err
 }
 
-// How a file is moved (rename): replacing what is at the other name
-// (plain), replacing nothing (noReplace), or exchanging the two names in
-// one step (exchange).
+// How a file is moved (rename): replacing nothing (noReplace), or
+// exchanging the two names in one step (exchange). The Worker makes no
+// rename that replaces what is at the other name.
 type renameHow int
 
 const (
-	plain renameHow = iota
-	noReplace
+	noReplace renameHow = iota
 	exchange
 )
 
 var (
 	// errNoSwap: the system or the file system does not exchange two
-	// files in one step, or rename without replacing (ADR-037 A 8): the
-	// Worker places with a hold and a check instead.
+	// files in one step, or rename without replacing. The Worker has no
+	// other way to move a file (owner decision 29, item 4): a scope on
+	// such a file system is refused before anything is done there
+	// (tree.probe), and a move that meets it later is not made.
 	errNoSwap = errors.New("configsync: the file system exchanges no files")
 	// errUnsafePath: a directory on the way is a link or a file now.
 	errUnsafePath = errors.New("configsync: a directory on the way is no directory now")
 )
+
+// probeFaults, in tests, holds for a directory of a scope what asking its
+// file system returns (a func() error), before anything is made there: the
+// Worker and the commands ask the same question (tree.probe), each through
+// a tree of its own. In the Worker it is empty.
+var probeFaults sync.Map
+
+// probeFault is what a test makes the question to the file system of the
+// tree's directory return, nil in the Worker.
+func (t tree) probeFault() error {
+	if f, ok := probeFaults.Load(t.root.Name()); ok {
+		return f.(func() error)()
+	}
+	return nil
+}
 
 // asideDir, in the directory of a scope, is where a file the Worker took
 // out of its place and could not put back, or could not tell to be its
 // own, is kept (ADR-037 A 5): nothing a user saved is removed by a
 // clean-up. Like tmpDir it is the platform's, and no file of a revision.
 const asideDir = ".aeos-kept"
-
-// placedUnheld says that a file is placed with nothing held, or put back
-// by a rename after a look: the file system makes no hard links (ADR-037
-// A 8).
-func (t tree) placedUnheld() {
-	if t.unheld != nil {
-		t.unheld()
-	}
-}
-
-// placedUnswapped says that a file is placed without an exchange: the
-// system or the file system has none (ADR-037 A 8).
-func (t tree) placedUnswapped() {
-	if t.unswapped != nil {
-		t.unswapped()
-	}
-}
-
-// removeEmpty removes the directories on the way to name that are empty:
-// only directories (removeDir), never a file that stands where one was.
-func (t tree) removeEmpty(name string) {
-	for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
-		if t.removeDir(dir) != nil {
-			break // not empty, no directory, or not ours to remove
-		}
-	}
-}
 
 // contextErr reports whether err is the caller giving up, which is no
 // fault of the revision or the directory.

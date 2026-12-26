@@ -10,8 +10,7 @@ import (
 // renameAt is renameat2: RENAME_EXCHANGE exchanges the two names in one
 // step, RENAME_NOREPLACE replaces nothing (ADR-037 A 1, 3). A file system
 // that does either not (EINVAL, ENOTSUP, ENOSYS), or a move across
-// devices, is errNoSwap: the Worker places as it did before, with a
-// warning.
+// devices, is errNoSwap: nothing is moved.
 func renameAt(fromDir int, from string, toDir int, to string, how renameHow) error {
 	var flags uint
 	switch how {
@@ -20,15 +19,15 @@ func renameAt(fromDir int, from string, toDir int, to string, how renameHow) err
 	case noReplace:
 		flags = unix.RENAME_NOREPLACE
 	}
-	return renameErr(unix.Renameat2(fromDir, from, toDir, to, flags), how)
+	return renameErr(unix.Renameat2(fromDir, from, toDir, to, flags))
 }
 
-func renameErr(err error, how renameHow) error {
+func renameErr(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case how != plain && (errors.Is(err, unix.ENOTSUP) || errors.Is(err, unix.EOPNOTSUPP) || errors.Is(err, unix.EINVAL) ||
-		errors.Is(err, unix.ENOSYS) || errors.Is(err, unix.EXDEV)):
+	case errors.Is(err, unix.ENOTSUP), errors.Is(err, unix.EOPNOTSUPP), errors.Is(err, unix.EINVAL),
+		errors.Is(err, unix.ENOSYS), errors.Is(err, unix.EXDEV):
 		return errNoSwap
 	}
 	return pathErr(err)

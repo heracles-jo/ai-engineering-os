@@ -201,6 +201,7 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 				if err != nil {
 					return err
 				}
+				scopes = askFileSystems(cmd, *stateDir, scopes)
 				describeConfig(cmd.OutOrStdout(), scopes)
 				describeChanges(cmd.OutOrStdout(), scopes)
 				return nil

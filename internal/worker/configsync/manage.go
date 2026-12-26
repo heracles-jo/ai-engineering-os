@@ -298,16 +298,22 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 		return nil, err
 	}
 	git.OutputLimit = maxPackBytes
-	// What is lost on a file system without an exchange or links is
-	// said here as the Worker says it (ADR-037 A 8).
 	warn := slog.Default()
-	t := tree{root: opened, unheld: func() {
-		warn.Warn("files are put in place with nothing held: the file system makes no hard links, and a save made at that moment may be lost", "scope", l.ScopeID)
-	}, unswapped: func() {
-		warn.Warn("files are put in place without an exchange: the system or the file system has none, and a save made at that moment may be lost", "scope", l.ScopeID)
-	}, kept: func(n int) {
+	t := tree{root: opened, kept: func(n int) {
 		warn.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", l.ScopeID, "files", n)
 	}}
+	// A command changes nothing in a scope the Worker refuses (owner
+	// decision 29, item 4): the file system is asked here as the Worker
+	// asks it.
+	if err := t.probe(); err != nil && !errors.Is(err, errUnsafePath) {
+		if errors.Is(err, errNoSwap) {
+			u := refusalIn(l.ScopeID, l.Kind, dir, target, opened)
+			opened.Close()
+			return nil, u
+		}
+		opened.Close()
+		return nil, err
+	}
 	return &desk{dir: dir, l: l, t: t, r: repo{git: git, dir: filepath.Join(dir, repoDir)}, closer: func() { opened.Close() }}, nil
 }
 

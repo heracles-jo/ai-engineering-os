@@ -11,7 +11,6 @@ import (
 	"os"
 	"path"
 	"strconv"
-	"syscall"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
@@ -98,13 +97,16 @@ type step struct {
 	Save    *object `json:"save,omitempty"`
 	Over    *object `json:"over,omitempty"`
 	OverOwn bool    `json:"overOwn,omitempty"`
-	// Doubt says a save was found after a stop, where the Worker held
-	// nothing: it goes back as any save does, and the path is marked, as
-	// nobody saw it come out (ADR-037 A 6; the owner's question Q-A is
-	// about this row). It is in the journal, durably, before the save is
-	// moved (judge records it so after a stop), and it is never cleared
-	// (J3): a further stop finds it in the journal, and the ending marks
-	// every path whose step says so (uncertainties).
+	// Doubt says the save that came out is not proven to be one made at
+	// the path (owner decision 29, item 1): it is not the object the
+	// Worker read at the path and held through the move, or it was found
+	// after a stop, where the Worker held nothing. It goes back in place
+	// as any save does, and the path is marked: what it holds is neither
+	// published nor removed until the user resolves it. It is in the
+	// journal before the save is moved (the record of that move is
+	// durable), and it is never cleared (J3): a further stop finds it in
+	// the journal, and the ending marks every path whose step says so
+	// (uncertainties).
 	Doubt bool `json:"doubt,omitempty"`
 	// User is the user's save, back in place and found there, or what the
 	// user left at the path after the Worker's move (a later save, or
@@ -898,12 +900,12 @@ func (p *placer) finish(pr *prepared) error {
 // and reads at once what the path holds and what came out, each held.
 func (p *placer) replace(pr *prepared) error {
 	at, st := pr.c.Path, pr.st
-	err := p.via(at, st, false).move(p.d, pr.cand.o.Name, at, exchange, false)
-	switch {
-	case errors.Is(err, errNoSwap):
-		p.t.placedUnswapped()
-		return p.placeHeld(pr)
-	case err != nil:
+	via := p.via(at, st, false)
+	err := still(via, at, pr.now)
+	if err == nil {
+		err = via.move(p.d, pr.cand.o.Name, at, exchange, false)
+	}
+	if err != nil {
 		st.moved()
 		if rerr := p.rec(at, false); rerr != nil {
 			return rerr
@@ -911,7 +913,9 @@ func (p *placer) replace(pr *prepared) error {
 		switch {
 		case errors.Is(err, errUnproven):
 			return p.unproven(at, st)
-		case errors.Is(err, errUnsafePath):
+		case errors.Is(err, errUnsafePath), errors.Is(err, errOther):
+			// (errOther: saved by a rename since the Worker read the
+			// path. The save is at its path, and nothing was moved.)
 			return refuse("apply.changed_meanwhile")
 		case errors.Is(err, fs.ErrNotExist):
 			// The file or the staged file is gone: which, the next look
@@ -984,10 +988,6 @@ func (p *placer) ends(at, name string, st *step, back bool) (there, out *pin, er
 	return there, out, nil
 }
 
-// correctTries bounds the moves one correction makes: each after the first
-// is made only because the user saved once more in the instant before.
-const correctTries = 64
-
 // give is the one way a save of the path at that came out of it goes
 // back in place (ADR-037 A 1), whoever finds it: an application, its
 // undoing, a command, or the recovery after a stop. What it does is in the
@@ -995,144 +995,125 @@ const correctTries = 64
 // st.Save is the save, st.Over what the Worker left at the path when the
 // save came out.
 //
-// The path is looked at, held. Where it no longer holds Over, the user did
+// It is one correction, and no more (owner decision 29, item 3). The path
+// is looked at, held. Where it no longer holds Over, the user did
 // something there later (saved again, or removed the file): that is the
 // latest and stays, and the save is kept. Else the move is recorded,
 // durably, and made: an exchange, or, over nothing, a move that replaces
-// nothing. Both ends are read at once. The save must be at the path:
-// else the path is uncertain (owner decision 28). What came out is Over
-// as it was left (the Worker's own file: deleted; an earlier save: kept),
-// or nothing, or another object: a save made right before this move,
-// which is the latest and goes back next, over the save that just went
-// in. So it goes on until nothing more comes out.
+// nothing. Both ends are read at once (judged). The save must be at the
+// path, and what came out must be Over as it was left (the Worker's own
+// file: deleted; an earlier save: kept) or nothing. Anything else is a
+// state the Worker cannot establish after its one correction: nothing
+// more is moved, what the path holds stays, what came out is kept, and
+// the path is marked until the user resolves it (the reaction of owner
+// decision 28). A move that was not made, because the path or the save
+// changed in that instant, is not made again either: the path is looked
+// at once more, as a start after a stop there would look at it, and
+// holds the user's later action, or the save is gone and the path waits.
 //
 // save and over are the two objects where the caller holds them (it saw
 // the save come out); nil after a stop: each is then the object recorded
 // only by identity and content, and a save that is not is kept, the path
-// left as it is, uncertain. A save found after a stop (st.Doubt) goes back
-// in the same way; its mark is not made here (uncertainties).
+// left as it is, uncertain. The mark of a save whose origin is not proven
+// (st.Doubt) is not made here (uncertainties).
 func (p *placer) give(at string, st *step, save, over *pin) error {
-	var held []*pin
-	defer func() {
-		for _, h := range held {
-			h.close()
-		}
-	}()
-	for range correctTries {
-		if st.Save == nil {
-			return nil
-		}
-		if save == nil {
-			s, err := p.pin(st.Save.Name)
-			if err != nil {
-				return err
-			}
-			held = append(held, s)
-			if !s.is(st.Save) {
-				// Not the save that came out: what is there is kept, and
-				// the path stays as it is.
-				if s.o.ID != "" {
-					st.Kept = append(st.Kept, s.o)
-				}
-				st.Save, st.Over, st.OverOwn = nil, nil, false
-				return p.uncertainNow(at, st)
-			}
-			save = s
-		}
-		now, err := p.seen(at, st, true)
-		if err != nil {
-			return err
-		}
-		held = append(held, now)
-		if !overIs(st.Over, now, over) {
-			// The user's later action: a save, or a removal. The path is
-			// the user's, and no undoing touches it.
-			st.Kept = append(st.Kept, save.o)
-			st.Save, st.Over, st.OverOwn = nil, nil, false
-			st.User, st.Placed = &now.o, nil
-			return p.rec(at, false)
-		}
-		nothing := now.o.ID == "" && now.o.Sum == absent
-		// The save goes back to its path through its proven way; a
-		// directory missing there is made only where the Worker removed
-		// it (makeWay).
-		via := p.via(at, st, true)
-		if err := p.makeWay(at, st, true); errors.Is(err, errUnproven) {
-			return p.unproven(at, st)
-		} else if err != nil {
-			return err
-		}
-		st.Moving, st.Kind, st.From = &save.o, moveGive, &now.o
-		if err := p.rec(at, true); err != nil {
-			return err
-		}
-		put := save
-		if nothing {
-			put, err = p.into(save, at, via)
-		} else if err = via.move(p.d, save.o.Name, at, exchange, false); errors.Is(err, errNoSwap) {
-			err = p.giveHeld(at, st, save, now, via)
-		}
-		if err != nil {
-			st.moved()
-			if rerr := p.rec(at, false); rerr != nil {
-				return rerr
-			}
-			if errors.Is(err, errUnproven) {
-				// Not made: the save is still to go back.
-				return p.unproven(at, st)
-			}
-			if errors.Is(err, fs.ErrExist) || errors.Is(err, fs.ErrNotExist) || errors.Is(err, errUnsafePath) {
-				// The path or the save changed in that instant: both are
-				// looked at again.
-				save = nil
-				continue
-			}
-			return fmt.Errorf("configsync: put back what was saved at %s: %w", at, err)
-		}
-		if err := p.t.check("after", at); err != nil {
-			return err
-		}
-		if put != save {
-			// Written there as a new file (no rename, no link: ADR-037 A
-			// 8): the save itself stays in the staging directory, and is
-			// kept; what was made is judged by what was written.
-			held = append(held, put)
-			there, err := p.seen(at, st, true)
-			if err != nil {
-				return err
-			}
-			held = append(held, there)
-			st.moved()
-			st.Save, st.Over, st.OverOwn = nil, nil, false
-			st.Kept = append(st.Kept, save.o)
-			if !same(there, put) || there.o.Sum != save.o.Sum {
-				return p.uncertain(at, st, there.o)
-			}
-			st.User, st.Placed = &save.o, nil
-			return p.rec(at, false)
-		}
-		// What the move did is judged as after a stop (judge), with the
-		// save and what the path held still held (held).
-		there, x, err := p.judged(at, st, true)
-		if err != nil {
-			return err
-		}
-		held = append(held, there, x)
-		if st.Uncertain {
-			return refuse("apply.changed_meanwhile")
-		}
-		if st.Save == nil {
-			return nil
-		}
-		// Another save came out: a save made right before this move. It
-		// is recorded as the next to go back (judge), and goes back next,
-		// as the object held.
-		if err := p.t.check("held", at); err != nil {
-			return err
-		}
-		save, over = x, there
+	if st.Save == nil {
+		return nil
 	}
-	return fmt.Errorf("configsync: %s is saved again each time a save is put back", at)
+	if save == nil {
+		s, err := p.pin(st.Save.Name)
+		if err != nil {
+			return err
+		}
+		defer s.close()
+		if !s.is(st.Save) {
+			// Not the save that came out: what is there is kept, and
+			// the path stays as it is.
+			if s.o.ID != "" {
+				st.Kept = append(st.Kept, s.o)
+			}
+			st.Save, st.Over, st.OverOwn = nil, nil, false
+			return p.uncertainNow(at, st)
+		}
+		save = s
+	}
+	now, err := p.seen(at, st, true)
+	if err != nil {
+		return err
+	}
+	defer now.close()
+	if !overIs(st.Over, now, over) {
+		// The user's later action: a save, or a removal. The path is
+		// the user's, and no undoing touches it.
+		st.Kept = append(st.Kept, save.o)
+		st.Save, st.Over, st.OverOwn = nil, nil, false
+		st.User, st.Placed = &now.o, nil
+		return p.rec(at, false)
+	}
+	nothing := now.o.ID == "" && now.o.Sum == absent
+	// The save goes back to its path through its proven way; a directory
+	// missing there is made only where the Worker removed it (makeWay).
+	via := p.via(at, st, true)
+	if err := p.makeWay(at, st, true); errors.Is(err, errUnproven) {
+		return p.unproven(at, st)
+	} else if err != nil {
+		return err
+	}
+	st.Moving, st.Kind, st.From = &save.o, moveGive, &now.o
+	if err := p.rec(at, true); err != nil {
+		return err
+	}
+	if nothing {
+		err = p.into(save, at, via)
+	} else if err = still(via, at, now); err == nil {
+		err = via.move(p.d, save.o.Name, at, exchange, false)
+	}
+	if err != nil {
+		st.moved()
+		if rerr := p.rec(at, false); rerr != nil {
+			return rerr
+		}
+		switch {
+		case errors.Is(err, errUnproven):
+			// Not made: the save is still to go back.
+			return p.unproven(at, st)
+		case errors.Is(err, fs.ErrExist), errors.Is(err, fs.ErrNotExist), errors.Is(err, errUnsafePath), errors.Is(err, errOther):
+			// The path or the save changed in that instant, and nothing
+			// was moved. No second move is made: the path is looked at
+			// once more. What the user did there since is the latest and
+			// stays, the save kept; where the path is as it was, the
+			// save is what is gone, and the path waits as it is.
+			again, serr := p.seen(at, st, true)
+			if serr != nil {
+				return serr
+			}
+			defer again.close()
+			st.Kept = append(st.Kept, save.o)
+			st.Save, st.Over, st.OverOwn = nil, nil, false
+			if overIs(&now.o, again, now) {
+				return p.uncertain(at, st, again.o)
+			}
+			st.User, st.Placed = &again.o, nil
+			return p.rec(at, false)
+		}
+		return fmt.Errorf("configsync: put back what was saved at %s: %w", at, err)
+	}
+	if err := p.t.check("after", at); err != nil {
+		return err
+	}
+	// What the move did is judged as after a stop (judge), with the save
+	// and what the path held still held. Another object that came out is
+	// kept there, and the path waits (judged).
+	there, x, err := p.judged(at, st, true)
+	if err != nil {
+		return err
+	}
+	there.close()
+	x.close()
+	if st.Uncertain {
+		return refuse("apply.changed_meanwhile")
+	}
+	return nil
 }
 
 // overIs says whether now, what the path holds, is what the Worker left
@@ -1151,40 +1132,6 @@ func overIs(o *object, now, over *pin) bool {
 	return now.is(o)
 }
 
-// giveHeld is the move of give where nothing is exchanged (ADR-037 A 8,
-// the limit owner decision 27 accepted): an earlier save at the path gets
-// a second name in the staging directory first (kept), and the save is
-// renamed over the path. A save made at the path between the look and the
-// rename is replaced: the window that is accepted, and warned.
-func (p *placer) giveHeld(at string, st *step, save, now *pin, via tree) error {
-	p.t.placedUnswapped()
-	if !st.OverOwn && now.o.ID != "" {
-		hold := st.fresh("held")
-		if err := via.linkOut(p.d, at, hold); err != nil {
-			if errors.Is(err, errUnproven) {
-				return err
-			}
-			if !p.noLinks(err, "") {
-				return err
-			}
-			p.t.placedUnheld()
-			if now.f == nil {
-				return fmt.Errorf("configsync: %s cannot be read to be kept", at)
-			}
-			if err := p.copyIn(now.f, hold); err != nil {
-				return err
-			}
-		}
-		h, err := p.pin(hold)
-		if err != nil {
-			return err
-		}
-		st.Kept = append(st.Kept, h.o)
-		h.close()
-	}
-	return via.move(p.d, save.o.Name, at, plain, false)
-}
-
 // putNew puts the staged file at its path, where nothing is, replacing
 // nothing: a file made there meanwhile stays (ADR-037 A 3).
 func (p *placer) putNew(pr *prepared) error {
@@ -1194,9 +1141,8 @@ func (p *placer) putNew(pr *prepared) error {
 	// what it removed, and moves through its own directory (makeWay).
 	via := p.via(at, st, false)
 	err := p.makeWay(at, st, false)
-	var put *pin
 	if err == nil {
-		put, err = p.into(pr.cand, at, via)
+		err = p.into(pr.cand, at, via)
 	}
 	if err != nil {
 		st.moved()
@@ -1214,29 +1160,6 @@ func (p *placer) putNew(pr *prepared) error {
 		}
 		return fmt.Errorf("configsync: put %s in place: %w", at, err)
 	}
-	if put != pr.cand {
-		// Written there as a new file (no rename, no link: ADR-037 A 8):
-		// judged as before, by what was made.
-		defer put.close()
-		if err := p.t.check("after", at); err != nil {
-			return err
-		}
-		there, err := p.seen(at, st, false)
-		if err != nil {
-			return err
-		}
-		defer there.close()
-		st.moved()
-		st.Staged = nil
-		if !same(there, put) || there.o.Sum != pr.cand.o.Sum {
-			return p.uncertain(at, st, there.o)
-		}
-		st.Placed = &put.o
-		if err := p.rec(at, false); err != nil {
-			return err
-		}
-		return p.t.check("held", at)
-	}
 	if err := p.t.check("after", at); err != nil {
 		return err
 	}
@@ -1250,79 +1173,10 @@ func (p *placer) putNew(pr *prepared) error {
 }
 
 // into moves the held object o of the staging directory to the path at,
-// replacing nothing: fs.ErrExist where something is there. Where no
-// rename says so, by a hard link and the removal of o's name; where no
-// link can be made either, by a new file made at the path alone and
-// written with what o holds (warned: unheld). It returns the object that
-// is at the path then, held: o, or, where a new file was made, that file
-// (the caller closes it), with the content of o; o stays in the staging
-// directory then. Every way of it goes through via, the proven way of the
-// path, or is not made (errUnproven).
-func (p *placer) into(o *pin, at string, via tree) (*pin, error) {
-	err := via.move(p.d, o.o.Name, at, noReplace, false)
-	if !errors.Is(err, errNoSwap) {
-		if err != nil {
-			return nil, err
-		}
-		return o, nil
-	}
-	err = via.linkIn(p.d, o.o.Name, at)
-	switch {
-	case err == nil:
-		p.drop(o)
-		return o, nil
-	case errors.Is(err, fs.ErrExist):
-		return nil, fs.ErrExist
-	case errors.Is(err, errUnproven) || !p.noLinks(err, o.o.Name):
-		return nil, err
-	}
-	p.t.placedUnheld()
-	if o.f == nil {
-		return nil, fmt.Errorf("configsync: %s cannot be read to be written at %s", o.o.Name, at)
-	}
-	f, err := via.copyNew(o.f, at, false)
-	if err != nil {
-		return nil, err
-	}
-	made, err := pinOf(f, "")
-	if err != nil {
-		return nil, err
-	}
-	if made.o.Sum != o.o.Sum {
-		// Not written as it was read: what is there stays, and is judged
-		// by the caller's look at the path.
-		made.o.Sum = unsafe
-	}
-	return made, nil
-}
-
-// drop removes the name of the held object o in the staging directory, if
-// it still names o (the guarded unlink of clean).
-func (p *placer) drop(o *pin) {
-	_ = p.unlinkHeld(o)
-}
-
-// noLinks says whether err, which making a hard link returned, says that
-// this file system makes none (FAT, exFAT, some network file systems):
-// not supported, or across devices; or refused, when a link to own, a
-// file the Worker made in the staging directory, is refused too. A refusal
-// for one file only, a limit of links, or an error of the disk is not: the
-// application is refused then, and tried again at its time.
-func (p *placer) noLinks(err error, own string) bool {
-	switch {
-	case errors.Is(err, errors.ErrUnsupported), errors.Is(err, syscall.EXDEV):
-		return true
-	case !errors.Is(err, fs.ErrPermission) || own == "" || p.d == nil:
-		return false
-	}
-	perr := p.t.check("link", tmpDir+"/probe")
-	if perr == nil {
-		if perr = p.d.link(own, "probe"); perr == nil {
-			_ = p.d.unlink("probe")
-			return false
-		}
-	}
-	return errors.Is(perr, fs.ErrPermission) || errors.Is(perr, errors.ErrUnsupported)
+// replacing nothing: fs.ErrExist where something is there. It goes
+// through via, the proven way of the path, or is not made (errUnproven).
+func (p *placer) into(o *pin, at string, via tree) error {
+	return via.move(p.d, o.o.Name, at, noReplace, false)
 }
 
 // takeOut removes the file at the path (ADR-037 A 4): it is moved into the
@@ -1338,7 +1192,10 @@ func (p *placer) noLinks(err error, own string) bool {
 func (p *placer) takeOut(pr *prepared) error {
 	at, st := pr.c.Path, pr.st
 	via := p.via(at, st, false)
-	src, err := p.take(at, st.To, via)
+	err := still(via, at, pr.now)
+	if err == nil {
+		err = p.take(at, st.To, via)
+	}
 	for n := 0; errors.Is(err, fs.ErrExist) && n < freshTries; n++ {
 		// The name was taken in the staging directory by something that
 		// is not the Worker's: another one.
@@ -1346,9 +1203,8 @@ func (p *placer) takeOut(pr *prepared) error {
 		if rerr := p.rec(at, true); rerr != nil {
 			return rerr
 		}
-		src, err = p.take(at, st.To, via)
+		err = p.take(at, st.To, via)
 	}
-	defer src.close()
 	if err != nil {
 		st.moved()
 		if rerr := p.rec(at, false); rerr != nil {
@@ -1357,10 +1213,9 @@ func (p *placer) takeOut(pr *prepared) error {
 		switch {
 		case errors.Is(err, errUnproven):
 			return p.unproven(at, st)
-		case errors.Is(err, errUnsafePath):
-			return refuse("apply.changed_meanwhile")
-		case errors.Is(err, errNotHeld):
-			// Saved again while it was copied out (no rename, no link).
+		case errors.Is(err, errUnsafePath), errors.Is(err, errOther):
+			// (errOther: saved by a rename since the Worker read the
+			// path. The save is at its path, and nothing was moved.)
 			return refuse("apply.changed_meanwhile")
 		case errors.Is(err, fs.ErrNotExist):
 			// The file is gone from its directory, which is the one the
@@ -1379,34 +1234,6 @@ func (p *placer) takeOut(pr *prepared) error {
 	}
 	if err := p.t.check("after", at); err != nil {
 		return err
-	}
-	if src != nil {
-		// Copied out (no rename, no link: ADR-037 A 8): what is at the
-		// name is a copy of the file the Worker held (src), not it.
-		out, err := p.pin(st.To)
-		if err != nil {
-			return err
-		}
-		defer out.close()
-		st.moved()
-		if same(src, pr.now) && out.o.ID != "" && out.o.Sum == pr.c.Before {
-			st.Out, st.Taken = &out.o, true
-			if err := p.rec(at, false); err != nil {
-				return err
-			}
-			if err := p.t.check("held", at); err != nil {
-				return err
-			}
-			return p.cleared(at, st)
-		}
-		if out.o.ID == "" {
-			return p.uncertainNow(at, st)
-		}
-		st.Save, st.Over, st.OverOwn = &out.o, &object{}, false
-		if err := p.rec(at, false); err != nil {
-			return err
-		}
-		return p.afterJudged(at, st, true, out, nil)
 	}
 	there, x, err := p.judged(at, st, true)
 	if err != nil {
@@ -1436,186 +1263,40 @@ func (p *placer) cleared(at string, st *step) error {
 }
 
 // take moves the file at the path at to the name to of the staging
-// directory, replacing nothing. Where no rename says so, by a hard link
-// to it and the removal of the path's name (warned: unswapped); where no
-// link can be made either, by a copy made there alone and the removal of
-// the path's name (warned: unheld): it returns then, held, the file of
-// the path the copy was made of (the caller closes it), else nil. Every
-// way of it goes through via, the proven way of the path.
-func (p *placer) take(at, to string, via tree) (*pin, error) {
-	err := via.move(p.d, to, at, noReplace, true)
-	if !errors.Is(err, errNoSwap) {
-		return nil, err
-	}
-	p.t.placedUnswapped()
-	err = via.linkOut(p.d, at, to)
-	if err != nil && (errors.Is(err, errUnproven) || !p.noLinks(err, "")) {
-		return nil, err
-	}
-	var src *pin
-	if err != nil {
-		p.t.placedUnheld()
-		f, err := via.openFile(at)
-		if err != nil {
-			return nil, pathErr(err)
-		}
-		if src, err = pinOf(f, ""); err != nil {
-			return nil, err
-		}
-		if err := p.copyIn(src.f, to); err != nil {
-			src.close()
-			return nil, err
-		}
-		// The name goes only while it names the file that was copied:
-		// one saved there since is not removed (errNotHeld).
-		if id, err := via.identity(at); err != nil || id != src.o.ID {
-			src.close()
-			if err == nil {
-				err = errNotHeld
-			}
-			return nil, err
-		}
-	}
-	if err := via.removeFile(at); err != nil {
-		src.close()
-		return nil, err
-	}
-	return src, nil
+// directory, replacing nothing, through via, the proven way of the path.
+func (p *placer) take(at, to string, via tree) error {
+	return via.move(p.d, to, at, noReplace, true)
 }
 
-// copyIn writes what src holds as the new file name of the staging
-// directory, made there alone: all of it, whatever its size (it may be a
-// save of the user's, or an object nobody knows). A copy that is not as
-// long as src is an error, and src is left as it is.
-func (p *placer) copyIn(src *os.File, name string) error {
-	dst, err := p.d.create(name)
-	if err != nil {
-		return err
-	}
-	defer dst.Close()
-	if err := copyWhole(dst, src); err != nil {
-		return err
-	}
-	return p.t.flush(dst)
-}
+// errOther: right before a move that takes what the path holds out of
+// it, the path holds another object than the one the Worker read there.
+// Nothing is moved.
+var errOther = errors.New("configsync: the path holds another object than the one read there")
 
-// copyWhole writes all of what src holds to dst, and fails where what was
-// written is not as long as src is when the writing ends.
-func copyWhole(dst, src *os.File) error {
-	if _, err := src.Seek(0, io.SeekStart); err != nil {
-		return err
+// still looks at the path at once more, right before a move that takes
+// what it holds out of it: errOther where it holds another object than
+// read, the one the Worker read there. Between the Worker's reading of a
+// path and its move lie the record of the move, made durable, and, in an
+// application, the other paths of the batch; a save by a rename made in
+// that time is seen here, before anything is moved: it stays at its path,
+// untouched, and is a change made meanwhile like one made before the
+// Worker read the path. What is left is the instant between this look
+// and the move, a few system calls with no write between them: an object
+// put at the path in it comes out by the move, is not proven a save, and
+// is put back and marked (judged; owner decision 29, item 1). A write in
+// place does not change which object the path holds, and is not looked
+// for here: it is proven by the object (judged).
+//
+// Where the look itself says nothing (the path is gone, or its way is
+// not proven) the move is made and says it.
+func still(via tree, at string, read *pin) error {
+	if read.o.ID == "" {
+		return nil
 	}
-	n, err := io.Copy(dst, src)
-	if err != nil {
-		return err
-	}
-	info, err := src.Stat()
-	if err != nil {
-		return err
-	}
-	if info.Size() != n {
-		return fmt.Errorf("configsync: %s changed while it was copied", src.Name())
+	if id, err := via.identity(at); err == nil && id != read.o.ID {
+		return errOther
 	}
 	return nil
-}
-
-// placeHeld is replace where nothing is exchanged (ADR-037 A 8, the limit
-// owner decision 27 accepted): the file at the path is held by a hard link
-// in the staging directory, and the staged file is renamed over it; what
-// was held is read then. A save that landed in it is put back unless the
-// path was saved again since. A rename save made between the hold and the
-// rename is replaced: the window that is accepted, and warned.
-func (p *placer) placeHeld(pr *prepared) error {
-	at, st := pr.c.Path, pr.st
-	hold := st.fresh("held")
-	var held *pin
-	via := p.via(at, st, false)
-	if err := via.linkOut(p.d, at, hold); err != nil {
-		switch {
-		case errors.Is(err, errUnproven):
-			st.moved()
-			_ = p.rec(at, false)
-			return p.unproven(at, st)
-		case errors.Is(err, fs.ErrNotExist):
-			st.moved()
-			_ = p.rec(at, false)
-			return refuse("apply.changed_meanwhile")
-		case p.noLinks(err, pr.cand.o.Name):
-			p.t.placedUnheld()
-		default:
-			st.moved()
-			_ = p.rec(at, false)
-			return fmt.Errorf("configsync: hold %s while it is replaced: %w", at, err)
-		}
-	} else {
-		h, err := p.pin(hold)
-		if err != nil {
-			return err
-		}
-		held = h
-		defer held.close()
-		if !same(held, pr.now) {
-			// Saved since it was read: nothing is placed, and the hold
-			// is only a second name of the save (kept).
-			st.moved()
-			st.Kept = append(st.Kept, held.o)
-			_ = p.rec(at, false)
-			return refuse("apply.changed_meanwhile")
-		}
-	}
-	err := via.move(p.d, pr.cand.o.Name, at, plain, false)
-	if err != nil {
-		st.moved()
-		_ = p.rec(at, false)
-		if errors.Is(err, errUnproven) {
-			return p.unproven(at, st)
-		}
-		if errors.Is(err, errUnsafePath) {
-			return refuse("apply.changed_meanwhile")
-		}
-		return fmt.Errorf("configsync: put %s in place: %w", at, err)
-	}
-	there, err := p.seen(at, st, false)
-	if err != nil {
-		return err
-	}
-	defer there.close()
-	st.moved()
-	st.Staged = nil
-	if !same(there, pr.cand) || there.o.Sum != pr.cand.o.Sum {
-		if held != nil {
-			st.Kept = append(st.Kept, held.o)
-		}
-		return p.uncertain(at, st, there.o)
-	}
-	st.Placed = &pr.cand.o
-	if err := p.rec(at, false); err != nil || held == nil {
-		return err
-	}
-	if err := p.t.check("held", at); err != nil {
-		return err
-	}
-	sum, err := held.sum()
-	if err != nil {
-		return err
-	}
-	if sum == pr.c.Before {
-		o := held.o
-		st.Out = &o
-		return p.rec(at, false)
-	}
-	// Written in place since it was read: that save goes back over the
-	// Worker's file, unless the path was saved again since (the latest
-	// save stays then, and the earlier one is kept): give.
-	held.o.Sum = sum
-	st.Save, st.Over, st.OverOwn = &held.o, &pr.cand.o, true
-	if err := p.rec(at, true); err != nil {
-		return err
-	}
-	if err := p.give(at, st, held, there); err != nil {
-		return err
-	}
-	return refuse("apply.changed_meanwhile")
 }
 
 // uncertain is owner decision 28 (2026-12-24), and what the Worker cannot
@@ -1806,18 +1487,26 @@ func (p *placer) settleAll() error {
 // and nothing is published or removed for it. The rows are the table of
 // ADR-037 ("판정의 표"); the test of the table is judge_test.go.
 //
-// live says the move's call returned: it was made. Three rows differ by
-// it, each as the code before this function had them (the rows that wait
-// for the owner's answer to Q-A are kept as they are, in this one place):
-// what came out of an exchange that is not what the path held is a save
-// that goes back and is an ordinary change when the Worker saw it come
-// out, and is marked when it is found after a stop (Doubt); nothing at the
-// staging name after an exchange is nothing that came out, live, and is
-// uncertain after a stop; a move found not made cannot be after a call
-// that returned, and is uncertain live. (A new file at neither end, the
-// path empty as before, is uncertain: the row of the recovery that said
-// otherwise read the move's From after it was cleared, and never
-// matched.)
+// live says the move's call returned: it was made, and what the Worker
+// read at the path right before it (From) is held open still. Three rows
+// differ by it. What came out of the path and is not what the path held
+// as it was read goes back in place, and is an ordinary change only where
+// it is proven a save made at the path: the very object the Worker read
+// there and holds, its content written since. Any other object (a save by
+// a rename in the instant before the move, which nothing tells from an
+// object somebody put into the staging directory), and whatever is found
+// after a stop, when nothing is held, is not proven: it goes back or is
+// kept all the same, never published and never deleted, and the path is
+// marked (Doubt; owner decision 29, item 1: this is the one place that
+// says so, live and after a stop). What comes out of the one move that
+// gives a save its place back, when it is not what was there, is kept,
+// and the path waits as it is: no second correction is made (item 3).
+// Nothing at the staging name after an exchange is nothing that came
+// out, live, and is uncertain after a stop; a move found not made cannot
+// be after a call that returned, and is uncertain live. (A new file at
+// neither end, the path empty as before, is uncertain: the row of the
+// recovery that said otherwise read the move's From after it was cleared,
+// and never matched.)
 func (p *placer) judge(at string, st *step, live bool) error {
 	there, x, err := p.judged(at, st, live)
 	there.close()
@@ -1852,6 +1541,16 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 			return nil, nil, err
 		}
 	}
+	// proven says whether out, which came out of the path and is not what
+	// was read there with the content read, is proven to be a save made
+	// at the path (owner decision 29, item 1): it is the very object the
+	// Worker read there and has held since (while it is held no other
+	// object has its identity), written since. Any other object may be a
+	// save made by a rename in the instant before the move, or something
+	// another program put at that name of the staging directory right
+	// after it: nothing the Worker can read tells the two apart, and
+	// after a stop it holds nothing. Such a save is not proven (Doubt).
+	proven := func(out *pin) bool { return live && from.ID != "" && out.o.ID == from.ID }
 	if gone {
 		st.Unproven = false
 		there = &pin{}
@@ -1895,14 +1594,17 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		case there.o.ID == "" && there.o.Sum == absent:
 			// Something else than what was read came out, and nothing
 			// is at the path: it goes back there.
-			st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &object{}, false, st.Doubt || !live
+			st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &object{}, false, st.Doubt || !proven(x)
 			if kind == moveDraw {
 				st.Placed = nil
 			}
 		case kind == moveDraw || live:
 			// Something else came out, and the path holds what the user
-			// put there since: that is the latest.
+			// put there since: that is the latest. What came out is
+			// kept, and where it is not proven to be a save the path is
+			// marked as where it goes back (Doubt).
 			st.Kept, st.User, st.Placed = append(st.Kept, x.o), &there.o, nil
+			st.Doubt = st.Doubt || !proven(x)
 		default:
 			st.Kept = append(st.Kept, x.o)
 			st.Uncertain, st.Mine = true, there.o.Sum
@@ -1951,13 +1653,19 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 			case x.o.ID == "":
 				// Nobody can tell what came out.
 				st.Uncertain, st.Mine = true, there.o.Sum
+			case kind == moveGive:
+				// Something else than what the save went in over came
+				// out of the one correction: nothing more is moved (owner
+				// decision 29, item 3). The save stays at the path, what
+				// came out is kept, and the path waits for the user.
+				st.Kept = append(st.Kept, x.o)
+				st.Uncertain, st.Mine = true, there.o.Sum
 			default:
 				// Something else than what was read came out: it may be
-				// a save made right before, and is to go back over what
-				// the move put there: the Worker's file (deleted when it
-				// comes out) or, where a save was given its place back, a
-				// save of the user's that is the earlier one now (kept).
-				st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &m, kind != moveGive, st.Doubt || !live
+				// a save made right before, and is to go back, once, over
+				// the Worker's file the move put there (deleted when it
+				// comes out).
+				st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &m, true, st.Doubt || !proven(x)
 				st.Back = false
 			}
 		case x.is(&m) && !live:
@@ -2090,7 +1798,7 @@ func (p *placer) untake(c change, st *step) error {
 	if err := p.rec(c.Path, true); err != nil {
 		return err
 	}
-	put, err := p.into(back, c.Path, via)
+	err = p.into(back, c.Path, via)
 	switch {
 	case errors.Is(err, errUnsafePath):
 		// Not made, through a way that is not proven: nothing went back,
@@ -2104,22 +1812,6 @@ func (p *placer) untake(c change, st *step) error {
 		return p.rec(c.Path, false)
 	case err != nil:
 		return fmt.Errorf("configsync: put back what stood at %s: %w", c.Path, err)
-	}
-	if put != back {
-		// Written there as a new file (ADR-037 A 8): judged by what was
-		// written.
-		defer put.close()
-		there, err := p.seen(c.Path, st, true)
-		if err != nil {
-			return err
-		}
-		defer there.close()
-		st.moved()
-		if !same(there, put) || there.o.Sum != c.Before {
-			return p.uncertain(c.Path, st, there.o)
-		}
-		st.Out, st.Taken, st.Back = nil, false, true
-		return p.rec(c.Path, false)
 	}
 	there, x, err := p.judged(c.Path, st, true)
 	if err != nil {
@@ -2205,9 +1897,8 @@ func (p *placer) unplace(c change, st *step) error {
 		if err := p.rec(c.Path, true); err != nil {
 			return err
 		}
-		err = via.move(p.d, back.o.Name, c.Path, exchange, false)
-		if errors.Is(err, errNoSwap) {
-			return p.backHeld(c, st, back, via)
+		if err = still(via, c.Path, now); err == nil {
+			err = via.move(p.d, back.o.Name, c.Path, exchange, false)
 		}
 		if err == nil {
 			break
@@ -2219,7 +1910,7 @@ func (p *placer) unplace(c change, st *step) error {
 		if errors.Is(err, errUnproven) {
 			return p.unproven(c.Path, st)
 		}
-		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, errUnsafePath) {
+		if !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, errUnsafePath) && !errors.Is(err, errOther) {
 			return err
 		}
 		again, perr := p.seen(c.Path, st, true)
@@ -2250,39 +1941,6 @@ func (p *placer) unplace(c change, st *step) error {
 	return p.afterJudged(c.Path, st, false, x, there)
 }
 
-// backHeld is unplace where nothing is exchanged: what stood there is
-// renamed over the Worker's file (warned), and what the path holds then is
-// read back as after an exchange: where it is not the object the Worker
-// held, with the content the path held before, the path is uncertain
-// (owner decision 28).
-func (p *placer) backHeld(c change, st *step, back *pin, via tree) error {
-	p.t.placedUnswapped()
-	err := via.move(p.d, back.o.Name, c.Path, plain, false)
-	if err != nil {
-		st.moved()
-		_ = p.rec(c.Path, false)
-		if errors.Is(err, errUnproven) {
-			return p.unproven(c.Path, st)
-		}
-		return err
-	}
-	there, err := p.seen(c.Path, st, true)
-	if err != nil {
-		return err
-	}
-	defer there.close()
-	st.moved()
-	if !same(there, back) || there.o.Sum != c.Before {
-		return p.uncertain(c.Path, st, there.o)
-	}
-	st.Back = true
-	if st.Placed != nil {
-		st.Own = append(st.Own, *st.Placed)
-	}
-	st.Placed = nil
-	return p.rec(c.Path, false)
-}
-
 // withdraw undoes a file the Worker put where none was: it is taken into
 // the staging directory, replacing nothing, and read there; a save that
 // replaced it meanwhile goes back.
@@ -2302,25 +1960,37 @@ func (p *placer) withdraw(c change, st *step) error {
 	if err := p.ensure(); err != nil {
 		return err
 	}
-	var src *pin
 	for range freshTries {
 		st.Moving, st.Kind, st.From, st.To = &now.o, moveDraw, &now.o, st.fresh("undo")
 		if err := p.rec(c.Path, true); err != nil {
 			return err
 		}
-		src.close()
-		src, err = p.take(c.Path, st.To, via)
+		if err = still(via, c.Path, now); err == nil {
+			err = p.take(c.Path, st.To, via)
+		}
 		if !errors.Is(err, fs.ErrExist) {
 			break
 		}
 	}
-	defer func() { src.close() }()
-	to := st.To
 	if err != nil {
 		st.moved()
 		_ = p.rec(c.Path, false)
 		if errors.Is(err, errUnproven) {
 			return p.unproven(c.Path, st)
+		}
+		if errors.Is(err, errOther) {
+			// Saved by a rename since the Worker read its file there:
+			// what the user did since, an ordinary change, as above.
+			again, perr := p.seen(c.Path, st, true)
+			if perr != nil {
+				return perr
+			}
+			defer again.close()
+			if again.is(st.Placed) {
+				return errors.New("configsync: the path changed while the file put there was taken back")
+			}
+			st.User, st.Placed = &again.o, nil
+			return p.rec(c.Path, false)
 		}
 		if errors.Is(err, fs.ErrNotExist) {
 			st.Back = true
@@ -2330,44 +2000,6 @@ func (p *placer) withdraw(c change, st *step) error {
 	}
 	if err := p.t.check("after", c.Path); err != nil {
 		return err
-	}
-	if src != nil {
-		// Copied out (no rename, no link: ADR-037 A 8): what is at the
-		// name is a copy of the file the Worker held (src).
-		out, err := p.pin(to)
-		if err != nil {
-			return err
-		}
-		defer out.close()
-		st.moved()
-		if same(src, now) && out.o.ID != "" && out.o.Sum == st.Placed.Sum {
-			st.Own, st.Back = append(st.Own, out.o), true
-			if err := p.rec(c.Path, false); err != nil {
-				return err
-			}
-			return p.unmade(c.Path, st)
-		}
-		if out.o.ID == "" {
-			h, err := p.seen(c.Path, st, true)
-			if err != nil {
-				return err
-			}
-			there := h.o
-			h.close()
-			st.Placed = nil
-			if there.ID == "" && there.Sum == absent {
-				st.Back = true
-			} else {
-				st.User = &there
-			}
-			return p.rec(c.Path, false)
-		}
-		st.Placed = nil
-		st.Save, st.Over, st.OverOwn = &out.o, &object{}, false
-		if err := p.rec(c.Path, false); err != nil {
-			return err
-		}
-		return p.afterJudged(c.Path, st, false, out, nil)
 	}
 	there, x, err := p.judged(c.Path, st, true)
 	if err != nil {
@@ -2529,14 +2161,13 @@ func (p *placer) clean() (int, error) {
 	if kept > 0 && p.t.kept != nil {
 		p.t.kept(kept)
 	}
-	if first != nil && !errors.Is(first, errors.ErrUnsupported) && !errors.Is(first, errNoSwap) {
+	if first != nil {
 		return kept, first
 	}
 	p.close()
-	if err := p.t.removeStaging(); first != nil || (err != nil && !errors.Is(err, fs.ErrNotExist)) {
-		// Something came in meanwhile, or this file system has no way to
-		// move one entry without replacing: what is left is kept whole,
-		// in a directory of the kept directory nobody else has.
+	if err := p.t.removeStaging(); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// Something came in meanwhile: what is left is kept whole, in a
+		// directory of the kept directory nobody else has.
 		return kept, p.t.sweep()
 	}
 	return kept, nil
@@ -2552,18 +2183,16 @@ var errNotHeld = errors.New("configsync: the name holds another object")
 // unlinkHeld deletes the held object h from the staging directory: its name
 // is moved to the Worker's guard name (replacing nothing), and the guard
 // is deleted only if it holds h; else errNotHeld, with the other object
-// left at the guard name. Where the file system has no rename that
-// replaces nothing and makes no hard link, there is no guard: the name is
-// deleted when it is seen to name h, with the content recorded, right
-// before (unlinkSeen).
+// left at the guard name. The deletion itself names the guard (no call
+// deletes by a handle): what owner decision 29, item 2, accepts for an
+// object the Worker's own records identify, looked at through its handle
+// right before. What the records do not identify is never deleted here:
+// it is kept (clean).
 func (p *placer) unlinkHeld(h *pin) error {
 	if err := p.t.check("unlink", h.o.Name); err != nil {
 		return err
 	}
 	err := p.t.moveIn(p.d, h.o.Name, guardName)
-	if errors.Is(err, errors.ErrUnsupported) || errors.Is(err, errNoSwap) || errors.Is(err, fs.ErrPermission) {
-		return p.unlinkSeen(h)
-	}
 	if errors.Is(err, fs.ErrExist) {
 		// A guard left by a stop, or somebody's: it is kept first.
 		if err := p.t.setAside(p.d, guardName, guardName); err != nil {
@@ -2585,29 +2214,6 @@ func (p *placer) unlinkHeld(h *pin) error {
 		return errNotHeld
 	}
 	return p.d.unlink(guardName)
-}
-
-// unlinkSeen deletes the name of the held object h in the staging
-// directory when the name is seen to hold h still, with the content
-// recorded: what is left where nothing in the staging directory can be
-// renamed without replacing and no hard link is made (FAT, exFAT, some
-// network file systems).
-func (p *placer) unlinkSeen(h *pin) error {
-	id, _, err := p.d.identity(h.o.Name)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	sum, err := h.sum()
-	if err != nil {
-		return err
-	}
-	if h.f == nil || id != h.o.ID || sum != h.o.Sum {
-		return errNotHeld
-	}
-	return p.d.unlink(h.o.Name)
 }
 
 // sweep keeps a staging directory that the journal does not tell of,
@@ -2637,9 +2243,7 @@ func keptPath(at string, n int) string {
 }
 
 // setAside moves the entry name of the staging directory to the kept
-// directory, as the path at, replacing nothing. Where no rename says so,
-// by a hard link and the removal of the name; where no link can be made
-// either, by a copy made there alone.
+// directory, as the path at, replacing nothing.
 func (t tree) setAside(d *staging, name, at string) error {
 	for n := 0; n < keptTries; n++ {
 		to := keptPath(at, n)
@@ -2652,13 +2256,9 @@ func (t tree) setAside(d *staging, name, at string) error {
 			}
 		}
 		err := t.moveToKept(d, name, to)
-		if errors.Is(err, errNoSwap) {
-			err = t.keepByLink(d, name, to)
-		}
 		switch {
-		case errors.Is(err, fs.ErrExist), errors.Is(err, errNotHeld):
-			// The kept name is taken; or the entry is another object than
-			// the one that was kept: that one is kept next.
+		case errors.Is(err, fs.ErrExist):
+			// The kept name is taken: another one.
 			continue
 		case errors.Is(err, fs.ErrNotExist):
 			return err
@@ -2672,12 +2272,7 @@ func (t tree) setAside(d *staging, name, at string) error {
 
 // setAsidePath moves the entry from of the scope to the kept directory, as
 // the path at (the staging directory, or what is in its place), replacing
-// nothing: by a rename that says so, where the system has one. Where it
-// has none, the entry goes into a directory of the kept directory that the
-// Worker made just now and alone (keptAlone): a file or a link by a hard
-// link, which replaces nothing, and the removal of its name; a directory,
-// or a file where no link is made, by a rename, which there can replace
-// only what somebody put into that new directory in the same instant.
+// nothing.
 func (t tree) setAsidePath(from, at string) error {
 	for n := 0; n < keptTries; n++ {
 		to := keptPath(at, n)
@@ -2690,18 +2285,8 @@ func (t tree) setAsidePath(from, at string) error {
 			}
 		}
 		err := t.renameOS(from, to, noReplace)
-		if errors.Is(err, errNoSwap) {
-			// The directory made for it is not one made alone.
-			t.removeEmpty(to)
-			if to, err = t.keptAlone(at, n); err == nil && t.keeping != nil {
-				err = t.keeping(to + "/x")
-			}
-			if err == nil {
-				err = t.asideUnswapped(from, to, at)
-			}
-		}
 		switch {
-		case errors.Is(err, fs.ErrExist), errors.Is(err, errNotHeld):
+		case errors.Is(err, fs.ErrExist):
 			continue
 		case err != nil:
 			return err
@@ -2712,129 +2297,4 @@ func (t tree) setAsidePath(from, at string) error {
 		return nil
 	}
 	return errors.New("configsync: keep what is where the staging directory goes: no name is free")
-}
-
-// keptAlone makes a directory of the kept directory for the path at that
-// was not there (fs.ErrExist where it was), and returns the name in it
-// the entry is kept as.
-func (t tree) keptAlone(at string, n int) (string, error) {
-	own := asideDir + "/" + strconv.FormatInt(time.Now().UnixNano(), 10) + "-" + strconv.Itoa(n)
-	if err := t.makeDirs(asideDir); err != nil {
-		return "", err
-	}
-	if err := t.makeDirAlone(own); err != nil {
-		if errors.Is(err, fs.ErrExist) {
-			return "", fs.ErrExist
-		}
-		return "", err
-	}
-	to := own + "/" + at
-	if err := t.makeDirs(path.Dir(to)); err != nil {
-		return "", err
-	}
-	return to, nil
-}
-
-// asideUnswapped is setAsidePath where no rename replaces nothing.
-func (t tree) asideUnswapped(from, to, at string) error {
-	if err := t.check("aside", to); err != nil {
-		return err
-	}
-	info, err := t.root.Lstat(from)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() {
-		before, err := t.identity(from)
-		if err != nil {
-			return err
-		}
-		switch err := t.link(from, to, at); {
-		case err == nil:
-			// Its name goes only while it names what was linked.
-			if now, err := t.identity(from); err != nil || now != before {
-				return errNotHeld
-			}
-			return t.removeFile(from)
-		case errors.Is(err, fs.ErrExist):
-			return fs.ErrExist
-		case !errors.Is(err, errors.ErrUnsupported) && !errors.Is(err, syscall.EXDEV) && !errors.Is(err, fs.ErrPermission):
-			return err
-		}
-	}
-	return t.renameOS(from, to, plain)
-}
-
-// copyNew makes the file at of the scope, replacing nothing, with what src
-// holds, durably: where nothing can be moved there without replacing what
-// came meanwhile (ADR-037 A 8, warned). whole says all of src is written,
-// whatever its size (what is kept: it may be anything); else no more than
-// a file of a revision may hold, and one byte, which the caller's reading
-// of the file made then tells (what is placed).
-//
-// It returns the file made, open: the caller closes it.
-func (t tree) copyNew(src *os.File, at string, whole bool) (*os.File, error) {
-	dst, err := t.createFile(at)
-	if err != nil {
-		return nil, err
-	}
-	if whole {
-		err = copyWhole(dst, src)
-	} else if _, err = src.Seek(0, io.SeekStart); err == nil {
-		_, err = io.Copy(dst, io.LimitReader(src, configspec.MaxFileBytes+1))
-	}
-	if err == nil {
-		err = t.flush(dst)
-	}
-	if err != nil {
-		dst.Close()
-		return nil, err
-	}
-	return dst, nil
-}
-
-// keepByLink is setAside where nothing is renamed without replacing: the
-// entry gets the kept name by a hard link (replacing nothing); where no
-// link can be made, a copy of all of it is made at the kept name alone.
-// Its name in the staging directory is removed only while it names the
-// object that was linked or copied: another one there now is not removed
-// (errNotHeld: it is kept next, under a name of its own), and an entry
-// that was not copied whole stays where it is.
-func (t tree) keepByLink(d *staging, name, to string) error {
-	before, _, err := d.identity(name)
-	if err != nil {
-		return err
-	}
-	err = t.linkIn(d, name, to)
-	if errors.Is(err, fs.ErrExist) || errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if err != nil {
-		src, oerr := d.open(name)
-		if oerr != nil {
-			return err
-		}
-		defer src.Close()
-		if before, err = identityOf(src); err != nil {
-			return err
-		}
-		made, err := t.copyNew(src, to, true)
-		if err != nil {
-			return err
-		}
-		made.Close()
-	}
-	if err := t.check("kept", to); err != nil {
-		return err
-	}
-	switch now, _, err := d.identity(name); {
-	case errors.Is(err, fs.ErrNotExist):
-		// Gone meanwhile: what was kept is kept.
-		return nil
-	case err != nil:
-		return err
-	case now != before:
-		return errNotHeld
-	}
-	return d.unlink(name)
 }
