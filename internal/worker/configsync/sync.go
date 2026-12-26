@@ -358,7 +358,8 @@ type Syncer struct {
 	undone map[string]bool
 	// probed is, by scope, the directory the file system was asked in
 	// (its identity) and whether the scope is refused there (refuses): it
-	// is asked once a directory, and said once.
+	// is asked once a directory, and said once. taken: nothing was asked,
+	// for a directory stands at the name of the mark (markTaken).
 	probed map[string]probedDir
 	// crowded are the scopes whose changes are not sent for the
 	// proposals not answered (publish): said once in the log.
@@ -531,6 +532,7 @@ func (s *Syncer) Once(ctx context.Context) error {
 type probedDir struct {
 	dir     string
 	refused bool
+	taken   bool
 }
 
 // question is the question of one look to the file system of the
@@ -570,13 +572,13 @@ type question struct {
 }
 
 // notAllowed is why a look does not act in a scope: its file system
-// refused (err is nil: the look ends there, and is no failure), or could
-// not be asked (err).
+// refused, or the name of its mark is taken (err is nil: the look ends
+// there, and is no failure), or the file system could not be asked (err).
 type notAllowed struct{ err error }
 
 func (e *notAllowed) Error() string {
 	if e.err == nil {
-		return "configsync: the file system of the directory refuses what the Worker's moves rest on"
+		return "configsync: the scope is refused (config status says why)"
 	}
 	return e.err.Error()
 }
@@ -606,8 +608,21 @@ func (s *Syncer) begin(sc Scope, name, dir, target string, root *os.Root) (*ques
 		return nil, err
 	}
 	q.at = at
-	switch was, ok := s.probed[sc.ID]; {
-	case !ok || was.dir != at:
+	was, ok := s.probed[sc.ID]
+	if q.t.markTaken(sc.Kind) {
+		// Asked at every look: it ends when the user renames it.
+		if !ok || was.dir != at || !was.taken {
+			left := refusalIn(MarkIsDirectory, sc.ID, sc.Kind, dir, target, root)
+			journalLeft, stagingLeft := left.Journal, left.Staged
+			s.probed[sc.ID] = probedDir{dir: at, taken: true}
+			s.log.Warn("a scope is not synced: a directory stands at the name of the Worker's mark (.aeos-dir), and the Worker does not move it; nothing is applied, published or removed there (see 'config status')",
+				"scope", sc.ID, "dir", name, "code", MarkIsDirectory, "journalLeft", journalLeft, "stagingLeft", stagingLeft)
+		}
+		q.asked, q.out = true, &notAllowed{}
+		return q, q.out
+	}
+	switch {
+	case !ok || was.dir != at || was.taken:
 		return q, q.act()
 	case was.refused:
 		q.asked, q.out = true, &notAllowed{}
@@ -632,7 +647,7 @@ func (q *question) act() error {
 		// The refusal is an error for the commands that return it. The log
 		// is given none (ADR-024): the fixed code and what was left there,
 		// read out of it here. Its text is what the status says.
-		left := refusalIn(q.sc.ID, q.sc.Kind, q.dir, q.target, q.t.root)
+		left := refusalIn(UnsupportedFileSystem, q.sc.ID, q.sc.Kind, q.dir, q.target, q.t.root)
 		journalLeft, stagingLeft := left.Journal, left.Staged
 		s.probed[q.sc.ID] = probedDir{dir: q.at, refused: true}
 		s.log.Warn("a scope is not synced: the file system of its directory cannot exchange two files in one step or rename without replacing; nothing is applied, published or removed there (see 'config status')",
@@ -822,7 +837,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if j, err := t.ownJournal(dir); err != nil || (j != nil && j.ToCommit != l.GitCommit) {
 			return errors.Join(errUnfinished, err)
 		}
-	} else if stop, err := takesUp(refusalIn(sc.ID, sc.Kind, dir, target, root), allowed); stop {
+	} else if stop, err := takesUp(refusalIn("", sc.ID, sc.Kind, dir, target, root), allowed); stop {
 		return err
 	} else if err := s.recover(ctx, dir, t, r, &l); err != nil {
 		var notUndone *errNotUndone

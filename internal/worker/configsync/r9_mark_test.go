@@ -10,8 +10,8 @@ import (
 )
 
 // Codex R9-H6: something that is no mark stands at the name of the mark of
-// the owner's own directory before the first look: a directory with a file
-// of the user's, a file that is no mark, a link. It is not removed: what
+// the owner's own directory before the first look: a file that is no mark,
+// a link (a directory refuses the scope: r12_mark_test.go). It is not removed: what
 // it was is somewhere under the directory after, and the directory is
 // marked and followed.
 func TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted(t *testing.T) {
@@ -33,7 +33,7 @@ func TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted(t *testing.T) {
 		// round 11: it was deleted for its form).
 		"the form of a mark": "00000000000000000000000000000000\n",
 	}
-	cases := []string{"a directory with a file", "a file too large for a mark", "a link"}
+	cases := []string{"a file too large for a mark", "a link"}
 	for what := range notWritten {
 		cases = append(cases, what)
 	}
@@ -45,8 +45,6 @@ func TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted(t *testing.T) {
 			at := e.path("personal/" + markFile)
 			var err error
 			switch what {
-			case "a directory with a file":
-				e.write("personal/"+markFile+"/b.md", "the user's\n")
 			case "a file too large for a mark":
 				e.write("personal/"+markFile, strings.Repeat("the user's\n", 40))
 			case "a link":

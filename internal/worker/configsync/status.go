@@ -16,11 +16,18 @@ import (
 // step, or rename without replacing (owner decision 29, item 4).
 const UnsupportedFileSystem = "scope.unsupported_filesystem"
 
+// MarkIsDirectory is the code of the owner's own scope while a directory
+// stands in it at the name of the Worker's mark (markFile). The Worker
+// moves no directory of the user's (owner decision 29, item 9; Codex
+// R12-H2), and cannot mark the directory without that.
+const MarkIsDirectory = "scope.mark_is_directory"
+
 // Unsupported says that a scope is refused: in such a scope the Worker
 // applies, publishes and removes nothing, and leaves everything there as
 // it is. It is the answer of the file system of the scope's directory,
 // asked when it is needed (tree.probe) by the Worker, by the commands and
-// for the status; nothing of it is stored.
+// for the status, or what stands at the name of the mark (markTaken);
+// nothing of it is stored. Code says which of the two it is.
 type Unsupported struct {
 	Code    string
 	ScopeID string
@@ -36,10 +43,10 @@ type Unsupported struct {
 }
 
 // refusalIn is the refusal of the scope whose directory is root (target,
-// as the Worker was given it), with what an earlier run left there: dir is
-// the directory of the scope's records, "" where it has none.
-func refusalIn(scopeID, kind, dir, target string, root *os.Root) Unsupported {
-	u := Unsupported{Code: UnsupportedFileSystem, ScopeID: scopeID, Kind: kind, Dir: target}
+// as the Worker was given it) for code, with what an earlier run left
+// there: dir is the directory of the scope's records, "" where it has none.
+func refusalIn(code, scopeID, kind, dir, target string, root *os.Root) Unsupported {
+	u := Unsupported{Code: code, ScopeID: scopeID, Kind: kind, Dir: target}
 	if dir != "" {
 		if j, err := loadJournal(dir); j != nil || err != nil {
 			// One that cannot be read is there too.
@@ -135,16 +142,21 @@ var ErrUnasked = errors.New("configsync: the file system of the directory could 
 
 // refusedRoot asks the file system of the directory of a scope, opened
 // as root (target, as the Worker was given it), whether the Worker can
-// sync there (tree.probe): the refusal where it cannot, ErrUnasked where
-// it gave no answer. dir is the directory of the scope's records, "" for
+// sync there (tree.probe): the refusal where it cannot, or where the
+// name of the mark is taken (markTaken), ErrUnasked where it gave no
+// answer. dir is the directory of the scope's records, "" for
 // none. The caller holds the lock of the state directory: the question
 // makes and removes a directory of its own there.
 func refusedRoot(scopeID, kind, dir, target string, root *os.Root) error {
-	switch err := (tree{root: root}).probe(); {
+	t := tree{root: root}
+	if t.markTaken(kind) {
+		return refusalIn(MarkIsDirectory, scopeID, kind, dir, target, root)
+	}
+	switch err := t.probe(); {
 	case err == nil:
 		return nil
 	case errors.Is(err, errNoSwap):
-		return refusalIn(scopeID, kind, dir, target, root)
+		return refusalIn(UnsupportedFileSystem, scopeID, kind, dir, target, root)
 	default:
 		return fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
 	}
@@ -217,11 +229,17 @@ func waitingIn(dir string, root *os.Root) string {
 // Error is what a person is told: the directory, the reason, and what to
 // do.
 func (u Unsupported) Error() string {
-	msg := fmt.Sprintf("%s is not synced (%s): the file system there cannot exchange two files in one step or rename a file without replacing another, or part of the directory is on another volume. Without that the Worker cannot keep a file that is saved at the moment it puts another in its place, so it does nothing in this directory: nothing is applied, published or removed, and everything in it is left as it is.", u.Dir, u.Code)
+	why := "the file system there cannot exchange two files in one step or rename a file without replacing another, or part of the directory is on another volume. Without that the Worker cannot keep a file that is saved at the moment it puts another in its place"
+	todo := "put the Worker's sync directory (--sync-dir) on a local volume whose file system does both (for example APFS on macOS, ext4 on Linux) and start the Worker again."
+	if u.Code == MarkIsDirectory {
+		why = "a directory stands there at the name " + markFile + ", which the Worker's mark of the directory needs. The Worker does not move a directory of yours"
+		todo = "rename that directory; the Worker goes on at its next look."
+	}
+	msg := fmt.Sprintf("%s is not synced (%s): %s, so it does nothing in this directory: nothing is applied, published or removed, and everything in it is left as it is.", u.Dir, u.Code, why)
 	if u.Journal || u.Staged {
 		msg += " What an earlier run left there (an application that did not end, files in " + tmpDir + ") is left untouched as well."
 	}
-	return msg + " To sync it, put the Worker's sync directory (--sync-dir) on a local volume whose file system does both (for example APFS on macOS, ext4 on Linux) and start the Worker again."
+	return msg + " To sync it, " + todo
 }
 
 // ScopeStatus is what the record of one scope says, for a person to read.
@@ -265,8 +283,9 @@ type ScopeStatus struct {
 	ProposalRefused string
 
 	// Unsupported, when not nil, says the Worker refuses the scope for
-	// the file system of its directory (AskFileSystems): whatever else
-	// is said above is of before that.
+	// the file system of its directory, or for a directory at the name of
+	// the mark (AskFileSystems): whatever else is said above is of before
+	// that.
 	Unsupported *Unsupported
 	// Unasked says the file system of the scope's directory could not be
 	// asked this time (an error of the disk, or something changed the
@@ -330,7 +349,8 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 // AskFileSystems says, for the status a person reads, which scopes the
 // Worker refuses because the file system of their directory does not
 // exchange two files in one step or rename without replacing (owner
-// decision 29, item 4). Nothing of that is stored: the file system of
+// decision 29, item 4), or because a directory stands at the name of its
+// mark. Nothing of that is stored: the file system of
 // each scope's directory is asked here as the Worker and the commands ask
 // it (tree.probe), under the lock of the state directory, so that no look
 // of a Worker runs meanwhile. scopes are what ReadStatus read; a refused

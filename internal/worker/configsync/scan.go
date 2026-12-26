@@ -69,15 +69,32 @@ func (t tree) mark() (string, error) {
 	return id, nil
 }
 
+// markTaken says a directory stands at the name of the mark: in the owner's
+// own scope (kind), the only one the Worker marks. It is the user's, or it
+// is not known whose; the Worker does not move it, and does nothing in the
+// scope while it is there (Codex R12-H2; owner decision 30, item 1).
+func (t tree) markTaken(kind string) bool {
+	if kind != "user" {
+		return false
+	}
+	info, err := t.root.Lstat(markFile)
+	return err == nil && info.IsDir()
+}
+
 // setMark marks the directory with the new id. It is called where the mark
 // that stands there, if any, is not the one the record names (follow), so
 // whatever stands there is not known to be the Worker's: a mark of another
-// record or of one that was lost, or something of somebody's. It is kept,
+// record or of one that was lost, or something of somebody's. A directory
+// is left where it is, and the mark is not set (markTaken: a look does not
+// come here with one, unless it was put there since it began). The rest is kept,
 // whole, in the kept directory, replacing nothing, and nothing is removed
 // for its form (Codex R9-H6, R10-H3). Where nothing stands there no kept
 // directory is made.
 func (t tree) setMark(id string) error {
-	_, err := t.root.Lstat(markFile)
+	info, err := t.root.Lstat(markFile)
+	if err == nil && info.IsDir() {
+		return errors.New("configsync: a directory stands at the name of the mark of the directory")
+	}
 	if err == nil {
 		err = t.setAsidePath(markFile, markFile)
 	}
