@@ -510,10 +510,10 @@ ADR-026이 "(backlog에 적는다)"로 약속한 네 곳: 운영자가 준 경�
 | `7745499`(처음의 구현: `internal/backup`의 code와 test, 증거의 구현자 절) | Codex CLI | Claude Code 자리 A | Claude Code 자리 B | 1차 `90b5ac3` | PASS, PASS |
 | `5fd2407`(1차 뒤의 수정) | Codex CLI | Claude Code 자리 A | Claude Code 자리 B | 2차 `234c3dc` | PASS, PASS |
 | `01f4985`(2차 뒤의 수정) | Codex CLI | Claude Code 자리 A | Claude Code 자리 B | 3차 `0f0b487` | PASS, PASS |
-| `90b5ac3`, `234c3dc`, `0f0b487`(조정 agent: ADR-026과 runbook의 문장, 증거의 조정 agent 절) | Claude Code | Codex CLI: **아직 하지 않았다** | Claude Code 자리 A·B가 그 회차의 diff 안에서 읽었다 | 1차 `90b5ac3`, 2차 `234c3dc`, 3차 `0f0b487` | 첫 reviewer의 판정은 없다. 두 자리는 그 회차마다 PASS |
-| `216b5a6`(조정 agent: 3차 뒤의 문서), `8dbd59f`(`main`을 합친 것), `96c2c09`와 이 보충(기록 작성 agent) | Claude Code | Codex CLI: **아직 하지 않았다** | 아직 없다 | 읽은 reviewer가 없다 | 없다 |
+| `90b5ac3`, `234c3dc`, `0f0b487`(조정 agent: ADR-026과 runbook의 문장, 증거의 조정 agent 절) | Claude Code | Codex CLI: **아직 하지 않았다** **(2026-12-26 고침: 이 리뷰는 있었다. Codex CLI가 `14d4b8a`에서 조정 agent의 commit 넷을 읽었고 판정은 PASS다. 아래 "Codex CLI의 `14d4b8a` 리뷰와 B-M4의 확인 (2026-12-26)".)** | Claude Code 자리 A·B가 그 회차의 diff 안에서 읽었다 | 1차 `90b5ac3`, 2차 `234c3dc`, 3차 `0f0b487` | 첫 reviewer의 판정은 없다. 두 자리는 그 회차마다 PASS |
+| `216b5a6`(조정 agent: 3차 뒤의 문서), `8dbd59f`(`main`을 합친 것), `96c2c09`와 이 보충(기록 작성 agent) | Claude Code | Codex CLI: **아직 하지 않았다** (2026-12-26 고침: 이 행의 `216b5a6`은 위와 같이 Codex CLI가 `14d4b8a`에서 읽었다. `8dbd59f`와 기록의 commit은 그 리뷰의 범위가 아니었다: 기록의 commit은 뒤의 기록 확인 리뷰가 읽었다) | 아직 없다 | 읽은 reviewer가 없다 | 없다 |
 
-어느 자리가 첫째인지를 가르는 기록은 없다: 둘 다 구현 provider가 아닌 provider의 새 문맥 reviewer여서 자리의 순서로 적었다. Claude가 쓴 commit들은 지금까지 Claude 쪽 reviewer만 읽었다. 그 범위의 첫 reviewer는 다른 provider여야 하고(적용 세부 1), 마지막 기록 head에서 그 commit들만 읽는 Codex CLI의 리뷰를 merge 전에 한다(조정 agent). 그 판정은 아직 없고 여기에 적지 않았다.
+어느 자리가 첫째인지를 가르는 기록은 없다: 둘 다 구현 provider가 아닌 provider의 새 문맥 reviewer여서 자리의 순서로 적었다. Claude가 쓴 commit들은 지금까지 Claude 쪽 reviewer만 읽었다. 그 범위의 첫 reviewer는 다른 provider여야 하고(적용 세부 1), 마지막 기록 head에서 그 commit들만 읽는 Codex CLI의 리뷰를 merge 전에 한다(조정 agent). 그 판정은 아직 없고 여기에 적지 않았다. (2026-12-26 고침: 그 리뷰는 merge 전에 있었고 판정은 PASS였다. 이 기록에 실리지 않았을 뿐이다: 아래 "Codex CLI의 `14d4b8a` 리뷰와 B-M4의 확인 (2026-12-26)".)
 
 **5. 시작 전의 다시 읽기**(registry 규칙 13, ADR-036 적용 세부 11). task의 `note`가 그것을 시작한 뒤인 2026-12-25에 한 것으로 적는다(기록의 commit). 보충에서 BL-182의 수용 기준에 더한 끝 문장과 나눈 구절까지 지시 23 §6의 목록에 다시 대어 읽었다: 명시 승인으로 남긴 것에 드는 구절이 없고 `merge` 그대로다.
 
@@ -675,7 +675,7 @@ task P1-004J의 기록에서는 `delivery.pr`(올라가 있는 head와 conflict)
 
 조정 agent가 맡긴 일이다. 쓴 것은 위 "번호를 옮김 (2026-12-26)"을 쓴 agent(Claude)다: 이 PR의 구현자(Codex CLI)가 아니다. merge하지 않았다: 준비까지다. 독립 리뷰가 아니다.
 
-**합친 것.** PR #56(`a1836d8`), PR #60(`c9097a8`), PR #59(`c57fd0f`, 2026-12-26T00:17:08Z)가 main에 들어왔다. main `c57fd0f`를 이 branch에 합쳤다: merge commit `ac2cc5c`. PR #59는 squash merge여서 main의 tree가 그 PR의 마지막 commit `92d2210`의 tree와 같고(`72aa558`), 이 branch는 그 PR의 branch를 `b8e3929`까지만 담고 있었다(위 "번호를 옮김"의 `efe254f`). 이력이 이어지지 않아 git이 여덟 파일을 양쪽이 고친 것으로 보았다. 어느 쪽을 통째로 고르지 않고 파일마다 셋을 견주었다: 양쪽이 함께 담은 `b8e3929`의 것(S), main `c57fd0f`의 것(M), 이 branch `c91ee52`의 것(B).
+**합친 것.** PR #56(`a1836d8`), PR #60(`c9097a8`), PR #59(`c57fd0f`, 2026-12-26T00:17:08Z)가 main에 들어왔다. main `c57fd0f`를 이 branch에 합쳤다: merge commit `ac2cc5c`. PR #59는 squash merge여서 main의 tree가 그 PR의 마지막 commit `92d2210`의 tree와 같고(`72aa558`), 이 branch는 그 PR의 branch를 `b8e3929`까지만 담고 있었다(위 "번호를 옮김"의 `efe254f`). 이력이 이어지지 않아 git이 여덟 파일을 양쪽이 고친 것으로 보았다. (2026-12-26 고침, Claude reviewer가 `e9249b1`의 확인 리뷰에서 낸 L2: 여덟은 합칠 때 git이 충돌로 꼽은 파일의 수다. `git merge-tree --write-tree --name-only c91ee52 c57fd0f`가 같은 여덟을 낸다. `git show --cc ac2cc5c`가 보이는 것은 셋뿐이다(`context/ACTIVE_TASKS.yaml`, `context/BACKLOG.yaml`, `context/HANDOFF.md`): 결과가 어느 부모의 것과도 다른 파일만 거기에 나오고, 한쪽 부모의 것을 그대로 둔 다섯은 나오지 않는다. 그래서 그 commit만 보아서는 여덟이라는 수를 확인할 수 없다.) 어느 쪽을 통째로 고르지 않고 파일마다 셋을 견주었다: 양쪽이 함께 담은 `b8e3929`의 것(S), main `c57fd0f`의 것(M), 이 branch `c91ee52`의 것(B).
 
 | 파일 | 견준 것 | 둔 것 |
 |---|---|---|
@@ -774,3 +774,148 @@ task의 `delivery.approval`을 `YES`와 이 기록으로 적었다. registry의 
 | 더한 줄의 비공개 정보 검사(`git diff c91ee52`의 더한 줄에서 host 이름, IP 주소, 계정 이름, home 경로를 찾았다) | 나온 것은 이 저장소의 공개 주소(PR의 댓글의 URL)뿐이다. 계정의 이름은 "저장소 소유자의 계정"으로만 적었다 |
 
 작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: main을 합친 `ac2cc5c`와 이 기록의 commit. 제품 code와 test는 이 둘에서 바뀌지 않았다.
+
+### merge 뒤의 기록 (2026-12-26)
+
+PR #57이 main에 들어온 뒤의 사실이다. 쓴 것은 위 "merge의 차례의 준비 (2026-12-26)"를 쓴 agent(Claude)다: 이 PR의 구현자(Codex CLI)가 아니다. PR #57은 자기의 merge 뒤의 사실을 실을 수 없어 그 다음 PR(#58, branch `agent/P1-005C-1`)의 기록 commit이 싣는다. 독립 리뷰가 아니다: 이 절과 그 commit은 어느 reviewer도 읽지 않았다.
+
+**merge와 그 근거.** 명령과 출력은 [`delivery_check.txt`](delivery_check.txt)에 있다(읽기만 했다).
+
+| 무엇 | 읽은 것 |
+|---|---|
+| merge | PR #57, squash merge, 2026-12-26T00:54:58Z(2026-12-26 09:54 +09:00). merge한 것은 저장소 소유자의 GitHub 계정이다. main `14ac171`, 부모는 `c57fd0f` 하나 |
+| merge된 것 | PR의 마지막 commit `e9249b1`. main의 tree가 그 commit의 tree와 같다(`6e64d5c`) |
+| 그 commit의 CI | run 51872357525(pull_request): job 다섯 성공. 이 run은 push로 생기지 않았다: 올린 때에 PR이 그때의 base와 충돌하고 있었고 base를 되돌린 것도 run을 만들지 않아, PR을 한 번 닫았다가 다시 열었다(이 절의 작성자가 했고 조정 agent에게 보고했다). 위 "merge의 차례의 준비"가 "CI는 올린 뒤에 돈다"고 적은 것은 그렇게 되지 않았다 |
+| 그 commit의 리뷰 | 확인 리뷰 둘, 범위는 `c91ee52..e9249b1`의 merge의 해결과 기록. Codex CLI: PASS, high 0, medium 0, low 2. Claude의 새 문맥 reviewer: PASS, high 0, medium 0, low 2. PR의 댓글 issuecomment-8080547881이 같은 판정을 적는다. 보고서는 저장소에 없다 |
+| 승인 | 위 "승인"의 댓글(head `c91ee52`). merge된 head와 그 head 사이에 `internal`, `cmd`, `web`, ADR-026, RECOVERY.md의 차이가 없다 |
+| merge 뒤 main의 CI | run 51873881262(push): linux의 job 넷 성공, macOS의 job은 push에서 돌지 않는다(skipped는 통과가 아니다. 같은 tree의 PR run에서는 성공이었다). integration job의 log에 `ok … internal/backup`이 있다 |
+| 점검 도구 | `python3 scripts/pr-audit.py`가 `#57 … MERGED_INTO_MAIN`을 낸다. exit status 1은 앞서부터 있던 PR #24, #26, #32 때문이다 |
+| 되돌려지지 않았다 | 읽은 때의 `origin/main`이 `14ac171` 자신이다 |
+
+**task P1-004J는 DONE이다.** `delivery`의 여섯 칸을 위의 사실로 적었다. 글이 있던 넷(pr, ci, review, approval)은 앞의 글을 "앞의 기록" 뒤에 그대로 두었고, `merged`와 `main_verified`의 앞의 값은 `NO`였다.
+
+**BL-141과 BL-182를 닫았다(VERIFIED_DONE).** task가 DONE이 되는 변경에서 닫는다(ADR-036 적용 세부 2, registry 규칙 3: 위 "기록의 자기 점검"이 그때까지 비워 둔 `related_pr`, `related_commit`, `verification_evidence`를 이 변경이 채웠다). 닫기 전에 두 항목의 수용 기준을 구절마다 main `14ac171`의 code와 test에 다시 대어 읽었다. test의 이름과 자리는 `git grep`으로 `origin/main`에서 찾았다([`delivery_check.txt`](delivery_check.txt)의 5). **이 절의 작성자는 그 test들을 따로 돌리지 않았다**: 돌린 것은 위의 두 CI run이다. 채워지지 않은 구절은 찾지 못했다. 작성자의 읽기다.
+
+| 항목 | 수용 기준의 구절 | main에 있는 것 |
+|---|---|---|
+| BL-141 | inventory를 읽는 session이 quote_all_identifiers를 끄고 | `inventory.go` 62행: 읽기 전용 transaction 안의 `SET LOCAL quote_all_identifiers = off` |
+| BL-141 | 그 설정이 켜진 role로도 backup create와 verify --role이 선다는 test가 있다 | 통합 test `TestInventoryQuoteAllIdentifiers`: 그 설정을 login의 기본값으로 켠 접속으로 봉인하고(`Create`), 켜진 접속이 읽은 inventory로 설정이 꺼진 접속이 봉인한 세트를 대조하며(`verify`), 켜진 접속이 봉인한 세트를 대조한다(`Verify`). CLI를 부르는 test는 아니다: 위 "변경 전 세트와 같은 DB의 대조"의 2가 CLI의 `verify --role`과 같은 DB 읽기와 검증이라고 적는다 |
+| BL-141 | inventory의 줄이 바뀌지 않아 그 전에 봉인한 세트가 그대로 통과한다 | 같은 통합 test가 두 inventory 전체가 같음을 본다. 단위 test `TestSetSealedBeforeQuoteSetting`이 변경 전의 manifest 원문과 digest를 검증한다(fixture). 변경 전의 code가 실제 database에서 봉인한 세트와의 대조는 한 번의 실행이다(위 "조정 agent의 실행 결과"의 `compare`): 저장소에 남는 test가 그것을 쥐지 않는다. 그 남는 test는 BL-279의 줄이다(열려 있다) |
+| BL-141 | (옮겨 실은 글) 설정이 켜진 login으로도 inventory가 같은 줄을 내고 봉인과 대조가 통과한다 | 위의 둘 |
+| BL-182 | 허용 목록 밖 key 다섯과 parameter 둘의 순서에 따로 된 test가 있고 | `TestCreateRefuses`와 `TestVerifyRefusesWhatReadsOutsideTheSet`의 key 이름별 subtest 다섯, `TestGrantOrderAcrossParameters` |
+| BL-182 | 허용된 key의 이상한 값이 거부 문장에 나오지 않으며 | `TestGitSettingValueNotRepeated`, `TestGitSettingNotRepeated` |
+| BL-182 | 거부 문장의 "in that repository"가 고쳐져 있다 | `origin/main`의 `internal/backup`에 그 낱말이 든 줄이 없다. 안내는 저장소 밖에서 절대 경로로 이름만 보는 명령이다(`TestGitSettingNotRepeated`가 문장 전체를 견준다) |
+| BL-182 | internal/backup의 열린 low(members)마다 고쳐졌거나 하지 않는 까닭이 적혀 있다 | 줄 열 가운데 아홉은 고쳤고 "새 문맥 9차 관찰 (3)"은 까닭을 적었다(항목의 `note`, 위 "항목별 조치와 회귀 검사"). 열 줄 모두 reviewer가 low로 낸 것이다 |
+| BL-182 | 타입이 틀린 JSON manifest가 거부되는 test가 있고 변형 r8l12c가 죽는다 | `TestRoleNamesThatNeedQuotes`의 `boolean Restore`. 변형의 검출은 구현자의 실행 결과다(위 "항목별 조치와 회귀 검사"): 다시 돌리지 않았다 |
+| BL-182 | 세트 안에서 온 경로를 싣는 거부 문장은 줄바꿈이 든 경로를 한 줄로 낸다 | `TestGitSettingPathOnOneLine`, `TestRefusalPaths`, `TestGitFailures`, `TestDisplayPathBytes`. 운영자가 명령에 준 경로를 싣는 거부 문장 둘은 BL-279가 맡는다(열려 있다) |
+
+닫힌 항목은 수용 기준, 우선순위, 목표, 활성화 조건을 두지 않는다(규칙 검사 R02): 수용 기준의 글은 항목의 `verification_evidence`에 그대로 옮겼고 나머지 값은 `note`에 적었다. `approval_status`는 `approved`다(위 "승인"의 기록). BL-141의 묶음의 줄 둘에 `evidence`를 적었고(registry 규칙 9) 제목 끝에 지금의 사실을 더했다(제목의 "main에서 그대로다"는 최초 감사 때의 사실이다).
+
+**닫음이 기대는 것 — 읽는 쪽이 볼 것.** BL-141의 출처 B-M4는 P1-004C의 리뷰에서 Codex가 medium으로 낸 것이다. 그것을 고친 구현자가 Codex CLI이고, 수정을 읽고 통과시킨 것은 Claude 쪽의 새 문맥 reviewer 둘이다(세 회차). **Codex CLI가 reviewer로서 이 수정을 닫는다고 적은 보고서는 없다**(Codex CLI의 기록 확인 리뷰 둘은 범위가 기록이었다). 이 절의 작성자는 이렇게 읽었다: B-M4는 PR #57의 리뷰가 낸 지적이 아니라 이미 main에 있던 결함이고(ADR-026 한계 25), 소유자 지시 23 §6으로 개발에 편입된 항목이며, 그런 항목은 task가 DONE이 되는 변경에서 닫는다(ADR-036 적용 세부 2). reviewer의 확인을 닫음의 조건으로 적은 BL-276과는 다르다(그 항목은 자기의 `note`가 그 조건을 적는다). 이 읽기는 작성자의 것이고 판정이 아니다: 틀렸다면 BL-141의 닫음과 이 task의 DONE은 그 확인 뒤로 미뤄야 한다. **(2026-12-26 고침: PR #58의 기록 확인 리뷰가 `47b8a6d`에서 이 읽기를 지적했다. Codex CLI는 medium으로(M1: 낸 reviewer의 확인 없이 닫혔다), Claude reviewer는 low로(L1: 버틸 만하나 세워진 것은 아니다). 그 뒤 B-M4의 확인이 났다: 새 문맥의 Claude reviewer, main `14ac171`, "B-M4: CLOSED". 아래 "Codex CLI의 `14d4b8a` 리뷰와 B-M4의 확인 (2026-12-26)".) (2026-12-26 고침: 이 확인은 기술적 증거이고 B-M4의 닫음이 아니다. PR #58의 `e90486c`의 재확인에서 두 reviewer가 그렇게 냈다. 닫음은 그 뒤 B-M4를 낸 reviewer의 자리에서 Codex CLI가 냈다(main `14ac171`, "B-M4: CLOSED"): 아래 "B-M4의 닫음: 낸 reviewer(Codex CLI)의 처분 (2026-12-26)".)**
+
+**남은 것.** 이 task의 리뷰가 남긴 것은 BL-279(SCHEDULED)와 BL-280(BLOCKED)에 열려 있다: 고치지 않았다. default ACL의 줄은 BL-183이 소유자의 결정을 기다린다.
+
+**확인 리뷰가 남긴 low.** 두 reviewer가 `e9249b1`에서 낸 넷이다. 두 보고서의 원문을 읽고 적었다. **고쳤다는 것은 닫은 것이 아니다: 낸 reviewer가 닫는다.**
+
+| 지적 | 낸 reviewer가 적은 것 | 한 것 |
+|---|---|---|
+| Codex CLI의 첫째 (low) | `context/HANDOFF.md`가 이 PR이 main에 더하는 파일을 15개로 적는다. 합친 commit `ac2cc5c`에서는 맞고, 기록 commit `e9249b1`이 task P1-004M의 증거 파일 둘을 더해 head에서는 17개다 | 그 문장 뒤에 날짜를 단 고침을 달았다(15는 `ac2cc5c`까지의 수, merge된 head에서는 17) |
+| Codex CLI의 둘째 (low) | `context/evidence/P1-004M/README.md`가 `delivery`의 여섯 칸의 앞의 글을 모두 남겼다고 적는다. 남긴 것은 넷이고 `merged`와 `main_verified`의 `NO`는 바꾼 것이다(새 값은 맞다) | 그 문장 뒤에 날짜를 단 고침을 달았다 |
+| Claude reviewer L1 (low) | BL-276이 BLOCKED이고 막는 까닭으로 적은 것(PR #56이 main에 들어간다)이 지난 것이다 | 그 항목의 `note`에 날짜를 단 문장을 더했다: PR #56과 #59는 main에 들어왔고, reviewer의 확인은 2026-12-26에 났으며(새 문맥의 Claude reviewer가 O1을 낸 reviewer의 자리를 대신해 main `c57fd0f`에서 보고 닫았다. 새 low 하나), 닫음은 뒤의 기록이 한다. **상태와 다른 칸은 고치지 않았다**(조정 agent의 지시다) |
+| Claude reviewer L2 (low) | 증거가 충돌한 파일을 여덟으로 적는다. `git show --cc ac2cc5c`가 보이는 것은 셋이어서 그 commit으로는 여덟을 확인할 수 없다 | 위 "merge의 차례의 준비"와 인계의 그 문장 뒤에 날짜를 단 고침을 달았다: 여덟은 합칠 때 git이 충돌로 꼽은 수이고 `git merge-tree`로 다시 낼 수 있다 |
+
+**하지 않은 것.** BL-109를 가르는 것과 task P1-004K의 DONE, BL-276의 닫음과 task P1-004M의 DONE, O1의 확인이 낸 새 low의 등록: 조정 agent가 PR #58 뒤의 기록에서 한다고 전했다. 장부([`review_findings.json`](review_findings.json))에 `c91ee52`와 `e9249b1`의 회차를 더하지 않았다. (2026-12-26 고침: 더했다. 그것을 빼 둔 것이 PR #58의 `47b8a6d`의 리뷰에서 지적되었다: 아래 "Codex CLI의 `14d4b8a` 리뷰와 B-M4의 확인 (2026-12-26)".) 이 directory의 [`registry_rules_check.txt`](registry_rules_check.txt)와 [`conservation_check.txt`](conservation_check.txt)는 PR #57의 마지막 commit 때의 출력 그대로다: 이 변경의 tree의 출력은 [`../P1-005C/`](../P1-005C/registry_rules_check.txt)에 있다. branch `agent/P1-004J-1`은 지우지 않았다.
+
+**바꾼 파일과 돌린 검사**는 [P1-005C의 증거](../P1-005C/README.md)의 "merge의 차례의 준비 (2026-12-26)"에 있다(같은 commit이다).
+
+### Codex CLI의 `14d4b8a` 리뷰와 B-M4의 확인 (2026-12-26)
+
+기록을 쓴 agent가 조정 agent의 지시로, PR #58의 branch(`agent/P1-005C-1`)에서 적었다(이 task의 PR #57은 이미 main에 들어갔다). 독립 리뷰가 아니다. 까닭과 그 PR의 리뷰가 낸 지적은 [P1-005C의 증거](../P1-005C/README.md)의 "기록 확인 리뷰(47b8a6d)의 지적을 고침 (2026-12-26)"에 있다: 뿌리는 리뷰의 장부와 registry를 ADR-036 적용 세부 5대로 지키지 않은 것이다. 보고서들은 저장소에 없다(조정 agent의 작업 directory에 있다): 전문을 읽고 옮겼다. 따옴표 안의 영어 문장은 보고서의 글 그대로다(굵게 적는 표시만 뺐다).
+
+**1. Codex CLI의 `14d4b8a` 리뷰 — 기록에 없던 회차.** 위 "commit 범위마다의 리뷰 기록"과 task의 `delivery.review`의 (나)는 조정 agent(Claude Code)가 쓴 commit을 다른 공급자가 읽은 리뷰가 "아직 없다"고 적는다. 그 리뷰는 PR #57이 main에 들어가기 전에 있었다. 보고서가 조정 agent의 다른 작업 directory에 있었고 이 기록에 실리지 않았다.
+
+보고서에서 옮긴 줄:
+
+```
+VERDICT: PASS
+PR #57 · P1-004J · POL-025 / POL-026 · BL-141 / BL-182
+Confirmed HEAD `14d4b8a460f289e2ac2ee81bd7a31272841b0397`. Reviewed the coordinator’s four commits `90b5ac3`, `234c3dc`, `0f0b487` and `216b5a6`.
+0 high, 0 medium, 3 low. All three findings are backlog items under ADR-035. None changes the acceptance result or the requirement for explicit owner approval.
+```
+
+- 읽지 않았다고 적은 것: "I did not independently review the Codex implementation commits or the two record commits. I did not rerun PostgreSQL integration, restoration, mutation overlays, race tests, live process-group experiments or Windows execution. I did not verify GitHub CI, PR contents or external reviewer transcripts."
+- 끝 줄: "Final disposition — PASS for the specified coordinator-authored range. The three low findings can be tracked under ADR-035 and ADR-036. Explicit owner approval and the separately scheduled record-range review remain outstanding."
+
+그 low 셋은 등록되지 않은 채 PR #57이 main에 들어갔다. 지적마다 뒤의 commit이 고쳤는지, registry의 줄이 지니는지를 보았다(자리의 행 번호는 `14d4b8a`의 것이다).
+
+| 지적 | 보고서가 적은 자리와 처분 | 뒤의 commit이 고쳤는가 | registry의 줄이 지니는가 | 지금 |
+|---|---|---|---|---|
+| L1 (Low) "The frequency of Ctrl-C outcomes exceeds the recorded evidence" | 자리: `docs/adr/ADR-026.md:8`, 이 파일 394·398행. 처분: "Backlog. Describe both possible results without assigning frequency unless the underlying measurements support it." | 아니다. `git diff 14d4b8a origin/main -- docs/adr/ADR-026.md`가 비어 있고 이 파일의 그 두 행도 같다 | 아니었다. BL-279의 줄 `P1-004J / 확인하지 않은 것`은 terminal의 Ctrl-C를 돌려 보지 않았다는 것을 적고, ADR이 잦기를 말한다는 것은 적지 않는다 | **등록했다(늦은 등록)**: BL-279의 줄 `P1-004J Codex CLI 리뷰(14d4b8a) / L1 (low)` |
+| L2 (Low) "The exception for operator-supplied paths is stated too broadly" | 자리: `docs/adr/ADR-026.md:8`. 처분: "Backlog, together with the existing B-N6 path-display issue. Qualify the exception for diagnostics that directly interpolate the operator's path and for operating-system errors." | 아니다(같다) | 아니었다. B-N6은 BL-279의 줄 `P1-004J 2차 / reviewer B N6 (note)`이고 code가 경로 전체를 이스케이프한다는 사실을 적는다: ADR의 문장이 넓다는 것은 적지 않는다 | **등록했다(늦은 등록)**: BL-279의 줄 `P1-004J Codex CLI 리뷰(14d4b8a) / L2 (low)` |
+| L3 (Low) "Repeated-signal troubleshooting assumes a repository exists" | 자리: `docs/runbooks/RECOVERY.md:183`(3단계). 처분: "Backlog. Direct repeated version-check signals toward the host Git executable and execution environment. Reserve repository-specific investigation for repository checks." | 아니다. 그 파일의 183행은 `14d4b8a`와 main이 같다(그 사이에 바뀐 것은 PR #56이 표에 더한 `cancelled` 행 하나다) | 아니었다 | **등록했다(늦은 등록)**: BL-279의 줄 `P1-004J Codex CLI 리뷰(14d4b8a) / L3 (low)` |
+
+BL-279는 SCHEDULED 그대로이고 줄은 23 → 26이다. 그 항목에 둔 까닭은 항목의 `note`에 있다(셋 모두 그 항목이 이미 고치기로 한 ADR-026과 복구 runbook 3단계의 글이다). ADR-036 적용 세부 5는 merge 전의 등록을 요구한다: 이 등록은 그 뒤에 한 것이고 그렇게 적는다.
+
+**2. 장부에 더한 회차.** [`review_findings.json`](review_findings.json)의 rounds는 3 → 8, findings는 34 → 46, observations는 26 → 28이 되었고 `confirmations`가 생겼다. 앞의 줄들은 바꾸지 않았다.
+
+| 회차 | head | 누가 | 판정 | 지적과 처분 |
+|---|---|---|---|---|
+| 4차 | `14d4b8a` | Codex CLI(조정 agent의 commit 넷) | PASS | L1–L3(low): BL-279의 줄(위 표) |
+| 5차 | `c91ee52` | Codex CLI, Claude reviewer(기록 확인. 두 PR을 한 보고서로 냈다) | PASS, PASS | Codex CLI의 low 둘(PR의 본문): 그 reviewer가 6차에서 고침을 확인했다("P1-004J — four corrections confirmed."). Claude reviewer L1(장부의 `where` 넷), L3(`delivery`의 낡은 문장): `e9249b1`이 고쳤고 그 reviewer가 6차에서 고친 것을 보았다고 적었다(닫는다는 낱말이 없어 fixed로 두었다). L2(번호만 옮긴 commit `4a8e61a`): 고칠 수 없다. BL-281의 줄로 등록했다(PR #58의 `f9a6662`와 한 줄이다). `4a8e61a`는 main의 이력에 없다(`git merge-base --is-ancestor 4a8e61a origin/main`이 1) |
+| 6차 | `e9249b1` | Codex CLI, Claude reviewer(기록 확인: merge 전의 마지막 확인) | PASS, PASS | Codex CLI의 low 둘(15개와 17개, `delivery`의 여섯 칸): `a9636b8`이 고쳤고 그 reviewer가 7차에서 확인했다("I verified the earlier corrections concerning 15 versus 17 files, four retained delivery values versus six updated fields, and eight conflicted files versus three combined-diff files."). Claude reviewer L1(BL-276의 낡은 까닭): `a9636b8`이 `note`를, 이 변경이 `dependencies`와 `activation_condition`을 고쳤다. 확인 전이다. L2(여덟 파일): `a9636b8`이 고쳤다. 확인 전이다(Codex CLI가 본 것은 그 reviewer의 확인이 아니다) |
+| 7차 | `47b8a6d` | PR #58의 기록 확인 리뷰(이 task의 merge 뒤의 기록 `a9636b8`이 그 PR의 branch에 있다) | FAIL, FAIL | 지적은 task P1-005C의 장부의 5차에 있다. 이 task에 닿는 것: Codex CLI M1(medium)과 Claude reviewer L1(low), 둘 다 BL-141의 닫음 |
+| 8차 | main `14ac171` | Claude reviewer(새 문맥, B-M4의 확인) | "B-M4: CLOSED" | 아래 3 (2026-12-26 고침: 기술적 증거다. 닫음은 10차다: 아래 "B-M4의 닫음: 낸 reviewer(Codex CLI)의 처분 (2026-12-26)") |
+
+**3. B-M4의 확인.** PR #58의 `47b8a6d`의 리뷰에서 Codex CLI가 이 task의 닫음을 medium으로 냈다(M1): BL-141의 출처인 B-M4를 낸 reviewer의 확인 없이 닫혔다. 조정 agent가 그 확인을 새 문맥의 reviewer에게 맡겼다. (2026-12-26 고침: 이 확인은 기술적 증거이고 B-M4의 닫음이 아니다. PR #58의 `e90486c`의 재확인에서 두 reviewer가 그렇게 냈다. 닫음은 그 뒤 B-M4를 낸 reviewer의 자리에서 Codex CLI가 냈다(main `14ac171`, "B-M4: CLOSED"): 아래 "B-M4의 닫음: 낸 reviewer(Codex CLI)의 처분 (2026-12-26)".)
+
+| 물음 | 답 |
+|---|---|
+| B-M4를 낸 것은 누구인가 | Codex CLI. task P1-004C의 리뷰(Codex 6차, Part B)의 medium이다. ADR-026 한계 25, registry의 BL-141 |
+| 그 수정을 구현한 것은 누구인가 | Codex CLI(이 task. PR #57) |
+| 확인한 것은 누구인가 | 새 문맥의 Claude reviewer. 보고서가 자기를 이렇게 적는다: "Reviewer: Claude (fresh context, other provider than the finding's reviewer and the fix's implementer)". **B-M4를 낸 reviewer가 아니다.** 구현한 공급자는 자기 변경을 리뷰하지 않으므로(ADR-027) 다른 공급자가 했다 |
+| 어느 commit에서 | main `14ac1718d6c48ae2c7d473df9a6d0afa139021ac`(보고서: "`git rev-parse HEAD` = `14ac1718d6c48ae2c7d473df9a6d0afa139021ac`") |
+| 판정 | 보고서의 첫 줄 "B-M4: CLOSED". 새 지적: "None at high or medium." |
+| 까닭으로 적은 것 | 보고서의 "Reason"의 첫 항목: "The only code that reads the inventory is `backup.Database` (`internal/backup/inventory.go:93`). It now runs `SET LOCAL quote_all_identifiers = off` (`inventory.go:62`) inside the read-only REPEATABLE READ transaction, before any catalogue read." 넷째 항목: "Run against PostgreSQL 18.7: the pre-fix code refuses `create` and the `verify --role` read with the setting on; HEAD seals and verifies. A set sealed by the pre-fix code verifies unchanged with HEAD under the setting on." |
+| 돌린 것 | 보고서의 "What I ran"(macOS arm64, Go 1.27.5, Docker. 저장소의 통합 test script와 같은 digest로 고정한 postgres:18.7 image를 쓰는 따로 둔 runner로 package 하나씩 돌렸다고 적었다): 1. HEAD에서 수정의 test 셋, exit 0("--- PASS: TestSetSealedBeforeQuoteSetting", "--- PASS: TestInventoryErrorFilter", "--- PASS: TestInventoryQuoteAllIdentifiers"). 2. HEAD에서 package 전체 `./internal/backup/...`, exit 0. 3. 수정 전의 inventory.go(`git show 14ac171^:internal/backup/inventory.go`)를 `-overlay`로 덮은 같은 test, exit 1("inventory_integration_test.go:119: cannot seal with quoting on the name of this role needs quotes in SQL", "--- FAIL: TestInventoryQuoteAllIdentifiers"). 4. 자기의 probe(수정 전의 package 전체를 `internal/backup/baseline`으로 덮었다), "--- PASS: TestReviewBM4"가 두 번: 수정 전의 code는 `SET quote_all_identifiers = on`인 session에서 Create와 inventory 읽기를 거부한다("The finding reproduces."), HEAD는 그 session에서 봉인하고 읽는다, 수정 전의 code가 봉인한 세트가 설정이 켜진 채 HEAD의 Verify를 통과하고 그 반대도 그렇다, 두 inventory가 같다(reflect.DeepEqual), 실패한 capture 뒤에도 연결이 idle이고 쓸 수 있으며 설정이 켜져 있다, login에 설정을 저장한 경우(ALTER ROLE … IN DATABASE … SET: ADR의 조건)와 container의 실제 pg_dump 18.7로도 수정 전의 code는 거부하고 HEAD는 봉인하고 검증한다. 5. HEAD에서 실제 CLI와 pg_dump·pg_restore로 도는 복구 연습 `TestBackupRestore`, exit 0. 6. `gh run list --commit 14ac171…`(읽기만): ci, push, completed, success. 7. checkout의 `git status --short`가 비어 있고 남은 container가 없다 (2026-12-26 고침, PR #58의 `e90486c`의 재확인의 Codex CLI N4: 보고서의 글은 "`git status --short` in the checkout is empty; no container with my label is left."다. 그 reviewer의 label을 단 container가 남지 않았다는 말이고 다른 container까지 보았다는 말이 아니다) |
+| 하지 않은 것 | 보고서의 "Not checked": "The full `make test-integration` (only `internal/backup` whole, plus `TestBackupRestore` of `internal/configrepo`)." "The `controlplane` binary itself under the setting on. The setting-on runs call `backup.Create`, `backup.Database` and `backup.Verify`, which are the functions the CLI calls; the CLI ran only at default settings in the drill." "Restoring an archive dumped under the setting on and comparing the restored database." "The setting turned on in `postgresql.conf` or by `ALTER SYSTEM` (same session GUC as what I tested, but not run)." "The superuser `postgres` was both login and role, as in the repository's test; a separate NOLOGIN backup role with a member login was not run with the setting on." "Linux beyond the CI result; Windows." "The other session settings of the same kind (`standard_conforming_strings`: BL-279) are outside B-M4." "The registry fields of BL-141 (status, `verification_evidence`) are not mine to change, and I did not." 읽기만 한 것으로 적은 것 가운데: Codex의 그 보고서의 원문은 저장소에 그 행과 한계 25 밖에 없다, 어느 PostgreSQL 함수가 그 설정을 따르는지는 오늘의 문서가 아니라 자기의 지식이다, `TestSetSealedBeforeQuoteSetting`의 manifest는 줄인 fixture이고 그 byte가 어디서 왔는지 증명할 수 없다(실제의 대조는 자기의 P6과 P7이다) |
+| 관찰 | 하나(low, backlog). 새 것이 아니라고 적었다: "already registered as BL-279 (not new)". inventory의 줄을 수정 전의 code에 대어 쥐는 남는 test가 없다는 것이고 BL-279의 줄 `P1-004J 1차 / reviewer A L5 (c) (관찰, 결함 아님)`와 `P1-004J 1차 / reviewer B L6의 남는 test (low)`가 지닌다 |
+
+**이 확인이 닫는 규칙을 채우는가.** 이 기록은 판정하지 않는다. 규칙의 글은 "결함을 낸 reviewer가 닫는다"이고(ADR-035 결정 5와 적용 세부 4, ADR-036 적용 세부 5) 확인한 것은 낸 reviewer가 아니라 수정을 본 다른 공급자의 reviewer다. 낸 reviewer(Codex CLI)가 곧 그 수정의 구현자여서 그렇게 했다: 조정 agent의 결정이고 O1의 확인(BL-276)과 같은 방식이다. **PR #58의 기록을 다시 보는 두 reviewer가 이것이 규칙을 채우는지를 판정한다.** 채우지 않는다고 나오면 이 task를 IN_REVIEW로, BL-141과 BL-182를 READY로 되돌리고 수와 기록을 되돌린다(PR #57의 merge, 승인, CI의 사실은 남긴다). (2026-12-26 고침: 판정이 났다. 두 reviewer 모두 채우지 않는다고 냈다. Codex CLI: "The confirmation does not satisfy the written closure rule." Claude reviewer: "No, not as written." 둘 다 이 확인이 기술적 증거로는 충분하다고 적었다. 되돌리지는 않았다: 그 뒤 Codex CLI가 B-M4를 낸 reviewer의 자리에서 닫았다. 아래 "B-M4의 닫음: 낸 reviewer(Codex CLI)의 처분 (2026-12-26)".)
+
+**그대로 둔 것.** task P1-004J는 DONE, BL-141과 BL-182는 VERIFIED_DONE이다. BL-141의 `verification_evidence`와 `note`에 이 확인을 옮겼다(앞의 글 "Codex CLI가 reviewer로서 이 수정을 닫는다고 적은 보고서는 없다"는 그대로 참이다: 확인한 것은 Codex CLI가 아니다) (2026-12-26 고침: 이제 그 보고서가 있다. 아래 "B-M4의 닫음: 낸 reviewer(Codex CLI)의 처분 (2026-12-26)"). 이 directory의 [`registry_rules_check.txt`](registry_rules_check.txt)와 [`conservation_check.txt`](conservation_check.txt)는 PR #57의 마지막 commit 때의 출력 그대로다: 이 변경의 tree의 출력은 [`../P1-005C/`](../P1-005C/registry_rules_check.txt)에 있다. 바꾼 파일과 돌린 검사는 [P1-005C의 증거](../P1-005C/README.md)의 "기록 확인 리뷰(47b8a6d)의 지적을 고침 (2026-12-26)"에 있다(같은 commit이다).
+
+### B-M4의 닫음: 낸 reviewer(Codex CLI)의 처분 (2026-12-26)
+
+PR #58의 branch에서 적었다(이 task의 PR #57은 main에 들어가 있다). 기록을 쓴 agent의 일이고 독립 리뷰는 따로 받는다. 보고서는 저장소에 없고 조정 agent의 작업 directory에 있다: 전문을 읽고 옮겼다. 따옴표 안의 영어 문장은 보고서의 글 그대로다.
+
+**왜.** PR #58의 `e90486c`의 재확인에서 두 reviewer가 위 "3. B-M4의 확인"의 확인이 닫는 규칙을 채우지 않는다고 냈다(Codex CLI: M1 "NOT CLOSED". Claude reviewer: M-A, medium). 낸 reviewer가 아닌 reviewer의 "CLOSED"는 그 reviewer의 기술적 결론이고 닫는 권한은 넘어가지 않는다. 둘 다 무엇이 닫는지를 같게 적었다: Codex CLI reviewer가 main `14ac171`의 고친 diff를 다시 보고 제 처분을 낸다. 조정 agent가 그것을 청했다.
+
+**1. 처분.** 장부의 `closings`와 같은 글이다.
+
+| | |
+|---|---|
+| 지적 | B-M4(medium). task P1-004C의 독립 리뷰(Codex). 이 장부의 회차에서 낸 지적이 아니다. 보고서가 적는 앞의 경위: "5b, lines 83–100 raise the inventory quoting defect and require transaction-scoped normalization and regression coverage." "6a, line 66, and 6b, line 97 accept the documented limitation for P1-004C because it fails closed, describes recovery, and retains follow-up work. That acceptance did not establish an implementation fix." |
+| 닫은 쪽 | Codex CLI, B-M4를 낸 reviewer의 자리에서 |
+| 어느 commit | main 14ac1718d6c48ae2c7d473df9a6d0afa139021ac(보고서: "Reviewed commit — `14ac1718d6c48ae2c7d473df9a6d0afa139021ac`", "Confirmed `HEAD` and `origin/main` are identical.") |
+| 판정 | 보고서의 첫 줄 "B-M4: CLOSED". 끝 줄: "Scoped verdict — PASS. B-M4 closed. Two earlier records lows remain unconfirmed on main." |
+| 그 reviewer의 글 | "Closure rationale. The corrected diff resolves the original medium defect without changing the sealed contract. I am closing the finding in the originating reviewer role under ADR-018 decision 3, ADR-035 decision 5 and application detail 4, and ADR-036 application detail 5. ADR-027's cross-provider requirement remains applicable to the implementation's independent review. This disposition does not substitute for that review." |
+| 읽고 판정한 것 | 보고서의 "Corrected implementation"의 표(읽고 판정한 것): inventory를 읽는 모든 길이 인용을 끈다("PASS. `cmd/controlplane/backup.go:201,229` and the restore drill use the shared `backup.Database` implementation."), transaction의 범위("PASS."), catalogue의 호환("PASS. `catalog.sql` has identical Git blob `80c3de828542c15a44f5b3fc50091a0ea55af52f` before and after the fix. The setting is the only change in `inventory.go`."), 봉인의 형식("PASS. Format remains 3."), 회귀 test의 민감도("PASS by reading only.": 수정이 없으면 그 test가 실패한다는 것은 읽어서 판정했고 돌린 것이 아니다) |
+| 돌린 것 | 보고서의 "Executed verification"의 표: `git diff --check 14ac171^ 14ac171` PASS, 바뀐 Go 파일 넷의 `gofmt -l` PASS, `go test -mod=readonly -count=1 ./internal/backup` PASS, 같은 package의 `-race` PASS, `go test -mod=readonly -count=1 -run '^TestBackup' ./cmd/controlplane` PASS(test 넷), integration tag의 compile과 인용된 role·옛 manifest·오류 걸러내기의 test PASS, `go vet -mod=readonly -tags integration ./internal/backup ./cmd/controlplane` PASS, 자기의 호환 test PASS("Independent parent-writer / HEAD-reader compatibility test": 저장소 밖의 Go overlay로 부모의 구현이 fixture를 봉인하고 HEAD가 파일 검증, inventory 대조, role 목록을 했다. "PostgreSQL was simulated in that fixture.") |
+| 돌리지 못한 것 | 보고서: Control Plane의 단위 test 전체는 "Sandbox-blocked listener tests. Remaining tests passed with four listener tests excluded." `scripts/test-integration.sh`(inventory의 test만 골라서)는 "BLOCKED — Docker socket permission denied". "I did not execute live PostgreSQL inventory capture, the pre-fix PostgreSQL mutation, or the restore drill." "I did not inspect #58's branch contents, rerun CI or establish full merge readiness." |
+| 실제 PostgreSQL에 댄 실행 | 위 "3. B-M4의 확인"의 새 문맥의 Claude reviewer가 돌렸다(수정 전의 code의 거부, 수정 전의 code가 봉인한 세트의 검증, 복구 연습). 그 확인은 기술적 증거이고(그 reviewer의 보고서) 닫음이 아니다 |
+| 기록 작성 agent가 확인하지 못한 것 | 이 처분을 낸 것이 task P1-004C의 리뷰를 한 바로 그 session인지, task P1-004J의 수정을 구현한 session과 다른지는 기록 작성 agent가 확인하지 못했다. 조정 agent가 맡긴 방식이고, 보고서는 낸 reviewer의 자리에서 닫는다고 적으며 구현의 독립 리뷰를 대신하지 않는다고 적는다(구현의 독립 리뷰는 이 장부의 1–3차다: 두 Claude reviewer) |
+
+**2. 같은 보고의 둘째 부분: 그 reviewer가 앞의 기록 확인 리뷰 둘에서 낸 low 넷의 공식 처분.** e90486c의 기록은 그 넷을 `closed_by_reviewer`로 적었고 재확인의 Codex CLI가 그것을 medium으로 냈다(N1: 근거가 고침의 확인이었고 그 보고서는 "Formal closure remains with the reviewers who raised the findings."라고 스스로 적는다). 넷을 공식 처분으로 다시 적었다.
+
+| 장부의 지적 | 공식 처분 | 장부의 지금 |
+|---|---|---|
+| 5차 `low 1 (PR의 리뷰 표)` | "CLOSED" | `closed_by_reviewer`, 10차 |
+| 5차 `low 2 (두 PR의 본문)` | "CLOSED" | `closed_by_reviewer`, 10차 |
+| 6차 `low 1 (HANDOFF의 15개)` | "NOT CLOSED": "Main still lacks the qualification. Any correction confined to #58 cannot be confirmed here." | `fixed`. 고침은 PR #58의 branch에 있다(기록 commit `a9636b8`). 그 reviewer의 확인을 기다린다 |
+| 6차 `low 2 (delivery의 여섯 칸)` | "NOT CLOSED": "Main retains the inaccurate sentence. Any correction confined to #58 cannot be confirmed here." | `fixed`. 고침은 PR #58의 branch에 있다(기록 commit `a9636b8`). 그 reviewer의 확인을 기다린다 |
+
+**3. 장부.** 9차(PR #58의 `e90486c`의 재확인: 지적은 task P1-005C의 장부의 6차에 있다)와 10차(이 처분 보고)를 더했다. `closings`가 생겼다(하나). 8차의 `range`와 `confirmations`에 날짜를 단 글을 더했다: 그 확인은 기술적 증거다. findings는 46 그대로이고 그 넷의 처분만 바뀌었다(앞의 인용은 `round_6`, `round_7`에 남겼다).
+
+**그대로 둔 것.** task P1-004J는 DONE, BL-141과 BL-182는 VERIFIED_DONE이다: 되돌리지 않았다. PR #57의 merge, 승인, CI의 사실은 그대로다. 그 reviewer가 적은 대로 main의 이 장부는 1–3차만 지닌다("Main contains only rounds 1–3."): 4차–10차는 PR #58이 main에 들어가면 함께 간다. 바꾼 파일과 돌린 검사는 [P1-005C의 증거](../P1-005C/README.md)의 "재확인(e90486c)의 지적을 고침과 B-M4의 닫음 (2026-12-26)"에 있다(같은 commit이다).
+
+**덧붙임 (2026-12-26, PR #58의 `cfc2512`의 재확인 뒤. PR #58의 branch에서 적었다).** 두 reviewer가 위의 닫음을 다시 보았고 둘 다 닫는 규칙을 채운다고 냈다. Codex CLI: "I accept the recorded originating-reviewer disposition." "BL-141 and BL-182 may remain VERIFIED_DONE. P1-004J may remain DONE." Claude reviewer: "M-A: does the Codex CLI disposition meet the closing rule?"에 "Yes." 위 표의 "기록 작성 agent가 확인하지 못한 것"(그 처분을 낸 session)은 그대로 남는 한계다: Claude reviewer는 저장소로는 세울 수 없고 규칙이 묻는 것이 아니라고 적었고("This is not a defect."), Codex CLI는 확인하지 않았다고 적었다. 위 "2"의 표에서 확인을 기다리던 둘(6차의 `low 1 (HANDOFF의 15개)`, `low 2 (delivery의 여섯 칸)`)은 Codex CLI가 PR #58의 `cfc2512`에서 그 두 자리를 보고 닫았다: "I now formally close the remaining two lows on `cfc2512`." 장부에 11차를 더했고 그 둘은 `closed_by_reviewer`(11차)다. 두 reviewer가 low로 낸 것(앞의 처분의 칸이 덮였다)을 고쳤다: 처분이 바뀐 넷은 앞의 처분을 통째로 `disposition.earlier`에 지닌다. 바꾼 파일과 돌린 검사는 [P1-005C의 증거](../P1-005C/README.md)의 "재확인(cfc2512)의 지적을 고침 (2026-12-26)"에 있다(같은 commit이다).
