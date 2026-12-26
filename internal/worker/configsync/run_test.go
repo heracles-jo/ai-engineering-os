@@ -3228,6 +3228,49 @@ func TestWhatIsLeftWhenAPartIsSent(t *testing.T) {
 			t.Fatalf("%d publications after the look that follows", len(e.plane.published))
 		}
 	})
+	// The bound itself. Since a look does not send what it found first
+	// (above), the case before this one no longer tells a look that asks
+	// once more from one that asks for as long as something went: there
+	// the third publication would have been of c.md, which that look
+	// found. Here every change was found by an earlier look. p.md, written
+	// in place, needs 6 s and goes alone at 8 s; a.md, removed at 5 s, may
+	// go alone at 9 s; b.md, removed at 7.5 s, is ripe at 9.5 s. The look
+	// at 8 s sends p.md, which takes 1 s, then a.md, which takes 1 s: at
+	// 10 s b.md is ripe, and it waits for the next look.
+	t.Run("a rest that ripens while the second publication is sent waits for the next look", func(t *testing.T) {
+		t.Parallel()
+		e, c := d2(t)
+		e.syncer.unsureAge = 6 * time.Second
+		e.write("personal/p.md", "p1\n")
+		e.mustOnce()
+		c.pass(5 * time.Second)
+		e.remove("personal/a.md")
+		e.mustOnce()
+		c.pass(2500 * time.Millisecond)
+		e.remove("personal/b.md")
+		e.mustOnce()
+		if len(e.plane.published) != 0 {
+			t.Fatalf("%d publications before any change may go alone", len(e.plane.published))
+		}
+		c.pass(500 * time.Millisecond)
+		e.plane.onPublish = func() { c.pass(time.Second) }
+		e.mustOnce()
+		if len(e.plane.published) != 2 {
+			t.Fatalf("%d publications by one look", len(e.plane.published))
+		}
+		first, second := e.plane.sentFiles(t, 0), e.plane.sentFiles(t, 1)
+		if first["p.md"] != "p1\n" || first["a.md"] != "a0\n" || second["a.md"] != "" || second["b.md"] != "b0\n" {
+			t.Fatalf("published %v, then %v", first, second)
+		}
+		if !e.syncer.unconfirmed || e.syncer.ripe.After(c.at) {
+			t.Fatalf("left to be confirmed %v at %s; want at a time that is past (now is %s)", e.syncer.unconfirmed, e.syncer.ripe, c.at)
+		}
+		e.plane.onPublish = nil
+		e.mustOnce()
+		if got := e.plane.sentFiles(t, 2); len(e.plane.published) != 3 || got["b.md"] != "" || got["p.md"] != "p1\n" {
+			t.Fatalf("%d publications after the look that follows; the last holds %v", len(e.plane.published), got)
+		}
+	})
 	t.Run("a part that was not taken: nothing more is sent by that look", func(t *testing.T) {
 		t.Parallel()
 		e, c, _ := begin(t)
