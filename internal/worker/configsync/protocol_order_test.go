@@ -275,3 +275,63 @@ func TestAPathThatWaitsSaysSoOnTheDiskBeforeAnythingElse(t *testing.T) {
 	}
 	t.Logf("boundaries after the record that the path waits: %q", after)
 }
+
+// The same where no boundary follows the record (Codex R9-M5). The Worker
+// stopped after its move; a directory on the way was replaced while it
+// was down; the recovery finds the way not proven, records that the path
+// waits and marks the path in the record of the scope. Nothing it does
+// after that record would flush the log for it: the record is flushed
+// for its own sake. Once the record of the scope holds the mark, the log
+// as a stop of the machine would leave it tells that the path waits.
+func TestAPathThatWaitsAfterAStopSaysSoOnTheDiskBeforeItsMark(t *testing.T) {
+	t.Parallel()
+	for _, change := range wayChanges {
+		t.Run(change.name, func(t *testing.T) {
+			t.Parallel()
+			c := newWayCell(t, wayOps[0])
+			logAt := filepath.Join(c.state, logFile)
+			var durable int64
+			logSyncFaults.Store(c.state, func() error {
+				if info, err := os.Stat(logAt); err == nil {
+					durable = info.Size()
+				}
+				return nil
+			})
+			t.Cleanup(func() { logSyncFaults.Delete(c.state) })
+			waits := func(n int64) bool {
+				last := false
+				for _, r := range protoRecords(t, logAt, n) {
+					if r.Path == wayPath && r.Step != nil {
+						last = r.Step.Unproven
+					}
+				}
+				return last
+			}
+			_ = c.apply(func(step, p string) error {
+				if step == "after" && p == wayPath {
+					panic(crash{})
+				}
+				return nil
+			})
+			if got := fileHoldsOrNone(c.dir, wayPath); got != wayOps[0].after {
+				t.Fatalf("the Worker did not stop after its move (the path holds %q): the test does not run what it names", got)
+			}
+			if err := change.do(c.dir); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := c.restart(nil); err == nil {
+				t.Fatal("the recovery ended though a directory on the way was replaced")
+			}
+			if _, marked := c.record().Uncertain[wayPath]; !marked {
+				t.Fatal("the path is not marked in the record of the scope: the test does not run what it names")
+			}
+			if !waits(-1) {
+				t.Fatal("the log does not tell that the path waits")
+			}
+			if !waits(durable) {
+				info, _ := os.Stat(logAt)
+				t.Fatalf("the record of the scope holds the mark, and the log on the disk (%d of %d bytes) does not tell that the path waits", durable, info.Size())
+			}
+		})
+	}
+}
