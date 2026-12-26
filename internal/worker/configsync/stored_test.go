@@ -13,9 +13,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
-	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
@@ -520,106 +518,66 @@ func TestStoredNothingThisWorkerLeavesIsReadByMain(t *testing.T) {
 }
 
 // The moment between. This Worker starts on the state of main (records
-// of version 2, a revision to apply) and stops dead at the n-th step, for
-// every n up to the end of its first look. A scope whose record main
-// still reads then holds nothing this Worker did: its state (but for the
-// repository, which holds objects and no decision) and its directory are
-// as main left them. So main, put back at any such moment, meets either
-// its own state or a record it does not read.
+// of version 2, a revision to apply), and may stop dead at any step of its
+// first look. What a stop at a step leaves is what is on the disk when the
+// look comes to that step, so one look is looked at, at every step. A
+// scope whose record main still reads then holds nothing this Worker did:
+// its state (but for the repository, which holds objects and no decision)
+// and its directory are as main left them. So main, put back at any such
+// moment, meets either its own state or a record it does not read.
 func TestStoredAStoppedUpgradeLeavesMainItsOwnStateOrARecordItDoesNotRead(t *testing.T) {
 	t.Parallel()
-	start := func(t *testing.T) (*env, map[string]map[string]string) {
-		e := r5Both(t)
-		for _, sc := range []*Scope{e.personal, e.shared} {
-			e.editRecord(sc, func(m map[string]any) { m["version"] = 2 })
-		}
-		e.plane.publish(e.personal, map[string]string{"a.md": "A2\n", "n/new.md": "N\n"})
-		e.plane.publish(e.shared, map[string]string{"a.md": "A2\n", "b.md": "b1\n"})
-		e.write("personal/"+tmpDir+"/0", "left by main in its staging directory\n")
-		e.restart()
-		before := map[string]map[string]string{}
-		for _, sc := range e.plane.scopes {
-			before[sc.Kind+" state"] = storedTree(t, filepath.Join(e.stateDir, ledgerDir, sc.ID))
-			before[sc.Kind+" files"] = storedTree(t, e.path(kindDirs[sc.Kind]))
-		}
-		return e, before
+	e := r5Both(t)
+	for _, sc := range []*Scope{e.personal, e.shared} {
+		e.editRecord(sc, func(m map[string]any) { m["version"] = 2 })
 	}
-	stopAt := func(e *env, n int) (stopped bool) {
-		asked := 0
-		e.syncer.fault = func(string, string) error {
-			if asked++; asked-1 == n {
-				panic(crash{})
-			}
-			return nil
-		}
-		defer func() {
-			if r := recover(); r != nil {
-				if _, ours := r.(crash); !ours {
-					panic(r)
-				}
-				stopped = true
-			}
-		}()
-		_ = e.once()
-		return false
-	}
-	outside := func(tree map[string]string) map[string]string {
-		out := map[string]string{}
-		for p, sum := range tree {
-			if p != repoDir && !strings.HasPrefix(p, repoDir+"/") {
-				out[p] = sum
+	e.plane.publish(e.personal, map[string]string{"a.md": "A2\n", "n/new.md": "N\n"})
+	e.plane.publish(e.shared, map[string]string{"a.md": "A2\n", "b.md": "b1\n"})
+	e.write("personal/"+tmpDir+"/0", "left by main in its staging directory\n")
+	e.restart()
+	outside := func(sc *Scope) map[string]string {
+		out := storedTree(t, filepath.Join(e.stateDir, ledgerDir, sc.ID))
+		for p := range out {
+			if p == repoDir || strings.HasPrefix(p, repoDir+"/") {
+				delete(out, p)
 			}
 		}
 		return out
 	}
-	// How many steps the first look asks about.
-	steps := 0
-	{
-		e, _ := start(t)
-		e.syncer.fault = func(string, string) error { steps++; return nil }
-		_ = e.once()
+	state, files := map[string]map[string]string{}, map[string]map[string]string{}
+	for _, sc := range e.plane.scopes {
+		state[sc.Kind], files[sc.Kind] = outside(sc), storedTree(t, e.path(kindDirs[sc.Kind]))
 	}
-	if steps < 10 {
-		t.Fatalf("%d steps: the look did not come to what the test asks about", steps)
-	}
-	var kept atomic.Int32
-	t.Run("stops", func(t *testing.T) {
-		for n := range steps {
-			t.Run(strconv.Itoa(n), func(t *testing.T) {
-				t.Parallel()
-				e, before := start(t)
-				if !stopAt(e, n) {
-					t.Fatal("the look did not stop")
-				}
-				for _, sc := range e.plane.scopes {
-					raw, err := os.ReadFile(filepath.Join(e.stateDir, ledgerDir, sc.ID, ledgerFile))
-					if err != nil {
-						t.Fatal(err)
-					}
-					if !mainReadsRecord(raw, sc.ID, sc.Kind) {
-						continue
-					}
-					kept.Add(1)
-					if d := storedDiff(outside(before[sc.Kind+" state"]), outside(storedTree(t, filepath.Join(e.stateDir, ledgerDir, sc.ID)))); len(d) != 0 {
-						t.Errorf("main reads the %s record, and its state holds what this Worker did: %q", sc.Kind, d)
-					}
-					if d := storedDiff(before[sc.Kind+" files"], storedTree(t, e.path(kindDirs[sc.Kind]))); len(d) != 0 {
-						t.Errorf("main reads the %s record, and its directory holds what this Worker did: %q", sc.Kind, d)
-					}
-				}
-			})
+	steps, kept := 0, 0
+	e.syncer.fault = func(step, p string) error {
+		steps++
+		for _, sc := range e.plane.scopes {
+			if !mainReadsRecord(e.rawRecord(sc), sc.ID, sc.Kind) {
+				continue
+			}
+			kept++
+			if d := storedDiff(state[sc.Kind], outside(sc)); len(d) != 0 {
+				t.Errorf("step %d (%s %s): main reads the %s record, and its state holds what this Worker did: %q", steps, step, p, sc.Kind, d)
+			}
+			if d := storedDiff(files[sc.Kind], storedTree(t, e.path(kindDirs[sc.Kind]))); len(d) != 0 {
+				t.Errorf("step %d (%s %s): main reads the %s record, and its directory holds what this Worker did: %q", steps, step, p, sc.Kind, d)
+			}
 		}
-	})
-	// The test asks something only where a record was still main's.
-	if kept.Load() < 4 {
-		t.Fatalf("at %d of %d stops a record was still one main reads: the test did not come to what it asks about", kept.Load(), steps)
+		return nil
 	}
-	t.Logf("%d stops; %d times a scope's record was still one main reads", steps, kept.Load())
+	_ = e.once()
+	// The test asks something only where a record was still main's.
+	if steps < 10 || kept < 4 {
+		t.Fatalf("%d steps, at %d of them a record was still one main reads: the look did not come to what the test asks about", steps, kept)
+	}
+	t.Logf("%d steps; %d times a scope's record was still one main reads", steps, kept)
 }
 
 // The cell of a scope that is refused (owner decision 29, item 4: the
 // file system of its directory exchanges no files): what an earlier build
 // left for it is left as it is, byte for byte, and is said to be there.
+// (Nothing of the journal is read there, so each version is run once: the
+// two scopes and the two versions of the record take turns.)
 // The journals are the ones main and the development builds wrote, the
 // record beside each is of this Worker's version or of the version
 // before, and a file is left in the staging directory. At every look the
@@ -631,7 +589,7 @@ func TestStoredAStoppedUpgradeLeavesMainItsOwnStateOrARecordItDoesNotRead(t *tes
 // which does nothing there. The other scope is followed.
 func TestStoredWhatAnEarlierBuildLeftInARefusedScopeIsLeft(t *testing.T) {
 	t.Parallel()
-	for _, f := range []struct{ name, journal, log string }{
+	for n, f := range []struct{ name, journal, log string }{
 		{"version 1 of main, stopped before a file was placed", "main-b0eca3d/journal-stopped.json", ""},
 		{"version 1 of main, stopped after the last", "main-b0eca3d/journal-placed.json", ""},
 		{"version 2 of 86c0978", "dev-86c0978/journal.json", ""},
@@ -640,8 +598,11 @@ func TestStoredWhatAnEarlierBuildLeftInARefusedScopeIsLeft(t *testing.T) {
 		{"version 4 of 851c537", "dev-851c537/journal.json", "dev-851c537/journal.log"},
 		{"version 4 of 9a1f65f", "dev-9a1f65f/journal.json", "dev-9a1f65f/journal.log"},
 	} {
-		for _, kind := range []string{"user", "tenant"} {
-			for _, older := range []bool{true, false} {
+		for k, kind := range []string{"user", "tenant"} {
+			for o, older := range []bool{true, false} {
+				if n%4 != 2*k+o {
+					continue
+				}
 				t.Run(f.name+", "+kindDirs[kind]+map[bool]string{true: ", record of version 2"}[older], func(t *testing.T) {
 					t.Parallel()
 					e := r5Both(t)

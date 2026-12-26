@@ -328,7 +328,7 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 	}
 	t.Parallel()
 	most := math.Nextafter(1, 0)
-	for _, c := range []struct {
+	cases := []struct {
 		name, how string
 		truncated bool
 		busyFrom  time.Duration // when another file is saved from, after the save; 0 for never
@@ -339,85 +339,101 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 		{"another file saved the whole time, a lost word", "deaf", false, time.Nanosecond, 24800 * time.Millisecond},
 		{"a glance that stops first, a lost word", "deaf", true, 0, 25600 * time.Millisecond},
 		{"a glance that stops first, another file saved near the ripening, a lost word", "deaf", true, 14 * time.Second, 27600 * time.Millisecond},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			e := newEnv(t)
-			e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "busy.md": "b\n"})
-			other := e.peer()
-			tm := defaultTiming
-			// The two PCs' Control Plane is one: what they ask of it is
-			// kept apart by one lock.
-			mu := &sync.Mutex{}
-			first := e.run("deaf", DefaultInterval, func(s *served) {
-				s.tm, s.mu, s.chance = &tm, mu, func() float64 { return most }
-				if c.truncated {
-					// busy.md, and no further: notes.md is not known.
-					s.glanceLimit = 1
-				}
-			})
-			second := other.run(c.how, DefaultInterval, func(s *served) {
-				s.tm, s.mu, s.chance = &tm, mu, func() float64 { return most }
-			})
-			first.settle(t)
-			second.settle(t)
-			// Saved right after a look of the first PC ended: the look that
-			// finds it, where no glance does, is the latest one.
-			looks := first.looked()
-			waitFor(t, "a look of the first PC", func() bool { return first.looked() > looks })
-			writeInPlace(t, e.path("personal/notes.md"), "v2\n")
-			saved := time.Now()
-			if c.busyFrom > 0 {
-				ctx, stop := context.WithCancel(context.Background())
-				done := make(chan struct{})
-				go func() {
-					// The other file's saves: the load the test runs
-					// under, not a way to order it.
-					defer close(done)
-					select {
-					case <-ctx.Done():
-						return
-					case <-time.After(c.busyFrom):
-					}
-					for i := 0; ctx.Err() == nil; i++ {
-						writeInPlace(t, e.path("personal/busy.md"), string(rune('a'+i%26)))
-						time.Sleep(300 * time.Millisecond)
-					}
-				}()
-				defer func() { stop(); <-done }()
-			}
-			want := sha256Hex([]byte("v2\n"))
-			for {
-				got, err := os.ReadFile(other.path("personal/notes.md"))
-				if err == nil && string(got) == "v2\n" {
-					l := other.ledger(other.personal)
-					said := second.count(func() int {
-						for i := len(other.plane.reports) - 1; i >= 0; i-- {
-							if r := other.plane.reports[i]; r.ScopeID == other.personal.ID {
-								if r.AppliedRevisionID == l.RevisionID && !r.Failed {
-									return 1
-								}
-								return 0
-							}
-						}
-						return 0
-					})
-					if said == 1 && l.Files["notes.md"] == want {
-						break
-					}
-				}
-				if time.Since(saved) > 30*time.Second {
-					t.Fatal("not applied and reported on the other PC thirty seconds after the save")
-				}
-				time.Sleep(10 * time.Millisecond)
-			}
-			took := time.Since(saved)
-			t.Logf("saved to applied and reported on the other PC in %s (bound %s)", took.Round(10*time.Millisecond), c.bound)
-			if took > c.bound {
-				t.Fatalf("%s from the save to the other PC; the bound is %s", took, c.bound)
+	}
+	together(len(cases), func(i int) {
+		c := cases[i]
+		e := newEnv(t)
+		e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "busy.md": "b\n"})
+		other := e.peer()
+		tm := defaultTiming
+		// The two PCs' Control Plane is one: what they ask of it is
+		// kept apart by one lock.
+		mu := &sync.Mutex{}
+		first := e.run("deaf", DefaultInterval, func(s *served) {
+			s.tm, s.mu, s.chance = &tm, mu, func() float64 { return most }
+			if c.truncated {
+				// busy.md, and no further: notes.md is not known.
+				s.glanceLimit = 1
 			}
 		})
+		second := other.run(c.how, DefaultInterval, func(s *served) {
+			s.tm, s.mu, s.chance = &tm, mu, func() float64 { return most }
+		})
+		first.settle(t)
+		second.settle(t)
+		// Saved right after a look of the first PC ended: the look that
+		// finds it, where no glance does, is the latest one.
+		looks := first.looked()
+		waitFor(t, "a look of the first PC", func() bool { return first.looked() > looks })
+		writeInPlace(t, e.path("personal/notes.md"), "v2\n")
+		saved := time.Now()
+		if c.busyFrom > 0 {
+			ctx, stop := context.WithCancel(context.Background())
+			done := make(chan struct{})
+			go func() {
+				// The other file's saves: the load the test runs
+				// under, not a way to order it.
+				defer close(done)
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(c.busyFrom):
+				}
+				for i := 0; ctx.Err() == nil; i++ {
+					writeInPlace(t, e.path("personal/busy.md"), string(rune('a'+i%26)))
+					time.Sleep(300 * time.Millisecond)
+				}
+			}()
+			defer func() { stop(); <-done }()
+		}
+		want := sha256Hex([]byte("v2\n"))
+		for {
+			got, err := os.ReadFile(other.path("personal/notes.md"))
+			if err == nil && string(got) == "v2\n" {
+				l := other.ledger(other.personal)
+				said := second.count(func() int {
+					for i := len(other.plane.reports) - 1; i >= 0; i-- {
+						if r := other.plane.reports[i]; r.ScopeID == other.personal.ID {
+							if r.AppliedRevisionID == l.RevisionID && !r.Failed {
+								return 1
+							}
+							return 0
+						}
+					}
+					return 0
+				})
+				if said == 1 && l.Files["notes.md"] == want {
+					break
+				}
+			}
+			if time.Since(saved) > 30*time.Second {
+				t.Fatalf("%s: not applied and reported on the other PC thirty seconds after the save", c.name)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		took := time.Since(saved)
+		t.Logf("%s: saved to applied and reported on the other PC in %s (bound %s)", c.name, took.Round(10*time.Millisecond), c.bound)
+		if took > c.bound {
+			t.Fatalf("%s: %s from the save to the other PC; the bound is %s", c.name, took, c.bound)
+		}
+	})
+}
+
+// together runs n cases of a test at one time, and returns when all have
+// ended. It is for cases that do little but wait: as subtests in parallel
+// each would hold one of the few places the other tests run in (three on
+// the hosted macOS runner) for half a minute. A case that fails ends by
+// itself (t.Fatal ends its goroutine) and names itself.
+func together(n int, run func(i int)) {
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			run(i)
+		}()
 	}
+	wg.Wait()
 }
 
 // Changes saved together go together, though one of them could go after

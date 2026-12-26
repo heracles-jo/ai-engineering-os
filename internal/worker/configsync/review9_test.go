@@ -241,9 +241,11 @@ func TestR9WhatWasWrittenThroughTheStagingNameIsNotPublished(t *testing.T) {
 // only where neither holds a directory. The owner's condition (decision
 // 30: a user's data is not moved by force) is not met there, and the
 // owner has not decided that case. The test pins what holds, and does not
-// say that it is accepted. The table: the operation (a removal, a
-// replacement, the undoing of a replacement after the record failed) x
-// the Worker going on or dying at each boundary after the substitution.
+// say that it is accepted. The table: the operation (a replacement, the
+// undoing of a replacement after the record failed) x the Worker going on
+// or dying at each boundary after the substitution that leaves another
+// disk than the one before. (A removal does not move it:
+// TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverMoved.)
 // At every boundary the directory exists once, as the directory it was
 // (its inode), with its file: at its name, or in the staging directory.
 // When the look ends it is at its name; after a stop, when the next look
@@ -258,16 +260,17 @@ func TestR9ADirectoryWithContentPutAtAFilesPathInTheInstantOfTheMove(t *testing.
 		failRecord bool
 		move       int // which move at the path
 	}{
-		{"removal", map[string]string{"b.md": "b1\n"}, false, 1},
 		{"replacement", map[string]string{"a.md": "B\n", "b.md": "b1\n"}, false, 1},
 		{"the undoing of a replacement", map[string]string{"a.md": "B\n", "b.md": "b2\n"}, true, 2},
 	} {
 		t.Run(op.name, func(t *testing.T) {
 			t.Parallel()
 			// run makes the substitution, and stops the Worker at the
-			// stop-th boundary after it (-1: it goes on); it returns how
-			// many boundaries came after.
-			run := func(stop int) (after int) {
+			// stop-th boundary after it (-1: it goes on); it returns the
+			// boundaries after it at which a stop leaves another disk than
+			// at the one before (onDisk).
+			run := func(stop int) (stops []int) {
+				after, last := 0, ""
 				e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, op.after)
 				at := e.path("personal/a.md")
 				var ino uint64
@@ -313,6 +316,11 @@ func TestR9ADirectoryWithContentPutAtAFilesPathInTheInstantOfTheMove(t *testing.
 						if after == stop {
 							panic(crash{})
 						}
+						if stop < 0 {
+							if now := onDisk(t, nil, e.path("personal"), filepath.Join(e.stateDir, ledgerDir)); now != last {
+								stops, last = append(stops, after), now
+							}
+						}
 						after++
 					}
 					return nil
@@ -320,12 +328,8 @@ func TestR9ADirectoryWithContentPutAtAFilesPathInTheInstantOfTheMove(t *testing.
 				if ino == 0 || stopped != (stop >= 0) {
 					t.Fatalf("stop %d: substituted %v, stopped %v: the test does not run what it names", stop, ino != 0, stopped)
 				}
-				removal := op.name == "removal"
-				if removal && staged != 0 {
-					t.Errorf("stop %d: the directory was in the staging directory at %d of %d boundaries of a removal", stop, staged, after)
-				}
 				if stop < 0 {
-					if staged == 0 && !removal {
+					if staged == 0 {
 						t.Errorf("the directory never left its name: the test does not run what it names")
 					} else if staged > 0 {
 						t.Logf("the directory was in the staging directory at %d of %d boundaries", staged, after)
@@ -343,22 +347,20 @@ func TestR9ADirectoryWithContentPutAtAFilesPathInTheInstantOfTheMove(t *testing.
 				}
 				e.someLooks(3)
 				stands("after four looks")
-				if removal {
-					if u := e.unsure(e.personal); len(u) != 0 {
-						t.Errorf("stop %d: marked %v: nothing came out of the path", stop, u)
-					}
-				} else {
-					e.waits(e.personal, "a.md")
-					e.nonePublishedUnder("a.md/")
-				}
+				e.waits(e.personal, "a.md")
+				e.nonePublishedUnder("a.md/")
 				for _, k := range e.keptOf("personal") {
 					if k.content == users {
 						t.Errorf("stop %d: the user's file is in the kept directory: %+v", stop, k)
 					}
 				}
-				return after
+				return stops
 			}
-			for stop, n := 0, run(-1); stop < n; stop++ {
+			stops := run(-1)
+			if len(stops) < 3 {
+				t.Fatalf("the stops after the substitution leave %d disks: the test does not run what it names", len(stops))
+			}
+			for _, stop := range stops {
 				run(stop)
 			}
 		})

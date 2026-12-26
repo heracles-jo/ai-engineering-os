@@ -611,6 +611,9 @@ type matrixRun struct {
 	// the run tells which actions find something to act on (able, recAble
 	// of the result). nil for none.
 	probe func(i int, rec bool) bool
+	// disks has the run tell what is on the disk at each boundary of the
+	// application (disks of the result).
+	disks bool
 }
 
 // matrixAt is an action at a boundary of a run, by index: of the
@@ -628,6 +631,9 @@ type matrixResult struct {
 	// to act on there before the boundary's own action (matrixCell.able),
 	// where the run was asked (matrixRun.probe); 0 elsewhere.
 	able, recAble []uint16
+	// disks is what is on the disk at each boundary of the application
+	// (onDisk), where the run was asked (matrixRun.disks).
+	disks []string
 	// unable are the actions of the run that found nothing to act on;
 	// reached, those of them that changed something all the same: can
 	// does not say what do does.
@@ -710,6 +716,9 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 		i := len(*trace)
 		*trace = append(*trace, step+" "+p)
 		*able = append(*able, 0)
+		if run.disks && trace == &res.trace {
+			res.disks = append(res.disks, onDisk(t, nil, dir, state))
+		}
 		if run.probe != nil && run.probe(i, trace == &res.recTrace) {
 			(*able)[i] = m.able()
 		}
@@ -1150,6 +1159,7 @@ type matrixCellSpec struct {
 type matrixJudged struct {
 	trace, recTrace []string
 	able, recAble   []uint16
+	disks           []string
 	bad             []string
 	inert, errs     []string
 	hung            bool
@@ -1194,7 +1204,7 @@ func judgeMatrix(t *testing.T, cells []matrixCellSpec) []matrixJudged {
 					// of the test, they are removed one after another.
 					_ = os.RemoveAll(res.cell.dir)
 					_ = os.RemoveAll(res.cell.state)
-					done <- matrixJudged{res.trace, res.recTrace, res.able, res.recAble, bad, res.inert, res.errs, false}
+					done <- matrixJudged{res.trace, res.recTrace, res.able, res.recAble, res.disks, bad, res.inert, res.errs, false}
 				}()
 				select {
 				case out[i] = <-done:
@@ -1293,7 +1303,7 @@ func TestPlacementInterleavings(t *testing.T) {
 	for _, op := range matrixOps {
 		for _, fail := range []failMode{failNone, failMid, failAfter} {
 			bases = append(bases, matrixCellSpec{
-				run:  matrixRun{op: op, fail: fail, probe: func(int, bool) bool { return true }},
+				run:  matrixRun{op: op, fail: fail, probe: func(int, bool) bool { return true }, disks: true},
 				name: fmt.Sprintf("%s/fails=%v/nobody", op.name, fail),
 			})
 		}
@@ -1308,7 +1318,12 @@ func TestPlacementInterleavings(t *testing.T) {
 		a     action
 		name  string
 		pairs bool
+		// died says the Worker dies here with nothing done on the disk
+		// since the boundary before: its start is the one after a death
+		// there, and what is done in that recovery is run there.
+		died bool
 	}
+	diedBefore := 0
 	var (
 		first  []matrixCellSpec
 		firsts []single
@@ -1323,7 +1338,8 @@ func TestPlacementInterleavings(t *testing.T) {
 			for _, a := range matrixActions {
 				r := base
 				r.at = map[int]action{i: a}
-				s := single{base, trace, i, a, fmt.Sprintf("%s/fails=%v/%d %s/%s", base.op.name, base.fail, i, trace[i], a.name), false}
+				s := single{base, trace, i, a, fmt.Sprintf("%s/fails=%v/%d %s/%s", base.op.name, base.fail, i, trace[i], a.name), false, false}
+				s.died = a.name == "crash" && i > 0 && undisturbed[n].disks[i] == undisturbed[n].disks[i-1]
 				s.pairs = i+1 < len(trace) && a.name != "crash" && a.name != "stop"
 				if undisturbed[n].able[i]&matrixBit(a.name) == 0 {
 					// With another action at the next boundary it is the
@@ -1380,6 +1396,10 @@ func TestPlacementInterleavings(t *testing.T) {
 			// R5-M5, the sixth review: crashes too), with every action at
 			// each of its boundaries.
 			rt := g.recTrace
+			if s.died {
+				diedBefore++
+				rt = nil
+			}
 			for k := range rt {
 				for _, rn := range recoveryActions {
 					if rn != "stop" && !actionNamed(rn).path && strings.HasPrefix(rt[k], "after ") {
@@ -1460,6 +1480,7 @@ func TestPlacementInterleavings(t *testing.T) {
 	cells := ran + unrunCells
 	t.Logf("%d cells counted (every action in them did something); %d more have an action that does nothing, and are not counted", ran-inertRan, inertRan+unrunCells)
 	t.Logf("%d cells: %d were run and judged, %d of them inert (%d of those as a check of the ones not run); %d were not run, their action finding nothing to act on in the run they continue; and the %d runs nobody disturbs were judged", cells, ran, inertRan, len(checks), unrunCells, len(bases))
+	t.Logf("%d of the crashes leave the disk of the one before: each was run, and the actions in the recovery after it only in the recovery after that one", diedBefore)
 	for _, by := range []struct {
 		what string
 		n    map[string]int

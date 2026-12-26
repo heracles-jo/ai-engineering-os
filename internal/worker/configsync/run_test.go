@@ -1268,7 +1268,7 @@ func activity(t *testing.T, step func() error) func() int {
 // shared scope makes the Control Plane say a head moved, and the look for
 // that comes a moment later and finds the same half. The revision is
 // applied at once; the half is not published. Once the writer is done and
-// the quiet time has passed, what it wrote is published, once.
+// the unsure time has passed, what it wrote is published, once.
 func TestALookForAHintDoesNotPublishHalfAFile(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -1276,7 +1276,7 @@ func TestALookForAHintDoesNotPublishHalfAFile(t *testing.T) {
 	// Far longer than a look for a hint takes to come, even on a loaded
 	// machine; the test says so if it was not.
 	tm := testTiming
-	tm.quiet = 5 * time.Second
+	tm.unsure = 5 * time.Second
 	r := e.run("", never, func(s *served) { s.tm = &tm })
 	r.settle(t)
 	looks := r.looked()
@@ -1291,8 +1291,8 @@ func TestALookForAHintDoesNotPublishHalfAFile(t *testing.T) {
 		raw, err := os.ReadFile(e.path("shared/team.md"))
 		return err == nil && string(raw) == "t1\n" && r.looked() > looks
 	})
-	if took := time.Since(sawHalf); took >= tm.quiet {
-		t.Fatalf("the look for the hint came %s after the half was found; the test needs it within %s", took, tm.quiet)
+	if took := time.Since(sawHalf); took >= tm.unsure {
+		t.Fatalf("the look for the hint came %s after the half was found; the test needs it within %s", took, tm.unsure)
 	}
 	if n := r.count(func() int { return len(r.publishedAt) }); n != 0 {
 		t.Fatalf("the half was published by the look for the hint (%d publications)", n)
@@ -1749,25 +1749,21 @@ func TestASaveDuringTheLookAfterAnApplication(t *testing.T) {
 // the owner writes more; the glance after the look sees that; then the
 // file is A again and no glance sees it before the confirming look. That
 // look reads A, what the looks before read: but A was seen to change, so
-// its age begins again there, and it is published only a quiet time
+// its age begins again there, and it is published only the unsure time
 // after.
 func TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain(t *testing.T) {
 	t.Parallel()
 	// Another size, or the same size: then only reading the file tells
 	// the glance after the look that it holds something else.
-	for _, middle := range []string{"A, and B", "B"} {
-		t.Run(middle, func(t *testing.T) {
-			t.Parallel()
-			aChangeSeenAfterALookThatWrote(t, middle)
-		})
-	}
+	middles := []string{"A, and B", "B"}
+	together(len(middles), func(i int) { aChangeSeenAfterALookThatWrote(t, middles[i]) })
 }
 
 func aChangeSeenAfterALookThatWrote(t *testing.T, middle string) {
 	e := newEnv(t)
 	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	tm := testTiming
-	tm.quiet = 5 * time.Second
+	tm.unsure = 5 * time.Second
 	r := e.run("", never, func(s *served) { s.tm = &tm })
 	r.settle(t)
 	looks := r.looked()
@@ -1821,7 +1817,7 @@ func aChangeSeenAfterALookThatWrote(t *testing.T, middle string) {
 	})
 	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 	// The first look after A came back finds it anew: the look that
-	// publishes it is a later one, a quiet time after.
+	// publishes it is a later one, the unsure time after.
 	var p int
 	var starts []time.Time
 	r.count(func() int { p, starts = r.publishedAt[0], slices.Clone(r.listTimes); return 0 })
@@ -1831,8 +1827,8 @@ func aChangeSeenAfterALookThatWrote(t *testing.T, middle string) {
 	if p <= first {
 		t.Fatalf("A was published by look %d, the first after it came back (%d); it was seen to change, so by a later one", p, first)
 	}
-	if age := starts[p-1].Sub(starts[first-1]); age < tm.quiet-listSlack {
-		t.Fatalf("A was published %s after the look that found it again; not before %s", age, tm.quiet)
+	if age := starts[p-1].Sub(starts[first-1]); age < tm.unsure-listSlack {
+		t.Fatalf("A was published %s after the look that found it again; not before %s", age, tm.unsure)
 	}
 	if got := r.sentFiles(t, 0); got["notes.md"] != "A\n" && got["notes.md"] != "A" {
 		t.Fatalf("published %v", got)

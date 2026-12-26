@@ -3,6 +3,7 @@
 package configsync
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -108,8 +109,41 @@ type protoFault struct {
 }
 
 // protoEvent is one boundary of a run: a seam, or a flush of the log
-// (step "flush").
-type protoEvent struct{ step, path string }
+// (step "flush"). In a run that is told to look (protoCell.looks), death
+// and stop are what a death of the process and a stop of the machine there
+// leave on the disk (protoCell.left).
+type protoEvent struct {
+	step, path  string
+	death, stop string
+}
+
+// leaves is what an interruption as how at e leaves on the disk.
+func (e protoEvent) leaves(how string) string {
+	if how == protoStop {
+		return e.stop
+	}
+	return e.death
+}
+
+// protoSeen are the disks a sweep has started from. A start knows nothing
+// but the disk: where two interruptions leave the same (nothing was done
+// between two boundaries, or a stop of the machine lost nothing), the
+// start after one is the start after the other, and one is run.
+type protoSeen map[string]bool
+
+// again says that an interruption as how at e leaves what one before left.
+// (An error does not end the run, and is never the same as another.)
+func (s protoSeen) again(how string, e protoEvent) bool {
+	if how == protoError {
+		return false
+	}
+	left := e.leaves(how)
+	if left == "" || s[left] {
+		return left != ""
+	}
+	s[left] = true
+	return false
+}
 
 // protoCell is one cell: a batch, in a directory of its own.
 type protoCell struct {
@@ -121,6 +155,8 @@ type protoCell struct {
 	fails, put bool
 	// durable is how much of the log was flushed.
 	durable int64
+	// looks has each boundary say what an interruption there leaves.
+	looks bool
 	// runs are the boundaries of each run so far.
 	runs [][]protoEvent
 	// kept counts what a run kept aside.
@@ -194,7 +230,11 @@ func (c *protoCell) run(f protoFault) (hit, ran bool) {
 	failed := false
 	event := func(step, p string) error {
 		n := len(events)
-		events = append(events, protoEvent{step, p})
+		e := protoEvent{step: step, path: p}
+		if c.looks {
+			e.death, e.stop = c.left()
+		}
+		events = append(events, e)
 		if n == f.at {
 			hit = true
 			// The record that a directory was made is written right
@@ -289,6 +329,51 @@ func (c *protoCell) run(f protoFault) (hit, ran bool) {
 		})
 	}
 	return hit, true
+}
+
+// left is what a death of the process and a stop of the machine leave now
+// (onDisk), the log whole, or as far as it was flushed.
+func (c *protoCell) left() (death, stop string) {
+	c.t.Helper()
+	log, err := os.ReadFile(filepath.Join(c.state, logFile))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		c.t.Fatal(err)
+	}
+	flushed := log[:min(int64(len(log)), c.durable)]
+	rest := onDisk(c.t, func(p string) bool { return p == filepath.Join(c.state, logFile) }, c.dir, c.state)
+	return fmt.Sprintf("%s %x", rest, sha256.Sum256(log)), fmt.Sprintf("%s %x", rest, sha256.Sum256(flushed))
+}
+
+// onDisk is a digest of every name under the directories tops with what is
+// there: its identity, mode and content (but for the content of what
+// except names, nil for none). It is compared within one test directory:
+// where it is the same at two boundaries of a run, a Worker that starts
+// after a stop at the one starts from what it finds after a stop at the
+// other, and one of the two stops is run.
+func onDisk(t *testing.T, except func(p string) bool, tops ...string) string {
+	t.Helper()
+	sum := sha256.New()
+	for _, top := range tops {
+		if err := filepath.WalkDir(top, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			info, err := os.Lstat(p)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(sum, "%q %s %s\n", p, info.Mode(), fileID(info))
+			if !info.Mode().IsRegular() || (except != nil && except(p)) {
+				return nil
+			}
+			data, err := os.ReadFile(p)
+			fmt.Fprintf(sum, "%d %x\n", len(data), sha256.Sum256(data))
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return fmt.Sprintf("%x", sum.Sum(nil))
 }
 
 // tree is what the directory holds: its files, and its directories that
@@ -438,15 +523,20 @@ func TestTheDirectoryProtocolEndsByItself(t *testing.T) {
 				t.Parallel()
 				// The run nobody interrupts gives the boundaries.
 				whole := newProtoCell(t, b, fails, false)
+				whole.looks = true
 				whole.run(protoFault{at: -1})
 				whole.quiet("not interrupted")
 				events := whole.runs[0]
 				if len(events) == 0 {
 					t.Fatal("the run has no boundary: the test does not run what it names")
 				}
-				starts := map[int]int{}
+				starts, cells, seen := map[int]int{}, 0, protoSeen{}
 				for at, e := range events {
 					for _, how := range []string{protoDeath, protoError, protoStop} {
+						if seen.again(how, e) {
+							continue
+						}
+						cells++
 						c := newProtoCell(t, b, fails, false)
 						where := fmt.Sprintf("%s at boundary %d (%s)", how, at, e)
 						if hit, _ := c.run(protoFault{at, how}); !hit {
@@ -456,7 +546,7 @@ func TestTheDirectoryProtocolEndsByItself(t *testing.T) {
 						starts[c.quiet(where)]++
 					}
 				}
-				t.Logf("%d boundaries, %d cells; starts needed until the journal ended: %v", len(events), 3*len(events), starts)
+				t.Logf("%d boundaries, %d cells; starts needed until the journal ended: %v", len(events), cells, starts)
 			})
 		}
 	}
@@ -474,20 +564,31 @@ func TestTheDirectoryProtocolEndsAfterASecondStop(t *testing.T) {
 			t.Run(b.name+", "+how, func(t *testing.T) {
 				t.Parallel()
 				whole := newProtoCell(t, b, false, false)
+				whole.looks = true
 				whole.run(protoFault{at: -1})
-				cells := 0
+				cells, first := 0, protoSeen{}
 				for at, e := range whole.runs[0] {
+					if first.again(how, e) {
+						continue
+					}
 					// The start after the first stop gives its boundaries.
 					once := newProtoCell(t, b, false, false)
 					once.run(protoFault{at, how})
+					once.looks = true
 					if _, ran := once.run(protoFault{at: -1}); !ran {
 						continue
 					}
-					for again, e2 := range once.runs[1] {
+					second := protoSeen{}
+					for then, e2 := range once.runs[1] {
+						if second.again(how, e2) || how == protoStop && e.stop == e.death && e2.stop == e2.death {
+							// (The last: both stops lose nothing, and the two
+							// deaths there are run.)
+							continue
+						}
 						c := newProtoCell(t, b, false, false)
 						c.run(protoFault{at, how})
-						where := fmt.Sprintf("%s at boundary %d (%s), then at boundary %d of the start after (%s)", how, at, e, again, e2)
-						if hit, _ := c.run(protoFault{again, how}); !hit {
+						where := fmt.Sprintf("%s at boundary %d (%s), then at boundary %d of the start after (%s)", how, at, e, then, e2)
+						if hit, _ := c.run(protoFault{then, how}); !hit {
 							t.Errorf("%s: the boundary was not reached", where)
 							continue
 						}
@@ -511,13 +612,18 @@ func TestACommandsJournalEndsByItself(t *testing.T) {
 		t.Run(b.name, func(t *testing.T) {
 			t.Parallel()
 			whole := newProtoCell(t, b, false, true)
+			whole.looks = true
 			whole.run(protoFault{at: -1})
 			whole.quiet("not interrupted")
 			if files, empty, _ := whole.tree(); len(empty) != 0 || !protoSame(files, b.to()) {
 				t.Errorf("not interrupted: the directory holds %v, empty %v; want %v and none", files, empty, b.to())
 			}
+			seen := protoSeen{}
 			for at, e := range whole.runs[0] {
 				for _, how := range []string{protoDeath, protoError, protoStop} {
+					if seen.again(how, e) {
+						continue
+					}
 					c := newProtoCell(t, b, false, true)
 					where := fmt.Sprintf("%s at boundary %d (%s)", how, at, e)
 					if hit, _ := c.run(protoFault{at, how}); !hit {
