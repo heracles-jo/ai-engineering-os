@@ -1187,3 +1187,119 @@ func TestARemovalWithoutItsOutcomeUnderAnIdentityGivenAgain(t *testing.T) {
 		})
 	}
 }
+
+// Where the conclusion "removed" is wrong (ADR-037, limit 22): the
+// directory of the removal is still there, not removed, and the file
+// system says it was made after the journal began. The Worker does not
+// begin a removal of such a directory (the test below), so this takes a
+// time of making that changed after the Worker proved the level: a
+// program may set it (APFS lets it). Nothing is removed or overwritten by
+// that reading: the Worker stops before the removal, the user saves a
+// file of their own in the directory, and the recovery puts the file of
+// the application back into it, leaves the user's file and the directory
+// as they are, marks nothing and ends by itself.
+func TestADirectoryReadAsRemovedThatWasNotKeepsWhatIsInIt(t *testing.T) {
+	t.Parallel()
+	c := wayOne(t, map[string]string{"f/y.md": "A\n", "top.md": "t\n"}, change{Path: "f/y.md", Before: waySum("A\n"), After: absent})
+	f := filepath.Join(c.dir, "f")
+	was := dirIno(t, f)
+	stopped := false
+	_ = c.apply(func(step, p string) error {
+		if step == "rmdir" && p == "f" {
+			stopped = true
+			panic(crash{})
+		}
+		return nil
+	})
+	if !stopped {
+		t.Fatal("the Worker did not stop before the removal of the directory: the test does not run what it names")
+	}
+	if err := os.WriteFile(filepath.Join(f, "mine.md"), []byte("the user's\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Now()
+	birthless.Store(c.dir, func(birth) birth { return birth{at: at, known: true} })
+	t.Cleanup(func() { birthless.Delete(c.dir) })
+	// How the removal was concluded, as the log tells while it is there.
+	told := ""
+	if _, err := c.restart(func(string, string) error {
+		if _, err := os.Stat(filepath.Join(c.state, logFile)); err != nil {
+			return nil
+		}
+		for _, r := range protoRecords(t, filepath.Join(c.state, logFile), -1) {
+			if r.Way != nil && r.Way.Path == "f" {
+				told = r.Way.State
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("the recovery: %v", err)
+	}
+	if told != dirRemoved {
+		t.Fatalf("the removal was concluded %q; the limit this test shows is its being read as made", told)
+	}
+	if c.journal() {
+		t.Fatal("the journal is left")
+	}
+	if l := c.record(); len(l.Uncertain) != 0 {
+		t.Fatalf("marked: %v", l.Uncertain)
+	}
+	if got := dirIno(t, f); got != was {
+		t.Fatalf("the directory is gone or another (inode %d, was %d)", got, was)
+	}
+	if got := fileHoldsOrNone(c.dir, "f/mine.md"); got != "the user's\n" {
+		t.Fatalf("the user's file holds %q", got)
+	}
+	if got := fileHoldsOrNone(c.dir, "f/y.md"); got != "A\n" {
+		t.Fatalf("the application is undone, and f/y.md holds %q", got)
+	}
+}
+
+// Why the reading above needs a time that changed: a directory the user
+// puts at the name when the journal is there already, before the Worker
+// looks at the path, with the file the change expects in it, is not one
+// the Worker begins to remove. The evidence of time refuses it at the
+// first move through it (dated), so no removal of it is ever told, and
+// the user's directory and its file stay as they are.
+func TestADirectoryPutThereAfterTheJournalBeganIsNotOneTheWorkerRemoves(t *testing.T) {
+	t.Parallel()
+	c := wayOne(t, map[string]string{"f/y.md": "A\n", "top.md": "t\n"}, change{Path: "f/y.md", Before: waySum("A\n"), After: absent})
+	f := filepath.Join(c.dir, "f")
+	if _, known := bornAt(f); !known {
+		t.Skip("this file system tells no time of making: the identity decides")
+	}
+	var users uint64
+	var seen []string
+	err := c.apply(func(step, p string) error {
+		if users == 0 {
+			// The first boundary of the application: its journal is
+			// there, and nothing of the path was looked at.
+			if !c.journal() {
+				t.Error("the journal is not there at the first boundary: the test does not run what it names")
+			}
+			if err := errors.Join(
+				os.Rename(f, filepath.Join(c.dir, "f-away")),
+				os.Mkdir(f, 0o755),
+				os.WriteFile(filepath.Join(f, "y.md"), []byte("A\n"), 0o644)); err != nil {
+				t.Error(err)
+			}
+			users = dirIno(t, f)
+		}
+		if p == "f" {
+			seen = append(seen, step)
+		}
+		return nil
+	})
+	if len(seen) != 0 {
+		t.Fatalf("the Worker came to the directory the user put there (%v; the application returned %v)", seen, err)
+	}
+	if err == nil {
+		t.Fatal("the application went through a directory made after its journal began")
+	}
+	if got := dirIno(t, f); got != users {
+		t.Fatalf("the user's directory is gone or another (inode %d, was %d)", got, users)
+	}
+	if got := fileHoldsOrNone(c.dir, "f/y.md"); got != "A\n" {
+		t.Fatalf("the user's f/y.md holds %q", got)
+	}
+}
