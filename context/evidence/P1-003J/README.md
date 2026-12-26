@@ -263,7 +263,11 @@ test로 두지 않고 한 번 돌려 본 것(Linux container, 같은 번호): �
 | 같은 것을 `ulimit -n 256`으로(`508a851`의 code, commit 직전의 tree) | 1: top-level 73개 실패, "too many open files" 198줄. 까닭은 위 |
 | CI에서 실패한 셋을 이름으로: `TestNoLogCallCarriesAnError`, `TestR7PersonalMadeAnewIsReboundAndMarksFollow`, `TestTheDirectoryProtocolEndsAfterASecondStop` | 통과(뒤의 것은 네 subtest, 칸 840·843개를 적은 줄이 보인다) |
 | `go test -run Descriptor`를 고치기 전의 제품(`8c8dcbe`의 `sync.go`·`manage.go`·`placement.go`를 `-overlay`로)에 | `TestARunThatDiedHoldsNoDescriptor`만 실패, 나머지 둘 통과 |
-| registry와 문서의 검사 | CIREGISTRY |
+| `python3 context/evidence/OPS-009/registry_rules_check.py`(합친 tree, `a23cfb7`) | 0, `total flagged: 0`, 항목 284, task 66. 출력: [`registry_rules_check_b329f7b.txt`](registry_rules_check_b329f7b.txt) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | 0, `flagged: 0`. 출력: [`conservation_check_b329f7b.txt`](conservation_check_b329f7b.txt) |
+| `python3 context/evidence/OPS-009/adr_limits_check.py HEAD`(`a23cfb7`)와 `… b329f7b` | 둘 다 0. HEAD: same 292, edited 27(appended 21, rewritten 6). main `b329f7b`: same 296, edited 23(appended 17, rewritten 6). 다시 쓴 줄 여섯은 main의 것 그대로이고 이 branch의 것은 덧붙임 넷이다(전과 같다). 출력: [`adr_limits_check_head_b329f7b.txt`](adr_limits_check_head_b329f7b.txt) |
+| `mise exec -- make docs-check` | 0: `validate_bundle.py` PASS, `scripts/test_pr_audit.py` 66 tests OK |
+| `git diff --check`(작업 tree, 그리고 `b329f7b..HEAD`) | 0, 출력 없음 |
 
 돌리지 않은 것: `-race`, `make check`, `make test-integration`(조정 agent가 두 번째 Mac에서 돌린다), `cce4993` 뒤의 tree의 Linux 실행, hosted macOS runner에서의 실행, Windows·FreeBSD(vet만), 한도 256인 Worker가 큰 revision을 만났을 때의 동작.
 
