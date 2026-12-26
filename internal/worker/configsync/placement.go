@@ -1037,7 +1037,7 @@ func (p *placer) replace(pr *prepared) error {
 	via := p.via(at, st, false)
 	err := still(via, at, pr.now)
 	if err == nil {
-		err = via.move(p.d, pr.cand.o.Name, at, exchange, false)
+		err = via.move(p.d, pr.cand.o.Name, at, exchange)
 	}
 	if err != nil {
 		st.moved()
@@ -1208,7 +1208,7 @@ func (p *placer) give(at string, st *step, save, over *pin) error {
 	if nothing {
 		err = p.into(save, at, via)
 	} else if err = still(via, at, now); err == nil {
-		err = via.move(p.d, save.o.Name, at, exchange, false)
+		err = via.move(p.d, save.o.Name, at, exchange)
 	}
 	if err != nil {
 		st.moved()
@@ -1318,7 +1318,7 @@ func (p *placer) putNew(pr *prepared) error {
 // replacing nothing: fs.ErrExist where something is there. It goes
 // through via, the proven way of the path, or is not made (errUnproven).
 func (p *placer) into(o *pin, at string, via tree) error {
-	return via.move(p.d, o.o.Name, at, noReplace, false)
+	return via.move(p.d, o.o.Name, at, noReplace)
 }
 
 // takeOut removes the file at the path (ADR-037 A 4): it is moved into the
@@ -1343,31 +1343,7 @@ func (p *placer) into(o *pin, at string, via tree) error {
 func (p *placer) takeOut(pr *prepared) error {
 	at, st := pr.c.Path, pr.st
 	via := p.via(at, st, false)
-	err := still(via, at, pr.now)
-	if err == nil {
-		err = p.takeOnto(at, st.To, pr, via)
-	}
-	for n := 0; errors.Is(err, fs.ErrExist) && n < freshTries; n++ {
-		// The name in the staging directory holds something that is not
-		// the file the Worker made there: another name, and another file
-		// of the Worker's at it, durable before its record is.
-		pr.spot.Close()
-		if pr.spot, err = p.spot(st); err != nil {
-			break
-		}
-		if err = p.spotted([]*prepared{pr}); err != nil {
-			break
-		}
-		if rerr := p.rec(at, true); rerr != nil {
-			return rerr
-		}
-		// The record of the other name was made durable since the last
-		// look: the path is looked at again before this attempt too
-		// (Codex R9-M1).
-		if err = still(via, at, pr.now); err == nil {
-			err = p.takeOnto(at, st.To, pr, via)
-		}
-	}
+	err := p.onto(pr, via)
 	if err != nil {
 		st.moved()
 		if rerr := p.rec(at, false); rerr != nil {
@@ -1435,10 +1411,41 @@ func (p *placer) clearedAll(paths []clearing) error {
 	return err
 }
 
-// take moves the file at the path at to the name to of the staging
-// directory, replacing nothing, through via, the proven way of the path.
-func (p *placer) take(at, to string, via tree) error {
-	return via.move(p.d, to, at, noReplace, true)
+// onto takes the file at the path of pr out of it: onto the file the
+// Worker made for it at st.To (pr.spot), through via, the proven way of
+// the path, after a last look at the path (still). It is the one way a
+// file leaves its path without another coming there: a removal (takeOut)
+// and the undoing of a new file (withdraw). The step has the move recorded
+// already, durably.
+func (p *placer) onto(pr *prepared, via tree) error {
+	at, st := pr.c.Path, pr.st
+	err := still(via, at, pr.now)
+	if err == nil {
+		err = p.takeOnto(at, st.To, pr, via)
+	}
+	for n := 0; errors.Is(err, fs.ErrExist) && n < freshTries; n++ {
+		// The name in the staging directory holds something that is not
+		// the file the Worker made there: another name, and another file
+		// of the Worker's at it, durable before its record is.
+		pr.spot.Close()
+		if pr.spot, err = p.spot(st); err != nil {
+			return err
+		}
+		pr.spotStamp = ""
+		if err = p.spotted([]*prepared{pr}); err != nil {
+			return err
+		}
+		if err = p.rec(at, true); err != nil {
+			return err
+		}
+		// The record of the other name was made durable since the last
+		// look: the path is looked at again before this attempt too
+		// (Codex R9-M1).
+		if err = still(via, at, pr.now); err == nil {
+			err = p.takeOnto(at, st.To, pr, via)
+		}
+	}
+	return err
 }
 
 // spotText is what the file the Worker makes for a path's file to be
@@ -1895,13 +1902,15 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		return nil, nil, err
 	}
 	st.moved()
-	if kind == moveTake {
+	if kind == moveTake || kind == moveDraw {
 		// The file the Worker made at the name for the path's file to be
 		// moved onto (spot). While it stands there, that move was not
 		// made: it would have replaced it. Nothing came out of the path,
 		// and whatever the path holds (the file as it was, a save made
 		// while the Worker was down, nothing) is the user's, as on any
-		// path the application had not come to. Where it is gone from
+		// path the application had not come to; of a file taken back
+		// (moveDraw), the Worker's file stands at the path still, and the
+		// undoing takes it from there. Where it is gone from
 		// the name, its record goes (the identity names nothing of the
 		// Worker's), and the two ends say the rest: the move was made, or
 		// somebody removed the Worker's file.
@@ -2255,7 +2264,7 @@ func (p *placer) unplace(c change, st *step) error {
 			return err
 		}
 		if err = still(via, c.Path, now); err == nil {
-			err = via.move(p.d, back.o.Name, c.Path, exchange, false)
+			err = via.move(p.d, back.o.Name, c.Path, exchange)
 		}
 		if err == nil {
 			break
@@ -2299,8 +2308,9 @@ func (p *placer) unplace(c change, st *step) error {
 }
 
 // withdraw undoes a file the Worker put where none was: it is taken into
-// the staging directory, replacing nothing, and read there; a save that
-// replaced it meanwhile goes back.
+// the staging directory, onto a file the Worker made there for it (onto,
+// as a removal is), and read there; a save that replaced it meanwhile
+// goes back. A directory put at the path meanwhile stays at its name.
 func (p *placer) withdraw(c change, st *step) error {
 	via := p.via(c.Path, st, true)
 	now, err := p.seen(c.Path, st, true)
@@ -2320,27 +2330,29 @@ func (p *placer) withdraw(c change, st *step) error {
 	if err := p.ensure(); err != nil {
 		return err
 	}
-	for range freshTries {
-		st.Moving, st.Kind, st.From, st.To = &now.o, moveDraw, &now.o, st.fresh("undo")
-		if err := p.rec(c.Path, true); err != nil {
-			return err
-		}
-		if err = still(via, c.Path, now); err == nil {
-			err = p.take(c.Path, st.To, via)
-		}
-		if !errors.Is(err, fs.ErrExist) {
-			break
-		}
+	pr := &prepared{c: c, st: st, now: now}
+	defer pr.close()
+	if pr.spot, err = p.spot(st); err != nil {
+		return err
 	}
-	if err != nil {
+	if err := p.spotted([]*prepared{pr}); err != nil {
+		return err
+	}
+	st.Moving, st.Kind, st.From = &now.o, moveDraw, &now.o
+	if err := p.rec(c.Path, true); err != nil {
+		return err
+	}
+	if err := p.onto(pr, via); err != nil {
 		st.moved()
 		_ = p.rec(c.Path, false)
 		if errors.Is(err, errUnproven) {
 			return p.unproven(c.Path, st)
 		}
-		if errors.Is(err, errOther) {
-			// Saved by a rename since the Worker read its file there:
-			// what the user did since, an ordinary change, as above.
+		if errors.Is(err, errOther) || errors.Is(err, errUnsafePath) {
+			// Saved by a rename since the Worker read its file there, or
+			// a directory put there, which the system does not move onto
+			// a file: what the user did since, an ordinary change, as
+			// above.
 			again, perr := p.seen(c.Path, st, true)
 			if perr != nil {
 				return perr
@@ -2367,6 +2379,12 @@ func (p *placer) withdraw(c change, st *step) error {
 	}
 	defer there.close()
 	defer x.close()
+	if st.state() == statePlaced {
+		// The file the move went onto stands at its name again: somebody
+		// wrote into the staging directory. The path is looked at again
+		// by the next undoing.
+		return errors.New("configsync: the file put there was not found where it was taken back to")
+	}
 	if st.Back {
 		st.Placed = nil
 		if err := p.unmade(c.Path, st); err != nil {

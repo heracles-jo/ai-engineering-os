@@ -681,9 +681,9 @@ func (d *staging) names() ([]string, error) {
 	return names, err
 }
 
-// move moves name of the staging directory to p of the scope (out
-// false: in), or p to name (out true), as how says.
-func (t tree) move(d *staging, name, p string, how renameHow, out bool) error {
+// move moves name of the staging directory to p of the scope, as how says.
+// (What leaves its path without anything coming there goes by moveOnto.)
+func (t tree) move(d *staging, name, p string, how renameHow) error {
 	// The seam, right before the move: any failure of it.
 	if err := t.check("rename", p); err != nil {
 		return err
@@ -693,9 +693,6 @@ func (t tree) move(d *staging, name, p string, how renameHow, out bool) error {
 		return err
 	}
 	defer unix.Close(dir)
-	if out {
-		return renameAt(dir, path.Base(p), d.fd, name, how)
-	}
 	return renameAt(d.fd, name, dir, path.Base(p), how)
 }
 
@@ -745,7 +742,7 @@ func (t tree) removeStaging() error { return t.removeDir(tmpDir) }
 // moveToKept moves name of the staging directory to p of the scope,
 // replacing nothing (the kept directory: setAside).
 func (t tree) moveToKept(d *staging, name, p string) error {
-	return t.move(d, name, p, noReplace, false)
+	return t.move(d, name, p, noReplace)
 }
 
 // moveIn renames from to to, both names of the staging directory,
