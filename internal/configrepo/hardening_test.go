@@ -780,6 +780,7 @@ func TestStagingIsBounded(t *testing.T) {
 	// within sweepEvery of the "two days on" below (2026-12-22 08:50 UTC).
 	s.mu.Lock()
 	s.lastSweep = at
+	defer s.sweeping.Wait()
 	s.mu.Unlock()
 	ctx := context.Background()
 	var commits []string

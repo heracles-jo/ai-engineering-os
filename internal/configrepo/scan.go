@@ -180,7 +180,7 @@ func readLeaks(r io.Reader, limit int) (leaks []leak, whole bool, err error) {
 func located(dir string, leaks []leak) ([]finding, error) {
 	root, err := filepath.EvalSymlinks(dir)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrScanner, err)
+		return nil, scanLayout(inTemp, err)
 	}
 	out := make([]finding, 0, len(leaks))
 	for _, l := range leaks {
@@ -211,25 +211,25 @@ func firstNonNil(errs ...error) error {
 // server that started with one would accept what it must refuse. It runs
 // where the scans of the checks do: gitleaks skips files by their path.
 func selfTest(ctx context.Context, s scanner, place scanPlace) error {
-	dir, remove, err := place.make()
+	l, err := place.make(ctx)
 	if err != nil {
 		return fmt.Errorf("configrepo: scanner self-test: %w", err)
 	}
-	defer remove()
-	dirty, clean := filepath.Join(dir, "dirty"), filepath.Join(dir, "clean")
+	defer l.remove()
+	dirty, clean := filepath.Join(l.dir, "dirty"), filepath.Join(l.dir, "clean")
 	for _, d := range []string{dirty, clean} {
-		if err := os.Mkdir(d, 0o700); err != nil {
-			return fmt.Errorf("configrepo: scanner self-test: %w", err)
+		if err := layScanDir(d, 0o700); err != nil {
+			return fmt.Errorf("configrepo: scanner self-test: %w", scanLayout(inTemp, err))
 		}
 	}
 	// Made here, so that no source file holds something shaped like a
 	// credential. The comment is the one a client would add to hide it.
 	token := "token = \"" + fakeToken() + "\" # gitleaks:allow\n"
-	if err := os.WriteFile(filepath.Join(dirty, "settings.toml"), []byte(token), 0o600); err != nil {
-		return fmt.Errorf("configrepo: scanner self-test: %w", err)
+	if err := layScanFile(filepath.Join(dirty, "settings.toml"), []byte(token), 0o600); err != nil {
+		return fmt.Errorf("configrepo: scanner self-test: %w", scanLayout(inTemp, err))
 	}
-	if err := os.WriteFile(filepath.Join(clean, "settings.toml"), []byte("theme = \"dark\"\n"), 0o600); err != nil {
-		return fmt.Errorf("configrepo: scanner self-test: %w", err)
+	if err := layScanFile(filepath.Join(clean, "settings.toml"), []byte("theme = \"dark\"\n"), 0o600); err != nil {
+		return fmt.Errorf("configrepo: scanner self-test: %w", scanLayout(inTemp, err))
 	}
 	found, err := s.scan(ctx, dirty)
 	if err != nil {
@@ -244,6 +244,9 @@ func selfTest(ctx context.Context, s scanner, place scanPlace) error {
 	}
 	if len(found) != 0 {
 		return errors.New("configrepo: scanner self-test: the scanner reported a secret where there is none")
+	}
+	if err := l.intact(); err != nil {
+		return fmt.Errorf("configrepo: scanner self-test: %w", err)
 	}
 	return nil
 }

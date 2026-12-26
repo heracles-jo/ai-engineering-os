@@ -251,6 +251,30 @@ func TestAFullTemporarySpaceRefuses(t *testing.T) {
 			nothingLeft(t, s, temp)
 		}
 	}
+	// A directory does not fit (no inode is left): the one of the neutral
+	// names, then each file's own.
+	defer func() { layScanDir = os.MkdirAll }()
+	for at := range 1 + 3 {
+		n, after := 0, 0
+		layScanDir = func(name string, mode fs.FileMode) error {
+			if n++; n > at {
+				return &fs.PathError{Op: "mkdir", Path: name, Err: syscall.ENOSPC}
+			}
+			return os.MkdirAll(name, mode)
+		}
+		layScanFile = func(name string, data []byte, mode fs.FileMode) error {
+			if n > at {
+				after++
+			}
+			return os.WriteFile(name, data, mode)
+		}
+		refused(t)
+		layScanDir, layScanFile = os.MkdirAll, os.WriteFile
+		if n <= at || after != 0 {
+			t.Fatalf("directory %d: %d were made, and %d files written after the one that failed", at, n, after)
+		}
+		nothingLeft(t, s, temp)
+	}
 	// The directory itself cannot be made.
 	if os.Geteuid() != 0 {
 		if err := os.Chmod(temp, 0o500); err != nil {
@@ -408,10 +432,11 @@ func TestAStartRemovesWhatAKilledServerLaidOut(t *testing.T) {
 func TestAStartTouchesNothingElse(t *testing.T) {
 	temp := tempPlace(t)
 	first := newStore(t)
-	live, remove, err := first.scans.make()
+	l, err := first.scans.make(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
+	live := l.dir
 	keep := filepath.Join(live, "being-scanned")
 	mustWrite(t, keep, "x")
 
@@ -458,7 +483,13 @@ func TestAStartTouchesNothingElse(t *testing.T) {
 			t.Errorf("a start removed what was not its own: %v", err)
 		}
 	}
-	remove()
+	// What a record tells of was another's: the record is of no use.
+	for _, name := range []string{link, file} {
+		if _, err := os.Lstat(filepath.Join(records, name)); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("the record of what is not a layout stays: %v", err)
+		}
+	}
+	l.remove()
 	if _, err := os.Lstat(live); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the layout stays after its removal: %v", err)
 	}
@@ -477,7 +508,34 @@ func TestTheSweepRemovesAnAbandonedLayout(t *testing.T) {
 	if left := listed(t, temp); len(left) != 1 {
 		t.Fatalf("the killed server left %v", left)
 	}
-	s.sweepAll()
+	// The upload that is due brings the sweep and does not wait for it.
+	abandoned, release := listed(t, temp)[0], make(chan bool)
+	removeScanDir = func(dir string) error {
+		if filepath.Base(dir) == abandoned {
+			<-release
+		}
+		return os.RemoveAll(dir)
+	}
+	s.lastSweep = s.now().Add(-sweepEvery)
+	raw, done := c.bundle(""), make(chan error, 1)
+	go func() {
+		_, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(raw))
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Error("an upload waits for the sweep")
+	}
+	if left := listed(t, temp); !slices.Equal(left, []string{abandoned}) {
+		t.Errorf("while the sweep removes the layout the temporary directory holds %v", left)
+	}
+	close(release)
+	s.sweeping.Wait()
+	removeScanDir = os.RemoveAll
 	nothingLeft(t, s, temp)
 }
 
@@ -487,17 +545,22 @@ func TestARecordStaysAsLongAsItMayBeNeeded(t *testing.T) {
 	temp := tempPlace(t)
 	s := newStore(t)
 	records := filepath.Join(s.root, "scanner")
+	// A request lasts seven minutes at the most (answerTimeout of the
+	// control plane): a record of ten may be one's that another server is
+	// ending.
 	young, old := scanDirPrefix+strings.Repeat("1", 32), scanDirPrefix+strings.Repeat("2", 32)
 	long := time.Now().Add(-abandonedAfter - time.Minute)
 	for _, name := range []string{young, old, "." + young + ".123", "." + old + ".123"} {
 		mustWrite(t, filepath.Join(records, name), temp+"\n")
+		at := time.Now().Add(-10 * time.Minute)
 		if strings.Contains(name, old) {
-			if err := os.Chtimes(filepath.Join(records, name), long, long); err != nil {
-				t.Fatal(err)
-			}
+			at = long
+		}
+		if err := os.Chtimes(filepath.Join(records, name), at, at); err != nil {
+			t.Fatal(err)
 		}
 	}
-	s.sweepAll()
+	s.scans.sweep()
 	if left := listed(t, records); !slices.Equal(left, []string{"." + young + ".123", young}) {
 		t.Fatalf("the records left are %v", left)
 	}
@@ -509,11 +572,11 @@ func TestARecordStaysAsLongAsItMayBeNeeded(t *testing.T) {
 	if os.Geteuid() == 0 {
 		return // nothing is unremovable to root
 	}
-	dir, remove, err := s.scans.make()
+	l, err := s.scans.make(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	stuck := filepath.Join(dir, "stuck")
+	stuck := filepath.Join(l.dir, "stuck")
 	if err := os.Mkdir(stuck, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -521,14 +584,14 @@ func TestARecordStaysAsLongAsItMayBeNeeded(t *testing.T) {
 	if err := os.Chmod(stuck, 0o500); err != nil {
 		t.Fatal(err)
 	}
-	remove()
+	l.remove()
 	if left := listed(t, records); len(left) != 1 {
 		t.Errorf("a layout that could not be removed has the records %v", left)
 	}
 	if err := os.Chmod(stuck, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	s.sweepAll()
+	s.scans.sweep()
 	nothingLeft(t, s, temp)
 }
 
@@ -547,13 +610,13 @@ func TestALinkToTheTemporaryDirectoryIsReadOnce(t *testing.T) {
 	if err := os.Symlink(t.TempDir(), link); err != nil {
 		t.Fatal(err)
 	}
-	dir, remove, err := s.scans.make()
+	l, err := s.scans.make(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer remove()
-	if filepath.Dir(dir) != temp {
-		t.Fatalf("laid out in %s", dir)
+	defer l.remove()
+	if filepath.Dir(l.dir) != temp {
+		t.Fatalf("laid out in %s", l.dir)
 	}
 }
 
@@ -636,7 +699,7 @@ func TestTheTemporaryDirectoryIsDecidedAtTheStart(t *testing.T) {
 	nothingLeft(t, s, temp)
 }
 
-// gitleaks skips files by their path (node_modules/, vendor/): a temporary
+// gitleaks skips files by their path (node_modules/ and others): a temporary
 // directory under such a name would switch the scan off. The self-test
 // runs in the same place, so the store does not open.
 func TestTheSelfTestSpeaksForThePlaceOfTheScan(t *testing.T) {

@@ -125,6 +125,8 @@ type Store struct {
 	// mu guards the names commits wait under and lastSweep.
 	mu        sync.Mutex
 	lastSweep time.Time
+	// sweeping is the sweep of the scans' place an upload began.
+	sweeping sync.WaitGroup
 }
 
 // Open prepares the store under root, which must exist. It needs git and
@@ -999,19 +1001,19 @@ func (s *Store) check(ctx context.Context, q view, tip string, prerequisites []s
 	if err != nil {
 		return Staged{}, clientFault(ctx, err, "bundle.invalid")
 	}
-	layout, remove, err := s.scans.make()
+	laid, err := s.scans.make(ctx)
 	if err != nil {
 		return Staged{}, err
 	}
-	defer remove()
-	neutral, real := filepath.Join(layout, "scan-neutral"), filepath.Join(layout, "scan-paths")
-	if err := os.Mkdir(neutral, 0o700); err != nil {
-		return Staged{}, scanLayout(err)
+	defer laid.remove()
+	neutral, real := filepath.Join(laid.dir, "scan-neutral"), filepath.Join(laid.dir, "scan-paths")
+	if err := layScanDir(neutral, 0o700); err != nil {
+		return Staged{}, scanLayout(inTemp, err)
 	}
 	files := make(map[string][32]byte, len(entries))
 	names := map[string]string{neutralName(len(entries)): commitName}
 	if err := layScanFile(filepath.Join(neutral, neutralName(len(entries))), raw, 0o600); err != nil {
-		return Staged{}, scanLayout(err)
+		return Staged{}, scanLayout(inTemp, err)
 	}
 	var manifestRaw []byte
 	for i, e := range entries {
@@ -1024,17 +1026,17 @@ func (s *Store) check(ctx context.Context, q view, tip string, prerequisites []s
 		}
 		names[neutralName(i)] = e.path
 		if err := layScanFile(filepath.Join(neutral, neutralName(i)), content, 0o600); err != nil {
-			return Staged{}, scanLayout(err)
+			return Staged{}, scanLayout(inTemp, err)
 		}
 		// Under its own name too, for the rules that look at names. Only
 		// when every path passed: then each is plain and inside real.
 		if pathsOK {
 			target := filepath.Join(real, filepath.FromSlash(e.path))
-			if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-				return Staged{}, scanLayout(err)
+			if err := layScanDir(filepath.Dir(target), 0o700); err != nil {
+				return Staged{}, scanLayout(inTemp, err)
 			}
 			if err := layScanFile(target, content, 0o600); err != nil {
-				return Staged{}, scanLayout(err)
+				return Staged{}, scanLayout(inTemp, err)
 			}
 		}
 	}
@@ -1059,6 +1061,7 @@ func (s *Store) check(ctx context.Context, q view, tip string, prerequisites []s
 			}
 		}
 	}
+	scanStep("laid out", laid.dir)
 	found, err := s.scanner.scan(ctx, neutral)
 	if err != nil {
 		return Staged{}, err
@@ -1069,6 +1072,12 @@ func (s *Store) check(ctx context.Context, q view, tip string, prerequisites []s
 			return Staged{}, err
 		}
 		report(found, func(file string) string { return file })
+	}
+	// Both scans read by name. What they found counts only if the name was
+	// the layout's all along.
+	scanStep("scanned", laid.dir)
+	if err := laid.intact(); err != nil {
+		return Staged{}, err
 	}
 
 	if err := v.err(); err != nil {
@@ -1329,12 +1338,15 @@ func (s *Store) sweepDue() {
 	}
 	s.mu.Unlock()
 	if due {
+		// The upload that is due does not wait for the removal of what a
+		// killed server laid out, nor for the locks of what is in use.
+		s.sweeping.Go(s.scans.sweep)
 		s.sweepAll()
 	}
 }
 
+// sweepAll clears staging and the repositories that were not finished.
 func (s *Store) sweepAll() {
-	s.scans.sweep()
 	tenants, _ := os.ReadDir(filepath.Join(s.root, "staging"))
 	for _, t := range tenants {
 		scopes, _ := os.ReadDir(filepath.Join(s.root, "staging", t.Name()))

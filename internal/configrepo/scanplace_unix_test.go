@@ -3,9 +3,11 @@
 package configrepo
 
 import (
+	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"testing"
@@ -69,11 +71,33 @@ func TestAStartLeavesAnotherUsersDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustWrite(t, filepath.Join(s.root, "scanner", name), temp+"\n")
-	s.sweepAll()
+	s.scans.sweep()
 	if _, err := os.Lstat(filepath.Join(dir, "x")); err != nil {
 		t.Errorf("a sweep removed another user's file: %v", err)
 	}
 	if left := listed(t, filepath.Join(s.root, "scanner")); len(left) != 0 {
 		t.Errorf("the record stays: %v", left)
+	}
+}
+
+// A server lives long: neither a check nor a sweep leaves a descriptor open.
+func TestNoDescriptorStaysOpen(t *testing.T) {
+	tempPlace(t)
+	s := newStore(t)
+	count := func() int { return len(listed(t, "/dev/fd")) }
+	// A file nobody refers to is closed by the collector, some time.
+	defer debug.SetGCPercent(debug.SetGCPercent(-1))
+	before := count()
+	for range 40 {
+		l, err := s.scans.make(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		l.remove()
+		leaveLayout(t, s)
+		s.scans.sweep()
+	}
+	if after := count(); after > before+20 {
+		t.Errorf("%d descriptors were open, and %d after 40 layouts and sweeps", before, after)
 	}
 }

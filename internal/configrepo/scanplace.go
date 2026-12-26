@@ -6,42 +6,58 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/dirlock"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
+	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 )
 
 const (
 	// scanDirPrefix begins the name of every directory a scan is laid out
 	// in. The rest is random.
 	scanDirPrefix = "aeos-scan-"
-	// scanLockFile is the file dirlock keeps in the directory where a
+	// scanLockFile is the file dirlock keeps in a directory where the
 	// directory cannot be locked itself (Windows).
 	scanLockFile = "lock"
-	// ownLockWait and leftLockWait are how long the lock of a layout is
-	// tried: of a new one, which nobody else wants, for as long as a busy
-	// machine may need to run the few steps; of one that was found, only
-	// to see that it is held, and so in use.
-	ownLockWait  = 10 * time.Second
+	// ownLockWait is how long a check waits for its turn to make a layout:
+	// others make theirs, and a sweep looks at one, in a few steps each.
+	ownLockWait = 30 * time.Second
+	// leftLockWait is how long a sweep tries the lock of a layout it found,
+	// to see whether it is in use. Making a layout waits meanwhile.
 	leftLockWait = 100 * time.Millisecond
-	// abandonedAfter is how old something is before it is not of a check
-	// in progress: longer than any request lasts.
+	// abandonedAfter is how old a record is before it is not of a check in
+	// progress: longer than any request lasts. It matters for a record
+	// whose layout is not here to be seen: that of another server on the
+	// store, which has a temporary directory of its own (a container).
 	abandonedAfter = 15 * time.Minute
+
+	// Which directory could not be used, for the operator. An error of a
+	// layout says this and never a path: that may be one of the revision's.
+	inTemp    = "in the temporary directory (TMPDIR)"
+	inRecords = "in scanner/ of the configuration directory (--config-dir), where they are noted first"
 )
 
 var scanDirName = regexp.MustCompile(`^` + scanDirPrefix + `[0-9a-f]{32}$`)
 
 func isScanDir(name string) bool { return scanDirName.MatchString(name) }
 
-// layScanFile writes one file of a layout. Tests put their own here, to
-// have the space be full; nothing else sets it.
-var layScanFile = os.WriteFile
+// How a layout is written and removed, and a call at each step of its
+// life. Tests put their own here, to have the space be full or to act in
+// between; nothing else sets them.
+var (
+	layScanFile   = os.WriteFile
+	layScanDir    = os.MkdirAll
+	removeScanDir = os.RemoveAll
+	scanStep      = func(step, dir string) {}
+)
 
 // scanPlace is where files are written only to be scanned: the self-test's
 // and those of each check (ADR-014, the addition of 2026-12-26). It is the
@@ -54,6 +70,14 @@ var layScanFile = os.WriteFile
 // name in the store's own directory that says where it is, and locked
 // while it is in use: a sweep removes what a record names and nobody
 // holds, and nothing else, whoever else uses the temporary directory.
+//
+// The directory of the records has a lock too. Making a layout holds it
+// from the record until the layout is locked, and a sweep holds it while it
+// decides about one: so a sweep, of this process or of another server on
+// the store, never sees a layout that is made and not locked yet. It would
+// take that for one that was left, and once it is gone its name is free for
+// anybody: files would be laid out in, and scanned from, a directory that
+// somebody else can change.
 type scanPlace struct {
 	dir     string // absolute, links resolved
 	records string
@@ -69,11 +93,11 @@ func newScanPlace(temp, records string) (scanPlace, error) {
 		dir, err = filepath.EvalSymlinks(dir)
 	}
 	if err != nil {
-		return scanPlace{}, fmt.Errorf("configrepo: the temporary directory (TMPDIR): %w", err)
+		return scanPlace{}, fmt.Errorf("configrepo: the temporary directory (TMPDIR) cannot be used: %s", cause(err))
 	}
 	info, err := os.Stat(dir)
 	if err != nil {
-		return scanPlace{}, fmt.Errorf("configrepo: the temporary directory (TMPDIR): %w", err)
+		return scanPlace{}, fmt.Errorf("configrepo: the temporary directory (TMPDIR) cannot be used: %s", cause(err))
 	}
 	if !info.IsDir() {
 		return scanPlace{}, errors.New("configrepo: the temporary directory (TMPDIR) is not a directory")
@@ -84,41 +108,125 @@ func newScanPlace(temp, records string) (scanPlace, error) {
 	return scanPlace{dir: dir, records: records}, nil
 }
 
-// make makes the directory of one layout. remove removes it, and must be
-// called on every way out; what it cannot remove a later sweep does.
-func (p scanPlace) make() (dir string, remove func(), err error) {
+// layout is the directory of one scan, while it is in use.
+type layout struct {
+	dir    string
+	record string
+	// held is the directory itself, open: whatever happens to its name,
+	// and so that no other directory gets its number meanwhile.
+	held   *os.File
+	unlock func()
+}
+
+// make makes the directory of one layout. Its remove must be called on
+// every way out; what that cannot remove a later sweep does.
+func (p scanPlace) make(ctx context.Context) (*layout, error) {
 	raw := make([]byte, 16)
 	_, _ = rand.Read(raw)
 	name := scanDirPrefix + hex.EncodeToString(raw)
 	dir, record := filepath.Join(p.dir, name), filepath.Join(p.records, name)
+
+	wait, cancel := context.WithTimeout(ctx, ownLockWait)
+	defer cancel()
+	release, err := dirlock.Lock(wait, p.records, scanLockFile)
+	if err != nil {
+		return nil, notLaidOut(ctx, inRecords, err)
+	}
+	defer release()
 	// The record first: a directory no record tells of would stay.
 	if err := keyfile.Create(record, []byte(p.dir+"\n")); err != nil {
-		return "", nil, scanLayout(err)
+		return nil, notLaidOut(ctx, inRecords, err)
 	}
+	scanStep("recorded", dir)
 	// Mkdir takes nothing that is there already, a link included.
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		_ = os.Remove(record)
-		return "", nil, scanLayout(err)
+		return nil, notLaidOut(ctx, inTemp, err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), ownLockWait)
-	defer cancel()
-	unlock, err := dirlock.Lock(ctx, dir, scanLockFile)
+	scanStep("made", dir)
+	l, err := hold(wait, dir, record)
 	if err != nil {
-		p.forget(dir, record)
-		return "", nil, scanLayout(err)
+		// Empty, and nobody else's: the name was not free since.
+		if os.Remove(dir) == nil {
+			_ = os.Remove(record)
+		}
+		return nil, notLaidOut(ctx, inTemp, err)
 	}
-	return dir, func() {
-		_ = os.RemoveAll(dir) // held, so that no sweep meets it half removed
-		unlock()
-		p.forget(dir, record) // where the lock was a file in it
-	}, nil
+	scanStep("locked", dir)
+	if err := l.intact(); err != nil {
+		l.remove()
+		return nil, err
+	}
+	return l, nil
 }
 
-// forget removes a layout and then its record, which stays while the
-// layout does.
-func (p scanPlace) forget(dir, record string) {
-	if os.RemoveAll(dir) == nil {
-		_ = os.Remove(record)
+// hold opens and locks the directory of a layout.
+func hold(ctx context.Context, dir, record string) (*layout, error) {
+	unlock, err := dirlock.Lock(ctx, dir, scanLockFile)
+	if err != nil {
+		return nil, err
+	}
+	held, err := os.Open(dir)
+	if err != nil {
+		unlock()
+		return nil, err
+	}
+	return &layout{dir: dir, record: record, held: held, unlock: unlock}, nil
+}
+
+// errNotHeld is what intact and remove find when the name of a layout is
+// free or another's.
+var errNotHeld = errors.New("the directory is not the server's any more")
+
+// named says the name of the layout still is that of the directory that is
+// held, and that it is the server's user's.
+func (l *layout) named() error {
+	held, err := l.held.Stat()
+	if err != nil {
+		return err
+	}
+	there, err := os.Lstat(l.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return errNotHeld
+	}
+	if err != nil {
+		return err
+	}
+	if !there.IsDir() || !isOwn(there) || !os.SameFile(held, there) {
+		return errNotHeld
+	}
+	return nil
+}
+
+// intact is asked when a layout was made and again before what a scan of it
+// found is used: a scan reads by name, and what it says of another
+// directory says nothing about the revision. While the held directory has
+// its name nobody but root and the server's user can have given the name to
+// another in between (namesAreSafe), and one that was removed does not come
+// back.
+func (l *layout) intact() error {
+	if err := l.named(); err != nil {
+		return scanLayout(inTemp, err)
+	}
+	return nil
+}
+
+// remove removes the layout, and then its record, which stays while the
+// layout does. The layout is held until it is gone, so that no sweep meets
+// it half removed. A directory that took its name is not touched.
+func (l *layout) remove() {
+	err := l.named()
+	ours := err == nil
+	if ours {
+		err = removeScanDir(l.dir)
+	}
+	_ = l.held.Close()
+	l.unlock()
+	if ours && err != nil {
+		err = removeScanDir(l.dir) // where the lock was a file in it
+	}
+	if err == nil || errors.Is(err, errNotHeld) {
+		_ = os.Remove(l.record)
 	}
 }
 
@@ -131,65 +239,108 @@ func (p scanPlace) sweep() {
 		return
 	}
 	for _, e := range entries {
-		record := filepath.Join(p.records, e.Name())
-		info, err := e.Info()
-		if err != nil {
-			continue
+		// Removed after the lock of the records is free again: checks that
+		// make theirs do not wait for it.
+		if l := p.left(e); l != nil {
+			l.remove()
 		}
-		old := time.Since(info.ModTime()) > abandonedAfter
-		if !isScanDir(e.Name()) {
-			// A record that was being written (keyfile.Create).
-			if old && strings.HasPrefix(e.Name(), "."+scanDirPrefix) {
-				_ = os.Remove(record)
-			}
-			continue
-		}
-		raw, err := os.ReadFile(record)
-		if err != nil {
-			continue
-		}
-		at := strings.TrimSuffix(string(raw), "\n")
-		if !filepath.IsAbs(at) {
-			_ = os.Remove(record)
-			continue
-		}
-		dir := filepath.Join(at, e.Name())
-		there, err := os.Lstat(dir)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			// Gone with a temporary space that was cleared, or about to be
-			// made by a check that has just begun.
-			if old {
-				_ = os.Remove(record)
-			}
-			continue
-		case err != nil:
-			continue
-		case !there.IsDir() || !isOwn(there):
-			// Another took the name after the server's was gone.
-			_ = os.Remove(record)
-			continue
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), leftLockWait)
-		unlock, err := dirlock.Lock(ctx, dir, scanLockFile)
-		cancel()
-		if err != nil {
-			continue // in use
-		}
-		_ = os.RemoveAll(dir)
-		unlock()
-		p.forget(dir, record)
 	}
+}
+
+// left decides about one record. It returns the layout, held, when that was
+// left, and removes a record that tells of nothing.
+func (p scanPlace) left(e fs.DirEntry) *layout {
+	half := strings.HasPrefix(e.Name(), "."+scanDirPrefix)
+	if !half && !isScanDir(e.Name()) {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), ownLockWait)
+	defer cancel()
+	release, err := dirlock.Lock(ctx, p.records, scanLockFile)
+	if err != nil {
+		return nil
+	}
+	defer release()
+	record := filepath.Join(p.records, e.Name())
+	info, err := os.Lstat(record)
+	if err != nil {
+		return nil
+	}
+	old := time.Since(info.ModTime()) > abandonedAfter
+	if half {
+		// A record that was being written (keyfile.Create).
+		if old {
+			_ = os.Remove(record)
+		}
+		return nil
+	}
+	raw, err := os.ReadFile(record)
+	if err != nil {
+		return nil
+	}
+	at := strings.TrimSuffix(string(raw), "\n")
+	if !filepath.IsAbs(at) {
+		_ = os.Remove(record)
+		return nil
+	}
+	dir := filepath.Join(at, e.Name())
+	there, err := os.Lstat(dir)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		// Gone with a temporary space that was cleared, or in one that
+		// another server has for itself.
+		if old {
+			_ = os.Remove(record)
+		}
+		return nil
+	case err != nil:
+		return nil
+	case !there.IsDir() || !isOwn(there):
+		// Another took the name after the server's was gone.
+		_ = os.Remove(record)
+		return nil
+	}
+	try, stop := context.WithTimeout(context.Background(), leftLockWait)
+	defer stop()
+	l, err := hold(try, dir, record)
+	if err != nil {
+		return nil // in use
+	}
+	return l
 }
 
 // scanLayout is the refusal when files cannot be laid out to be scanned:
 // the scan could not be done, whatever the reason, a full temporary space
-// among them. It repeats what the system said and not the path, which may
-// be one of the revision's.
-func scanLayout(err error) error {
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
-		err = pe.Err
+// among them. where is inTemp or inRecords.
+func scanLayout(where string, err error) error {
+	return fmt.Errorf("%w: the files could not be laid out %s: %s", ErrScanner, where, cause(err))
+}
+
+// notLaidOut is scanLayout where there was waiting: a check that is out of
+// time says so, as it does when gitleaks is (scan).
+func notLaidOut(ctx context.Context, where string, err error) error {
+	failed := scanLayout(where, err)
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return telemetry.WithCode(failed, telemetry.CodeScanTimeout)
 	}
-	return fmt.Errorf("%w: the files could not be laid out (%v)", ErrScanner, err)
+	return failed
+}
+
+// cause is what the system said, without the paths the errors around it
+// carry.
+func cause(err error) string {
+	var number syscall.Errno
+	switch {
+	case errors.As(err, &number):
+		return number.Error()
+	case errors.Is(err, dirlock.ErrBusy):
+		return "another process holds its lock"
+	case errors.Is(err, keyfile.ErrExists):
+		return "the name is taken"
+	case errors.Is(err, errNotHeld):
+		return errNotHeld.Error()
+	case errors.Is(err, io.ErrShortWrite):
+		return io.ErrShortWrite.Error()
+	}
+	return "it is not usable: look at its owner and mode"
 }
