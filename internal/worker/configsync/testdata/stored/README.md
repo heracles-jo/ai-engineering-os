@@ -17,3 +17,5 @@ The scope ids, revision ids, commits, marks and file identities are those of the
 | `dev-9a1f65f/` | development build (version 4 with `unproven` in its form, before the record protocol of a directory level) | The same |
 
 None of the development builds was released. They are here because machines that ran them (the two Macs of the measurements) may hold what they wrote.
+
+(2026-12-27) This Worker writes journal version 5 (proposed, ADR-037) and refuses versions 2 to 4: `TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten` puts the samples of versions 2, 3 and 4 before it. `dev-ad319a7`, `dev-ea32584` and `dev-851c537` are kept as they were written.

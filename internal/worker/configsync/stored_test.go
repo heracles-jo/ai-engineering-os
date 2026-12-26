@@ -135,6 +135,16 @@ func mainReadsJournal(raw []byte) bool {
 	return json.Unmarshal(raw, &j) == nil && j.Version == 1
 }
 
+// version4ReadsJournal is the same rule in the builds of this branch from
+// before the times of making were stored (796b718: its journalVersion is
+// 4).
+func version4ReadsJournal(raw []byte) bool {
+	var j struct {
+		Version int `json:"version"`
+	}
+	return json.Unmarshal(raw, &j) == nil && (j.Version == 4 || j.Version == 1)
+}
+
 // Upgrade, the record. The two records under testdata/stored/main-b0eca3d
 // are what main's Worker wrote for a PC at rest that holds one of
 // everything its record can hold. This Worker reads each whole, and what
@@ -253,62 +263,10 @@ func TestStoredAJournalOfMainIsReadAsWritten(t *testing.T) {
 	}
 }
 
-// Upgrade, the journals of the development builds of this branch that
-// wrote version 4 (none was released; two Macs ran some of them for the
-// measurements). Each directory holds the head and the log a build left
-// when it stopped in an application. This Worker reads each, and each
-// lacks what its row of the table says it lacks: that is what makes the
-// reading of it a row of its own.
-func TestStoredJournalsOfEarlierBuildsOfThisBranchAreRead(t *testing.T) {
-	t.Parallel()
-	for _, f := range []struct {
-		build                string
-		root, ways, unproven bool
-	}{
-		{"dev-a47726a", false, false, false},
-		{"dev-ad319a7", false, false, false},
-		{"dev-ea32584", true, false, false},
-		{"dev-851c537", true, true, false},
-		{"dev-9a1f65f", true, true, false},
-	} {
-		t.Run(f.build, func(t *testing.T) {
-			t.Parallel()
-			dir := t.TempDir()
-			for _, name := range []string{journalFile, logFile} {
-				if err := os.WriteFile(filepath.Join(dir, name), storedFile(t, f.build+"/"+name), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			j, err := loadJournal(dir)
-			if err != nil || j == nil {
-				t.Fatalf("%v, %v", j, err)
-			}
-			if j.Version != journalVersion || len(j.Changes) != 4 || len(j.Steps) == 0 {
-				t.Fatalf("version %d, %d changes, %d steps", j.Version, len(j.Changes), len(j.Steps))
-			}
-			if (j.Root != "") != f.root {
-				t.Errorf("root %q", j.Root)
-			}
-			ways := false
-			for _, st := range j.Steps {
-				ways = ways || len(st.Ways) > 0
-				if st.Unproven {
-					t.Error("a step says unproven")
-				}
-			}
-			if ways != f.ways {
-				t.Errorf("ways recorded: %v", ways)
-			}
-			if mainReadsJournal(storedFile(t, f.build+"/"+journalFile)) {
-				t.Error("main reads this journal")
-			}
-		})
-	}
-}
-
-// Upgrade, a journal this Worker does not read: version 2 and 3 as two
-// development builds wrote them (86c0978, d02c806), and a version not
-// written yet. In either scope the Worker says so by name at every look,
+// Upgrade, a journal this Worker does not read: versions 2, 3 and 4 as
+// development builds of this branch wrote them (86c0978, d02c806,
+// a47726a, 9a1f65f; none was released, two Macs ran some of them for the
+// measurements), and a version not written yet. In either scope the Worker says so by name at every look,
 // the commands refuse, and nothing is written: not the journal, not the
 // record, not a file of the scope. The other scope is followed.
 //
@@ -339,10 +297,17 @@ func TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten(t *test
 	}{
 		{"version 2 of 86c0978", func(t *testing.T) []byte { return storedFile(t, "dev-86c0978/journal.json") }, "", "the journal is of version 2, which this Worker does not read"},
 		{"version 3 of d02c806", func(t *testing.T) []byte { return storedFile(t, "dev-d02c806/journal.json") }, "dev-d02c806/journal.log", "the journal is of version 3, which this Worker does not read"},
-		{"a version not written yet", later, "dev-9a1f65f/journal.log", "the journal is of version 5, which this Worker does not read"},
+		{"version 4 of a47726a", func(t *testing.T) []byte { return storedFile(t, "dev-a47726a/journal.json") }, "dev-a47726a/journal.log", "the journal is of version 4, which this Worker does not read"},
+		{"version 4 of 9a1f65f", func(t *testing.T) []byte { return storedFile(t, "dev-9a1f65f/journal.json") }, "dev-9a1f65f/journal.log", "the journal is of version 4, which this Worker does not read"},
+		{"a version not written yet", later, "dev-9a1f65f/journal.log", "the journal is of version 6, which this Worker does not read"},
 	} {
 		for _, kind := range []string{"user", "tenant", "user, beside a record of version 2", "tenant, beside a record of version 2"} {
 			kind, older := strings.CutSuffix(kind, ", beside a record of version 2")
+			if older && f.name != "version 4 of 9a1f65f" {
+				// What is done with the record does not depend on which
+				// version the journal is refused for.
+				continue
+			}
 			t.Run(f.name+", "+kindDirs[kind]+map[bool]string{true: ", record of version 2"}[older], func(t *testing.T) {
 				t.Parallel()
 				e := r5Both(t)
@@ -542,6 +507,9 @@ func TestStoredNothingThisWorkerLeavesIsReadByMain(t *testing.T) {
 				journals++
 				if mainReadsJournal(raw) {
 					t.Errorf("main reads the journal of the %s scope", sc.Kind)
+				}
+				if version4ReadsJournal(raw) {
+					t.Errorf("a build of journal version 4 reads the journal of the %s scope, without the times of making in it", sc.Kind)
 				}
 			}
 			if state.journal != (journals > 0) {
