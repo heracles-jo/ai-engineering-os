@@ -156,6 +156,84 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## package의 test 시간: 원인은 test의 도구였다 (2026-12-26)
+
+구현한 agent의 자체 검증이다: **독립 리뷰가 아니다.** 바뀐 것은 test뿐이다(`9d85b4e`, `aab8830`, `bef9e8d`). test, 칸, 단언, 파일 수는 하나도 줄지 않았다. Makefile, workflow, 시간 한도는 건드리지 않았다.
+
+**왜 보았나.** `52b8242`에서 package 전체가 hosted macOS runner에서 569.6초였다(한도 600초. 같은 commit이 두 번째 Mac에서는 340.4초: 약 1.7배). 이 묶음의 test가 더해진 `7b88566`은 두 번째 Mac에서 396.3초였다: 같은 비율이면 한도를 넘는다.
+
+**무엇이 시간을 쓰나** (`go test -json`의 시각으로 본 것, 두 번째 Mac, 조용한 때).
+
+- `t.Parallel`을 부르지 않는 test가 먼저 하나씩 돈다: `7b88566`에서 약 70초. 그 뒤 slot 열(이 기계의 `GOMAXPROCS`)이 끝까지 모두 차 있다: 잎 test의 시간을 더하면 3,340초다.
+- "긴" test는 package 안에서만 길다. 같은 기계에서 하나씩 따로 돌리면: 파일 2,000개의 test 둘이 각각 42초(package 안에서는 179초, 171초), 멈춘 upgrade의 test 10초(320초), `TestPlacementInterleavings` 110초(243초), 옮기는 순간의 표 9초(118초). 기다리는 것은 slot이다.
+- 파일 2,000개의 test 하나를 구간별로 쟀다(이 PC, 따로): 61초 가운데 Worker의 look은 4초다. 20초는 test의 Control Plane이 revision을 만드는 데(`spectest`의 `Commit`이 파일마다 `git hash-object`를 하나씩 띄운다), 18초씩 두 번은 보낸 것을 읽는 데(파일마다 `git cat-file` 하나) 갔다.
+- **drive flush가 아니다.** 처음에는 scope 파일의 flush(macOS의 `F_FULLFSYNC`)로 짐작했다. Syncer의 tree가 내리지 않게 바꿔 끼워 같은 test를 돌리니 70.4초가 68.5초였다: 틀린 짐작이다.
+- git process를 모두 받아 적는 wrapper로 package 전체를 한 번 돌려 세었다(`9d85b4e`, 두 번째 Mac. 이 실행의 시간은 측정이 아니다): **40,011개.** Go의 test process는 process를 하나씩 띄우고, macOS에서는 그것이 느리다. Linux에서는 같은 test가 몇 초다.
+
+| 무엇 | 수 | 누가 띄우나 |
+|---|---|---|
+| `cat-file --batch` | 5,252 | 제품(읽기)과 test의 `sentFiles` |
+| `mktree --missing` | 4,908 | test의 Control Plane(directory마다 하나) |
+| `init --bare` | 2,761 | 제품과 test의 환경 |
+| `cat-file --batch-check`, `ls-tree -r -z -l`, `show-index`, `rev-list --missing=print`, `index-pack` | 2,444–2,684씩 | 제품(revision을 받을 때) |
+| `rev-list --objects --no-walk`, `pack-objects --stdout` | 2,382씩 | test의 Control Plane(revision을 내줄 때) |
+| `hash-object --stdin-paths` | 1,977 | test의 Control Plane |
+| `commit-tree` | 2,009 | test의 Control Plane |
+| 그 밖 | 5,243 | |
+
+**그래서 무엇을 줄였나: 도구가 띄우는 process.**
+
+| commit | 바꾼 것 | package 전체(두 번째 Mac, macOS) |
+|---|---|---|
+| `7b88566` | (앞) | 396.3초. 직렬 구간 약 70초, 잎의 합 3,340초 |
+| `9d85b4e` | `sentFiles`가 `git cat-file --batch` 하나로 읽는다. plane이 revision의 파일을 명령 하나로 쓴다 | 336.5초. 직렬 65.8초, 잎의 합 2,753초. 파일 2,000개의 test는 따로 61초 → 5.3초 |
+| `aab8830` | `plane.commit`이 파일·tree·commit을 `git fast-import` 하나로 만든다(전에는 `hash-object` + directory마다 `mktree` + `commit-tree`: 40,011개 가운데 8,894개) | 아래 |
+| `bef9e8d` | 제 환경 밖의 것을 쓰지 않는 직렬 test 셋이 `t.Parallel`을 부른다(`TestR6S7AFullDiskIsNoRefusalOfARevision`, `TestR6S7ABytesGitDoesNotTakeAreStillRefused`, `TestTheSyncerDoesNotWaitAfterItsOwnInterruptionInADirectoryMadeAgain`: 직렬 구간의 14.8초) | **300.0초**, PASS, 통과 1,783, 건너뜀 48, 실패 0. 직렬 50.3초, 잎의 합 2,518초 |
+| `a375c28` | (아래 "도구를 바꾼 뒤의 mutant"의 새 칸 하나) | **300.2초**, PASS, 통과 1,784, 건너뜀 48, 실패 0. 직렬 50.6초, 잎의 합 2,519초 |
+
+직렬로 남긴 것과 까닭: process의 descriptor를 세는 test들(다른 test가 여는 파일이 수를 바꾼다), 작업 directory를 바꾸는 둘, 그리고 일부러 병렬에서 뺀 시간 test(`TestAPublicationOnAMovedHeadIsTriedAgainSoon`: 그 주석의 까닭 그대로).
+
+hosted runner에서의 시간은 재지 않았다. `52b8242`의 비율(1.7배)이면 약 510초다: 어림이고, CI가 말한다.
+
+**긴 test마다, 파일이나 칸이 적으면 증명하지 못하는 것** (그래서 줄이지 않았다).
+
+- `TestOfTwoAdditionsTheOneThatFitsGoes`, `TestAModificationIsNotHeldByAnAdditionThatDoesNotFit`, `TestAFileThatStaysGoesWhateverElseIsGoingOn`의 한 칸: "들어가지 않는다"는 revision의 한도(`configspec.MaxFiles`)에서만 있다. 파일이 적으면 그 규칙에 닿지 않는다.
+- `TestStoredAStoppedUpgradeLeavesMainItsOwnStateOrARecordItDoesNotRead`: upgrade가 멈출 수 있는 경계마다 한 칸이다. 칸을 빼면 그 경계가 빠진다.
+- `TestPlacementInterleavings`(41,114칸), `TestTheDirectoryProtocolEndsByItself`, `…AfterASecondStop`, `TestR9ADirectoryWithContentPutAtAFilesPathInTheInstantOfTheMove`: 경계 × 밖의 행동의 표다. 리뷰가 찾은 결함은 번번이 표의 한 칸이었다(`61f367b`의 Linux 실패도 한 칸이다).
+- `TestTheProductsPaceAcrossTwoPCs`, `TestALookForAHintDoesNotPublishHalfAFile`: 제품의 시간(12초, 간격)을 실제 시계로 잰다. 그 시간은 줄이지 않는다.
+
+**`plane.commit`이 `spectest`의 `Commit`과 같은 것을 만드는가.** scratch test로 견주었다(저장소에 넣지 않았다): 파일 1개, 6개(겹친 directory), 9개(공백, tab, backslash, 이름 안의 따옴표, 한글, 앞뒤 공백, `-`로 시작), 601개에서 tree의 id와 manifest의 hash가 같고, parent 위의 commit은 그 parent를 가리키며 준 파일만 가진다. 따옴표로 시작하거나 줄바꿈이 든 이름은 도구가 거절한다(`Commit`도 그런 이름을 쓰지 못한다: `mktree`가 "invalid quoting"으로 끝난다). `internal/configspec/spectest`는 건드리지 않았다.
+
+### 도구를 바꾼 뒤의 mutant (총괄 agent의 지시)
+
+보낸 것(`sentFiles`)이나 plane이 만든 revision을 거쳐 판정하는 test가 잡았던 mutant 21개를 `a375c28`의 앞(`bef9e8d`)의 tree에서 다시 돌렸다(`go test -overlay`, 이 PC, 각 원인의 test 묶음).
+
+| 원인 | mutant | 결과 |
+|---|---|---|
+| G(glance가 읽은 내용) | g1–g5 | 다섯 다 검출(`TestAFileWrittenAgainRightAfterItsMoveDidNotArriveWhole`, `TestADraftSeenWhileItWasWrittenArrivesWholeOnceItIsMoved`, `TestAGlanceReadsAFileOnceUntilItIsWrittenAgain`, `TestADraftNoGlanceReadDidNotArriveWhole`) |
+| K3(일부를 보낸 look) | a–f | b–f 검출(`TestWhatIsLeftWhenAPartIsSent`, f는 test 열둘). **a는 살아남았다**: 아래 |
+| A1, A2, A3 | a1a, a2, a3a, a3b | 넷 다 검출(전과 같은 test) |
+| D, E | d1, d2, e1, e2, e3 | 다섯 다 검출(전과 같은 test) |
+| E2(기다리는 경로의 기록) | `p.rec(at, false)` | 검출(`TestAPathThatWaitsAfterAStopSaysSoOnTheDiskBeforeItsMark`) |
+
+곧 21개 가운데 20개가 바뀐 도구로도 전과 같은 test에 잡힌다.
+
+**K3의 a(한 look이 묻는 횟수의 한도를 없앤다)는 도구 때문이 아니다.** 옛 도구(`7b88566`의 `helpers_test.go`와 `run_test.go`)를 끼워도 살아남고, commit마다의 사본에 같은 변형을 넣어 보니 `06fa713`에서는 잡히고(`3 publications`) `0adda49`부터 잡히지 않는다. `0adda49`가 "look은 제가 처음 찾은 것을 보내지 않는다"를 넣은 뒤로, 그 칸의 셋째 게시(보내는 동안 저장된 파일)는 한도가 없어도 일어나지 않는다. 아래 "원인 K"의 Mutation에 적은 "셋 다 `TestWhatIsLeftWhenAPartIsSent`가 잡는다"는 `06fa713`에서 잰 것이고 `0adda49` 뒤로는 a에 대해 맞지 않았다: `61f367b`에 그 채로 들어갔다. `a375c28`이 칸을 더했다(`a rest that ripens while the second publication is sent waits for the next look`): 앞선 look들이 찾은 변경만으로, 제자리에 쓴 파일이 먼저 혼자 가고, 그것을 보내는 동안 혼자 갈 수 있게 된 지움이 둘째로 가고, 둘째를 보내는 동안 익은 지움은 다음 look을 기다린다. 제품에서는 한 look이 두 번 게시하고, 변형에서는 세 번 게시한다(`3 publications by one look`).
+
+### 실행한 명령과 결과 (이 절)
+
+| 무엇 | 어디서 | 결과 |
+|---|---|---|
+| package 전체, macOS native `go test -count=1 -timeout 30m -json .` | `9d85b4e`, 두 번째 Mac | PASS, 336.5초, 통과 1,782, 건너뜀 48, 실패 0 |
+| 같은 것 | `bef9e8d`, 두 번째 Mac | PASS, 300.0초, 통과 1,783, 건너뜀 48, 실패 0 |
+| 같은 것 | `a375c28`, 두 번째 Mac(시작할 때 load average 1.4) | PASS, 300.2초, 통과 1,784, 건너뜀 48, 실패 0 |
+| package 전체, Linux container(`gradle:jdk25`, volume) | `a375c28`, 두 번째 Mac | exit 0, top-level 통과 494, 건너뜀 6, 실패 0 |
+| mutant 21개, 각 원인의 test 묶음 | `bef9e8d`의 tree, 이 PC | 20개 검출, 1개(K3의 a)는 위에 적은 대로. 새 칸은 제품에서 통과하고 그 변형에서 실패한다 |
+| 바꾼 test 셋을 세 번(`-count=3`), 따로 | `bef9e8d`의 tree, 이 PC | ok, 25.5초 |
+| `go vet`(darwin, linux, windows, freebsd), `gofmt -l` | commit마다 | 깨끗하다 |
+
+**돌리지 않은 것.** hosted runner(이 agent는 push하지 않는다). `-race` package, `make check`, `make test-integration`. Windows와 FreeBSD에서의 실행(vet만). `9d85b4e`·`bef9e8d`의 Linux 실행은 없다(Linux는 `7b88566`과 `a375c28`에서 돌렸다).
+
 ## `61f367b`의 Linux 실패: 결과 없는 지움의 결론 (2026-12-26)
 
 구현한 agent의 자체 검증이다: **독립 리뷰가 아니다.** 결정과 남는 것은 [ADR-037](../../../docs/adr/ADR-037.md) "한 단계의 기록 규약"의 2026-12-26 추가("위 (나)는 시각의 증거가 있는 곳에서 가른다")와 한계 22, 운영자가 보는 것은 [RECOVERY](../../../docs/runbooks/RECOVERY.md) "만들어진 시각 때문에 기다린다"다.
@@ -383,7 +461,7 @@ K1, 변형 열둘(`go test -overlay`, 고정한 package 사본에 대고).
 
 K2, 변형 셋: 제안을 만든 directory를 지우지 않는다 → `TestR9TheCommandsOfAProposal…`("7 files are left")와 `TestR9AProposalHoldsOnlyWhatItsLookRead`. `--local`을 뺀다 → 묶음의 객체가 하나 많다(바뀌지 않은 directory의 tree). 이름의 수를 세지 않는다 → 처음에는 살아남았고(그 뒤의 `mktree`가 빈 이름으로 실패해 게시는 어차피 없었다) `TestR9TheFilesOfAProposalAreNamedByGitOrNotAtAll`을 더해 잡았다.
 
-K3, 변형 셋: 한 번이라는 한도를 없앤다 → 게시 3번. 받아들여지지 않은 일부 뒤에도 다시 묻는다 → 보내기 2번. 일부를 보낼 때 남겨 둔 "확인할 것"을 지우지 않는다 → 다 보냈는데 확인하는 look이 한 번 더 예약된다. 셋 다 `TestWhatIsLeftWhenAPartIsSent`가 잡는다.
+K3, 변형 셋: 한 번이라는 한도를 없앤다 → 게시 3번. 받아들여지지 않은 일부 뒤에도 다시 묻는다 → 보내기 2번. 일부를 보낼 때 남겨 둔 "확인할 것"을 지우지 않는다 → 다 보냈는데 확인하는 look이 한 번 더 예약된다. 셋 다 `TestWhatIsLeftWhenAPartIsSent`가 잡는다. (2026-12-26 추가: 첫째 변형에 대해서는 `06fa713`에서만 맞았다. `0adda49` 뒤로는 그 test가 잡지 못했고, `a375c28`이 칸을 더해 다시 잡는다: 위 "도구를 바꾼 뒤의 mutant".)
 
 ### 잰 것
 
