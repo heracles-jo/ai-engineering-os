@@ -196,6 +196,92 @@
 
 **돌리지 않은 것.** package 전체(이 절을 쓸 때까지. 이 PC는 다른 agent의 검증이 쓰고 있었다). hosted runner에서의 재현(push는 총괄 agent가 한다). 만들어진 시각을 실제 프로그램으로 뒤로 고친 directory(test는 file system의 답을 바꿔 끼운다).
 
+## 리뷰 9차의 수정, 원인 A–J (`52b8242` 뒤의 commit, 2026-12-26)
+
+구현한 agent의 자체 검증이다: **독립 리뷰가 아니다.** 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md)의 "리뷰 9차의 수정: 원인 A·C·D·E·F·I·J"와 "같은 identity를 다시 받은 directory: 둘째 증거"다. G는 이 절 아래, K는 그 아래 절이다. 리뷰 9차는 `670fd6e`를 보았다(Codex CLI FAIL: high 여섯, medium 다섯. 새 문맥 Claude PASS: low 다섯).
+
+| 원인 | finding | product | test | 지운 것 |
+|---|---|---|---|---|
+| D | R9-H6 | `ccc0c29` | `a44148a` | `setMark`의 `RemoveAll`. 뒤에 쓰이지 않던 `removeFile`(`219ec73`) |
+| A2 | R9-H1(rename), R9-H2의 게시 | `8cbf8bf` | `03cbff7` | — |
+| A3 | R9-H1(제자리 쓰기) | `01ebf91` | `03cbff7` | `judged`의 `proven`, matrix 판정의 `wroteOut` 예외 |
+| E | R9-M1 A·B | `e5a2926`(A3의 주석 한 덩이가 실수로 여기 들어갔다: code는 아니다) | `03cbff7` | — |
+| A1 | R9-H1(mkdir) | `5766588` | `03cbff7` | staged directory의 이름·되돌리기(`dirName`, `unmake`, `ownDir`), staging을 치울 때의 `rmdir`, `staging.rmdir`: product 53줄이 줄었다 |
+| J | (리뷰의 것이 아니다) | `b9be096` | `2e5369a` | 뒤에 K2(`fdbd486`)가 이 장치 전체를 지웠다 |
+| F | R9-M2 | `df5d8c3` | `079d99a`, `b923d77` | — |
+| (규칙이 바뀐 test 셋) | | | `e8d5efe` | — |
+| C | R9-H4, R9-H5, Claude R9-3 | `3785972`(이음매만), `0dbd56f` | `9a95400` | `errUnsafePath` 갈래, 물음이 staging을 쓰던 것, 명령이 `shared/`의 표식 이름의 파일을 읽던 것(Codex의 low) |
+| B, `personal/` | R9-H3 | `c242fa1` | `1b0c34b` | "표식이 제자리에서 없어져도 root만으로 잇는다"는 규칙(이 branch가 R7-H1을 고치며 스스로 고른 것이었다: 그것을 요구한 리뷰는 없다) |
+| B, `shared/`와 단계 | R9-H3 | `130633e`(이음매만), `983b784`, `2d4a68d`, `3ef2838` | `4f155a8`, `f6d2b69` | 시작을 거절하던 갈래(`3ef2838`: test가 없던 갈래다) |
+| I | R9-H2 | (고친 것이 없다: 고정만 했다) | `03cbff7`의 `TestR9ADirectoryWithContentPutAtAFilesPathInTheInstantOfTheMove` | — |
+| H | R9-M5, low | `219ec73`(부르는 곳이 없던 helper 둘: 동작은 그대로다) | `c587098` | `removeFile`(두 build), `madeDirs` |
+
+### 고치기 전에 실패한 것
+
+`52b8242`의 product에 test를 대어 본 것이다(C와 B는 이음매만 더한 commit에서).
+
+| test | 고치기 전 |
+|---|---|
+| `TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted`(D) | 셋 다 지워졌다: 파일이 든 directory, 128 byte를 넘는 보통 파일, link |
+| `TestR9NoDirectoryOfStagingBecomesADirectoryOfTheScope`(A1) | `d`가 staged directory 그것이고 `d/child.md`가 게시되었다 |
+| `TestR9ADirectoryPutWhereTheStagedFileWasIsNotPublished`(A2) | 뒤의 revision에 `a.md`가 없어지자 `a.md/child.md`가 게시되었다 |
+| `TestR9WhatWasWrittenThroughTheStagingNameIsNotPublished`(A3) | 세 줄 파일에서 남의 줄이 합쳐져 `ONE two FOREIGN`이 표시 없이 게시되었다 |
+| `TestR9ADirectoryWithContentPutAtAFilesPathInTheInstantOfTheMove`(I, A2) | 지워지지 않음·돌아옴·표시는 전에도 섰다. 실패한 것은 표시된 경로 아래 `a.md/child.md`의 게시(A2)다 |
+| `TestR9TheLastLookIsMadeBeforeEveryAttemptOfARemoval`, `TestR9ASaveWhileTheWorkerWasDownAtAPathItHadNotComeToIsOrdinary`(E) | 아래 mutation e1·e2가 고치기 전의 code 그것이다: 둘 다 실패한다 |
+| `TestR9AnEndingHoldsFewDirectoriesOpen`(F) | 적용, 되돌리기, 복구 셋 다 "too many open files" |
+| `TestR9AFileSystemThatExchangesNothingIsRefusedBeforeAnythingIsDone`, `TestR9NothingIsDoneWhereTheFileSystemCouldNotBeAsked`, `TestR9WhatIsWrittenIntoAFileOfTheQuestionIsNotDeleted`(C) | Codex가 적은 그대로: 파일이 `.aeos-kept`로 가고 `new.md`가 적용되고 status는 거절을 말한다 / `--theirs`가 파일을 바꾼다 / 물음의 파일에 쓴 byte가 지워진다 |
+| `TestR9AMarkRemovedInPlaceLeavesTheJournalUntilItIsWrittenBack`, `TestR7NoRebindWhileAJournalExists`(B, `personal/`) | `c242fa1` 전에 실패 |
+| `TestR9AJournalIsNotActedOnInADirectoryMadeAnewUnderTheSameIdentity`(B, 열 칸) | `130633e`에서 열 칸 모두 실패: `shared/` 넷, `personal/`의 윗 directory 둘, 표식을 복사한 `personal/` 둘이 바꿔 놓인 나무를 고쳤고, 표식이 지키는 `personal/` scope 둘은 status가 없어서만 실패했다 |
+| 진짜 inode 재사용(Linux image: ext4 위의 overlay, kernel 6.12) | 네 칸이 고친 뒤 통과한다(차례로 돌렸다). APFS에서는 건너뛴다 |
+| `TestAPathThatWaitsAfterAStopSaysSoOnTheDiskBeforeItsMark`(R9-M5) | E2의 mutation(기다린다는 기록을 내리지 않는다)에서 실패한다: 아래 "E2" |
+
+J의 test(git을 감싼 script로: 512개 넘는 경로를 받은 명령은 끝나지 않는다 / 객체 120개를 쓰고 멈춘다)는 옛 `propose`와 mutation 둘에서 실패를 보았고, K2가 그 장치를 지울 때 함께 지웠다(`fdbd486`).
+
+### Mutation
+
+내 수정에 대한 것이다(`go test -overlay`, macOS arm64). A–F는 `7b88566`의 tree에서, 그 원인의 test 묶음에 대어 돌렸고(package 전체가 아니다), 살아남은 것은 더 넓은 묶음에 다시 대었다.
+
+| | 바꾼 것 | 결과 |
+|---|---|---|
+| a1a | 만들 이름에 이미 directory가 있으면(`EEXIST`) Worker가 만든 것으로 적는다 | 잡힘: `TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced` |
+| a1b | 만든 directory가 비어 있는지 보지 않는다(`emptyDirAt`) | **잡히지 않는다.** `mkdirat`과 그 directory를 여는 사이에 누가 그것을 내용 있는 directory로 바꾸는 순간을 지키는 검사다. 두 system call 사이에는 이음매가 없어 test가 그 순간을 만들지 못한다. 없으면: 바꿔 놓인 directory가 "Worker가 만든 것"으로 적힌다(그 뒤 Worker는 그것이 빌 때만 지운다) |
+| a1c | 만든 directory를 link를 따라 연다 | **잡히지 않는다.** 같은 순간에 누가 그것을 link로 바꾸는 경우다. 같은 까닭으로 만들지 못한다. 없으면: link가 가리키는 directory의 identity가 적힌다(그 뒤의 단계는 link를 따르지 않고 열므로 그 경로로 아무것도 놓지 않는다: 읽은 것이다) |
+| a2 | 표시가 그 경로만 덮는다 | 잡힘: `TestR9AMarkCoversWhatIsBelowThePath`, `TestR9ADirectoryPutWhereTheStagedFileWasIsNotPublished`, `TestR9ADirectoryWithContentPutAtAFilesPathInTheInstantOfTheMove` |
+| a3a | 같은 객체에 다른 내용을 "증명된 저장"으로 받는다(`proven`을 되살림) | 잡힘: `TestR9WhatWasWrittenThroughTheStagingNameIsNotPublished`, `TestD29ASaveInPlaceInTheInstantOfTheMoveGoesBackMarked`, `TestJudgeTable`, `TestAWriteThroughADescriptorBeforeTheCheckIsKept`, `TestR3CodexN1ASaveGivenBackIsAnOrdinaryChange`, `TestD29ACorrectionThatCannotBeMadeIsNotMadeAgain` |
+| a3b | 마지막 보기가 쥔 객체의 stamp를 견주지 않는다 | 잡힘: `TestD29ASaveBeforeTheWorkersMoveMeetsTheRevisionAsEver` |
+| d1 | 표식의 이름에 있는 것을 통째로 지운다 | 잡힘: `TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted` |
+| d2 | 보통 파일이면 꼴을 보지 않고 표식으로 본다 | 잡힘: 같은 test |
+| e1 | 이름이 겹쳐 다시 하는 시도 앞의 마지막 보기를 뺀다 | 잡힘: `TestR9TheLastLookIsMadeBeforeEveryAttemptOfARemoval` |
+| e2 | 복구가 뒤의 경로를 "닿지 않았다"로 결론짓지 않는다 | 잡힘: `TestR9ASaveWhileTheWorkerWasDownAtAPathItHadNotComeToIsOrdinary` |
+| e3 | 결과 없는 첫 경로도 "닿지 않았다"로 결론짓는다 | 잡힘: `TestCodexH1InterruptedRemovalIsNoDeletion`, `TestR3CodexH1ARemovalCutShortIsNoPublishedDeletion`, `TestR4WhatIsProposedAfterAnOutcome`(처음의 좁은 묶음에서는 살아남았다) |
+| f1 | 묶음의 크기를 없앤다 | 잡힘: `TestR9AnEndingHoldsFewDirectoriesOpen` |
+| f2 | 첫 묶음만 내리고 나머지를 버린다 | 처음에는 **잡히지 않았다**(기계를 멈추는 test가 없다). `TestAnEndingFlushesEveryDirectoryItChanged`(`b923d77`)를 더했고 그 mutation에서 directory 300개 가운데 174개가 빠져 실패한다 |
+
+C(넷: 치울 때 내용을 보지 않는다 / 답 없이 look이 나아간다 / 답 없이 명령이 나아간다 / scan이 물음의 directory를 읽는다)와 B(여덟: root가 맞으면 표식을 묻지 않는다 / 같은 stamp를 앞으로 센다 / 단계의 시각을 보지 않는다 / root의 시각을 보지 않는다 / 시각이 없는 단계를 지나간다 / 모든 journal을 남겨진 것으로 본다 / 시각이 없는 `shared/` root를 지나간다 / 다른 directory의 만든 기록을 이것의 것으로 본다)는 그 commit 때 돌렸고 모두 잡혔다. 진짜 재사용의 Linux에서는 "단계의 시각을 보지 않는다"가 단계의 세 칸을, "root의 시각을 보지 않는다"가 scope의 칸을 실패시킨다. 벗어나는 길의 표(`r9_wayout_test.go` 36칸)는 "기다리는 경로를 표시하지 않는다"에서 실패한다: head가 되돌아간 칸에서 Worker의 B와 만든 파일이 사용자의 것으로 게시된다.
+
+**`52b8242`의 mutation(줄인 test가 전처럼 잡는지).** `52b8242`의 tree에서 하나씩: 멈춘 upgrade의 test는 U1에서 75 가운데 62 subtest가 실패한다(`670fd6e`와 같다). D14b 15(전 15), D16 74(전 71). matrix는 D6 15칸, D2 84칸, D5 242칸(41,991칸 가운데: 전과 같은 15 / 84 / 242). 줄인 matrix는 온전한 것이 잡던 것을 그대로 잡는다.
+
+### E2 (R9-M5): "같은 동작"이라는 말을 거둔다
+
+2026-12-26 추가. 이 문서의 "`9a1f65f` 사전 검증의 수정"의 mutation 표는 E2(기다린다는 기록을 내리지 않는다)를 "잡지 못한다. 같은 동작으로 본다"고 적었고, 그 아래 문단은 잡히지 않는 여덟 가운데 E2를 "같은 동작"으로 세었다. **틀렸다.** Codex가 가르는 실행을 보였다(R9-M5): 옮긴 뒤 멈추고, 윗 directory가 바뀌어 있고, 복구(`settleAll`)가 그 경로를 기다린다고 적은 다음 그 기록이 내려가기 전에 기계가 멈추면, 그 mutation에서는 기다린다는 기록이 disk에 없다(내려간 log 942 byte, 쓴 log 1,548 byte). 그 표의 말("그 기록 뒤에 하는 모든 일이 제 기록을 먼저 내린다")은 복구가 표시를 쓰기 전에 돌아오는 그 길에서는 서지 않는다. `TestAPathThatWaitsAfterAStopSaysSoOnTheDiskBeforeItsMark`(`c587098`)가 그 실행을 고정하고 E2의 mutation에서 실패한다. product는 바꾸지 않았다(HEAD는 그 기록을 내린다). 그러므로 그 표의 셈은 "쉰셋 가운데 마흔다섯이 잡힌다"에서 마흔여섯이 되고, 수용 목록에서 "같은 동작"으로 남는 것은 L7 하나다. 그 표와 문단의 글은 그때의 기록으로 그대로 둔다.
+
+### 고친 기록 둘
+
+- **다른 journal의 log**(Codex의 low). "저장 형식의 표"의 5행은 "가운데가 상한 log와 다른 journal의 log는 거절한다"고 적는다. 정확히는: 처음부터 끝까지 다른 journal의 것인 log는 **읽지 않고 지나간다**(오류가 아니다: 그 journal에는 log가 없는 것으로 읽는다). 이 journal의 기록과 다른 journal의 기록이 섞인 log는 거절한다(`ledger.go`의 `replay`). 둘은 복구에서 뜻이 다르다: 앞의 것은 journal을 머리만으로 이어 하고, 뒤의 것은 사람을 기다린다.
+- **`b9be096`의 commit message.** "받는 쪽의 git 명령이 파일 2,000개에 150 ms 이하"라고 적었으나 그때 명령마다 잰 것은 게시하는 look뿐이다(1,999개의 새 파일: look 2.7초, 그 가운데 `hash-object` 하나 1.1초, 그 look의 다른 git 명령은 150 ms 이하). 받는 쪽은 명령마다 재지 않았다. 받는 look 전체를 잰 값은 아래 원인 K의 표에 있다(`52b8242`에서 추가 2.46–2.74초, 수정 2.10–2.15초, 지움 2.01–2.05초). message는 고칠 수 없다(amend와 rebase는 이 작업의 규칙이 금한다).
+
+### 실행한 명령과 결과
+
+| 무엇 | 어디서 | 결과 |
+|---|---|---|
+| package 전체, `go test -count=1 -json -timeout 1500s ./internal/worker/configsync/` | `9a95400`(C까지), 이 PC, load average 17–49 | PASS, 581.2초, 통과 1,669, 건너뜀 43 |
+| 같은 것 | `4f155a8`(B), 이 PC, load average 17–65 | 570.6초, 통과 1,688, 건너뜀 47, **실패 1**: `TestR8NoOtherNameForWhatTheChecksGuard`(journal의 파일 이름을 `ledger.go` 밖에서 불렀다). `2d4a68d`가 고쳤고 그 test와 구조 test 둘, 시각의 test를 다시 돌렸다. package 전체는 `2d4a68d`에서 다시 돌리지 않았다 |
+| package 전체, macOS native `go test -count=1 -timeout 30m -json .` | `7b88566`, 두 번째 Mac(조용한 때: 시작할 때 load average 1.6) | PASS, 396.3초, 통과 1,782, 건너뜀 48, 실패 0 |
+| package 전체, Linux container(`gradle:jdk25`, volume) | `7b88566`, 두 번째 Mac | exit 0, top-level 통과 493, 건너뜀 6, 실패 0 |
+| `go vet`(darwin, linux, windows, freebsd), `gofmt -l` | `7b88566`과 그 뒤의 commit마다 | 깨끗하다 |
+
+**돌리지 않은 것.** Windows와 FreeBSD에서의 실행(vet만). `-race` package, `make check`, `make test-integration`은 이 묶음에서 돌리지 않았다. 시각을 말하지 않는 file system(128 byte inode의 ext4, ext3, XFS v4)과 맞바꾸기가 실제로 없는 file system에서는 돌리지 않았다(test의 이음매로만). I의 순간은 진짜 경합이 아니라 이음매로 만든 것이다.
+
 ## 리뷰 9차의 수정, 원인 G의 첫째: glance가 읽은 내용 (Codex R9-M3의 "rename" 역사, 2026-12-26)
 
 구현한 agent의 자체 검증이다: **독립 리뷰가 아니다.** 결정은 [ADR-037](../../../docs/adr/ADR-037.md) 결정 C 2의 2026-12-26 추가와 승인 목록 10, [ADR-034](../../../docs/adr/ADR-034.md) 결정 1의 2026-12-26 추가다. R9-M3의 둘째 역사("repeat")는 이 절의 것이 아니다.
