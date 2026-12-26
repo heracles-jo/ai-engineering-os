@@ -21,19 +21,19 @@ AEOS 并不只是一个 multi-agent orchestrator、分布式机器管理工具�
 
 ## 愿景
 
-所有者提出的目标是一个包含以下七个领域的 Self-Evolving AI Engineering OS。领域名称出自所有者；设计以[项目宪章](docs/PROJECT_CONSTITUTION.md)中的政策名称承载它们。除 P0–P1 的基础之外，所有领域都处于计划阶段，没有产品 code。
+所有者提出的目标是一个包含以下七个领域的 Self-Evolving AI Engineering OS。领域名称出自所有者；设计以[项目宪章](docs/PROJECT_CONSTITUTION.md)中的政策名称承载它们。表格把两件事分开：设计文档已有规格的内容及其状态，以及只出现在所有者提出的方向中、尚无任何规格的内容。除 P0–P1 的基础之外，这里的内容都没有产品 code。
 
-| 领域 | 在设计中的含义 | 设计依据 | 状态 |
-|---|---|---|---|
-| Distributed Multi-Agent Orchestration | 通过一个 Control Plane 规划、分配和控制多台机器、多个 provider 上的 agent | POL-009, POL-010, [ORCHESTRATION](docs/specifications/ORCHESTRATION.md) | 基础进行中 (P1)，provider runtime 计划 (P2)，orchestration 计划 (P3) |
-| Autonomous Software Engineering | 从需求经设计、实现、验证、pull request、部署直到学习，并按风险取得批准 | POL-021, [SDLC](docs/specifications/SDLC.md) | 计划 (P5) |
-| Adaptive Intelligence | 按任务、预算、质量和以往结果调整的 routing、自主程度和评估 | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | 计划 (P3, P6)。设计中没有把它定义为一个领域 |
-| Self-Evolving Knowledge System | 带出处采集、经过验证、带 version 的知识；来源变化时标记为 stale 或重新生成 | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) |
-| Personal Intelligence | 个人 tenant 中一个人的记忆、偏好和学习 | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md) | 计划 (P4)。个性化尚无规格 |
-| Collective Intelligence | 团队记忆、经批准的共享，以及对 Skill、策略和团队组合的评估与改进 | POL-013, POL-015, POL-026 | 计划 (P4, P6)。组织记忆尚无规格 |
-| Governed Continuous Self-Improvement | 改进是经过评估和批准、可以回退的 version 候选。平台自身的仓库在隔离环境中开发，并经过外部 CI、批准、签名和 rollback | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | 计划 (P5, P6) |
+| 领域 | 设计中已有规格的内容 | 设计依据 | 已有规格部分的状态 | 等待规格的内容 |
+|---|---|---|---|---|
+| Distributed Multi-Agent Orchestration | 通过一个 Control Plane 规划、分配和控制多台机器、多个 provider 上的 agent | POL-009, POL-010, [ORCHESTRATION](docs/specifications/ORCHESTRATION.md) | 基础进行中 (P1)，provider runtime 计划 (P2)，orchestration 计划 (P3) | 未发现 |
+| Autonomous Software Engineering | 从需求经设计、实现、验证、pull request、部署直到学习，并按风险取得批准 | POL-021, [SDLC](docs/specifications/SDLC.md) | 计划 (P5) | 未发现 |
+| Adaptive Intelligence | 按任务、预算、质量、时间和可用性决定并从结果中学习的 routing，按风险和预算决定的自主程度，分层的评估 | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | 计划 (P3)。经过评估的 route 升级在 P6 | 作为一个领域的定义，以及把判断能力的成长写成要求的语句 |
+| Self-Evolving Knowledge System | 带出处采集、经过验证、带 version 的知识；来源变化时标记为 stale 或重新生成 | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) | 知识的重构，已有知识与新经验的结合 |
+| Personal Intelligence | 一个人的工作记忆、学习和偏好，默认位于个人 tenant | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md), [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) | 个性化 |
+| Collective Intelligence | 政策中提到的团队记忆，个人记忆与企业记忆之间经批准的共享，以及对 Skill、策略和团队组合的评估与改进 | POL-013, POL-015, POL-026 | 计划 (P4, P6) | 知识规格中的团队范围，组织记忆 |
+| Governed Continuous Self-Improvement | 改进是经过评估和批准、可以回退的 version 候选。平台自身的仓库在隔离环境中开发，并经过外部 CI、批准、签名和 rollback | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | 计划。本仓库的自身开发从 P4 开始，canary 和 production 的升级在 P5，Skill、prompt 和 routing 的演进在 P6 | 开发政策的改进（设计把政策变更交给 ADR 和所有者的批准） |
 
-所提出的方向超出规格的地方，其差异记录在[指示记录](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)中，在相应的 Phase 复核。它不给 P1 增加任何要求。
+所提出的方向超出规格的地方，其差异记录在[指示记录](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)中，在之后的 Phase 复核。最后一列是该清单的简写。它不是已排期的工作，也不给 P1 增加任何要求。
 
 ## 背景与动机
 
@@ -50,7 +50,7 @@ AEOS 并不只是一个 multi-agent orchestrator、分布式机器管理工具�
 - **Go-first 的 modular monolith。** 从一个 Control Plane binary 和一个 Worker binary 开始，之后沿现有 interface 拆分服务（[ADR-001](docs/adr/ADR-001.md)）。
 - **证据重于主张。** 结果与产生它的命令一起记录。平台只按证据所能支持的最强验证状态来描述，mock test 不算作 provider 集成。
 - **分阶段交付。** 每个 Phase 以写明标准的 gate 结束。
-- **受约束的自我改进。** 自我改进不是无限制的自我修改。对 agent 角色、Skill、prompt、记忆索引、routing 权重或计划策略的更改是带 version 的候选，必须经过 sandbox、基于 holdout 的评估、批准和 canary 之后才生效，并且可以回退。政策 gate、quota、审计和 release 的有效性不由系统自行修改，安全和核心更改由独立的人批准，任何 agent 都不对自己的更改做最终批准（[EVOLUTION](docs/specifications/EVOLUTION.md)，POL-027）。这是 P5 和 P6 的计划。
+- **受约束的自我改进。** 自我改进不是无限制的自我修改。对 agent 角色、Skill、prompt、记忆索引、routing 权重或计划策略的更改是带 version 的候选，必须经过 sandbox、基于 holdout 的评估、批准和 canary 之后才生效，并且可以回退。政策 gate、quota、审计和 release 的有效性不由系统自行修改，安全和核心更改由独立的人批准，任何 agent 都不对自己的更改做最终批准（[EVOLUTION](docs/specifications/EVOLUTION.md)，POL-027）。这是计划：通过自身 Orchestrator 对本仓库进行的受约束开发从 P4 开始，canary 和 production 的升级在 P5，Skill、prompt 和 routing 的演进在 P6。
 
 ## 主要功能
 
@@ -86,22 +86,40 @@ AEOS 并不只是一个 multi-agent orchestrator、分布式机器管理工具�
 
 ## 技术差异
 
-本节的内容均未实现。这里列出设计在文档存储、RAG 或由 LLM 编写的 wiki 之外对知识系统的要求，以及每项要求的规格所在。这项工作从 P4 开始。
+本节的内容均未实现。这里把知识系统的设计与文档存储、RAG 或由 LLM 编写的 wiki 作比较，并分成两部分：目前规格或政策已经写明的内容，以及所有者提出的方向所增加、但尚无任何规格的内容。
 
-| 设计要求 | 规格所在 | 状态 |
+### 设计中已有规格的内容
+
+每一行都是旁边所列文档写明的内容。Phase 取自[路线图](docs/ROADMAP.md)和 [task 目录](docs/TASK_CATALOG.md)。
+
+| 能力 | 规格所在 | 状态 |
 |---|---|---|
 | 不仅积累文档，还积累经验和工作结果：工作 checkpoint、执行过的 episode、事实、流程和偏好，来源是笔记以及已批准的 code diff、ADR、test 和 review | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) |
-| 按个人、团队和组织管理记忆 | POL-013，[TENANT](docs/specifications/TENANT.md) | 计划 (P4)。团队和组织范围尚无规格 |
+| 保存工作记忆、用户学习以及个人和团队的记忆，并跟踪出处、验证和删除 | POL-013 | 计划 (P4) |
 | 评估准确性、可信度和时效性：发布前验证引用和证据，confidence 是分数而不是事实判定，来源变化时把派生知识标记为 stale 或重新生成 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md)，POL-014 | 计划 (P4) |
 | 发现重复和冲突：在采集阶段对 source 去重，相互矛盾的条目保持关联并共存，直到 reviewer 解决 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) |
-| 用带类型的 entity 和 edge 关联知识，每条 edge 都带出处、confidence 和有效期 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4)。新关系的发现和重构尚无规格 |
-| 从成功和失败中学习，并把已有知识与新经验结合 | POL-006，[ROADMAP](docs/ROADMAP.md) | 计划 (P4, P6)。作为产品要求尚无规格 |
-| 把 Skill、prompt、agent 角色、routing 和计划策略作为经过评估的 version 候选加以改进 | [EVOLUTION](docs/specifications/EVOLUTION.md)，POL-015 | 计划 (P6)。政策不在这个范围内：政策通过 ADR 和所有者的批准变更 |
-| 按权限把个人知识共享给组织：带分类、出处、license 和 review 的显式 export 与 import | [TENANT](docs/specifications/TENANT.md)，POL-026 | 计划 (P4, P7)。review 已有规格，把验证作为共享的条件尚无规格 |
-| 主动并按个人情况支持用户：由明确的目标、event 和日程触发的后台运行，有预算和停止开关，默认关闭 | [EVOLUTION](docs/specifications/EVOLUTION.md)，POL-017 | 计划 (P6)。个性化尚无规格 |
-| 形成闭环：对改进的结果再次评估，并作为经验保留 | [EVALUATION](docs/specifications/EVALUATION.md)，[EVOLUTION](docs/specifications/EVOLUTION.md) | 计划 (P6)。评估已有规格，把结果保留为经验尚无规格 |
+| 用带类型的 entity 和 edge 关联知识。每条 edge 都带 tenant 范围、出处引用、confidence 和有效性 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) |
+| 个人记忆与企业记忆之间只能通过带分类、出处、license 和 review 的显式 export 与 import 共享。没有经批准的共享记录，graph 的 edge 不得跨越范围 | [TENANT](docs/specifications/TENANT.md)，POL-026 | 计划 (P4，随记忆一起；task 目录中没有单独的 task) |
+| 分层评估，其中包括 agent、model 和 Skill 各 version 随时间的结果以及知识的正确性。候选与基线在相同的固定 dataset 和 holdout 上比较 | [EVALUATION](docs/specifications/EVALUATION.md) | 计划 (P3)。候选 version 在 P6 |
+| 把 agent 角色、Skill、prompt、记忆索引、routing 权重和计划策略作为带有证据和评估引用的不可变 version 候选加以改进。政策 gate 不由系统自行修改 | [EVOLUTION](docs/specifications/EVOLUTION.md)，POL-015 | 计划 (P6) |
+| 由明确的目标、event 和日程触发主动运行，有预算、去重和停止开关，默认关闭 | [EVOLUTION](docs/specifications/EVOLUTION.md)，POL-017，[ROADMAP](docs/ROADMAP.md) | 计划 (P6) |
 
-流程和范围见 [DIAGRAMS.md 第 10 节](docs/architecture/DIAGRAMS.md#10-knowledge-and-experience-flow-planned)和[第 11 节](docs/architecture/DIAGRAMS.md#11-personal-and-collective-intelligence-planned)。AI 可以提出知识，但不能自行验证自己没有依据的说法，不受信任的内容绝不会运行工具（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)）。
+### 等待规格的方向
+
+下面各行出自[指示记录](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)中所有者的第三段文字。目前没有任何规格写明这些内容，因此它们没有状态，也没有排期的 Phase。最后一列是对何时复核该条目的建议，取自该记录；它不是承诺，也不是路线图的一部分。
+
+| 方向 | 目前设计中已有的内容 | 建议复核的 Phase |
+|---|---|---|
+| 作为知识系统范围的团队记忆和组织记忆 | POL-013 提到团队记忆，[TENANT](docs/specifications/TENANT.md) 中有组织和团队的层级。[KNOWLEDGE](docs/specifications/KNOWLEDGE.md) 按 tenant 划定范围，没有团队或组织范围 | P4, P7 |
+| 从成功和失败中学习并加以复用 | ontology 中的 issue、fix 和原因关系（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)），从结果中学习的 routing（POL-006）。对于本项目自身的开发，路线图和[自身开发 runbook](docs/SELF_DEVELOPMENT_RUNBOOK.md)有所描述 | P4, P6 |
+| 已有知识与新经验的结合 | 取代（supersede）、带 version 的发布、用户更正优先、对 stale 派生知识的重新生成（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)，POL-014） | P4, P6 |
+| 发现新的关系并重构知识 | 带证据抽取的带类型 edge，保留 version 的人工修改（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)） | P4 |
+| 个性化，以及利用已积累知识的主动支持 | 偏好记忆和用户学习（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)，POL-013）。主动运行的 scheduler 已有规格，但没有规格把它与已保存的知识关联起来（[EVOLUTION](docs/specifications/EVOLUTION.md)） | P4, P6 |
+| 把验证作为与组织共享个人知识的条件 | export 与 import 中包含 review（[TENANT](docs/specifications/TENANT.md)）。验证没有被写成条件，组织也没有被写成目标范围 | P4, P7 |
+| 开发政策的改进 | 不在演进范围内。政策 gate 不由系统自行修改，政策通过 ADR 和所有者的批准变更（[EVOLUTION](docs/specifications/EVOLUTION.md)，[AGENTS.md](AGENTS.md)）。是否包括提出建议尚无定论 | P6 |
+| 把对改进的评估结果保留为经验的闭环 | 部分基础：entity 类型 Evaluation 和 Skill、edge `LEARNED_FROM` 和 `VERIFIED_BY`（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)），每个演进 version 所带的评估引用（[EVOLUTION](docs/specifications/EVOLUTION.md)），自身开发 runbook 的开发记录。没有文档写明这个闭环 | P6 |
+
+流程和范围按同样的区分画在 [DIAGRAMS.md 第 10 节](docs/architecture/DIAGRAMS.md#10-knowledge-and-experience-flow-planned)和[第 11 节](docs/architecture/DIAGRAMS.md#11-personal-and-collective-intelligence-planned)中。AI 可以提出知识，但不能自行验证自己没有依据的说法，不受信任的内容绝不会运行工具（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)）。
 
 ## 系统架构
 
@@ -307,11 +325,11 @@ context/        project status, tasks, handoff, gate reports, backlog, evidence
 
 以下步骤启动一个本地开发部署。它在 macOS arm64 的 Docker Desktop 和 CI 的 Linux amd64 上运行过。它不是生产部署，也不能代替在两台机器上的验证。
 
-在运行任何命令之前，请先阅读 [COMPOSE.md](docs/runbooks/COMPOSE.md)：它是操作步骤的原件，下面只是摘要。该 runbook 列出的前提条件：
+在运行任何命令之前，请先阅读 [COMPOSE.md](docs/runbooks/COMPOSE.md)：它是操作步骤的原件，下面只是摘要。前提条件出自该 runbook，另有出处的条目在该条目中注明：
 
 - 非管理员账号。
 - 与机器 architecture 相同的本地 Docker Engine 28 及以上，以及 Compose 2.26 及以上。在 Engine 28 之前，发布在 `127.0.0.1` 上的 port 可能被同一 network segment 上的其他机器访问。不使用远程 Docker。
-- Python 3.9 及以上、OpenSSL、mise；Worker 需要 `PATH` 中有 Git。
+- Python 3.9 及以上、OpenSSL、mise。Git 不在该 runbook 的列表中：Worker 运行的 `git` 取自 `PATH`，双机流程（[P1_GATE_SMOKE.md](docs/runbooks/P1_GATE_SMOKE.md)）要求那里的 Git 为 2.38 及以上。
 - 开发用户的 home directory 和 Docker 的磁盘使用加密存储。
 
 ```sh
@@ -356,14 +374,16 @@ flowchart TD
   task["Task with its own worktree and branch"]
   impl["Implementation and self-check"]
   pr["Pull request"]
-  ci{"CI on the latest commit"}
-  cifix["Fix the failure"]
+  pre{"CI failure before<br/>the reviews start?"}
+  prefix["Fix it before the reviews start"]
+  round["Review round at one commit"]
+  ci["CI on the reviewed commit"]
   r1["First reviewer:<br/>the provider that did not implement the range"]
   r2["Second reviewer:<br/>a fresh-context reviewer"]
-  collect["Both review reports received"]
-  findings{"High or medium findings?"}
-  fix["Fix in one batch"]
-  rereview["Each reviewer re-reads the changed scope<br/>and closes its findings"]
+  collect["Both review reports received,<br/>CI result known"]
+  findings{"High or medium findings,<br/>or a CI failure?"}
+  fix["Fix in one batch,<br/>started only after both reports"]
+  rereview["Corrected commit: fresh CI, and each reviewer<br/>re-reads the changed range and closes its findings"]
   conds["Merge conditions checked:<br/>acceptance criteria met<br/>unit, integration and regression tests pass<br/>CI passes on the latest commit<br/>both reviews passed<br/>security and architecture policies observed<br/>base is the current main, no conflict<br/>history kept, rollback possible<br/>branch protection and required approvals met"]
   ok{"All met?"}
   report["No merge, reported"]
@@ -372,16 +392,18 @@ flowchart TD
   merge["Squash merge into main"]
   post["CI on main, status documents updated"]
   task --> impl --> pr
-  pr --> ci
-  pr --> r1
-  pr --> r2
-  ci -- fail --> cifix --> pr
+  pr --> pre
+  pre -- yes --> prefix --> pr
+  pre -- no --> round
+  round --> ci
+  round --> r1
+  round --> r2
+  ci --> collect
   r1 --> collect
   r2 --> collect
   collect --> findings
   findings -- yes --> fix --> rereview --> findings
   findings -- no --> conds
-  ci -- pass --> conds
   conds --> ok
   ok -- no --> report
   ok -- yes --> risk
@@ -390,7 +412,7 @@ flowchart TD
   merge --> post
 ```
 
-编写变更的 agent 不评审也不批准该变更。两位 reviewer 相互独立地阅读变更，并尽可能在同一个 commit 上进行。第一位是没有实现被评审范围的那个 provider 的 model：由 Claude Code 实现时是 Codex CLI，由 Codex 实现时是全新上下文的 Claude Code reviewer。第二位是没有收到作者的上下文和结论的全新上下文 reviewer。一轮的修复在两份报告都到齐之后才开始，发现的问题由提出它的 reviewer 关闭。
+编写变更的 agent 不评审也不批准该变更。两位 reviewer 相互独立地阅读变更，并尽可能在同一个 commit 上进行。第一位是没有实现被评审范围的那个 provider 的 model：由 Claude Code 实现时是 Codex CLI，由 Codex 实现时是全新上下文的 Claude Code reviewer。第二位是没有收到作者的上下文和结论的全新上下文 reviewer。一轮的修复只在两份报告都到齐之后才开始，没有例外：这一轮中发现的 CI 失败也在同一批中修复。在评审开始之前出现的 CI 失败可以立即修复。修正后的 commit 重新运行 CI，每位 reviewer 重新阅读变更的范围，发现的问题由提出它的 reviewer 关闭。
 
 只有当 [AGENTS.md](AGENTS.md) 中的条件全部成立时，pull request 才会在不询问所有者的情况下 merge：验收标准已满足；单元、集成和回归测试通过；最新 commit 的 CI 通过；两项评审通过；遵守安全与架构策略；base 是当前的 `main` 且没有 conflict；变更有历史记录并且可以 rollback；满足目标 branch 的保护规则和必需的批准。有一项不成立就不 merge，并予以报告。high-risk 变更即使条件全部成立，也要等待所有者的明确批准。
 
@@ -444,7 +466,7 @@ flowchart LR
 | P6 Collective Evolution & Proactive | 候选 version 的评估、目标 scheduling、成本优化 | 计划 |
 | P7 Enterprise Platform | SSO、组织、隔离、高可用、平台认证 | 计划 |
 
-按愿景领域来看：P1 和 P2 建立分布式基础（Control Plane、Worker、provider runtime）。P3 加入 multi-agent orchestration 以及自适应的 routing 和评估。P4 加入带个人和团队记忆的知识系统。P5 加入自主软件开发和受约束的平台自身开发。P6 加入集体演进和主动运行，主动运行默认关闭。P7 加入组织。P2 到 P7 尚未开始。
+按愿景领域来看：P1 和 P2 建立分布式基础（Control Plane、Worker、provider runtime）。P3 加入 multi-agent orchestration 以及自适应的 routing 和评估。P4 加入带个人和团队记忆的知识系统，通过自身 Orchestrator 对本仓库进行的受约束开发也从这里开始。P5 加入自主软件开发，以及平台自身变更的 canary 和 production 升级。P6 加入集体演进和主动运行，主动运行默认关闭。P7 加入组织。P2 到 P7 尚未开始。列为等待规格的方向不在这份计划之内。
 
 范围、gate 和规划用的估算见 [ROADMAP.md](docs/ROADMAP.md)，task 见 [TASK_CATALOG.md](docs/TASK_CATALOG.md)。只有在上一个 gate 的所有条件都满足时才进入下一个 Phase（[ADR-038](docs/adr/ADR-038.md)）。P7 之后的 release 需要所有者批准。
 

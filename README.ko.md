@@ -21,19 +21,19 @@ AEOS는 multi-agent orchestrator, 분산 장비 관리 도구, 개발 자동화 
 
 ## 비전
 
-소유자가 밝힌 목표는 아래 일곱 영역을 가진 Self-Evolving AI Engineering OS입니다. 영역의 이름은 소유자의 것이고, 설계는 이를 [프로젝트 헌법](docs/PROJECT_CONSTITUTION.md)의 정책 이름으로 담고 있습니다. P0–P1의 기반을 빼면 모든 영역이 계획이며 제품 code가 없습니다.
+소유자가 밝힌 목표는 아래 일곱 영역을 가진 Self-Evolving AI Engineering OS입니다. 영역의 이름은 소유자의 것이고, 설계는 이를 [프로젝트 헌법](docs/PROJECT_CONSTITUTION.md)의 정책 이름으로 담고 있습니다. 표는 두 가지를 나누어 적습니다. 설계 문서가 명세한 것과 그 부분의 상태, 그리고 소유자가 밝힌 방향에만 있고 아직 어떤 명세에도 없는 것입니다. P0–P1의 기반을 빼면 여기의 어느 것도 제품 code가 없습니다.
 
-| 영역 | 설계에서의 뜻 | 설계 근거 | 상태 |
-|---|---|---|---|
-| Distributed Multi-Agent Orchestration | 여러 장비와 provider의 agent를 하나의 Control Plane을 통해 계획하고 배정하고 제어합니다 | POL-009, POL-010, [ORCHESTRATION](docs/specifications/ORCHESTRATION.md) | 기반은 진행 중 (P1), provider runtime은 계획 (P2), orchestration은 계획 (P3) |
-| Autonomous Software Engineering | 요구사항에서 설계, 구현, 검증, pull request, 배포를 거쳐 학습까지 이어지며, 위험도에 따라 승인을 받습니다 | POL-021, [SDLC](docs/specifications/SDLC.md) | 계획 (P5) |
-| Adaptive Intelligence | 작업, 예산, 품질, 지난 결과에 맞추어 조정되는 routing, 자율성, 평가 | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | 계획 (P3, P6). 설계에 하나의 영역으로 정의되어 있지 않습니다 |
-| Self-Evolving Knowledge System | 출처와 함께 수집하고, 검증하고, version을 매기며, 원본이 바뀌면 stale로 표시하거나 다시 만드는 지식 | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) |
-| Personal Intelligence | 개인 tenant 안에 있는 한 사람의 기억, 선호, 학습 | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md) | 계획 (P4). 개인화는 아직 명세가 없습니다 |
-| Collective Intelligence | 팀 기억, 승인을 거친 공유, 그리고 Skill·전략·팀 조합을 평가해 개선하는 것 | POL-013, POL-015, POL-026 | 계획 (P4, P6). 조직 기억은 아직 명세가 없습니다 |
-| Governed Continuous Self-Improvement | 개선은 평가와 승인을 거치고 되돌릴 수 있는 version 후보입니다. 플랫폼 자신의 저장소는 격리해 개발하며 외부 CI, 승인, 서명, rollback을 거칩니다 | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | 계획 (P5, P6) |
+| 영역 | 설계에 명세된 것 | 설계 근거 | 명세된 부분의 상태 | 명세를 기다리는 것 |
+|---|---|---|---|---|
+| Distributed Multi-Agent Orchestration | 여러 장비와 provider의 agent를 하나의 Control Plane을 통해 계획하고 배정하고 제어합니다 | POL-009, POL-010, [ORCHESTRATION](docs/specifications/ORCHESTRATION.md) | 기반은 진행 중 (P1), provider runtime은 계획 (P2), orchestration은 계획 (P3) | 찾지 못했습니다 |
+| Autonomous Software Engineering | 요구사항에서 설계, 구현, 검증, pull request, 배포를 거쳐 학습까지 이어지며, 위험도에 따라 승인을 받습니다 | POL-021, [SDLC](docs/specifications/SDLC.md) | 계획 (P5) | 찾지 못했습니다 |
+| Adaptive Intelligence | 작업, 예산, 품질, 시간, 가용성으로 정하고 결과에서 배우는 routing, 위험과 예산에 따른 자율성, 여러 층의 평가 | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | 계획 (P3). 평가를 거친 route의 승격은 P6 | 하나의 영역으로서의 정의, 그리고 판단 능력의 성장을 요구로 적은 문장 |
+| Self-Evolving Knowledge System | 출처와 함께 수집하고, 검증하고, version을 매기며, 원본이 바뀌면 stale로 표시하거나 다시 만드는 지식 | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) | 지식의 재구성, 기존 지식과 새 경험의 결합 |
+| Personal Intelligence | 한 사람의 작업 기억, 학습, 선호. 기본은 개인 tenant입니다 | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md), [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) | 개인화 |
+| Collective Intelligence | 정책이 이름을 든 팀 기억, 승인을 거치는 개인 기억과 기업 기억 사이의 공유, 그리고 Skill·전략·팀 조합을 평가해 개선하는 것 | POL-013, POL-015, POL-026 | 계획 (P4, P6) | 지식 명세의 팀 범위, 조직 기억 |
+| Governed Continuous Self-Improvement | 개선은 평가와 승인을 거치고 되돌릴 수 있는 version 후보입니다. 플랫폼 자신의 저장소는 격리해 개발하며 외부 CI, 승인, 서명, rollback을 거칩니다 | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | 계획. 이 저장소의 자체 개발은 P4부터, canary와 production 승격은 P5, Skill·prompt·routing의 진화는 P6 | 개발 정책의 개선 (설계는 정책 변경을 ADR과 소유자의 승인에 둡니다) |
 
-밝힌 방향이 명세를 넘어서는 곳은 그 차이를 [지시 기록](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)에 적어 해당 Phase에서 검토합니다. P1에는 어떤 요구사항도 더하지 않습니다.
+밝힌 방향이 명세를 넘어서는 곳은 그 차이를 [지시 기록](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)에 적어 뒤의 Phase에서 검토합니다. 마지막 열은 그 목록을 줄인 것입니다. 일정이 잡힌 작업이 아니며, P1에는 어떤 요구사항도 더하지 않습니다.
 
 ## 배경과 동기
 
@@ -50,7 +50,7 @@ AEOS는 multi-agent orchestrator, 분산 장비 관리 도구, 개발 자동화 
 - **Go-first modular monolith.** Control Plane binary 하나와 Worker binary 하나로 시작하고, 서비스는 기존 interface를 따라 나중에 분리합니다([ADR-001](docs/adr/ADR-001.md)).
 - **주장보다 증거.** 결과는 그것을 낸 명령과 함께 기록합니다. 플랫폼은 증거가 뒷받침하는 가장 강한 검증 상태로만 적고, mock test는 provider 연동으로 치지 않습니다.
 - **단계별 진행.** 각 Phase는 기준이 명시된 gate로 끝납니다.
-- **통제 아래의 자가개선.** 자가개선은 무제한의 자기 수정이 아닙니다. agent 역할, Skill, prompt, 기억 색인, routing 가중치, 계획 전략의 변경은 version이 붙은 후보이고, sandbox, holdout 평가, 승인, canary를 거친 뒤에야 활성화되며 되돌릴 수 있습니다. 정책 gate, quota, 감사, release의 유효성은 스스로 고치지 않고, 보안과 핵심 변경은 독립된 사람이 승인하며, 어떤 agent도 자기 변경을 최종 승인하지 않습니다([EVOLUTION](docs/specifications/EVOLUTION.md), POL-027). P5와 P6의 계획입니다.
+- **통제 아래의 자가개선.** 자가개선은 무제한의 자기 수정이 아닙니다. agent 역할, Skill, prompt, 기억 색인, routing 가중치, 계획 전략의 변경은 version이 붙은 후보이고, sandbox, holdout 평가, 승인, canary를 거친 뒤에야 활성화되며 되돌릴 수 있습니다. 정책 gate, quota, 감사, release의 유효성은 스스로 고치지 않고, 보안과 핵심 변경은 독립된 사람이 승인하며, 어떤 agent도 자기 변경을 최종 승인하지 않습니다([EVOLUTION](docs/specifications/EVOLUTION.md), POL-027). 계획입니다. 자체 Orchestrator를 통한 이 저장소의 통제된 개발은 P4에서 시작하고, canary와 production 승격은 P5, Skill·prompt·routing의 진화는 P6입니다.
 
 ## 주요 기능
 
@@ -86,22 +86,40 @@ AEOS는 multi-agent orchestrator, 분산 장비 관리 도구, 개발 자동화 
 
 ## 기술적 차별점
 
-이 절의 어느 것도 구현되어 있지 않습니다. 문서 저장소, RAG, LLM이 쓰는 wiki를 넘어서 설계가 지식 시스템에 요구하는 것과 각 요구가 명세된 곳을 적습니다. 작업은 P4에서 시작합니다.
+이 절의 어느 것도 구현되어 있지 않습니다. 지식 시스템의 설계를 문서 저장소, RAG, LLM이 쓰는 wiki와 견주되, 두 부분으로 나누어 적습니다. 지금 명세나 정책이 적고 있는 것, 그리고 소유자가 밝힌 방향이 더하지만 아직 어떤 명세에도 없는 것입니다.
 
-| 설계 요구 | 명세된 곳 | 상태 |
+### 설계에 명세된 것
+
+각 행은 옆에 적은 문서가 적고 있는 것입니다. Phase는 [로드맵](docs/ROADMAP.md)과 [task 목록](docs/TASK_CATALOG.md)이 주는 것입니다.
+
+| 기능 | 명세된 곳 | 상태 |
 |---|---|---|
 | 문서만이 아니라 경험과 작업 결과를 축적합니다: 작업 checkpoint, 실행한 episode, 사실, 절차, 선호. 원천은 노트와 승인된 code diff, ADR, test, review입니다 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) |
-| 개인별, 팀별, 조직별로 기억을 관리합니다 | POL-013, [TENANT](docs/specifications/TENANT.md) | 계획 (P4). 팀과 조직 범위는 아직 명세가 없습니다 |
+| 작업 기억, 사용자 학습, 개인과 팀의 기억을 두고, 출처·검증·삭제를 추적합니다 | POL-013 | 계획 (P4) |
 | 정확성, 신뢰도, 최신성을 평가합니다: 게시 전에 인용과 근거를 검증하고, confidence는 점수이지 사실 판정이 아니며, 원본이 바뀌면 파생 지식을 stale로 표시하거나 다시 만듭니다 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-014 | 계획 (P4) |
 | 중복과 상충을 찾습니다: 수집 단계에서 source의 중복을 없애고, 서로 모순되는 항목은 reviewer가 해결할 때까지 연결된 채로 함께 둡니다 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) |
-| 종류가 정해진 entity와 edge로 지식을 잇고, 각 edge에 출처, confidence, 유효 기간을 붙입니다 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4). 새 관계의 발견과 재구성은 아직 명세가 없습니다 |
-| 성공과 실패에서 배우고, 기존 지식을 새 경험과 결합합니다 | POL-006, [ROADMAP](docs/ROADMAP.md) | 계획 (P4, P6). 제품 요구로는 아직 명세가 없습니다 |
-| Skill, prompt, agent 역할, routing, 계획 전략을 평가를 거친 version 후보로 개선합니다 | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-015 | 계획 (P6). 정책은 이 범위 밖입니다: 정책은 ADR과 소유자의 승인으로 바뀝니다 |
-| 개인 지식을 권한에 따라 조직과 공유합니다: 분류, 출처, license, review를 갖춘 명시적 export와 import | [TENANT](docs/specifications/TENANT.md), POL-026 | 계획 (P4, P7). review는 명세되어 있고, 검증을 공유의 조건으로 두는 것은 명세가 없습니다 |
-| 사용자를 선제적으로, 개인에 맞추어 지원합니다: 명시된 목표, event, 일정에서 시작하는 배경 실행이며 예산과 중지 스위치가 있고 기본은 꺼짐입니다 | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-017 | 계획 (P6). 개인화는 아직 명세가 없습니다 |
-| 순환을 닫습니다: 개선의 결과를 다시 평가하고 경험으로 남깁니다 | [EVALUATION](docs/specifications/EVALUATION.md), [EVOLUTION](docs/specifications/EVOLUTION.md) | 계획 (P6). 평가는 명세되어 있고, 결과를 경험으로 남기는 것은 명세가 없습니다 |
+| 종류가 정해진 entity와 edge로 지식을 잇습니다. 모든 edge는 tenant 범위, 출처 참조, confidence, 유효성을 가집니다 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) |
+| 개인 기억과 기업 기억 사이의 공유는 분류, 출처, license, review를 갖춘 명시적 export와 import로만 합니다. 승인된 공유 기록 없이는 graph edge가 범위를 넘지 않습니다 | [TENANT](docs/specifications/TENANT.md), POL-026 | 계획 (P4, 기억과 함께. task 목록에 따로 된 task는 없습니다) |
+| 여러 층으로 평가합니다. agent·model·Skill version의 시간에 따른 결과와 지식의 정확성이 들어 있고, 후보는 고정된 같은 dataset과 holdout으로 기준선과 비교합니다 | [EVALUATION](docs/specifications/EVALUATION.md) | 계획 (P3). 후보 version은 P6 |
+| agent 역할, Skill, prompt, 기억 색인, routing 가중치, 계획 전략을 근거와 평가 참조를 가진 불변의 version 후보로 개선합니다. 정책 gate는 스스로 고치지 않습니다 | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-015 | 계획 (P6) |
+| 명시된 목표, event, 일정에서 시작해 능동적으로 실행합니다. 예산, 중복 방지, 중지 스위치가 있고 기본은 꺼짐입니다 | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-017, [ROADMAP](docs/ROADMAP.md) | 계획 (P6) |
 
-흐름과 범위는 [DIAGRAMS.md 10절](docs/architecture/DIAGRAMS.md#10-knowledge-and-experience-flow-planned)과 [11절](docs/architecture/DIAGRAMS.md#11-personal-and-collective-intelligence-planned)에 그려져 있습니다. AI는 지식을 제안할 수 있지만 근거 없는 자기 주장을 스스로 검증할 수 없고, 신뢰되지 않는 내용은 도구를 실행하지 못합니다([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)).
+### 명세를 기다리는 방향
+
+아래 행은 [지시 기록](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)에 있는 소유자의 셋째 글에서 온 것입니다. 아직 어떤 명세도 이것을 적고 있지 않으므로 상태도, 일정이 잡힌 Phase도 없습니다. 마지막 열은 그 항목을 언제 검토할지에 대한 제안이며 그 기록에서 가져왔습니다. 약속이 아니고 로드맵의 일부도 아닙니다.
+
+| 방향 | 지금 설계에 있는 것 | 검토를 제안하는 Phase |
+|---|---|---|
+| 지식 시스템의 범위로서의 팀별·조직별 기억 | POL-013이 팀 기억의 이름을 들고, [TENANT](docs/specifications/TENANT.md)에 조직과 팀의 계층이 있습니다. [KNOWLEDGE](docs/specifications/KNOWLEDGE.md)는 tenant로 범위를 정하며 팀이나 조직 범위는 없습니다 | P4, P7 |
+| 성공과 실패에서 배우고 다시 쓰는 것 | ontology의 issue, fix, 원인 관계([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)), 결과에서 배우는 routing(POL-006). 이 프로젝트 자신의 개발에 대해서는 로드맵과 [자체 개발 runbook](docs/SELF_DEVELOPMENT_RUNBOOK.md)이 적고 있습니다 | P4, P6 |
+| 기존 지식과 새 경험의 결합 | 대체(supersede), version을 매긴 게시, 사용자의 정정이 앞서는 것, stale이 된 파생 지식의 재생성([KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-014) | P4, P6 |
+| 새 관계의 발견과 지식의 재구성 | 근거와 함께 추출하는 종류가 정해진 edge, version이 남는 수동 수정([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)) | P4 |
+| 개인화, 그리고 축적된 지식을 쓰는 선제적 지원 | 선호 기억과 사용자 학습([KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-013). 능동 실행 scheduler는 명세되어 있지만, 저장된 지식과 잇는 명세는 없습니다([EVOLUTION](docs/specifications/EVOLUTION.md)) | P4, P6 |
+| 개인 지식을 조직과 공유할 때 검증을 조건으로 두는 것 | export와 import에 review가 들어 있습니다([TENANT](docs/specifications/TENANT.md)). 검증은 조건으로 적혀 있지 않고, 조직은 대상 범위로 적혀 있지 않습니다 | P4, P7 |
+| 개발 정책의 개선 | 진화의 범위 밖입니다. 정책 gate는 스스로 고치지 않고, 정책은 ADR과 소유자의 승인으로 바뀝니다([EVOLUTION](docs/specifications/EVOLUTION.md), [AGENTS.md](AGENTS.md)). 제안까지를 뜻하는지는 열려 있습니다 | P6 |
+| 개선을 평가한 결과를 경험으로 남기는 닫힌 순환 | 부분적인 기반: entity 종류 Evaluation과 Skill, edge `LEARNED_FROM`과 `VERIFIED_BY`([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)), 진화 version마다 붙는 평가 참조([EVOLUTION](docs/specifications/EVOLUTION.md)), 자체 개발 runbook의 개발 기록. 그 순환을 적은 문서는 없습니다 | P6 |
+
+흐름과 범위는 같은 구분으로 [DIAGRAMS.md 10절](docs/architecture/DIAGRAMS.md#10-knowledge-and-experience-flow-planned)과 [11절](docs/architecture/DIAGRAMS.md#11-personal-and-collective-intelligence-planned)에 그려져 있습니다. AI는 지식을 제안할 수 있지만 근거 없는 자기 주장을 스스로 검증할 수 없고, 신뢰되지 않는 내용은 도구를 실행하지 못합니다([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)).
 
 ## 시스템 아키텍처
 
@@ -307,11 +325,11 @@ context/        project status, tasks, handoff, gate reports, backlog, evidence
 
 아래 절차는 local 개발 배포를 띄웁니다. macOS arm64의 Docker Desktop과 CI의 Linux amd64에서 실행해 보았습니다. 운영 배포가 아니며, 두 장비에서 하는 검증을 대신하지 않습니다.
 
-무엇이든 실행하기 전에 [COMPOSE.md](docs/runbooks/COMPOSE.md)를 읽으십시오. 절차의 원본은 그 문서이고 아래는 요약입니다. 그 runbook이 적은 준비물:
+무엇이든 실행하기 전에 [COMPOSE.md](docs/runbooks/COMPOSE.md)를 읽으십시오. 절차의 원본은 그 문서이고 아래는 요약입니다. 준비물은 그 runbook이 적은 것이며, 다른 출처가 있는 항목은 그 항목에 적었습니다:
 
 - 관리자가 아닌 계정.
 - 장비와 같은 architecture의 local Docker Engine 28 이상과 Compose 2.26 이상. Engine 28 전에는 `127.0.0.1`에 내놓은 port가 같은 network segment의 다른 장비에서 닿을 수 있습니다. 원격 Docker는 쓰지 않습니다.
-- Python 3.9 이상, OpenSSL, mise. Worker를 위해 `PATH`에 Git.
+- Python 3.9 이상, OpenSSL, mise. Git은 그 runbook의 목록에 없습니다. Worker는 `git`을 `PATH`에서 찾아 실행하고, 두 장비 절차([P1_GATE_SMOKE.md](docs/runbooks/P1_GATE_SMOKE.md))는 거기에 Git 2.38 이상을 요구합니다.
 - 개발용 사용자의 home directory와 Docker 디스크에는 암호화된 저장소.
 
 ```sh
@@ -356,14 +374,16 @@ flowchart TD
   task["Task with its own worktree and branch"]
   impl["Implementation and self-check"]
   pr["Pull request"]
-  ci{"CI on the latest commit"}
-  cifix["Fix the failure"]
+  pre{"CI failure before<br/>the reviews start?"}
+  prefix["Fix it before the reviews start"]
+  round["Review round at one commit"]
+  ci["CI on the reviewed commit"]
   r1["First reviewer:<br/>the provider that did not implement the range"]
   r2["Second reviewer:<br/>a fresh-context reviewer"]
-  collect["Both review reports received"]
-  findings{"High or medium findings?"}
-  fix["Fix in one batch"]
-  rereview["Each reviewer re-reads the changed scope<br/>and closes its findings"]
+  collect["Both review reports received,<br/>CI result known"]
+  findings{"High or medium findings,<br/>or a CI failure?"}
+  fix["Fix in one batch,<br/>started only after both reports"]
+  rereview["Corrected commit: fresh CI, and each reviewer<br/>re-reads the changed range and closes its findings"]
   conds["Merge conditions checked:<br/>acceptance criteria met<br/>unit, integration and regression tests pass<br/>CI passes on the latest commit<br/>both reviews passed<br/>security and architecture policies observed<br/>base is the current main, no conflict<br/>history kept, rollback possible<br/>branch protection and required approvals met"]
   ok{"All met?"}
   report["No merge, reported"]
@@ -372,16 +392,18 @@ flowchart TD
   merge["Squash merge into main"]
   post["CI on main, status documents updated"]
   task --> impl --> pr
-  pr --> ci
-  pr --> r1
-  pr --> r2
-  ci -- fail --> cifix --> pr
+  pr --> pre
+  pre -- yes --> prefix --> pr
+  pre -- no --> round
+  round --> ci
+  round --> r1
+  round --> r2
+  ci --> collect
   r1 --> collect
   r2 --> collect
   collect --> findings
   findings -- yes --> fix --> rereview --> findings
   findings -- no --> conds
-  ci -- pass --> conds
   conds --> ok
   ok -- no --> report
   ok -- yes --> risk
@@ -390,7 +412,7 @@ flowchart TD
   merge --> post
 ```
 
-변경을 작성한 agent는 그 변경을 리뷰하거나 승인하지 않습니다. reviewer 둘이 서로 독립적으로, 할 수 있으면 같은 commit에서 변경을 봅니다. 첫째는 리뷰하는 범위를 구현하지 않은 provider의 model입니다. Claude Code가 구현했으면 Codex CLI이고, Codex가 구현했으면 새 문맥의 Claude Code reviewer입니다. 둘째는 작성자의 문맥과 결론을 받지 않은 새 문맥의 reviewer입니다. 한 회차의 수정은 두 보고서가 모두 온 뒤에 시작하고, 결함은 그것을 낸 reviewer가 닫습니다.
+변경을 작성한 agent는 그 변경을 리뷰하거나 승인하지 않습니다. reviewer 둘이 서로 독립적으로, 할 수 있으면 같은 commit에서 변경을 봅니다. 첫째는 리뷰하는 범위를 구현하지 않은 provider의 model입니다. Claude Code가 구현했으면 Codex CLI이고, Codex가 구현했으면 새 문맥의 Claude Code reviewer입니다. 둘째는 작성자의 문맥과 결론을 받지 않은 새 문맥의 reviewer입니다. 한 회차의 수정은 두 보고서가 모두 온 뒤에만 시작하며 예외가 없습니다. 회차 중에 나온 CI 실패도 같은 묶음에서 고칩니다. 리뷰가 시작되기 전에 나온 CI 실패는 바로 고칠 수 있습니다. 고친 commit은 CI를 새로 돌리고, 각 reviewer가 바뀐 범위를 다시 보며, 결함은 그것을 낸 reviewer가 닫습니다.
 
 pull request는 [AGENTS.md](AGENTS.md)의 조건이 모두 충족될 때에만 소유자에게 묻지 않고 merge합니다. 조건은 수용 기준 충족, 단위·통합·회귀 test 통과, 최신 commit의 CI 통과, 두 리뷰의 통과, 보안과 아키텍처 정책 준수, base가 지금의 `main`이고 conflict가 없음, 변경 이력이 있고 rollback할 수 있음, 대상 branch의 보호 규칙과 필수 승인 충족입니다. 하나라도 아니면 merge하지 않고 보고합니다. high-risk 변경은 조건이 모두 충족되어도 소유자의 명시 승인을 기다립니다.
 
@@ -444,7 +466,7 @@ flowchart LR
 | P6 Collective Evolution & Proactive | 후보 version의 평가, 목표 scheduling, 비용 최적화 | 계획 |
 | P7 Enterprise Platform | SSO, 조직, 격리, 고가용성, 플랫폼 인증 | 계획 |
 
-비전 영역으로 보면 이렇습니다. P1과 P2는 분산 기반(Control Plane, Worker, provider runtime)을 만듭니다. P3는 multi-agent orchestration과 적응형 routing, 평가를 더합니다. P4는 개인과 팀의 기억을 갖춘 지식 시스템을 더합니다. P5는 자율 소프트웨어 개발과 통제 아래의 플랫폼 자체 개발을 더합니다. P6는 집단 진화와 능동 실행을 더하며, 능동 실행은 기본이 꺼짐입니다. P7은 조직을 더합니다. P2부터 P7까지는 시작하지 않았습니다.
+비전 영역으로 보면 이렇습니다. P1과 P2는 분산 기반(Control Plane, Worker, provider runtime)을 만듭니다. P3는 multi-agent orchestration과 적응형 routing, 평가를 더합니다. P4는 개인과 팀의 기억을 갖춘 지식 시스템을 더하고, 자체 Orchestrator를 통한 이 저장소의 통제된 개발이 여기서 시작합니다. P5는 자율 소프트웨어 개발과, 플랫폼 자신의 변경에 대한 canary와 production 승격을 더합니다. P6는 집단 진화와 능동 실행을 더하며, 능동 실행은 기본이 꺼짐입니다. P7은 조직을 더합니다. P2부터 P7까지는 시작하지 않았습니다. 명세를 기다리는 방향으로 적은 것은 이 일정에 들어 있지 않습니다.
 
 범위, gate, 계획용 추정은 [ROADMAP.md](docs/ROADMAP.md)에, task는 [TASK_CATALOG.md](docs/TASK_CATALOG.md)에 있습니다. 다음 Phase에는 앞 gate의 조건이 모두 채워졌을 때만 들어갑니다([ADR-038](docs/adr/ADR-038.md)). P7 뒤의 release에는 소유자의 승인이 필요합니다.
 

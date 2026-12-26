@@ -21,19 +21,19 @@ Product requirements are thirty owner-decided policies in the [project constitut
 
 ## Vision
 
-The owner's stated goal is a self-evolving AI engineering OS with the seven areas below. The area names are the owner's; the design carries them under the policy names of the [project constitution](docs/PROJECT_CONSTITUTION.md). Apart from the P0–P1 foundation, every area is planned and has no product code.
+The owner's stated goal is a self-evolving AI engineering OS with the seven areas below. The area names are the owner's; the design carries them under the policy names of the [project constitution](docs/PROJECT_CONSTITUTION.md). The table keeps two things apart: what the design documents specify, with the status of that part, and what only the owner's stated direction adds and no specification states yet. Apart from the P0–P1 foundation, nothing here has product code.
 
-| Area | Meaning in the design | Design source | Status |
-|---|---|---|---|
-| Distributed Multi-Agent Orchestration | Agents on several machines and providers are planned, routed and controlled through one Control Plane | POL-009, POL-010, [ORCHESTRATION](docs/specifications/ORCHESTRATION.md) | Foundation In Progress (P1); provider runtimes Planned (P2); orchestration Planned (P3) |
-| Autonomous Software Engineering | From requirement through design, implementation, verification, pull request and deployment to learning, with approval by risk | POL-021, [SDLC](docs/specifications/SDLC.md) | Planned (P5) |
-| Adaptive Intelligence | Routing, autonomy and evaluation that adjust to the task, budget, quality and past results | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | Planned (P3, P6); not defined as one area in the design |
-| Self-Evolving Knowledge System | Knowledge collected with provenance, verified, versioned, and marked stale or regenerated when its source changes | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) |
-| Personal Intelligence | A person's memory, preferences and learning in a personal tenant | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md) | Planned (P4); personalization not yet specified |
-| Collective Intelligence | Team memory, sharing by approval, and evaluated improvement of skills, strategies and team composition | POL-013, POL-015, POL-026 | Planned (P4, P6); organization memory not yet specified |
-| Governed Continuous Self-Improvement | Improvements are versioned candidates that are evaluated, approved and reversible; the platform's own repository is developed in isolation behind external CI, approval, signing and rollback | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | Planned (P5, P6) |
+| Area | Specified in the design | Design source | Status of the specified part | Awaiting specification |
+|---|---|---|---|---|
+| Distributed Multi-Agent Orchestration | Agents on several machines and providers are planned, routed and controlled through one Control Plane | POL-009, POL-010, [ORCHESTRATION](docs/specifications/ORCHESTRATION.md) | Foundation In Progress (P1); provider runtimes Planned (P2); orchestration Planned (P3) | None found |
+| Autonomous Software Engineering | From requirement through design, implementation, verification, pull request and deployment to learning, with approval by risk | POL-021, [SDLC](docs/specifications/SDLC.md) | Planned (P5) | None found |
+| Adaptive Intelligence | Routing that is decided by task, budget, quality, time and availability and learns from results; autonomy by risk and budget; evaluation in layers | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | Planned (P3); evaluated promotion of routes P6 | A definition as one area, and growth of judgement stated as a requirement |
+| Self-Evolving Knowledge System | Knowledge collected with provenance, verified, versioned, and marked stale or regenerated when its source changes | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) | Restructuring of knowledge, and combining existing knowledge with new experience |
+| Personal Intelligence | A person's working memory, learning and preferences, in a personal tenant by default | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md), [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) | Personalization |
+| Collective Intelligence | Team memory as the policy names it; sharing between personal and enterprise memory by approval; evaluated improvement of skills, strategies and team composition | POL-013, POL-015, POL-026 | Planned (P4, P6) | A team scope in the knowledge specification; organization memory |
+| Governed Continuous Self-Improvement | Improvements are versioned candidates that are evaluated, approved and reversible; the platform's own repository is developed in isolation behind external CI, approval, signing and rollback | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | Planned: self-development of this repository from P4, canary and production promotion P5, evolution of skills, prompts and routing P6 | Improvement of development policy (the design keeps a policy change to an ADR and the owner's approval) |
 
-Where the stated direction goes beyond the specifications, the difference is recorded in the [instruction record](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md) for review in the phase concerned. It adds no requirement to P1.
+Where the stated direction goes beyond the specifications, the difference is recorded in the [instruction record](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md) for review in a later phase; the last column is that list in short. It is not scheduled work, and it adds no requirement to P1.
 
 ## Motivation
 
@@ -50,7 +50,7 @@ Where the stated direction goes beyond the specifications, the difference is rec
 - **Go-first modular monolith.** One Control Plane binary and one Worker binary; services are split later along existing interfaces ([ADR-001](docs/adr/ADR-001.md)).
 - **Evidence over claims.** Results are recorded with the command that produced them. A platform is described by the strongest verification its evidence supports, and a mock test does not count as a provider integration.
 - **Phased delivery.** Each phase ends at a gate with stated criteria.
-- **Self-improvement under governance.** Self-improvement is not unrestricted self-modification. A change to an agent role, skill, prompt, memory indexing, routing weight or plan strategy is a versioned candidate that passes a sandbox, evaluation on a holdout, approval and a canary before it is active, and it can be rolled back. Policy gates, quotas, audit and release validity are not self-edited, an independent human approves security and core changes, and no agent gives final approval to its own change ([EVOLUTION](docs/specifications/EVOLUTION.md), POL-027). Planned for P5 and P6.
+- **Self-improvement under governance.** Self-improvement is not unrestricted self-modification. A change to an agent role, skill, prompt, memory indexing, routing weight or plan strategy is a versioned candidate that passes a sandbox, evaluation on a holdout, approval and a canary before it is active, and it can be rolled back. Policy gates, quotas, audit and release validity are not self-edited, an independent human approves security and core changes, and no agent gives final approval to its own change ([EVOLUTION](docs/specifications/EVOLUTION.md), POL-027). Planned: governed development of this repository through its own orchestrator starts in P4, canary and production promotion follow in P5, and evolution of skills, prompts and routing in P6.
 
 ## Key Features
 
@@ -86,22 +86,40 @@ Status labels used in this README:
 
 ## Technical Differentiation
 
-Nothing in this section is implemented. It lists what the design requires of the knowledge system beyond a document store, retrieval-augmented generation or an LLM-written wiki, and where each requirement is specified. The work starts in P4.
+Nothing in this section is implemented. It compares the design of the knowledge system with a document store, retrieval-augmented generation or an LLM-written wiki, in two parts that are kept apart: what a specification or policy states today, and what the owner's stated direction adds that no specification states yet.
 
-| Design requirement | Specified in | Status |
+### Specified in the design
+
+Each row is stated by the document named beside it. The phase is the one that the [roadmap](docs/ROADMAP.md) and the [task catalogue](docs/TASK_CATALOG.md) give.
+
+| Capability | Specified in | Status |
 |---|---|---|
 | Accumulates experience and work results, not only documents: working checkpoints, executed episodes, facts, procedures and preferences, drawn from notes and from approved code diffs, ADRs, tests and reviews | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) |
-| Keeps memory per person, team and organization | POL-013, [TENANT](docs/specifications/TENANT.md) | Planned (P4); team and organization scopes not yet specified |
+| Keeps working memory, user learning, and personal and team memory, with provenance, verification and tracked deletion | POL-013 | Planned (P4) |
 | Evaluates accuracy, trust and freshness: citations and evidence are verified before publication, confidence is a score and not a truth claim, and derived knowledge is marked stale or regenerated when its source changes | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-014 | Planned (P4) |
 | Detects duplicates and conflicts: sources are deduplicated at ingestion, and contradicting items stay linked until a reviewer resolves them | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) |
-| Relates knowledge through typed entities and edges, each with sources, confidence and validity | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4); discovery of new relations and restructuring not yet specified |
-| Learns from success and failure, and combines existing knowledge with new experience | POL-006, [ROADMAP](docs/ROADMAP.md) | Planned (P4, P6); not yet specified for the product |
-| Improves skills, prompts, agent roles, routing and plan strategies as evaluated candidate versions | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-015 | Planned (P6). Policies are outside this scope: a policy changes by ADR and the owner's approval |
-| Shares personal knowledge with an organization by permission: explicit export and import with classification, provenance, licence and review | [TENANT](docs/specifications/TENANT.md), POL-026 | Planned (P4, P7); review is specified, verification as a condition of sharing is not |
-| Supports the user proactively and personally: background runs from explicit goals, events and schedules, with budgets and a stop switch, off by default | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-017 | Planned (P6); personalization not yet specified |
-| Closes the loop: the result of an improvement is evaluated again and kept as experience | [EVALUATION](docs/specifications/EVALUATION.md), [EVOLUTION](docs/specifications/EVOLUTION.md) | Planned (P6); evaluation is specified, keeping the result as experience is not |
+| Relates knowledge through typed entities and typed edges. Every edge carries its tenant scope, source references, confidence and validity | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) |
+| Shares between personal and enterprise memory only by explicit export and import with classification, provenance, licence and review. No graph edge crosses a scope without an approved sharing record | [TENANT](docs/specifications/TENANT.md), POL-026 | Planned (P4, with memory; the task catalogue names no separate task) |
+| Evaluates in layers, including agent, model and skill versions over time and the correctness of knowledge. A candidate is compared with its baseline on the same pinned datasets and a holdout | [EVALUATION](docs/specifications/EVALUATION.md) | Planned (P3); candidate versions P6 |
+| Improves agent roles, skills, prompts, memory indexing, routing weights and plan strategies as immutable candidate versions that carry their evidence and evaluation references. Policy gates are not self-edited | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-015 | Planned (P6) |
+| Runs proactively from explicit goals, events and schedules, with budgets, deduplication and a stop switch; off by default | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-017, [ROADMAP](docs/ROADMAP.md) | Planned (P6) |
 
-The flow and the scopes are drawn in [DIAGRAMS.md, section 10](docs/architecture/DIAGRAMS.md#10-knowledge-and-experience-flow-planned) and [section 11](docs/architecture/DIAGRAMS.md#11-personal-and-collective-intelligence-planned). An AI may propose knowledge but cannot verify its own unsupported facts, and untrusted content never runs tools ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)).
+### Direction awaiting specification
+
+The rows below come from the owner's third text in the [instruction record](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md). No specification states them yet, so they carry no status and no scheduled phase. The last column is a suggestion for when to review the item, taken from that record; it is not a commitment and not part of the roadmap.
+
+| Direction | What the design has today | Suggested phase for review |
+|---|---|---|
+| Memory per team and per organization as scopes of the knowledge system | POL-013 names team memory, and [TENANT](docs/specifications/TENANT.md) has the organization and team hierarchy. [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) scopes by tenant and names no team or organization scope | P4, P7 |
+| Learning from success and failure, and reusing it | Issue, fix and cause relations in the ontology ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)); routing that learns from results (POL-006). For this project's own development, the roadmap and the [self-development runbook](docs/SELF_DEVELOPMENT_RUNBOOK.md) describe it | P4, P6 |
+| Combining existing knowledge with new experience | Supersession, versioned publication, a user's correction that supersedes, and regeneration of stale derived knowledge ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-014) | P4, P6 |
+| Discovering new relations and restructuring knowledge | Typed edges extracted with evidence, and manual edits that are versioned ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)) | P4 |
+| Personalization, and proactive support that uses accumulated knowledge | Preference memory and user learning ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-013). The proactive scheduler is specified, but no specification connects it to stored knowledge ([EVOLUTION](docs/specifications/EVOLUTION.md)) | P4, P6 |
+| Verification as a condition of sharing personal knowledge with an organization | Review is part of export and import ([TENANT](docs/specifications/TENANT.md)). Verification is not named as a condition, and the organization is not named as the target scope | P4, P7 |
+| Improvement of development policy | Outside the evolution scope: policy gates are not self-edited, and a policy changes by ADR and the owner's approval ([EVOLUTION](docs/specifications/EVOLUTION.md), [AGENTS.md](AGENTS.md)). Whether proposals are meant is open | P6 |
+| A closed loop in which the evaluated result of an improvement is kept as experience | Partial foundations: the entity types Evaluation and Skill and the edges `LEARNED_FROM` and `VERIFIED_BY` ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)), the evaluation references on each evolution version ([EVOLUTION](docs/specifications/EVOLUTION.md)), and the development records of the self-development runbook. No document states the loop | P6 |
+
+The flow and the scopes are drawn with the same separation in [DIAGRAMS.md, section 10](docs/architecture/DIAGRAMS.md#10-knowledge-and-experience-flow-planned) and [section 11](docs/architecture/DIAGRAMS.md#11-personal-and-collective-intelligence-planned). An AI may propose knowledge but cannot verify its own unsupported facts, and untrusted content never runs tools ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)).
 
 ## System Architecture
 
@@ -307,11 +325,11 @@ context/        project status, tasks, handoff, gate reports, backlog, evidence
 
 The steps below start a local development deployment. It has been run on macOS arm64 with Docker Desktop and on Linux amd64 in CI. It is not a production deployment, and it does not replace a test on two machines.
 
-Read [COMPOSE.md](docs/runbooks/COMPOSE.md) before running anything: it is the procedure, and what follows is a summary. Prerequisites as the runbook states them:
+Read [COMPOSE.md](docs/runbooks/COMPOSE.md) before running anything: it is the procedure, and what follows is a summary. Prerequisites, from that runbook except where a bullet names another source:
 
 - A non-administrator account.
 - A local Docker Engine of the machine's own architecture, version 28 or later, with Compose 2.26 or later. Before Engine 28 a port published on `127.0.0.1` can be reached from other machines on the same network segment. Remote Docker is not used.
-- Python 3.9 or later, OpenSSL and mise; Git in `PATH` for the Worker.
+- Python 3.9 or later, OpenSSL and mise. Git is not in the runbook's list: the Worker runs the `git` it finds in `PATH`, and the two-machine procedure ([P1_GATE_SMOKE.md](docs/runbooks/P1_GATE_SMOKE.md)) asks for Git 2.38 or later there.
 - Encrypted storage for the development user's home directory and for Docker's disk.
 
 ```sh
@@ -356,14 +374,16 @@ flowchart TD
   task["Task with its own worktree and branch"]
   impl["Implementation and self-check"]
   pr["Pull request"]
-  ci{"CI on the latest commit"}
-  cifix["Fix the failure"]
+  pre{"CI failure before<br/>the reviews start?"}
+  prefix["Fix it before the reviews start"]
+  round["Review round at one commit"]
+  ci["CI on the reviewed commit"]
   r1["First reviewer:<br/>the provider that did not implement the range"]
   r2["Second reviewer:<br/>a fresh-context reviewer"]
-  collect["Both review reports received"]
-  findings{"High or medium findings?"}
-  fix["Fix in one batch"]
-  rereview["Each reviewer re-reads the changed scope<br/>and closes its findings"]
+  collect["Both review reports received,<br/>CI result known"]
+  findings{"High or medium findings,<br/>or a CI failure?"}
+  fix["Fix in one batch,<br/>started only after both reports"]
+  rereview["Corrected commit: fresh CI, and each reviewer<br/>re-reads the changed range and closes its findings"]
   conds["Merge conditions checked:<br/>acceptance criteria met<br/>unit, integration and regression tests pass<br/>CI passes on the latest commit<br/>both reviews passed<br/>security and architecture policies observed<br/>base is the current main, no conflict<br/>history kept, rollback possible<br/>branch protection and required approvals met"]
   ok{"All met?"}
   report["No merge, reported"]
@@ -372,16 +392,18 @@ flowchart TD
   merge["Squash merge into main"]
   post["CI on main, status documents updated"]
   task --> impl --> pr
-  pr --> ci
-  pr --> r1
-  pr --> r2
-  ci -- fail --> cifix --> pr
+  pr --> pre
+  pre -- yes --> prefix --> pr
+  pre -- no --> round
+  round --> ci
+  round --> r1
+  round --> r2
+  ci --> collect
   r1 --> collect
   r2 --> collect
   collect --> findings
   findings -- yes --> fix --> rereview --> findings
   findings -- no --> conds
-  ci -- pass --> conds
   conds --> ok
   ok -- no --> report
   ok -- yes --> risk
@@ -390,7 +412,7 @@ flowchart TD
   merge --> post
 ```
 
-The agent that wrote a change does not review or approve it. Two reviewers read the change independently of each other, where possible at the same commit. The first is a model of the provider that did not implement the reviewed range: Codex CLI when Claude Code implemented it, a fresh-context Claude Code reviewer when Codex implemented it. The second is a fresh-context reviewer that has received neither the author's context nor its conclusions. The fixes of a round start after both reports have arrived, and the reviewer that raised a finding closes it.
+The agent that wrote a change does not review or approve it. Two reviewers read the change independently of each other, where possible at the same commit. The first is a model of the provider that did not implement the reviewed range: Codex CLI when Claude Code implemented it, a fresh-context Claude Code reviewer when Codex implemented it. The second is a fresh-context reviewer that has received neither the author's context nor its conclusions. The fixes of a round start only after both reports have arrived, without exception: a CI failure found during a round is fixed in the same batch. A CI failure that appears before the reviews have started can be fixed straight away. The corrected commit gets a fresh CI run, each reviewer re-reads the changed range, and the reviewer that raised a finding closes it.
 
 A pull request is merged without asking the owner only when all the conditions in [AGENTS.md](AGENTS.md) hold: the acceptance criteria are met; unit, integration and regression tests pass; CI passes on the latest commit; both reviews pass; security and architecture policies are observed; the base is the current `main` and there is no conflict; the change has a history and can be rolled back; and the protection rules and required approvals of the target branch are satisfied. If one does not hold, the pull request is not merged and that is reported. High-risk changes wait for the owner's explicit approval even when all of them hold.
 
@@ -444,7 +466,7 @@ flowchart LR
 | P6 Collective Evolution & Proactive | Evaluation of candidate versions, goal scheduling, cost optimization | Planned |
 | P7 Enterprise Platform | SSO, organizations, isolation, high availability, platform certification | Planned |
 
-By vision area: P1 and P2 build the distributed foundation (Control Plane, Workers, provider runtimes). P3 adds multi-agent orchestration with adaptive routing and evaluation. P4 adds the knowledge system with personal and team memory. P5 adds autonomous software engineering and the platform's governed self-development. P6 adds collective evolution and proactive runs, which are off by default. P7 adds organizations. P2 to P7 have not started.
+By vision area: P1 and P2 build the distributed foundation (Control Plane, Workers, provider runtimes). P3 adds multi-agent orchestration with adaptive routing and evaluation. P4 adds the knowledge system with personal and team memory, and governed development of this repository through its own orchestrator starts there. P5 adds autonomous software engineering and the canary and production promotion of the platform's own changes. P6 adds collective evolution and proactive runs, which are off by default. P7 adds organizations. P2 to P7 have not started. The directions listed as awaiting specification are not in this schedule.
 
 Scope, gates and the planning estimate are in [ROADMAP.md](docs/ROADMAP.md); tasks are in [TASK_CATALOG.md](docs/TASK_CATALOG.md). A phase is entered only when every condition of the previous gate is met ([ADR-038](docs/adr/ADR-038.md)). A release after P7 needs the owner's approval.
 

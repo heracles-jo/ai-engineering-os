@@ -21,19 +21,19 @@ AEOS は、multi-agent orchestrator、分散したマシンの管理ツール、
 
 ## ビジョン
 
-所有者が示した目標は、以下の七つの領域を持つ Self-Evolving AI Engineering OS です。領域の名前は所有者によるもので、設計はこれらを[プロジェクト憲法](docs/PROJECT_CONSTITUTION.md)の政策名で持っています。P0–P1 の基盤を除き、すべての領域は計画であり、製品 code はありません。
+所有者が示した目標は、以下の七つの領域を持つ Self-Evolving AI Engineering OS です。領域の名前は所有者によるもので、設計はこれらを[プロジェクト憲法](docs/PROJECT_CONSTITUTION.md)の政策名で持っています。表は二つを分けて示します。設計文書が仕様として定めているものとその部分の状態、そして所有者が示した方向にだけあり、まだどの仕様にもないものです。P0–P1 の基盤を除き、ここにあるものに製品 code はありません。
 
-| 領域 | 設計での意味 | 設計の根拠 | 状態 |
-|---|---|---|---|
-| Distributed Multi-Agent Orchestration | 複数のマシンと provider の agent を、一つの Control Plane を通して計画し、割り当て、制御します | POL-009, POL-010, [ORCHESTRATION](docs/specifications/ORCHESTRATION.md) | 基盤は進行中 (P1)、provider runtime は計画 (P2)、orchestration は計画 (P3) |
-| Autonomous Software Engineering | 要求から設計、実装、検証、pull request、デプロイを経て学習まで続き、リスクに応じて承認を受けます | POL-021, [SDLC](docs/specifications/SDLC.md) | 計画 (P5) |
-| Adaptive Intelligence | 作業、予算、品質、過去の結果に合わせて調整される routing、自律性、評価 | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | 計画 (P3, P6)。設計では一つの領域として定義されていません |
-| Self-Evolving Knowledge System | 出所とともに収集し、検証し、version を付け、元が変われば stale と表示するか作り直す知識 | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) |
-| Personal Intelligence | 個人 tenant にある一人の記憶、好み、学習 | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md) | 計画 (P4)。パーソナライズにはまだ仕様がありません |
-| Collective Intelligence | チームの記憶、承認を経た共有、そして Skill・戦略・チーム編成を評価して改善すること | POL-013, POL-015, POL-026 | 計画 (P4, P6)。組織の記憶にはまだ仕様がありません |
-| Governed Continuous Self-Improvement | 改善は、評価と承認を経て元に戻せる version 候補です。プラットフォーム自身のリポジトリは隔離して開発し、外部 CI、承認、署名、rollback を経ます | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | 計画 (P5, P6) |
+| 領域 | 設計に仕様があるもの | 設計の根拠 | 仕様がある部分の状態 | 仕様を待つもの |
+|---|---|---|---|---|
+| Distributed Multi-Agent Orchestration | 複数のマシンと provider の agent を、一つの Control Plane を通して計画し、割り当て、制御します | POL-009, POL-010, [ORCHESTRATION](docs/specifications/ORCHESTRATION.md) | 基盤は進行中 (P1)、provider runtime は計画 (P2)、orchestration は計画 (P3) | 見つかっていません |
+| Autonomous Software Engineering | 要求から設計、実装、検証、pull request、デプロイを経て学習まで続き、リスクに応じて承認を受けます | POL-021, [SDLC](docs/specifications/SDLC.md) | 計画 (P5) | 見つかっていません |
+| Adaptive Intelligence | 作業、予算、品質、時間、可用性で決め、結果から学ぶ routing、リスクと予算に応じた自律性、多層の評価 | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | 計画 (P3)。評価を経た route の昇格は P6 | 一つの領域としての定義、および判断力の成長を要求として書いた文 |
+| Self-Evolving Knowledge System | 出所とともに収集し、検証し、version を付け、元が変われば stale と表示するか作り直す知識 | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) | 知識の再構成、既存の知識と新しい経験の結合 |
+| Personal Intelligence | 一人の作業記憶、学習、好み。既定では個人 tenant にあります | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md), [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) | パーソナライズ |
+| Collective Intelligence | 政策が名前を挙げるチームの記憶、承認を経た個人の記憶と企業の記憶の間の共有、そして Skill・戦略・チーム編成を評価して改善すること | POL-013, POL-015, POL-026 | 計画 (P4, P6) | 知識の仕様におけるチームの範囲、組織の記憶 |
+| Governed Continuous Self-Improvement | 改善は、評価と承認を経て元に戻せる version 候補です。プラットフォーム自身のリポジトリは隔離して開発し、外部 CI、承認、署名、rollback を経ます | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | 計画。このリポジトリ自身の開発は P4 から、canary と production への昇格は P5、Skill・prompt・routing の進化は P6 | 開発政策の改善（設計は政策の変更を ADR と所有者の承認に置いています） |
 
-示された方向が仕様を超える箇所は、その差を[指示の記録](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)に書き、該当する Phase で検討します。P1 には要件を一つも加えません。
+示された方向が仕様を超える箇所は、その差を[指示の記録](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)に書き、後の Phase で検討します。最後の列はその一覧を短くしたものです。予定された作業ではなく、P1 には要件を一つも加えません。
 
 ## 背景と動機
 
@@ -50,7 +50,7 @@ AEOS は、multi-agent orchestrator、分散したマシンの管理ツール、
 - **Go-first の modular monolith。** Control Plane の binary 一つと Worker の binary 一つから始め、サービスは既存の interface に沿って後で分割します（[ADR-001](docs/adr/ADR-001.md)）。
 - **主張より証拠。** 結果は、それを出したコマンドとともに記録します。プラットフォームは証拠が裏付ける最も強い検証状態でのみ記述し、mock test は provider 連携として数えません。
 - **段階的な進行。** 各 Phase は、基準を明記した gate で終わります。
-- **統制下の自己改善。** 自己改善は無制限の自己修正ではありません。agent の役割、Skill、prompt、記憶の索引、routing の重み、計画の戦略への変更は version の付いた候補であり、sandbox、holdout での評価、承認、canary を経てはじめて有効になり、元に戻せます。政策 gate、quota、監査、release の有効性は自分では変更せず、セキュリティと中核の変更は独立した人が承認し、どの agent も自分の変更を最終承認しません（[EVOLUTION](docs/specifications/EVOLUTION.md)、POL-027）。P5 と P6 の計画です。
+- **統制下の自己改善。** 自己改善は無制限の自己修正ではありません。agent の役割、Skill、prompt、記憶の索引、routing の重み、計画の戦略への変更は version の付いた候補であり、sandbox、holdout での評価、承認、canary を経てはじめて有効になり、元に戻せます。政策 gate、quota、監査、release の有効性は自分では変更せず、セキュリティと中核の変更は独立した人が承認し、どの agent も自分の変更を最終承認しません（[EVOLUTION](docs/specifications/EVOLUTION.md)、POL-027）。計画です。自前の Orchestrator によるこのリポジトリの統制された開発は P4 で始まり、canary と production への昇格は P5、Skill・prompt・routing の進化は P6 です。
 
 ## 主な機能
 
@@ -86,22 +86,40 @@ AEOS は、multi-agent orchestrator、分散したマシンの管理ツール、
 
 ## 技術的な差別化
 
-この節の内容はどれも実装されていません。文書ストア、RAG、LLM が書く wiki を超えて設計が知識システムに求めるものと、それぞれの仕様がある場所を示します。作業は P4 で始まります。
+この節の内容はどれも実装されていません。知識システムの設計を、文書ストア、RAG、LLM が書く wiki と比べますが、二つの部分に分けて示します。現在、仕様または政策が定めているもの、そして所有者が示した方向が加えるものの、まだどの仕様にもないものです。
 
-| 設計上の要求 | 仕様のある場所 | 状態 |
+### 設計に仕様があるもの
+
+各行は、横に挙げた文書が定めているものです。Phase は[ロードマップ](docs/ROADMAP.md)と [task 一覧](docs/TASK_CATALOG.md)が示すものです。
+
+| 機能 | 仕様のある場所 | 状態 |
 |---|---|---|
 | 文書だけでなく経験と作業の結果を蓄積します：作業の checkpoint、実行した episode、事実、手順、好み。元になるのはノートと、承認された code diff、ADR、test、review です | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) |
-| 個人、チーム、組織ごとに記憶を管理します | POL-013、[TENANT](docs/specifications/TENANT.md) | 計画 (P4)。チームと組織の範囲にはまだ仕様がありません |
+| 作業記憶、ユーザーの学習、個人とチームの記憶を持ち、出所・検証・削除を追跡します | POL-013 | 計画 (P4) |
 | 正確さ、信頼度、鮮度を評価します：公開の前に引用と根拠を検証し、confidence は点数であって事実の判定ではなく、元が変われば派生した知識を stale と表示するか作り直します | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md)、POL-014 | 計画 (P4) |
 | 重複と矛盾を見つけます：取り込みの段階で source の重複を除き、矛盾する項目は reviewer が解決するまでリンクしたまま併存させます | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) |
-| 型のある entity と edge で知識を結び、各 edge に出所、confidence、有効期間を付けます | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4)。新しい関係の発見と再構成にはまだ仕様がありません |
-| 成功と失敗から学び、既存の知識を新しい経験と結び付けます | POL-006、[ROADMAP](docs/ROADMAP.md) | 計画 (P4, P6)。製品の要求としてはまだ仕様がありません |
-| Skill、prompt、agent の役割、routing、計画の戦略を、評価を経た version 候補として改善します | [EVOLUTION](docs/specifications/EVOLUTION.md)、POL-015 | 計画 (P6)。政策はこの範囲の外です：政策は ADR と所有者の承認で変わります |
-| 個人の知識を権限に基づいて組織と共有します：分類、出所、license、review を伴う明示的な export と import | [TENANT](docs/specifications/TENANT.md)、POL-026 | 計画 (P4, P7)。review には仕様があり、検証を共有の条件とすることには仕様がありません |
-| ユーザーを先回りして、個人に合わせて支援します：明示された目標、event、スケジュールから始まるバックグラウンド実行で、予算と停止スイッチがあり、既定では無効です | [EVOLUTION](docs/specifications/EVOLUTION.md)、POL-017 | 計画 (P6)。パーソナライズにはまだ仕様がありません |
-| 循環を閉じます：改善の結果をもう一度評価し、経験として残します | [EVALUATION](docs/specifications/EVALUATION.md)、[EVOLUTION](docs/specifications/EVOLUTION.md) | 計画 (P6)。評価には仕様があり、結果を経験として残すことには仕様がありません |
+| 型のある entity と edge で知識を結びます。すべての edge は tenant の範囲、出所への参照、confidence、有効性を持ちます | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) |
+| 個人の記憶と企業の記憶の間の共有は、分類、出所、license、review を伴う明示的な export と import でのみ行います。承認された共有の記録がなければ、graph の edge は範囲を越えません | [TENANT](docs/specifications/TENANT.md)、POL-026 | 計画 (P4、記憶とともに。task 一覧に独立した task はありません) |
+| 多層で評価します。agent・model・Skill の version の経時的な結果と知識の正確さが含まれ、候補は固定した同じ dataset と holdout で基準と比較します | [EVALUATION](docs/specifications/EVALUATION.md) | 計画 (P3)。候補 version は P6 |
+| agent の役割、Skill、prompt、記憶の索引、routing の重み、計画の戦略を、根拠と評価への参照を持つ不変の version 候補として改善します。政策 gate は自分では変更しません | [EVOLUTION](docs/specifications/EVOLUTION.md)、POL-015 | 計画 (P6) |
+| 明示された目標、event、スケジュールから先回りして実行します。予算、重複の防止、停止スイッチがあり、既定では無効です | [EVOLUTION](docs/specifications/EVOLUTION.md)、POL-017、[ROADMAP](docs/ROADMAP.md) | 計画 (P6) |
 
-流れと範囲は [DIAGRAMS.md の 10 節](docs/architecture/DIAGRAMS.md#10-knowledge-and-experience-flow-planned)と [11 節](docs/architecture/DIAGRAMS.md#11-personal-and-collective-intelligence-planned)に描かれています。AI は知識を提案できますが、根拠のない自分の主張を自分で検証することはできず、信頼されない内容がツールを実行することはありません（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)）。
+### 仕様を待つ方向
+
+以下の行は、[指示の記録](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)にある所有者の三つ目の文章から来ています。まだどの仕様もこれらを定めていないため、状態も、予定された Phase もありません。最後の列は、その項目をいつ検討するかの提案で、その記録から取りました。約束ではなく、ロードマップの一部でもありません。
+
+| 方向 | 現在の設計にあるもの | 検討を提案する Phase |
+|---|---|---|
+| 知識システムの範囲としてのチーム別・組織別の記憶 | POL-013 がチームの記憶の名前を挙げ、[TENANT](docs/specifications/TENANT.md) に組織とチームの階層があります。[KNOWLEDGE](docs/specifications/KNOWLEDGE.md) は tenant で範囲を決め、チームや組織の範囲はありません | P4, P7 |
+| 成功と失敗から学び、再利用すること | ontology の issue、fix、原因の関係（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)）、結果から学ぶ routing（POL-006）。このプロジェクト自身の開発については、ロードマップと[自己開発の runbook](docs/SELF_DEVELOPMENT_RUNBOOK.md)が書いています | P4, P6 |
+| 既存の知識と新しい経験の結合 | 置き換え（supersede）、version を付けた公開、ユーザーの訂正の優先、stale になった派生知識の作り直し（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)、POL-014） | P4, P6 |
+| 新しい関係の発見と知識の再構成 | 根拠とともに抽出する型のある edge、version が残る手動の修正（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)） | P4 |
+| パーソナライズ、および蓄積した知識を使う先回りの支援 | 好みの記憶とユーザーの学習（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)、POL-013）。プロアクティブ実行の scheduler には仕様がありますが、保存された知識と結び付ける仕様はありません（[EVOLUTION](docs/specifications/EVOLUTION.md)） | P4, P6 |
+| 個人の知識を組織と共有する際に検証を条件とすること | export と import に review が含まれます（[TENANT](docs/specifications/TENANT.md)）。検証は条件として書かれておらず、組織は対象の範囲として書かれていません | P4, P7 |
+| 開発政策の改善 | 進化の範囲の外です。政策 gate は自分では変更せず、政策は ADR と所有者の承認で変わります（[EVOLUTION](docs/specifications/EVOLUTION.md)、[AGENTS.md](AGENTS.md)）。提案までを意味するのかは未定です | P6 |
+| 改善を評価した結果を経験として残す閉じた循環 | 部分的な基盤：entity の型 Evaluation と Skill、edge の `LEARNED_FROM` と `VERIFIED_BY`（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)）、進化の version ごとに付く評価への参照（[EVOLUTION](docs/specifications/EVOLUTION.md)）、自己開発の runbook の開発記録。この循環を定めた文書はありません | P6 |
+
+流れと範囲は、同じ区別で [DIAGRAMS.md の 10 節](docs/architecture/DIAGRAMS.md#10-knowledge-and-experience-flow-planned)と [11 節](docs/architecture/DIAGRAMS.md#11-personal-and-collective-intelligence-planned)に描かれています。AI は知識を提案できますが、根拠のない自分の主張を自分で検証することはできず、信頼されない内容がツールを実行することはありません（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)）。
 
 ## システムアーキテクチャ
 
@@ -307,11 +325,11 @@ context/        project status, tasks, handoff, gate reports, backlog, evidence
 
 以下の手順は local の開発用配備を起動します。macOS arm64 の Docker Desktop と CI の Linux amd64 で実行したことがあります。本番配備ではなく、2 台のマシンでの検証の代わりにもなりません。
 
-何かを実行する前に [COMPOSE.md](docs/runbooks/COMPOSE.md) を読んでください。手順の原本はその文書で、以下は要約です。その runbook が挙げる前提：
+何かを実行する前に [COMPOSE.md](docs/runbooks/COMPOSE.md) を読んでください。手順の原本はその文書で、以下は要約です。前提はその runbook が挙げるもので、別の出所がある項目にはその項目に書いてあります：
 
 - 管理者ではないアカウント。
 - マシンと同じ architecture の local Docker Engine 28 以上と、Compose 2.26 以上。Engine 28 より前では、`127.0.0.1` に公開した port に同じ network segment のほかのマシンから到達できることがあります。リモートの Docker は使いません。
-- Python 3.9 以上、OpenSSL、mise。Worker のために `PATH` 上の Git。
+- Python 3.9 以上、OpenSSL、mise。Git はその runbook の一覧にありません。Worker は `git` を `PATH` から探して実行し、2 台構成の手順（[P1_GATE_SMOKE.md](docs/runbooks/P1_GATE_SMOKE.md)）はそこに Git 2.38 以上を求めます。
 - 開発用ユーザーの home directory と Docker のディスクには、暗号化されたストレージ。
 
 ```sh
@@ -356,14 +374,16 @@ flowchart TD
   task["Task with its own worktree and branch"]
   impl["Implementation and self-check"]
   pr["Pull request"]
-  ci{"CI on the latest commit"}
-  cifix["Fix the failure"]
+  pre{"CI failure before<br/>the reviews start?"}
+  prefix["Fix it before the reviews start"]
+  round["Review round at one commit"]
+  ci["CI on the reviewed commit"]
   r1["First reviewer:<br/>the provider that did not implement the range"]
   r2["Second reviewer:<br/>a fresh-context reviewer"]
-  collect["Both review reports received"]
-  findings{"High or medium findings?"}
-  fix["Fix in one batch"]
-  rereview["Each reviewer re-reads the changed scope<br/>and closes its findings"]
+  collect["Both review reports received,<br/>CI result known"]
+  findings{"High or medium findings,<br/>or a CI failure?"}
+  fix["Fix in one batch,<br/>started only after both reports"]
+  rereview["Corrected commit: fresh CI, and each reviewer<br/>re-reads the changed range and closes its findings"]
   conds["Merge conditions checked:<br/>acceptance criteria met<br/>unit, integration and regression tests pass<br/>CI passes on the latest commit<br/>both reviews passed<br/>security and architecture policies observed<br/>base is the current main, no conflict<br/>history kept, rollback possible<br/>branch protection and required approvals met"]
   ok{"All met?"}
   report["No merge, reported"]
@@ -372,16 +392,18 @@ flowchart TD
   merge["Squash merge into main"]
   post["CI on main, status documents updated"]
   task --> impl --> pr
-  pr --> ci
-  pr --> r1
-  pr --> r2
-  ci -- fail --> cifix --> pr
+  pr --> pre
+  pre -- yes --> prefix --> pr
+  pre -- no --> round
+  round --> ci
+  round --> r1
+  round --> r2
+  ci --> collect
   r1 --> collect
   r2 --> collect
   collect --> findings
   findings -- yes --> fix --> rereview --> findings
   findings -- no --> conds
-  ci -- pass --> conds
   conds --> ok
   ok -- no --> report
   ok -- yes --> risk
@@ -390,7 +412,7 @@ flowchart TD
   merge --> post
 ```
 
-変更を書いた agent は、その変更をレビューも承認もしません。二人の reviewer が互いに独立して、可能なら同じ commit で変更を読みます。一人目は、レビュー対象の範囲を実装していない provider の model です。Claude Code が実装した場合は Codex CLI、Codex が実装した場合は新しい文脈の Claude Code reviewer です。二人目は、作成者の文脈も結論も受け取っていない新しい文脈の reviewer です。一回分の修正は両方の報告書が届いてから始め、指摘はそれを出した reviewer が閉じます。
+変更を書いた agent は、その変更をレビューも承認もしません。二人の reviewer が互いに独立して、可能なら同じ commit で変更を読みます。一人目は、レビュー対象の範囲を実装していない provider の model です。Claude Code が実装した場合は Codex CLI、Codex が実装した場合は新しい文脈の Claude Code reviewer です。二人目は、作成者の文脈も結論も受け取っていない新しい文脈の reviewer です。一回分の修正は両方の報告書が届いてからのみ始め、例外はありません。その回の途中で見つかった CI の失敗も同じまとまりで直します。レビューが始まる前に出た CI の失敗は、すぐに直せます。修正した commit では CI を新たに実行し、各 reviewer が変更された範囲を読み直し、指摘はそれを出した reviewer が閉じます。
 
 pull request は、[AGENTS.md](AGENTS.md) の条件がすべて満たされた場合に限り、所有者に確認せずに merge します。条件は、受け入れ基準の充足、単体・統合・回帰テストの合格、最新 commit での CI の合格、二つのレビューの合格、セキュリティとアーキテクチャの方針の順守、base が現在の `main` で conflict がないこと、変更履歴があり rollback できること、対象 branch の保護ルールと必須の承認を満たすことです。一つでも満たされなければ merge せずに報告します。high-risk の変更は、条件がすべて満たされていても所有者の明示的な承認を待ちます。
 
@@ -444,7 +466,7 @@ flowchart LR
 | P6 Collective Evolution & Proactive | 候補 version の評価、目標の scheduling、費用の最適化 | 計画 |
 | P7 Enterprise Platform | SSO、組織、分離、高可用性、プラットフォーム認証 | 計画 |
 
-ビジョンの領域で見ると次のとおりです。P1 と P2 は分散の基盤（Control Plane、Worker、provider runtime）を作ります。P3 は multi-agent orchestration と、適応的な routing、評価を加えます。P4 は個人とチームの記憶を備えた知識システムを加えます。P5 は自律的なソフトウェア開発と、統制下でのプラットフォーム自身の開発を加えます。P6 は集団的な進化とプロアクティブ実行を加え、プロアクティブ実行は既定で無効です。P7 は組織を加えます。P2 から P7 は始まっていません。
+ビジョンの領域で見ると次のとおりです。P1 と P2 は分散の基盤（Control Plane、Worker、provider runtime）を作ります。P3 は multi-agent orchestration と、適応的な routing、評価を加えます。P4 は個人とチームの記憶を備えた知識システムを加え、自前の Orchestrator によるこのリポジトリの統制された開発がここで始まります。P5 は自律的なソフトウェア開発と、プラットフォーム自身の変更の canary と production への昇格を加えます。P6 は集団的な進化とプロアクティブ実行を加え、プロアクティブ実行は既定で無効です。P7 は組織を加えます。P2 から P7 は始まっていません。仕様を待つ方向として挙げたものは、この予定に含まれていません。
 
 範囲、gate、計画上の見積もりは [ROADMAP.md](docs/ROADMAP.md) に、task は [TASK_CATALOG.md](docs/TASK_CATALOG.md) にあります。次の Phase には、前の gate の条件がすべて満たされた場合にのみ進みます（[ADR-038](docs/adr/ADR-038.md)）。P7 の後の release には所有者の承認が必要です。
 
