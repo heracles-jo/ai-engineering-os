@@ -1515,6 +1515,11 @@ func (p *placer) spotted(ready []*prepared) error {
 			return fmt.Errorf("configsync: flush the Worker's own files of the staging directory: %w", err)
 		}
 	}
+	return p.stamped(ready)
+}
+
+// stamped is what spotted does after the flush: the reading of the files.
+func (p *placer) stamped(ready []*prepared) error {
 	want := sha256Hex(p.spotText())
 	for _, pr := range ready {
 		if pr.spot == nil || pr.spotStamp != "" {
@@ -1908,7 +1913,13 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		// The record that says so needs no flush of its own: until the
 		// log is flushed, before the staging directory is cleaned
 		// (conclude), the file stands there and says the same.
-		if own := p.spotAt(st, name); own != nil && x.is(own) {
+		//
+		// Of a file taken back the Worker's file is not flushed
+		// (withdraw), and can be there without what was written into it:
+		// its identity says it is there. (What the move puts at the name
+		// was there beside it, and has another.)
+		own := p.spotAt(st, name)
+		if own != nil && (x.is(own) || (kind == moveDraw && x.o.ID == own.ID)) {
 			if err := p.rec(at, false); err != nil {
 				there.close()
 				x.close()
@@ -2324,7 +2335,12 @@ func (p *placer) withdraw(c change, st *step) error {
 	if pr.spot, err = p.spot(st); err != nil {
 		return err
 	}
-	if err := p.spotted([]*prepared{pr}); err != nil {
+	// Not flushed, as a removal's is: that would be a flush of the drive
+	// more for every path of an undoing. What a stop of the machine can
+	// lose of it says nothing wrong: the path holds the Worker's file then
+	// (the move was not made) or nothing (the user removed it), and what
+	// is left at the name is the Worker's by its identity (judged).
+	if err := p.stamped([]*prepared{pr}); err != nil {
 		return err
 	}
 	st.Moving, st.Kind, st.From = &now.o, moveDraw, &now.o
