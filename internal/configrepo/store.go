@@ -114,6 +114,7 @@ type Store struct {
 	root    string
 	git     git
 	scanner scanner
+	scans   scanPlace
 	now     func() time.Time
 	// checks holds a place for each upload being checked, and turnWait
 	// is how long an upload waits for one.
@@ -241,10 +242,16 @@ func prepareRoot(root string) error {
 }
 
 func open(ctx context.Context, root string, g git, s scanner) (*Store, error) {
-	if err := selfTest(ctx, s, filepath.Join(root, "scanner")); err != nil {
+	scans, err := newScanPlace(os.TempDir(), filepath.Join(root, "scanner"))
+	if err != nil {
 		return nil, err
 	}
-	store := &Store{root: root, git: g, scanner: s, now: time.Now, checks: make(chan struct{}, maxChecks), turnWait: CheckTimeout,
+	// What a killed server left may be what fills the space.
+	scans.sweep()
+	if err := selfTest(ctx, s, scans); err != nil {
+		return nil, err
+	}
+	store := &Store{root: root, git: g, scanner: s, scans: scans, now: time.Now, checks: make(chan struct{}, maxChecks), turnWait: CheckTimeout,
 		packs: make(chan struct{}, maxPacks)}
 	store.sweepAll()
 	store.lastSweep = store.now()
@@ -410,7 +417,7 @@ func (s *Store) Receive(ctx context.Context, k RepoKey, head string, bundle io.R
 		return Staged{}, rejected("bundle.invalid")
 	}
 
-	staged, err := s.check(ctx, quarantine, tmp, tip, header.prerequisites, head)
+	staged, err := s.check(ctx, quarantine, tip, header.prerequisites, head)
 	if err != nil {
 		return Staged{}, err
 	}
@@ -548,7 +555,7 @@ func (s *Store) Restore(ctx context.Context, k RepoKey, head, target, message st
 	if !isObjectID(tip) {
 		return Staged{}, errors.New("configrepo: git did not name the commit it wrote")
 	}
-	staged, err := s.check(ctx, quarantine, tmp, tip, []string{head}, head)
+	staged, err := s.check(ctx, quarantine, tip, []string{head}, head)
 	var refused *RejectedError
 	if errors.As(err, &refused) && slices.Contains(refused.Rules(), "bundle.invalid") {
 		// Nobody sent these objects: they are the repository's own. What
@@ -870,8 +877,8 @@ type treeEntry struct {
 }
 
 // check applies the rules to the commit tip, whose objects are in the
-// quarantine q. work is a directory of this upload.
-func (s *Store) check(ctx context.Context, q view, work, tip string, prerequisites []string, head string) (Staged, error) {
+// quarantine q.
+func (s *Store) check(ctx context.Context, q view, tip string, prerequisites []string, head string) (Staged, error) {
 	var v violations
 
 	// The commit object.
@@ -992,16 +999,19 @@ func (s *Store) check(ctx context.Context, q view, work, tip string, prerequisit
 	if err != nil {
 		return Staged{}, clientFault(ctx, err, "bundle.invalid")
 	}
-	neutral, real := filepath.Join(work, "scan-neutral"), filepath.Join(work, "scan-paths")
-	if err := os.Mkdir(neutral, 0o700); err != nil {
-		return Staged{}, fmt.Errorf("configrepo: lay out the scan: %w", err)
+	layout, remove, err := s.scans.make()
+	if err != nil {
+		return Staged{}, err
 	}
-	defer os.RemoveAll(neutral)
-	defer os.RemoveAll(real)
+	defer remove()
+	neutral, real := filepath.Join(layout, "scan-neutral"), filepath.Join(layout, "scan-paths")
+	if err := os.Mkdir(neutral, 0o700); err != nil {
+		return Staged{}, scanLayout(err)
+	}
 	files := make(map[string][32]byte, len(entries))
 	names := map[string]string{neutralName(len(entries)): commitName}
-	if err := os.WriteFile(filepath.Join(neutral, neutralName(len(entries))), raw, 0o600); err != nil {
-		return Staged{}, fmt.Errorf("configrepo: lay out the scan: %w", err)
+	if err := layScanFile(filepath.Join(neutral, neutralName(len(entries))), raw, 0o600); err != nil {
+		return Staged{}, scanLayout(err)
 	}
 	var manifestRaw []byte
 	for i, e := range entries {
@@ -1013,18 +1023,18 @@ func (s *Store) check(ctx context.Context, q view, work, tip string, prerequisit
 			files[e.path] = sha256.Sum256(content)
 		}
 		names[neutralName(i)] = e.path
-		if err := os.WriteFile(filepath.Join(neutral, neutralName(i)), content, 0o600); err != nil {
-			return Staged{}, fmt.Errorf("configrepo: lay out the scan: %w", err)
+		if err := layScanFile(filepath.Join(neutral, neutralName(i)), content, 0o600); err != nil {
+			return Staged{}, scanLayout(err)
 		}
 		// Under its own name too, for the rules that look at names. Only
 		// when every path passed: then each is plain and inside real.
 		if pathsOK {
 			target := filepath.Join(real, filepath.FromSlash(e.path))
 			if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-				return Staged{}, fmt.Errorf("configrepo: lay out the scan: %w", err)
+				return Staged{}, scanLayout(err)
 			}
-			if err := os.WriteFile(target, content, 0o600); err != nil {
-				return Staged{}, fmt.Errorf("configrepo: lay out the scan: %w", err)
+			if err := layScanFile(target, content, 0o600); err != nil {
+				return Staged{}, scanLayout(err)
 			}
 		}
 	}
@@ -1324,6 +1334,7 @@ func (s *Store) sweepDue() {
 }
 
 func (s *Store) sweepAll() {
+	s.scans.sweep()
 	tenants, _ := os.ReadDir(filepath.Join(s.root, "staging"))
 	for _, t := range tenants {
 		scopes, _ := os.ReadDir(filepath.Join(s.root, "staging", t.Name()))

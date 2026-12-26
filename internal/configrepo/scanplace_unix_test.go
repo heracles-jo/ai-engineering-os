@@ -1,0 +1,48 @@
+//go:build unix
+
+package configrepo
+
+import (
+	"io/fs"
+	"os"
+	"syscall"
+	"testing"
+	"time"
+)
+
+type ownedInfo struct {
+	mode fs.FileMode
+	uid  uint32
+}
+
+func (o ownedInfo) Name() string       { return "tmp" }
+func (o ownedInfo) Size() int64        { return 0 }
+func (o ownedInfo) Mode() fs.FileMode  { return o.mode }
+func (o ownedInfo) ModTime() time.Time { return time.Time{} }
+func (o ownedInfo) IsDir() bool        { return true }
+func (o ownedInfo) Sys() any           { return &syscall.Stat_t{Uid: o.uid} }
+
+// Whose the temporary directory is counts as much as its mode: its owner
+// can rename what is in it, sticky or not. And a layout of another user is
+// never the server's.
+func TestTheOwnerOfTheTemporaryDirectoryCounts(t *testing.T) {
+	me := uint32(os.Geteuid())
+	other := me + 1
+	for name, tt := range map[string]struct {
+		info ownedInfo
+		safe bool
+	}{
+		"the server's":              {ownedInfo{0o700, me}, true},
+		"root's, sticky":            {ownedInfo{0o777 | fs.ModeSticky, 0}, true},
+		"another's":                 {ownedInfo{0o755, other}, false},
+		"another's, sticky":         {ownedInfo{0o777 | fs.ModeSticky, other}, false},
+		"root's, open and not held": {ownedInfo{0o777, 0}, false},
+	} {
+		if got := namesAreSafe(tt.info); got != tt.safe {
+			t.Errorf("%s: safe %v", name, got)
+		}
+	}
+	if !isOwn(ownedInfo{0o700, me}) || isOwn(ownedInfo{0o700, other}) {
+		t.Error("isOwn does not tell the server's directories from another's")
+	}
+}

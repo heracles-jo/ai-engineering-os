@@ -208,13 +208,14 @@ func firstNonNil(errs ...error) error {
 
 // selfTest checks that the scanner finds a secret and reports none where
 // there is none. A scanner that does neither is not a scanner, and a
-// server that started with one would accept what it must refuse.
-func selfTest(ctx context.Context, s scanner, workDir string) error {
-	dir, err := os.MkdirTemp(workDir, "selftest-")
+// server that started with one would accept what it must refuse. It runs
+// where the scans of the checks do: gitleaks skips files by their path.
+func selfTest(ctx context.Context, s scanner, place scanPlace) error {
+	dir, remove, err := place.make()
 	if err != nil {
 		return fmt.Errorf("configrepo: scanner self-test: %w", err)
 	}
-	defer os.RemoveAll(dir)
+	defer remove()
 	dirty, clean := filepath.Join(dir, "dirty"), filepath.Join(dir, "clean")
 	for _, d := range []string{dirty, clean} {
 		if err := os.Mkdir(d, 0o700); err != nil {
