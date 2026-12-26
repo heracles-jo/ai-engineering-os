@@ -1,6 +1,6 @@
 # Architecture and flow diagrams
 
-This document holds the diagrams that the [README](../../README.md) links to instead of carrying. A diagram here follows the implemented code or an approved design document and says which. Dashed elements are planned and have no product code. In sections 10 and 11, elements drawn with a heavier dotted line are directions that no specification states yet: they are the nodes and edges labelled "not yet specified" and the edges into such a node. The decisions behind the diagrams are in the [architecture document](ARCHITECTURE.md), the [specifications](../specifications/) and the [ADRs](../adr/); where a diagram and those documents differ, those documents are right.
+This document holds the diagrams that the [README](../../README.md) links to instead of carrying. A diagram here follows the implemented code or an approved design document and says which. In a flowchart, a dashed element is planned and has no product code, with one exception: in section 3 a dashed node or edge stands for a target on which execution of the Worker is not verified, and the node's label gives the verification state. In a sequence diagram, a dashed arrow is a return message and says nothing about status. A heavier dotted line, used in sections 10 and 11, marks a node or edge that stands for a direction no specification states yet, and the edges into such a node. The decisions behind the diagrams are in the [architecture document](ARCHITECTURE.md), the [specifications](../specifications/) and the [ADRs](../adr/); where a diagram and those documents differ, those documents are right.
 
 ## Index
 
@@ -249,8 +249,8 @@ flowchart LR
   gate -. "verified personal knowledge to organization knowledge (not yet specified)" .-> omem
   classDef future stroke-dasharray: 5 5
   classDef unspecified stroke-dasharray: 2 6,stroke-width:3px
-  class pmem,emem,gate future
-  class omem,tmem unspecified
+  class pmem,emem,tmem,gate future
+  class omem unspecified
   linkStyle 2 stroke-dasharray: 2 6,stroke-width:3px
 ```
 
