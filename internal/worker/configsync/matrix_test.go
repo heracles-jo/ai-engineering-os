@@ -248,13 +248,11 @@ type matrixCell struct {
 	// to tell that the move was not made: the process died, or the log
 	// could not be written any more (the stop is the error of a record:
 	// of any path, or of a directory), so that the record "not made" is
-	// not there. Until 2026-12-27 the name the file goes to was empty
-	// either way, nobody could tell from the disk whether the move was
-	// made, and the path had to be marked. The file is now moved onto a
-	// file the Worker made at that name (placer.spot): it stands
-	// there while the move was not made, the recovery reads that, and
-	// the user's action (a removal, a save) is an ordinary change: a
-	// mark is wrong. It was never so where the
+	// not there; and that the user removed the path's file. The name the
+	// file goes to is empty either way, and nobody can tell from the disk
+	// whether the move was made: the path has to be marked. (Where the
+	// path holds something, a save, it is the user's: an ordinary change,
+	// and a mark is wrong.) It is never so where the
 	// move's call returned an error and the run recorded that the move
 	// was not made, or where the move's own record was not written: the
 	// user's action is an ordinary change then, and a mark is wrong
@@ -783,7 +781,8 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 			// before the move, it did not make the move and wrote so:
 			// the journal's last record of the path tells (pending).
 			if m.actedSince && m.recorded && run.op.then == "" && !m.undoing && !m.moved && !m.first && untold && m.pending() {
-				m.unmade = true
+				_, err := os.Lstat(m.abs(matrixPath))
+				m.unmade = errors.Is(err, fs.ErrNotExist)
 			}
 			if m.unjudged && m.took {
 				m.doubt = true
@@ -1061,11 +1060,9 @@ func (res matrixResult) check(run matrixRun) []string {
 	//     the path was not judged in the journal (doubt): the next start
 	//     finds the save, and holds nothing that proves where it came
 	//     from: it puts it back and marks the path (J3; item 1);
-	// (Until 2026-12-27 there was a fifth: a run ended while the move of a
-	// removal was recorded and not made, the user had acted at the path,
-	// and the disk did not tell that the move was not made. It tells now:
-	// the path's file is moved onto a file the Worker made at the name, and while that file stands there the move was not made. The
-	// user's action is an ordinary change, and a mark is wrong: unmade.)
+	//   - a run ended while the move of a removal was recorded and not
+	//     made, and the user had removed the path's file: nothing is at
+	//     either end, and nobody can tell who took it away (unmade).
 	// What the user did after the Worker read the path and recorded what
 	// it found is an ordinary change, with a stop after it or without.
 	// Of a cell with something done in the staging directory the lines
@@ -1085,10 +1082,7 @@ func (res matrixResult) check(run matrixRun) []string {
 		case res.stopped && m.doubt:
 			want, why = true, "a run ended while a move that took the user's out of the path was not judged"
 		case res.stopped && m.unmade:
-			// (Until 2026-12-27 the path had to be marked here: the name
-			// the file was to go to was empty, and nothing told that the
-			// move was not made.)
-			why = "a removal recorded was not made, and the file the Worker made at the name it moves the path's file onto still stands there and tells so"
+			want, why = true, "a removal recorded was not made, the user removed the file, and the disk does not tell which"
 		}
 		switch {
 		case want && !uncertain:

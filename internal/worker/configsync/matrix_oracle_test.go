@@ -148,30 +148,24 @@ func TestTheMatrixRejectsAMarkWhereAMoveRecordedWasFoundNotMade(t *testing.T) {
 
 // Codex R5-M5, the seventh review (TestZZMissingUnmade): a removal whose
 // move is recorded; the user removes the file right then, and the
-// process dies right before the move. Until 2026-12-27 neither end held
-// anything, nobody could tell whether the Worker's move was made, and
-// the path had to be marked. The path's file is now moved onto a file the
-// Worker made at the name (placer.spot): it stands there still,
-// so the move was not made, the user's removal is an ordinary change,
-// and the oracle rejects a mark. (Where the move's call returns an error
-// instead, the run knows it was not made: Claude's N1 of the sixth
-// review.)
-func TestTheMatrixRejectsAMarkWhereTheWorkersOwnFileTellsTheMoveWasNotMade(t *testing.T) {
+// process dies right before the move. Neither end holds anything, nobody
+// can tell whether the Worker's move was made, and the path is marked: the
+// oracle rejects the outcome without the mark. (Where the move's call
+// returns an error instead, the run knows it was not made: Claude's N1 of
+// the sixth review.)
+func TestTheMatrixRequiresTheMarkOfARemovalNobodyCanTell(t *testing.T) {
 	t.Parallel()
 	base := matrixRun{op: matrixOps[2], fail: failNone}
 	i := beforeFirst(t, base, "journal "+matrixPath, "rename "+matrixPath)
 	run := base
 	run.at = map[int]action{i: actionNamed("delete"), i + 1: actionNamed("crash")}
 	res := realCell(t, run)
-	if _, marked := res.ledger.Uncertain[matrixPath]; marked {
-		t.Fatal("the real outcome is marked")
+	if _, marked := res.ledger.Uncertain[matrixPath]; !marked {
+		t.Fatal("the real outcome is not marked")
 	}
-	if res.ledger.Uncertain == nil {
-		res.ledger.Uncertain = map[string]conflict{}
-	}
-	res.ledger.Uncertain[matrixPath] = conflict{}
+	delete(res.ledger.Uncertain, matrixPath)
 	if bad := res.check(run); len(bad) == 0 {
-		t.Fatal("a mark where the Worker's own file tells that the move was not made is accepted")
+		t.Fatal("no mark where nothing tells whether the move was made is accepted")
 	}
 }
 
@@ -200,9 +194,9 @@ func TestTheMatrixRejectsARevisionRecordedAppliedAfterOwnerDecision28(t *testing
 // then; and the Worker is interrupted right before the move. Where the
 // move's call returned an error, the run knows the move was not made: the
 // user's action is an ordinary change, and a mark is wrong. Where the
-// process died, nobody could tell whether the move was made (nothing was
-// at its name in the staging directory, and the path does not hold what
-// the Worker read): the path had to be marked, until 2026-12-27 (below).
+// process died and the user had removed the file, nobody can tell whether
+// the move was made, and the path is marked. Where they had saved, the
+// path holds the save, which is an ordinary change whichever it was.
 //
 // (Owner decision 29.) The Worker looks at the path once more right
 // before the move: after a save by rename it does not make the move, and
@@ -212,11 +206,6 @@ func TestTheMatrixRejectsARevisionRecordedAppliedAfterOwnerDecision28(t *testing
 // made). That a save by rename before the move, with nothing
 // interrupted, is an ordinary change is
 // TestD29ASaveBeforeTheWorkersMoveMeetsTheRevisionAsEver.
-//
-// (2026-12-27.) The path's file is moved onto a file the Worker made at
-// the name (placer.spot). In all four that file stands there
-// still: the move was not made, the disk tells so, and no path is
-// marked. The oracle rejects a mark in all four.
 func TestTheMatrixJudgesTheMarkOfARemovalInterruptedBothWays(t *testing.T) {
 	t.Parallel()
 	for _, act := range []string{"delete", "save by rename"} {
@@ -228,12 +217,12 @@ func TestTheMatrixJudgesTheMarkOfARemovalInterruptedBothWays(t *testing.T) {
 				run := base
 				run.at = map[int]action{i: actionNamed(act), i + 1: actionNamed(stop)}
 				res := realCell(t, run)
-				_, marked := res.ledger.Uncertain[matrixPath]
-				if marked {
-					t.Fatalf("the real outcome is marked")
+				want := act == "delete" && stop == "crash"
+				if _, marked := res.ledger.Uncertain[matrixPath]; marked != want {
+					t.Fatalf("the real outcome is marked %v, want %v", marked, want)
 				}
 				if bad := res.inverted().check(run); len(bad) == 0 {
-					t.Fatal("a mark there is accepted")
+					t.Fatalf("marked %v there is accepted", !want)
 				}
 			})
 		}

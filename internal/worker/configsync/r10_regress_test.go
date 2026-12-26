@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -58,24 +57,6 @@ func TestR10ARemovalIsOfTheDirectoryThatWasTold(t *testing.T) {
 	}
 	if got := dirIno(t, d); got != there {
 		t.Errorf("the directory made while the removal was told is gone or another (inode %d, was %d)", got, there)
-	}
-}
-
-// The files the removals are moved onto are on the disk before the record
-// names them: spotted flushes them, before it reads them, and says so
-// where it cannot (Claude N2 in the eleventh review).
-func TestR11TheWorkersOwnFilesAreFlushedBeforeTheyAreNamed(t *testing.T) {
-	t.Parallel()
-	f, err := os.Create(filepath.Join(t.TempDir(), "held"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
-	}
-	p := &placer{}
-	if err := p.spotted([]*prepared{{spot: f}}); err == nil || !strings.Contains(err.Error(), "flush the Worker's own files") {
-		t.Errorf("a file that cannot be flushed: %v", err)
 	}
 }
 

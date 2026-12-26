@@ -3,87 +3,90 @@
 package configsync
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
-// The taking-out of a path's file since owner decision 30 (Codex R9-H2):
-// the file is moved onto a file the Worker made for it in the staging
-// directory (placer.spot, tree.moveOnto), which holds the mark of the
-// journal, and the system refuses that move where the path holds a
-// directory. That file is also what says, after a stop, whether the move
-// was made (Codex round 10, R10-H1 and R9-M1).
+// The taking-out of a path's file: a rename that replaces nothing, to a
+// name of the staging directory that nothing has (placer.takeAway). Only
+// the file it took out says, after a stop, that it was made.
+//
+// Boundary 2 (ADR-037, "제안: 소유자가 정할 경계 셋"; proposed, it waits for the
+// owner): a directory put at the path in the instant between the Worker's
+// last look and that move is moved with it. It comes back, or it is kept,
+// whole, and the path is marked.
 
-// spotSays begins what the Worker's own file holds (placer.spotText).
-const spotSays = "the Worker's own file: "
-
-// spots are the names in the staging directory of the scope directory dir
-// at which the Worker made a file for a path's file to be moved onto
-// ("held-<i>-<n>").
-func (e *env) spots(dir string) []string {
-	var out []string
-	top := e.path(dir + "/" + tmpDir)
-	entries, _ := os.ReadDir(top)
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), "held-") {
-			out = append(out, filepath.Join(top, entry.Name()))
+// putDirAt puts a directory at the path at, for the file there if there is
+// one; with content, one file child.md. It returns its inode number.
+func putDirAt(t *testing.T, at, content string) uint64 {
+	t.Helper()
+	_ = os.Remove(at)
+	if err := os.Mkdir(at, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if content != "" {
+		if err := os.WriteFile(filepath.Join(at, "child.md"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
-	return out
+	return dirIno(t, at)
 }
 
-// noSpotKeptOrPlaced says that the Worker's own file is nowhere a person
-// would find it: not in the kept directory, and not at a path; and that
-// it was never published.
-func (e *env) noSpotKeptOrPlaced(when string) {
+// theDir is where the directory of the inode number ino is under
+// personal/, "" where it is nowhere or its child does not hold content.
+func (e *env) theDir(ino uint64, content string) string {
 	e.t.Helper()
-	for p, c := range everything(e.t, e.path("personal")) {
-		if strings.HasPrefix(c, spotSays) && !strings.HasPrefix(p, tmpDir+string(filepath.Separator)) {
-			e.t.Errorf("%s: the Worker's own file is at %s", when, p)
+	at := ""
+	_ = filepath.WalkDir(e.path("personal"), func(p string, d os.DirEntry, err error) error {
+		if err != nil || !d.IsDir() || dirIno(e.t, p) != ino {
+			return nil
 		}
+		if content != "" && fileHoldsOrNone(p, "child.md") != content {
+			return nil
+		}
+		at, _ = filepath.Rel(e.path("personal"), p)
+		return filepath.SkipAll
+	})
+	return at
+}
+
+// backOrKept says that the directory is at the path at or in the kept
+// directory, whole, that the path is marked, that nothing of it was
+// published, and that no staging directory is left.
+func (e *env) backOrKept(when, at string, ino uint64, content string) {
+	e.t.Helper()
+	where := e.theDir(ino, content)
+	if where != at && filepath.Dir(filepath.Dir(where)) != asideDir {
+		e.t.Errorf("%s: the user's directory is at %q, neither at its path nor kept: %v", when, where, everything(e.t, e.path("personal")))
 	}
-	for i := range e.plane.published {
-		for p, c := range e.plane.sentFiles(e.t, i) {
-			if strings.HasPrefix(c, spotSays) {
-				e.t.Errorf("%s: publication %d holds the Worker's own file at %s", when, i, p)
-			}
-		}
+	if u := e.unsure(e.personal); len(u) != 1 || u[0] != at {
+		e.t.Errorf("%s: marked %v, want %s: something the Worker had not read came out of it", when, u, at)
+	}
+	e.nonePublishedUnder(at)
+	if _, err := os.Lstat(e.path("personal/" + tmpDir)); err == nil {
+		e.t.Errorf("%s: the staging directory is left: %v", when, everything(e.t, e.path("personal/"+tmpDir)))
 	}
 }
 
 // A directory somebody puts at the path of a file the Worker is about to
-// take out is never moved: with content or empty, and wherever in the
-// application it is put, the instant between the Worker's last look and
-// its move included (the boundary "rename a.md"). At every boundary after
-// it the directory is at its name, the directory it was (its inode), with
-// what was in it, and none stands in the staging directory; so it is
-// after the Worker died at any boundary that follows the instant, and
-// started again. Where the directory was put there before the move (the
-// instant included), nothing came out of the path: it is not marked,
-// nothing is in the kept directory, and the revision is refused as
-// changed meanwhile and tried again: once the user takes the directory
-// away, the removal is applied. (One put there after the move stands
-// where the Worker's file was taken from: what the Worker took out is
-// then the business of the ending or the undoing, as before.)
-//
-// (Before, the move took whatever the path held: put there in the
-// instant, the directory was in the staging directory until the Worker
-// put it back, or until the next start after a stop, and the path was
-// marked.)
-func TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverMoved(t *testing.T) {
+// take out: at every boundary of the removal, with a stop of the Worker at
+// every boundary after the instant. Put there before the Worker's last look
+// at the path, or after the move, it is never moved and nothing is marked.
+// In the instant between the two it comes back or is kept, and the path is
+// marked. In every one it is the directory it was, with what is in it.
+func TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverLost(t *testing.T) {
 	t.Parallel()
 	const users = "the user's\n"
+	before, after := map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"}
 	// The boundaries of the removal nobody disturbs, and whether each finds
 	// another disk than the one before (onDisk).
 	var trace []string
 	var other []bool
 	{
 		last := ""
-		e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
+		e, _, _ := atFirstOwn(t, before, after)
 		e.syncer.fault = func(step, p string) error {
 			now := onDisk(t, nil, e.path("personal"), filepath.Join(e.stateDir, ledgerDir))
 			trace, other, last = append(trace, step+" "+p), append(other, now != last), now
@@ -103,143 +106,122 @@ func TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverMoved(t *testing.T) {
 	if instant < 0 {
 		t.Fatalf("no boundary right before the move in %q", trace)
 	}
-	for _, content := range []bool{true, false} {
-		for at := range trace {
-			// stop -1: the Worker goes on. Otherwise it dies at the
-			// stop-th boundary after the substitution.
-			for stop := -1; stop < len(trace)-at && (stop < 0 || at == instant); stop++ {
-				if at > instant && !other[at] {
-					// Nothing changed since the boundary before, and
-					// the move is made.
-					continue
-				}
-				if !content && (at != instant || stop > 0) {
-					// The system refuses an empty one alike: the instant,
-					// and a stop right after it, are enough.
-					continue
-				}
-				name := fmt.Sprintf("content=%v/at %d %s/stop %d", content, at, trace[at], stop)
-				t.Run(name, func(t *testing.T) {
-					t.Parallel()
-					e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
-					dir := e.path("personal/a.md")
-					var ino uint64
-					n, after, last, was := 0, 0, "", ""
-					stands := func(when string) {
-						t.Helper()
-						if now := dirIno(t, dir); now != ino {
-							t.Errorf("%s: the user's directory is not at its name (inode %d, was %d)", when, now, ino)
-						}
-						if content && fileHolds(t, filepath.Join(dir, "child.md")) != users {
-							t.Errorf("%s: the user's file is not in the directory at its name", when)
-						}
-						if got := e.stagedDirs("personal"); len(got) != 0 {
-							t.Errorf("%s: a directory stands in the staging directory: %v", when, got)
-						}
-					}
-					stopped := e.stopAt(func(step, p string) error {
-						switch {
-						case ino == 0 && n == at:
-							// (The file is gone from the path after the move.)
-							_ = os.Remove(dir)
-							if err := os.Mkdir(dir, 0o755); err != nil {
-								t.Fatal(err)
-							}
-							if content {
-								if err := os.WriteFile(filepath.Join(dir, "child.md"), []byte(users), 0o644); err != nil {
-									t.Fatal(err)
-								}
-							}
-							ino = dirIno(t, dir)
-						case ino != 0:
-							stands(step + " " + p)
-							if stop >= 0 && after <= stop {
-								was, last = last, onDisk(t, nil, e.path("personal"), filepath.Join(e.stateDir, ledgerDir))
-							}
-							if after == stop {
-								panic(crash{})
-							}
-							after++
-						}
-						n++
-						return nil
-					})
-					if ino == 0 {
-						t.Skip("the run ended before this boundary")
-					}
-					if stop >= 0 && !stopped {
-						t.Skip("no such boundary after the substitution")
-					}
-					if stop > 0 && was == last {
-						t.Skip("a stop here leaves the disk of the boundary before, which is run")
-					}
-					if stopped {
-						e.restart()
-					}
-					e.syncer.fault = nil
-					stands("when the look ended")
-					e.someLooks(4)
-					stands("after four looks")
-					e.noSpotKeptOrPlaced("after four looks")
-					if at > instant {
-						return
-					}
-					if u := e.unsure(e.personal); len(u) != 0 {
-						t.Errorf("marked %v: nothing came out of the path", u)
-					}
-					if got := e.keptOf("personal"); len(got) != 0 {
-						t.Errorf("the kept directory holds %+v", got)
-					}
-					if _, err := os.Lstat(e.path("personal/" + tmpDir)); err == nil {
-						t.Errorf("the staging directory is left: %v", everything(t, e.path("personal/"+tmpDir)))
-					}
-					// The user takes the directory away: the removal is
-					// applied, as it would have been.
-					if err := os.RemoveAll(dir); err != nil {
-						t.Fatal(err)
-					}
-					e.someLooks(6)
-					if _, err := os.Lstat(dir); err == nil {
-						t.Errorf("something is at the path after the user took the directory away: %v", everything(t, e.path("personal")))
-					}
-					if l := e.ledger(e.personal); l.Files["a.md"] != "" && len(e.plane.published) == 0 {
-						t.Errorf("the record still has the file, and nothing was published: the removal was not tried again (%+v)", l.Files)
-					}
-					e.holds("personal/b.md", "b1\n")
-				})
+	run := func(t *testing.T, at, stop int, content string) {
+		t.Parallel()
+		e, _, _ := atFirstOwn(t, before, after)
+		dir := e.path("personal/a.md")
+		var ino uint64
+		n, since, last, was := 0, 0, "", ""
+		// whole says the directory is there with what is in it; unless it
+		// was put there in the instant, at its path.
+		whole := func(when string) {
+			t.Helper()
+			if where := e.theDir(ino, content); where == "" || at != instant && where != "a.md" {
+				t.Errorf("%s: the user's directory is at %q: %v", when, where, everything(t, e.path("personal")))
 			}
 		}
+		stopped := e.stopAt(func(step, p string) error {
+			switch {
+			case ino == 0 && n == at:
+				ino = putDirAt(t, dir, content)
+			case ino != 0:
+				whole(step + " " + p)
+				if stop >= 0 && since <= stop {
+					was, last = last, onDisk(t, nil, e.path("personal"), filepath.Join(e.stateDir, ledgerDir))
+				}
+				if since == stop {
+					panic(crash{})
+				}
+				since++
+			}
+			n++
+			return nil
+		})
+		if ino == 0 {
+			t.Skip("the run ended before this boundary")
+		}
+		if stop >= 0 && !stopped {
+			t.Skip("no such boundary after the substitution")
+		}
+		if stop > 0 && was == last {
+			t.Skip("a stop here leaves the disk of the boundary before, which is run")
+		}
+		if stopped {
+			e.restart()
+		}
+		e.syncer.fault = nil
+		whole("when the look ended")
+		e.someLooks(4)
+		whole("after four looks")
+		e.holds("personal/b.md", "b1\n")
+		switch {
+		case at > instant:
+			return
+		case at == instant:
+			e.backOrKept("after four looks", "a.md", ino, content)
+			return
+		}
+		if u := e.unsure(e.personal); len(u) != 0 {
+			t.Errorf("marked %v: nothing came out of the path", u)
+		}
+		if got := e.keptOf("personal"); len(got) != 0 {
+			t.Errorf("the kept directory holds %+v", got)
+		}
+		if _, err := os.Lstat(e.path("personal/" + tmpDir)); err == nil {
+			t.Errorf("the staging directory is left: %v", everything(t, e.path("personal/"+tmpDir)))
+		}
+		// The user takes the directory away: the removal is applied, as it
+		// would have been.
+		if err := os.Rename(dir, filepath.Join(t.TempDir(), "elsewhere")); err != nil {
+			t.Fatal(err)
+		}
+		e.someLooks(6)
+		if _, err := os.Lstat(dir); err == nil {
+			t.Errorf("something is at the path after the user took the directory away: %v", everything(t, e.path("personal")))
+		}
+		if l := e.ledger(e.personal); l.Files["a.md"] != "" && len(e.plane.published) == 0 {
+			t.Errorf("the record still has the file, and nothing was published: the removal was not tried again (%+v)", l.Files)
+		}
+	}
+	for at := range trace {
+		if at > instant && !other[at] {
+			// Nothing changed since the boundary before, and the move is
+			// made.
+			continue
+		}
+		t.Run(fmt.Sprintf("at %d %s", at, trace[at]), func(t *testing.T) { run(t, at, -1, users) })
+	}
+	for stop := range len(trace) - instant {
+		t.Run(fmt.Sprintf("in the instant, stop %d", stop), func(t *testing.T) { run(t, instant, stop, users) })
+	}
+	for stop := -1; stop < 1; stop++ {
+		t.Run(fmt.Sprintf("in the instant, empty, stop %d", stop), func(t *testing.T) { run(t, instant, stop, "") })
 	}
 }
 
-// The file the Worker makes for a path's file to be moved onto is its
-// own, and only that: after a stop before the move it is not kept as
-// a save, not put at the path and not published, whatever the user did at
-// the path while the Worker was down; after a stop right after the move
-// the file that came out is judged as ever. In each, once the looks have
-// run, the staging directory is gone, nothing is in the kept directory,
-// no path is marked, and the Worker's file is nowhere. (One row removes an
-// empty file: what came out is told from the Worker's own file, which is
-// why that one is not empty.)
-func TestR10TheWorkersOwnFileIsNeverASave(t *testing.T) {
+// A stop around the move of a removal, and what the user did at the path
+// while the Worker was down. What came out says that the move was made; a
+// file at the path, that nothing of it is to be done. Nothing at either is
+// what nobody can tell: the user's own removal of the file is marked then,
+// not published, until they resolve it (ADR-037, the price of the rename to
+// a free name), and what they resolve is published.
+func TestR10AStopAroundTheMoveOfARemoval(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name string
-		held string // what a.md holds, and the revision removes
-		at   string // the boundary the Worker dies at
-		down func(e *env)
-		want string // what a.md holds in the end ("": nothing)
+		name   string
+		held   string // what a.md holds, and the revision removes
+		at     string // the boundary the Worker dies at
+		down   func(e *env)
+		want   string // what a.md holds in the end ("": nothing)
+		marked bool
 	}{
-		{"a stop before the move", "A\n", "rename", func(*env) {}, ""},
-		{"a stop before the move, and the user removes the file", "A\n", "rename", func(e *env) { e.remove("personal/a.md") }, ""},
+		{"a stop before the move", "A\n", "rename", func(*env) {}, "", false},
+		{"a stop before the move, and the user removes the file", "A\n", "rename", func(e *env) { e.remove("personal/a.md") }, "", true},
 		{"a stop before the move, and the user saves the file by a rename", "A\n", "rename", func(e *env) {
-			e.write("personal/a.md.new", "mine\n")
-			if err := os.Rename(e.path("personal/a.md.new"), e.path("personal/a.md")); err != nil {
-				e.t.Fatal(err)
-			}
-		}, "mine\n"},
-		{"a stop right after the move", "A\n", justMoved, func(*env) {}, ""},
-		{"a stop right after the move of an empty file", "", justMoved, func(*env) {}, ""},
+			saveByRename(e.t, e.path("personal/a.md"), "mine\n")
+		}, "mine\n", false},
+		{"a stop right after the move", "A\n", justMoved, func(*env) {}, "", false},
+		{"a stop right after the move of an empty file", "", justMoved, func(*env) {}, "", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -247,22 +229,14 @@ func TestR10TheWorkersOwnFileIsNeverASave(t *testing.T) {
 			if !e.crashAt(c.at, "a.md") {
 				t.Fatal("the Worker did not die at the boundary: the test does not run what it names")
 			}
-			spots := e.spots("personal")
-			switch {
-			case c.at == "rename" && (len(spots) != 1 || !strings.HasPrefix(fileHolds(t, spots[0]), spotSays) || fileHolds(t, e.path("personal/a.md")) != c.held):
-				t.Fatalf("before the move: the Worker's own files are %v, a.md holds %q", spots, fileHolds(t, e.path("personal/a.md")))
-			case c.at == justMoved && (len(spots) != 1 || fileHolds(t, spots[0]) != c.held):
-				t.Fatalf("after the move: the names are %v", spots)
-			}
 			c.down(e)
 			e.restart()
 			e.someLooks(8)
 			if got, err := os.ReadFile(e.path("personal/a.md")); (err == nil) != (c.want != "") || string(got) != c.want {
 				t.Errorf("a.md holds %q (%v); want %q", got, err, c.want)
 			}
-			e.noSpotKeptOrPlaced("after the looks")
-			if u := e.unsure(e.personal); len(u) != 0 {
-				t.Errorf("marked %v", u)
+			if u := e.unsure(e.personal); (len(u) != 0) != c.marked {
+				t.Errorf("marked %v, want %v", u, c.marked)
 			}
 			if got := e.keptOf("personal"); len(got) != 0 {
 				t.Errorf("the kept directory holds %+v", got)
@@ -270,175 +244,191 @@ func TestR10TheWorkersOwnFileIsNeverASave(t *testing.T) {
 			if _, err := os.Lstat(e.path("personal/" + tmpDir)); err == nil {
 				t.Errorf("the staging directory is left: %v", everything(t, e.path("personal/"+tmpDir)))
 			}
+			if !c.marked {
+				return
+			}
+			e.nothingPublished()
+			if err := Resolve(t.Context(), e.stateDir, "a.md", true); err != nil {
+				t.Fatal(err)
+			}
+			e.someLooks(6)
+			if u := e.unsure(e.personal); len(u) != 0 || e.journalLeft(e.personal) {
+				t.Errorf("after the resolution: marked %v, journal left %v", u, e.journalLeft(e.personal))
+			}
+			if _, err := os.Lstat(e.path("personal/a.md")); err == nil {
+				t.Error("after the resolution the file is at the path again")
+			}
+			e.holds("personal/b.md", "b1\n")
 		})
 	}
 }
 
-// What is not the Worker's own file, as the Worker wrote it, at the name
-// the path's file is to be moved onto is not moved over. Before the move
-// (between the making of that file and its flush, "journal", or right
-// before the move, "rename") somebody replaces it by one of their own,
-// writes into it, replaces it by a directory with a file, or removes it:
-// the Worker makes another, at another name, and moves the path's file
-// onto that. What somebody put there is under the scope's directory
-// afterwards, whole.
-func TestR10NothingIsMovedOverWhatIsNotTheWorkersOwnFile(t *testing.T) {
+// The Worker takes a file out and the machine stops, with the end of the
+// log lost; the name the file was moved to is then emptied, or holds
+// something else. None of it reads as a removal by the user: nothing is
+// published without b.md, and what was taken out is under the scope's
+// directory (Codex R10-H1. The Worker makes no file of its own at that name
+// any more: put back there, that file read as the evidence that the move
+// had not been made).
+func TestR12NothingInTheStagingDirectoryMakesTheWorkersRemovalTheUsers(t *testing.T) {
+	t.Parallel()
+	for _, what := range []string{"emptied", "a file", "an empty file", "a directory"} {
+		t.Run(what, func(t *testing.T) {
+			t.Parallel()
+			three := map[string]string{"a.md": "A\n", "b.md": "B\n", "c.md": "C\n"}
+			e, _, _ := atFirstOwn(t, three, map[string]string{"c.md": "C\n"})
+			staging := e.path("personal/" + tmpDir)
+			lose := e.flushedLog(e.personal)
+			if !e.stopAt(func(step, p string) error {
+				if step == justMoved && p == "b.md" {
+					panic(crash{})
+				}
+				return nil
+			}) {
+				t.Fatal("the Worker did not stop after its move of b.md: the test does not run what it names")
+			}
+			if lose() == 0 {
+				t.Fatal("the log was all on the disk: the test does not run what it names")
+			}
+			names, _ := filepath.Glob(filepath.Join(staging, "held-1-*"))
+			if len(names) != 1 || fileHolds(t, names[0]) != "B\n" {
+				t.Fatalf("what was taken out of b.md is not at one name: %v", names)
+			}
+			if err := os.Rename(names[0], filepath.Join(staging, "other")); err != nil {
+				t.Fatal(err)
+			}
+			var err error
+			switch what {
+			case "a file":
+				err = os.WriteFile(names[0], []byte("somebody's\n"), 0o644)
+			case "an empty file":
+				err = os.WriteFile(names[0], nil, 0o644)
+			case "a directory":
+				err = os.Mkdir(names[0], 0o755)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			e.plane.publish(e.personal, three)
+			sent := len(e.plane.published)
+			e.restart()
+			e.someLooks(5)
+			for i := sent; i < len(e.plane.published); i++ {
+				if _, there := e.plane.sentFiles(t, i)["b.md"]; !there {
+					t.Errorf("publication %d removes b.md, which the Worker took away", i)
+				}
+			}
+			if u := e.unsure(e.personal); len(u) != 1 || u[0] != "b.md" {
+				t.Errorf("marked %v, want b.md", u)
+			}
+			if got := holdsUnder(t, e.path("personal"), "B\n"); len(got) == 0 {
+				t.Errorf("what was taken out of b.md is gone: %v", everything(t, e.path("personal")))
+			}
+		})
+	}
+}
+
+// Something is at the name the Worker chose: the move replaces nothing. The
+// Worker takes the file to another name, and what is there stays, whole.
+func TestR10NothingAtTheNameIsReplaced(t *testing.T) {
 	t.Parallel()
 	const foreign = "somebody's\n"
-	for _, c := range []struct{ how, at string }{
-		{"replaced by a file", "rename"},
-		{"written into", "rename"},
-		{"written into", "journal"},
-		{"replaced by a directory with a file", "rename"},
-		{"removed", "rename"},
-	} {
-		t.Run(c.how+" at "+c.at, func(t *testing.T) {
+	for _, how := range []string{"a file", "a directory with a file"} {
+		t.Run(how, func(t *testing.T) {
 			t.Parallel()
-			how := c.how
 			e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
 			hit := false
 			e.syncer.fault = func(step, p string) error {
-				if step != c.at || p != "a.md" || hit {
+				if step != "rename" || p != "a.md" || hit {
 					return nil
 				}
-				spots := e.spots("personal")
-				if len(spots) != 1 {
-					t.Fatalf("the Worker's own files: %v", spots)
-				}
 				hit = true
-				var err error
-				switch how {
-				case "replaced by a file":
-					if err = os.WriteFile(spots[0]+".x", []byte(foreign), 0o644); err == nil {
-						err = os.Rename(spots[0]+".x", spots[0])
+				name := e.path("personal/" + tmpDir + "/held-0-1")
+				if how == "a file" {
+					if err := os.WriteFile(name, []byte(foreign), 0o644); err != nil {
+						t.Fatal(err)
 					}
-				case "written into":
-					err = os.WriteFile(spots[0], []byte(foreign), 0o644)
-				case "replaced by a directory with a file":
-					if err = os.Remove(spots[0]); err == nil {
-						if err = os.Mkdir(spots[0], 0o755); err == nil {
-							err = os.WriteFile(filepath.Join(spots[0], "child.md"), []byte(foreign), 0o644)
-						}
-					}
-				default:
-					err = os.Remove(spots[0])
+					return nil
 				}
-				if err != nil {
-					t.Fatal(err)
-				}
+				putDirAt(t, name, foreign)
 				return nil
 			}
 			_ = e.once()
 			if !hit {
-				t.Fatal("nothing was done at the name: the test does not run what it names")
+				t.Fatal("nothing was put at the name: the test does not run what it names")
 			}
 			if _, err := os.Lstat(e.path("personal/a.md")); err == nil || e.journalLeft(e.personal) {
-				t.Errorf("the run that met it did not make the removal onto another file of the Worker's (journal left %v)", e.journalLeft(e.personal))
+				t.Errorf("the run that met it did not make the removal at another name (journal left %v)", e.journalLeft(e.personal))
 			}
 			e.syncer.fault = nil
 			e.someLooks(4)
-			if _, err := os.Lstat(e.path("personal/a.md")); err == nil {
-				t.Errorf("the removal was not made")
-			}
-			if how != "removed" && len(holdsUnder(t, e.path("personal"), foreign)) != 1 {
+			if got := holdsUnder(t, e.path("personal"), foreign); len(got) != 1 {
 				t.Errorf("what somebody put at the name is not under the directory once: %v", everything(t, e.path("personal")))
 			}
 			if u := e.unsure(e.personal); len(u) != 0 {
 				t.Errorf("marked %v", u)
 			}
-			e.noSpotKeptOrPlaced("after the looks")
 		})
 	}
 }
 
-// So it is for the Worker's own new file, taken out of its path again by
-// an undoing (withdraw): a directory somebody puts at the path in the
-// instant before that move is not moved either. It stays at its name with
-// what is in it, in every boundary after it and after a stop at any of
-// them; nothing came out of the path, so it is not marked. (Until
-// 2026-12-27 that move went to a free name and took the directory with
-// it.)
-func TestR10ADirectoryAtThePathOfAFileTheWorkerTakesBackIsNeverMoved(t *testing.T) {
+// secondMove is the seam of an application of a new a.md that is undone
+// (its record fails once): at is called right before the undoing's move of
+// a.md, the second at the path.
+func secondMove(at func(), then func(step, p string)) func(step, p string) error {
+	moves, failed := 0, false
+	return func(step, p string) error {
+		switch {
+		case step == "record" && !failed:
+			failed = true
+			return fmt.Errorf("the disk said no")
+		case step == "rename" && p == "a.md" && moves < 2:
+			if moves++; moves == 2 {
+				at()
+				return nil
+			}
+		}
+		if moves == 2 {
+			then(step, p)
+		}
+		return nil
+	}
+}
+
+// So it is for the Worker's own new file, taken out of its path again by an
+// undoing (withdraw): a directory put at the path in the instant before that
+// move comes back or is kept, whole, and the path is marked; also after a
+// stop at any boundary that follows.
+func TestR10ADirectoryAtThePathOfAFileTheWorkerTakesBackIsNeverLost(t *testing.T) {
 	t.Parallel()
-	const users = "the user's\n"
-	for _, content := range []bool{true, false} {
-		t.Run(fmt.Sprintf("content=%v", content), func(t *testing.T) {
+	for _, content := range []string{"the user's\n", ""} {
+		t.Run(fmt.Sprintf("content=%q", content), func(t *testing.T) {
 			t.Parallel()
-			// run makes the substitution and stops the Worker at the
-			// stop-th boundary after it (-1: it goes on); it returns how
-			// many came after.
 			run := func(stop int) (after int) {
 				e, _, _ := atFirstOwn(t, map[string]string{"b.md": "b1\n"}, map[string]string{"a.md": "A\n", "b.md": "b2\n"})
-				dir := e.path("personal/a.md")
 				var ino uint64
-				moves, failed := 0, false
-				stands := func(when string) {
-					t.Helper()
-					if now := dirIno(t, dir); now != ino {
-						t.Errorf("stop %d, %s: the user's directory is not at its name (inode %d, was %d)", stop, when, now, ino)
+				stopped := e.stopAt(secondMove(func() { ino = putDirAt(t, e.path("personal/a.md"), content) }, func(step, p string) {
+					if e.theDir(ino, content) == "" {
+						t.Errorf("stop %d, %s %s: the user's directory is not there: %v", stop, step, p, everything(t, e.path("personal")))
 					}
-					if content && fileHolds(t, filepath.Join(dir, "child.md")) != users {
-						t.Errorf("stop %d, %s: the user's file is not in the directory at its name", stop, when)
+					if after == stop {
+						panic(crash{})
 					}
-					if got := e.stagedDirs("personal"); len(got) != 0 {
-						t.Errorf("stop %d, %s: a directory stands in the staging directory: %v", stop, when, got)
-					}
-				}
-				stopped := e.stopAt(func(step, p string) error {
-					switch {
-					case ino == 0 && step == "record" && !failed:
-						failed = true
-						return fmt.Errorf("the disk said no")
-					case ino == 0 && step == "rename" && p == "a.md":
-						if moves++; moves != 2 {
-							return nil
-						}
-						if err := os.Remove(dir); err != nil {
-							t.Fatal(err)
-						}
-						if err := os.Mkdir(dir, 0o755); err != nil {
-							t.Fatal(err)
-						}
-						if content {
-							if err := os.WriteFile(filepath.Join(dir, "child.md"), []byte(users), 0o644); err != nil {
-								t.Fatal(err)
-							}
-						}
-						ino = dirIno(t, dir)
-					case ino != 0:
-						stands(step + " " + p)
-						if after == stop {
-							panic(crash{})
-						}
-						after++
-					}
-					return nil
-				})
+					after++
+				}))
 				if ino == 0 || stopped != (stop >= 0) {
 					t.Fatalf("stop %d: substituted %v, stopped %v: the test does not run what it names", stop, ino != 0, stopped)
 				}
 				if stopped {
 					e.restart()
 				}
-				if !stopped && e.journalLeft(e.personal) {
-					t.Error("the run did not end its undoing: a directory at the path is the user's, and no failure")
-				}
 				e.syncer.fault = nil
-				stands("when the look ended")
 				e.someLooks(3)
-				stands("after three looks")
-				e.noSpotKeptOrPlaced("after three looks")
-				if u := e.unsure(e.personal); len(u) != 0 {
-					t.Errorf("stop %d: marked %v: nothing came out of the path", stop, u)
-				}
-				if got := e.keptOf("personal"); len(got) != 0 {
-					t.Errorf("stop %d: the kept directory holds %+v", stop, got)
-				}
+				e.backOrKept(fmt.Sprintf("stop %d, after three looks", stop), "a.md", ino, content)
 				return after
 			}
 			n := run(-1)
-			if !content {
-				// The system refuses an empty one alike: one stop is enough.
+			if content == "" {
 				n = min(n, 1)
 			}
 			for stop := range n {
@@ -448,64 +438,34 @@ func TestR10ADirectoryAtThePathOfAFileTheWorkerTakesBackIsNeverMoved(t *testing.
 	}
 }
 
-// The Worker's file a new file is taken back onto is not flushed: a stop
-// of the machine can leave it without its content, or not at all. The
-// move was not made then, and nothing at the name is a save: whatever the
-// path holds, nothing is put there from the staging directory and nothing
-// is marked.
-func TestR10WhatAStopOfTheMachineLeavesOfTheFileIsNoSave(t *testing.T) {
+// A stop right before the undoing's move of the Worker's new file. The path
+// is as it was before the revision in the end, whether the file is there
+// still or the user removed it: nothing is marked, nothing published.
+func TestR10AStopBeforeANewFileIsTakenBack(t *testing.T) {
 	t.Parallel()
-	for _, left := range []string{"whole", "empty", "gone"} {
-		for _, removed := range []bool{false, true} {
-			t.Run(fmt.Sprintf("the file %s, the path's removed by the user %v", left, removed), func(t *testing.T) {
-				t.Parallel()
-				e, _, _ := atFirstOwn(t, map[string]string{"b.md": "b1\n"}, map[string]string{"a.md": "A\n", "b.md": "b2\n"})
-				// The undoing's move: the second at the path.
-				moves, failed := 0, false
-				stopped := e.stopAt(func(step, p string) error {
-					if step == "record" && !failed {
-						failed = true
-						return fmt.Errorf("the disk said no")
-					}
-					if step == "rename" && p == "a.md" {
-						if moves++; moves == 2 {
-							panic(crash{})
-						}
-					}
-					return nil
-				})
-				spots := e.spots("personal")
-				if !stopped || len(spots) != 1 {
-					t.Fatalf("stopped %v, the Worker's files %v: the test does not run what it names", stopped, spots)
-				}
-				var err error
-				switch left {
-				case "empty":
-					err = os.Truncate(spots[0], 0)
-				case "gone":
-					err = os.Remove(spots[0])
-				}
-				if removed {
-					err = errors.Join(err, os.Remove(e.path("personal/a.md")))
-				}
-				if err != nil {
-					t.Fatal(err)
-				}
-				e.plane.publish(e.personal, map[string]string{"b.md": "b1\n"})
-				e.restart()
-				e.someLooks(4)
-				if got := fileHoldsOrNone(e.path("personal"), "a.md"); got != "" {
-					t.Errorf("the path holds %q, want nothing", got)
-				}
-				e.holds("personal/b.md", "b1\n")
-				if u := e.unsure(e.personal); len(u) != 0 || e.journalLeft(e.personal) {
-					t.Errorf("marked %v, journal left %v", u, e.journalLeft(e.personal))
-				}
-				if n := len(e.plane.published); n != 0 {
-					t.Errorf("%d publications", n)
-				}
-			})
-		}
+	for _, removed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("the path's removed by the user %v", removed), func(t *testing.T) {
+			t.Parallel()
+			e, _, _ := atFirstOwn(t, map[string]string{"b.md": "b1\n"}, map[string]string{"a.md": "A\n", "b.md": "b2\n"})
+			if !e.stopAt(secondMove(func() { panic(crash{}) }, func(string, string) {})) {
+				t.Fatal("the Worker did not stop: the test does not run what it names")
+			}
+			e.holds("personal/a.md", "A\n")
+			if removed {
+				e.remove("personal/a.md")
+			}
+			e.plane.publish(e.personal, map[string]string{"b.md": "b1\n"})
+			e.restart()
+			e.someLooks(4)
+			if got := fileHoldsOrNone(e.path("personal"), "a.md"); got != "" {
+				t.Errorf("the path holds %q, want nothing", got)
+			}
+			e.holds("personal/b.md", "b1\n")
+			if u := e.unsure(e.personal); len(u) != 0 || e.journalLeft(e.personal) {
+				t.Errorf("marked %v, journal left %v", u, e.journalLeft(e.personal))
+			}
+			e.nothingPublished()
+		})
 	}
 }
 
@@ -568,53 +528,6 @@ func TestR10ASaveTakenOutByAnUndoingGoesBackAfterTheLogLostItsEnd(t *testing.T) 
 	if !some {
 		t.Error("no stop lost anything of the log: the test does not run what it names")
 	}
-}
-
-// The Worker takes its file back onto a file of its own, and somebody who
-// kept that one puts it at its name again in the instant after the move:
-// what was taken back is not there, and nothing says where it is. The
-// undoing says that it failed and the journal stays (Codex R11-M5).
-func TestR11AnUndoingWhoseFileIsNotWhereItTookItIsNotDone(t *testing.T) {
-	t.Parallel()
-	e, _, _ := atFirstOwn(t, map[string]string{"b.md": "b1\n"}, map[string]string{"a.md": "A\n", "b.md": "b2\n"})
-	moves, failed, put := 0, false, false
-	name, id := "", ""
-	var text []byte
-	e.syncer.fault = func(step, p string) error {
-		switch {
-		case step == "record" && !failed:
-			failed = true
-			return fmt.Errorf("the disk said no")
-		case step == "rename" && p == "a.md":
-			if moves++; moves == 2 {
-				spots := e.spots("personal")
-				if len(spots) != 1 {
-					t.Fatalf("the Worker's files: %v", spots)
-				}
-				name, id = spots[0], trueID(t, spots[0])
-				text = []byte(fileHolds(t, name))
-			}
-		case step == justMoved && p == "a.md" && moves == 2:
-			// The file itself, from a link made after the Worker's last
-			// look at it: a copy read under its identity stands for it.
-			beside := e.path("personal/" + tmpDir + "/beside")
-			if err := errors.Join(os.WriteFile(beside, text, 0o600), os.Rename(beside, name)); err != nil {
-				t.Fatal(err)
-			}
-			readAs(t, name, id)
-			put = true
-		}
-		return nil
-	}
-	err := e.once()
-	e.syncer.fault = nil
-	if !put {
-		t.Fatal("the undoing made no move of a.md: the test does not run what it names")
-	}
-	if got := e.last(e.personal); err != nil || got.Reason != "apply.not_undone" || !e.journalLeft(e.personal) {
-		t.Errorf("the look says %v, the scope reports %+v, journal left %v: want that the undoing failed, and the journal kept", err, got, e.journalLeft(e.personal))
-	}
-	e.nothingPublished()
 }
 
 // A save by rename that lands while the record of the removal is written,

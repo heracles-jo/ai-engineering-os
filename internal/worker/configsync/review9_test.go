@@ -231,21 +231,17 @@ func TestR9WhatWasWrittenThroughTheStagingNameIsNotPublished(t *testing.T) {
 // at it, right before a move that takes what the path holds out of it,
 // somebody puts a directory with a file in its place.
 //
-// A removal does not move it (2026-12-27): the path's file is moved onto
-// a file of the Worker's, and the system refuses to rename a directory
-// onto a file. The directory never leaves its name, nothing came out of
-// the path, and it is not marked.
-//
-// An exchange (a replacement, and its undoing) takes the directory into
-// the staging directory: no call of darwin or Linux exchanges two names
-// only where neither holds a directory. The owner's condition (decision
-// 30: a user's data is not moved by force) is not met there, and the
-// owner has not decided that case. The test pins what holds, and does not
-// say that it is accepted. The table: the operation (a replacement, the
-// undoing of a replacement after the record failed) x the Worker going on
-// or dying at each boundary after the substitution that leaves another
-// disk than the one before. (A removal does not move it:
-// TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverMoved.)
+// The move takes the directory into the staging directory: no call of
+// darwin or Linux exchanges two names, or renames replacing nothing, only
+// where the path holds no directory. The owner's condition (decision 30: a
+// user's data is not moved by force) is not met there, and the owner has
+// not decided that case (ADR-037, boundary 2). The test pins what holds,
+// and does not say that it is accepted. The table: the operation (a
+// replacement, the undoing of a replacement after the record failed) x the
+// Worker going on or dying at each boundary after the substitution that
+// leaves another disk than the one before. (A removal and the undoing of a
+// new file: TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverLost and
+// the one after it.)
 // At every boundary the directory exists once, as the directory it was
 // (its inode), with its file: at its name, or in the staging directory.
 // When the look ends it is at its name; after a stop, when the next look
