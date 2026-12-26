@@ -125,9 +125,9 @@ sec_i() {
 # build, which does nothing there; main then goes on. The reference is main alone. And the way out: a directory
 # renamed after the stop, the head back at the first revision, and the scope moved aside before this build starts.
 sec_j() {
-  i=7; while [ $i -le 19 ]; do
+  i=7; while [ $i -le 17 ]; do
     xb $M j-$i-a write-stop $i; xb $M j-$i-a follow
-    xb $M j-$i-b write-stop $i; xb $N j-$i-b refuse; xb $M j-$i-b follow
+    xb $M j-$i-b write-stop $i; xb $N j-$i-b refuse; xb $M j-$i-b follow; xb $N j-$i-b follow
     i=$((i+1))
   done
   for i in 10 13 16; do
@@ -138,6 +138,12 @@ sec_j() {
     mkdir "$R/jw-$i/aside"; mv "$R/jw-$i/sync/personal" "$R/jw-$i/aside/personal"; mv "$R/jw-$i/state/config/$s" "$R/jw-$i/aside/$s"
     xb $N jw-$i follow
   done
+  # main has no step between the record and the removal of its journal: its journal and its staging directory of the
+  # stop before the record are put back after main itself ended the application, which is what a stop there leaves
+  xb $M je write-stop 17; j=$(ls "$R"/je/state/config/*/journal.json)
+  mkdir "$R/je/aside"; cp "$j" "$R/je/aside/"; cp -R "$R/je/sync/personal/.aeos-tmp" "$R/je/aside/tmp"
+  xb $M je follow; cp "$R/je/aside/journal.json" "$j"; cp -R "$R/je/aside/tmp" "$R/je/sync/personal/.aeos-tmp"
+  xb $N je follow
 }
 
 case "$1" in
