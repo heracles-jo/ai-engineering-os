@@ -48,7 +48,7 @@ func TestR6CodexH1AJournalIsTakenUpOnlyInItsOwnDirectory(t *testing.T) {
 			return nil
 		}
 		switch {
-		case step == "swap" && !saved:
+		case step == "rename" && !saved:
 			saved = true
 			saveByRename(t, e.path("personal/a.md"), "save\n")
 		case step == "held" && saved && !stopped:
@@ -249,7 +249,7 @@ func TestR6CodexM1WhatWasKeptIsFlushedAfterAStop(t *testing.T) {
 	saved, removed, stopped := false, false, false
 	e.crashWhere(func(step, p string) error {
 		switch {
-		case step == "swap" && p == "a.md" && !saved:
+		case step == "rename" && p == "a.md" && !saved:
 			saved = true
 			saveByRename(t, e.path("personal/a.md"), "save\n")
 		case step == "held" && p == "a.md" && saved && !removed:

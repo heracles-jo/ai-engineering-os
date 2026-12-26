@@ -102,7 +102,9 @@ func TestR4CodexH3ADeletionAfterASaveCameOutIsNotUndoneAfterAStart(t *testing.T)
 	stopped := e.stopAt(func(step, p string) error {
 		switch {
 		case p != "a.md":
-		case step == "exchange" && !saved:
+		case step == "rename" && !saved:
+			// Right before the exchange, after the Worker's last look
+			// at the path.
 			saved = true
 			saveByRename(t, e.path("personal/a.md"), "one\n")
 		case step == "held" && saved:
@@ -139,7 +141,9 @@ func TestR4CodexH3ASaveRightBeforeTheExchangeOfARecovery(t *testing.T) {
 	stopped := e.stopAt(func(step, p string) error {
 		switch {
 		case p != "a.md":
-		case step == "exchange" && !saved:
+		case step == "rename" && !saved:
+			// Right before the exchange, after the Worker's last look
+			// at the path.
 			saved = true
 			saveByRename(t, e.path("personal/a.md"), "one\n")
 		case step == justMoved && saved:
@@ -184,7 +188,9 @@ func TestR4CodexH3ARecoveryStoppedBeforeItsExchangeIsTakenUp(t *testing.T) {
 	stopped := e.stopAt(func(step, p string) error {
 		switch {
 		case p != "a.md":
-		case step == "exchange" && !saved:
+		case step == "rename" && !saved:
+			// Right before the exchange, after the Worker's last look
+			// at the path.
 			saved = true
 			saveByRename(t, e.path("personal/a.md"), "one\n")
 		case step == justMoved && saved:

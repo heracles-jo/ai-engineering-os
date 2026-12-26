@@ -197,6 +197,15 @@ func TestTheMatrixRejectsARevisionRecordedAppliedAfterOwnerDecision28(t *testing
 // its name in the staging directory, and the path does not hold what the
 // Worker read): the path must be marked, after either action. The oracle
 // rejects the inverted mark in all four.
+//
+// (Owner decision 29.) The Worker looks at the path once more right
+// before the move: after a save by rename it does not make the move, and
+// writes that it did not. The interruption of that row falls on that
+// record: an error there leaves the journal as a process that died there
+// does (the move recorded, and nothing that tells whether it was made),
+// and after an error the disk decides: the path is marked in both. That a
+// save by rename before the move, with nothing interrupted, is an
+// ordinary change is TestD29ASaveBeforeTheWorkersMoveMeetsTheRevisionAsEver.
 func TestTheMatrixJudgesTheMarkOfARemovalInterruptedBothWays(t *testing.T) {
 	t.Parallel()
 	for _, act := range []string{"delete", "save by rename"} {
@@ -209,7 +218,7 @@ func TestTheMatrixJudgesTheMarkOfARemovalInterruptedBothWays(t *testing.T) {
 				run.at = map[int]action{i: actionNamed(act), i + 1: actionNamed(stop)}
 				res := realCell(t, run)
 				_, marked := res.ledger.Uncertain[matrixPath]
-				if want := stop == "crash"; marked != want {
+				if want := stop == "crash" || act == "save by rename"; marked != want {
 					t.Fatalf("the real outcome: marked %v, want %v", marked, want)
 				}
 				if marked {

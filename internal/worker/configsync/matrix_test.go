@@ -316,6 +316,18 @@ func (m *matrixCell) moving() (kind, from string) {
 	return kind, from
 }
 
+// pending says the journal's last record of the path is of a move to be
+// made: no record after it says the move was not made, or what it did.
+func (m *matrixCell) pending() bool {
+	last := false
+	for _, r := range protoRecords(m.t, filepath.Join(m.state, logFile), -1) {
+		if r.Path == matrixPath && r.Step != nil {
+			last = r.Step.Moving != nil
+		}
+	}
+	return last
+}
+
 // replacing notes what is at rel before an outside action replaces it.
 func (m *matrixCell) replacing(rel string) {
 	if data, err := os.ReadFile(m.abs(rel)); err == nil {
@@ -677,7 +689,10 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 			// The removal's own move is the first at the path: a later
 			// one puts a save back (its file is at its name in the
 			// staging directory until it is made, and the journal tells).
-			if m.actedSince && m.recorded && run.op.then == "" && !m.undoing && !m.moved && !m.first && untold {
+			// Where the Worker found the path changed at its last look
+			// before the move, it did not make the move and wrote so:
+			// the journal's last record of the path tells (pending).
+			if m.actedSince && m.recorded && run.op.then == "" && !m.undoing && !m.moved && !m.first && untold && m.pending() {
 				m.unmade, m.stopDid = true, m.did
 			}
 			if m.unjudged && m.took {

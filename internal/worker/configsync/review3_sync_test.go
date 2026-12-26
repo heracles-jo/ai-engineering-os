@@ -239,20 +239,20 @@ func TestR3CodexH2bACorrectiveExchangeCutShort(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"a.md": "B\n", "b.md": "b2\n"})
-			first, moves, armed := false, 0, false
+			moves, armed := 0, false
 			stopped := e.stopAt(func(step, p string) error {
 				if p != "a.md" {
 					return nil
 				}
-				if step == "exchange" && !first {
-					first = true
-					saveByRename(t, e.path("personal/a.md"), "one\n")
-				}
 				if step == "rename" {
-					// The second exchange gives the first save its place
-					// back: right before it, after the Worker read what
-					// the path holds.
-					if moves++; moves == 2 {
+					// Right before each exchange, after the Worker's
+					// last look at the path: the first takes the first
+					// save out, the second gives it its place back and
+					// takes the second save out.
+					switch moves++; moves {
+					case 1:
+						saveByRename(t, e.path("personal/a.md"), "one\n")
+					case 2:
 						saveByRename(t, e.path("personal/a.md"), "two\n")
 						armed = true
 					}

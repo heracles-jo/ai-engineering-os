@@ -259,7 +259,7 @@ func TestR5CodexM1EveryEndingFlushesWhatItChangedBeforeTheJournalGoes(t *testing
 			saved := false
 			return func(e *env, step string) (error, bool) {
 				switch {
-				case step == "exchange" && !saved:
+				case step == "rename" && !saved:
 					saved = true
 					saveByRename(e.t, e.path("personal/d/a.md"), "mine\n")
 				case step == "held" && saved:
