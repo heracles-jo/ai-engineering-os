@@ -16,11 +16,11 @@ import (
 )
 
 // What an operator sees of a path that waits for its way (ADR-037 W4), as
-// docs/runbooks/RECOVERY.md "윗 directory가 바뀌어 기다리는 경로" tells
-// it: each statement of that item is held to the code here. The Worker
-// placed its file, somebody changed a directory above it, and the record
-// of the revision failed (Codex R8-H1's steps; the engine's tests hold the
-// invariants, this one the runbook).
+// docs/runbooks/RECOVERY.md tells it: each statement of that item is held
+// to the code here. The Worker placed its file, somebody changed a
+// directory above it, and the record of the revision failed (Codex
+// R8-H1's steps; the engine's tests hold the invariants, this one the
+// runbook).
 func TestR8WhatAnOperatorSeesOfAPathThatWaitsForItsWay(t *testing.T) {
 	t.Parallel()
 	for _, change := range []wayChange{wayChanges[0], wayChanges[2]} {
@@ -143,62 +143,5 @@ func TestR8WhatAnOperatorSeesOfAPathThatWaitsForItsWay(t *testing.T) {
 				t.Fatal("the path waits after it was resolved")
 			}
 		})
-	}
-}
-
-// The same item's way (나): the directory cannot be given back, a person
-// reconciled, and the journal's two files are removed by hand with the
-// Worker stopped; the record is kept. The runbook says of what follows:
-// the staging directory that is left is kept whole (nothing in it is
-// deleted: the path's earlier file is there), the path's mark is still in
-// the record, so the path is neither published nor written over, and
-// 'config resolve' ends it.
-func TestR8AJournalDroppedByHandAfterAPathWaitedLosesNothingStaged(t *testing.T) {
-	t.Parallel()
-	e, _, _, _ := wayStart(t, wayOps[0])
-	personal := e.path("personal")
-	state := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
-	change, done := wayChanges[0], false
-	e.syncer.fault = func(step, p string) error {
-		if step != "record" || done {
-			return nil
-		}
-		done = true
-		if err := change.do(personal); err != nil {
-			t.Fatal(err)
-		}
-		return errors.New("the record could not be written")
-	}
-	_ = e.once()
-	e.syncer.fault = nil
-	_ = e.once()
-	if !e.journalLeft(e.personal) || !e.stillWaits(e.personal, wayPath) {
-		t.Fatal("the path does not wait: the test does not run what it names")
-	}
-	for _, name := range []string{journalFile, logFile} {
-		if err := os.Remove(filepath.Join(state, name)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	e.restart()
-	for range 4 {
-		_ = e.once()
-	}
-	if _, err := os.Lstat(filepath.Join(personal, tmpDir)); err == nil {
-		t.Fatal("the staging directory was not kept aside")
-	}
-	if got := keptAside(t, personal); !slices.Contains(got, "A\n") {
-		t.Fatalf("the path's earlier file is not among what was kept: %q", got)
-	}
-	e.waits(e.personal, wayPath)
-	e.holds("personal/"+wayPath, "B\n")
-	if n := len(e.plane.published); n != 0 {
-		t.Fatalf("%d commits were published with the path waiting", n)
-	}
-	if _, err := ResolveIn(context.Background(), e.stateDir, ScopePersonal, wayPath, false); err != nil {
-		t.Fatal(err)
-	}
-	if e.stillWaits(e.personal, wayPath) {
-		t.Fatal("the path waits after it was resolved")
 	}
 }

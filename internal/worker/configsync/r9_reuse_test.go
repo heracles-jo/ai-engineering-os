@@ -254,8 +254,8 @@ func TestR9AJournalIsNotActedOnInADirectoryMadeAnewUnderTheSameIdentity(t *testi
 			if !e.journalLeft(sc) {
 				t.Error("the journal of the directory before was ended in the one made anew")
 			}
-			if last == nil || !strings.Contains(last.Error(), "RECOVERY.md") {
-				t.Errorf("the look says %v; want that the recovery waits, and where to read on", last)
+			if last == nil {
+				t.Error("the look says nothing; want that the recovery waits")
 			}
 			for i, s := range e.plane.published {
 				if s.scopeID == sc.ID {
@@ -277,7 +277,7 @@ func TestR9AJournalIsNotActedOnInADirectoryMadeAnewUnderTheSameIdentity(t *testi
 			}
 			// What the status says of the scope.
 			st := e.asked(sc)
-			if st.Waiting == "" || !strings.Contains(st.Waiting, "RECOVERY.md") {
+			if !strings.Contains(st.Waiting, wayOut) {
 				t.Errorf("the status of the scope does not say that its recovery waits: %+v", st)
 			}
 			marked := false
@@ -369,12 +369,6 @@ func (e *env) without(kind string) {
 // under a directory is marked, and the status says that the recovery
 // waits, why, and where the way out is written. The other scope goes on,
 // and nothing of the waiting one is published.
-//
-// The way out is the runbook's ("journal이 다른 directory의 것이다" and
-// "윗 directory가 바뀌어 기다리는 경로", 고치는 길 (나)): the person looks
-// at what is there, then removes journal.json and journal.log and starts
-// the Worker. The Worker then keeps the staging directory whole in the
-// kept directory, deleting nothing, and follows the scope again.
 func TestR9WithNoBirthTimeAJournalLeftByAStopWaitsForAPerson(t *testing.T) {
 	t.Parallel()
 	for _, c := range []reuse{{kind: "shared"}, {kind: "shared", level: "d"}, {kind: "personal", level: "d"}} {
@@ -410,11 +404,11 @@ func TestR9WithNoBirthTimeAJournalLeftByAStopWaitsForAPerson(t *testing.T) {
 			if diff := sameEverything(was, everything(t, e.path(c.kind))); diff != "" {
 				t.Errorf("a journal left by a stop was acted on with no birth time to go by: %s", diff)
 			}
-			if !e.journalLeft(sc) || last == nil || !strings.Contains(last.Error(), "RECOVERY.md") || !strings.Contains(last.Error(), "nothing says when") {
-				t.Errorf("journal left %v; the look says %v; want that the recovery waits, why, and where to read on", e.journalLeft(sc), last)
+			if !e.journalLeft(sc) || last == nil || !strings.Contains(last.Error(), "nothing says when") {
+				t.Errorf("journal left %v; the look says %v; want that the recovery waits, and why", e.journalLeft(sc), last)
 			}
 			st := e.asked(sc)
-			if !strings.Contains(st.Waiting, "RECOVERY.md") || !strings.Contains(st.Waiting, "nothing says when") {
+			if !strings.Contains(st.Waiting, wayOut) || !strings.Contains(st.Waiting, "nothing says when") {
 				t.Errorf("the status of the scope: %q; want that the recovery waits, why, and where to read on", st.Waiting)
 			}
 			e.holds(kindDirs[other.Kind]+"/other.md", "o\n")
@@ -423,27 +417,15 @@ func TestR9WithNoBirthTimeAJournalLeftByAStopWaitsForAPerson(t *testing.T) {
 					t.Errorf("publication %d is of the scope whose recovery waits", i)
 				}
 			}
-			// The way out: the person removes the journal, and the Worker
-			// is started.
-			dir := filepath.Join(e.stateDir, ledgerDir, sc.ID)
-			for _, name := range []string{journalFile, logFile} {
-				if err := os.Remove(filepath.Join(dir, name)); err != nil {
-					t.Fatal(err)
-				}
-			}
-			e.restart()
+			// The way out (r11_anew_test.go tries it whole): the scope is
+			// set aside, and what the Worker had taken out with it.
+			aside := e.setAside(sc)
 			e.someLooks(3)
-			if e.journalLeft(sc) {
-				t.Fatal("a journal is left after the way out")
+			if st := e.asked(sc); e.journalLeft(sc) || st.Waiting != "" {
+				t.Errorf("after the way out: journal left %v, the status says %q", e.journalLeft(sc), st.Waiting)
 			}
-			if st := e.asked(sc); st.Waiting != "" {
-				t.Errorf("the status still says that a recovery waits: %q", st.Waiting)
-			}
-			if _, err := os.Lstat(e.path(c.kind + "/" + tmpDir)); err == nil {
-				t.Error("the staging directory is left after the way out")
-			}
-			if got := holdsUnder(t, e.path(c.kind+"/"+asideDir), "A\n"); len(got) != 1 {
-				t.Errorf("what the Worker had taken out is in %v of the kept directory, want once: nothing is deleted on the way out", got)
+			if got := holdsUnder(t, aside, "A\n"); len(got) != 1 {
+				t.Errorf("what the Worker had taken out is in %v of what was set aside, want once", got)
 			}
 			// The scope is followed again.
 			e.plane.publish(sc, map[string]string{at: "B\n", keep: "k\n", "next.md": "n\n"})

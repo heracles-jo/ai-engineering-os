@@ -68,7 +68,9 @@ func TestR10ADirectoryMadeAnewIsToldWhateverItsBirthTimeSays(t *testing.T) {
 // user made is not taken out of its path by the undoing, and the path is
 // marked: where the times of making tell the two apart, and as well where
 // nothing says when files are made, from the start or since the stop
-// (identity and content alone take nothing away).
+// (identity and content alone take nothing away). In the shared directory
+// nothing says then, after a stop, that the directory is the journal's:
+// the whole of the journal waits, and no path is marked.
 func TestR10WhatIsMadeAnewWhereTheWorkerCreatedStays(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"personal", "shared"} {
@@ -160,8 +162,17 @@ func madeAgainWhereTheWorkerPutIt(t *testing.T, kind, at, times string, replaces
 	e.plane.publish(sc, before)
 	e.someLooks(4)
 	e.holds(kind+"/"+at, "new\n")
-	if got := fmt.Sprint(e.unsure(sc)); got != "["+at+"]" {
-		t.Errorf("marked %s, want [%s]", got, at)
+	want := "[" + at + "]"
+	if kind == "shared" && !live && times != "told" {
+		// Nothing says that the directory is the journal's: the whole of
+		// it waits, and the status says so.
+		want = "[]"
+		if st := e.asked(sc); !strings.Contains(st.Waiting, wayOut) {
+			t.Errorf("the status says %q; want that the recovery waits, and where the way out is", st.Waiting)
+		}
+	}
+	if got := fmt.Sprint(e.unsure(sc)); got != want {
+		t.Errorf("marked %s, want %s", got, want)
 	}
 	if n := len(e.plane.published); n != 0 {
 		t.Errorf("%d publications of a file nobody can tell the maker of", n)
@@ -319,13 +330,13 @@ func TestR10ARenumberedRecordNamesEveryIdentityAnew(t *testing.T) {
 	}
 }
 
-// A journal without the times of making (a build of this branch before
-// they were stored wrote it), in a directory whose file system tells them:
+// A journal without the times of making (the file system told none when it
+// was written), in a directory whose file system tells them now:
 // what it lacks is not known, and the journal is not acted on where only
 // the identity would say that an object is the one. The shared directory
-// waits; in the owner's own one, which its mark tells, the path at the top
-// is not taken from the user and the one under a directory waits. In either
-// both are marked, and nothing is published.
+// waits whole; in the owner's own one, which its mark tells, the path at
+// the top is not taken from the user and the one under a directory waits,
+// both marked. In either nothing is published.
 func TestR10AJournalWithoutTheTimesOfMakingIsNotActedOnByIdentityAlone(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"personal", "shared"} {
@@ -375,8 +386,12 @@ func TestR10AJournalWithoutTheTimesOfMakingIsNotActedOnByIdentityAlone(t *testin
 			}
 			e.holds(kind+"/a.md", "A2\n")
 			e.holds(kind+"/d/b.md", "B2\n")
-			if got := fmt.Sprint(e.unsure(sc)); got != "[a.md d/b.md]" {
-				t.Errorf("marked %s, want both paths", got)
+			want := "[a.md d/b.md]"
+			if kind == "shared" {
+				want = "[]"
+			}
+			if got := fmt.Sprint(e.unsure(sc)); got != want {
+				t.Errorf("marked %s, want %s", got, want)
 			}
 			if n := len(e.plane.published); n != 0 {
 				t.Errorf("%d publications", n)

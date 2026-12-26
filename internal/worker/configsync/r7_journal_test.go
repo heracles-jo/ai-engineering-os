@@ -187,9 +187,8 @@ func (e *env) journalDir(sc *Scope) string {
 // journal was taken up: a directory made anew that the system gives the
 // same identity has no mark either.)
 //
-// The way out is the runbook's: the directory is the journal's own, so
-// the person writes the mark the journal names ("dir" in journal.json)
-// back into .aeos-dir, and the next look takes the journal up.
+// With the mark back in the directory the next look takes the journal up,
+// as with any directory that is given back.
 func TestR9AMarkRemovedInPlaceLeavesTheJournalUntilItIsWrittenBack(t *testing.T) {
 	t.Parallel()
 	e := stoppedAfterARemovalOfAVerifiedPlacement(t)
@@ -217,7 +216,7 @@ func TestR9AMarkRemovedInPlaceLeavesTheJournalUntilItIsWrittenBack(t *testing.T)
 	if diff := sameEverything(was, everything(t, e.path("personal"))); diff != "" {
 		t.Fatalf("a look changed the directory without its mark: %s", diff)
 	}
-	// The way out.
+	// The mark is back.
 	if err := os.WriteFile(e.path("personal/"+markFile), []byte(mark+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

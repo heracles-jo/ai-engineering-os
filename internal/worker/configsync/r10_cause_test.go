@@ -116,8 +116,15 @@ func TestR10TheLogNamesWhyARecoveryWaits(t *testing.T) {
 					break
 				}
 			}
-			if st := e.asked(sc); !strings.Contains(st.Waiting, "field cause") && c.want == CausePathUndated {
-				t.Errorf("the status does not say where the log says why: %q", st.Waiting)
+			// The log and the status point to the same way out, and the
+			// status names the path where one waits.
+			for _, see := range sink.said("a scope was not followed this time", "see") {
+				if !strings.Contains(see, wayOut) {
+					t.Errorf("the log does not say where the way out is: %q", see)
+				}
+			}
+			if st := e.asked(sc); !strings.Contains(st.Waiting, wayOut) || (c.kind == "personal" && !strings.Contains(st.Waiting, at)) {
+				t.Errorf("the status does not name the path and the way out: %q", st.Waiting)
 			}
 		})
 	}
