@@ -1,0 +1,109 @@
+task P1-004J의 delivery(pr, ci, review, approval, merged, main_verified)의 근거를 돌리고 조회한 기록
+2026-12-26(KST. UTC로는 2026-12-26T01:07Z 앞뒤), task P1-005C(PR #58)의 merge의 차례의 준비를 맡은 agent. branch agent/P1-005C-1의 worktree에서 돌렸다(그 branch는 main 14ac171을 합친 commit 위에 있다. origin/main은 14ac171). 모두 읽기만 한다.
+ADR-029 결정 5가 YES의 근거로 적는 것: ci는 PR의 최신 commit의 run id. main_verified는 점검 도구의 MERGED_INTO_MAIN, merge 뒤 main의 CI run, 그 뒤에 되돌려지지 않았다는 확인.
+PR #57은 자기 delivery의 merged와 main_verified를 채울 수 없다(merge 뒤의 사실이다): 그래서 그 뒤의 기록 변경(branch agent/P1-005C-1, PR #58)이 싣는다.
+꼴은 context/evidence/P1-004M/delivery_check.txt와 같다. 계정의 이름은 싣지 않았다: 글쓴이와 merge한 쪽은 "저장소 소유자의 계정인가"의 참·거짓으로만 옮겼다.
+
+## 1. PR #57과 그 최신 commit의 CI run (pr, ci)
+
+$ gh pr view 57 --json state,mergedAt,mergeCommit,headRefOid,baseRefName,headRefName   (2026-12-26T01:07:52Z. 값만 옮겼다)
+state MERGED, mergedAt 2026-12-26T00:54:58Z, mergeCommit 14ac1718d6c48ae2c7d473df9a6d0afa139021ac, headRefOid e9249b1979f44dd9c24b8c1be7377ea733d5b31d, baseRefName main, headRefName agent/P1-004J-1
+$ gh pr view 57 --json mergedBy   (같은 때. mergedBy의 login이 gh repo view --json owner의 login과 같은가만 옮겼다)
+true
+$ gh run list --commit e9249b1979f44dd9c24b8c1be7377ea733d5b31d --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt   (2026-12-26T01:07:53Z)
+[{"conclusion":"success","createdAt":"2026-12-26T00:41:25Z","databaseId":51872357525,"event":"pull_request","headBranch":"agent/P1-004J-1","status":"completed","updatedAt":"2026-12-26T00:54:28Z"}]
+$ gh run view 51872357525 --json headSha,event,status,conclusion,jobs   (2026-12-26T01:07:54Z. job마다 이름, 결과, 시작과 끝만 옮겼다)
+headSha e9249b1979f44dd9c24b8c1be7377ea733d5b31d, event pull_request, status completed, conclusion success
+linux amd64 (integration)     success   00:41:28Z–00:54:27Z
+linux amd64 (e2e)             success   00:41:28Z–00:44:06Z
+macos arm64 (go)              success   00:41:40Z–00:47:55Z
+linux amd64 (compose)         success   00:41:29Z–00:42:50Z
+linux amd64 (go, web, docs)   success   00:41:28Z–00:45:20Z
+그 commit의 run은 이 하나다. 이것은 PR의 run이다: 아래 2의 main의 run과 다른 run이다.
+이 run은 push로 생기지 않았다. e9249b1을 올린 때에 PR이 그때의 base(agent/P1-004M-1)와 충돌하고 있어 run이 생기지 않았고, base를 main으로 되돌린 것도 run을 만들지 않았다. PR을 한 번 닫았다가 다시 연 것이 이 run을 만들었다(이 기록의 작성자가 했고 조정 agent에게 보고했다).
+
+## 2. merge 뒤 main의 CI run (main_verified)
+
+$ gh run list --commit 14ac1718d6c48ae2c7d473df9a6d0afa139021ac --json databaseId,event,status,conclusion,headBranch,createdAt,updatedAt   (2026-12-26T01:07:56Z)
+[{"conclusion":"success","createdAt":"2026-12-26T00:55:01Z","databaseId":51873881262,"event":"push","headBranch":"main","status":"completed","updatedAt":"2026-12-26T01:07:45Z"}]
+$ gh run view 51873881262 --json headSha,event,status,conclusion,jobs   (2026-12-26T01:07:57Z. job마다 이름, 결과, 시작과 끝만 옮겼다)
+headSha 14ac1718d6c48ae2c7d473df9a6d0afa139021ac, event push, status completed, conclusion success
+linux amd64 (e2e)             success   00:55:04Z–00:57:34Z
+linux amd64 (compose)         success   00:55:03Z–00:56:19Z
+linux amd64 (go, web, docs)   success   00:55:04Z–00:58:23Z
+linux amd64 (integration)     success   00:55:04Z–01:07:45Z
+macos arm64 (go)              skipped
+macos job은 push의 run에서 돌지 않는다(.github/workflows/ci.yml의 그 job: if: github.event_name == 'pull_request'). skipped는 통과가 아니라 돌지 않은 것이다. 같은 tree의 PR run(위 1)에서는 success였다.
+$ gh run view --job <linux amd64 (integration)의 job> --log | grep 'internal/backup'   (위의 조회 바로 뒤, 2026-12-26T01:08Z 뒤. Go package의 결과 줄만 옮겼다)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	1.852s
+integration job은 make test-integration을 돈다. 그 log는 package마다 한 줄을 내고 test의 이름은 내지 않는다.
+
+## 3. 점검 도구의 판정과 되돌려지지 않았다는 확인 (merged, main_verified)
+
+$ python3 scripts/pr-audit.py   (exit status 1. 91줄 가운데 머리 줄, PR #56·#57·#59·#60의 줄, NOT_VERIFIED의 줄, 끝 줄만 옮겼다)
+origin/main 14ac171, 60 pull requests
+#24 agent/P1-004E-1 -> agent/P1-004D-1 head 64a2137 merge b84bb93 NOT_VERIFIED: merge commit is not an ancestor of origin/main
+#26 agent/P1-006-1 -> agent/P1-004B-1 head 4791f49 merge d566531 NOT_VERIFIED: merge commit is not an ancestor of origin/main
+#32 agent/P1-002C-1 -> main head 26385c8 merge 7534096 NOT_VERIFIED: the merge commit does not replace exactly what the head commit replaces
+#56 agent/P1-004K-1 -> main head 179def3 merge a1836d8 MERGED_INTO_MAIN
+#57 agent/P1-004J-1 -> main head e9249b1 merge 14ac171 MERGED_INTO_MAIN
+#59 agent/P1-004M-1 -> main head 92d2210 merge c57fd0f MERGED_INTO_MAIN
+#60 agent/OPS-016-1 -> main head f34a3f6 merge c9097a8 MERGED_INTO_MAIN
+merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 3
+exit status 1은 PR #57 때문이 아니다: 앞서부터 있던 셋(merge된 PR #24, #26, #32) 때문이다.
+$ git rev-parse '14ac171^{tree}' 'e9249b1^{tree}'   (2026-12-26T01:08:00Z)
+6e64d5cc0fa34077cf309ab004fc2ee77eb2fc04
+6e64d5cc0fa34077cf309ab004fc2ee77eb2fc04
+main의 tree가 리뷰와 CI를 지난 e9249b1의 tree와 같다.
+$ git log -1 --format='%H parents: %P' 14ac171
+14ac1718d6c48ae2c7d473df9a6d0afa139021ac parents: c57fd0f694bf34330709e1055e40d424d112c88b
+$ git merge-base --is-ancestor 14ac171 origin/main; echo "exit $?"   (origin/main은 14ac1718d6c48ae2c7d473df9a6d0afa139021ac)
+exit 0
+14ac171은 읽은 때의 origin/main 자신이다: 그 뒤의 main commit이 없다(git log 14ac171..origin/main의 출력 없음).
+$ git ls-remote --heads origin agent/P1-004J-1 agent/P1-005C-1 agent/P1-004M-1 agent/P1-004K-1
+e9249b1979f44dd9c24b8c1be7377ea733d5b31d	refs/heads/agent/P1-004J-1
+179def3234bf34e0f0ca81f631762176bd6b0ae8	refs/heads/agent/P1-004K-1
+92d221030f90effe8cf7ab2406b47f6cdb7b1b8f	refs/heads/agent/P1-004M-1
+554d27efdd1db4dce041f33b913e7970ee9b9d2b	refs/heads/agent/P1-005C-1
+네 branch는 지워지지 않았다. agent/P1-005C-1의 값은 이 기록을 올리기 전의 것이다.
+
+## 4. 승인과 리뷰의 댓글 (approval, review)
+
+$ gh pr view <번호> --json comments   (2026-12-26T01:07:59Z. 댓글마다 자리, 만든 때, 글쓴이가 저장소 소유자의 계정인가만 옮겼다)
+PR 57 pull/57#issuecomment-8079134726 createdAt 2026-12-25T23:33:56Z author_is_repository_owner true
+PR 57 pull/57#issuecomment-8080547881 createdAt 2026-12-26T00:49:35Z author_is_repository_owner true
+PR 58 pull/58#issuecomment-8079136355 createdAt 2026-12-25T23:34:01Z author_is_repository_owner true
+PR #57의 issuecomment-8079134726이 승인의 기록이다(head c91ee52와 승인 범위를 든다). issuecomment-8080547881은 e9249b1의 확인 리뷰 둘의 판정을 적는다. PR #58의 issuecomment-8079136355는 task P1-005C의 승인의 기록이다(head 554d27e와 승인 범위를 든다): 그 task의 delivery.approval이 인용한다.
+$ git diff --stat c91ee52 e9249b1 -- internal cmd web docs/adr/ADR-026.md docs/runbooks/RECOVERY.md
+(출력 없음: 승인의 댓글이 든 head와 merge된 head 사이에 제품 code·test, ADR-026, RECOVERY.md의 차이가 없다)
+
+## 5. main에 있는 것 (BL-141과 BL-182의 verification_evidence)
+
+$ git grep -n 'SET LOCAL quote_all_identifiers = off' origin/main -- internal/backup/inventory.go   (줄 번호만 옮겼다)
+internal/backup/inventory.go:62
+$ git grep -c 'in that repository' origin/main -- internal/backup
+(출력 없음, exit status 1: 그 낱말이 든 줄이 없다)
+$ git grep -n '^func <이름>(' origin/main -- internal/backup   (이름마다 한 번씩. 파일과 줄만 옮겼다)
+TestInventoryQuoteAllIdentifiers           internal/backup/inventory_integration_test.go:58
+TestSetSealedBeforeQuoteSetting            internal/backup/backup_test.go:1371
+TestCreateRefuses                          internal/backup/backup_test.go:525
+TestVerifyRefusesWhatReadsOutsideTheSet    internal/backup/backup_test.go:636
+TestGrantOrderAcrossParameters             internal/backup/backup_test.go:1122
+TestGitSettingValueNotRepeated             internal/backup/backup_test.go:1135
+TestGitSettingNotRepeated                  internal/backup/backup_test.go:1022
+TestRoleNamesThatNeedQuotes                internal/backup/backup_test.go:897
+TestRefusalPaths                           internal/backup/backup_test.go:1254
+TestGitFailures                            internal/backup/backup_test.go:1158
+TestDisplayPathBytes                       internal/backup/backup_test.go:1240
+TestGitSettingPathOnOneLine                internal/backup/backup_test.go:1343
+TestOfflineBackup                          internal/backup/backup_test.go:170
+이 기록의 작성자는 이 test들을 따로 돌리지 않았다: 위 1과 2의 CI run이 돌렸다(단위 test는 go·web·docs job과 macOS job, 통합 test는 integration job).
+
+## 6. task를 DONE으로 적었을 때의 규칙 검사 (status)
+
+task P1-004J의 status를 DONE으로 적고 BL-141과 BL-182를 닫은 이 변경의 tree에서
+$ python3 context/evidence/OPS-009/registry_rules_check.py   (exit status 0. 끝 줄만 옮겼다. 출력 전체: context/evidence/P1-005C/registry_rules_check.txt)
+total flagged: 0
+$ python3 context/evidence/OPS-009/conservation_check.py   (exit status 0. 끝 줄만 옮겼다. 출력 전체: context/evidence/P1-005C/conservation_check.txt)
+flagged: 0
+두 항목을 닫지 않고 status만 DONE으로 적으면 R07이 건다(열린 항목을 DONE인 task에 둘 수 없다): 그래서 같은 변경에서 닫았다.

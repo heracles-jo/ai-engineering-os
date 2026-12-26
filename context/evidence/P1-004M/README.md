@@ -506,7 +506,7 @@ Go test는 `make check`가 돌린 것이 전부다: 통합 test(`make test-integ
 | main의 확인 | run 51869662053(`c57fd0f`, event push)은 completed, success다(2026-12-26T00:17:11Z에 만들어져 00:31:44Z에 끝났다): linux amd64의 job 넷이 성공이고 macos arm64 (go)는 skipped다(workflow가 그 job을 pull_request에서만 돌린다. 돌지 않은 것이다. 같은 tree의 PR run 51867982515에서는 success였다). `python3 scripts/pr-audit.py`는 PR #59를 MERGED_INTO_MAIN으로 낸다. `c57fd0f`는 읽은 때의 origin/main 자신이다 |
 | branch | `agent/P1-004M-1`은 지워지지 않았다(origin에 `92d2210`으로 있다) |
 
-명령과 출력은 [`delivery_check.txt`](delivery_check.txt)에 있다. task의 `delivery`의 여섯 칸(pr, ci, review, approval, merged, main_verified)을 이 사실로 적었다: 앞의 글은 칸마다 "앞의 기록" 뒤에 그대로 두었다. 위 "merge 뒤의 기록이 할 일"의 5가 이것이다. 그 목록의 1–4와 6은 하지 않았다(아래).
+명령과 출력은 [`delivery_check.txt`](delivery_check.txt)에 있다. task의 `delivery`의 여섯 칸(pr, ci, review, approval, merged, main_verified)을 이 사실로 적었다: 앞의 글은 칸마다 "앞의 기록" 뒤에 그대로 두었다. (2026-12-26 고침, Codex CLI가 PR #57의 `e9249b1`의 확인 리뷰에서 낸 low: 앞의 글을 그대로 둔 것은 글이 있던 넷(pr, ci, review, approval)이다. `merged`와 `main_verified`의 앞의 값은 `NO`와 `NO`였고 새 값으로 바꾸었다: 그 둘에는 "앞의 기록"이 없다.) 위 "merge 뒤의 기록이 할 일"의 5가 이것이다. 그 목록의 1–4와 6은 하지 않았다(아래).
 
 ### 확인 리뷰의 low 여섯
 
