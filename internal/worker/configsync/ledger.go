@@ -787,9 +787,16 @@ func pastTheInstant(dir string) error {
 // coarsest stamp of a file system the Worker syncs on (HFS+: a second).
 const instantWait = 3 * time.Second
 
-// save writes the head of the journal (what is planned), durably. What is
-// done is written to the log (createLog).
-func (j journal) save(dir string) error { return writeJSON(filepath.Join(dir, journalFile), j) }
+// save writes the head of the journal (what is planned), durably, and
+// reads when the file system says it was made (since). What is done is
+// written to the log (createLog).
+func (j *journal) save(dir string) error {
+	if err := writeJSON(filepath.Join(dir, journalFile), j); err != nil {
+		return err
+	}
+	j.since, _ = bornAt(filepath.Join(dir, journalFile))
+	return nil
+}
 
 // removeJournal removes the head, durably, and then the log: without its
 // head a log is no journal, and the next one starts it anew. A head is

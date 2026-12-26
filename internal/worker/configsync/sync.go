@@ -2648,7 +2648,6 @@ func (t tree) started(dir string, j *journal, marked bool) (*placer, *fileLog, e
 	if err := j.save(dir); err != nil {
 		return nil, nil, err
 	}
-	j.since, _ = bornAt(filepath.Join(dir, journalFile))
 	if born, err := t.selfBorn(); err != nil || (born.known && !j.since.IsZero() && !born.at.Before(j.since)) {
 		if err == nil {
 			err = errors.New("configsync: the directory of the scope is stamped as made later than now (was the clock set back?): nothing is applied there until the clock is past that time")
