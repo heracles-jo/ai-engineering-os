@@ -281,23 +281,10 @@ type Syncer struct {
 	// then seen to change, is not the same content when a look finds it
 	// again.
 	ages map[string]map[string]pathAge
-	// unsureAge is the age a change must have when the file may still be
-	// being written (pathAge.whole is not set): New and Run make it the
-	// unsure time of Run; tests that call Once themselves set it to zero
-	// with confirmAge (ADR-037 C).
+	// unsureAge is the age a change must have that puts a file at its
+	// path: New and Run make it the unsure time of Run; tests that call
+	// Once themselves set it to zero with confirmAge (ADR-037 C).
 	unsureAge time.Duration
-	// whole is, by path of the owner's own scope, the file the last glance
-	// that saw it changed saw arrive whole (wholeAt), until a look
-	// publishes its change; saw is what the last glance knew of that
-	// scope. Run keeps both. What a look finds there is taken as arrived
-	// whole only while the file is still that one, unchanged, and holds
-	// what the glance read in it (arrived).
-	whole map[string]observation
-	saw   view
-	// read is, by file (observation.id), what the glances read in the
-	// files of the owner's own scope (readAt), carried from one glance to
-	// the next for the files it sees again.
-	read map[string]readAt
 	// found is the paths the last look found changed in the owner's own
 	// scope (Run.freshIn).
 	found map[string]bool
@@ -451,7 +438,7 @@ func New(o Options) (*Syncer, error) {
 		return nil, err
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
-		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, unsureAge: defaultTiming.unsure, whole: map[string]observation{}, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
+		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, unsureAge: defaultTiming.unsure, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
 		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, probed: map[string]probedDir{}, crowded: map[string]bool{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
@@ -1070,13 +1057,6 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				// again.
 				s.failed[sc.ID] = failedProposal{said: said, until: s.began.Add(s.retryAfter)}
 			}
-			if became.ID != "" {
-				// Published: what the glances saw of how these files
-				// arrived is of them, not of the next save there.
-				for p := range sub.changes {
-					delete(s.whole, p)
-				}
-			}
 			switch {
 			case err == nil && became.ID != "":
 				// The head is the revision the changes became: a wait on
@@ -1184,20 +1164,19 @@ type pathAge struct {
 	digest string
 	since  time.Time
 	size   int64 // of the content the look read
-	// stamp is the stamp of the file the look read (stampOf). A look that
-	// finds the same content in a file with another stamp found content
-	// that is not known to have stayed as it was, and its age begins
-	// again, whatever a glance read in the file in between: a writer
-	// passes through the same content at every save (the empty file after
-	// its truncation, the first part of what it writes), and a glance
-	// that reads it there knows nothing of the time before. A file whose
-	// times, mode, owner or links alone changed cannot be told from one
-	// written again with the same content and its modification time set
-	// back, and begins again too.
+	// stamp is the stamp of the file as the look read it (stampOf). A look
+	// that finds the same content in a file that is another, or has
+	// another size or modification time, found content that is not known
+	// to have stayed: the file was written again, and a writer passes
+	// through the same content at every save (the empty file after its
+	// truncation, the first part of what it writes). Its age begins again,
+	// whatever a glance read in the file in between. Where the inode
+	// change time alone is another (the mode, the owner, the links or an
+	// attribute changed, or the file was written and its modification time
+	// set back), the file is read again, by the glance that sees it so
+	// (observed) and by the look, and the same content keeps its age: the
+	// age rests on what was read (Codex R11-M1).
 	stamp fileStamp
-	// whole says the file was seen to arrive whole (Syncer.whole): it is
-	// ripe after confirmAge, not unsureAge.
-	whole bool
 	// look is the look that began the age (Syncer.look). A change is
 	// ripe when the look before found the same: what a look asks once
 	// more after it published a part (follow) is still that look, and
@@ -1209,10 +1188,14 @@ type pathAge struct {
 // to the next (Memory), so the number of a look is no Syncer's own.
 var looks atomic.Uint64
 
-// need is how old a change must be to be ripe: confirmAge for a file
-// seen to arrive whole, unsureAge for any other (ADR-037 C).
+// need is how old a change must be to be ripe: confirmAge for a removal,
+// of which nothing can be half done, unsureAge for a file (ADR-037 C).
+// How a file came to its path makes no difference: a file moved there
+// cannot be told from one moved there and written on with its modification
+// time set back (Codex R9-M3; until 2026-12-27 a file the glances had read
+// where it was before went after confirmAge).
 func (s *Syncer) need(a pathAge) time.Duration {
-	if a.whole || a.digest == "" {
+	if a.digest == "" {
 		return s.confirmAge
 	}
 	return max(s.confirmAge, s.unsureAge)
@@ -1319,19 +1302,19 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		stamp := lc.stamps[p]
 		switch {
 		case !known || a.digest != digest:
-			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, whole: s.arrived(p, stamp.all, digest), look: s.look}
+			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, look: s.look}
 			continue
-		case a.stamp.all == stamp.all:
-			// The very file the look before read, which nobody wrote
-			// since.
+		case a.stamp.written == stamp.written:
+			// The very file the look before read, with the same size and
+			// modification time: nobody wrote it since, or somebody set
+			// the time back, and then it holds the same content all the
+			// same, read again (pathAge.stamp).
+			a.stamp = stamp
 		default:
-			// Written again since the look before, or its times, its
-			// mode, its owner or its links changed: the same content
-			// found again is not known to be content that stayed (a
-			// writer that sets the modification time back leaves the
-			// file as one whose mode alone changed). Its age begins
-			// again.
-			a.since, a.stamp, a.whole, a.look = now, stamp, s.arrived(p, stamp.all, digest), s.look
+			// Written again since the look before, or its times changed:
+			// the same content found again is not known to be content that
+			// stayed. Its age begins again.
+			a.since, a.stamp, a.look = now, stamp, s.look
 		}
 		ages[p] = a
 		if a.look != s.look && !now.Before(s.ripeAt(a)) {
@@ -1466,132 +1449,36 @@ func earlier2(a, b time.Time) time.Time {
 // path the glance does not know (view.at) keeps it, unread: the next
 // looks read it again.
 //
-// It also tells, of each path it saw changed, whether its file arrived
-// whole (wholeAt): what a look finds there next is ripe after the quiet
-// time; a change it keeps the age of becomes ripe so too, or no longer.
+// So the age of a file rests on what the Worker read: the same content
+// after every change of the file it saw. What it does not see is content
+// that came and went again between two readings with the modification time
+// set back (ADR-037 C, what remains).
 func (s *Syncer) observed(g glimpse, changed map[string]string) {
-	if s.whole == nil {
-		s.whole = map[string]observation{}
-	}
-	was := s.saw
-	var byID map[string]string
-	for p := range changed {
-		o, seen := g.view.seen[p]
-		if !seen {
-			delete(s.whole, p)
-			continue
-		}
-		if byID == nil {
-			byID = idsOf(was.seen)
-		}
-		if wholeAt(p, o, was, g.view, byID) {
-			s.whole[p] = o
-		} else {
-			delete(s.whole, p)
-		}
-	}
-	s.saw = g.view
 	for _, ages := range s.ages {
 		for p, a := range ages {
 			switch a.against(g, p) {
 			case contradicts:
 				delete(ages, p)
 			case consistent:
-				if _, ok := changed[p]; !ok {
-					continue
-				}
-				if !s.holds(p, a.digest) {
+				if _, ok := changed[p]; ok && !s.holds(p, a.digest) {
 					delete(ages, p)
-					continue
 				}
-				a.whole = s.arrived(p, a.stamp.all, a.digest)
-				ages[p] = a
 			}
 		}
 	}
 }
 
-// idsOf returns, by file (observation.id), the path a glance saw it at,
-// for the files it can tell; "" for a file it saw at more than one path.
-func idsOf(seen map[string]observation) map[string]string {
-	out := make(map[string]string, len(seen))
-	for p, o := range seen {
-		if o.id == "" || !o.regular {
-			continue
+// unwatched drops the ages of the files that are not, by the first glance
+// g of a Run, exactly as the look that found them left them: nothing read
+// them while nobody watched, however long that was.
+func (s *Syncer) unwatched(g glimpse) {
+	for _, ages := range s.ages {
+		for p, a := range ages {
+			if o, there := g.view.at(p); a.digest != "" && (there != something || o.stamp != a.stamp.all) {
+				delete(ages, p)
+			}
 		}
-		if _, twice := out[o.id]; twice {
-			out[o.id] = ""
-			continue
-		}
-		out[o.id] = p
 	}
-	return out
-}
-
-// wholeAt says whether the file a glance saw at p (o, now: what it knew)
-// arrived whole: it is another file than the glance before saw at p, and
-// that glance saw it, by its device and inode, at another path q, of the
-// same size and modification time, and read it there (observation.sum:
-// what a look reads at p is held against that, arrived), and this one
-// knows q to hold no such file (q is gone, or holds another file): it was moved from q to p, as a
-// save that writes another file and renames it over the one it saves
-// does (byID: the paths of was by file). What either glance does not know
-// (view.at: a glance stopped at its limit, an entry it could not tell of,
-// a directory it could not list) is no evidence: a path the glance before
-// does not know may have held this very file, and one this glance does not
-// know may still hold it (a hard link, not a move). Anything else may
-// still be being written: a file written where it is (the same file), a
-// new file the glance before did not see (a copy, or a save whose other
-// file the glances never saw), a file seen at two paths (a hard link), one
-// whose inode may have been given again to a new file (its size or time
-// is not the other's), and every file where the Worker cannot tell one
-// file from another.
-func wholeAt(p string, o observation, was, now view, byID map[string]string) bool {
-	if o.id == "" || !o.regular {
-		return false
-	}
-	switch before, there := was.at(p); {
-	case there == notKnown:
-		return false
-	case there == something && before.id == o.id:
-		return false
-	}
-	q := byID[o.id]
-	if q == "" || q == p {
-		return false
-	}
-	from := was.seen[q]
-	if from.size != o.size || from.mtime != o.mtime {
-		return false
-	}
-	if from.sum == "" || from.sum != o.sum {
-		// No glance read it at q: what it held there is not known.
-		return false
-	}
-	switch at, there := now.at(q); {
-	case there == notKnown:
-		return false
-	case there == something && at.id == o.id:
-		return false
-	}
-	return true
-}
-
-// arrived says whether the file a look read at p, under stamp (stampOf)
-// and with the content digest, is the file a glance saw arrive whole
-// there (whole): the same file, with the same stamp, which no write
-// leaves as it was, and with the content a glance read in it where it was
-// before it came to p. A file written at p since (in place, even to the
-// same size with its modification time set back) arrived otherwise, and
-// waits the quiet time of a file being written (M1). So does one written
-// between the glance that read it and the glance that saw it at p: its
-// stamp is the one of that glance, and a move changes what a write
-// changes of a stamp, so only what was read tells (Codex R9-M3). A file
-// no glance read (larger than a revision takes, not to be read, changing
-// while it was read) arrived otherwise too.
-func (s *Syncer) arrived(p, stamp, digest string) bool {
-	o, ok := s.whole[p]
-	return ok && stamp != "" && o.stamp == stamp && o.sum != "" && o.sum == digest
 }
 
 // holds says whether the file at p of the owner's directory holds what a

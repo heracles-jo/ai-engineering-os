@@ -40,11 +40,9 @@ type timing struct {
 	// interval.
 	shortWait time.Duration
 	// unsure is how long a change of the owner's own scope must have been
-	// what it is before it is published when it may still be being
-	// written: one written where it is (in place), a new path, or one
-	// whose file came from nowhere a glance saw (ADR-037 C). Only a file
-	// a glance saw arrive whole, moved there from another path it saw
-	// (wholeAt), is published after the quiet time. A writer that pauses
+	// what it is before it is published when it puts a file at its path:
+	// the file may still be being written, however it came there (ADR-037
+	// C). Only a removal goes after the quiet time. A writer that pauses
 	// longer than this in the middle of a file still gets it published
 	// half written (ADR-037, limit 3 of what remains).
 	unsure time.Duration
@@ -189,9 +187,8 @@ func (s *Syncer) Run(ctx context.Context) {
 			if !stampsTell() {
 				clear(s.ages)
 			}
-			clear(s.whole)
 			mark = s.glance()
-			s.saw = mark.view
+			s.unwatched(mark)
 			glanceAt = time.Now().Add(tm.glance)
 			baseline = true
 		}
@@ -691,65 +688,12 @@ func (v view) at(p string) (observation, presence) {
 
 // observation is what a glance saw at a path: an ordinary file as the
 // look takes it (Mode().IsRegular: the setuid, setgid and sticky bits do
-// not matter) and its size, or something else; and which file it is (id:
-// its device and inode, "" where the Worker cannot tell) and its
-// modification time.
+// not matter) and its size, or something else; and its stamp (stampOf, all
+// of it), as a look takes it.
 type observation struct {
 	regular bool
 	size    int64
-	id      string
-	mtime   int64
-	// stamp is the file's stamp (stampOf, all of it), as a look takes it.
-	stamp string
-	// sum is the SHA-256 of what a glance read in the file, as a look
-	// measures it (readAt); "" where none did.
-	sum string
-}
-
-// readAt is what a glance read in a file, and the stamp the file had then
-// (stampOf, all of it). A glance reads a file of the owner's own scope
-// when it sees it for the first time, or with another stamp than it had
-// when it was read: a file it can tell from others, ordinary, and no
-// larger than a revision takes (measure reads no other). What a glance
-// read in a file where it was before it was moved is what the file is
-// held against once it is seen in place (wholeAt, arrived). The reading
-// holds for that stamp only, the inode change time included: a file
-// written again to the same size with its modification time set back has
-// another, and is read again (Codex round 10, R9-M3: kept for its size
-// and time, a reading of half a draft passed for what the whole draft
-// held). So is a file that was only moved, since a move changes the
-// inode change time too: it is read where it is, and that is held
-// against what it held where it was.
-type readAt struct {
-	sum, stamp string
-}
-
-// reading returns what glanceScope calls for every file it sees in the
-// owner's own scope: it fills in what a glance read in the file, reading
-// it where no glance did since it was written (readAt), and keeps that
-// for the next glance.
-func (s *Syncer) reading() (read func(root *os.Root, name string, o *observation), done func()) {
-	next := map[string]readAt{}
-	read = func(root *os.Root, name string, o *observation) {
-		if !o.regular || o.id == "" {
-			return
-		}
-		had, ok := next[o.id]
-		if !ok {
-			had, ok = s.read[o.id]
-		}
-		if !ok || had.stamp != o.stamp {
-			had = readAt{stamp: o.stamp}
-			if sum, _, err := (tree{root: root}).measure(name); err == nil && sum != unsafe && sum != absent {
-				had.sum = sum
-			}
-		}
-		if had.sum != "" {
-			next[o.id] = had
-		}
-		o.sum = had.sum
-	}
-	return read, func() { s.read = next }
+	stamp   string
 }
 
 // ownChanges returns the keys of the owner's own scope that are not what
@@ -809,9 +753,7 @@ func (s *Syncer) glance() (out glimpse) {
 			if err != nil {
 				emit(notPath+"directory", "none")
 			} else {
-				read, done := s.reading()
-				glanceScope(emit, &out.view, top, name, s.glanceLimit, read)
-				done()
+				glanceScope(emit, &out.view, top, name, s.glanceLimit)
 			}
 			continue
 		}
@@ -820,7 +762,7 @@ func (s *Syncer) glance() (out glimpse) {
 		if err != nil {
 			emit(notPath+"directory", "none")
 		} else {
-			glanceScope(emit, nil, top, name, s.glanceLimit, nil)
+			glanceScope(emit, nil, top, name, s.glanceLimit)
 		}
 		out.other += hex.EncodeToString(sum.Sum(nil))
 	}
@@ -855,10 +797,8 @@ func openReal(parent *os.Root, dir string) (*os.Root, error) {
 
 // glanceScope glances at the directory of one scope, name under top: it
 // emits what it finds and, with v, records what it knows of each path. It
-// looks at limit entries at most (Syncer.glanceLimit). read, when given,
-// is told every file recorded, to fill in what a glance read in it
-// (Syncer.reading).
-func glanceScope(emit func(key, value string), v *view, top *os.Root, name string, limit int, read func(*os.Root, string, *observation)) {
+// looks at limit entries at most (Syncer.glanceLimit).
+func glanceScope(emit func(key, value string), v *view, top *os.Root, name string, limit int) {
 	root, err := openReal(top, name)
 	if err != nil {
 		emit(notPath+"unopened", fmt.Sprint(errors.Is(err, fs.ErrNotExist)))
@@ -918,11 +858,7 @@ func glanceScope(emit func(key, value string), v *view, top *os.Root, name strin
 				continue
 			}
 			if v != nil {
-				o := observation{regular: info.Mode().IsRegular(), size: info.Size(), id: fileID(info), mtime: info.ModTime().UnixNano(), stamp: stampOf(info).all}
-				if read != nil {
-					read(root, name, &o)
-				}
-				v.seen[name] = o
+				v.seen[name] = observation{regular: info.Mode().IsRegular(), size: info.Size(), stamp: stampOf(info).all}
 			}
 			emit(name, fmt.Sprintf("%v %d %d%s", info.Mode(), info.Size(), info.ModTime().UnixNano(), inode(info)))
 		}
