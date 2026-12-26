@@ -3,6 +3,7 @@
 package configsync
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -413,5 +414,66 @@ func TestR10ADirectoryAtThePathOfAFileTheWorkerTakesBackIsNeverMoved(t *testing.
 				run(stop)
 			}
 		})
+	}
+}
+
+// The Worker's file a new file is taken back onto is not flushed: a stop
+// of the machine can leave it without its content, or not at all. The
+// move was not made then, and nothing at the name is a save: whatever the
+// path holds, nothing is put there from the staging directory and nothing
+// is marked.
+func TestR10WhatAStopOfTheMachineLeavesOfTheFileIsNoSave(t *testing.T) {
+	t.Parallel()
+	for _, left := range []string{"whole", "empty", "gone"} {
+		for _, removed := range []bool{false, true} {
+			t.Run(fmt.Sprintf("the file %s, the path's removed by the user %v", left, removed), func(t *testing.T) {
+				t.Parallel()
+				e, _, _ := atFirstOwn(t, map[string]string{"b.md": "b1\n"}, map[string]string{"a.md": "A\n", "b.md": "b2\n"})
+				// The undoing's move: the second at the path.
+				moves, failed := 0, false
+				stopped := e.stopAt(func(step, p string) error {
+					if step == "record" && !failed {
+						failed = true
+						return fmt.Errorf("the disk said no")
+					}
+					if step == "rename" && p == "a.md" {
+						if moves++; moves == 2 {
+							panic(crash{})
+						}
+					}
+					return nil
+				})
+				spots := e.spots("personal")
+				if !stopped || len(spots) != 1 {
+					t.Fatalf("stopped %v, the Worker's files %v: the test does not run what it names", stopped, spots)
+				}
+				var err error
+				switch left {
+				case "empty":
+					err = os.Truncate(spots[0], 0)
+				case "gone":
+					err = os.Remove(spots[0])
+				}
+				if removed {
+					err = errors.Join(err, os.Remove(e.path("personal/a.md")))
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				e.plane.publish(e.personal, map[string]string{"b.md": "b1\n"})
+				e.restart()
+				e.someLooks(4)
+				if got := fileHoldsOrNone(e.path("personal"), "a.md"); got != "" {
+					t.Errorf("the path holds %q, want nothing", got)
+				}
+				e.holds("personal/b.md", "b1\n")
+				if u := e.unsure(e.personal); len(u) != 0 || e.journalLeft(e.personal) {
+					t.Errorf("marked %v, journal left %v", u, e.journalLeft(e.personal))
+				}
+				if n := len(e.plane.published); n != 0 {
+					t.Errorf("%d publications", n)
+				}
+			})
+		}
 	}
 }
