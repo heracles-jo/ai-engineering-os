@@ -280,19 +280,6 @@ func (t tree) renameOS(from, to string, how renameHow) error {
 	return renameAt(fromDir, path.Base(from), toDir, path.Base(to), how)
 }
 
-// removeFile removes the file name of the scope: never a directory.
-func (t tree) removeFile(name string) error {
-	dir, err := t.dirAt(path.Dir(name))
-	if err != nil {
-		return err
-	}
-	defer unix.Close(dir)
-	if err := unix.Unlinkat(dir, path.Base(name), 0); err != nil {
-		return &os.PathError{Op: "remove", Path: name, Err: err}
-	}
-	return nil
-}
-
 // removeDir removes the directory name of the scope when it is empty:
 // never a file, or a link (ADR-037 A 7).
 func (t tree) removeDir(name string) error {
@@ -310,36 +297,28 @@ func (t tree) removeDir(name string) error {
 // makeDirs makes the directory dir of the scope and those on its way that
 // are not there. One that is there as a link or a file is errUnsafePath.
 func (t tree) makeDirs(dir string) error {
-	_, err := t.madeDirs(dir)
-	return err
-}
-
-// madeDirs is makeDirs, and says whether it made dir itself (the last
-// directory of the way).
-func (t tree) madeDirs(dir string) (made bool, err error) {
 	if dir == "." || dir == "" {
-		return false, nil
+		return nil
 	}
 	fd, err := t.dirAt(".")
 	if err != nil {
-		return false, err
+		return err
 	}
 	for _, name := range strings.Split(dir, "/") {
 		err := unix.Mkdirat(fd, name, 0o755)
 		if err != nil && !errors.Is(err, unix.EEXIST) {
 			unix.Close(fd)
-			return false, pathErr(err)
+			return pathErr(err)
 		}
-		made = err == nil
 		next, err := unix.Openat(fd, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 		unix.Close(fd)
 		if err != nil {
-			return false, pathErr(err)
+			return pathErr(err)
 		}
 		fd = next
 	}
 	unix.Close(fd)
-	return made, nil
+	return nil
 }
 
 // identity says which file is at name of the scope (its device and inode),

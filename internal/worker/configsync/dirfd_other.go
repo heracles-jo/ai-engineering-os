@@ -32,20 +32,6 @@ func (t tree) probe() error {
 	return errNoSwap
 }
 
-func (t tree) removeFile(name string) error {
-	if err := t.proven(name); err != nil {
-		return err
-	}
-	info, err := t.root.Lstat(name)
-	if err != nil {
-		return err
-	}
-	if info.IsDir() {
-		return &os.PathError{Op: "remove", Path: name, Err: errUnsafePath}
-	}
-	return t.root.Remove(name)
-}
-
 func (t tree) removeDir(name string) error {
 	info, err := t.root.Lstat(name)
 	if err != nil {
@@ -172,17 +158,10 @@ func (t tree) removeLevel(level string, intent func(id string) error, outcome fu
 }
 
 func (t tree) makeDirs(dir string) error {
-	_, err := t.madeDirs(dir)
-	return err
-}
-
-// madeDirs is makeDirs, and says whether dir was not there before.
-func (t tree) madeDirs(dir string) (bool, error) {
 	if dir == "." || dir == "" {
-		return false, nil
+		return nil
 	}
-	_, err := t.root.Lstat(dir)
-	return errors.Is(err, fs.ErrNotExist), t.root.MkdirAll(dir, 0o755)
+	return t.root.MkdirAll(dir, 0o755)
 }
 
 func (t tree) identity(name string) (string, error) {

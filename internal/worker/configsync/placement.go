@@ -1041,7 +1041,8 @@ func (p *placer) afterJudged(at string, st *step, forward bool, x, there *pin) e
 		return nil
 	}
 	if !x.is(st.Save) {
-		// Not the object judged (a copy's save: recorded, not held).
+		// Not the object held here: the save is taken at the name the
+		// step recorded for it (give).
 		x, there = nil, nil
 	}
 	if err := p.give(at, st, x, there); err != nil {
