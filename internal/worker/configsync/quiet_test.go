@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -274,7 +275,10 @@ func TestRunLooksAtANewSaveSoonWhileAnotherFileKeepsBeingSaved(t *testing.T) {
 		// test runs under, not a way to order it.
 		defer close(done)
 		for i := 0; ctx.Err() == nil; i++ {
-			writeInPlace(t, e.path("personal/notes.md"), string(rune('a'+i%26)))
+			if err := os.WriteFile(e.path("personal/notes.md"), []byte{byte('a' + i%26)}, 0o644); err != nil {
+				t.Errorf("save the file: %v", err)
+				return
+			}
 			time.Sleep(20 * time.Millisecond)
 		}
 	}()
@@ -340,7 +344,7 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 		{"a glance that stops first, a lost word", "deaf", true, 0, 25600 * time.Millisecond},
 		{"a glance that stops first, another file saved near the ripening, a lost word", "deaf", true, 14 * time.Second, 27600 * time.Millisecond},
 	}
-	together(len(cases), func(i int) {
+	together(t, len(cases), func(t *testing.T, i int) {
 		c := cases[i]
 		e := newEnv(t)
 		e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "busy.md": "b\n"})
@@ -380,7 +384,10 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 				case <-time.After(c.busyFrom):
 				}
 				for i := 0; ctx.Err() == nil; i++ {
-					writeInPlace(t, e.path("personal/busy.md"), string(rune('a'+i%26)))
+					if err := os.WriteFile(e.path("personal/busy.md"), []byte{byte('a' + i%26)}, 0o644); err != nil {
+						t.Errorf("save the other file: %v", err)
+						return
+					}
 					time.Sleep(300 * time.Millisecond)
 				}
 			}()
@@ -422,15 +429,16 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 // together runs n cases of a test at one time, and returns when all have
 // ended. It is for cases that do little but wait: as subtests in parallel
 // each would hold one of the few places the other tests run in (three on
-// the hosted macOS runner) for half a minute. A case that fails ends by
-// itself (t.Fatal ends its goroutine) and names itself.
-func together(n int, run func(i int)) {
+// the hosted macOS runner) for half a minute. Each is a subtest that is not
+// marked parallel, started from a goroutine of its own: t.Fatal ends it as
+// any other.
+func together(t *testing.T, n int, run func(t *testing.T, i int)) {
 	var wg sync.WaitGroup
 	for i := range n {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			run(i)
+			t.Run(strconv.Itoa(i), func(t *testing.T) { run(t, i) })
 		}()
 	}
 	wg.Wait()

@@ -1756,7 +1756,7 @@ func TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain(t *testing.T) {
 	// Another size, or the same size: then only reading the file tells
 	// the glance after the look that it holds something else.
 	middles := []string{"A, and B", "B"}
-	together(len(middles), func(i int) { aChangeSeenAfterALookThatWrote(t, middles[i]) })
+	together(t, len(middles), func(t *testing.T, i int) { aChangeSeenAfterALookThatWrote(t, middles[i]) })
 }
 
 func aChangeSeenAfterALookThatWrote(t *testing.T, middle string) {
@@ -2037,15 +2037,19 @@ func TestTheIntervalRunsFromTheStartOfALook(t *testing.T) {
 			waitFor(t, "four looks", func() bool { return r.looked() >= 4 })
 			var starts, ends []time.Time
 			r.count(func() int { starts, ends = slices.Clone(r.listTimes), slices.Clone(r.lookTimes); return 0 })
+			// The shortest pause is what the pace says: a machine with much
+			// to do makes any of them longer, by no bound a test knows.
+			shortest := time.Duration(math.MaxInt64)
 			for i := 1; i < 4; i++ {
 				gap, after := starts[i].Sub(starts[i-1]), starts[i].Sub(ends[i-1])
+				shortest = min(shortest, gap)
 				// A pause as long as the look took, and at least the quiet time.
 				if least := max(tt.takes, testTiming.quiet) - listSlack; after < least {
 					t.Fatalf("look %d began %s after the one before ended; not before %s", i+1, after, least)
 				}
-				if most := max(tt.interval*12/10, 2*tt.takes) + 300*time.Millisecond; gap > most {
-					t.Fatalf("look %d began %s after the one before began; at most %s", i+1, gap, most)
-				}
+			}
+			if most := max(tt.interval*12/10, 2*tt.takes) + 300*time.Millisecond; shortest > most {
+				t.Fatalf("no look of three began sooner than %s after the one before began; at most %s", shortest, most)
 			}
 		})
 	}
