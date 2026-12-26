@@ -398,6 +398,54 @@ C(넷: 치울 때 내용을 보지 않는다 / 답 없이 look이 나아간다 /
 | `go vet .` (darwin, linux, windows, freebsd) | 깨끗하다 |
 | `gofmt -l .` | 없음 |
 
+## 리뷰 9차의 수정, 원인 G의 둘째: inode 변경 시각만 바뀐 파일 (Codex R9-M3의 "repeat" 역사, 2026-12-26, 따로 둔 branch)
+
+구현한 agent의 자체 검증이다: **독립 리뷰가 아니다. 소유자가 정하지 않았다**: 이 절의 code(`c762bba`), test(`a0cfb86`)와 기록은 `dc5d200` 위의 따로 둔 local branch에만 있고, push와 리뷰의 대상인 head(`dc5d200`)에는 없다. 결정과 치르는 값은 [ADR-037](../../../docs/adr/ADR-037.md) 결정 C 4의 2026-12-26 추가와 "열린 질문" Q-C다.
+
+**역사.** look이 한 저장의 도중인 `half`를 찾는다. 8초 뒤 그 프로그램이 `done`을 쓰고, 다시 `half`를 쓰고, 수정 시각을 앞의 값으로 되돌린다. 크기, 수정 시각, 내용이 look이 읽은 그대로이고 inode 변경 시각만 다르다.
+
+**왜 게시되었나.** `settled`는 stamp 둘을 지녔다: 전부(`all`: 파일, 크기, 수정 시각, inode 변경 시각)와 "쓰기가 바꾸는 것"(`written`: 파일, 크기, 수정 시각). `all`만 다르면 mode·소유자·link가 바뀐 것으로 보아 나이를 이었다. 수정 시각을 되돌린 쓰기가 남기는 것이 바로 그 꼴이다.
+
+**고치기 전에 실패한 것** (`dc5d200`의 제품, `TestAFileWrittenAgainWithItsTimeSetBackDidNotStay`, test의 clock):
+
+```
+--- FAIL: TestAFileWrittenAgainWithItsTimeSetBackDidNotStay/no_look_until_the_quiet_time_is_over
+    rewritten_test.go:72: 1 publications four seconds after the file was written again: "half\n"
+--- FAIL: TestAFileWrittenAgainWithItsTimeSetBackDidNotStay/a_look_right_after_the_writing
+    rewritten_test.go:72: 1 publications four seconds after the file was written again: "half\n"
+```
+
+**고친 것.** stamp가 달라졌으면 나이를 다시 센다. `fileStamp.written`과 그 갈래를 지웠다(`scan.go`와 `sync.go`: +16줄, −25줄, 대부분 주석). 두 칸 다 통과한다: 다시 쓰인 것을 찾은 look부터 12초 뒤에 `half`가 간다(12초 규칙 그대로).
+
+**뒤집힌 test 둘** (규칙이 바뀐 것이다: 느슨하게 한 것이 아니다). 고친 뒤 glance·나이·게시의 test 묶음에서 실패한 것은 이 둘뿐이었다.
+
+| test | 전 | 지금 |
+|---|---|---|
+| `TestTheAgeOfAFileThatWasOnlyTouched/mode` | 첫 quiet 뒤의 look에서 게시 1 | 거기서 0, 그 다음 quiet 뒤에 1(`times` 칸과 같다) |
+| `TestTouchingAFileDoesNotPutItOff/mode` | mode를 쉬지 않고 바꾸는 동안 게시된다 | 몇 번 바꾸고 멈춘 뒤 게시된다(`times` 칸과 같다) |
+
+`TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame`(glance가 나이를 버리지 않는다)은 그대로 통과한다: 주석만 고쳤다. 30초 표의 test(`TestTheProductsPace…`)와 수정 시각만 바꾸는 역사("touch")는 그대로다.
+
+**무엇이 inode 변경 시각을 바꾸나** (macOS 26.5.2, APFS, 명령줄로만 쟀다. 수정 시각은 그대로인 채로):
+
+- 바꾼다: extended attribute를 달거나 뗌, 다른 mode로의 `chmod`, `chflags`, hard link를 만들거나 지움, rename, `utimes`.
+- 바꾸지 않는다: 읽기, `cp`·`ditto`·`tar`의 원본으로 쓰임, 쓰려고 열고 쓰지 않음, 저장 없이 끝낸 `vim`, 같은 mode로의 `chmod`, `mdls`, `mdimport`, 20초 그냥 둠.
+- **재지 못한 것**: Finder로 열기와 Quick Look(연 프로그램이 attribute를 다는 일이 있는지), file provider(cloud drive)의 folder, backup 도구, Linux의 desktop 환경. 이것들이 저장이 끝난 파일의 attribute를 만지면 그 파일의 게시가 그때마다 늦는다: 그 크기를 모른다.
+
+**남는 것.** inode 변경 시각의 한 틱 안에서 다시 쓰고 수정 시각을 되돌린 쓰기는 가를 수 없다(test는 그 시각이 달라질 때까지 쓰기를 되풀이한다). inode 변경 시각을 읽지 않는 OS에서는 달라지는 것이 없다.
+
+**실행한 명령과 결과** (이 PC, 따로 둔 branch의 tree)
+
+| 무엇 | 결과 |
+|---|---|
+| `go test -count=1 -run 'TestAFileWrittenAgainWithItsTimeSetBackDidNotStay'`, 고치기 전 | 두 칸 실패(위) |
+| 같은 것과 뒤집은 test 둘, `TestATouchedChangeKeepsItsAge…`, `TestTheSameContent…`, 고친 뒤 | ok |
+| glance·나이·게시의 test 묶음(`-run 'Touch\|Age\|Stay\|Glance\|Quiet\|Whole\|Draft\|Written\|Saves\|Ripe\|Alone\|Part\|Change\|Pace\|Hint\|Moved\|Arriv\|Link\|Mode\|Half\|Settle\|Publish\|TestR5S2\|TestR7Journal\|TestR8No'`: top-level 151개), 고친 뒤 test를 뒤집기 전 | 실패 2(위 표의 둘), 89.5초 |
+| 같은 묶음, test를 뒤집은 뒤 | ok, 87.4초 |
+| `go vet`(darwin, linux, windows, freebsd), `gofmt -l` | 깨끗하다 |
+
+**돌리지 않은 것.** 이 branch의 package 전체(총괄 agent의 지시: 이 branch는 제 test와 glance·나이의 test만), Linux에서의 실행, 두 번째 Mac, `-race`.
+
 ## 리뷰 9차의 수정, 원인 K: 한도 크기의 revision (`f6d2b69` 뒤의 commit, 2026-12-26)
 
 구현한 agent의 자체 검증이다: **독립 리뷰가 아니다.** 9차 묶음의 다른 원인(A–J)의 증거는 이 절에 없다(따로 적는다). 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md)의 결정 C "표가 기대는 것"의 2026-12-26 추가와 한계 20·21이다. 총괄 agent가 두 Mac의 trace에서 찾은 것(파일 2,000개의 revision이 30초를 넘는다)의 Worker 쪽 원인 셋과 다시 잰 값이다.
