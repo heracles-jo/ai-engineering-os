@@ -15,7 +15,24 @@ import (
 // marked and followed.
 func TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted(t *testing.T) {
 	t.Parallel()
-	for _, what := range []string{"a directory with a file", "a file too large for a mark", "a link"} {
+	// (Codex round 10, R10-H3: and a short file that looks like a mark and
+	// is none the Worker writes. It writes 32 lower-case hexadecimal
+	// digits and a line feed, and nothing else is its mark.)
+	notWritten := map[string]string{
+		"upper case between spaces":     "  ABCDEF0123456789ABCDEF0123456789  ",
+		"no line feed":                  "abcdef0123456789abcdef0123456789",
+		"a carriage return":             "abcdef0123456789abcdef0123456789\r\n",
+		"two line feeds":                "abcdef0123456789abcdef0123456789\n\n",
+		"a space before the line feed":  "abcdef0123456789abcdef0123456789 \n",
+		"upper case with the line feed": "ABCDEF0123456789ABCDEF0123456789\n",
+		"a digit short":                 "abcdef0123456789abcdef012345678\n",
+		"empty":                         "",
+	}
+	cases := []string{"a directory with a file", "a file too large for a mark", "a link"}
+	for what := range notWritten {
+		cases = append(cases, what)
+	}
+	for _, what := range cases {
 		t.Run(what, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t)
@@ -27,9 +44,11 @@ func TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted(t *testing.T) {
 				e.write("personal/"+markFile+"/b.md", "the user's\n")
 			case "a file too large for a mark":
 				e.write("personal/"+markFile, strings.Repeat("the user's\n", 40))
-			default:
+			case "a link":
 				e.write("personal/elsewhere.txt", "the user's\n")
 				err = os.Symlink("elsewhere.txt", at)
+			default:
+				e.write("personal/"+markFile, notWritten[what])
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -38,7 +57,7 @@ func TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted(t *testing.T) {
 			e.plane.publish(e.personal, map[string]string{"a.md": "A\n"})
 			e.someLooks(3)
 			is := everything(t, e.path("personal"))
-			if id := strings.TrimSpace(is[markFile]); len(id) != 32 || is["a.md"] != "A\n" {
+			if id := strings.TrimSuffix(is[markFile], "\n"); len(id) != 32 || id == strings.TrimSuffix(was[markFile], "\n") || is["a.md"] != "A\n" {
 				t.Errorf("the directory is not marked and followed: mark %q, a.md %q", is[markFile], is["a.md"])
 			}
 			for p, c := range was {
