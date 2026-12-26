@@ -1098,3 +1098,33 @@ medium 여섯 가운데 다섯은 낸 reviewer가 닫았다. 남은 하나는 re
 - `docs/TRACEABILITY.csv`: 고치지 않았다(위).
 - PR #56의 본문, 승인 요청, push: 조정 agent의 일이다.
 - 제품 code, test, `docs/adr/`, gate 파일은 건드리지 않았다(main에서 온 것 말고).
+
+## merge 뒤의 기록 가운데 적은 것 (2026-12-26, PR #59의 branch에서)
+
+task P1-004M(PR #59)의 merge의 차례의 준비를 맡은 agent(Claude)가 조정 agent의 지시로 적었다. 이 PR(#56)의 작성 agent가 적은 것이 아니고, 위 절들의 글은 고치지 않았다(그때의 글이다). 근거의 명령과 출력: [`delivery_check.txt`](delivery_check.txt).
+
+**merge.** PR #56은 2026-12-25T23:34:20Z(2026-12-26 08:34 +09:00)에 head `179def3`에서 squash merge되었다: main `a1836d8`(부모는 `61699d7` 하나). merge한 것은 저장소 소유자의 GitHub 계정이다. main의 tree는 `179def3`의 tree와 같다(둘 다 `9ac1151`). branch `agent/P1-004K-1`은 지워지지 않았다.
+
+**승인.**
+
+| | |
+|---|---|
+| 누가 | 소유자의 위임을 받은 쪽. 댓글은 저장소 소유자의 GitHub 계정으로 적혔고 자기를 이렇게 적는다: "이는 ChatGPT가 소유자 위임에 따라 남긴 결정 기록이며, 독립 reviewer의 추가 PASS 또는 미결 사항에 대한 포괄적 승인이 아닙니다. 범위가 실질적으로 변경되는 경우 기존 승인 정책을 적용합니다." |
+| 언제 | 2026-12-25T23:33:41Z (2026-12-26 08:33 +09:00). merge의 39초 앞이다 |
+| 어디 | https://github.com/heracles-jo/ai-engineering-os/pull/56#issuecomment-8079130340 |
+| 든 head | "대상 head: `179def3234bf34e0f0ca81f631762176bd6b0ae8`": merge된 head와 같다 |
+| 든 범위 | "승인 범위: ADR-024 보완(한계 포함), 요청 취소 로그 수준, HTTP/2 응답 쓰기 제한, Control Plane 종료 처리, RECOVERY.md 변경" |
+| 위임의 기록 | [소유자 지시 39](../../audits/2026-12-26_OWNER_INSTRUCTION_39.md). 그 원문은 조정 agent가 건넨 글이다: 이 절의 작성자는 소유자의 말을 직접 확인하지 않았다 |
+
+댓글의 범위가 든 다섯은 이 PR이 승인을 구한 다섯(task의 `delivery.approval`의 (1)–(5): ADR-024에 더한 글, `request failed`의 log 수준, 응답의 쓰기 한도의 새 code, 종료 때 요청을 끊는 순서, RECOVERY.md의 `cancelled` 행)과 같은 다섯이라고 읽었다. 낱말은 다르다: 작성자의 읽기다.
+
+**main의 확인.** merge 뒤 main의 CI run 51864968210(`a1836d8`, event push)은 completed, success다: linux amd64의 job 넷이 성공이고 macos arm64 (go)는 skipped다(workflow가 그 job을 pull_request에서만 돌린다. 돌지 않은 것이다. 같은 tree의 PR run 51669599404에서는 success였다). `python3 scripts/pr-audit.py`는 PR #56을 MERGED_INTO_MAIN으로 낸다. 그 뒤의 main commit은 PR #60의 `c9097a8` 하나이고 파일 둘에 줄을 더하기만 한다.
+
+**적은 것.** task P1-004K의 `delivery`의 pr, ci, review, approval, merged, main_verified와 `note`의 2026-12-26의 글, 인계의 "P1-004K 인계"의 2026-12-26의 줄, 이 절, `delivery_check.txt`. review의 값은 PR의 마지막 확인의 댓글(issuecomment-8047125515)에서 옮긴 것이다.
+
+**하지 않은 것: task P1-004K는 DONE으로 적지 않았다(IN_REVIEW 그대로다).** DONE으로 적으려면 그 task의 항목 BL-109(READY, 줄 47)를 함께 갈라야 한다: 열린 항목을 DONE인 task에 둘 수 없다(registry 규칙 3). `status`만 DONE으로 바꾼 tree에서 `registry_rules_check.py`를 돌려 보았고(바꾼 것은 되돌렸다) 둘이 걸렸다: R07 "BL-109: open (READY) on task P1-004K which is DONE", R21 "BL-109: task P1-004K is DONE". 아래는 조정 agent가 정하고 그 기록이 할 일이다.
+
+1. BL-109의 줄 47 가운데 이 PR이 끝낸 것과 남은 것을 가르고, 남은 것을 어디에 두는가(새 task를 만들어 그 항목을 PARTIALLY_IMPLEMENTED로 두는가, 새 항목으로 나누는가: 새 항목은 번호를 쓰고 BL-279–BL-284는 PR #57과 #58이 쓴다). task P1-004M의 기록이 BL-109에 더한 `startBrowser`의 줄도 그때 다시 놓는다(그 task의 증거의 "merge 뒤의 기록이 할 일" 6).
+2. 이 merge를 기다리던 것을 다시 가른다: BL-275의 dependency 가운데 PR #56의 merge를 든 것, BL-276(task P1-004M), BL-277(task P1-004N). 수가 움직이면 감사 보고, 인계, 상태의 수의 문장도 함께다.
+3. 장부(`review_findings.json`)에 마지막 확인(`179def3`)의 닫음을 적는 것, registry의 `incremental_checks`에 이 merge의 점검을 적는 것, `context/PROJECT_STATUS.md`의 줄.
+4. 이 directory의 `registry_rules_check.txt`와 `conservation_check.txt`는 그 task의 기록 때의 것이고 이 절은 다시 내지 않았다.

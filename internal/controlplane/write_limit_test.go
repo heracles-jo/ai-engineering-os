@@ -117,14 +117,17 @@ func TestWriteLimitHandoff(t *testing.T) {
 					if strings.Count(w.Body.String(), "event: keepalive\n") != 2 || time.Since(start) != 45*time.Second {
 						t.Fatalf("stream after %s: %s", time.Since(start), w.Body)
 					}
-					// Clear, restore at headers, then the 10s write limit at 0, 15 and 30s.
-					if len(w.deadlines) != 5 || !w.deadlines[0].IsZero() || w.deadlines[1] != start.Add(30*time.Second) {
-						t.Fatalf("stream deadlines: %v", w.deadlines)
+					// TrackWriteLimit takes over at entry and hands the
+					// remaining limit back at headers. Each frame replaces
+					// it, then leaves no timer running between writes.
+					want := []time.Time{
+						{}, start.Add(30 * time.Second),
+						start.Add(10 * time.Second), {}, // ready
+						start.Add(25 * time.Second), {}, // keepalive at 15s
+						start.Add(40 * time.Second), {}, // keepalive at 30s
 					}
-					for i, d := range w.deadlines[2:] {
-						if d.Sub(start) != time.Duration(10+15*i)*time.Second {
-							t.Errorf("stream write %d: deadline %s", i, d.Sub(start))
-						}
+					if !slices.Equal(w.deadlines, want) {
+						t.Errorf("stream deadlines: %v, want %v", w.deadlines, want)
 					}
 					return
 				}
@@ -141,6 +144,59 @@ func TestWriteLimitHandoff(t *testing.T) {
 					t.Fatalf("extended deadlines: %v", w.deadlines)
 				}
 			})
+		})
+	}
+}
+
+// Fail the first frame at each step. The transport may already have a
+// deadline (including the one handed back at headers) when setting it fails.
+type failingEventWriter struct {
+	http.ResponseWriter
+	fail  string
+	steps []string
+}
+
+func (w *failingEventWriter) step(name string) error {
+	w.steps = append(w.steps, name)
+	if w.fail == name {
+		return http.ErrAbortHandler
+	}
+	return nil
+}
+
+func (w *failingEventWriter) SetWriteDeadline(d time.Time) error {
+	if d.IsZero() {
+		return w.step("clear")
+	}
+	return w.step("set")
+}
+
+func (w *failingEventWriter) Write(p []byte) (int, error) {
+	if err := w.step("write"); err != nil {
+		return 0, err
+	}
+	return len(p), nil
+}
+
+func (w *failingEventWriter) FlushError() error { return w.step("flush") }
+
+func TestEventWriteFailureClearsDeadline(t *testing.T) {
+	steps := []string{"set", "write", "flush"}
+	for i, fail := range steps {
+		t.Run(fail, func(t *testing.T) {
+			fake := newFakeIdentity()
+			fake.put(testToken, fake.principal(), true)
+			ev := newFakeEvents(fake.principal().TenantID)
+			ev.Close() // even during shutdown the first frame is attempted
+			router := NewRouter(Options{Identity: fake, Events: ev})
+			r := httptest.NewRequest("GET", "/v1/events", nil)
+			r.AddCookie(&http.Cookie{Name: loopbackCookieName, Value: testToken})
+			w := &failingEventWriter{ResponseWriter: httptest.NewRecorder(), fail: fail}
+			router.ServeHTTP(w, r)
+			// Clear the frame deadline, then bound HTTP/1's final flush.
+			if want := append(slices.Clone(steps[:i+1]), "clear", "set"); !slices.Equal(w.steps, want) {
+				t.Errorf("got %v, want %v", w.steps, want)
+			}
 		})
 	}
 }
