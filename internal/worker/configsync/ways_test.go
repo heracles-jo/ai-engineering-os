@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The directories on the way to a path (ADR-037 W1–W6), tested against
@@ -1097,5 +1098,92 @@ func TestARecordOfADirectoryThatFailsStopsTheBatch(t *testing.T) {
 		if len(later) != 0 {
 			t.Errorf("after the %d-th record of a directory (%s) could not be written, the batch went on: %q", n+1, failed, later)
 		}
+	}
+}
+
+// A removal the journal tells of without its outcome, where the name has
+// a directory of the identity told, made after the journal began: the
+// removal was made, and the file system gave the identity to a directory
+// somebody made there since (ext4 gives the inode number again; a run of
+// the matrix on Linux met it). That directory is what took the place of
+// the one the Worker removed: the undoing goes into it, and the recovery
+// ends by itself. Concluded "not removed" by the identity alone, it was
+// then refused as a directory made anew, and the path waited for a
+// person.
+//
+// "the birth told": the directory is not removed (the stop comes right
+// before), and the file system is taken to say it was made now, which is
+// all the Worker can read of the other case, on any system. "the inode
+// given again": the stop comes after the removal, somebody makes the
+// directory again, and the case runs where the system gives it the same
+// inode.
+func TestARemovalWithoutItsOutcomeUnderAnIdentityGivenAgain(t *testing.T) {
+	t.Parallel()
+	for _, real := range []bool{false, true} {
+		name := map[bool]string{false: "the birth told", true: "the inode given again"}[real]
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := wayOne(t, map[string]string{"f/y.md": "A\n", "top.md": "t\n"}, change{Path: "f/y.md", Before: waySum("A\n"), After: absent})
+			f := filepath.Join(c.dir, "f")
+			was := dirIno(t, f)
+			notes, stopped := 0, false
+			_ = c.apply(func(step, p string) error {
+				switch {
+				case p != "f":
+				case step == "note":
+					notes++
+					if real && notes == 2 {
+						stopped = true
+						panic(crash{})
+					}
+				case step == "rmdir" && !real:
+					stopped = true
+					panic(crash{})
+				}
+				return nil
+			})
+			if !stopped {
+				t.Fatal("the Worker did not stop at the removal of the directory: the test does not run what it names")
+			}
+			var told []string
+			for _, r := range protoRecords(t, filepath.Join(c.state, logFile), -1) {
+				if r.Way != nil && r.Way.Path == "f" {
+					told = append(told, r.Way.State)
+				}
+			}
+			if strings.Join(told, " ") != dirRemoving {
+				t.Fatalf("the journal tells %v of the level; want the removal alone, without its outcome", told)
+			}
+			if real {
+				if _, err := os.Lstat(f); err == nil {
+					t.Fatal("the directory was not removed before the stop: the test does not run what it names")
+				}
+				if err := os.Mkdir(f, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if got := dirIno(t, f); got != was {
+					t.Skipf("this file system gave the directory made anew another inode (%d, was %d)", got, was)
+				}
+			} else {
+				at := time.Now()
+				birthless.Store(c.dir, func(birth) birth { return birth{at: at, known: true} })
+				t.Cleanup(func() { birthless.Delete(c.dir) })
+			}
+			if _, err := c.restart(nil); err != nil {
+				t.Fatalf("the recovery: %v", err)
+			}
+			if c.journal() {
+				t.Fatal("the journal is left")
+			}
+			if l := c.record(); len(l.Uncertain) != 0 {
+				t.Fatalf("marked: %v", l.Uncertain)
+			}
+			if got := fileHoldsOrNone(c.dir, "f/y.md"); got != "A\n" {
+				t.Fatalf("the application is undone, and f/y.md holds %q", got)
+			}
+			if got := dirIno(t, f); got != was {
+				t.Fatalf("the directory at the name is another (inode %d, was %d)", got, was)
+			}
+		})
 	}
 }
