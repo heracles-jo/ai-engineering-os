@@ -496,38 +496,110 @@ func TestR10WhatAStopOfTheMachineLeavesOfTheFileIsNoSave(t *testing.T) {
 
 // The undoing's move is on the disk's log before it is made. A save lands
 // at the path of a new file in the instant the Worker takes that file
-// back, the machine stops right after the move, and what was written to
-// the log and not flushed is lost: the save is known as what came out, and
-// goes back to its path.
+// back, and the machine stops: right after the move, when everything
+// written to the log had been flushed, or at one of the records after it,
+// when what was written since is lost. The save is known as what came out
+// in each, and is at its path in the end.
 func TestR10ASaveTakenOutByAnUndoingGoesBackAfterTheLogLostItsEnd(t *testing.T) {
 	t.Parallel()
+	some := false
+	for n := 0; ; n++ {
+		e, _, _ := atFirstOwn(t, map[string]string{"b.md": "b1\n"}, map[string]string{"a.md": "A\n", "b.md": "b2\n"})
+		lose := e.flushedLog(e.personal)
+		moves, records, moved, failed := 0, 0, false, false
+		stopped := e.stopAt(func(step, p string) error {
+			switch {
+			case step == "record" && !failed:
+				failed = true
+				return fmt.Errorf("the disk said no")
+			case step == "rename" && p == "a.md":
+				if moves++; moves == 2 {
+					saveByRename(t, e.path("personal/a.md"), "mine\n")
+				}
+			case step == justMoved && p == "a.md" && moves == 2:
+				moved = true
+				if n == 0 {
+					panic(crash{})
+				}
+			case step == "journal" && moved:
+				if records++; records == n+1 {
+					panic(crash{})
+				}
+			}
+			return nil
+		})
+		if !stopped {
+			if n < 2 {
+				t.Fatal("no record is written after the move: the test does not run what it names")
+			}
+			break
+		}
+		switch lost := lose(); {
+		case n == 0 && lost != 0:
+			t.Errorf("%d bytes of the log were not on the disk when the move was made", lost)
+		case lost > 0:
+			some = true
+		}
+		e.plane.publish(e.personal, map[string]string{"b.md": "b1\n"})
+		e.restart()
+		e.someLooks(4)
+		if got := fileHoldsOrNone(e.path("personal"), "a.md"); got != "mine\n" {
+			t.Errorf("stopped at record %d after the move: the path holds %q", n, got)
+		}
+		if got := e.keptOf("personal"); len(got) != 0 {
+			t.Errorf("stopped at record %d after the move: kept %+v: the save is the user's at its path", n, got)
+		}
+	}
+	if !some {
+		t.Error("no stop lost anything of the log: the test does not run what it names")
+	}
+}
+
+// The Worker takes its file back onto a file of its own, and somebody who
+// kept that one puts it at its name again in the instant after the move:
+// what was taken back is not there, and nothing says where it is. The
+// undoing says that it failed and the journal stays (Codex R11-M5).
+func TestR11AnUndoingWhoseFileIsNotWhereItTookItIsNotDone(t *testing.T) {
+	t.Parallel()
 	e, _, _ := atFirstOwn(t, map[string]string{"b.md": "b1\n"}, map[string]string{"a.md": "A\n", "b.md": "b2\n"})
-	lose := e.flushedLog(e.personal)
-	moves, failed := 0, false
-	if !e.stopAt(func(step, p string) error {
+	moves, failed, put := 0, false, false
+	name, id := "", ""
+	var text []byte
+	e.syncer.fault = func(step, p string) error {
 		switch {
 		case step == "record" && !failed:
 			failed = true
 			return fmt.Errorf("the disk said no")
 		case step == "rename" && p == "a.md":
 			if moves++; moves == 2 {
-				saveByRename(t, e.path("personal/a.md"), "mine\n")
+				spots := e.spots("personal")
+				if len(spots) != 1 {
+					t.Fatalf("the Worker's files: %v", spots)
+				}
+				name, id = spots[0], trueID(t, spots[0])
+				text = []byte(fileHolds(t, name))
 			}
 		case step == justMoved && p == "a.md" && moves == 2:
-			panic(crash{})
+			// The file itself, from a link made after the Worker's last
+			// look at it: a copy read under its identity stands for it.
+			beside := e.path("personal/" + tmpDir + "/beside")
+			if err := errors.Join(os.WriteFile(beside, text, 0o600), os.Rename(beside, name)); err != nil {
+				t.Fatal(err)
+			}
+			readAs(t, name, id)
+			put = true
 		}
 		return nil
-	}) || fileHoldsOrNone(e.path("personal"), "a.md") != "" {
-		t.Fatal("the Worker did not stop with the save taken out: the test does not run what it names")
 	}
-	lose()
-	e.plane.publish(e.personal, map[string]string{"b.md": "b1\n"})
-	e.restart()
-	e.someLooks(4)
-	e.holds("personal/a.md", "mine\n")
-	if got := e.keptOf("personal"); len(got) != 0 {
-		t.Errorf("kept %+v: the save is the user's at its path", got)
+	err := e.once()
+	e.syncer.fault = nil
+	if !put {
+		t.Fatal("the undoing made no move of a.md: the test does not run what it names")
 	}
+	if got := e.last(e.personal); err != nil || got.Reason != "apply.not_undone" || !e.journalLeft(e.personal) {
+		t.Errorf("the look says %v, the scope reports %+v, journal left %v: want that the undoing failed, and the journal kept", err, got, e.journalLeft(e.personal))
+	}
+	e.nothingPublished()
 }
 
 // A save by rename that lands while the record of the removal is written,

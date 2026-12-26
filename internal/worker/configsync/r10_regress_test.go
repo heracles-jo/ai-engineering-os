@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"golang.org/x/sys/unix"
@@ -19,44 +20,73 @@ import (
 // told. Where the step knows the ways of its path that is proven by the
 // way as well (TestADirectoryMadeAnewBetweenTheLookAndTheRemovalStays);
 // where it knows none (a step that never went through them), the identity
-// told is all there is: the directory somebody made at the name while the
-// removal was being told stays.
+// told is all there is, and where the file system says when a directory
+// was made, that beside it: the directory somebody made at the name while
+// the removal was being told stays, with the one moved aside or removed
+// (Codex R10-M3 in the eleventh review: without a time of making only the
+// identity holds it).
 func TestR10ARemovalIsOfTheDirectoryThatWasTold(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	d := filepath.Join(dir, "d")
-	if err := os.Mkdir(d, 0o755); err != nil {
-		t.Fatal(err)
+	for _, times := range []string{"told", "not told"} {
+		t.Run("times "+times, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			if times == "not told" {
+				bornOther.Store(dir, func(string) string { return "" })
+				t.Cleanup(func() { bornOther.Delete(dir) })
+			}
+			d := filepath.Join(dir, "d")
+			if err := os.Mkdir(d, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			root, err := os.OpenRoot(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer root.Close()
+			var there uint64
+			tr := tree{root: root, unsynced: true, fault: func(step, p string) error {
+				if step != "note" || p != "d" || there != 0 {
+					return nil
+				}
+				// The first stays, aside: another number on every system.
+				if err := errors.Join(os.Rename(d, filepath.Join(dir, "aside")), os.Mkdir(d, 0o755)); err != nil {
+					t.Error(err)
+				}
+				there = dirIno(t, d)
+				return nil
+			}}
+			st := &step{}
+			pl := &placer{t: tr, j: &journal{Changes: []change{{Path: "d/x.md"}}, Steps: map[string]*step{"d/x.md": st}}, log: &memLog{}, last: map[string]string{}}
+			defer pl.close()
+			if _, err := pl.clearWays([]clearing{{"d/x.md", st}}, false); err != nil {
+				t.Fatal(err)
+			}
+			if there == 0 {
+				t.Fatal("the removal was not told: the test does not run what it names")
+			}
+			if got := dirIno(t, d); got != there {
+				t.Errorf("the directory made while the removal was told is gone or another (inode %d, was %d)", got, there)
+			}
+		})
 	}
-	root, err := os.OpenRoot(dir)
+}
+
+// The files the removals are moved onto are on the disk before the record
+// names them: spotted flushes them, before it reads them, and says so
+// where it cannot (Claude N2 in the eleventh review).
+func TestR11TheWorkersOwnFilesAreFlushedBeforeTheyAreNamed(t *testing.T) {
+	t.Parallel()
+	f, err := os.Create(filepath.Join(t.TempDir(), "held"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
-	var there uint64
-	tr := tree{root: root, unsynced: true, fault: func(step, p string) error {
-		if step != "note" || p != "d" || there != 0 {
-			return nil
-		}
-		// Made before the other goes: another number on every system.
-		fresh := filepath.Join(dir, "fresh")
-		if err := errors.Join(os.Mkdir(fresh, 0o755), os.Remove(d), os.Rename(fresh, d)); err != nil {
-			t.Error(err)
-		}
-		there = dirIno(t, d)
-		return nil
-	}}
-	st := &step{}
-	pl := &placer{t: tr, j: &journal{Changes: []change{{Path: "d/x.md"}}, Steps: map[string]*step{"d/x.md": st}}, log: &memLog{}, last: map[string]string{}}
-	defer pl.close()
-	if _, err := pl.clearWays([]clearing{{"d/x.md", st}}, false); err != nil {
+	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if there == 0 {
-		t.Fatal("the removal was not told: the test does not run what it names")
-	}
-	if got := dirIno(t, d); got != there {
-		t.Errorf("the directory made while the removal was told is gone or another (inode %d, was %d)", got, there)
+	p := &placer{}
+	if err := p.spotted([]*prepared{{spot: f}}); err == nil || !strings.Contains(err.Error(), "flush the Worker's own files") {
+		t.Errorf("a file that cannot be flushed: %v", err)
 	}
 }
 
