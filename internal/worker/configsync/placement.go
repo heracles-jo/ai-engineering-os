@@ -2178,18 +2178,6 @@ func (p *placer) clean() (int, error) {
 			first = errors.Join(first, err)
 			continue
 		}
-		if p.ownDir(h) {
-			// A directory of the Worker's own on its way in or out,
-			// left by a stop: it goes when it is empty.
-			h.close()
-			if p.d.rmdir(name) == nil {
-				continue
-			}
-			if h, err = p.pin(name); err != nil {
-				first = errors.Join(first, err)
-				continue
-			}
-		}
 		mine := false
 		for k := range gone {
 			if h.is(&gone[k]) {

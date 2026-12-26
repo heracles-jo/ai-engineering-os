@@ -92,83 +92,57 @@ func (t tree) reach(dir string) error {
 	return unix.Close(fd)
 }
 
-// makeLevel makes the directory level of the scope, where nothing has the
+// makeLevel makes the directory level of the scope where nothing has the
 // name, under the directory above it as t proves it (ADR-037 W5, "한
-// 단계의 기록 규약"). The directory is made in the staging directory first
-// and held open there; intent is given its identity, and has the making
-// on the disk before the directory gets a name in the scope; then it is
-// moved to its name, replacing nothing; then outcome is told whether the
-// name has the directory held. So the identity the journal tells is of
-// the very directory the Worker made, not of what a name leads to after
-// the making (Codex R5-M2 in the eighth review), and a directory somebody
-// made at the name in that instant is not replaced: the error is
-// fs.ErrExist then, and the Worker's own, which never had the name, is
-// removed where it was made.
+// 단계의 기록 규약"). The directory is made at its name, on the handle of
+// the proven directory above, by a call that replaces nothing and makes
+// it empty (mkdirat); intent has the making on the disk before; then the
+// name is opened, without following a link, and outcome is told the
+// identity of the directory there and that it was made.
 //
-// What is moved is the directory held: where its name in the staging
-// directory has another object right before the move (it was exchanged
-// there), nothing is moved; that object stays where it is, is kept as
-// what is not known when the journal ends, and the level is looked at
-// again (fs.ErrExist). And the directory is told as made only where the
-// name of the level has the directory held after the move. Where it has
-// another, by then, nothing is moved back by name: that one is somebody's
-// directory at the level (the user's, put there in that instant, or what
-// was exchanged in the staging directory between the look and the move),
-// and it is judged as any directory found there (fs.ErrExist).
+// So no directory ever stands in the staging directory: one that did had
+// its name there before it had its name in the scope, anybody could put a
+// file into it in between, and that file entered the scope with it and
+// was published (Codex R9-H1). What enters the scope from the staging
+// directory is a file the Worker wrote and holds, and nothing else. A
+// file found in the new directory was saved at a path of the scope, as
+// any file is.
 //
-// A stop between the intent and the outcome is concluded by the next
-// operation at the level, from what the name holds (placer.settle). A
-// stop before the intent leaves an empty directory in the staging
-// directory that the journal does not tell of.
-func (t tree) makeLevel(d *staging, name, level string, intent func(id string) error, outcome func(id string, made bool) error) error {
+// The intent tells no identity (the directory has none before it is
+// made). A stop between the intent and the outcome is concluded by the
+// next operation at the level (placer.settle): a directory at the name is
+// then not known to be the Worker's, is used as any directory found
+// there, and is not removed by the Worker; where it was the Worker's, an
+// empty directory stays behind. So it does where the outcome could not
+// be written (the run does not take the directory away again: whether
+// the record reached the log is not known to it, and a directory the
+// journal tells as made and the Worker removed without a record would
+// leave the level unproven). A directory somebody made at the name in
+// that instant is not replaced (fs.ErrExist: the level is looked at
+// again). Where the name holds, right after the making, a directory that
+// is not empty or no directory, it is another's, put there in that
+// instant, and is judged as any found there (fs.ErrExist); an empty one
+// put there in that instant is taken for the one made.
+func (t tree) makeLevel(level string, intent func() error, outcome func(id string, made bool) error) error {
 	parent, err := t.dirAt(path.Dir(level))
 	if err != nil {
 		return err
 	}
 	defer unix.Close(parent)
-	if err := unix.Mkdirat(d.fd, name, 0o755); err != nil {
-		return &os.PathError{Op: "mkdir", Path: tmpDir + "/" + name, Err: err}
-	}
-	fd, err := unix.Openat(d.fd, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
-	if err != nil {
-		return pathErr(err)
-	}
-	defer unix.Close(fd)
-	var st unix.Stat_t
-	if err := unix.Fstat(fd, &st); err != nil {
+	base := path.Base(level)
+	if err := intent(); err != nil {
 		return err
 	}
-	id, base := idOf(&st), path.Base(level)
-	holds := func(dir int, at string) bool {
-		var got unix.Stat_t
-		return unix.Fstatat(dir, at, &got, unix.AT_SYMLINK_NOFOLLOW) == nil && idOf(&got) == id
-	}
-	// unmake removes the Worker's own directory where it was made, when
-	// its name there still has it: it never had a name in the scope.
-	unmake := func() {
-		if holds(d.fd, name) {
-			_ = d.rmdir(name)
-		}
-	}
-	if err := intent(id); err != nil {
-		unmake()
-		return err
-	}
-	// The seam, between the intent and the name.
+	// The seam, between the intent and the making.
 	err = t.check("mkdir", level)
-	switch {
-	case err != nil:
-		unmake()
-	case !holds(d.fd, name):
-		err = fs.ErrExist
-	default:
-		err = renameAt(d.fd, name, parent, base, noReplace)
-		switch {
-		case err != nil:
-			unmake()
-		case !holds(parent, base):
-			err = fs.ErrExist
+	if err == nil {
+		if err = unix.Mkdirat(parent, base, 0o755); err != nil {
+			err = pathErr(err)
 		}
+	}
+	id := ""
+	if err == nil {
+		id, err = emptyDirAt(parent, base)
 	}
 	if oerr := outcome(id, err == nil); oerr != nil {
 		return oerr
@@ -177,6 +151,28 @@ func (t tree) makeLevel(d *staging, name, level string, intent func(id string) e
 		return fs.ErrExist
 	}
 	return err
+}
+
+// emptyDirAt is the identity of the directory base of dir, opened without
+// following a link, when it is empty: fs.ErrExist where it is not, or is
+// no directory.
+func emptyDirAt(dir int, base string) (string, error) {
+	fd, err := unix.Openat(dir, base, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return "", fs.ErrExist
+	}
+	f := os.NewFile(uintptr(fd), base)
+	defer f.Close()
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		return "", err
+	}
+	if names, err := f.Readdirnames(1); len(names) > 0 {
+		return "", fs.ErrExist
+	} else if err != nil && !errors.Is(err, io.EOF) {
+		return "", err
+	}
+	return idOf(&st), nil
 }
 
 // errStays is what the intent of removeLevel returns for a directory that
@@ -590,20 +586,10 @@ func (d *staging) unlink(name string) error {
 	return nil
 }
 
-// rmdir removes the entry name when it is an empty directory.
-func (d *staging) rmdir(name string) error {
-	if err := unix.Unlinkat(d.fd, name, unix.AT_REMOVEDIR); err != nil {
-		return &os.PathError{Op: "remove", Path: name, Err: err}
-	}
-	return nil
-}
-
 // names lists the entries of the directory, in the order of their names:
 // what is done with them one after the other (clean) is done in the same
 // order in every run and on every system, whatever order the file system
-// gives them in. (The names of directories on their way in or out hold
-// the time: in the file system's order, two recoveries of the same stop
-// went through the same entries in different orders.)
+// gives them in.
 func (d *staging) names() ([]string, error) {
 	fd, err := unix.Openat(d.fd, ".", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_CLOEXEC, 0)
 	if err != nil {

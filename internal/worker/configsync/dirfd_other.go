@@ -105,11 +105,11 @@ func (t tree) proven(p string) error {
 // name: intent before (with no identity: the directory is made at its
 // name here, and has none before), outcome after, with the identity read
 // by name after the making (W6).
-func (t tree) makeLevel(_ *staging, _, level string, intent func(id string) error, outcome func(id string, made bool) error) error {
+func (t tree) makeLevel(level string, intent func() error, outcome func(id string, made bool) error) error {
 	if err := t.reach(path.Dir(level)); err != nil {
 		return err
 	}
-	if err := intent(""); err != nil {
+	if err := intent(); err != nil {
 		return err
 	}
 	err := t.check("mkdir", level)
@@ -286,18 +286,6 @@ func (d *staging) unlink(name string) error {
 		return err
 	}
 	if info.IsDir() {
-		return &os.PathError{Op: "remove", Path: name, Err: errUnsafePath}
-	}
-	return d.r.Remove(name)
-}
-
-// rmdir removes the entry name when it is an empty directory.
-func (d *staging) rmdir(name string) error {
-	info, err := d.r.Lstat(name)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() {
 		return &os.PathError{Op: "remove", Path: name, Err: errUnsafePath}
 	}
 	return d.r.Remove(name)

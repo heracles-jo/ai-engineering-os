@@ -5,9 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
-	"strconv"
 	"strings"
-	"time"
 )
 
 // The directories on the way to a path (ADR-037 W1–W6, and "한 단계의 기록
@@ -56,8 +54,12 @@ import (
 // they tell of; two are facts, what the Worker did; dirNot says that the
 // act of the intent before it was not made.
 const (
-	// dirMaking: the directory ID, made in the staging directory and
-	// held, is about to get the name. On the disk before the rename.
+	// dirMaking: a directory is about to be made at the name. On the disk
+	// before the making. It tells no identity: the directory has none
+	// before it is made. (A build before the ninth review made the
+	// directory in the staging directory first and told its identity
+	// here; so does no build now. Where the system gives no identity, W6,
+	// there is none to tell.)
 	dirMaking = "making"
 	// dirMade: the directory ID has the name, and is of the Worker's own
 	// making. On the disk before anything is moved into it.
@@ -182,11 +184,14 @@ func (p *placer) madeHere(level, id string) bool {
 // settle concludes an intent of level that has no outcome in the journal
 // (a stop came between the two, or the outcome was not on the disk yet),
 // from what the level holds now: the directory id, or nothing (there
-// false). The directory of a making that has the name was made; the
-// directory of a removal that still has the name was not removed. Each of
-// these two is on the disk before the caller goes on: what follows moves
-// through the directory. The other two say what the intent and the level
-// say together already.
+// false). A making that told no identity is concluded not made, whatever
+// the name has now (where the system gives identities); one that told it,
+// or of a system without identities, was made when the name has the
+// directory. The directory of a removal that still has the name was not
+// removed. A making concluded made and a removal concluded not made are
+// on the disk before the caller goes on: what follows moves through the
+// directory. The others say what the intent and the level say together
+// already.
 func (p *placer) settle(level, id string, there bool) error {
 	e := p.wayOf(level).pending
 	if e == nil {
@@ -195,7 +200,16 @@ func (p *placer) settle(level, id string, there bool) error {
 	// With no identity (W6), a directory at the name is the one.
 	is := there && (id == e.ID || id == "" || e.ID == "")
 	switch {
+	case e.State == dirMaking && e.ID == "" && id != "":
+		// The making tells no identity, and the system gives one: the
+		// directory was made at its name, and the stop came before the
+		// Worker read which one the name has. Nothing says the one there
+		// now is of the Worker's making: it is not (it is used as any
+		// directory found there, and the Worker does not remove it).
+		return p.note(dirEvent{Path: level, State: dirNot}, false)
 	case e.State == dirMaking && is:
+		// Of a system that gives no identity, or of a build that made the
+		// directory in the staging directory and told its identity.
 		made := e.ID
 		if made == "" {
 			made = id
@@ -347,26 +361,6 @@ func (p *placer) seen(at string, st *step, back bool) (*pin, error) {
 	return h, err
 }
 
-// ownDir says whether h, an entry of the staging directory, is a
-// directory the journal tells of: one the Worker made there to give it a
-// name in the scope (dirMaking), and that did not get it. (A record of a
-// build before the states is of a directory that build moved there to
-// remove it.)
-func (p *placer) ownDir(h *pin) bool {
-	if h.f == nil || h.o.ID == "" || h.o.Sum != unsafe {
-		return false
-	}
-	if info, err := h.f.Stat(); err != nil || !info.IsDir() {
-		return false
-	}
-	for _, e := range p.j.Dirs {
-		if e.ID == h.o.ID && (e.State == dirMaking || e.State == "") {
-			return true
-		}
-	}
-	return false
-}
-
 // unproven is the one reaction to a way that is not proven (W4). Where
 // nothing of the application is at the path, the move was not made, and
 // the change is refused. Else the step says so, durably, before anything
@@ -432,12 +426,6 @@ func (p *placer) note(e dirEvent, durable bool) error {
 	return p.sync()
 }
 
-// dirName is a name of the staging directory for a directory on its way
-// in or out, that nothing there has.
-func (p *placer) dirName() string {
-	return "dir-" + strconv.Itoa(len(p.j.Dirs)) + "-" + strconv.FormatInt(time.Now().UnixNano(), 36)
-}
-
 // wayTries bounds how often a level is looked at again after somebody
 // made it in the instant the Worker did.
 const wayTries = 4
@@ -464,12 +452,9 @@ func (p *placer) makeWay(at string, st *step, back bool) error {
 			if p.broken != nil {
 				return p.broken
 			}
-			if err := p.ensure(); err != nil {
-				return err
-			}
-			err = via.makeLevel(p.d, p.dirName(), level,
-				func(id string) error {
-					return p.note(dirEvent{Path: level, ID: id, State: dirMaking}, true)
+			err = via.makeLevel(level,
+				func() error {
+					return p.note(dirEvent{Path: level, State: dirMaking}, true)
 				},
 				func(id string, made bool) error {
 					if made {
