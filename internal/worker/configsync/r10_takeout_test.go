@@ -513,3 +513,40 @@ func TestR10ASaveTakenOutByAnUndoingGoesBackAfterTheLogLostItsEnd(t *testing.T) 
 		t.Errorf("kept %+v: the save is the user's at its path", got)
 	}
 }
+
+// A save by rename that lands while the record of the removal is written,
+// at each of the writes there are before the move: the Worker looks at the
+// path once more, and does not move the save out of its place to give it
+// back. (Only a save in the instant between that look and the move is
+// taken out, and goes back: the matrix has those.)
+func TestR10ASaveBeforeTheLastLookIsNeverMoved(t *testing.T) {
+	t.Parallel()
+	for k := 1; ; k++ {
+		e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "B\n"}, map[string]string{"b.md": "B\n"})
+		writes, moves, saved := 0, 0, false
+		e.syncer.fault = func(step, p string) error {
+			switch {
+			case p != "a.md":
+			case step == "rename":
+				moves++
+			case step == "journal" && moves == 0:
+				if writes++; writes == k {
+					saved = true
+					saveByRename(t, e.path("personal/a.md"), "mine\n")
+				}
+			}
+			return nil
+		}
+		_ = e.once()
+		if !saved {
+			if k == 1 {
+				t.Fatal("nothing is recorded before the move: the test does not run what it names")
+			}
+			return
+		}
+		if moves != 0 {
+			t.Errorf("saved at write %d: %d moves at the path", k, moves)
+		}
+		e.holds("personal/a.md", "mine\n")
+	}
+}
