@@ -302,6 +302,10 @@ type Syncer struct {
 	// (one written again goes later). A file that is done is not held for
 	// one that keeps changing. New and Run make it deferMost quiet times.
 	groupWait time.Duration
+	// outgoing is, by state directory of a scope, that a git command of
+	// the proposal built there last met its deadline, in this process:
+	// the objects it had written are still there (propose).
+	outgoing map[string]bool
 	// began is when the look that runs began: the memories of failures
 	// count from it, as the interval does.
 	began time.Time
