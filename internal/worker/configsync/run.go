@@ -706,18 +706,22 @@ type observation struct {
 	sum string
 }
 
-// readAt is what a glance read in a file, and the size and modification
-// time the file had then. A glance reads a file of the owner's own scope
-// when it sees it for the first time, or with another size or time than
-// it had when it was read: a file it can tell from others, ordinary, and
-// no larger than a revision takes (measure reads no other). That is the
-// content a file that is moved afterwards is held against (arrived). A
-// file written again to the same size with its time set back is not read
-// again, and need not be: what a look reads in it then is not what the
-// glance read.
+// readAt is what a glance read in a file, and the stamp the file had then
+// (stampOf, all of it). A glance reads a file of the owner's own scope
+// when it sees it for the first time, or with another stamp than it had
+// when it was read: a file it can tell from others, ordinary, and no
+// larger than a revision takes (measure reads no other). What a glance
+// read in a file where it was before it was moved is what the file is
+// held against once it is seen in place (wholeAt, arrived). The reading
+// holds for that stamp only, the inode change time included: a file
+// written again to the same size with its modification time set back has
+// another, and is read again (Codex round 10, R9-M3: kept for its size
+// and time, a reading of half a draft passed for what the whole draft
+// held). So is a file that was only moved, since a move changes the
+// inode change time too: it is read where it is, and that is held
+// against what it held where it was.
 type readAt struct {
-	sum         string
-	size, mtime int64
+	sum, stamp string
 }
 
 // reading returns what glanceScope calls for every file it sees in the
@@ -734,8 +738,8 @@ func (s *Syncer) reading() (read func(root *os.Root, name string, o *observation
 		if !ok {
 			had, ok = s.read[o.id]
 		}
-		if !ok || had.size != o.size || had.mtime != o.mtime {
-			had = readAt{size: o.size, mtime: o.mtime}
+		if !ok || had.stamp != o.stamp {
+			had = readAt{stamp: o.stamp}
 			if sum, _, err := (tree{root: root}).measure(name); err == nil && sum != unsafe && sum != absent {
 				had.sum = sum
 			}
