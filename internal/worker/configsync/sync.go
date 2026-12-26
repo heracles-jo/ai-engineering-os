@@ -525,7 +525,8 @@ func (s *Syncer) Once(ctx context.Context) error {
 		}
 		seen[sc.Kind] = true
 		if err := s.follow(ctx, sc, name, listing.Keys); err != nil && !contextErr(ctx, err) {
-			s.log.Warn("a scope was not followed this time", "scope", sc.ID, "kind", sc.Kind, "errorClass", telemetry.Class(err))
+			cause := causeOf(err)
+			s.log.Warn("a scope was not followed this time", "scope", sc.ID, "kind", sc.Kind, "errorClass", telemetry.Class(err), "cause", cause)
 			if first == nil {
 				first = err
 			}
@@ -599,10 +600,14 @@ func (e *notAllowed) Unwrap() error { return e.err }
 // that had no answer. ok is false for any other err.
 func unlessAllowed(err error) (out error, ok bool) {
 	var no *notAllowed
-	if !errors.As(err, &no) {
+	switch {
+	case !errors.As(err, &no):
 		return nil, false
+	case no.err == nil:
+		return nil, true
 	}
-	return no.err, true
+	// As it is: the log names its cause by that (causeOf).
+	return no, true
 }
 
 // begin is the question of this look, put now where this run has not
@@ -2569,7 +2574,8 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, l *ledg
 		// after the retry time (stalled) takes them up again before it
 		// does anything else, and the looks before it leave the scope
 		// alone.
-		s.log.Error("an application could not be undone", "scope", from.ScopeID, "errorClass", telemetry.Class(notUndone.err))
+		cause := causeOf(notUndone.err)
+		s.log.Error("an application could not be undone", "scope", from.ScopeID, "errorClass", telemetry.Class(notUndone.err), "cause", cause)
 	}
 	return err
 }

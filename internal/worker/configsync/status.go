@@ -52,6 +52,64 @@ func refusalIn(scopeID, kind, dir, target string, root *os.Root) Unsupported {
 	return u
 }
 
+// The causes the Worker's log names, in the field "cause", where a scope
+// was not followed or an application could not be undone (ADR-024: each
+// is a constant; no text of an error, no path). The class of the error
+// (errorClass) says "internal" of all of them, which told nobody which
+// (Codex round 10, R10-M2). docs/runbooks/RECOVERY.md says what a person
+// does about each, and a test holds the two together.
+const (
+	// The file system of the scope's directory gave no answer when it
+	// was asked whether the Worker can sync there.
+	CauseUnasked = "filesystem.unasked"
+	// A journal is left that was written in another directory than the
+	// one given for the scope.
+	CauseOtherDirectory = "journal.other_directory"
+	// The same, told by time: the scope's directory was made after the
+	// journal, or its file system does not say when it was made.
+	CauseRootMadeLater = "journal.directory_made_later"
+	CauseRootUndated   = "journal.directory_undated"
+	// A directory above a path of the application is not shown to be the
+	// one the Worker worked in: it was made after the journal, its file
+	// system does not say when it was made, or it is another.
+	CausePathMadeLater = "path.directory_made_later"
+	CausePathUndated   = "path.directory_undated"
+	CausePathUnproven  = "path.directory_unproven"
+	// An application that did not end is left, and is not taken up now.
+	CauseUnfinished = "application.unfinished"
+	// None of these.
+	CauseOther = "other"
+)
+
+// causeOf is the cause the log names for err: one of the constants
+// above.
+func causeOf(err error) string {
+	var notUndone *errNotUndone
+	if errors.As(err, &notUndone) {
+		err = notUndone.err
+	}
+	var no *notAllowed
+	switch {
+	case errors.As(err, &no):
+		return CauseUnasked
+	case errors.Is(err, errRootReborn):
+		return CauseRootMadeLater
+	case errors.Is(err, errRootUndated):
+		return CauseRootUndated
+	case errors.Is(err, errOtherDirectory):
+		return CauseOtherDirectory
+	case errors.Is(err, errReborn):
+		return CausePathMadeLater
+	case errors.Is(err, errUndated):
+		return CausePathUndated
+	case errors.Is(err, errUnproven):
+		return CausePathUnproven
+	case errors.Is(err, errUnfinished):
+		return CauseUnfinished
+	}
+	return CauseOther
+}
+
 // ErrUnasked says the file system of a scope's directory could not be
 // asked whether the Worker can sync there: no answer is no permission,
 // and nothing is done in the directory (Codex R9-H4).
@@ -76,11 +134,20 @@ func refusedRoot(scopeID, kind, dir, target string, root *os.Root) error {
 
 // refusedDir is refusedRoot of the directory target, for the status. A
 // directory that is not there, or is none, is not asked and not refused.
-// Where the file system answered that the Worker can sync there, waiting
-// says whether an application that did not end waits there for a person
+// One that cannot be looked at (a directory on the way that may not be
+// passed, an error of the disk) was not asked: ErrUnasked, as the Worker
+// does nothing there either (Codex round 10, R10-M2: it was taken for a
+// directory that is not there, and the status said nothing). Where the
+// file system answered that the Worker can sync there, waiting says
+// whether an application that did not end waits there for a person
 // (waitingIn).
 func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
-	if info, err := os.Lstat(target); err != nil || !info.IsDir() {
+	switch info, err := os.Lstat(target); {
+	case errors.Is(err, fs.ErrNotExist):
+		return "", nil
+	case err != nil:
+		return "", fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
+	case !info.IsDir():
 		return "", nil
 	}
 	opened, err := os.OpenRoot(target)
@@ -126,7 +193,7 @@ func waitingIn(dir string, root *os.Root) string {
 		return ""
 	}
 	sort.Strings(paths)
-	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew, or its file system does not say when it was made). Nothing is done in this scope until a person ends it: docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로'; the Worker's log says which directory and why"
+	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew, or its file system does not say when it was made). Nothing is done in this scope until a person ends it: docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로'; the Worker's log says why in the field cause of 'an application could not be undone' and 'a scope was not followed this time'"
 }
 
 // Error is what a person is told: the directory, the reason, and what to
