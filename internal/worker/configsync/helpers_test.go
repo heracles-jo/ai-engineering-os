@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
@@ -285,12 +286,13 @@ func (p *plane) publish(sc *Scope, files map[string]string) *Revision {
 }
 
 // commit makes the commit that the author's Commit makes of files on
-// parent (the files and the manifest that describes them), and returns it
-// with the hash of its manifest. It writes the files into the author's
-// repository with one git command, where Commit starts one for each file:
-// a revision of as many files as one may hold then took twenty seconds to
-// make, in which the test asked nothing of the Worker, and the processes
-// it started were time taken from every other test of the package.
+// parent (the files and the manifest that describes them: the same tree),
+// and returns it with the hash of its manifest. One git command writes
+// the files, the trees and the commit (git fast-import), where Commit
+// starts one for each file and each directory: a revision of as many
+// files as one may hold then took twenty seconds to make, in which the
+// test asked nothing of the Worker, and starting a process is what the
+// tests of this package wait for most (they start them one at a time).
 func (p *plane) commit(parent string, files map[string]string) (string, [32]byte) {
 	p.t.Helper()
 	contents := make(map[string][]byte, len(files)+1)
@@ -304,56 +306,34 @@ func (p *plane) commit(parent string, files map[string]string) (string, [32]byte
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	// The contents as files of a directory, for git to read by name: the
-	// names are numbers, since a path of a revision may hold what a list
-	// of names, one to a line, does not carry.
-	dir := p.t.TempDir()
-	var list strings.Builder
-	for i, name := range names {
-		file := filepath.Join(dir, strconv.Itoa(i))
-		if err := os.WriteFile(file, contents[name], 0o600); err != nil {
-			p.t.Fatal(err)
-		}
-		list.WriteString(file + "\n")
-	}
-	ids := strings.Fields(p.author.Git([]byte(list.String()), "hash-object", "-w", "--no-filters", "--stdin-paths"))
-	if len(ids) != len(names) {
-		p.t.Fatalf("git wrote %d of %d files", len(ids), len(names))
-	}
-	blobs := make(map[string]string, len(names))
-	for i, name := range names {
-		blobs[name] = ids[i]
-	}
-	args := []string{"-c", "user.name=author", "-c", "user.email=author@example.invalid", "commit-tree", "-m", "revision"}
+	var in bytes.Buffer
+	in.WriteString("commit refs/aeos-test/made\nmark :1\n")
+	in.WriteString("committer author <author@example.invalid> " + strconv.FormatInt(time.Now().Unix(), 10) + " +0000\n")
+	in.WriteString("data 9\nrevision\n")
 	if parent != "" {
-		args = append(args, "-p", parent)
+		in.WriteString("from " + parent + "\n")
 	}
-	return p.author.Git(nil, append(args, p.treeOf(names, blobs, ""))...), hash
-}
-
-// treeOf writes the tree of the files names, which are below the
-// directory under ("" for the top), each the blob blobs names, and returns
-// its id.
-func (p *plane) treeOf(names []string, blobs map[string]string, under string) string {
-	p.t.Helper()
-	var lines, dirs []string
-	below := map[string][]string{}
-	for _, n := range names {
-		name, _, deeper := strings.Cut(strings.TrimPrefix(n, under), "/")
-		switch {
-		case !deeper:
-			lines = append(lines, "100644 blob "+blobs[n]+"\t"+name)
-		case below[name] == nil:
-			dirs = append(dirs, name)
-			fallthrough
-		default:
-			below[name] = append(below[name], n)
+	in.WriteString("deleteall\n")
+	for _, name := range names {
+		if strings.HasPrefix(name, `"`) || strings.Contains(name, "\n") {
+			// A name git reads only in quotes: the author's Commit
+			// does not write one either.
+			p.t.Fatalf("the test's Control Plane does not write a file named %q", name)
 		}
+		in.WriteString("M 100644 inline " + name + "\ndata " + strconv.Itoa(len(contents[name])) + "\n")
+		in.Write(contents[name])
+		in.WriteString("\n")
 	}
-	for _, name := range dirs {
-		lines = append(lines, "040000 tree "+p.treeOf(below[name], blobs, under+name+"/")+"\t"+name)
+	marks := filepath.Join(p.t.TempDir(), "marks")
+	// --force: the name the commits are made under is one for all, and
+	// a commit need not follow the one made before it.
+	p.author.Git(in.Bytes(), "-c", "fastimport.unpackLimit=0", "fast-import", "--quiet", "--force", "--export-marks="+marks)
+	made, err := os.ReadFile(marks)
+	commit, found := strings.CutPrefix(strings.TrimSpace(string(made)), ":1 ")
+	if err != nil || !found {
+		p.t.Fatalf("git fast-import told no commit: %q, %v", made, err)
 	}
-	return p.author.Git([]byte(strings.Join(lines, "\n")+"\n"), "mktree", "--missing")
+	return commit, hash
 }
 
 // resign signs the head of sc again after a test changed it.
