@@ -63,6 +63,16 @@ var protoBatches = []protoBatch{
 		[][2]string{{"e/x.md", ""}, {"e/y.md", "B\n"}, {"r.md", "B\n"}}},
 	{"a file moved to another directory", map[string]string{"p/x.md": "A\n", "top.md": "t\n"},
 		[][2]string{{"p/x.md", ""}, {"q/x.md", "A\n"}}},
+	// Several directories of one depth, whose makings and removals are
+	// told together (makeWays, clearWays): an interruption between the
+	// acts of one depth leaves several intents without an outcome, some
+	// acted on and some not.
+	{"three directories made, one of them nested", map[string]string{"top.md": "t\n"},
+		[][2]string{{"a/x.md", "A\n"}, {"b/y.md", "B\n"}, {"c/d/z.md", "C\n"}}},
+	{"three directories emptied, one of them nested", map[string]string{"a/x.md": "A\n", "b/y.md": "B\n", "c/d/z.md": "C\n", "top.md": "t\n"},
+		[][2]string{{"a/x.md", ""}, {"b/y.md", ""}, {"c/d/z.md", ""}}},
+	{"two directories emptied and two made", map[string]string{"p/x.md": "A\n", "q/y.md": "B\n", "top.md": "t\n"},
+		[][2]string{{"p/x.md", ""}, {"q/y.md", ""}, {"r/x.md", "A\n"}, {"s/y.md", "B\n"}}},
 }
 
 // to is what the directory holds when the revision is applied.
@@ -188,12 +198,18 @@ func (c *protoCell) run(f protoFault) (hit, ran bool) {
 		if n == f.at {
 			hit = true
 			// The record that a directory was made is written right
-			// after the making (the seam "note" after the seam "mkdir"),
-			// and flushed right after that.
+			// after the making (the seam "note" after the seam "mkdir"):
+			// interrupted there, it is not written. The records of the
+			// makings of one depth are flushed together, so a stop of
+			// the machine loses the record of every directory made since
+			// the log was last flushed.
 			if made := n - 1; made >= 0 && events[made].step == "mkdir" && step == "note" && p == events[made].path {
 				c.stays(p)
-			} else if made := n - 2; f.how == protoStop && made >= 0 && events[made].step == "mkdir" && step == "flush" {
-				c.stays(events[made].path)
+			}
+			for k := n - 1; f.how == protoStop && k >= 0 && events[k].step != "flush"; k-- {
+				if events[k].step == "mkdir" {
+					c.stays(events[k].path)
+				}
 			}
 			switch f.how {
 			case protoDeath:
@@ -447,11 +463,13 @@ func TestTheDirectoryProtocolEndsByItself(t *testing.T) {
 }
 
 // TestTheDirectoryProtocolEndsAfterASecondStop: the batches that empty a
-// directory and fill it again, stopped at every boundary, and the start
-// after that stopped again at every boundary of its own.
+// directory and fill it again, and the one that empties two directories
+// and makes two (several intents of one depth without an outcome),
+// stopped at every boundary, and the start after that stopped again at
+// every boundary of its own.
 func TestTheDirectoryProtocolEndsAfterASecondStop(t *testing.T) {
 	t.Parallel()
-	for _, b := range protoBatches[:2] {
+	for _, b := range append(protoBatches[:2:2], protoBatches[len(protoBatches)-1]) {
 		for _, how := range []string{protoDeath, protoStop} {
 			t.Run(b.name+", "+how, func(t *testing.T) {
 				t.Parallel()
