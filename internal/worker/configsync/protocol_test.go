@@ -345,8 +345,9 @@ func (c *protoCell) left() (death, stop string) {
 }
 
 // onDisk is a digest of every name under the directories tops with what is
-// there: its identity, mode and content (but for the content of what
-// except names, nil for none). It is compared within one test directory:
+// there: its identity, when it was made (which a recovery judges by too:
+// Codex R12-M2), its mode, and its content or where a link leads (but for
+// the content of what except names, nil for none). It is compared within one test directory:
 // where it is the same at two boundaries of a run, a Worker that starts
 // after a stop at the one starts from what it finds after a stop at the
 // other, and one of the two stops is run.
@@ -362,7 +363,16 @@ func onDisk(t *testing.T, except func(p string) bool, tops ...string) string {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(sum, "%q %s %s\n", p, info.Mode(), fileID(info))
+			born, err := bornNamed(p)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(sum, "%q %s %s %s\n", p, info.Mode(), fileID(info), born)
+			if info.Mode()&fs.ModeSymlink != 0 {
+				to, err := os.Readlink(p)
+				fmt.Fprintf(sum, "%q\n", to)
+				return err
+			}
 			if !info.Mode().IsRegular() || (except != nil && except(p)) {
 				return nil
 			}
