@@ -363,3 +363,14 @@ README 방문자가 프로젝트 소개 초기부터 AEOS의 핵심 차별점과
 | 9 | 개선 결과를 다시 평가하고 경험으로 축적하는 순환 (37행) | EVOLUTION 2행의 상태, EVALUATION 4행(후보의 평가)과 2행의 layer 6, SDLC 2행(observe→knowledge), POL-021(배포→학습) | 후보의 평가는 있다. 평가한 결과를 다시 경험으로 저장한다는 것은 이 저장소 자신의 개발에 대해서만 적혀 있다(SELF_DEVELOPMENT_RUNBOOK 49–51행) | P6 |
 
 `docs/architecture/DIAGRAMS.md`의 10절과 11절은 이 표의 2·3·5·6·8·9번에 해당하는 곳을 "not yet specified"로 표시해 그렸다.
+
+### 덧붙임 (2026-12-26, 2차 독립 리뷰 뒤) — 위 읽기와 표의 정정
+
+위의 글과 표는 고치지 않고 여기에 더한다. 아래와 위가 다르면 아래가 맞다. 소유자의 원문 셋은 그대로다.
+
+- **"바꾸지 않는 것"의 정정**: 위에서 "PRD, 명세, ADR, 정책, 로드맵, acceptance case, task 목록은 고치지 않았다"고 적은 것은 제품 요구에 대한 말이다. 이 pull request 전체로 보면 `docs/specifications/SDLC.md`에 한 줄(6행)이 더해져 있다: 1차 때 넣은, 문서 최신화 규칙이 AGENTS.md에 있다고 가리키는 문장이다. 명세의 제품 요구와 gate 기준, PRD, ADR, 정책, 로드맵, acceptance case, task 목록은 바뀌지 않았다.
+- **표 3번의 정정**: "팀에서 조직으로 올리는 절차가 없다"는 원문 3이 요구한 것이 아니다. 원문 3이 드는 것은 "개인별·팀별·조직별 지식 및 기억 관리"(28행)와 "검증된 개인 지식의 권한 기반 조직 지식 공유"(35행)다. 팀에서 조직으로의 승격은 이 기록의 작성자가 더한 추론이었으므로 차이로 세지 않는다. 3번의 차이는 둘이다: 팀 기억의 범위가 KNOWLEDGE 명세에 없다, 조직 기억은 어느 문서에도 이름이 없다. TENANT 3행이 적는 공유는 personal과 enterprise 기억 사이의 것이고, enterprise의 어느 범위(팀, 조직)가 받는지는 적지 않는다.
+- **표 7번의 정정**: "자체 개발은 P5"는 정확하지 않다. 이 저장소의 자체 개발은 P4-000에서 시작한다(ROADMAP 40행, EVOLUTION 5행: separate worktree, no live credentials, external CI, protected branch independent approval). canary와 production 승격이 P5다. POL-027의 최초 도입 Phase는 P5로 적혀 있다.
+- **표 9번의 정정**: "기존 설계에 있는 것"에 더한다 — KNOWLEDGE 3행의 entity 종류 Evaluation과 Skill, edge LEARNED_FROM과 VERIFIED_BY. EVOLUTION 2행의 version이 갖는 evidence와 evaluation refs. "이 저장소 자신의 개발에 대해서만 적혀 있다(SELF_DEVELOPMENT_RUNBOOK 49–51행)"는 지나친 말이었다: 그 runbook의 31행(단계 14)과 49–51행이 적는 것은 개발 결과의 기록이 P4에서 기억과 지식으로 쌓이고 P6에서 평가된다는 것이고, 개선을 평가한 결과를 다시 경험으로 저장한다는 문장은 거기에도 없다. 이것들은 그 순환의 부분적인 기반이다. 없는 것은 그 순환을 적은 문장이다.
+- **더하는 행 (36행의 선제적 지원)**: 위에서 "선제적 지원(36행)도 있다(POL-017, EVOLUTION 3행)"고 적었다. 있는 것은 목표·event·일정에서 시작하는 능동 실행 scheduler다. 36행은 "축적된 지식을 활용한" 지원을 말하는데, 능동 실행이 저장된 지식을 쓴다는 문장은 명세에 없다. 차이로 더한다: 검토를 제안하는 Phase는 P6.
+- **문서에서 구분한 방식**: README(네 언어)의 Technical Differentiation을 둘로 나누었다. "Specified in the design"에는 명세나 정책이 적고 있는 것만 두고 상태(Planned)와 로드맵·task 목록의 Phase를 적었다. "Direction awaiting specification"에는 이 표의 차이를 두었고 상태와 일정이 없다: 마지막 열은 "검토를 제안하는 Phase"이며 약속도 로드맵의 일부도 아니라고 적었다. Vision 표도 "명세된 것"과 "명세를 기다리는 것"을 다른 열로 나누었다. `docs/architecture/DIAGRAMS.md` 10절과 11절에서는 어떤 명세도 적지 않는 화살표(팀 기억과 조직 기억에서 진화로 가는 것, 팀에서 조직으로의 승격)를 뺐고, 원문 3이 방향을 말하는 것(32·33·36·37행, 28·35행)만 "not yet specified"로 표시해 남겼다. 10절의 출처 metadata(consent, scope, licence, classification)는 KNOWLEDGE 2행이 적는 기록 항목이며 gate로 그리지 않았다. 위 표 아래의 문장("10절과 11절은 이 표의 2·3·5·6·8·9번에 해당하는 곳을 … 표시해 그렸다")은 이 문단으로 바꾸어 읽는다.
