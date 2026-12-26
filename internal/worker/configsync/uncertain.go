@@ -30,10 +30,33 @@ import (
 // TestR5S2TheRecordIsAskedInOnePlace holds the rest of the package to
 // that: a consumer that is added and reads the map for itself fails it.
 
-// waits says whether the path p waits for the user in l.
+// waits says whether the path p waits for the user in l: it is marked, or
+// a path above it is. What stands at a marked path may be a directory, and
+// nobody proved what is in it (one somebody put where the Worker's staged
+// file was, or at the path in the instant of a move: Codex R9-H1, R9-H2):
+// nothing below a marked path is published, and nothing is put there,
+// until the user resolves the path.
 func (l ledger) waits(p string) bool {
-	_, waits := l.Uncertain[p]
-	return waits
+	if len(l.Uncertain) == 0 {
+		return false
+	}
+	for at := p; ; {
+		if l.marks(at) {
+			return true
+		}
+		i := strings.LastIndexByte(at, '/')
+		if i < 0 {
+			return false
+		}
+		at = at[:i]
+	}
+}
+
+// marks says whether the path p itself is marked in l: what a command
+// resolves.
+func (l ledger) marks(p string) bool {
+	_, marked := l.Uncertain[p]
+	return marked
 }
 
 // lastFound says whether the path p, which waits for the user in l, holds
