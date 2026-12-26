@@ -307,8 +307,48 @@ func newEnv(t *testing.T) *env {
 		shared:   &Scope{ID: spectest.ID('s', 2), Kind: "tenant"},
 	}
 	p.scopes = []*Scope{e.shared, e.personal}
+	e.unflushed()
 	e.syncer = e.newSyncer()
 	return e
+}
+
+// recordDirs are the directories of e's records: the one of the Worker's
+// own, and one for each of its two scopes.
+func (e *env) recordDirs() []string {
+	at := filepath.Join(e.stateDir, ledgerDir)
+	return []string{at, filepath.Join(at, e.personal.ID), filepath.Join(at, e.shared.ID)}
+}
+
+// unflushed leaves out the flush to the disk of what e's Worker writes of
+// its records (unsyncedDirs): the journal, its log, the record of a scope,
+// and their names. No test here stops the machine, so none can see what a
+// flush does; each record flushed costs it, and every other test of the
+// package, the time the drive takes (on macOS a flush of its whole cache).
+// What a test does see of a flush is there as before: the log's flushes
+// are told (Syncer.flushed) and can fail (logSyncFaults) whether or not
+// the drive is asked, and the scope's own files and directories are
+// flushed for real in every test, at their steps of the seam.
+//
+// The flushes of the records are made for real where a test runs the
+// Worker as it runs (start: Run, with the product's own waits) and where
+// one makes the flush of the names fail (failFlush): flushes says so.
+func (e *env) unflushed() {
+	dirs := e.recordDirs()
+	for _, d := range dirs {
+		unsyncedDirs.Store(d, true)
+	}
+	e.t.Cleanup(func() {
+		for _, d := range dirs {
+			unsyncedDirs.Delete(d)
+		}
+	})
+}
+
+// flushes makes e's Worker flush its records as the Worker does.
+func (e *env) flushes() {
+	for _, d := range e.recordDirs() {
+		unsyncedDirs.Delete(d)
+	}
 }
 
 // peer returns another PC of the same owner: directories of its own, the
@@ -323,6 +363,7 @@ func (e *env) peer() *env {
 		t: e.t, plane: p, stateDir: e.t.TempDir(), syncDir: filepath.Join(e.t.TempDir(), "sync"),
 		personal: e.personal, shared: e.shared,
 	}
+	other.unflushed()
 	other.syncer = other.newSyncer()
 	return other
 }

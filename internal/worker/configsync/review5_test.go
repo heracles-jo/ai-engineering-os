@@ -32,6 +32,8 @@ func (e *env) recordsOf(sc *Scope) string {
 func (e *env) failFlush(sc *Scope, when func() bool) *bool {
 	e.t.Helper()
 	dir, failed := e.recordsOf(sc), false
+	// The flush that fails is one that is made.
+	unsyncedDirs.Delete(dir)
 	syncFaults.Store(dir, func() error {
 		if failed || !when() {
 			return nil

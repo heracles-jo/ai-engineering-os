@@ -263,6 +263,8 @@ func (e *env) run(how string, interval time.Duration, set func(*served)) *runnin
 // start is run without the looks before.
 func (e *env) start(how string, interval time.Duration, set func(*served)) *running {
 	e.t.Helper()
+	// The Worker as it runs: its records are flushed.
+	e.flushes()
 	srv := &served{mu: &sync.Mutex{}, p: e.plane, how: how}
 	if set != nil {
 		set(srv)
