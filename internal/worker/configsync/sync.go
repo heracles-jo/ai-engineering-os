@@ -917,18 +917,31 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// Whether the changes are the ones of the look before does not
 		// depend on the revision they are made on: a scope that moves
 		// often does not keep this PC from publishing.
-		// What may be published: the ripe changes, all of them or, when
-		// the rest keeps changing, those alone (settled).
-		sub := lc.only(s.settled(sc.ID, l, lc, current))
-		said := statementOf(l.GitCommit, sub.changes)
-		// Forgotten at its time, or when something else may be sent:
-		// not when nothing may be, for a moment.
-		if f, ok := s.failed[sc.ID]; ok && ((len(sub.changes) > 0 && f.said != said) || !s.began.Before(f.until)) {
-			delete(s.failed, sc.ID)
-		}
-		// Proposals sent before and not answered are sent again at every
-		// look, whether or not anything changed here (publish).
-		if _, waits := s.failed[sc.ID]; current && (len(sub.changes) > 0 || len(l.proposals()) > 0) && !waits {
+		//
+		// When a part was published and became the revision followed,
+		// what is left is asked once more in this look (again): a rest
+		// that is ripe by then goes now, on that revision, and does not
+		// wait a quiet time and a whole look for it (it was read again
+		// after the part was sent, and is judged as any look judges it).
+		// Once: a look publishes twice at most, and what ripens after
+		// that is left to be confirmed, as before.
+		left := [...]time.Time{s.ripe, s.alone}
+		leftAny := s.unconfirmed
+		for again := false; ; {
+			// What may be published: the ripe changes, all of them or,
+			// when the rest keeps changing, those alone (settled).
+			sub := lc.only(s.settled(sc.ID, l, lc, current))
+			said := statementOf(l.GitCommit, sub.changes)
+			// Forgotten at its time, or when something else may be sent:
+			// not when nothing may be, for a moment.
+			if f, ok := s.failed[sc.ID]; ok && ((len(sub.changes) > 0 && f.said != said) || !s.began.Before(f.until)) {
+				delete(s.failed, sc.ID)
+			}
+			// Proposals sent before and not answered are sent again at
+			// every look, whether or not anything changed here (publish).
+			if _, waits := s.failed[sc.ID]; !current || (len(sub.changes) == 0 && len(l.proposals()) == 0) || waits {
+				break
+			}
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
 			rev := became.ID
 			if rev == "" {
@@ -969,8 +982,17 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			default:
 				s.log.Warn("changes were not published this time", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			}
+			sent := err == nil && became.ID != ""
 			if lc, _, err = t.survey(&l); err != nil {
 				return err
+			}
+			changed = true
+			if sent && !again {
+				// What this turn left to be confirmed is said anew by
+				// the question that follows.
+				again = true
+				s.unconfirmed, s.ripe, s.alone = leftAny, left[0], left[1]
+				continue
 			}
 			// What is left, and what changed while these were sent, keeps
 			// or begins its age. What was not sent for a failure or a
@@ -979,7 +1001,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			// confirmed). What was left when these were sent was left to
 			// be confirmed then, at the first time some of it may go.
 			s.settled(sc.ID, l, lc, current)
-			changed = true
+			break
 		}
 		if changed {
 			if err := l.save(dir); err != nil {
