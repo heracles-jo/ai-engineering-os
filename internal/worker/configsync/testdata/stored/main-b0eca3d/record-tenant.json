@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "scopeId": "73000000-0000-7000-8000-000000000002",
+  "kind": "tenant",
+  "revisionId": "72000000-0000-7000-8000-000000000001",
+  "seq": 1,
+  "gitCommit": "6398d1600ec5f455ca46554355944d8d0911bf1c",
+  "pack": "f240e381cc11064eec7c430d9e92e31c4d2e8386",
+  "files": {
+    "s.md": "0dccf1eda66b8a0a77a50c45af9900b2baedceba78515dbf58f7d6f70ab73187",
+    "t.md": "e7838f6c83a4c3ad2087bde0ab9186d4278dcacaf8d51067ce8805a354da9548",
+    "u.md": "f7c290d1d0dad48daf915503a7c7bf116cdde44bfbc9e0c27f1b8308b140c02b"
+  },
+  "drift": 2
+}
