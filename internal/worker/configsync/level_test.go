@@ -92,6 +92,15 @@ func (cells lvCells) settled(id, want, there, other string) lvCells {
 	return cells
 }
 
+// notMade returns cells where every column writes that what was intended
+// was not made, not flushed.
+func (cells lvCells) notMade() lvCells {
+	for k := range cells {
+		cells[k].note = dirNot
+	}
+	return cells
+}
+
 func lvRec(state, id string) dirEvent { return dirEvent{Path: "d", ID: id, State: state} }
 
 func lvLog(parts ...[]dirEvent) []dirEvent {
@@ -129,11 +138,10 @@ func TestWhatTheJournalAndTheDiskSayOfALevel(t *testing.T) {
 		{"3: removed, as the builds before the states told it", []string{lvW}, []dirEvent{{Path: "d", ID: lvW}}, lvGone},
 		{"3: removed, and a making that was not made", []string{lvW}, lvLog(removedW, []dirEvent{lvRec(dirMaking, lvZ), lvRec(dirNot, lvZ)}), lvGone},
 		{"3: made and removed again", []string{lvW}, lvLog(madeZ, []dirEvent{lvRec(dirRemoving, lvZ), lvRec(dirRemoved, lvZ)}), lvGone},
-		// Row 4: a making without its outcome.
-		{"4: a making without its outcome", []string{lvW}, lvLog(removedW, []dirEvent{lvRec(dirMaking, lvZ)}),
-			lvGone.settled(lvZ, lvProven, dirMade, dirNot)},
-		{"4: a making without its outcome, at the first look", nil, []dirEvent{lvRec(dirMaking, lvZ)},
-			lvAsIs.settled(lvZ, lvProven, dirMade, dirNot)},
+		// Row 4: a making without its outcome. Nothing at the name is
+		// evidence of it: it is not taken for the Worker's.
+		{"4: a making without its outcome", []string{lvW}, lvLog(removedW, []dirEvent{lvRec(dirMaking, "")}), lvGone.notMade()},
+		{"4: a making without its outcome, at the first look", nil, []dirEvent{lvRec(dirMaking, "")}, lvAsIs.notMade()},
 		// Row 5: a removal without its outcome.
 		{"5: a removal without its outcome", []string{lvW}, []dirEvent{lvRec(dirRemoving, lvW)},
 			lvGone.settled(lvW, lvProven, dirNot, dirRemoved)},
