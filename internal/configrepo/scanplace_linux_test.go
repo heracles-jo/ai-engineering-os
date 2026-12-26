@@ -70,7 +70,6 @@ func TestAnotherUserNeverGetsAScan(t *testing.T) {
 		t.Skip("needs TestHelperTaker beside it, as another user")
 	}
 	small := os.TempDir()
-	defer func() { _ = os.WriteFile("/tmp/stop", nil, 0o644) }()
 	t.Setenv("TMPDIR", os.Getenv("HOME")) // the test's own files
 	s, c := newRealStore(t), newClient(t)
 	place, err := newScanPlace(small, filepath.Join(s.root, "scanner"))

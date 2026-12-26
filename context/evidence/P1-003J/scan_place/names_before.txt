@@ -1,0 +1,27 @@
+# The first form of the tests on the code of 03ed7ad, with leftLockWait a variable (Mac 1, 2026-12-27). TestTheScansFilesAreNew became
+# TestNothingIsWrittenToWhatTookTheName: the same pipes and links, and a link to a directory. TestTheRootIsWhatIsHeld has nothing to run on there.
+--- FAIL: TestATakenNameNeverHoldsASweepUp (20.67s)
+    --- FAIL: TestATakenNameNeverHoldsASweepUp/a_pipe (10.33s)
+        scanplace_names_test.go:100: the sweep does not end
+    --- FAIL: TestATakenNameNeverHoldsASweepUp/a_link_to_a_pipe (10.33s)
+        scanplace_names_test.go:100: the sweep does not end
+--- FAIL: TestOnlyTheDirectoryItselfIsHeld (0.03s)
+    --- FAIL: TestOnlyTheDirectoryItselfIsHeld/a_link_to_a_directory (0.01s)
+        scanplace_names_test.go:146: held
+--- FAIL: TestTheScansFilesAreNew (10.65s)
+    --- FAIL: TestTheScansFilesAreNew/pipes (10.29s)
+        scanplace_names_test.go:188: the check does not end
+    --- FAIL: TestTheScansFilesAreNew/links (0.36s)
+        scanplace_names_test.go:194: the server's own file holds "# Notes\n", <nil>
+--- FAIL: TestWhoStoppedWaitingIsToldSo (0.23s)
+    --- FAIL: TestWhoStoppedWaitingIsToldSo/cancelled (0.00s)
+        scanplace_names_test.go:225: told configrepo: scanner self-test: configrepo: the secret scan could not be completed: the files could not be laid out in scanner/ of the configuration directory (--config-dir), where they are noted first: another process holds its lock, want "cancelled"
+    --- FAIL: TestWhoStoppedWaitingIsToldSo/out_of_time (0.00s)
+        scanplace_names_test.go:225: told configrepo: scanner self-test: configrepo: the secret scan could not be completed: the files could not be laid out in scanner/ of the configuration directory (--config-dir), where they are noted first: another process holds its lock, want "time"
+    --- FAIL: TestWhoStoppedWaitingIsToldSo/cancelled_before_the_lock (0.01s)
+        scanplace_names_test.go:236: told configrepo: the secret scan could not be completed: the files could not be laid out in the temporary directory (TMPDIR): another process holds its lock, want "cancelled"
+        scanplace_names_test.go:236: left in the temporary directory: [aeos-scan-32a7a9bab17d41334e08ff27c8dc77d4]
+        scanplace_names_test.go:236: left beside the scanner's files: [aeos-scan-32a7a9bab17d41334e08ff27c8dc77d4]
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	32.064s
+FAIL

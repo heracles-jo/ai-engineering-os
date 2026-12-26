@@ -4,6 +4,7 @@ package configrepo
 
 import (
 	"context"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -77,6 +78,24 @@ func TestAStartLeavesAnotherUsersDirectory(t *testing.T) {
 	}
 	if left := listed(t, filepath.Join(s.root, "scanner")); len(left) != 0 {
 		t.Errorf("the record stays: %v", left)
+	}
+}
+
+// Nor is such a directory locked for a moment: it may have taken the name
+// after the sweep looked at that. Needs root as well.
+func TestAnotherUsersDirectoryIsNotHeld(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root, to make a directory of another user")
+	}
+	dir := filepath.Join(t.TempDir(), "x")
+	if err := os.Mkdir(dir, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chown(dir, 12345, 12345); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := hold(context.Background(), dir, ""); !errors.Is(err, errNotHeld) {
+		t.Errorf("held with %v", err)
 	}
 }
 

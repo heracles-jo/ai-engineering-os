@@ -27,9 +27,6 @@ const (
 	// scanLockFile is the file dirlock keeps in a directory where the
 	// directory cannot be locked itself (Windows).
 	scanLockFile = "lock"
-	// leftLockWait is how long a sweep tries the lock of a layout it found,
-	// to see whether it is in use. Making a layout waits meanwhile.
-	leftLockWait = 100 * time.Millisecond
 	// abandonedAfter is how old a record is before it is not of a check in
 	// progress: longer than any request lasts. It matters for a record
 	// whose layout is not here to be seen: that of another server on the
@@ -47,6 +44,11 @@ const (
 // shorten it.
 var ownLockWait = 30 * time.Second
 
+// leftLockWait is how long a sweep tries the lock of a layout it found, to
+// see whether it is in use. Making a layout waits meanwhile. Tests lengthen
+// it.
+var leftLockWait = 100 * time.Millisecond
+
 var scanDirName = regexp.MustCompile(`^` + scanDirPrefix + `[0-9a-f]{32}$`)
 
 func isScanDir(name string) bool { return scanDirName.MatchString(name) }
@@ -55,8 +57,8 @@ func isScanDir(name string) bool { return scanDirName.MatchString(name) }
 // life. Tests put their own here, to have the space be full or to act in
 // between; nothing else sets them.
 var (
-	layScanFile   = os.WriteFile
-	layScanDir    = os.MkdirAll
+	layScanFile   = (*os.Root).WriteFile
+	layScanDir    = (*os.Root).MkdirAll
 	removeScanDir = os.RemoveAll
 	scanStep      = func(step, dir string) {}
 )
@@ -115,9 +117,14 @@ type layout struct {
 	dir    string
 	record string
 	// held is the directory itself, open: whatever happens to its name,
-	// and so that no other directory gets its number meanwhile.
+	// and so that no other directory gets its number meanwhile. The lock is
+	// of this, and the name is not opened a second time.
 	held   *os.File
 	unlock func()
+	// root is the same directory, for what is laid out in it: that is
+	// written there and not by the name, which a link or a pipe could have
+	// by then. A layout that is only to be removed has none.
+	root *os.Root
 }
 
 // make makes the directory of one layout. Its remove must be called on
@@ -130,6 +137,9 @@ func (p scanPlace) make(ctx context.Context) (*layout, error) {
 
 	wait, cancel := context.WithTimeout(ctx, ownLockWait)
 	defer cancel()
+	if err := wait.Err(); err != nil {
+		return nil, notLaidOut(ctx, inRecords, err)
+	}
 	release, err := dirlock.Lock(wait, p.records, scanLockFile)
 	if err != nil {
 		return nil, notLaidOut(ctx, inRecords, err)
@@ -148,32 +158,76 @@ func (p scanPlace) make(ctx context.Context) (*layout, error) {
 	scanStep("made", dir)
 	l, err := hold(wait, dir, record)
 	if err != nil {
-		// Empty, and nobody else's: the name was not free since.
-		if os.Remove(dir) == nil {
+		if removeEmpty(dir) == nil {
 			_ = os.Remove(record)
 		}
 		return nil, notLaidOut(ctx, inTemp, err)
 	}
 	scanStep("locked", dir)
-	if err := l.intact(); err != nil {
+	if err := l.openRoot(); err != nil {
 		l.remove()
+		return nil, notLaidOut(ctx, inTemp, err)
+	}
+	return l, nil
+}
+
+// openRoot opens root and sees that it is what is held.
+func (l *layout) openRoot() error {
+	// With "/." at its end the name of a pipe is refused, not waited for.
+	root, err := os.OpenRoot(l.dir + string(filepath.Separator) + ".")
+	if err != nil {
+		return err
+	}
+	l.root = root
+	inside, err := root.Stat(".")
+	if err != nil {
+		return err
+	}
+	held, err := l.held.Stat()
+	if err == nil && !os.SameFile(held, inside) {
+		err = errNotHeld
+	}
+	return err
+}
+
+// hold opens the directory of a layout, once, and locks what it opened if
+// that is the server's. The name may be anybody's by now: a pipe, a link or
+// a device is refused and not waited for, and another user's directory is
+// not locked. While hold waits for the lock the name can be taken as well:
+// what the caller does by name comes after named, intact or openRoot.
+func hold(ctx context.Context, dir, record string) (*layout, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	held, err := openDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	l := &layout{dir: dir, record: record, held: held}
+	if err = l.named(); err == nil {
+		l.unlock, err = dirlock.LockOpen(ctx, held, scanLockFile)
+	}
+	if err != nil {
+		_ = held.Close()
 		return nil, err
 	}
 	return l, nil
 }
 
-// hold opens and locks the directory of a layout.
-func hold(ctx context.Context, dir, record string) (*layout, error) {
-	unlock, err := dirlock.Lock(ctx, dir, scanLockFile)
+// removeEmpty removes the directory of a layout in which there is nothing
+// but the lock's file, where the lock is one, and which is not locked.
+// Nothing else goes with it: what is not empty stays, and so does what is
+// not a directory of the server's user.
+func removeEmpty(dir string) error {
+	there, err := os.Lstat(dir)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	held, err := os.Open(dir)
-	if err != nil {
-		unlock()
-		return nil, err
+	if !there.IsDir() || !isOwn(there) {
+		return errNotHeld
 	}
-	return &layout{dir: dir, record: record, held: held, unlock: unlock}, nil
+	_ = os.Remove(filepath.Join(dir, scanLockFile))
+	return os.Remove(dir)
 }
 
 // errNotHeld is what intact and remove find when the name of a layout is
@@ -200,8 +254,7 @@ func (l *layout) named() error {
 	return nil
 }
 
-// intact is asked when a layout was made and again before what a scan of it
-// found is used: a scan reads by name, and what it says of another
+// intact is asked before what a scan of the layout found is used: a scan reads by name, and what it says of another
 // directory says nothing about the revision. While the held directory has
 // its name nobody but root and the server's user can have given the name to
 // another in between (namesAreSafe), and one that was removed does not come
@@ -218,19 +271,21 @@ func (l *layout) intact() error {
 // it half removed; what cannot be removed is left to a later one. A
 // directory that took its name is not touched.
 func (l *layout) remove() {
+	if l.root != nil {
+		_ = l.root.Close()
+	}
 	err := l.named()
 	ours := err == nil
 	if ours {
 		err = removeScanDir(l.dir)
 	}
-	_ = l.held.Close()
 	l.unlock()
+	_ = l.held.Close()
 	if ours && err != nil && lockIsAFile {
 		// The lock's file was open and could not go. Without the lock
 		// nothing else is removed: the file, which the system keeps for
 		// whoever has it open now, and then the directory if it is empty.
-		_ = os.Remove(filepath.Join(l.dir, scanLockFile))
-		err = os.Remove(l.dir)
+		err = removeEmpty(l.dir)
 	}
 	if err == nil || errors.Is(err, errNotHeld) {
 		_ = os.Remove(l.record)
@@ -274,7 +329,7 @@ func (p scanPlace) left(ctx context.Context, e fs.DirEntry) *layout {
 	defer release()
 	record := filepath.Join(p.records, e.Name())
 	info, err := os.Lstat(record)
-	if err != nil {
+	if err != nil || !info.Mode().IsRegular() {
 		return nil
 	}
 	old := time.Since(info.ModTime()) > abandonedAfter
@@ -315,7 +370,7 @@ func (p scanPlace) left(ctx context.Context, e fs.DirEntry) *layout {
 	defer stop()
 	l, err := hold(try, dir, record)
 	if err != nil {
-		return nil // in use
+		return nil // in use, or the name was taken: the next sweep sees
 	}
 	return l
 }
@@ -344,6 +399,10 @@ func cause(err error) string {
 	switch {
 	case errors.As(err, &number):
 		return number.Error()
+	case errors.Is(err, context.Canceled):
+		return "it was cancelled"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "its time was up"
 	case errors.Is(err, dirlock.ErrBusy):
 		return "another process holds its lock"
 	case errors.Is(err, keyfile.ErrExists):

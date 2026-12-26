@@ -5,7 +5,7 @@
 **이 변경이 보이는 것은 검사에 드는 시간이 준다는 것까지다. "2,000개가 30초 안에 닿는다"는 보이지 않는다**: 바꾼 뒤에도 30초를 넘은 표본이 있다.
 
 ## 시험
-아래 표는 `e2aa8fc`(독립 리뷰 1차 뒤의 수정)의 것이다. 첫 code `da235d4`에서 한 것은 그렇게 적었다. 그 뒤의 작은 수정에서 다시 돌린 것은 바로 다음 절에 있고, 거기 없는 것은 다시 돌리지 않았다.
+아래 표는 `e2aa8fc`(독립 리뷰 1차 뒤의 수정)의 것이다. 첫 code `da235d4`에서 한 것은 그렇게 적었다. **지금의 code에서 돌린 것은 다음 절이다.** `mutations.txt`, `linux.txt`, `rollback.txt`는 지금 code의 출력으로 바꿨다: 표의 결과는 그때의 것이다.
 
 | 무엇 | 어디 | 결과 | 파일 |
 |---|---|---|---|
@@ -20,6 +20,35 @@
 | **화면의 검사(`make web-check`)** | Mac 1, 첫 code에서 `make check`의 일부로 | 통과. 그 뒤 화면은 바뀌지 않았다 | |
 
 `linux.sh`를 돌린 뒤에 제품 code는 바뀌지 않았고 test 셋이 더해지거나 엄해졌다.
+
+## 이름으로 여는 것 (독립 리뷰, `03ed7ad`의 N1–N4)
+치우는 쪽이 쓰이고 있는 directory의 lock을 기다리는 사이 검사가 끝나고, 비는 이름에 다른 사용자가 FIFO를 놓으면, 치우는 쪽이 `scanner/`의 lock을 잡은 채 끝없이 멈췄다(N1). 같은 까닭의 것을 이 변경 전체에서 찾았다. `03ed7ad`의 code에서 실패를 먼저 보았다([names_before.txt](names_before.txt), Mac 1).
+
+| 무엇 | `03ed7ad`에서 | 고친 뒤 |
+|---|---|---|
+| N1: 이름에 FIFO, 또는 FIFO로 가는 link | 치우기가 끝나지 않는다 | 이름은 한 번만, directory일 때만, link를 따라가지 않고 기다리지 않고 연다. 연 그것을 잠근다 |
+| directory로 가는 link | 가리키는 directory를 잠갔다 | 거부한다 |
+| 검사할 파일의 쓰기: 쓰이고 있는 directory가 지워지고 이름을 빼앗겼을 때(직접 찾은 것) | FIFO에서 멈췄고, link면 서버 자신의 파일을 덮어썼다 | 이름이 아니라 열어 둔 directory를 통해 쓴다 |
+| N2: 취소되었거나 시간이 다했고 lock은 비어 있다 | "another process holds its lock" | 취소되었다거나 시간이 다했다고 한다 |
+| N3: directory를 만들고 lock을 잡지 못했다(Windows에서 lock 파일이 남는다) | 파일을 미리 두어 흉내 내면 directory와 기록이 남았다 | 남지 않는다. **Windows에서 돌린 것이 아니다**: vet만 했다 |
+| N4: 절차서의 명령을 다른 directory에서, 또는 읽을 수 없는 `scanner/`로 | "nothing is left" | `cannot look in: scanner/ of this directory` |
+
+돌린 것(같은 code):
+
+| 무엇 | 어디 | 결과 |
+|---|---|---|
+| `go test -race`: `dirlock`, `configrepo`, `worker`, `gateway`, `controlplane`, `telemetry`, `cmd/controlplane`, `cmd/worker` | Mac 2 | 통과 |
+| `go test ./...` | Mac 2 | 통과 |
+| 변형 75개(새 code의 것 15개) | Mac 2 | 모두 검출([mutations.txt](mutations.txt)) |
+| `go vet ./...`, darwin·linux·windows의 arm64·amd64 | Mac 1 | 통과 |
+| `linux.sh` | Mac 1 | 통과([linux.txt](linux.txt)) |
+| `rollback.sh`, 절차서의 명령을 BusyBox와 Debian의 dash에서 | Mac 1 | 통과([rollback.txt](rollback.txt), 뒤의 둘은 기록 파일이 없다) |
+| 통합 test | | **돌리지 않았다** |
+| 검사에 드는 시간(파일을 `os.Root`로 쓴 뒤) | | **다시 재지 않았다**: 아래의 시간은 앞의 code의 것이다 |
+
+변형의 앞선 실행에서 둘이 살아남았다. 하나는 이제 겹치는 확인(만든 직후 이름을 한 번 더 보는 것)이라 code와 변형을 함께 뺐다: 쓸 자리를 열 때 같은 것을 댄다. 다른 하나는 test의 빈틈이라 경우를 더했다. 그 뒤 위의 표 전체를 다시 돌렸다.
+
+`linux.sh`는 두 번 고쳤다. "차례도 확인도 없는 변형은 져야 한다"가 한 번의 실행에서 지지 않았다(370번 가운데 실패 0): 드문 경합이라 한 번으로는 알 수 없으므로 다섯 번까지 돌리고 실행마다 적는다. 정해진 순서의 test(변형의 "차례"와 "이름")가 규칙 자체를 본다. 그리고 다른 사용자의 process가 먼저 끝나며 test를 죽인 일(137)이 있어, test가 끝난 뒤에 끝내게 했다.
 
 ## 독립 리뷰 2차 뒤의 수정
 먼저 `ef0b2cc`에서 재현했다(Mac 1).
@@ -39,9 +68,9 @@ Mac 1에서 차례로: `go test -race ./internal/configrepo`, `./cmd/controlplan
 
 - 기록, 만들기, lock의 사이마다, 그리고 쓴 뒤와 검사한 뒤에 치우기를 부른다. 같은 서버에서와 다른 process에서. 앞의 셋에서는 기다리고, 어디서도 지우지 않으며, 올리기는 받아들여진다.
 - lock 뒤, 쓴 뒤, 검사한 뒤에 그 이름을 비우거나, 깨끗한 파일이 든 다른 directory나 link로 바꾼다: 비밀이 든 revision은 받아들여지지 않고 `scan.failed`이며, 이름을 가져간 것은 지워지지 않는다. 검사 뒤에 보는 것을 뺀 변형에서는 이 test가 받아들여진 비밀을 잡는다.
-- Linux container에서 uid 502가 비는 이름을 모두 가져가고 uid 501의 서버가 쉬지 않고 치우는 동안 token이 든 것을 370번 올렸다: 370번 모두 token 때문에 거부, 검사 실패 0, 받아들임 0, 다른 사용자가 읽은 파일 0. 차례를 뺀 변형에서는 검사 실패 8, 받아들임 0. 둘 다 뺀 변형에서는 검사 실패 2, 받아들임 0이다: **reviewer가 본 받아들임 자체는 이 실행에서 다시 나오지 않았다.** 받아들여질 수 있다는 것은 위의 정해진 순서의 test가 보인다.
+- Linux container에서 uid 502가 비는 이름을 모두 가져가고 uid 501의 서버가 쉬지 않고 치우는 동안 token이 든 것을 370번 올렸다: 370번 모두 token 때문에 거부, 검사 실패 0, 받아들임 0, 다른 사용자가 읽은 파일 0. 차례를 뺀 변형에서는 검사 실패 3, 받아들임 0. 둘 다 뺀 변형에서는 검사 실패 1, 받아들임 0이다(지금 code의 `linux.txt`. 실행마다 다르고 0인 때도 있다): **reviewer가 본 받아들임 자체는 이 실행에서 다시 나오지 않았다.** 받아들여질 수 있다는 것은 위의 정해진 순서의 test가 보인다.
 
-변형의 첫 실행(57개)은 51개를 검출했다. 둘은 build되지 않아 변형을 고쳤고, 넷은 살아남아 test를 더하거나 엄하게 했다.
+`e2aa8fc`에서 변형의 첫 실행(57개)은 51개를 검출했다. 둘은 build되지 않아 변형을 고쳤고, 넷은 살아남아 test를 더하거나 엄하게 했다.
 
 ## memory
 [linux.txt](linux.txt)의 끝에 매개변수와 표본이 있다. revision은 한도에 맞췄다: manifest를 넣어 파일 2,000개, 16,725,480 byte(파일마다 directory 1단계)와 16,775,887 byte(허용되는 가장 깊은 15단계). 한도는 16,777,216 byte다. 넷을 동시에 검사했고, 파일·inode·slab·container 전체를 같은 때에 5 ms 간격으로 읽었다.
@@ -51,9 +80,9 @@ Mac 1에서 차례로: `go test -race ./internal/configrepo`, `./cmd/controlplan
 | 파일, 계산 | 190 MiB | 190 MiB |
 | 파일, 잰 최대 | 190 MiB | 190 MiB |
 | inode | 24,016 | 135,960 |
-| slab이 는 것, 잰 최대 | 31 MiB | 102 MiB |
+| slab이 는 것, 잰 최대 | 31 MiB | 103 MiB |
 | 파일과 slab, 같은 때의 최대 | 221 MiB | 293 MiB |
-| container 전체의 최대(gitleaks, git, test 자신의 파일을 넣은 것) | 801 MiB(앞 107) | 859 MiB(앞 284) |
+| container 전체의 최대(gitleaks, git, test 자신의 파일을 넣은 것) | 739 MiB(앞 109) | 862 MiB(앞 287) |
 
 앞의 판은 15단계를 파일 1,900개로 쟀는데 그 수를 적지 않았고 기본값으로는 한도를 넘었다(Codex M2). 그 수와 도구는 지웠다.
 

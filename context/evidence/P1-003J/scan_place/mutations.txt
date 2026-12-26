@@ -1,37 +1,36 @@
 control: pass
-the place is beside the repositories: detected TestALayoutTakesNothingThatIsThere
+the place is beside the repositories: detected TestATakenNameNeverHoldsASweepUp
 the self-test is in another place: detected TestAnErrorOfALayoutNamesNoPath
 the place is not made absolute: detected TestTheTemporaryDirectoryIsDecidedAtTheStart
 a link to the place is read each time: detected TestALinkToTheTemporaryDirectoryIsReadOnce
 a place others can change is used: detected TestOpenRefusesATemporaryDirectoryOthersCanChange
 the owner of the place is not looked at: detected TestTheOwnerOfTheTemporaryDirectoryCounts
 a place of the group is used: detected TestOpenRefusesATemporaryDirectoryOthersCanChange
-a place of all is used: detected TestOpenRefusesATemporaryDirectoryOthersCanChange
+a place of all is used: detected TestTheScanLeavesNothingOnEveryWayOut
 a sticky place is refused: detected TestOpenRefusesATemporaryDirectoryOthersCanChange
 any directory is the server's: detected TestTheOwnerOfTheTemporaryDirectoryCounts
-a layout is made without the turn: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+a layout is made without the turn: detected TestWhoStoppedWaitingIsToldSo
 a sweep decides without the turn: detected TestASweepNeverComesBetweenTheRecordAndTheLock
 the turn ends before the directory is made: detected TestASweepNeverComesBetweenTheRecordAndTheLock
 the turn ends before the layout is locked: detected TestASweepNeverComesBetweenTheRecordAndTheLock
 a sweep keeps the turn while it removes: detected TestTheSweepRemovesAnAbandonedLayout
-waiting for the turn ignores the check's time: detected TestWaitingForALayoutEndsWithTheCheck
-a layout is not looked at when it was locked: detected TestALayoutWhoseNameIsAnothersIsNotUsed
+waiting for the turn ignores the check's time: detected TestWhoStoppedWaitingIsToldSo
 a layout is not looked at after the scan: detected TestALayoutWhoseNameIsAnothersIsNotUsed
 any directory of the name will do: detected TestALayoutWhoseNameIsAnothersIsNotUsed
 a link of the name will do: detected TestALayoutBehindALinkIsNotIntact
-what took the name is removed: detected TestALayoutWhoseNameIsAnothersIsNotUsed
+what took the name is removed: detected TestATakenNameNeverHoldsASweepUp
 the directory is readable by others: detected TestTheScanIsLaidOutInAPrivateTemporaryDirectory
-the name is known before: detected TestNoSecretIsAcceptedWhateverSweeps
+the name is known before: detected TestATakenNameNeverHoldsASweepUp
 a directory that is there is taken: detected TestALayoutTakesNothingThatIsThere
-the record is not written: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+the record is not written: detected TestATakenNameNeverHoldsASweepUp
 the record comes after the directory: detected TestASweepNeverComesBetweenTheRecordAndTheLock
-the record does not say where: detected TestALayoutIsHeldUntilItIsGone
+the record does not say where: detected TestATakenNameNeverHoldsASweepUp
 the layout is not removed: detected TestASweepNeverComesBetweenTheRecordAndTheLock
-the self-test's layout is not removed: detected TestASweepNeverComesBetweenTheRecordAndTheLock
+the self-test's layout is not removed: detected TestATakenNameNeverHoldsASweepUp
 the lock is free before the removal: detected TestALayoutIsHeldUntilItIsGone
 the directory stays open: detected TestNoDescriptorStaysOpen
-the lock is never released: detected TestARecordStaysAsLongAsItMayBeNeeded
-the record goes though the layout stays: detected TestARecordStaysAsLongAsItMayBeNeeded
+the lock is never released: detected TestATakenNameNeverHoldsASweepUp
+the record goes though the layout stays: detected TestARemovalThatFailedIsNotRepeatedWithoutTheLock
 no sweep before the self-test: detected TestAStartSweepsOnce
 a start sweeps twice: detected TestAStartSweepsOnce
 a running server does not sweep: detected TestTheSweepRemovesAnAbandonedLayout
@@ -45,15 +44,34 @@ an old record without a directory stays: detected TestARecordStaysAsLongAsItMayB
 a half-written record stays: detected TestARecordStaysAsLongAsItMayBeNeeded
 a record being written goes: detected TestARecordStaysAsLongAsItMayBeNeeded
 a record is old after two seconds: detected TestARecordStaysAsLongAsItMayBeNeeded
+a start's sweep goes on after its cancellation: detected TestWaitingForTheRecordsEndsWithACancellation
+a sweep waits for each record: detected TestWaitingForTheRecordsEndsWithACancellation
+a removal is repeated without the lock: detected TestAStartSweepsOnce
+the self-test does not look at its place again: detected TestTheSelfTestLooksAtItsPlaceAgain
+the directory is opened again by its name: detected TestATakenNameNeverHoldsASweepUp
+the lock is that of whatever has the name: detected TestLockOpenIsOfTheDirectoryNotTheName
+the lock closes the caller's directory: detected TestLockOpen
+a name is opened whatever it is: detected TestOnlyTheDirectoryItselfIsHeld
+the files are written by their names: detected TestAFullTemporarySpaceRefuses
+the directories are made by their names: detected TestNothingIsWrittenToWhatTookTheName
+the root is that of whatever has the name: detected TestTheRootIsWhatIsHeld
+opening the root waits for a pipe: detected TestTheRootIsWhatIsHeld
+the root stays open: detected TestNoDescriptorStaysOpen
+a record that is no file is read: detected TestARecordThatIsNoFileIsNotRead
+without the lock anything that is empty goes: detected TestRemoveEmptyRemovesNothingElse
+without the lock what is not empty goes too: detected TestRemoveEmptyRemovesNothingElse
+the lock's file keeps the directory: detected TestWhoStoppedWaitingIsToldSo
+a wait that ended before it began is a held lock: detected TestWhoStoppedWaitingIsToldSo
+a wait that ended before the layout's lock is a held lock: detected TestWhoStoppedWaitingIsToldSo
 the commit's write error is ignored: detected TestAFullTemporarySpaceRefuses
 a neutral copy's write error is ignored: detected TestAFullTemporarySpaceRefuses
 a named copy's write error is ignored: detected TestAFullTemporarySpaceRefuses
 the neutral directory's error is ignored: detected TestAFullTemporarySpaceRefuses
 a named directory's error is ignored: detected TestAFullTemporarySpaceRefuses
-the neutral directory's error is not the scanner's: detected TestAFullTemporarySpaceRefuses
+the neutral directory's error is not the scanner's: detected TestNothingIsWrittenToWhatTookTheName
 a named directory's error is not the scanner's: detected TestAFullTemporarySpaceRefuses
-a full space is not the scanner's failure: detected TestALayoutWhoseNameIsAnothersIsNotUsed
-an error repeats the path: detected TestAnErrorOfALayoutNamesNoPath
+a full space is not the scanner's failure: detected TestNothingIsWrittenToWhatTookTheName
+an error repeats the path: detected TestWhoStoppedWaitingIsToldSo
 an error does not say which directory: detected TestAnErrorOfALayoutNamesNoPath
 out of time is not said: detected TestWaitingForALayoutEndsWithTheCheck
-57/57 detected
+75/75 detected

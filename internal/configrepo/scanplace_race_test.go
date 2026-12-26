@@ -431,8 +431,9 @@ func leaveLayout(t *testing.T, s *Store) {
 		t.Fatal(err)
 	}
 	mustWrite(t, filepath.Join(l.dir, "x"), "x")
-	_ = l.held.Close()
+	_ = l.root.Close()
 	l.unlock()
+	_ = l.held.Close()
 }
 
 // A start sweeps once.

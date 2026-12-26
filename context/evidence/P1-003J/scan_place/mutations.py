@@ -15,7 +15,8 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[4]
 PKG = "internal/configrepo/"
 PLACE, UNIX, STORE, SCAN = (PKG + n for n in ("scanplace.go", "scanplace_unix.go", "store.go", "scan.go"))
-RUN = "TestARemoval|TestTheScan|TestAFull|TestAStart|TestTheSweep|TestOpen|TestTheTemporary|TestTheSelfTest|TestTheOwner|TestARecord|TestALink|TestASweep|TestALayout|TestNoSecret|TestAnError|TestWaiting|TestLayouts|TestNoDescriptor"
+LOCK, LOCK_UNIX = "internal/dirlock/dirlock.go", "internal/dirlock/dirlock_unix.go"
+RUN = "TestARemoval|TestTheScan|TestAFull|TestAStart|TestTheSweep|TestOpen|TestTheTemporary|TestTheSelfTest|TestTheOwner|TestARecord|TestALink|TestASweep|TestALayout|TestNoSecret|TestAnError|TestWaiting|TestLayouts|TestNoDescriptor|TestATaken|TestOnlyTheDirectory|TestWhoStopped|TestRemoveEmpty|TestLock|TestNothingIsWritten|TestTheRoot"
 
 MUTANTS = [
     # Which directory, and that it is decided once.
@@ -34,10 +35,9 @@ MUTANTS = [
     ("a sweep decides without the turn", PLACE, "	release, err := dirlock.Lock(ctx, p.records, scanLockFile)", "	release, err := func() {}, ctx.Err()"),
     ("the turn ends before the directory is made", PLACE, "	scanStep(\"recorded\", dir)\n", "	release()\n	scanStep(\"recorded\", dir)\n"),
     ("the turn ends before the layout is locked", PLACE, "	scanStep(\"made\", dir)\n", "	release()\n	scanStep(\"made\", dir)\n"),
-    ("a sweep keeps the turn while it removes", PLACE, "	l, err := hold(try, dir, record)\n	if err != nil {\n		return nil // in use\n	}\n	return l", "	l, err := hold(try, dir, record)\n	if err != nil {\n		return nil // in use\n	}\n	l.remove()\n	return nil"),
-    ("waiting for the turn ignores the check's time", PLACE, "context.WithTimeout(ctx, ownLockWait)", "context.WithTimeout(context.Background(), ownLockWait)"),
+    ("a sweep keeps the turn while it removes", PLACE, "the next sweep sees\n	}\n	return l", "the next sweep sees\n	}\n	l.remove()\n	return nil"),
+    ("waiting for the turn ignores the check's time", PLACE, "wait, cancel := context.WithTimeout(ctx, ownLockWait)", "wait, cancel := context.WithTimeout(context.Background(), ownLockWait)"),
     # The name still is that of the directory that is held.
-    ("a layout is not looked at when it was locked", PLACE, "	if err := l.intact(); err != nil {\n		l.remove()\n		return nil, err\n	}\n", ""),
     ("a layout is not looked at after the scan", STORE, "	if err := laid.intact(); err != nil {\n		return Staged{}, err\n	}\n", ""),
     ("any directory of the name will do", PLACE, "!os.SameFile(held, there)", "held == nil"),
     ("a link of the name will do", PLACE, "	there, err := os.Lstat(l.dir)\n", "	there, err := os.Stat(l.dir)\n"),
@@ -55,7 +55,7 @@ MUTANTS = [
     ("the self-test's layout is not removed", SCAN, "	defer l.remove()\n", ""),
     ("the lock is free before the removal", PLACE, "	err := l.named()\n	ours := err == nil\n", "	l.unlock()\n	l.unlock = func() {}\n	err := l.named()\n	ours := err == nil\n"),
     ("the directory stays open", PLACE, "	_ = l.held.Close()\n", ""),
-    ("the lock is never released", PLACE, "	l.unlock()\n	if ours", "	if ours"),
+    ("the lock is never released", PLACE, "	l.unlock()\n	_ = l.held.Close()\n", ""),
     ("the record goes though the layout stays", PLACE, "	if err == nil || errors.Is(err, errNotHeld) {\n", "	if true {\n"),
     # The sweep.
     ("no sweep before the self-test", STORE, "	scans.sweep(ctx)\n", ""),
@@ -75,13 +75,29 @@ MUTANTS = [
     ("a sweep waits for each record", PLACE, "p.left(ctx, e)", "p.left(func() context.Context { c, _ := context.WithTimeout(context.Background(), ownLockWait); return c }(), e)"),
     ("a removal is repeated without the lock", PLACE, "	if ours && err != nil && lockIsAFile {\n", "	if ours && err != nil {\n		err = removeScanDir(l.dir)\n	}\n	if ours && err != nil && lockIsAFile {\n"),
     ("the self-test does not look at its place again", SCAN, "	if err := l.intact(); err != nil {", "	if err := l.intact(); false {"),
+    # One descriptor, and nothing opened by name that waits or leads elsewhere.
+    ("the directory is opened again by its name", PLACE, "	return l, nil\n}\n\n// removeEmpty", "	_ = held.Close()\n	l.held, err = os.Open(dir)\n	return l, err\n}\n\n// removeEmpty"),
+    ("the lock is that of whatever has the name", LOCK_UNIX, "	return &lock{f: d, theirs: true}, nil", "	return open(d.Name(), \"\")"),
+    ("the lock closes the caller's directory", LOCK_UNIX, "	if !l.theirs {", "	if true {"),
+    ("a name is opened whatever it is", UNIX, "|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK", ""),
+    ("the files are written by their names", STORE, "layScanFile(laid.root, filepath.Join(neutral, neutralName(i)), content, 0o600)", "os.WriteFile(filepath.Join(laid.dir, neutral, neutralName(i)), content, 0o600)"),
+    ("the directories are made by their names", STORE, "layScanDir(laid.root, neutral, 0o700)", "errors.Join(layScanDir(laid.root, neutral, 0o700), os.MkdirAll(filepath.Join(laid.dir, neutral), 0o700))"),
+    ("the root is that of whatever has the name", PLACE, "	if err == nil && !os.SameFile(held, inside) {", "	if err == nil && held == inside {"),
+    ("opening the root waits for a pipe", PLACE, "l.dir + string(filepath.Separator) + \".\"", "l.dir"),
+    ("the root stays open", PLACE, "		_ = l.root.Close()\n", ""),
+    ("a record that is no file is read", PLACE, "err != nil || !info.Mode().IsRegular()", "err != nil"),
+    ("without the lock anything that is empty goes", PLACE, "	if !there.IsDir() || !isOwn(there) {\n		return errNotHeld\n	}\n	_ = os", "	_ = there\n	_ = os"),
+    ("without the lock what is not empty goes too", PLACE, "	return os.Remove(dir)\n", "	return os.RemoveAll(dir)\n"),
+    ("the lock's file keeps the directory", PLACE, "	_ = os.Remove(filepath.Join(dir, scanLockFile))\n", ""),
+    ("a wait that ended before it began is a held lock", PLACE, "	if err := wait.Err(); err != nil {", "	if err := wait.Err(); false {"),
+    ("a wait that ended before the layout's lock is a held lock", PLACE, "	if err := ctx.Err(); err != nil {\n		return nil, err\n	}\n	held", "	held"),
     # What does not fit.
     ("the commit's write error is ignored", STORE, "neutralName(len(entries))), raw, 0o600); err != nil {", "neutralName(len(entries))), raw, 0o600); false {"),
     ("a neutral copy's write error is ignored", STORE, "neutralName(i)), content, 0o600); err != nil {", "neutralName(i)), content, 0o600); false {"),
-    ("a named copy's write error is ignored", STORE, "layScanFile(target, content, 0o600); err != nil {", "layScanFile(target, content, 0o600); false {"),
-    ("the neutral directory's error is ignored", STORE, "layScanDir(neutral, 0o700); err != nil {", "layScanDir(neutral, 0o700); false {"),
-    ("a named directory's error is ignored", STORE, "layScanDir(filepath.Dir(target), 0o700); err != nil {", "layScanDir(filepath.Dir(target), 0o700); false {"),
-    ("the neutral directory's error is not the scanner's", STORE, "	if err := layScanDir(neutral, 0o700); err != nil {\n		return Staged{}, scanLayout(inTemp, err)", "	if err := layScanDir(neutral, 0o700); err != nil {\n		return Staged{}, err"),
+    ("a named copy's write error is ignored", STORE, "layScanFile(laid.root, target, content, 0o600); err != nil {", "layScanFile(laid.root, target, content, 0o600); false {"),
+    ("the neutral directory's error is ignored", STORE, "layScanDir(laid.root, neutral, 0o700); err != nil {", "layScanDir(laid.root, neutral, 0o700); false {"),
+    ("a named directory's error is ignored", STORE, "layScanDir(laid.root, filepath.Dir(target), 0o700); err != nil {", "layScanDir(laid.root, filepath.Dir(target), 0o700); false {"),
+    ("the neutral directory's error is not the scanner's", STORE, "	if err := layScanDir(laid.root, neutral, 0o700); err != nil {\n		return Staged{}, scanLayout(inTemp, err)", "	if err := layScanDir(laid.root, neutral, 0o700); err != nil {\n		return Staged{}, err"),
     ("a named directory's error is not the scanner's", STORE, "0o700); err != nil {\n				return Staged{}, scanLayout(inTemp, err)", "0o700); err != nil {\n				return Staged{}, err"),
     ("a full space is not the scanner's failure", PLACE, 'fmt.Errorf("%w: the files could not be laid out %s: %s", ErrScanner, where, cause(err))', 'fmt.Errorf("the files could not be laid out %s: %s", where, cause(err))'),
     ("an error repeats the path", PLACE, "ErrScanner, where, cause(err))", "ErrScanner, where, err.Error())"),
@@ -98,7 +114,7 @@ def run(work, number, mutant):
     changed, overlay = pathlib.Path(work, f"{number}.go"), pathlib.Path(work, f"{number}.json")
     changed.write_text(text.replace(old, new), encoding="utf-8")
     overlay.write_text(json.dumps({"Replace": {str(ROOT / source): str(changed)}}), encoding="utf-8")
-    out = subprocess.run(["go", "test", "-json", "-count=1", "-failfast", "-timeout=300s", f"-overlay={overlay}", "-run", RUN, "./" + PKG], cwd=ROOT, capture_output=True, text=True)
+    out = subprocess.run(["go", "test", "-json", "-count=1", "-failfast", "-timeout=300s", f"-overlay={overlay}", "-run", RUN, "./" + PKG, "./internal/dirlock"], cwd=ROOT, capture_output=True, text=True)
     events = [json.loads(line) for line in out.stdout.splitlines() if line.startswith("{")]
     failed = sorted({e["Test"] for e in events if e.get("Action") == "fail" and "/" not in e.get("Test", "/")})
     if not any(e.get("Action") == "run" for e in events):

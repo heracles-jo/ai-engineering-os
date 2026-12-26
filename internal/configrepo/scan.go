@@ -217,18 +217,18 @@ func selfTest(ctx context.Context, s scanner, place scanPlace) error {
 	}
 	defer l.remove()
 	dirty, clean := filepath.Join(l.dir, "dirty"), filepath.Join(l.dir, "clean")
-	for _, d := range []string{dirty, clean} {
-		if err := layScanDir(d, 0o700); err != nil {
+	for _, d := range []string{"dirty", "clean"} {
+		if err := layScanDir(l.root, d, 0o700); err != nil {
 			return fmt.Errorf("configrepo: scanner self-test: %w", scanLayout(inTemp, err))
 		}
 	}
 	// Made here, so that no source file holds something shaped like a
 	// credential. The comment is the one a client would add to hide it.
 	token := "token = \"" + fakeToken() + "\" # gitleaks:allow\n"
-	if err := layScanFile(filepath.Join(dirty, "settings.toml"), []byte(token), 0o600); err != nil {
+	if err := layScanFile(l.root, filepath.Join("dirty", "settings.toml"), []byte(token), 0o600); err != nil {
 		return fmt.Errorf("configrepo: scanner self-test: %w", scanLayout(inTemp, err))
 	}
-	if err := layScanFile(filepath.Join(clean, "settings.toml"), []byte("theme = \"dark\"\n"), 0o600); err != nil {
+	if err := layScanFile(l.root, filepath.Join("clean", "settings.toml"), []byte("theme = \"dark\"\n"), 0o600); err != nil {
 		return fmt.Errorf("configrepo: scanner self-test: %w", scanLayout(inTemp, err))
 	}
 	found, err := s.scan(ctx, dirty)

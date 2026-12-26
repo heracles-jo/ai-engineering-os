@@ -1006,13 +1006,13 @@ func (s *Store) check(ctx context.Context, q view, tip string, prerequisites []s
 		return Staged{}, err
 	}
 	defer laid.remove()
-	neutral, real := filepath.Join(laid.dir, "scan-neutral"), filepath.Join(laid.dir, "scan-paths")
-	if err := layScanDir(neutral, 0o700); err != nil {
+	const neutral, real = "scan-neutral", "scan-paths"
+	if err := layScanDir(laid.root, neutral, 0o700); err != nil {
 		return Staged{}, scanLayout(inTemp, err)
 	}
 	files := make(map[string][32]byte, len(entries))
 	names := map[string]string{neutralName(len(entries)): commitName}
-	if err := layScanFile(filepath.Join(neutral, neutralName(len(entries))), raw, 0o600); err != nil {
+	if err := layScanFile(laid.root, filepath.Join(neutral, neutralName(len(entries))), raw, 0o600); err != nil {
 		return Staged{}, scanLayout(inTemp, err)
 	}
 	var manifestRaw []byte
@@ -1025,17 +1025,17 @@ func (s *Store) check(ctx context.Context, q view, tip string, prerequisites []s
 			files[e.path] = sha256.Sum256(content)
 		}
 		names[neutralName(i)] = e.path
-		if err := layScanFile(filepath.Join(neutral, neutralName(i)), content, 0o600); err != nil {
+		if err := layScanFile(laid.root, filepath.Join(neutral, neutralName(i)), content, 0o600); err != nil {
 			return Staged{}, scanLayout(inTemp, err)
 		}
 		// Under its own name too, for the rules that look at names. Only
 		// when every path passed: then each is plain and inside real.
 		if pathsOK {
 			target := filepath.Join(real, filepath.FromSlash(e.path))
-			if err := layScanDir(filepath.Dir(target), 0o700); err != nil {
+			if err := layScanDir(laid.root, filepath.Dir(target), 0o700); err != nil {
 				return Staged{}, scanLayout(inTemp, err)
 			}
-			if err := layScanFile(target, content, 0o600); err != nil {
+			if err := layScanFile(laid.root, target, content, 0o600); err != nil {
 				return Staged{}, scanLayout(inTemp, err)
 			}
 		}
@@ -1062,13 +1062,13 @@ func (s *Store) check(ctx context.Context, q view, tip string, prerequisites []s
 		}
 	}
 	scanStep("laid out", laid.dir)
-	found, err := s.scanner.scan(ctx, neutral)
+	found, err := s.scanner.scan(ctx, filepath.Join(laid.dir, neutral))
 	if err != nil {
 		return Staged{}, err
 	}
 	report(found, func(file string) string { return names[file] })
 	if pathsOK && len(entries) > 0 {
-		if found, err = s.scanner.scan(ctx, real); err != nil {
+		if found, err = s.scanner.scan(ctx, filepath.Join(laid.dir, real)); err != nil {
 			return Staged{}, err
 		}
 		report(found, func(file string) string { return file })

@@ -209,7 +209,7 @@ func TestAFullTemporarySpaceRefuses(t *testing.T) {
 	s, c := newStoreWith(t, inner), newClient(t)
 	commit := c.revision(basic)
 	raw := c.bundle("")
-	defer func() { layScanFile = os.WriteFile }()
+	defer func() { layScanFile = (*os.Root).WriteFile }()
 	refused := func(t *testing.T) {
 		t.Helper()
 		calls := inner.calls
@@ -238,38 +238,38 @@ func TestAFullTemporarySpaceRefuses(t *testing.T) {
 		// after it do.
 		for _, last := range []int{writes, at + 1} {
 			n := 0
-			layScanFile = func(name string, data []byte, mode fs.FileMode) error {
+			layScanFile = func(root *os.Root, name string, data []byte, mode fs.FileMode) error {
 				if n++; n > at && n <= last {
 					// What a full disk leaves: the beginning.
-					_ = os.WriteFile(name, data[:len(data)/2], mode)
+					_ = root.WriteFile(name, data[:len(data)/2], mode)
 					return &fs.PathError{Op: "write", Path: name, Err: syscall.ENOSPC}
 				}
-				return os.WriteFile(name, data, mode)
+				return root.WriteFile(name, data, mode)
 			}
 			refused(t)
-			layScanFile = os.WriteFile
+			layScanFile = (*os.Root).WriteFile
 			nothingLeft(t, s, temp)
 		}
 	}
 	// A directory does not fit (no inode is left): the one of the neutral
 	// names, then each file's own.
-	defer func() { layScanDir = os.MkdirAll }()
+	defer func() { layScanDir = (*os.Root).MkdirAll }()
 	for at := range 1 + 3 {
 		n, after := 0, 0
-		layScanDir = func(name string, mode fs.FileMode) error {
+		layScanDir = func(root *os.Root, name string, mode fs.FileMode) error {
 			if n++; n > at {
 				return &fs.PathError{Op: "mkdir", Path: name, Err: syscall.ENOSPC}
 			}
-			return os.MkdirAll(name, mode)
+			return root.MkdirAll(name, mode)
 		}
-		layScanFile = func(name string, data []byte, mode fs.FileMode) error {
+		layScanFile = func(root *os.Root, name string, data []byte, mode fs.FileMode) error {
 			if n > at {
 				after++
 			}
-			return os.WriteFile(name, data, mode)
+			return root.WriteFile(name, data, mode)
 		}
 		refused(t)
-		layScanDir, layScanFile = os.MkdirAll, os.WriteFile
+		layScanDir, layScanFile = (*os.Root).MkdirAll, (*os.Root).WriteFile
 		if n <= at || after != 0 {
 			t.Fatalf("directory %d: %d were made, and %d files written after the one that failed", at, n, after)
 		}

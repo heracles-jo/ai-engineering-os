@@ -24,5 +24,8 @@ cannot look in: <work>/tmp
   copies: 1, records: 0
 nothing is left
   copies: 0, records: 0
+== not in the directory of the store, and with records that cannot be read
+cannot look in: scanner/ of this directory
+cannot look in: scanner/ of this directory
 the old build started, checked an upload and stopped
 done

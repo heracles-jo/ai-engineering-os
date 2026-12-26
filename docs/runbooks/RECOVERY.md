@@ -61,7 +61,7 @@ gateway는 `serve --gateway-addr host:port`로 여는 TLS listener다. 서버 �
 - **비밀 검사의 사본이 남았는지 본다, 그리고 P1-003J 전의 build로 되돌린다**: 서버는 검사할 파일의 사본을 임시 directory의 `aeos-scan-<32자리 16진수>`에 두고 검사가 끝나면 지운다. 검사 중에 죽으면 남고, 비밀일 수 있는 내용이 들어 있다. **그것을 지우는 것은 P1-003J부터의 build뿐이다**(시작할 때, 그리고 도는 동안의 올리기 때 10분에 한 번까지). 그 전의 build는 시작도 하고 검사도 하지만(제 사본은 `staging/`에 둔다) 이 사본과 기록을 보지 않는다. **끝났는지는 기록과 이름 둘 다로 본다**: `<config-dir>/scanner`에도, 서버의 임시 directory에도 `aeos-scan-`으로 시작하는 것이 없어야 한다. 기록만 보면 기록이 먼저 없어진 사본을 놓친다. 아래 명령이 둘 다 본다. **명령이 보지 못하는 것**: 기록이 없어졌고 서버의 `TMPDIR`이 명령을 치는 shell의 것과도 `/tmp`와도 달랐던 사본, 다른 host나 container의 것. 그런 `TMPDIR`을 쓴 적이 있으면 `TMPDIR=<그 directory>`를 붙여 다시 친다.
   - **되돌리기 전에**: 서버를 멈춘다 → 지금의 build를 같은 `--config-dir`로 한 번 띄웠다가 멈춘다(시작할 때 지운다) → 아래 명령을 친다 → `nothing is left`면 앞의 build를 띄운다. 사본이 이미 없어진 기록(재시작이 `/tmp`를 비웠다)은 지금의 build가 15분 동안 남겨 둔다: 아래 명령이 바로 없앤다.
   - **이미 앞의 build가 돌고 있다**: 멈추지 않아도 된다. P1-003J부터의 build가 그 저장소로 돌고 있지 않은 것을 확인하고, 서버의 사용자로, 서버가 돌던 host에서, 저장소의 directory(`--config-dir`)에 들어가, **`sh`를 먼저 띄우고** 그 안에서 다음을 친다(zsh에서 바로 치면 남은 기록이 없을 때 `no matches found`로 멈추고 답이 나오지 않는다: 지운 것도 없고, 끝났다는 뜻도 아니다). 기록이 가리키는, 이 사용자의 것이고 link가 아닌 directory만 지우고, 지운 기록을 없앤다. `nothing is left`면 끝난 것이다.
-  - **무엇이 남아 나오면**: `record:`는 기록이 말하는 directory(그 파일의 내용)를 직접 본다. 그 이름이 있으면 다른 사용자의 것이거나 지울 수 없었던 것이다: 소유자와 권한을 보고 지운 뒤 다시 친다. directory에 들어갈 수 없으면(`cannot look in:`) 들어갈 수 있는 사용자로 본다. directory가 아예 없어졌거나 없어진 container의 것이면 사본도 없다: 그 기록 파일을 손으로 지운다. 경로만 나온 것은 기록이 없는 사본이다: 같은 host의 다른 저장소의 서버가 지금 검사하는 것일 수 있으니, 그런 서버가 없거나 10분 뒤에도 그대로면 지운다.
+  - **무엇이 남아 나오면**: `cannot look in: scanner/ of this directory`면 기록을 보지 못한 것이다: 들어가 있는 곳이 `--config-dir`이 아니거나 서버의 사용자가 아니다. 맞춘 뒤 다시 친다. `record:`는 기록이 말하는 directory(그 파일의 내용)를 직접 본다. 그 이름이 있으면 다른 사용자의 것이거나 지울 수 없었던 것이다: 소유자와 권한을 보고 지운 뒤 다시 친다. directory에 들어갈 수 없으면(`cannot look in:`) 들어갈 수 있는 사용자로 본다. directory가 아예 없어졌거나 없어진 container의 것이면 사본도 없다: 그 기록 파일을 손으로 지운다. 경로만 나온 것은 기록이 없는 사본이다: 같은 host의 다른 저장소의 서버가 지금 검사하는 것일 수 있으니, 그런 서버가 없거나 10분 뒤에도 그대로면 지운다.
 ```sh
 # aeos-scan-leftovers
 places="$(cat scanner/aeos-scan-* 2>/dev/null)"
@@ -73,7 +73,11 @@ for r in scanner/aeos-scan-*; do
   if ls "$t/" >/dev/null 2>&1 && [ -x "$t" ] && [ ! -e "$d" ] && [ ! -L "$d" ]; then rm -- "$r"; fi
 done
 left="$(
-  ls -A scanner | grep '^aeos-scan-' | sed 's/^/record: /'
+  if ls -A scanner/ >/dev/null 2>&1; then
+    ls -A scanner/ | grep '^aeos-scan-' | sed 's/^/record: /'
+  else
+    echo "cannot look in: scanner/ of this directory"
+  fi
   printf '%s\n' "$places" "${TMPDIR:-/tmp}" /tmp | sort -u | while IFS= read -r t; do
     [ -n "$t" ] || continue
     (cd "$t" && find "$(pwd -P)/" -maxdepth 1 -name 'aeos-scan-*') 2>/dev/null || echo "cannot look in: $t"

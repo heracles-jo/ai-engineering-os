@@ -11,7 +11,11 @@ import (
 
 // The lock of the directory itself (flock), so that it leaves no file
 // behind. It goes with the process that holds it.
-type lock struct{ f *os.File }
+type lock struct {
+	f *os.File
+	// theirs: the caller opened f and closes it.
+	theirs bool
+}
 
 func open(dir, _ string) (*lock, error) {
 	// Without waiting: what is spelled as the directory may be a pipe no
@@ -25,7 +29,11 @@ func open(dir, _ string) (*lock, error) {
 		_ = f.Close()
 		return nil, fmt.Errorf("dirlock: %s is not a directory", dir)
 	}
-	return &lock{f}, nil
+	return &lock{f: f}, nil
+}
+
+func of(d *os.File, _ string) (*lock, error) {
+	return &lock{f: d, theirs: true}, nil
 }
 
 func (l *lock) try() (bool, error) {
@@ -44,9 +52,13 @@ func (l *lock) try() (bool, error) {
 	}
 }
 
-func (l *lock) close() { _ = l.f.Close() }
+func (l *lock) close() {
+	if !l.theirs {
+		_ = l.f.Close()
+	}
+}
 
 func (l *lock) release() {
 	_ = syscall.Flock(int(l.f.Fd()), syscall.LOCK_UN)
-	_ = l.f.Close()
+	l.close()
 }

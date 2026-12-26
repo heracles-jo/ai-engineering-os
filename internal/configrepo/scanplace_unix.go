@@ -23,6 +23,13 @@ func namesAreSafe(info fs.FileInfo) bool {
 	return info.Mode().Perm()&0o022 == 0 || info.Mode()&fs.ModeSticky != 0
 }
 
+// openDir opens the directory of that name to hold it. It follows no link
+// and waits for nothing, and what is no directory is refused before it is
+// opened.
+func openDir(name string) (*os.File, error) {
+	return os.OpenFile(name, os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+}
+
 func isOwn(info fs.FileInfo) bool {
 	st, ok := info.Sys().(*syscall.Stat_t)
 	return ok && int(st.Uid) == os.Geteuid()

@@ -76,5 +76,9 @@ rm "$TMPDIR/$L"; chmod 000 "$TMPDIR"; (cd "$ZZ_ROOT" && sh "$WORK/leftovers.sh")
 echo "== and once it can: the record goes, the copy no record tells of is named"
 (cd "$ZZ_ROOT" && sh "$WORK/leftovers.sh") | sed "s|$WORK|<work>|"; state "1 0"
 rm -r "$TMPDIR/aeos-scan-other"; (cd "$ZZ_ROOT" && sh "$WORK/leftovers.sh") | grep -v "^/private/tmp/\|^/tmp/"; state "0 0"
+echo "== not in the directory of the store, and with records that cannot be read"
+(cd "$WORK/precious" && sh "$WORK/leftovers.sh") | grep -v "^/private/tmp/\|^/tmp/" | tee "$WORK/said"; grep -q "^cannot look in: scanner/" "$WORK/said"
+chmod 000 "$ZZ_ROOT/scanner"; (cd "$ZZ_ROOT" && sh "$WORK/leftovers.sh") | grep -v "^/private/tmp/\|^/tmp/" | tee "$WORK/said"; chmod 700 "$ZZ_ROOT/scanner"; grep -q "^cannot look in: scanner/" "$WORK/said"
+if grep -q "nothing is left" "$WORK/said"; then exit 1; fi
 start old
 echo "done"
