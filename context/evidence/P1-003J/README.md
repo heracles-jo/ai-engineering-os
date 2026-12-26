@@ -156,6 +156,108 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 리뷰 10차의 수정 (`dc5d200` 뒤의 commit, 2026-12-27)
+
+구현한 agent(Claude Code)의 자체 검증이다: **독립 리뷰가 아니다.** finding을 닫는 것은 그것을 낸 reviewer다. 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md) "리뷰 10차의 수정"(L–O), "만들어진 시각을 적어 두고 같은지로 견준다", 한계 22·23, "승인을 기다리는 것" 10–12다. 소유자 결정 30의 원문은 [context/audits/2026-12-27_OWNER_DECISION_30.md](../../audits/2026-12-27_OWNER_DECISION_30.md)다.
+
+### finding마다: 고치기 전, commit, test
+
+"전"은 이름한 test나 재현을 고치기 전의 code에서 돌린 것이다. Codex의 `TestZZ…`는 commit되지 않은 reviewer의 것이라 글로 적힌 순서대로 다시 지었다.
+
+| finding | 고치기 전 | 제품 | test |
+|---|---|---|---|
+| R10-H1 결과를 잃은 지움이 삭제로 게시된다 | 재현됨: 꺼낸 파일이 지워진 꼴과 이름이 바뀐 꼴 둘 다 `b.md` 없이 게시했다 | `1f4966a` | `TestR10ARemovalWhoseOutcomeIsLostIsNoDeletionOfTheUsers` |
+| R10-H2 runbook대로 journal을 지우면 반쯤 된 revision이 게시된다 | 재현됨: `personal/`의 38칸 가운데 30칸이 끊긴 revision의 파일이나 지움을 게시했다 | `1181dfb` | `TestR10TheWayOutPublishesNothingOfAnApplicationOfSeveralPaths`, `TestR10WhatIsHalfMadeIsMarkedOnlyWhileARecoveryWaitsForAPerson` |
+| R10-H3 표식의 꼴을 닮은 파일을 지운다 | 재현됨: 여덟 꼴 가운데 여섯을 지웠다(짧은 것과 빈 것은 전에도 두었다) | `f59e8a3` | `TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted` |
+| R9-H1 대소문자만 바꾼 이름이 표시를 벗어난다 | 넷 가운데 둘이 재현됨(파일 없이 head가 움직인 것, 윗 directory의 이름이 바뀐 것). 나머지 둘은 재현되지 않았고 회귀로 둔다 | `b931f54` | `TestR10AMarkCoversItsPathUnderAnotherSpelling` |
+| R9-H2 내용 있는 directory가 제자리를 떠난다 | 재현됨: 지움, 바꿈, 새 파일의 되돌리기, 바꾼 파일의 되돌리기 | 지움 `1f4966a`, 새 파일의 되돌리기 `4144263`·`646e077` | `TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverMoved`, `TestR10ADirectoryAtThePathOfAFileTheWorkerTakesBackIsNeverMoved`. **바꿈과 바꾼 파일의 되돌리기는 열려 있다**(소유자 결정 30의 조건을 채우지 못한다) |
+| R9-H3 만들어진 시각이 남의 directory를 막지 못한다 | 재현됨: 시각을 되돌린 꼴 8/8, Worker가 만든 directory가 다시 만들어진 꼴 4/4에서 사용자의 파일이 바뀌거나 사라졌다 | `2323c31`·`1295eed`(**제안, 승인되지 않았다**) | `TestR10ADirectoryMadeAnewIsToldWhateverItsBirthTimeSays`, `TestR10WhatIsMadeAnewWhereTheWorkerCreatedStays`(40칸, 뒤에 20칸) |
+| R9-H4 앞 directory의 "예"가 남는다 | 재현됨: 정체가 같은 새 directory에 썼다 | `eb1b8dc` | `TestR10ADirectoryThatIsAnotherAndAnswersNoIsLeftAlone` 외 셋 |
+| R9-M1 둘째 멈춤이 여느 저장을 표시한다 | 재현됨: 두 scope, 첫 멈춤의 세 자리 | `1f4966a` | `TestR10ASaveAtAPathTheWorkerHadNotComeToIsOrdinaryAfterASecondStop` |
+| R9-M3 낡은 digest("rename") | 재현됨: glance만 있는 꼴과 look이 낀 꼴 | `a3e5f73` | `TestR10AGlancesReadingHoldsOnlyForTheStampItWasTakenWith` |
+| R9-M3 되돌린 수정 시각("repeat") | 재현됨(앞 절 "원인 G의 둘째") | `79ecf22`. 소유자 결정 30이 조건부로 승인했다. 두 Mac의 측정이 남았다 | `TestAFileWrittenAgainWithItsTimeSetBackDidNotStay` |
+| R10-M1 표시 아래의 파일이 나머지를 막는다 | 재현됨: 일곱 look 뒤에도 옆 파일이 옛 내용 | `b931f54` | `TestR10WhatIsBelowAMarkedPathDoesNotHoldUpTheRest` |
+| R10-M2 status와 log가 까닭을 말하지 않는다 | 재현됨: 지나갈 수 없는 directory, log의 `internal` 하나 | `045585b`, `eb1b8dc` | `TestR10TheStatusSaysItDidNotAskWhereItCannotLook`, `TestR10TheLogNamesWhyARecoveryWaits`, `TestR10EveryCauseOfTheLogIsInTheRunbook` |
+| R10-M3 m8을 가르는 test가 없다 | 제품은 옳았다. test가 없었다 | 없음 | `TestR10ARemovalIsOfTheDirectoryThatWasTold` |
+| R9-M4 큰 revision의 시간 | **열려 있다**: merge된 code로 두 Mac에서 잰다 | 없음 | 없음 |
+| low: 묶음 내리기, `emptyDirAt`, 물음의 셋째 답(Claude) | test가 없었다 | 이음매 `flushed`(`b0dfb64`) | `TestR10EveryGroupOfTheEndingIsFlushedAndItsFailureIsHeard`, `TestR10OnlyAnEmptyDirectoryIsTheOneMade`, `TestR10AQuestionThatWasDisturbedIsNoRefusal` |
+| low: `fast_import_crash_*` | 재현됨: 죽은 명령마다 하나가 남았다 | `17a4462` | `TestR9AProposalHoldsOnlyWhatItsLookRead`의 "crash" |
+
+같은 묶음에서 총괄 agent의 지시로 더 닫은 것: 되돌리기에서 남의 directory가 옮겨지지 않게 했고, 만들어진 시각이 어느 쪽에서든 없으면 identity와 내용만으로 지우지 않는다(두 scope). 사용자의 파일이 든 directory가 look 앞에 놓인 경우는 `TestAUsersFileInADirectoryPutThereBeforeTheWorkerLooksStays`가 고정한다.
+
+### 없어진 code와 규칙
+
+`refuses`와 기억한 "예", 표식을 읽을 때의 공백 지우기와 hex 풀기, `readAt`의 크기와 수정 시각, plan의 정확히 같은 이름만 보던 검사, `settleAll`의 "처음 적힌 옮기기" 규칙과 oracle의 `unmade`, `take`와 `tree.move`의 방향, `unspot`, `journal.since`와 clock을 견주던 규칙(뒤의 것은 제안 commit과 함께).
+
+### Mutation
+
+`go test -overlay`로 하나씩 넣고 그 자리에 닿는 test 묶음을 돌렸다(두 Mac). 처음에 살아남은 것은 test를 더하고 그 변형만 다시 돌렸다. package 전체를 변형마다 돌린 것은 아니다. 변형은 쉰하나이고 마흔여덟이 잡힌다. 남는 셋은 표에 적었다.
+
+| 자리 | 변형 | 결과 |
+|---|---|---|
+| 지움이 Worker의 파일 위로 옮긴다(`onto`, `moveOnto`, `spot`, `judged`) | 빈 이름으로 옮긴다, 바로 앞에서 보지 않는다, stamp를 견주지 않는다, 쓰인 것을 그대로 받는다, "서 있으면 하지 않았다"를 뺀다, 기록하지 않는다, 내리지 않는다, Worker의 것으로 적지 않는다, 표시 없는 빈 파일로 만든다 | 아홉 다 잡혔다 |
+| 같은 자리, 처음에 살아남은 셋 | 마지막 보기(`still`)를 뺀다 / 둘째 시도에 첫 파일의 stamp를 쓴다 / 파일이 없어진 뒤 기록을 지우는 줄을 뺀다 | 앞의 둘은 `TestR10ASaveBeforeTheLastLookIsNeverMoved`와 `TestR10NothingIsMovedOverWhatIsNotTheWorkersOwnFile`의 더한 단언이 잡는다. 셋째는 같은 동작이라 **그 줄을 지웠다**(`3d39532`) |
+| 새 파일의 되돌리기(`withdraw`) | 판정에서 뺀다, identity로 알아보지 않는다, directory를 사용자의 것으로 보지 않는다, 옮기기의 기록을 내리지 않는다 | 넷 다 잡힌다. 뒤의 둘은 test를 더한 뒤다(`TestR10ASaveTakenOutByAnUndoingGoesBackAfterTheLogLostItsEnd`) |
+| 같은 자리 | Worker의 파일이 그 이름에 다시 서 있을 때의 오류를 뺀다 | **살아남는다**: 옮긴 뒤 다른 프로그램이 `.aeos-tmp`에 그 identity로 되써 넣어야 닿는다. 둘째 방어로 남겼다 |
+| 복구가 끝까지 판정하고 표시한다(M) | 반쯤 된 것을 표시하지 않는다, 이어 할 수 없는 journal의 경로를 표시하지 않는다, 언제나 표시한다, 표식을 보지 않는다 | 넷 다 잡혔다 |
+| 같은 자리 | 첫 오류에서 되돌리기를 멈춘다 | **살아남는다**: 판정은 그 앞에서 모두 끝나고 되돌리기는 경로마다 다시 판정하므로 결과가 같다고 읽었다. test로 보인 것은 아니다 |
+| 만들어진 시각(제안. `binding.go`, `owndirs.go`, `placement.go`, `sync.go`, `ledger.go`) | 스물셋 | 스물셋 다 잡힌다. 처음에 살아남은 일곱(지운 것과 만든 것의 시각 둘, 저장을 되돌려 놓기, 치우기 둘, 표식 없는 remount, 다른 것으로 드러난 `shared/`)은 test를 더했다(`1d6d990`, `2f65ca0`, `e364409`, `97b9fb9`) |
+| 앞 회차의 공백과 low | m8, a1b, a1c, 첫 묶음 뒤를 내리지 않는다, 방해받은 물음을 거절로 읽는다, 죽은 git의 보고를 지우지 않는다 | 여섯 다 잡혔다 |
+
+앞의 네 원인(표식의 bytes, 물음, 표시의 경계, glance의 stamp)에는 이 회차의 변형을 따로 넣지 않았다: 고치기 전의 code에서 실패한 test가 그 몫이다.
+
+### 잰 것
+
+| 무엇 | 전 | 뒤 |
+|---|---|---|
+| 파일 1,990개를 지우는 revision(macOS 하나, disk로 내리는 것까지, 셋) | 1.49·1.70·1.62 s (`a058e8e`) | 1.98·2.05·1.98 s (`646e077`의 code) |
+| 새 파일 1,990개의 되돌리기(적용이 실패할 때만) | 14.55·14.14·14.11 s | 13.66·14.01·14.02 s. 처음의 code(`4144263`)는 23.10·24.74·24.50 s였다: 경로마다 한 번 더 내렸다 |
+| file system에 묻기 하나 | 없음 | 0.87 ms(2,000번의 평균, 임시 directory, APFS) |
+
+이 표의 첫 시도(0.2 s)는 버렸다: 파일이 한도(2,000)를 넘어 revision이 거절된 것을 잰 것이었다.
+
+**만들어진 시각을 주는 file system.** 재서 확인: APFS, ext4(Docker volume), overlay, tmpfs는 준다. HFS+와 exFAT는 주지만 원자적 교환이 없어 Worker가 거절한다. 재지 않았다: XFS, btrfs, f2fs, 다른 kernel. 문서로만 아는 없는 곳: inode가 128 byte인 ext4, ext4 driver로 붙인 ext3, XFS v4. 없는 곳에서의 비용(test의 이음매로): 여느 적용은 표시 0, 실패한 적용은 놓은 파일이 모두 표시로 남고(셋 가운데 셋), 멈춘 뒤에는 놓은 경로마다 `config resolve`가 하나씩 든다.
+
+**inode 변경 시각(macOS).** 파일을 읽기, Quick Look의 작은 그림(`qlmanage -t`), `mdls`·`mdimport`는 바꾸지 않았다. extended attribute 쓰기와 mode 바꾸기는 바꾸었다. Finder나 편집기로 여는 것은 재지 않았다.
+
+### 기록을 바로잡는다
+
+- **`1723cd6`과 `16f1650`은 Windows와 FreeBSD에서 build되지 않는다**(2026-12-27). runbook의 commit이 `internal/worker/configsync/birth_other.go`를 함께 지웠다. `10c78ee`가 되돌려 놓았다. 앞의 commit은 고쳐 쓰지 않았다: bisect할 때 이 둘은 macOS와 Linux에서만 쓴다.
+- `796b718`의 commit message에 틀린 것이 둘 있다: "fec3d7e's recovery"는 `fce56cd`의 것이고 "30 of the 40"은 38칸 가운데 30이다.
+- 앞 절의 a1b·a1c("잡히지 않는다")와 m8("같은 동작")은 틀렸다. 셋 다 이제 test가 가른다. 그 줄에 날짜를 단 글을 달았다.
+- 이름이 바뀐 test는 ADR-037 "없어진 것"에 짝지어 적었다. 앞 절들의 옛 이름은 그때의 것이다.
+
+### 실행한 명령과 결과
+
+마지막 code는 `03ad319`다. 그 뒤의 commit은 문서뿐이다. `cb28ccf`와 `03ad319`는 test의 칸 수만 다르다. 두 번째 Mac은 그때 다른 작업의 test도 돌고 있었다(load average는 시작할 때의 값).
+
+| 명령 | 무엇의 | 결과 |
+|---|---|---|
+| package 전체, macOS native, `go test -count=1 -timeout 30m -json` | `cb28ccf`, 두 번째 Mac(load 8.9) | PASS, 346.6 s, top-level 534 |
+| 같은 package의 test binary(차례로 하나씩) | 두 번째 Mac | `dc5d200` 329·319·331 s(load 7.1, 14.4, 14.4), `cb28ccf` 419 s(11.9), `03ad319` 376·326 s(5.9, 11.9). 모두 PASS. 처음 값의 시작은 binary를 만든 시각으로 잡았다 |
+| package 전체, `-race` | `cb28ccf`, 두 번째 Mac | ok, 542.1 s |
+| `./internal/worker ./cmd/worker/... ./internal/telemetry` | `cb28ccf`, 두 번째 Mac | ok, 157.5 s·0.5 s·0.8 s |
+| package 전체, Linux arm64(Docker의 ext4 volume, root로) | `03ad319` | PASS, 102 s, top-level 통과 515, 건너뜀 19 |
+| `scripts/test-integration.sh -run TestP1GateSmoke` | `cb28ccf` | ok, 133.2 s |
+| `go vet` darwin·linux·windows·freebsd(`internal/worker`, `cmd/worker`, `internal/telemetry`) | `34bf197` | 넷 다 0 |
+| `make docs-check`, `context/evidence/OPS-009/`의 세 검사 | 기록을 쓰는 tree | 0. 한계 줄의 다시 쓰임 6은 main과 같다 |
+
+- **CI의 시간이 빠듯하다.** hosted macOS job은 `dc5d200`에서 534 s였고 한도는 600 s다. 이 회차의 test가 처음에 package를 크게 늘려(두 번째 Mac에서 한 번은 419 s) 칸을 줄였다(`8fcc47e`, `03ad319`). 줄인 뒤의 두 실행의 평균은 `dc5d200`보다 8% 길다: 같은 비율이면 약 575 s다. 이것은 셈이고 잰 것이 아니다.
+- 앞선 Linux 실행 둘은 실패로 끝났다. 하나는 container에 저장소의 문서가 없어 runbook을 읽는 test가, 하나는 저장소를 통째로 붙여 git이 남의 소유라고 거절한 test 셋이 실패했다. 둘 다 돌리는 script의 일이었고, git 정보 없이 풀어 놓은 tree로 다시 돌린 것이 위의 값이다.
+- 칸을 줄인 뒤 그 test가 잡던 변형 열다섯을 다시 돌렸다: 모두 잡힌다.
+
+### 제안 commit을 뺄 수 있는가
+
+사본에서 `git revert`로 "(proposed)"인 열하나를 새것부터 뺐다(2026-12-27). code는 충돌 없이 빠지고 `ce74227`만 ADR-037에서 글이 겹친다(승인 항목 11·12가 붙어 있다: 손으로 12를 뺀다). `r10_regress_test.go`의 한 test는 `emptyDirAt`의 전의 꼴로 두 줄을 맞춰야 한다. 그렇게 한 사본에서 `go vet` 넷이 깨끗하고 이름한 묶음(`TestR7`–`TestR10`, matrix, directory)이 통과했다(76.7 s).
+
+### 하지 않은 것, 재지 않은 것
+
+- 두 Mac 사이의 지연(12초 규칙의 수정 뒤와 큰 revision): 소유자 결정 30과 29의 조건이다.
+- Linux에서 volume을 떼었다 붙이는 것과 기계의 재시작. macOS에서는 실제로 떼었다 붙여 복구를 보았다.
+- 전원이 끊긴 뒤의 disk. test는 내리지 않은 끝을 잘라 흉내 낸다.
+- Windows와 FreeBSD에서 돌리기(`go vet`만 했다).
+- CI: 이 묶음은 push 전이다.
+
 ## package의 test 시간: 원인은 test의 도구였다 (2026-12-26)
 
 구현한 agent의 자체 검증이다: **독립 리뷰가 아니다.** 바뀐 것은 test뿐이다(`9d85b4e`, `aab8830`, `bef9e8d`). test, 칸, 단언, 파일 수는 하나도 줄지 않았다. Makefile, workflow, 시간 한도는 건드리지 않았다.
@@ -322,8 +424,8 @@ J의 test(git을 감싼 script로: 512개 넘는 경로를 받은 명령은 끝�
 | | 바꾼 것 | 결과 |
 |---|---|---|
 | a1a | 만들 이름에 이미 directory가 있으면(`EEXIST`) Worker가 만든 것으로 적는다 | 잡힘: `TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced` |
-| a1b | 만든 directory가 비어 있는지 보지 않는다(`emptyDirAt`) | **잡히지 않는다.** `mkdirat`과 그 directory를 여는 사이에 누가 그것을 내용 있는 directory로 바꾸는 순간을 지키는 검사다. 두 system call 사이에는 이음매가 없어 test가 그 순간을 만들지 못한다. 없으면: 바꿔 놓인 directory가 "Worker가 만든 것"으로 적힌다(그 뒤 Worker는 그것이 빌 때만 지운다) |
-| a1c | 만든 directory를 link를 따라 연다 | **잡히지 않는다.** 같은 순간에 누가 그것을 link로 바꾸는 경우다. 같은 까닭으로 만들지 못한다. 없으면: link가 가리키는 directory의 identity가 적힌다(그 뒤의 단계는 link를 따르지 않고 열므로 그 경로로 아무것도 놓지 않는다: 읽은 것이다) |
+| a1b | 만든 directory가 비어 있는지 보지 않는다(`emptyDirAt`) | **잡히지 않는다.** `mkdirat`과 그 directory를 여는 사이에 누가 그것을 내용 있는 directory로 바꾸는 순간을 지키는 검사다. 두 system call 사이에는 이음매가 없어 test가 그 순간을 만들지 못한다. 없으면: 바꿔 놓인 directory가 "Worker가 만든 것"으로 적힌다(그 뒤 Worker는 그것이 빌 때만 지운다) (2026-12-27 고침) 틀렸다: 그 함수를 바로 부르는 test가 가른다. `TestR10OnlyAnEmptyDirectoryIsTheOneMade` |
+| a1c | 만든 directory를 link를 따라 연다 | **잡히지 않는다.** 같은 순간에 누가 그것을 link로 바꾸는 경우다. 같은 까닭으로 만들지 못한다. 없으면: link가 가리키는 directory의 identity가 적힌다(그 뒤의 단계는 link를 따르지 않고 열므로 그 경로로 아무것도 놓지 않는다: 읽은 것이다) (2026-12-27 고침) 틀렸다: 같은 test가 가른다 |
 | a2 | 표시가 그 경로만 덮는다 | 잡힘: `TestR9AMarkCoversWhatIsBelowThePath`, `TestR9ADirectoryPutWhereTheStagedFileWasIsNotPublished`, `TestR9ADirectoryWithContentPutAtAFilesPathInTheInstantOfTheMove` |
 | a3a | 같은 객체에 다른 내용을 "증명된 저장"으로 받는다(`proven`을 되살림) | 잡힘: `TestR9WhatWasWrittenThroughTheStagingNameIsNotPublished`, `TestD29ASaveInPlaceInTheInstantOfTheMoveGoesBackMarked`, `TestJudgeTable`, `TestAWriteThroughADescriptorBeforeTheCheckIsKept`, `TestR3CodexN1ASaveGivenBackIsAnOrdinaryChange`, `TestD29ACorrectionThatCannotBeMadeIsNotMadeAgain` |
 | a3b | 마지막 보기가 쥔 객체의 stamp를 견주지 않는다 | 잡힘: `TestD29ASaveBeforeTheWorkersMoveMeetsTheRevisionAsEver` |
@@ -499,13 +601,13 @@ K1, 변형 열둘(`go test -overlay`, 고정한 package 사본에 대고).
 | m5 | 하지 못한 지우기를 `not`으로 적지 않는다 | 검출: `TestARemovalTheWorkerDidNotMakeIsNotBelieved`, `TestADirectoryMadeAnewBetweenTheLookAndTheRemovalStays`(처음 쓴 변형은 build되지 않았다: 고쳐 다시 돌렸다) |
 | m6 | 파일을 놓는 변경 앞에서 지우지 않는다(묶음의 끝에서만) | 검출: test 다섯(`TestARecordOfADirectoryThatFailsStopsTheBatch` 등) |
 | m7 | 하지 못한 만들기를 `not`으로 적지 않는다 | **살아남는다, 같은 동작이다**: 결과 없는 만들기의 의도는 그 단계를 지나는 다음 일이나 복구가 그 단계를 보고 똑같이 `not`으로 결론짓는다(`settle`, 규약 표의 4번 줄). 달라지는 것은 그 줄을 누가 쓰는가뿐이다(처음 쓴 변형은 build되지 않았다: 고쳐 다시 돌렸다) |
-| m8 | 지우는 순간의 "본 그 directory인가"를 보지 않는다 | **살아남는다, 이 test들이 닿는 길에서는 같은 동작이다**: 그 단계로 가는 길을 지우기 전에 다시 증명하므로(`tree.dirAt` → `placer.level`), 사이에 바뀐 directory는 그 검사에 닿기 전에 거절된다. `TestADirectoryMadeAnewBetweenTheLookAndTheRemovalStays`가 그 경우를 고정한다(변형에서도 통과한다). 검사는 둘째 방어로 남겼다 |
+| m8 | 지우는 순간의 "본 그 directory인가"를 보지 않는다 | **살아남는다, 이 test들이 닿는 길에서는 같은 동작이다**: 그 단계로 가는 길을 지우기 전에 다시 증명하므로(`tree.dirAt` → `placer.level`), 사이에 바뀐 directory는 그 검사에 닿기 전에 거절된다. `TestADirectoryMadeAnewBetweenTheLookAndTheRemovalStays`가 그 경우를 고정한다(변형에서도 통과한다). 검사는 둘째 방어로 남겼다 (2026-12-27 고침) 같은 동작이 아니다: 지움의 의도를 적는 사이에 directory가 바뀌면 이 검사만 막는다(Codex R10-M3). `TestR10ARemovalIsOfTheDirectoryThatWasTold` |
 | m9 | "Worker가 만든 것만 지운다"(`made`)를 보지 않는다 | 검출: test 넷(`TestAnEmptyDirectoryOfTheUsersStaysAfterTheUndoing` 등) |
 | m10 | 증명하지 못한 경로를 알리지 않는다 | 검출: `TestAPathLeftWaitingByACommandEndsWhenItsWayIsBack` |
 | m11 | 하지 못한 지우기의 `not`을 내리지 않는다 | 검출: `TestWhatIsOnTheDiskBeforeEachActOfTheProtocol` |
 | m12 | 실패한 만들기가 묶음을 멈추지 않는다 | **처음의 test들은 놓쳤다**: 그 뒤에 경로마다의 만들기가 한 번 더 해 보아 성공했다. `TestAMakingThatFailsStopsTheBatch`를 더했다(변형에서는 한 적용이 같은 directory를 두 번 만들려 한다) |
 
-곧 열둘 가운데 처음의 test가 잡은 것 여덟, 놓쳐서 test를 더한 것 둘(m2, m12), 같은 동작이라 남는 것 둘(m7, m8).
+곧 열둘 가운데 처음의 test가 잡은 것 여덟, 놓쳐서 test를 더한 것 둘(m2, m12), 같은 동작이라 남는 것 둘(m7, m8). (2026-12-27 고침) m8은 같은 동작이 아니라 test가 없던 것이다.
 
 K2, 변형 셋: 제안을 만든 directory를 지우지 않는다 → `TestR9TheCommandsOfAProposal…`("7 files are left")와 `TestR9AProposalHoldsOnlyWhatItsLookRead`. `--local`을 뺀다 → 묶음의 객체가 하나 많다(바뀌지 않은 directory의 tree). 이름의 수를 세지 않는다 → 처음에는 살아남았고(그 뒤의 `mktree`가 빈 이름으로 실패해 게시는 어차피 없었다) `TestR9TheFilesOfAProposalAreNamedByGitOrNotAtAll`을 더해 잡았다.
 
