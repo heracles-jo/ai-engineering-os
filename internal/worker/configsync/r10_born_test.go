@@ -375,3 +375,90 @@ func TestR10AJournalWithoutTheTimesOfMakingIsNotActedOnByIdentityAlone(t *testin
 		})
 	}
 }
+
+// A stop, and nothing says when a file was made (never told). What the
+// stopped run left in the staging directory is kept, not deleted: that a
+// file there has the identity and the content of one the journal names
+// does not say that it is that file. Where the times are told, it is known
+// and the Worker deletes what is its to delete.
+func TestR10WhatAStopLeavesInTheStagingDirectoryIsKeptWhereNoTimeIsTold(t *testing.T) {
+	t.Parallel()
+	for _, told := range []bool{true, false} {
+		t.Run(fmt.Sprintf("told %v", told), func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			if !told {
+				e.without("personal")
+			}
+			e.plane.publish(e.personal, map[string]string{"a.md": "old\n"})
+			e.looks(2)
+			e.plane.publish(e.personal, map[string]string{"a.md": "new\n"})
+			if !e.crashAt("record", "") || !e.journalLeft(e.personal) || len(holdsUnder(t, e.path("personal/"+tmpDir), "old\n")) != 1 {
+				t.Fatal("the Worker did not stop with the old file in its staging directory: the test does not run what it names")
+			}
+			e.restart()
+			e.someLooks(3)
+			if e.journalLeft(e.personal) {
+				t.Fatal("the recovery did not end: the test does not run what it names")
+			}
+			want := 1
+			if told {
+				want = 0
+			}
+			if got := e.keptOf("personal"); len(got) != want {
+				t.Errorf("kept %+v, want %d", got, want)
+			}
+		})
+	}
+}
+
+// A save came out of the path in the instant of the Worker's move, and
+// the Worker stopped before it gave it back; while it is down the user
+// removes what the Worker had put there and makes the file again, with the
+// same content, and it gets the same identity. The save is not put over
+// that file: it is another by its time of making, or nobody can tell, and
+// then the path waits. Both are there.
+func TestR10ASaveIsNotGivenBackOverAFileMadeAgain(t *testing.T) {
+	t.Parallel()
+	for _, told := range []bool{true, false} {
+		t.Run(fmt.Sprintf("told %v", told), func(t *testing.T) {
+			t.Parallel()
+			e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n"}, map[string]string{"a.md": "B\n"})
+			if !told {
+				e.without("personal")
+			}
+			file, saved := e.path("personal/a.md"), false
+			if !e.stopAt(func(step, p string) error {
+				if step == "rename" && p == "a.md" && !saved {
+					saved = true
+					saveByRename(t, file, "one\n")
+				}
+				if step == justMoved && p == "a.md" {
+					panic(crash{})
+				}
+				return nil
+			}) || fileHolds(t, file) != "B\n" {
+				t.Fatal("the Worker did not stop with the save taken out: the test does not run what it names")
+			}
+			was := trueID(t, file)
+			if err := os.Remove(file); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(20 * time.Millisecond)
+			if err := os.WriteFile(file, []byte("B\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			readAs(t, file, was)
+			e.restart()
+			e.someLooks(3)
+			e.holds("personal/a.md", "B\n")
+			if got, want := e.keptOf("personal"), []kept{{"a.md", "one\n"}}; fmt.Sprint(got) != fmt.Sprint(want) {
+				t.Errorf("kept %+v, want %+v", got, want)
+			}
+			if !told {
+				e.waits(e.personal, "a.md")
+			}
+		})
+	}
+}
