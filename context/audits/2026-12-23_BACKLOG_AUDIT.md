@@ -1906,7 +1906,7 @@ SCHEDULED 77개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼�
 
 ## PR #62의 등록 (2026-12-27)
 
-`main` 7f88986 위의 PR #62(task P1-003J: 비밀 검사용 사본의 자리)가 merge되기 전에 남은 것을 적었다(ADR-036 적용 세부 5). 새 항목 하나: **BL-285**(L3, low: Windows native에서 그 test와 갈래가 돌지 않았다. BL-245의 답을 기다린다). 줄 하나: **BL-086**에 internal/gitexec의 작업 directory(작성 agent의 관찰이고 reviewer가 심각도를 매기지 않았다). 수의 변화: 항목 284 → 285, 열린 것 237 → 238, BLOCKED 27 → 28, 열린 `merge` 70 → 71, 열린 Low 96 → 97, 목표 P2 107 → 108, 묶인 줄 1449 → 1451. 다른 항목은 보지 않았다.
+`main` 7f88986 위의 PR #62(task P1-003J: 비밀 검사용 사본의 자리)가 merge되기 전에 남은 것을 적었다(ADR-036 적용 세부 5). 새 항목 하나: **BL-285**(L3, low: Windows native에서 그 test와 갈래가 돌지 않았다. BL-245의 답을 기다린다). 줄 둘: **BL-086**에 internal/gitexec의 작업 directory(작성 agent의 관찰이고 reviewer가 심각도를 매기지 않았다)와 열지 못한 파일을 말없이 건너뛰는 gitleaks(Claude reviewer 5차 O1, low. 7차가 등록이 빠졌다고 적어(L13) 더했다). 수의 변화: 항목 284 → 285, 열린 것 237 → 238, BLOCKED 27 → 28, 열린 `merge` 70 → 71, 열린 Low 96 → 97, 목표 P2 107 → 108, 묶인 줄 1449 → 1452. 다른 항목은 보지 않았다.
 
 ## 이 뒤에 하는 일
 
