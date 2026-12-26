@@ -329,22 +329,27 @@ func TestR12NothingInTheStagingDirectoryMakesTheWorkersRemovalTheUsers(t *testin
 }
 
 // Something is at the name the Worker chose: the move replaces nothing. The
-// Worker takes the file to another name, and what is there stays, whole.
+// Worker takes the file to another name, which is on the disk's record
+// before the move is made: a stop right after it finds what was taken out.
+// What somebody put at the first name stays, whole, and is no save.
 func TestR10NothingAtTheNameIsReplaced(t *testing.T) {
 	t.Parallel()
 	const foreign = "somebody's\n"
-	for _, how := range []string{"a file", "a directory with a file"} {
+	for _, how := range []string{"a file", "a file, and a stop after the move", "a directory with a file"} {
 		t.Run(how, func(t *testing.T) {
 			t.Parallel()
 			e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
 			hit := false
-			e.syncer.fault = func(step, p string) error {
+			stopped := e.stopAt(func(step, p string) error {
+				if step == justMoved && p == "a.md" && how == "a file, and a stop after the move" {
+					panic(crash{})
+				}
 				if step != "rename" || p != "a.md" || hit {
 					return nil
 				}
 				hit = true
 				name := e.path("personal/" + tmpDir + "/held-0-1")
-				if how == "a file" {
+				if how != "a directory with a file" {
 					if err := os.WriteFile(name, []byte(foreign), 0o644); err != nil {
 						t.Fatal(err)
 					}
@@ -352,10 +357,13 @@ func TestR10NothingAtTheNameIsReplaced(t *testing.T) {
 				}
 				putDirAt(t, name, foreign)
 				return nil
+			})
+			if !hit || stopped != (how == "a file, and a stop after the move") {
+				t.Fatalf("something put at the name %v, stopped %v: the test does not run what it names", hit, stopped)
 			}
-			_ = e.once()
-			if !hit {
-				t.Fatal("nothing was put at the name: the test does not run what it names")
+			if stopped {
+				e.restart()
+				e.mustOnce()
 			}
 			if _, err := os.Lstat(e.path("personal/a.md")); err == nil || e.journalLeft(e.personal) {
 				t.Errorf("the run that met it did not make the removal at another name (journal left %v)", e.journalLeft(e.personal))
