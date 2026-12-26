@@ -409,10 +409,6 @@ type placer struct {
 	// why is what the time of making says against the way last proven, nil for
 	// none (dated).
 	why error
-	// undoes says the journal is of an application that did not end, and
-	// is undone (tree.recover): what it did at a path, and is still there,
-	// is no revision's and no user's (journal.half).
-	undoes bool
 }
 
 // told says whether the last record of the path at in the log says what
@@ -2422,33 +2418,10 @@ func (p *placer) unmade(at string, st *step) error {
 	return nil
 }
 
-// half says whether the path of st holds, or may hold, what an application
-// did there that is neither undone nor known to be the user's: a move not
-// judged, a save not back, and, of an application that is undone (undoes),
-// the Worker's file placed or a file taken out. While the journal is there
-// the Worker knows it for that; with the journal gone it would read as a
-// change of the user's.
-func (st *step) half(undoes bool) bool {
-	switch st.state() {
-	case stateMoving, stateSave:
-		return true
-	case stateTaken, statePlaced:
-		return undoes
-	}
-	return false
-}
-
 // uncertainties are the paths that ended uncertain (owner decision 28, or
-// not established after a stop), with what they hold. Where a path waits
-// for its way to be proven, a person may end the wait by removing the
-// journal: every other path the application left half made is among them
-// then (half), so that nothing of it is published as the user's, whatever
-// kept it from being undone (Codex round 10, R10-H2).
+// not established after a stop), and those that wait for their way to be
+// proven, with what they hold.
 func (p *placer) uncertainties() map[string]conflict {
-	waits := false
-	for _, st := range p.j.Steps {
-		waits = waits || st.Unproven
-	}
 	out := map[string]conflict{}
 	for _, c := range p.j.Changes {
 		st := p.j.Steps[c.Path]
@@ -2456,7 +2429,7 @@ func (p *placer) uncertainties() map[string]conflict {
 		case st == nil:
 		case st.Uncertain:
 			out[c.Path] = conflict{Base: c.Before, Mine: st.Mine, Theirs: c.After}
-		case st.Doubt, st.Unproven, waits && st.half(p.undoes):
+		case st.Doubt, st.Unproven:
 			// A save found after a stop: marked, whatever came of it
 			// since (J3). A path that waits for its way to be proven
 			// (W4): marked while it waits. Mine is what the path holds

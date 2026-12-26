@@ -24,9 +24,9 @@ import (
 // after a remount is not taken up either, where nothing else says that it
 // is: the inode (file index) is the same, the device (volume) number is
 // not, and when the directory was made is not known on both sides, or is
-// another time. A person reconciles it. (Where that time is known and the
+// another time. (Where that time is known and the
 // same, it is the directory: ownJournal.)
-var errRemounted = errors.New("it looks like the same directory after a remount (device number changed); see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
+var errRemounted = errors.New("it looks like the same directory after a remount (device number changed)")
 
 // bind writes into the head j, before it is saved, what the journal is
 // bound by: the identity of the directory t holds (Root) and when it was
@@ -52,8 +52,7 @@ func (l *ledger) marked() bool { return l.Kind == "user" }
 
 // ownJournal is the journal left in dir when it is of the directory t
 // holds now (owns), nil when none is left. A journal of another directory
-// is errOtherDirectory, and stays; it is returned with that error, for its
-// paths to be marked in the record (markLeft) and for nothing else.
+// is errOtherDirectory, and stays.
 func (t tree) ownJournal(dir string) (*journal, error) {
 	j, err := loadJournal(dir)
 	if err != nil || j == nil {
@@ -83,7 +82,7 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 		}
 	}
 	if err != nil {
-		return j, err
+		return nil, err
 	}
 	if j.Root == "" {
 		return j, nil
@@ -95,9 +94,9 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 	// and a journal a run before left there is not acted on.
 	switch {
 	case remade(j.RootBorn, born):
-		return j, fmt.Errorf("%w; %w", errOtherDirectory, errRootReborn)
+		return nil, fmt.Errorf("%w; %w", errOtherDirectory, errRootReborn)
 	case (born == "" || j.RootBorn == "") && j.Dir == "" && t.left(dir, j):
-		return j, fmt.Errorf("%w; %w", errOtherDirectory, errRootUndated)
+		return nil, fmt.Errorf("%w; %w", errOtherDirectory, errRootUndated)
 	}
 	return j, nil
 }
@@ -174,19 +173,17 @@ func (st *step) renumbered(as func(string) string) *step {
 }
 
 // errRootReborn and errRootUndated are errReborn and errUndated of the
-// scope's directory itself, and say where its way out is written.
+// scope's directory itself.
 var (
-	errRootReborn  = errors.New("the directory there was made at another time than the one the application names: it is another directory under the same identity, or a program set that time; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
-	errRootUndated = errors.New("nothing says when the directory there was made, or when the one the application names was, so it cannot be told from one made anew under the same identity after the Worker stopped: a person ends this; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
+	errRootReborn  = errors.New("the directory there was made at another time than the one the application names: it is another directory under the same identity, or a program set that time")
+	errRootUndated = errors.New("nothing says when the directory there was made, or when the one the application names was, so it cannot be told from one made anew under the same identity after the Worker stopped")
 )
 
 // errUnmarked is why a journal of the owner's own directory is not taken
 // up in a directory that has the identity the journal names and not its
 // mark: the mark is gone, or is another. A directory made anew can be
 // given the identity of the one before it; it has no mark of that one.
-// Where it is the journal's own directory after all (the mark was removed
-// in place), writing the mark back is what ends this.
-var errUnmarked = errors.New("the directory has not the mark the application was made under (" + markFile + " is gone or is another): if it is that very directory, write the journal's \"dir\" back into " + markFile + "; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
+var errUnmarked = errors.New("the directory has not the mark the application was made under (" + markFile + " is gone or is another)")
 
 // owns says whether a journal of the directory root (its identity, "" for
 // none) marked dir ("" for none) is of the directory here, marked mark:

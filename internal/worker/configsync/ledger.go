@@ -530,7 +530,7 @@ func syncDir(dir string) error {
 
 // errDamaged: the log of a journal has a line that is no record of it
 // with records of it after: it was not cut short by a stop.
-var errDamaged = errors.New("configsync: the journal's log is damaged: it is not read, and nothing is added to it (docs/runbooks/RECOVERY.md)")
+var errDamaged = errors.New("configsync: the journal's log is damaged: it is not read, and nothing is added to it: " + wayOut)
 
 // replay reads the records of a log into j, and returns how much of raw
 // they are. A record is of j only with its mark (Gen): a log none of whose
@@ -736,7 +736,7 @@ func loadJournal(dir string) (*journal, error) {
 		return nil, err
 	}
 	if j.Version != journalVersion && j.Version != 1 {
-		return nil, fmt.Errorf("configsync: the journal is of version %d, which this Worker does not read: nothing is done in this scope until it is dealt with (docs/runbooks/RECOVERY.md)", j.Version)
+		return nil, fmt.Errorf("configsync: the journal is of version %d, which this Worker does not read: nothing is done in this scope until it is dealt with: %s", j.Version, wayOut)
 	}
 	j.Steps = map[string]*step{}
 	// The log is read whatever the version of the head: a journal of

@@ -513,7 +513,7 @@ func (s *Syncer) Once(ctx context.Context) error {
 		seen[sc.Kind] = true
 		if err := s.follow(ctx, sc, name, listing.Keys); err != nil && !contextErr(ctx, err) {
 			cause := causeOf(err)
-			s.log.Warn("a scope was not followed this time", "scope", sc.ID, "kind", sc.Kind, "errorClass", telemetry.Class(err), "cause", cause)
+			s.log.Warn("a scope was not followed this time", "scope", sc.ID, "kind", sc.Kind, "errorClass", telemetry.Class(err), "cause", cause, "see", seeOf(cause))
 			if first == nil {
 				first = err
 			}
@@ -2471,7 +2471,7 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, l *ledg
 		// does anything else, and the looks before it leave the scope
 		// alone.
 		cause := causeOf(notUndone.err)
-		s.log.Error("an application could not be undone", "scope", from.ScopeID, "errorClass", telemetry.Class(notUndone.err), "cause", cause)
+		s.log.Error("an application could not be undone", "scope", from.ScopeID, "errorClass", telemetry.Class(notUndone.err), "cause", cause, "see", seeOf(cause))
 	}
 	return err
 }
@@ -2633,9 +2633,6 @@ func (t tree) takeUp(a application) error {
 	// stays, until its directory is back (ownJournal; Codex R6-H1).
 	j, err := t.ownJournal(a.dir)
 	if err != nil {
-		if errors.Is(err, errOtherDirectory) {
-			return errors.Join(err, t.markLeft(a, j, err))
-		}
 		return err
 	}
 	if j == nil {
@@ -2650,56 +2647,6 @@ func (t tree) takeUp(a application) error {
 // ended says whether the journal is of an application that ended: the
 // record l names its revision, or it is one of files written again (put).
 func (j *journal) ended(l ledger) bool { return j.ToCommit == l.GitCommit || j.Kind == "put" }
-
-// markLeft marks the paths at which the journal j, of an application that
-// did not end, says something may be left half made (step.half), where the
-// journal is not taken up in this directory (ownJournal): a person ends
-// that wait, and may end it by removing the journal. (Files written again
-// are the revision's, each where nothing was: with their journal gone
-// nothing of them reads as a change.) Only in the owner's own scope,
-// and only where the directory has the mark the record names: it is the
-// one whose files a look reads against the record and publishes, once no
-// journal stops it. Any other directory is made the record's anew first
-// (ledger.rebind), after which nothing found there is taken for a removal
-// or a change of the revision's files. The shared scope publishes nothing,
-// and is marked only where the directory has the journal's identity and
-// nothing says when it was made (why: errRootUndated): there what the
-// Worker put may be a file the user made again, and stays until the user
-// says which is right. A path there that holds nothing is not marked.
-// What is marked already is not written again.
-func (t tree) markLeft(a application, j *journal, why error) error {
-	if j.ended(*a.l) {
-		return nil
-	}
-	if a.l.marked() {
-		if a.l.Dir == "" {
-			return nil
-		}
-		if here, err := t.mark(); err != nil || here != a.l.Dir {
-			return err
-		}
-	} else if !errors.Is(why, errRootUndated) {
-		return nil
-	}
-	u := map[string]conflict{}
-	for _, c := range j.Changes {
-		st := j.Steps[c.Path]
-		if st == nil || a.l.marks(c.Path) || !(st.Uncertain || st.Doubt || st.Unproven || st.half(true)) {
-			continue
-		}
-		mine := unsafe
-		if now, err := t.at(c.Path); err == nil {
-			mine = now.Sum
-		}
-		if mine == absent && !a.l.marked() {
-			// Nothing of anybody's is there: the shared scope's file is
-			// written again.
-			continue
-		}
-		u[c.Path] = conflict{Base: c.Before, Mine: mine, Theirs: c.After}
-	}
-	return t.markUncertain(u, a.l, a.dir)
-}
 
 // keepLeft keeps whole a staging directory left where no journal is.
 // The keeping is told in a journal of its own, of no change, as every
@@ -2727,7 +2674,7 @@ func (t tree) keepLeft(a application) error {
 
 // errOtherDirectory: an application that did not end was made in another
 // directory than the one the scope has now; it is left for that one.
-var errOtherDirectory = errors.New("configsync: an application that did not end was made in another directory than the one given for this scope: nothing is done in this scope until that directory is back (docs/runbooks/RECOVERY.md)")
+var errOtherDirectory = errors.New("configsync: an application that did not end was made in another directory than the one given for this scope: nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut)
 
 // started writes the head of the journal j under dir, starts its log, and
 // begins placing (tree.begin); marked says whether the Worker marks the
@@ -2946,7 +2893,7 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 		return err
 	}
 	defer p.close()
-	p.left, p.undoes = t.left(a.dir, j), !ended && a.undo != nil
+	p.left = t.left(a.dir, j)
 	left := p.settleAll()
 	if p.broken != nil {
 		return errors.Join(left, t.markUncertain(p.uncertainties(), a.l, a.dir))

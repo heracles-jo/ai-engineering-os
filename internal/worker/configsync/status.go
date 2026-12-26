@@ -81,6 +81,24 @@ const (
 	CauseOther = "other"
 )
 
+// wayOut is where the one way is written by which a person ends what waits
+// for them in a scope: with the Worker stopped, the directory of the scope
+// and what is stored of it are moved aside whole, the Worker gives the
+// scope anew, and the person copies back what they want. Nothing of the
+// journal has to be read or judged for it.
+const wayOut = "docs/runbooks/RECOVERY.md 'scope를 옆으로 옮기고 새로 받는다'"
+
+// seeOf is what the log says beside cause of where to read on: the way
+// out, where a person has to end what waits. (Which path waits is no
+// matter of the log, ADR-024: 'config status' names it.)
+func seeOf(cause string) string {
+	switch cause {
+	case CauseOtherDirectory, CauseRootMadeAnew, CauseRootUndated, CausePathMadeAnew, CausePathUndated, CausePathUnproven:
+		return "'config status', which names the path; " + wayOut
+	}
+	return "docs/runbooks/RECOVERY.md"
+}
+
 // causeOf is the cause the log names for err: one of the constants
 // above.
 func causeOf(err error) string {
@@ -178,7 +196,7 @@ func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 func waitingIn(dir string, root *os.Root) string {
 	j, err := (tree{root: root}).ownJournal(dir)
 	if errors.Is(err, errOtherDirectory) {
-		return err.Error()
+		return fmt.Sprintf("%s (the directory given is %s)", err, root.Name())
 	}
 	if err != nil || j == nil {
 		return ""
@@ -193,7 +211,7 @@ func waitingIn(dir string, root *os.Root) string {
 		return ""
 	}
 	sort.Strings(paths)
-	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew, or nothing says when it was made). Nothing is done in this scope until a person ends it: docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로'; the Worker's log says why in the field cause of 'an application could not be undone' and 'a scope was not followed this time'"
+	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew, or nothing says when it was made). Nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut
 }
 
 // Error is what a person is told: the directory, the reason, and what to

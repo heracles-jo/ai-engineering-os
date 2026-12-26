@@ -95,8 +95,8 @@ func (t tree) left(dir string, j *journal) bool {
 // left by a run before is not acted on through such a directory:
 // errUndated.
 var (
-	errReborn  = errors.New("the directory there was made at another time than the one the application names: it is another directory under the same identity, or a program set that time (docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로')")
-	errUndated = errors.New("nothing says when the directory there was made, or when the one the application names was, so it cannot be told from one made anew under the same identity after the Worker stopped: a person ends this (docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로')")
+	errReborn  = errors.New("the directory there was made at another time than the one the application names: it is another directory under the same identity, or a program set that time")
+	errUndated = errors.New("nothing says when the directory there was made, or when the one the application names was, so it cannot be told from one made anew under the same identity after the Worker stopped")
 )
 
 // bornText is a time of making as the journal has it: seconds and
