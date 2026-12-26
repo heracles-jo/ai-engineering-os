@@ -229,22 +229,26 @@ func TestR9WhatWasWrittenThroughTheStagingNameIsNotPublished(t *testing.T) {
 
 // R9-H2: a.md is a file the Worker follows. After the Worker's last look
 // at it, right before a move that takes what the path holds out of it,
-// somebody puts a directory with a file in its place. No call of darwin
-// or Linux moves a name only where it holds no directory (renameat2 and
-// renameatx_np exchange or move whatever the name holds; rename refuses a
-// file over a directory but destroys the file it replaces), so that move
-// takes the directory into the staging directory.
+// somebody puts a directory with a file in its place.
 //
-// The owner has not decided this boundary: decision 29, item 9 accepts
-// the race for an empty directory only. The test pins what holds, and
-// does not say that it is accepted. The table: the operation (a removal,
-// a replacement, the undoing of a replacement after the record failed) x
+// A removal does not move it (2026-12-27): the path's file is moved onto
+// a file of the Worker's, and the system refuses to rename a directory
+// onto a file. The directory never leaves its name, nothing came out of
+// the path, and it is not marked.
+//
+// An exchange (a replacement, and its undoing) takes the directory into
+// the staging directory: no call of darwin or Linux exchanges two names
+// only where neither holds a directory. The owner's condition (decision
+// 30: a user's data is not moved by force) is not met there, and the
+// owner has not decided that case. The test pins what holds, and does not
+// say that it is accepted. The table: the operation (a removal, a
+// replacement, the undoing of a replacement after the record failed) x
 // the Worker going on or dying at each boundary after the substitution.
 // At every boundary the directory exists once, as the directory it was
 // (its inode), with its file: at its name, or in the staging directory.
 // When the look ends it is at its name; after a stop, when the next look
-// ends. The path is marked, nothing below it is published, and nothing of
-// it is in the kept directory.
+// ends. After an exchange the path is marked, nothing below it is
+// published, and nothing of it is in the kept directory.
 func TestR9ADirectoryWithContentPutAtAFilesPathInTheInstantOfTheMove(t *testing.T) {
 	t.Parallel()
 	const users = "the user's\n"
@@ -316,10 +320,14 @@ func TestR9ADirectoryWithContentPutAtAFilesPathInTheInstantOfTheMove(t *testing.
 				if ino == 0 || stopped != (stop >= 0) {
 					t.Fatalf("stop %d: substituted %v, stopped %v: the test does not run what it names", stop, ino != 0, stopped)
 				}
+				removal := op.name == "removal"
+				if removal && staged != 0 {
+					t.Errorf("stop %d: the directory was in the staging directory at %d of %d boundaries of a removal", stop, staged, after)
+				}
 				if stop < 0 {
-					if staged == 0 {
-						t.Logf("the directory never left its name")
-					} else {
+					if staged == 0 && !removal {
+						t.Errorf("the directory never left its name: the test does not run what it names")
+					} else if staged > 0 {
 						t.Logf("the directory was in the staging directory at %d of %d boundaries", staged, after)
 					}
 					if where := stands("when the look ended"); where != "a.md/child.md" {
@@ -335,8 +343,14 @@ func TestR9ADirectoryWithContentPutAtAFilesPathInTheInstantOfTheMove(t *testing.
 				}
 				e.someLooks(3)
 				stands("after four looks")
-				e.waits(e.personal, "a.md")
-				e.nonePublishedUnder("a.md/")
+				if removal {
+					if u := e.unsure(e.personal); len(u) != 0 {
+						t.Errorf("stop %d: marked %v: nothing came out of the path", stop, u)
+					}
+				} else {
+					e.waits(e.personal, "a.md")
+					e.nonePublishedUnder("a.md/")
+				}
 				for _, k := range e.keptOf("personal") {
 					if k.content == users {
 						t.Errorf("stop %d: the user's file is in the kept directory: %+v", stop, k)

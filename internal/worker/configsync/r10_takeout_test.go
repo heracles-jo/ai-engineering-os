@@ -1,0 +1,328 @@
+//go:build darwin || linux
+
+package configsync
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The taking-out of a path's file since owner decision 30 (Codex R9-H2):
+// the file is moved onto a file the Worker made for it in the staging
+// directory (placer.spot, tree.moveOnto), which holds the mark of the
+// journal, and the system refuses that move where the path holds a
+// directory. That file is also what says, after a stop, whether the move
+// was made (Codex round 10, R10-H1 and R9-M1).
+
+// spotSays begins what the Worker's own file holds (placer.spotText).
+const spotSays = "the Worker's own file: "
+
+// spots are the names in the staging directory of the scope directory dir
+// at which the Worker made a file for a path's file to be moved onto
+// ("held-<i>-<n>").
+func (e *env) spots(dir string) []string {
+	var out []string
+	top := e.path(dir + "/" + tmpDir)
+	entries, _ := os.ReadDir(top)
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), "held-") {
+			out = append(out, filepath.Join(top, entry.Name()))
+		}
+	}
+	return out
+}
+
+// noSpotKeptOrPlaced says that the Worker's own file is nowhere a person
+// would find it: not in the kept directory, and not at a path; and that
+// it was never published.
+func (e *env) noSpotKeptOrPlaced(when string) {
+	e.t.Helper()
+	for p, c := range everything(e.t, e.path("personal")) {
+		if strings.HasPrefix(c, spotSays) && !strings.HasPrefix(p, tmpDir+string(filepath.Separator)) {
+			e.t.Errorf("%s: the Worker's own file is at %s", when, p)
+		}
+	}
+	for i := range e.plane.published {
+		for p, c := range e.plane.sentFiles(e.t, i) {
+			if strings.HasPrefix(c, spotSays) {
+				e.t.Errorf("%s: publication %d holds the Worker's own file at %s", when, i, p)
+			}
+		}
+	}
+}
+
+// A directory somebody puts at the path of a file the Worker is about to
+// take out is never moved: with content or empty, and wherever in the
+// application it is put, the instant between the Worker's last look and
+// its move included (the boundary "rename a.md"). At every boundary after
+// it the directory is at its name, the directory it was (its inode), with
+// what was in it, and none stands in the staging directory; so it is
+// after the Worker died at any boundary that follows the instant, and
+// started again. Where the directory was put there before the move (the
+// instant included), nothing came out of the path: it is not marked,
+// nothing is in the kept directory, and the revision is refused as
+// changed meanwhile and tried again: once the user takes the directory
+// away, the removal is applied. (One put there after the move stands
+// where the Worker's file was taken from: what the Worker took out is
+// then the business of the ending or the undoing, as before.)
+//
+// (Before, the move took whatever the path held: put there in the
+// instant, the directory was in the staging directory until the Worker
+// put it back, or until the next start after a stop, and the path was
+// marked.)
+func TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverMoved(t *testing.T) {
+	t.Parallel()
+	const users = "the user's\n"
+	// The boundaries of the removal nobody disturbs.
+	var trace []string
+	{
+		e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
+		e.syncer.fault = func(step, p string) error {
+			trace = append(trace, step+" "+p)
+			return nil
+		}
+		e.mustOnce()
+		if _, err := os.Lstat(e.path("personal/a.md")); err == nil {
+			t.Fatal("the removal was not made: the test does not run what it names")
+		}
+	}
+	instant := -1
+	for i, b := range trace {
+		if b == "rename a.md" {
+			instant = i
+		}
+	}
+	if instant < 0 {
+		t.Fatalf("no boundary right before the move in %q", trace)
+	}
+	for _, content := range []bool{true, false} {
+		for at := range trace {
+			// stop -1: the Worker goes on. Otherwise it dies at the
+			// stop-th boundary after the substitution.
+			for stop := -1; stop < len(trace)-at && (stop < 0 || at == instant); stop++ {
+				name := fmt.Sprintf("content=%v/at %d %s/stop %d", content, at, trace[at], stop)
+				t.Run(name, func(t *testing.T) {
+					t.Parallel()
+					e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
+					dir := e.path("personal/a.md")
+					var ino uint64
+					n, after := 0, 0
+					stands := func(when string) {
+						t.Helper()
+						if now := dirIno(t, dir); now != ino {
+							t.Errorf("%s: the user's directory is not at its name (inode %d, was %d)", when, now, ino)
+						}
+						if content && fileHolds(t, filepath.Join(dir, "child.md")) != users {
+							t.Errorf("%s: the user's file is not in the directory at its name", when)
+						}
+						if got := e.stagedDirs("personal"); len(got) != 0 {
+							t.Errorf("%s: a directory stands in the staging directory: %v", when, got)
+						}
+					}
+					stopped := e.stopAt(func(step, p string) error {
+						switch {
+						case ino == 0 && n == at:
+							// (The file is gone from the path after the move.)
+							_ = os.Remove(dir)
+							if err := os.Mkdir(dir, 0o755); err != nil {
+								t.Fatal(err)
+							}
+							if content {
+								if err := os.WriteFile(filepath.Join(dir, "child.md"), []byte(users), 0o644); err != nil {
+									t.Fatal(err)
+								}
+							}
+							ino = dirIno(t, dir)
+						case ino != 0:
+							stands(step + " " + p)
+							if after == stop {
+								panic(crash{})
+							}
+							after++
+						}
+						n++
+						return nil
+					})
+					if ino == 0 {
+						t.Skip("the run ended before this boundary")
+					}
+					if stop >= 0 && !stopped {
+						t.Skip("no such boundary after the substitution")
+					}
+					if stopped {
+						e.restart()
+					}
+					e.syncer.fault = nil
+					stands("when the look ended")
+					e.someLooks(4)
+					stands("after four looks")
+					e.noSpotKeptOrPlaced("after four looks")
+					if at > instant {
+						return
+					}
+					if u := e.unsure(e.personal); len(u) != 0 {
+						t.Errorf("marked %v: nothing came out of the path", u)
+					}
+					if got := e.keptOf("personal"); len(got) != 0 {
+						t.Errorf("the kept directory holds %+v", got)
+					}
+					if _, err := os.Lstat(e.path("personal/" + tmpDir)); err == nil {
+						t.Errorf("the staging directory is left: %v", everything(t, e.path("personal/"+tmpDir)))
+					}
+					// The user takes the directory away: the removal is
+					// applied, as it would have been.
+					if err := os.RemoveAll(dir); err != nil {
+						t.Fatal(err)
+					}
+					e.someLooks(6)
+					if _, err := os.Lstat(dir); err == nil {
+						t.Errorf("something is at the path after the user took the directory away: %v", everything(t, e.path("personal")))
+					}
+					if l := e.ledger(e.personal); l.Files["a.md"] != "" && len(e.plane.published) == 0 {
+						t.Errorf("the record still has the file, and nothing was published: the removal was not tried again (%+v)", l.Files)
+					}
+					e.holds("personal/b.md", "b1\n")
+				})
+			}
+		}
+	}
+}
+
+// The file the Worker makes for a path's file to be moved onto is its
+// own, and only that: after a stop before the move it is not kept as
+// a save, not put at the path and not published, whatever the user did at
+// the path while the Worker was down; after a stop right after the move
+// the file that came out is judged as ever. In each, once the looks have
+// run, the staging directory is gone, nothing is in the kept directory,
+// no path is marked, and the Worker's file is nowhere. (One row removes an
+// empty file: what came out is told from the Worker's own file, which is
+// why that one is not empty.)
+func TestR10TheWorkersOwnFileIsNeverASave(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		held string // what a.md holds, and the revision removes
+		at   string // the boundary the Worker dies at
+		down func(e *env)
+		want string // what a.md holds in the end ("": nothing)
+	}{
+		{"a stop before the move", "A\n", "rename", func(*env) {}, ""},
+		{"a stop before the move, and the user removes the file", "A\n", "rename", func(e *env) { e.remove("personal/a.md") }, ""},
+		{"a stop before the move, and the user saves the file by a rename", "A\n", "rename", func(e *env) {
+			e.write("personal/a.md.new", "mine\n")
+			if err := os.Rename(e.path("personal/a.md.new"), e.path("personal/a.md")); err != nil {
+				e.t.Fatal(err)
+			}
+		}, "mine\n"},
+		{"a stop right after the move", "A\n", justMoved, func(*env) {}, ""},
+		{"a stop right after the move of an empty file", "", justMoved, func(*env) {}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e, _, _ := atFirstOwn(t, map[string]string{"a.md": c.held, "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
+			if !e.crashAt(c.at, "a.md") {
+				t.Fatal("the Worker did not die at the boundary: the test does not run what it names")
+			}
+			spots := e.spots("personal")
+			switch {
+			case c.at == "rename" && (len(spots) != 1 || !strings.HasPrefix(fileHolds(t, spots[0]), spotSays) || fileHolds(t, e.path("personal/a.md")) != c.held):
+				t.Fatalf("before the move: the Worker's own files are %v, a.md holds %q", spots, fileHolds(t, e.path("personal/a.md")))
+			case c.at == justMoved && (len(spots) != 1 || fileHolds(t, spots[0]) != c.held):
+				t.Fatalf("after the move: the names are %v", spots)
+			}
+			c.down(e)
+			e.restart()
+			e.someLooks(8)
+			if got, err := os.ReadFile(e.path("personal/a.md")); (err == nil) != (c.want != "") || string(got) != c.want {
+				t.Errorf("a.md holds %q (%v); want %q", got, err, c.want)
+			}
+			e.noSpotKeptOrPlaced("after the looks")
+			if u := e.unsure(e.personal); len(u) != 0 {
+				t.Errorf("marked %v", u)
+			}
+			if got := e.keptOf("personal"); len(got) != 0 {
+				t.Errorf("the kept directory holds %+v", got)
+			}
+			if _, err := os.Lstat(e.path("personal/" + tmpDir)); err == nil {
+				t.Errorf("the staging directory is left: %v", everything(t, e.path("personal/"+tmpDir)))
+			}
+		})
+	}
+}
+
+// What is not the Worker's own file, as the Worker wrote it, at the name
+// the path's file is to be moved onto is not moved over. Before the move
+// (between the making of that file and its flush, "journal", or right
+// before the move, "rename") somebody replaces it by one of their own,
+// writes into it, replaces it by a directory with a file, or removes it:
+// the Worker makes another, at another name, and moves the path's file
+// onto that. What somebody put there is under the scope's directory
+// afterwards, whole.
+func TestR10NothingIsMovedOverWhatIsNotTheWorkersOwnFile(t *testing.T) {
+	t.Parallel()
+	const foreign = "somebody's\n"
+	for _, c := range []struct{ how, at string }{
+		{"replaced by a file", "rename"},
+		{"written into", "rename"},
+		{"written into", "journal"},
+		{"replaced by a directory with a file", "rename"},
+		{"removed", "rename"},
+	} {
+		t.Run(c.how+" at "+c.at, func(t *testing.T) {
+			t.Parallel()
+			how := c.how
+			e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
+			hit := false
+			e.syncer.fault = func(step, p string) error {
+				if step != c.at || p != "a.md" || hit {
+					return nil
+				}
+				spots := e.spots("personal")
+				if len(spots) != 1 {
+					t.Fatalf("the Worker's own files: %v", spots)
+				}
+				hit = true
+				var err error
+				switch how {
+				case "replaced by a file":
+					if err = os.WriteFile(spots[0]+".x", []byte(foreign), 0o644); err == nil {
+						err = os.Rename(spots[0]+".x", spots[0])
+					}
+				case "written into":
+					err = os.WriteFile(spots[0], []byte(foreign), 0o644)
+				case "replaced by a directory with a file":
+					if err = os.Remove(spots[0]); err == nil {
+						if err = os.Mkdir(spots[0], 0o755); err == nil {
+							err = os.WriteFile(filepath.Join(spots[0], "child.md"), []byte(foreign), 0o644)
+						}
+					}
+				default:
+					err = os.Remove(spots[0])
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				return nil
+			}
+			_ = e.once()
+			if !hit {
+				t.Fatal("nothing was done at the name: the test does not run what it names")
+			}
+			e.syncer.fault = nil
+			e.someLooks(4)
+			if _, err := os.Lstat(e.path("personal/a.md")); err == nil {
+				t.Errorf("the removal was not made")
+			}
+			if how != "removed" && len(holdsUnder(t, e.path("personal"), foreign)) != 1 {
+				t.Errorf("what somebody put at the name is not under the directory once: %v", everything(t, e.path("personal")))
+			}
+			if u := e.unsure(e.personal); len(u) != 0 {
+				t.Errorf("marked %v", u)
+			}
+			e.noSpotKeptOrPlaced("after the looks")
+		})
+	}
+}

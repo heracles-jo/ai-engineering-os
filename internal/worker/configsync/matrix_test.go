@@ -244,16 +244,17 @@ type matrixCell struct {
 	afterInto bool
 	// unmade says that the run ended while the move of a removal (the path's
 	// file into the staging directory) was recorded and not made, with an
-	// action of the user at the path since the look, and with nothing on
-	// the disk to tell that the move was not made: the process died, or
-	// the log could not be written any more (the stop is the error of a
-	// record: of any path, or of a directory), so that the record "not
-	// made" is not there. The name the file goes to is empty either way,
-	// the path does not hold what the Worker read, and nobody can tell
-	// from the disk whether the move was made. The path must be marked
-	// then, where nobody acted after the stop (did is stopDid), whatever
-	// the user's action was (a removal: neither end holds anything; a
-	// save: the path holds another object). It is not so where the
+	// action of the user at the path since the look, and with no record
+	// to tell that the move was not made: the process died, or the log
+	// could not be written any more (the stop is the error of a record:
+	// of any path, or of a directory), so that the record "not made" is
+	// not there. Until 2026-12-27 the name the file goes to was empty
+	// either way, nobody could tell from the disk whether the move was
+	// made, and the path had to be marked. The file is now moved onto a
+	// file the Worker made at that name (placer.spot): it stands
+	// there while the move was not made, the recovery reads that, and
+	// the user's action (a removal, a save) is an ordinary change: a
+	// mark is wrong. It was never so where the
 	// move's call returned an error and the run recorded that the move
 	// was not made, or where the move's own record was not written: the
 	// user's action is an ordinary change then, and a mark is wrong
@@ -267,7 +268,6 @@ type matrixCell struct {
 	// it is reckoned from (first: the boundary is the record of the move
 	// itself).
 	unmade, actedSince, recorded, first, undoing bool
-	stopDid                                      int
 	// unjudged says a move of the Worker at the path was made (the
 	// boundary "after") and what the Worker found of it is not in the
 	// journal yet; took, that this move came after a late action of the
@@ -774,7 +774,7 @@ func runMatrix(t *testing.T, run matrixRun) (res matrixResult) {
 			// before the move, it did not make the move and wrote so:
 			// the journal's last record of the path tells (pending).
 			if m.actedSince && m.recorded && run.op.then == "" && !m.undoing && !m.moved && !m.first && untold && m.pending() {
-				m.unmade, m.stopDid = true, m.did
+				m.unmade = true
 			}
 			if m.unjudged && m.took {
 				m.doubt = true
@@ -1032,7 +1032,7 @@ func (res matrixResult) check(run matrixRun) []string {
 	// wrong (Codex R5-M5; the pre-verification of the ninth round, PRE-7:
 	// before, a cell that ended by a stop was excused a mark, or its
 	// absence, wherever a move had come after an action of the user, or
-	// an action after a move). A path is marked there for five things,
+	// an action after a move). A path is marked there for four things,
 	// and for nothing else:
 	//   - the user changed it right after a move put a file there, before
 	//     the Worker read it (afterInto: owner decision 28), stop or not;
@@ -1052,9 +1052,11 @@ func (res matrixResult) check(run matrixRun) []string {
 	//     the path was not judged in the journal (doubt): the next start
 	//     finds the save, and holds nothing that proves where it came
 	//     from: it puts it back and marks the path (J3; item 1);
-	//   - a run ended while the move of a removal was recorded and not
-	//     made, the user had acted at the path, and the disk does not tell
-	//     that the move was not made (unmade).
+	// (Until 2026-12-27 there was a fifth: a run ended while the move of a
+	// removal was recorded and not made, the user had acted at the path,
+	// and the disk did not tell that the move was not made. It tells now:
+	// the path's file is moved onto a file the Worker made at the name, and while that file stands there the move was not made. The
+	// user's action is an ordinary change, and a mark is wrong: unmade.)
 	// What the user did after the Worker read the path and recorded what
 	// it found is an ordinary change, with a stop after it or without.
 	// Of a cell with something done in the staging directory the lines
@@ -1073,13 +1075,11 @@ func (res matrixResult) check(run matrixRun) []string {
 			want, why = true, "the user acted at the path while a save was given its place back"
 		case res.stopped && m.doubt:
 			want, why = true, "a run ended while a move that took the user's out of the path was not judged"
-		case res.stopped && m.unmade && m.did != m.stopDid:
-			// No cell acts after such an end: one that did would have
-			// to say here what holds of it.
-			bad = append(bad, "the oracle does not say whether the path is marked: a removal recorded and not made, and an action after the stop")
-			want = uncertain
 		case res.stopped && m.unmade:
-			want, why = true, "a removal recorded was not made, the disk does not tell so, and the user had acted at the path"
+			// (Until 2026-12-27 the path had to be marked here: the name
+			// the file was to go to was empty, and nothing told that the
+			// move was not made.)
+			why = "a removal recorded was not made, and the file the Worker made at the name it moves the path's file onto still stands there and tells so"
 		}
 		switch {
 		case want && !uncertain:
