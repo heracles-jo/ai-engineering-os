@@ -312,6 +312,9 @@ func TestR10NothingIsMovedOverWhatIsNotTheWorkersOwnFile(t *testing.T) {
 			if !hit {
 				t.Fatal("nothing was done at the name: the test does not run what it names")
 			}
+			if _, err := os.Lstat(e.path("personal/a.md")); err == nil || e.journalLeft(e.personal) {
+				t.Errorf("the run that met it did not make the removal onto another file of the Worker's (journal left %v)", e.journalLeft(e.personal))
+			}
 			e.syncer.fault = nil
 			e.someLooks(4)
 			if _, err := os.Lstat(e.path("personal/a.md")); err == nil {
