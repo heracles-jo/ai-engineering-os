@@ -69,53 +69,25 @@ func (t tree) mark() (string, error) {
 	return id, nil
 }
 
-// setMark marks the directory with the new id. A mark that stands there
-// (of another record: the directory was another's, or the record is new)
-// is removed, and nothing else is: what stands at the name of the mark and
-// is no mark (a directory, a link, a file of other bytes than the Worker
-// writes) is somebody's, and is kept, whole, in the kept directory,
-// replacing nothing (Codex R9-H6: it was removed with all that was in it,
-// on main too). The mark is removed by its name, right after it was read:
-// a file put at that name in between goes with it (ADR-037, the list of
-// what the Worker removes by a name).
+// setMark marks the directory with the new id. It is called where the mark
+// that stands there, if any, is not the one the record names (follow), so
+// whatever stands there is not known to be the Worker's: a mark of another
+// record or of one that was lost, or something of somebody's. It is kept,
+// whole, in the kept directory, replacing nothing, and nothing is removed
+// for its form (Codex R9-H6, R10-H3). Where nothing stands there no kept
+// directory is made.
 func (t tree) setMark(id string) error {
-	switch is, err := t.isMark(); {
-	case err != nil:
-		return fmt.Errorf("configsync: mark the directory: %w", err)
-	case is:
-		if err := t.root.Remove(markFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("configsync: mark the directory: %w", err)
-		}
-	default:
-		if err := t.setAsidePath(markFile, markFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return fmt.Errorf("configsync: keep what stands at the name of the mark of the directory: %w", err)
-		}
+	_, err := t.root.Lstat(markFile)
+	if err == nil {
+		err = t.setAsidePath(markFile, markFile)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("configsync: keep what stands at the name of the mark of the directory: %w", err)
 	}
 	if err := t.write(markFile, []byte(id+"\n")); err != nil {
 		return fmt.Errorf("configsync: mark the directory: %w", err)
 	}
 	return nil
-}
-
-// isMark says whether what stands at the name of the mark is a mark as the
-// Worker writes it (markOf): a regular file of exactly those bytes. False
-// where nothing stands there.
-func (t tree) isMark() (bool, error) {
-	info, err := t.root.Lstat(markFile)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return false, nil
-	case err != nil:
-		return false, err
-	case !info.Mode().IsRegular() || info.Size() != 33:
-		return false, nil
-	}
-	data, _, err := t.read(markFile)
-	if err != nil {
-		return false, nil
-	}
-	_, is := markOf(data)
-	return is, nil
 }
 
 func newMark() (string, error) {
