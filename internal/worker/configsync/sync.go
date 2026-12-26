@@ -34,6 +34,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
@@ -309,6 +310,9 @@ type Syncer struct {
 	// began is when the look that runs began: the memories of failures
 	// count from it, as the interval does.
 	began time.Time
+	// look names the look that runs, among all the looks of the process
+	// (looks): an age tells by it which look began it (pathAge.look).
+	look uint64
 	// failed is, by scope, a publication that failed (no refusal: the
 	// Control Plane could not be reached, or the commit not be made) and
 	// when the same changes on the same revision may be sent again
@@ -477,6 +481,7 @@ func (s *Syncer) Once(ctx context.Context) error {
 	s.unconfirmed, s.ripe, s.alone = false, time.Time{}, time.Time{}
 	s.mismatched, s.mismatchedOn = false, ""
 	s.began = s.now()
+	s.look = looks.Add(1)
 	if s.begun != nil {
 		s.begun(s.began)
 	}
@@ -1085,7 +1090,16 @@ type pathAge struct {
 	// whole says the file was seen to arrive whole (Syncer.whole): it is
 	// ripe after confirmAge, not unsureAge.
 	whole bool
+	// look is the look that began the age (Syncer.look). A change is
+	// ripe when the look before found the same: what a look asks once
+	// more after it published a part (follow) is still that look, and
+	// its own first reading of a change is not a look before it.
+	look uint64
 }
+
+// looks counts the looks of the process: ages are kept from one Syncer
+// to the next (Memory), so the number of a look is no Syncer's own.
+var looks atomic.Uint64
 
 // need is how old a change must be to be ripe: confirmAge for a file
 // seen to arrive whole, unsureAge for any other (ADR-037 C).
@@ -1163,7 +1177,9 @@ func (a pathAge) against(g glimpse, p string) verdict {
 //   - a change is ripe when the look before found the same at its path,
 //     it was first found at least confirmAge ago, and it was not
 //     changing while it was read (a path that was is no change: it is
-//     not sent);
+//     not sent). A look that asks again after it published a part is not
+//     the look after itself: what it found first, or found written
+//     again, is not ripe in it however long its publication took;
 //   - when every change is ripe and nothing was changing, all of them;
 //   - otherwise, once one ripe change has waited groupWait for the rest, a
 //     part: the ripe changes, but for the additions the revision of the
@@ -1195,7 +1211,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		stamp := lc.stamps[p]
 		switch {
 		case !known || a.digest != digest:
-			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, whole: s.arrived(p, stamp.all)}
+			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, whole: s.arrived(p, stamp.all), look: s.look}
 			continue
 		case a.stamp.all == stamp.all:
 			// The very file the look before read, which nobody wrote
@@ -1209,10 +1225,10 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 			// Written again since the look before, or its times set: the
 			// same content found again is not content that stayed. Its
 			// age begins again.
-			a.since, a.stamp, a.whole = now, stamp, s.arrived(p, stamp.all)
+			a.since, a.stamp, a.whole, a.look = now, stamp, s.arrived(p, stamp.all), s.look
 		}
 		ages[p] = a
-		if !now.Before(s.ripeAt(a)) {
+		if a.look != s.look && !now.Before(s.ripeAt(a)) {
 			ripe[p] = true
 		}
 	}
