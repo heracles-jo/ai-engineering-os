@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -279,8 +280,80 @@ func (p *plane) publish(sc *Scope, files map[string]string) *Revision {
 	if sc.Head != nil {
 		parent = sc.Head.GitCommit
 	}
-	commit, hash := p.author.Commit(parent, files)
+	commit, hash := p.commit(parent, files)
 	return p.head(sc, commit, hash)
+}
+
+// commit makes the commit that the author's Commit makes of files on
+// parent (the files and the manifest that describes them), and returns it
+// with the hash of its manifest. It writes the files into the author's
+// repository with one git command, where Commit starts one for each file:
+// a revision of as many files as one may hold then took twenty seconds to
+// make, in which the test asked nothing of the Worker, and the processes
+// it started were time taken from every other test of the package.
+func (p *plane) commit(parent string, files map[string]string) (string, [32]byte) {
+	p.t.Helper()
+	contents := make(map[string][]byte, len(files)+1)
+	for name, content := range files {
+		contents[name] = []byte(content)
+	}
+	raw, hash := configspec.BuildManifest(contents)
+	contents[configspec.ManifestPath] = raw
+	names := make([]string, 0, len(contents))
+	for name := range contents {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	// The contents as files of a directory, for git to read by name: the
+	// names are numbers, since a path of a revision may hold what a list
+	// of names, one to a line, does not carry.
+	dir := p.t.TempDir()
+	var list strings.Builder
+	for i, name := range names {
+		file := filepath.Join(dir, strconv.Itoa(i))
+		if err := os.WriteFile(file, contents[name], 0o600); err != nil {
+			p.t.Fatal(err)
+		}
+		list.WriteString(file + "\n")
+	}
+	ids := strings.Fields(p.author.Git([]byte(list.String()), "hash-object", "-w", "--no-filters", "--stdin-paths"))
+	if len(ids) != len(names) {
+		p.t.Fatalf("git wrote %d of %d files", len(ids), len(names))
+	}
+	blobs := make(map[string]string, len(names))
+	for i, name := range names {
+		blobs[name] = ids[i]
+	}
+	args := []string{"-c", "user.name=author", "-c", "user.email=author@example.invalid", "commit-tree", "-m", "revision"}
+	if parent != "" {
+		args = append(args, "-p", parent)
+	}
+	return p.author.Git(nil, append(args, p.treeOf(names, blobs, ""))...), hash
+}
+
+// treeOf writes the tree of the files names, which are below the
+// directory under ("" for the top), each the blob blobs names, and returns
+// its id.
+func (p *plane) treeOf(names []string, blobs map[string]string, under string) string {
+	p.t.Helper()
+	var lines, dirs []string
+	below := map[string][]string{}
+	for _, n := range names {
+		name, _, deeper := strings.Cut(strings.TrimPrefix(n, under), "/")
+		switch {
+		case !deeper:
+			lines = append(lines, "100644 blob "+blobs[n]+"\t"+name)
+		case below[name] == nil:
+			dirs = append(dirs, name)
+			fallthrough
+		default:
+			below[name] = append(below[name], n)
+		}
+	}
+	for _, name := range dirs {
+		lines = append(lines, "040000 tree "+p.treeOf(below[name], blobs, under+name+"/")+"\t"+name)
+	}
+	return p.author.Git([]byte(strings.Join(lines, "\n")+"\n"), "mktree", "--missing")
 }
 
 // resign signs the head of sc again after a test changed it.

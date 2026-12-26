@@ -226,16 +226,35 @@ func (s *served) sentFiles(t *testing.T, i int) map[string]string {
 func (p *plane) sentFiles(t *testing.T, i int) map[string]string {
 	t.Helper()
 	commit := p.published[i].commit
-	out := map[string]string{}
+	var names []string
+	var ask strings.Builder
 	for _, line := range strings.Split(strings.TrimSpace(p.author.Git(nil, "ls-tree", "-r", "--name-only", commit)), "\n") {
 		if line == "" || strings.HasPrefix(line, ".aeos/") {
 			continue
 		}
-		raw, err := exec.Command("git", "--git-dir", p.author.Dir(), "cat-file", "blob", commit+":"+line).Output()
-		if err != nil {
-			t.Fatalf("git cat-file %s: %v", line, err)
+		names = append(names, line)
+		ask.WriteString(commit + ":" + line + "\n")
+	}
+	// One git command gives them all (for each, a line of its id, kind
+	// and size, its bytes, and a line feed): one command for each file
+	// took eighteen seconds for a revision of as many files as one may
+	// hold.
+	cmd := exec.Command("git", "--git-dir", p.author.Dir(), "cat-file", "--batch")
+	cmd.Stdin = strings.NewReader(ask.String())
+	raw, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git cat-file --batch: %v", err)
+	}
+	out := map[string]string{}
+	for _, name := range names {
+		head, rest, _ := bytes.Cut(raw, []byte("\n"))
+		var id, kind string
+		var size int
+		if n, _ := fmt.Sscanf(string(head), "%s %s %d", &id, &kind, &size); n != 3 || kind != "blob" || len(rest) < size+1 {
+			t.Fatalf("git cat-file %s: %q", name, head)
 		}
-		out[line] = string(raw)
+		out[name] = string(rest[:size])
+		raw = rest[size+1:]
 	}
 	return out
 }
