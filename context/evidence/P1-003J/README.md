@@ -261,6 +261,65 @@ fault 경계 둘(`note`, `mkdir`)이 늘어 칸은 35,038에서 38,084가 되었
 
 돌리지 않은 것: Windows와 FreeBSD에서의 실행(vet만), Linux에서의 실행(push 뒤 CI), mutation을 `59d39c7` 뒤의 commit에서 다시, 전원을 끊는 내구성. 두 Mac의 측정은 이 절의 범위가 아니다.
 
+## 저장 형식의 표 (소유자 결정 29의 5번, Syncer 쪽, 2026-12-26)
+
+소유자 결정 29의 5번: "장부 version 3, Journal version 4 및 이번 결정 표와 ADR에 명시된 관련 저장 형식 변경을 승인한다. 기존 데이터의 보존, 버전 호환성, 업그레이드 및 다운그레이드 시 안전한 동작을 필수 검증한다." 아래가 그 검증이다. 구현한 agent의 실행이고 **독립 검증이 아니다.**
+
+**build.** "main"은 main의 Worker(`b0eca3d`: 장부 version 2, journal version 1)다. "이 build"는 이 branch(`f70a3ac`: 엔진 쪽 후보 `45948a0`을 합친 것. 장부 version 3, journal version 4)다. "개발 build"는 이 branch의 중간 commit 일곱이다: `86c0978`(journal 2, 장부 2), `d02c806`(journal 3, 장부 2), `a47726a`(journal 4, 장부 2: `root`도 `ways`도 없다), `ad319a7`(장부 3, 같은 journal), `ea32584`(`root`가 있다, 장부에 거둔 `bound`가 있다), `851c537`(`ways`가 있다, `unproven`이 없다), `9a1f65f`(`unproven`이 있다, directory 단계의 기록 규약 앞). 개발 build는 release된 적이 없다: 측정에 쓴 두 Mac에 그 상태가 남아 있을 수 있어 표에 넣었다.
+
+**칸의 표시.** **[실행·교차]**는 두 build의 code를 같은 disk의 같은 directory에 차례로 실제로 돌린 것이다(아래 "교차 실행"). **[실행·test]**는 이 package의 test가 도는 것이다(이름을 적는다. `stored_test.go`의 것은 다른 build가 쓴 파일을 `testdata/stored`에 두고 읽는다). **[실행·규칙]**은 main의 code를 돌린 것이 아니라 main의 reader의 규칙 둘을 test에 옮겨(`mainReadsRecord`, `mainReadsJournal`) 이 build가 남긴 것에 댄 것이다. **[추론]**은 돌리지 않고 code를 읽어 적은 것이다. **[없음]**은 그 칸의 조합이 생기지 않는 것이다.
+
+| # | 저장된 것 | 올림: 옛 build가 쓴 것을 이 build가 읽는다 | 내림: 이 build가 쓴 것을 main이 만난다 | 섞임: 옛 journal과 새 장부, 올리다 멈춤 |
+|---|---|---|---|---|
+| 1 | `state.json` version 2(main), version 1 | 전부 읽고 첫 look에 version 3으로 다시 쓴다: 모든 칸이 그대로이고 더해진 칸이 없으며 version만 다르다. 그 뒤 다섯 look이 `ok`, 보이는 파일과 두 scope의 head가 main이 제 사본에서 이어 간 것과 같고, 게시 1건도 같고, 사용자의 내용을 잃지 않았다. **[실행·교차 A]** **[실행·test]** `TestStoredARecordOfMainIsReadWholeAndWrittenForward`(main이 쓴 장부 둘), `TestR6S3ARecordOfBeforeIsWrittenForward`, `TestARecordOfTheVersionBefore`(version 1) | main은 version 3의 장부를 읽지 않는다: look마다 `the record of this scope is of another scope or another version`, state directory와 sync directory에 아무것도 쓰지 않고, 게시하지 않고, 명령은 `ErrNoOwnScope`의 글로 답한다. 이 build로 돌아오면 그대로 이어 간다. **[실행·교차 D, E]** **[실행·규칙]** `TestStoredNothingThisWorkerLeavesIsReadByMain`(일곱 상태), `TestR6S3AWorkerOfBeforeDoesNotReadWhatThisOneWrote` | 이 build의 첫 look을 모든 단계에서 죽였다. main이 아직 읽는 장부의 scope에는 이 build가 한 것이 없다(state도 directory도 main이 둔 그대로). 그 밖의 멈춤에서는 장부가 이미 version 3이라 main이 거절한다. **[실행·교차 G]**(57 멈춤) **[실행·test]** `TestStoredAStoppedUpgradeLeavesMainItsOwnStateOrARecordItDoesNotRead`(74 멈춤, 장부가 아직 main의 것인 경우 22) |
+| 2 | `journal.json` version 1(main이 적용 중에 멈춘 것) | 읽고 끝낸다. main의 적용 열한 단계 × (그대로, 멈춘 뒤 사용자가 저장) 22칸 모두: journal이 없어지고, 다섯 look이 `ok`, 사용자의 내용을 잃지 않았고, 보이는 파일이 main이 제 사본에서 복구한 것과 같다. 이 build는 그에 더해 옛 build가 놓았던 경로를 `uncertain`으로 표시하고(그대로: 많게는 넷, 저장한 경우: `d/e.md`) 남은 staging을 `.aeos-kept`에 둔다: version 1에는 경로마다의 기록이 없어 검증할 수 없기 때문이다. **[실행·교차 B]** **[실행·test]** `TestStoredAJournalOfMainIsReadAsWritten`(main이 쓴 journal 둘), `TestCodexH1VersionOneJournalStates`, `TestR3CodexH1AVersionOneJournalWithTheFileGone`, `TestR4AVersionOneJournalWhosePathCannotBeReadStays`, `TestR7CodexM1…`, `TestR8CodexM1…` | **[없음]** 이 build는 version 1을 쓰지 않는다 | main의 journal(version 1)이 이 build가 올려 쓴 장부(version 3) 옆에 남은 멈춤 19곳: main은 장부로 거절하고 아무것도 바꾸지 않는다(제 journal을 이어 하지 않는다). 이 build가 돌아와 끝낸다. **[실행·교차 G, C]** |
+| 3 | journal version 2·3(개발 build `86c0978`, `d02c806`) | 읽지 않는다. look마다, 그리고 journal을 읽는 명령마다 `the journal is of version <n>, which this Worker does not read`로 거절하고 journal·log·scope directory에 아무것도 쓰지 않으며 게시하지 않는다. 다른 scope는 따른다. **옆의 장부가 version 2이면 그 장부만 version 3으로 다시 쓴다**(모든 칸 그대로: 아래 "찾은 것" 2). **[실행·교차 I]**(22 멈춤) **[실행·test]** `TestStoredAJournalThisWorkerDoesNotReadIsRefusedAndNothingIsWritten`(12칸: version 2, 3, 아직 없는 version × 두 scope × 장부 version 3·2) | **[추론]** 이 build는 쓰지 않는다. main이 그 journal을 만나면 제 규칙(version이 1이 아니면 `the journal is of another version`)으로 거절한다: 같은 code 길을 version 4의 journal로 돌린 것이 4행의 F다 | version 3의 장부 옆의 version 2·3 journal: 위 test의 여섯 칸. byte 그대로 거절한다. **[실행·test]** |
+| 4 | journal version 4의 옛 꼴: `root`·`ways` 없음(`a47726a`, `ad319a7`), `ways` 없음(`ea32584`), `unproven` 없음(`851c537`), directory 단계의 기록 앞(`9a1f65f`) | 읽고 끝낸다: `a47726a` 32, `ad319a7` 38, `851c537` 110, `9a1f65f` 114 멈춤(그대로와 저장한 경우) 모두 journal이 없어지고 look이 `ok`이고 사용자의 내용을 잃지 않았다. `ea32584`의 38 멈춤은 journal이 아니라 **장부의 `bound`** 때문에 그 scope를 거절한다(7행): 아무것도 쓰지 않고 journal이 남는다. **[실행·교차 I]** **[실행·test]** `TestStoredJournalsOfEarlierBuildsOfThisBranchAreRead`(다섯 build의 journal과 log), ADR-037 W6의 test(`ways` 없는 step) | 이 build가 적용의 58 단계마다 멈춘 것을 main이 만난다: 58곳 모두 장부로 거절하고 아무것도 바꾸지 않고 게시하지 않는다. 이 build가 돌아와 끝낸다. **[실행·교차 E]** **[실행·규칙]** 위 `…IsReadByMain` | 이 build의 journal 옆 장부를 손으로 version 2로 되돌린 여섯 멈춤(생기지 않는 조합을 일부러 만든 것): main은 look과 모든 명령에서 `the journal is of another version`으로 거절하고 아무것도 바꾸지 않는다. **[실행·교차 F]** |
+| 5 | `journal.log` | version 4의 log는 읽는다(4행). version 3의 log는 journal과 함께 거절된다(3행). 가운데가 상한 log와 다른 journal의 log는 거절한다. main의 journal(version 1) 옆에 이 build가 쓰는 log는 멈춤을 건너 남는다. **[실행·교차 I]** **[실행·test]** `TestR4CodexH10ALogDamagedInTheMiddleIsRefused`, `TestR4CodexH10TheLogOfAnotherJournalIsNotRead`, `TestR7CodexM1AVersionOneJournalFlushesWhatItKept`, `TestR8CodexM1AVersionOneJournalKeepsItsFlushesOverAStop` | main의 code에는 이 파일이 없다. 장부로 거절하므로 byte 그대로 남는다(E의 58곳에서 state directory가 바뀌지 않았다). **[실행·교차 E]** | 이 build가 main의 journal을 이어 하다 멈춘 곳(G에서 장부는 version 3이고 journal은 version 1인 19곳): main은 state directory에 아무것도 쓰지 않았다(log가 있든 없든). **[실행·교차 G]** |
+| 6 | `sent.bundle`과 제안의 칸(`proposed.at`, `unanswered`) | main의 장부의 `proposed`(`commit`, `changes`: `at`도 bundle도 없다)는 그대로 읽히고, 이 build가 이어 가 게시가 1건이고 head가 main이 이어 간 것과 같다. 개발 build가 남긴 `proposed`와 `sent.bundle`(쉬는 상태 다섯 가운데 넷): 제안이 보내져 게시되고 bundle은 답 뒤에 없어지며 기다리는 표시는 남는다. **[실행·교차 A, I]** **[실행·test]** 위 `…OfMainIsReadWhole…`(`proposed`가 그대로), `TestUnansweredProposalsOfAnOlderLedgerAreBounded`, `TestR5S6…` 둘, `TestR6RAKeptBundleNeedNotBeOfAProposalThatWaits` | main이 장부를 읽지 않으므로 bundle과 제안의 기록이 byte 그대로 남는다. 이 build로 돌아오면 답을 받지 못한 제안을 보내 게시한다(1건). **[실행·교차 D]** | 답을 받지 못한 제안이 있는 채 장부를 손으로 버리고 main을 띄웠다: 아무도 그 제안을 다시 보내지 않고(게시 0), 게시되지 않은 지움은 head의 내용으로 다시 써진다. RECOVERY "맞춰 보기" 4·4a가 경고하는 그대로다. **[실행·교차 D]**(`nq3`) |
+| 7 | 장부의 `uncertain`, `uncertain.<p>.in`, 거둔 `bound` | main의 장부에는 없다. 개발 build의 장부: `uncertain`만 있는 것(`a47726a`의 version 2, `.in` 없음)과 `.in`이 있는 것 모두 읽고 표시가 남는다. `bound`가 있는 장부(`ea32584`)는 `is not what this Worker wrote (json: unknown field "bound")`로 거절하고 아무것도 쓰지 않는다. **[실행·교차 I]** **[실행·test]** `TestR8ARecordWithTheWithdrawnEntryIsNotRead`, `r6s_record_test.go`의 모르는 칸의 줄들 | main이 읽지 않으므로 표시가 남는다(돌아온 뒤 두 scope의 표시가 그대로였다). main의 `config status`는 그 scope를 **기다리는 경로 없이** 보여 준다. **[실행·교차 D]** | **[없음]** 표시가 있는 version 3의 장부 옆에 main의 journal이 생기는 길이 없다(main은 그 scope에서 아무것도 하지 않는다) |
+| 8 | 이 build만 쓰는 journal의 꼴: 머리의 `root`·`dir`, 변경이 없는 journal(`put`·명령·보관), `unproven`으로 기다리는 경로, directory 단계의 기록 | **[없음]** 옛 build는 쓰지 않는다(없는 채 읽는 것은 4행) | 적용이 멈춘 것, 윗 directory를 기다리는 경로, 변경이 없는 journal을 남긴 상태 각각에서 main의 두 규칙이 장부도 journal도 읽지 않는다. 적용이 멈춘 것은 main의 code로도 돌렸다(4행 E). **[실행·규칙]** `TestStoredNothingThisWorkerLeavesIsReadByMain` **[실행·교차 E]** | **[없음]** |
+| 9 | scope directory의 `.aeos-tmp`, `.aeos-kept`(저장 형식은 아니다: 두 build가 서로의 것을 어떻게 다루는가) | main이 남긴 `.aeos-tmp`를 이 build는 지우지 않고 통째로 `.aeos-kept/<시각>-<번호>/.aeos-tmp`로 옮겨 둔다. **[실행·교차 B, G]** **[실행·test]** `…AStoppedUpgrade…`(main의 staging에 파일을 둔다) | 장부가 version 3이면 main은 둘 다 손대지 않는다(`nq2`). 제 장부가 있으면 `.aeos-kept`를 지우지 않고 그 안의 파일을 `path.hidden`으로 보여 준다(`mq6`). **장부 없이 시작하면** `.aeos-kept`는 남기고 `personal/`의 것을 보류(`held`)로 적지만(`nq5`), **`.aeos-tmp` 안의 것은 지운다**(`nq4`: 사용자의 내용을 잃었다. 아래 "찾은 것" 1). **[실행·교차 D, H]** | 이 build가 main의 `.aeos-tmp`를 옮기다 멈춘 곳(G의 단계 2–7): 장부가 이미 version 3이라 main은 손대지 않고, 이 build가 돌아와 마친다. **[실행·교차 G]** |
+| 10 | `docs/runbooks/P1_GATE_SMOKE.md`의 23행·161행 | **[추론]** 저장되는 것이 아니다: 결정의 표 5번에 함께 든 gate 절차 문서의 두 곳이고, version 사이에 검증할 동작이 없다 | | |
+
+**센 것.** 칸 28개(행 10은 한 칸) 가운데 실행 22(교차 실행이 든 것 21, package의 test만인 것 1), 추론 2(3행의 내림, 10행), 없음 4. 실행한 칸도 한 환경의 것이다: 아래 "실행하지 않은 것".
+
+### 교차 실행 (macOS arm64, APFS. 한 번)
+
+두 build의 test harness가 거의 같다는 것을 썼다: driver 하나(`xbuild/driver_test.go.txt`)를 build마다의 tree(`git archive`로 저장소 밖 scratch directory에 푼 것)의 package에 복사해 그 build의 test binary로 만들고, 같은 scenario directory(state, sync, test용 Control Plane의 저장소·pack·서명 key)를 두 binary가 차례로 쓴다. 한 실행은 하나를 한다: 쉬는 상태를 만든다, 적용의 n번째 단계에서 죽는다(멈춘 뒤 사용자의 저장을 더하기도 한다), 다섯 look을 돈다, n번째 단계에서 죽으며 돈다, 세 look과 명령 넷을 한다, 장부를 버리고 돈다. 결과는 look의 답, 명령의 답, log, 바뀐 파일, 게시, 장부와 journal, 그리고 `USER`로 시작하는 내용(사용자의 것) 가운데 사라진 것이다. 명령과 분석은 `xbuild/run.sh`, `xbuild/analyse_af.py`, `xbuild/analyse_gi.py`다(실행 때의 directory 이름을 환경 변수로 바꾼 사본이고, 그 꼴로는 A와 H만 다시 돌려 보았다).
+
+| 절 | 무엇 | 실행 수 | 결과 |
+|---|---|---|---|
+| A | 쉬는 상태의 main → 이 build(main이 제 사본에서 이어 간 것과 견준다) | 4 | 1행·6행의 올림 |
+| B | main이 적용의 11 단계마다 멈춤 × (그대로, 저장) → 이 build와 main | 88 | 2행의 올림. 22칸 모두 |
+| C | 그 위에서 이 build의 첫 look이 실패 → main → 이 build | 12 | 2행의 섞임(G가 더 촘촘하다) |
+| D | 쉬는 상태의 이 build(기다리는 경로 둘, 보류, 충돌, 답 없는 제안, bundle) → main(그대로, `.aeos-tmp`에 파일, 장부를 버림, 버리고 `.aeos-tmp`에 파일) → 이 build | 9 | 1·6·7·9행의 내림 |
+| E | 이 build가 적용의 58 단계마다 멈춤 → main → 이 build | 174 | 4·5·8행의 내림. 58곳 모두 |
+| F | 이 build의 journal 옆 장부를 손으로 version 2로 → main | 12 | 4행의 섞임. 6곳 모두 |
+| G | main이 멈춘 것(두 곳) 위에서 이 build의 첫 look을 모든 단계에서 죽임 → main(look 셋, 명령 넷) → 이 build | 232 | 1·2·5·9행의 섞임. 57 멈춤 |
+| H | `.aeos-kept`가 있는 채: 장부를 버린 main, 제 장부의 main, 이 build | 6 | 9행 |
+| I | 개발 build 일곱이 멈춘 것과 쉬는 것 → 이 build | 760 | 3·4·5·6·7행의 올림 |
+
+모두 1,297 실행이고 driver의 판정은 전부 PASS다(driver는 실행이 끝났는지만 본다: 위 결과는 분석이 결과 파일에서 읽은 것이다). 처음의 G는 shell 변수 이름이 겹쳐 20 실행이 틀린 directory에서 돌았다: 버리고 이름을 고쳐 다시 돌린 것이 위의 G다.
+
+**G에서 장부가 아직 main의 것이던 두 멈춤**(이 build가 `shared/`를 보다 죽어 `personal/`에 닿지 않았다): main은 제 상태에서 이어 갔다. driver가 거기서 한 `config resolve --theirs a.md`가 main에서 성공해 사용자가 멈춘 뒤 저장한 `a.md`가 scope의 것으로 바뀌었다. 그 명령이 하는 일이고(main의 것이다), 이 build가 그 scope에 한 것은 없다(test가 그 불변식을 붙든다).
+
+### 찾은 것
+
+1. **main은 장부 없이 시작할 때 `.aeos-tmp` 안의 것을 지운다**(D의 `nq4`: `personal/.aeos-tmp`에 둔 사용자의 내용이 사라졌다). 이 build는 같은 때 통째로 `.aeos-kept`에 옮겨 둔다. 고칠 code는 이 branch에 없다(main의 동작이다): RECOVERY의 "Worker를 옛 build로 되돌린다"와 "Worker의 장부를 버린다"에 **장부 없이 옛 build를 띄우기 전에 `.aeos-tmp`가 없어야 한다**는 것을 적었다.
+2. **거절하는 journal 옆의 version 2 장부는 version 3으로 다시 써진다**(I의 `86c0978`·`d02c806` 22 멈춤: 바뀐 것이 `state.json`뿐이고, 그 안에서 version뿐이다). "거절하면 아무것도 다시 쓰지 않는다"에서 벗어나는 한 곳이다. 고치지 않고 test에 붙들었다: 장부를 그대로 두게 고쳐 보았더니(journal을 읽을 수 없으면 올려 쓰지 않는다) journal을 `tree.ownJournal` 밖에서 읽게 되어 7차의 구조 test(`TestR7JournalIsJudgedInOnePlace`)가 막고, 명령이 journal을 이름하지 못하게 된다(version 2의 장부 옆에서 명령은 "Worker를 돌려 장부를 올리라"고 답하는데 Worker는 그 scope에서 아무것도 하지 않는다). 올려 쓴 장부가 있어야 명령이 원인을 말한다. 그 조합은 개발 build만 만들고, RECOVERY (가)는 그 build를 다시 띄우지 않고 맞춰 본 뒤 장부를 버리게 한다. 소유자나 reviewer가 "장부도 그대로"를 요구하면 구조(journal의 판정을 look의 맨 앞으로)를 바꾸는 일이다.
+3. **`bound`가 있는 장부(`ea32584`) 옆에 journal이 남아 있어도 journal은 판정되지 않는다**: 장부에서 먼저 거절한다. 아무것도 쓰지 않고 잃지 않았다(38 멈춤). RECOVERY의 "Worker의 장부를 버린다"가 그 장부를 이미 다룬다.
+4. **main이 적용하다 멈춘 PC를 올리면 옛 build가 놓았던 경로가 `uncertain`으로 남는다**(B: 많게는 네 경로). 잃는 것은 없고 `config resolve`를 기다린다. RECOVERY에 올리는 절차의 항목으로 적었다.
+5. 엔진 쪽 파일에서 고칠 것은 찾지 못했다.
+
+### 실행하지 않은 것
+
+- 교차 실행은 macOS(APFS)의 한 PC에서 한 번이다. Linux에서는 `stored_test.go`가 CI의 package test로 돌 뿐이고 교차 실행은 하지 않았다. **Windows와 NAS(SMB·NFS)에서는 어느 것도 돌리지 않았다**: 이 표는 그곳의 동작을 말하지 않는다.
+- 실제 두 Mac에서 build를 바꿔 보는 것은 하지 않았다(driver는 test용 Control Plane을 쓴다).
+- main이 쓴 version 1의 장부는 없다(main은 2를 쓴다): version 1은 손으로 만든 장부의 test(`TestARecordOfTheVersionBefore`)다.
+- 개발 build의 멈춤은 `a47726a`·`ad319a7`·`ea32584`에서 세 단계마다, `86c0978`·`d02c806`에서 네 단계마다 골랐다. `851c537`·`9a1f65f`와 main, 이 build는 모든 단계다.
+- 3행의 내림(main이 version 2·3의 journal을 만난다)과 main에서 `.aeos-kept`의 보류 파일에 `config add`를 하는 것은 돌리지 않았다.
+
 ## 리뷰 8차의 수정, Syncer 쪽 (9회차: `851c537` 뒤의 commit, 10회차 리뷰 전)
 
 2026-12-26. Syncer 쪽(Claude Code의 다른 agent) 구현자의 기록이고 독립 검증이 아니다. finding을 닫는 것은 그것을 낸 reviewer다. 엔진 쪽의 기록은 위 절이다. 이 절은 두 묶음이다: 리뷰 8차가 Syncer 쪽에 맡긴 것(`68301c4`–`3d88290`), 그리고 엔진의 9회차(`9a1f65f`)를 합친 뒤 총괄 agent가 맡긴 것(`2223fbc`–`16abeba`). 뒤의 묶음은 소유자의 지시 "Review Efficiency & Defect Prevention v1.1"대로 code를 고친 항목마다 불변식을 먼저 적고 정상·실패·다시 시작·복구의 길에서 test했다.

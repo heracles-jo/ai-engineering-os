@@ -1,0 +1,468 @@
+package configsync
+
+// The cross-build driver (P1-003J, owner's decision 29 item 5). This file
+// is no part of the package: it is copied into the package directory of a
+// tree of each build (the Worker of main at b0eca3d, this branch) under a
+// scratch directory, and the two test binaries are run in turn on the
+// same directories on the disk. It uses only what the test harness of
+// both builds has.
+//
+//	AEOS_XB_DIR   the directory of one scenario: state/, sync/, plane/
+//	AEOS_XB_DO    what to do there (see xbDo)
+//	AEOS_XB_ARG   its argument
+//	AEOS_XB_OUT   where the result is written (JSON)
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+type xbPlane struct {
+	Tenant    string
+	Revisions int
+	Keys      map[string][]byte
+	Scopes    []xbScope
+}
+
+type xbScope struct {
+	ID, Kind string
+	Head     *Revision
+}
+
+// xbDump writes the Control Plane of the test to dir, so that the other
+// build's test meets the same one.
+func xbDump(t *testing.T, e *env, dir string) {
+	t.Helper()
+	p := e.plane
+	out := xbPlane{Tenant: p.tenant, Revisions: p.revisions, Keys: map[string][]byte{}}
+	for id, key := range p.keys {
+		out.Keys[id] = key
+	}
+	for _, sc := range p.scopes {
+		out.Scopes = append(out.Scopes, xbScope{ID: sc.ID, Kind: sc.Kind, Head: sc.Head})
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "packs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.MarshalIndent(out, "", "  ")
+	if err := os.WriteFile(filepath.Join(dir, "plane.json"), raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for commit, pack := range p.packs {
+		if err := os.WriteFile(filepath.Join(dir, "packs", commit), pack, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = os.RemoveAll(filepath.Join(dir, "author.git"))
+	if out, err := exec.Command("cp", "-R", p.author.Dir(), filepath.Join(dir, "author.git")).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+// xbLoad makes e the PC of the directories under dir, before the Control
+// Plane dumped there. The revisions the other build's plane signed are
+// taken with its public key; what this plane publishes from here on it
+// signs with its own.
+func xbLoad(t *testing.T, e *env, dir string) {
+	t.Helper()
+	var in xbPlane
+	raw, err := os.ReadFile(filepath.Join(dir, "plane", "plane.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, &in); err != nil {
+		t.Fatal(err)
+	}
+	p := e.plane
+	p.tenant, p.revisions = in.Tenant, in.Revisions
+	for id, key := range in.Keys {
+		p.keys[id] = ed25519.PublicKey(key)
+	}
+	for _, s := range in.Scopes {
+		for _, sc := range []*Scope{e.personal, e.shared} {
+			if sc.Kind == s.Kind {
+				sc.ID, sc.Head = s.ID, s.Head
+			}
+		}
+	}
+	packs, err := os.ReadDir(filepath.Join(dir, "plane", "packs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range packs {
+		raw, err := os.ReadFile(filepath.Join(dir, "plane", "packs", f.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		p.packs[f.Name()] = raw
+	}
+	if out, err := exec.Command("cp", "-R", filepath.Join(dir, "plane", "author.git")+"/.", p.author.Dir()+"/").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	e.stateDir, e.syncDir = filepath.Join(dir, "state"), filepath.Join(dir, "sync")
+	e.syncer = e.newSyncer()
+}
+
+// xbFresh is a PC on new directories under dir.
+func xbFresh(t *testing.T, dir string) *env {
+	t.Helper()
+	e := newEnv(t)
+	e.stateDir, e.syncDir = filepath.Join(dir, "state"), filepath.Join(dir, "sync")
+	e.syncer = e.newSyncer()
+	return e
+}
+
+type xbStop struct{}
+
+// xbCrash looks once and stops dead at the n-th step the Worker asks its
+// seam about. It says whether it stopped, and the steps asked.
+func xbCrash(e *env, n int) (crashed bool, asked []string) {
+	e.syncer.fault = func(step, p string) error {
+		asked = append(asked, step+" "+p)
+		if len(asked)-1 == n {
+			panic(xbStop{})
+		}
+		return nil
+	}
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				if _, ours := r.(xbStop); !ours {
+					panic(r)
+				}
+				crashed = true
+			}
+		}()
+		_ = e.once()
+	}()
+	e.syncer.fault = nil
+	return crashed, asked
+}
+
+// xbTree is every file under dir by its path, with the SHA-256 of what it
+// holds ("dir" for a directory, "link:<target>" for a link).
+func xbTree(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, p)
+		rel = filepath.ToSlash(rel)
+		switch {
+		case d.IsDir():
+			out[rel] = "dir"
+		case d.Type()&fs.ModeSymlink != 0:
+			target, _ := os.Readlink(p)
+			out[rel] = "link:" + target
+		default:
+			raw, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			sum := sha256.Sum256(raw)
+			out[rel] = hex.EncodeToString(sum[:])
+		}
+		return nil
+	})
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// xbChanged names what differs between two trees. Inside a repository
+// (repo.git) only the fact is named.
+func xbChanged(before, after map[string]string) []string {
+	seen := map[string]bool{}
+	note := func(p, what string) {
+		if i := strings.Index(p, "repo.git"); i >= 0 {
+			p, what = p[:i+len("repo.git")], "changed inside"
+		}
+		seen[what+" "+p] = true
+	}
+	for p, was := range before {
+		now, there := after[p]
+		switch {
+		case !there:
+			note(p, "gone")
+		case now != was:
+			note(p, "changed")
+		}
+	}
+	for p := range after {
+		if _, was := before[p]; !was {
+			note(p, "new")
+		}
+	}
+	var out []string
+	for s := range seen {
+		out = append(out, s)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// xbFiles is the text of every file under the sync directory.
+func xbFiles(t *testing.T, e *env) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	_ = filepath.WalkDir(e.syncDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		rel, _ := filepath.Rel(e.syncDir, p)
+		raw, _ := os.ReadFile(p)
+		out[filepath.ToSlash(rel)] = string(raw)
+		return nil
+	})
+	return out
+}
+
+type xbResult struct {
+	Do, Arg      string
+	Crashed      bool     `json:",omitempty"`
+	Asked        []string `json:",omitempty"`
+	Looks        []string `json:",omitempty"`
+	Commands     map[string]string
+	LogMessages  []string
+	StateChanged []string
+	SyncChanged  []string
+	Published    []map[string]string
+	Reports      []Report
+	Files        map[string]string
+	Records      map[string]map[string]any
+	Journals     map[string]any
+	StateFiles   map[string][]string
+	Status       any
+	UserKept     map[string][]string
+	Heads        map[string]string
+	UserLost     []string
+}
+
+// xbRecords reads what the state directory holds of each scope, as JSON
+// and by name.
+func xbRecords(t *testing.T, e *env, r *xbResult) {
+	t.Helper()
+	r.Records, r.Journals, r.StateFiles = map[string]map[string]any{}, map[string]any{}, map[string][]string{}
+	for _, sc := range []*Scope{e.personal, e.shared} {
+		dir := filepath.Join(e.stateDir, ledgerDir, sc.ID)
+		entries, _ := os.ReadDir(dir)
+		for _, entry := range entries {
+			r.StateFiles[sc.Kind] = append(r.StateFiles[sc.Kind], entry.Name())
+		}
+		var rec map[string]any
+		if raw, err := os.ReadFile(filepath.Join(dir, ledgerFile)); err == nil {
+			_ = json.Unmarshal(raw, &rec)
+			r.Records[sc.Kind] = rec
+		}
+		var j any
+		if raw, err := os.ReadFile(filepath.Join(dir, journalFile)); err == nil {
+			_ = json.Unmarshal(raw, &j)
+			r.Journals[sc.Kind] = j
+		}
+	}
+}
+
+// xbUser says where each content a user wrote (it begins "USER") is now.
+func xbUser(before, after map[string]string, r *xbResult) {
+	r.UserKept = map[string][]string{}
+	for _, content := range before {
+		if !strings.HasPrefix(content, "USER") {
+			continue
+		}
+		var at []string
+		for p, now := range after {
+			if now == content {
+				at = append(at, p)
+			}
+		}
+		sort.Strings(at)
+		if len(at) == 0 {
+			r.UserLost = append(r.UserLost, strings.TrimSpace(content))
+		} else {
+			r.UserKept[strings.TrimSpace(content)] = at
+		}
+	}
+	sort.Strings(r.UserLost)
+}
+
+func xbFinish(t *testing.T, e *env, r *xbResult, logs *bytes.Buffer, userBefore map[string]string) {
+	t.Helper()
+	for _, line := range strings.Split(strings.TrimSpace(logs.String()), "\n") {
+		var m map[string]any
+		if json.Unmarshal([]byte(line), &m) != nil {
+			continue
+		}
+		msg := fmt.Sprint(m["msg"])
+		for _, k := range []string{"rule", "errorClass", "error", "err"} {
+			if v, ok := m[k]; ok {
+				msg += fmt.Sprintf(" [%s=%v]", k, v)
+			}
+		}
+		r.LogMessages = append(r.LogMessages, msg)
+	}
+	for _, s := range e.plane.published {
+		r.Published = append(r.Published, map[string]string{"scope": s.scopeID, "parent": s.parentID, "commit": s.commit})
+	}
+	last := map[string]Report{}
+	for _, rep := range e.plane.reports {
+		last[rep.ScopeID] = rep
+	}
+	for _, sc := range []*Scope{e.personal, e.shared} {
+		if rep, ok := last[sc.ID]; ok {
+			r.Reports = append(r.Reports, rep)
+		}
+	}
+	r.Files = xbFiles(t, e)
+	r.Heads = map[string]string{}
+	for _, sc := range []*Scope{e.personal, e.shared} {
+		if sc.Head != nil {
+			r.Heads[sc.Kind] = fmt.Sprintf("seq %d\n", sc.Head.Seq) + e.plane.author.Git(nil, "ls-tree", "-r", sc.Head.GitCommit)
+		}
+	}
+	xbRecords(t, e, r)
+	if st, err := ReadStatus(e.stateDir); err != nil {
+		r.Status = "error: " + err.Error()
+	} else {
+		r.Status = st
+	}
+	if userBefore != nil {
+		xbUser(userBefore, r.Files, r)
+	}
+	raw, _ := json.MarshalIndent(r, "", "  ")
+	if out := os.Getenv("AEOS_XB_OUT"); out != "" {
+		if err := os.WriteFile(out, raw, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// xbBase is the scenario every stop is made in: both scopes applied, then
+// a second revision of the owner's own scope published that replaces a
+// file, removes one, changes one in a directory and makes one in a new
+// directory.
+func xbBase(t *testing.T, dir string) *env {
+	t.Helper()
+	e := xbFresh(t, dir)
+	e.plane.publish(e.shared, map[string]string{"s.md": "S1\n", "t.md": "T1\n"})
+	e.plane.publish(e.personal, map[string]string{"a.md": "A1\n", "b.md": "B1\n", "c.md": "C1\n", "d/e.md": "E1\n"})
+	e.looks(2)
+	e.plane.publish(e.personal, map[string]string{"a.md": "A2\n", "c.md": "C1\n", "d/e.md": "E2\n", "n/new.md": "N2\n"})
+	return e
+}
+
+func TestXB(t *testing.T) {
+	dir, do, arg := os.Getenv("AEOS_XB_DIR"), os.Getenv("AEOS_XB_DO"), os.Getenv("AEOS_XB_ARG")
+	if dir == "" {
+		t.Skip("the cross-build driver is run by hand (AEOS_XB_DIR)")
+	}
+	var logs bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logs, nil))
+	r := &xbResult{Do: do, Arg: arg, Commands: map[string]string{}}
+	ctx := context.Background()
+	said := func(err error) string {
+		if err == nil {
+			return "ok"
+		}
+		return err.Error()
+	}
+	switch do {
+	// --- writing ---
+	case "write-stop", "write-stop-saved":
+		// A stop at the arg-th step of the application of the second
+		// revision. With -saved, the user saves at three of its paths
+		// after the stop.
+		n, _ := strconv.Atoi(arg)
+		e := xbBase(t, dir)
+		e.syncer.log = logger
+		r.Crashed, r.Asked = xbCrash(e, n)
+		if do == "write-stop-saved" {
+			e.write("personal/a.md", "USER a after the stop\n")
+			e.write("personal/b.md", "USER b after the stop\n")
+			e.write("personal/n/new.md", "USER new after the stop\n")
+		}
+		xbDump(t, e, filepath.Join(dir, "plane"))
+		xbFinish(t, e, r, &logs, nil)
+	case "write-quiet":
+		xbWriteQuiet(t, dir, r, logger)
+	// --- reading ---
+	case "follow", "follow-faulted", "follow-crash", "refuse", "dropped":
+		e := newEnv(t)
+		xbLoad(t, e, dir)
+		e.syncer.log = logger
+		if arg == "plant-tmp" {
+			e.write("personal/"+tmpDir+"/planted", "USER left in the staging directory\n")
+		}
+		if arg == "plant-kept" {
+			e.write("personal/.aeos-kept/1766700000000000000-1/a.md", "USER kept aside in personal\n")
+			e.write("shared/.aeos-kept/1766700000000000000-1/t.md", "USER kept aside in shared\n")
+		}
+		if do == "dropped" {
+			// RECOVERY "Worker의 장부를 버린다": the directory of the scope's
+			// record is removed with the Worker stopped.
+			for _, sc := range []*Scope{e.personal, e.shared} {
+				if err := os.RemoveAll(filepath.Join(e.stateDir, ledgerDir, sc.ID)); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		stateBefore, syncBefore, user := xbTree(t, e.stateDir), xbTree(t, e.syncDir), xbFiles(t, e)
+		switch do {
+		case "follow-faulted":
+			// One look in which the first step that would change the
+			// directory fails; then nothing more.
+			failed := false
+			e.syncer.fault = func(step, p string) error {
+				if !failed {
+					failed = true
+					return fmt.Errorf("the disk failed at %s %s", step, p)
+				}
+				return nil
+			}
+			r.Looks = append(r.Looks, said(e.once()))
+			e.syncer.fault = nil
+		case "follow-crash":
+			// One look that stops dead at the arg-th step.
+			n, _ := strconv.Atoi(arg)
+			r.Crashed, r.Asked = xbCrash(e, n)
+		case "refuse":
+			for range 3 {
+				r.Looks = append(r.Looks, said(e.once()))
+			}
+			added, err := Add(ctx, e.stateDir, nil, true)
+			r.Commands["add --all"] = fmt.Sprintf("%v: %s", added, said(err))
+			r.Commands["resolve --theirs a.md"] = said(Resolve(ctx, e.stateDir, "a.md", false))
+			r.Commands["resolve --mine a.md"] = said(Resolve(ctx, e.stateDir, "a.md", true))
+			_, err = Diff(ctx, e.stateDir, "a.md")
+			r.Commands["diff a.md"] = said(err)
+		default:
+			for range 5 {
+				r.Looks = append(r.Looks, said(e.once()))
+			}
+		}
+		r.StateChanged = xbChanged(stateBefore, xbTree(t, e.stateDir))
+		r.SyncChanged = xbChanged(syncBefore, xbTree(t, e.syncDir))
+		xbDump(t, e, filepath.Join(dir, "plane"))
+		xbFinish(t, e, r, &logs, user)
+	default:
+		t.Fatalf("AEOS_XB_DO=%q", do)
+	}
+	t.Logf("%s %s: crashed=%v looks=%q commands=%v\n  state changed: %q\n  sync changed: %q\n  published: %d  user lost: %q\n  log: %q",
+		do, arg, r.Crashed, r.Looks, r.Commands, r.StateChanged, r.SyncChanged, len(r.Published), r.UserLost, r.LogMessages)
+}
