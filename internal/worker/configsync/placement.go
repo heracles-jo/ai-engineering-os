@@ -198,6 +198,11 @@ func (st *step) state() pathState {
 type pin struct {
 	f *os.File
 	o object
+	// stamp is the stamp of a regular file as it was while its content
+	// was read (stampOf: its size, its times, its inode change time), ""
+	// where it changed while it was read or is no regular file. What it
+	// was is not stored: it says something only of the object held.
+	stamp string
 }
 
 func (p *pin) close() {
@@ -264,7 +269,11 @@ func pinOf(f *os.File, name string) (*pin, error) {
 		f.Close()
 		return nil, err
 	}
-	return &pin{f: f, o: object{Name: name, ID: id, Sum: sum}}, nil
+	stamp := ""
+	if after, err := f.Stat(); err == nil && stampOf(after) == stampOf(info) {
+		stamp = stampOf(after).all
+	}
+	return &pin{f: f, o: object{Name: name, ID: id, Sum: sum}, stamp: stamp}, nil
 }
 
 // pin holds what is at the path at of the scope, not following a link:
@@ -1278,9 +1287,9 @@ func (p *placer) take(at, to string, via tree) error {
 }
 
 // errOther: right before a move that takes what the path holds out of
-// it, the path holds another object than the one the Worker read there.
-// Nothing is moved.
-var errOther = errors.New("configsync: the path holds another object than the one read there")
+// it, the path holds another object than the one the Worker read there,
+// or that object was written since. Nothing is moved.
+var errOther = errors.New("configsync: the path holds another object than the one read there, or it was written since")
 
 // still looks at the path at once more, right before a move that takes
 // what it holds out of it: errOther where it holds another object than
@@ -1289,12 +1298,14 @@ var errOther = errors.New("configsync: the path holds another object than the on
 // application, the other paths of the batch; a save by a rename made in
 // that time is seen here, before anything is moved: it stays at its path,
 // untouched, and is a change made meanwhile like one made before the
-// Worker read the path. What is left is the instant between this look
-// and the move, a few system calls with no write between them: an object
-// put at the path in it comes out by the move, is not proven a save, and
-// is put back and marked (judged; owner decision 29, item 1). A write in
-// place does not change which object the path holds, and is not looked
-// for here: it is proven by the object (judged).
+// Worker read the path. So is a write in place made in that time: the
+// object held has another stamp than it had while its content was read
+// (its size, its times, its inode change time, which no program sets).
+// What is left is the instant between this look and the move, a few
+// system calls with no write between them: what is put at the path, or
+// written into its file, in it comes out by the move, is not proven a
+// save, and is put back and marked (judged; owner decision 29, items 1
+// and 3).
 //
 // Where the look itself says nothing (the path is gone, or its way is
 // not proven) the move is made and says it.
@@ -1302,8 +1313,16 @@ func still(via tree, at string, read *pin) error {
 	if read.o.ID == "" {
 		return nil
 	}
-	if id, err := via.identity(at); err == nil && id != read.o.ID {
+	switch id, err := via.identity(at); {
+	case err != nil:
+		return nil
+	case id != read.o.ID:
 		return errOther
+	}
+	if read.f != nil && read.stamp != "" {
+		if info, err := read.f.Stat(); err == nil && stampOf(info).all != read.stamp {
+			return errOther
+		}
 	}
 	return nil
 }
@@ -1550,16 +1569,16 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 			return nil, nil, err
 		}
 	}
-	// proven says whether out, which came out of the path and is not what
-	// was read there with the content read, is proven to be a save made
-	// at the path (owner decision 29, item 1): it is the very object the
-	// Worker read there and has held since (while it is held no other
-	// object has its identity), written since. Any other object may be a
-	// save made by a rename in the instant before the move, or something
-	// another program put at that name of the staging directory right
-	// after it: nothing the Worker can read tells the two apart, and
-	// after a stop it holds nothing. Such a save is not proven (Doubt).
-	proven := func(out *pin) bool { return live && from.ID != "" && out.o.ID == from.ID }
+	// What came out of the path and is not the object read there with the
+	// content read is not proven to be a save made at the path (owner
+	// decision 29, item 1): it goes back, once, and the path is marked
+	// (Doubt). Another object may be a save made by a rename in the
+	// instant before the move, or something another program put at that
+	// name of the staging directory right after it. The object read, with
+	// other content, was written in place in the instant before the move,
+	// or through its name in the staging directory after it (Codex
+	// R9-H1): the object is known, who wrote its bytes is not. Nothing
+	// the Worker can read tells either pair apart.
 	if gone {
 		st.Unproven = false
 		there = &pin{}
@@ -1603,7 +1622,7 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		case there.o.ID == "" && there.o.Sum == absent:
 			// Something else than what was read came out, and nothing
 			// is at the path: it goes back there.
-			st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &object{}, false, st.Doubt || !proven(x)
+			st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &object{}, false, true
 			if kind == moveDraw {
 				st.Placed = nil
 			}
@@ -1613,7 +1632,7 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 			// kept, and where it is not proven to be a save the path is
 			// marked as where it goes back (Doubt).
 			st.Kept, st.User, st.Placed = append(st.Kept, x.o), &there.o, nil
-			st.Doubt = st.Doubt || !proven(x)
+			st.Doubt = true
 		default:
 			st.Kept = append(st.Kept, x.o)
 			st.Uncertain, st.Mine = true, there.o.Sum
@@ -1674,7 +1693,7 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 				// a save made right before, and is to go back, once, over
 				// the Worker's file the move put there (deleted when it
 				// comes out).
-				st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &m, true, st.Doubt || !proven(x)
+				st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &m, true, true
 				st.Back = false
 			}
 		case x.is(&m) && !live:
