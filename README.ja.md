@@ -126,6 +126,11 @@ AEOS は、multi-agent orchestrator、分散したマシンの管理ツール、
 実線の箱は `main` にあるものです。破線の箱は計画で、製品 code はありません。
 
 ```mermaid
+---
+config:
+  elk:
+    lineHops: false
+---
 flowchart TB
   browser["Browser"]
   subgraph cpbin["aeos-controlplane (one Go binary)"]

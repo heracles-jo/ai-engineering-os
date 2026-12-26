@@ -24,6 +24,11 @@ This document holds the diagrams that the [README](../../README.md) links to ins
 Every Worker dials out to the Control Plane's gateway; the Control Plane opens no connection to a Worker. The labels are the verification states of the Worker binary from the [platform table](COMMAND_CENTER_GAP.md) (section 4, baseline 2026-12-24), which is the single source for them. A target that the table does not back is not a supported platform ([ADR-040](../adr/ADR-040.md)).
 
 ```mermaid
+---
+config:
+  elk:
+    lineHops: false
+---
 flowchart TB
   subgraph host["Control Plane host"]
     control["aeos-controlplane<br/>native binary or Compose container"]
@@ -57,6 +62,11 @@ What differs per operating system is to be gathered behind an OS Adapter with fi
 Nothing in this diagram is implemented. It follows the [runtime specification](../specifications/RUNTIME.md), [ADR-039](../adr/ADR-039.md) and [ADR-040](../adr/ADR-040.md). The Worker's internal division into five parts is the planned structure; today the Worker holds the stream and synchronizes configuration.
 
 ```mermaid
+---
+config:
+  elk:
+    lineHops: false
+---
 flowchart LR
   cp["Control Plane<br/>authorization, policy, audit, registry"]
   subgraph worker["aeos-worker (planned internal structure)"]
@@ -177,6 +187,11 @@ Planned and not shown: OIDC and enterprise SSO, a policy engine, approvals bound
 Nothing in this diagram is implemented. It is the target flow of the knowledge system for phases P4 to P6, drawn from the [knowledge](../specifications/KNOWLEDGE.md), [evaluation](../specifications/EVALUATION.md), [evolution](../specifications/EVOLUTION.md) and [orchestration](../specifications/ORCHESTRATION.md) specifications; that proactive runs are off by default is from the [roadmap](../ROADMAP.md). Hexagons are governance gates that a specification states. Elements marked "not yet specified" are directions of the owner's third text (in the [instruction record](../../context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)) that no specification states yet. Every other element follows one of the documents above.
 
 ```mermaid
+---
+config:
+  elk:
+    lineHops: false
+---
 flowchart TD
   src["Accumulate<br/>sources: notes, approved code diffs, ADRs, tests, reviews<br/>memory: working checkpoints, executed episodes,<br/>facts, procedures, preferences"]
   meta["Source record: id, content hash, scope, consent,<br/>licence, origin, retention, classification"]
@@ -230,6 +245,11 @@ flowchart TD
 The tenant boundary exists today (tenants, memberships, row-level security). No memory or knowledge is stored, so nothing else in this diagram is implemented. It follows the [tenant](../specifications/TENANT.md) and [knowledge](../specifications/KNOWLEDGE.md) specifications and the policies POL-013 and POL-026 of the [constitution](../PROJECT_CONSTITUTION.md). The hexagon is a governance gate that the tenant specification states. Elements marked "not yet specified" are directions of the owner's third text (in the [instruction record](../../context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)) that no specification states yet. Every other element follows the documents above.
 
 ```mermaid
+---
+config:
+  elk:
+    lineHops: false
+---
 flowchart LR
   subgraph ptenant["Personal tenant (default)"]
     pmem["Personal memory and knowledge:<br/>working memory, user learning, preferences"]

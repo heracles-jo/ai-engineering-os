@@ -126,6 +126,11 @@ AEOS 并不只是一个 multi-agent orchestrator、分布式机器管理工具�
 实线框是 `main` 上已有的部分。虚线框是计划中的部分，没有产品 code。
 
 ```mermaid
+---
+config:
+  elk:
+    lineHops: false
+---
 flowchart TB
   browser["Browser"]
   subgraph cpbin["aeos-controlplane (one Go binary)"]

@@ -126,6 +126,11 @@ AEOS는 multi-agent orchestrator, 분산 장비 관리 도구, 개발 자동화 
 실선 상자는 `main`에 있는 것입니다. 점선 상자는 계획이며 제품 code가 없습니다.
 
 ```mermaid
+---
+config:
+  elk:
+    lineHops: false
+---
 flowchart TB
   browser["Browser"]
   subgraph cpbin["aeos-controlplane (one Go binary)"]

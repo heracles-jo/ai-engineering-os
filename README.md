@@ -126,6 +126,11 @@ The flow and the scopes are drawn with the same separation in [DIAGRAMS.md, sect
 Solid boxes are on `main`. Dashed boxes are planned and have no product code.
 
 ```mermaid
+---
+config:
+  elk:
+    lineHops: false
+---
 flowchart TB
   browser["Browser"]
   subgraph cpbin["aeos-controlplane (one Go binary)"]
