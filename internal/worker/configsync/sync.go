@@ -537,50 +537,121 @@ func (s *Syncer) Once(ctx context.Context) error {
 	return first
 }
 
-// probedDir is the answer of the file system of one directory of a scope
-// (tree.probe): dir is the directory's identity.
+// probedDir is what a run remembers of the question to the file system
+// of a scope's directory (tree.probe): dir, the identity of the directory
+// that was asked last, and whether it refused.
 type probedDir struct {
 	dir     string
 	refused bool
 }
 
-// refuses asks, once for each directory a scope is given (at the first
-// look after the start, and again when the directory is another one),
-// whether its file system does what every move of the Worker rests on
-// (tree.probe), and says whether the scope is refused. The answer is held
-// in memory and stored nowhere: the status and the commands ask the file
-// system themselves (AskFileSystems, openLocked). A refusal is said once
+// question is the question of one look to the file system of the
+// directory it holds open: whether it does what every move of the Worker
+// rests on (tree.probe). The permission is that handle's, and this
+// look's: no look acts on a yes an earlier look was given (Codex R9-H4:
+// a yes was remembered by the directory's identity, another directory
+// that came to have that identity was never asked, and the Worker went
+// on applying where the status, which asked, said it could not).
+//
+// The question writes (a directory of its own, made and removed), so it
+// is not put by a look that only reads and finds nothing to do: an idle
+// Worker changes nothing in the user's directory. It is put
+//
+//   - at the first look of a run in a scope, and at the first look at a
+//     directory that is another than the one asked last (begin): so that
+//     a refusal is known and said though nothing is to be done there;
+//   - in any other look before the first thing it does in the scope
+//     (act): a recovery, a marking of the directory, an application, a
+//     writing of files, a publication. Once in a look.
+//
+// A no is remembered while the directory asked is the one held (begin):
+// a refused scope is left alone, the question included, until the
+// directory is another or the Worker starts again. A refusal is said once
 // in the log, when it is found; nothing in the directory, the record of
-// the scope or a journal left there is touched, and the look ends with no
-// failure. An error is no answer: the look fails, and asks again.
-func (s *Syncer) refuses(sc Scope, name, dir, target string, root *os.Root) (refused bool, err error) {
-	t := tree{root: root, fault: s.fault}
-	at, err := t.self()
+// the scope or a journal left there is touched. An error is no answer and
+// no permission: at the first look the look fails, at a later one it does
+// not act, and either asks again next time.
+type question struct {
+	s                 *Syncer
+	sc                Scope
+	name, dir, target string
+	t                 tree
+	at                string
+	asked             bool
+	out               error
+}
+
+// notAllowed is why a look does not act in a scope: its file system
+// refused (err is nil: the look ends there, and is no failure), or could
+// not be asked (err).
+type notAllowed struct{ err error }
+
+func (e *notAllowed) Error() string {
+	if e.err == nil {
+		return "configsync: the file system of the directory refuses what the Worker's moves rest on"
+	}
+	return e.err.Error()
+}
+func (e *notAllowed) Unwrap() error { return e.err }
+
+// unlessAllowed is how a look leaves a scope when err is, or holds, a
+// notAllowed: with nothing for a refusal, with the error for a question
+// that had no answer. ok is false for any other err.
+func unlessAllowed(err error) (out error, ok bool) {
+	var no *notAllowed
+	if !errors.As(err, &no) {
+		return nil, false
+	}
+	return no.err, true
+}
+
+// begin is the question of this look, put now where this run has not
+// asked the directory the look holds (question).
+func (s *Syncer) begin(sc Scope, name, dir, target string, root *os.Root) (*question, error) {
+	q := &question{s: s, sc: sc, name: name, dir: dir, target: target, t: tree{root: root, fault: s.fault}}
+	at, err := q.t.self()
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	if was, ok := s.probed[sc.ID]; ok && was.dir == at {
-		return was.refused, nil
+	q.at = at
+	switch was, ok := s.probed[sc.ID]; {
+	case !ok || was.dir != at:
+		return q, q.act()
+	case was.refused:
+		q.asked, q.out = true, &notAllowed{}
+		return q, q.out
 	}
-	switch err := t.probe(); {
+	return q, nil
+}
+
+// act is nil when the look may act in the scope: the file system of the
+// directory it holds, asked in this look, does what the moves rest on.
+// Otherwise a notAllowed.
+func (q *question) act() error {
+	if q.asked {
+		return q.out
+	}
+	q.asked = true
+	s := q.s
+	switch err := q.t.probe(); {
 	case err == nil:
-		s.probed[sc.ID] = probedDir{dir: at}
-		return false, nil
+		s.probed[q.sc.ID] = probedDir{dir: q.at}
 	case errors.Is(err, errNoSwap):
 		// The refusal is an error for the commands that return it. The log
 		// is given none (ADR-024): the fixed code and what was left there,
 		// read out of it here. Its text is what the status says.
-		left := refusalIn(sc.ID, sc.Kind, dir, target, root)
+		left := refusalIn(q.sc.ID, q.sc.Kind, q.dir, q.target, q.t.root)
 		journalLeft, stagingLeft := left.Journal, left.Staged
-		s.probed[sc.ID] = probedDir{dir: at, refused: true}
+		s.probed[q.sc.ID] = probedDir{dir: q.at, refused: true}
 		s.log.Warn("a scope is not synced: the file system of its directory cannot exchange two files in one step or rename without replacing; nothing is applied, published or removed there (see 'config status')",
-			"scope", sc.ID, "dir", name, "code", UnsupportedFileSystem, "journalLeft", journalLeft, "stagingLeft", stagingLeft)
-		return true, nil
+			"scope", q.sc.ID, "dir", q.name, "code", UnsupportedFileSystem, "journalLeft", journalLeft, "stagingLeft", stagingLeft)
+		q.out = &notAllowed{}
 	default:
 		// No answer is no permission: nothing is done in the scope
 		// before its file system answered (Codex R9-H4).
-		return false, fmt.Errorf("configsync: the file system of %s could not be asked whether it can be synced: %w", name, err)
+		q.out = &notAllowed{err: fmt.Errorf("configsync: the file system of %s could not be asked whether it can be synced: %w", q.name, err)}
 	}
+	return q.out
 }
 
 // verify checks the head as a statement of the Control Plane: its form,
@@ -672,8 +743,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	// A scope whose file system does not do what every move rests on is
 	// refused before anything is written, in the directory or in its
 	// record (owner decision 29, item 4): this look, and every one after
-	// it in this directory, does nothing there and is no failure.
-	if refused, err := s.refuses(sc, name, dir, target, root); err != nil || refused {
+	// it in this directory, does nothing there and is no failure. A look
+	// that was not refused here asks before the first thing it does
+	// (question): allowed below.
+	asks, err := s.begin(sc, name, dir, target, root)
+	if out, no := unlessAllowed(err); no {
+		return out
+	} else if err != nil {
 		return err
 	}
 	if l.forward() {
@@ -721,6 +797,14 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err := r.ensure(ctx); err != nil {
 		return err
 	}
+	// allowed is asked before each thing this look does in the scope
+	// (question.act: the file system is asked once in a look). stop says
+	// the look ends here: with nothing where the file system refuses,
+	// with the error where it gave no answer.
+	allowed := func() (stop bool, err error) {
+		out, no := unlessAllowed(asks.act())
+		return no, out
+	}
 
 	// An application that did not end is undone before anything else:
 	// once per retry time, as every write here (stalled). While a failure
@@ -737,6 +821,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if j, err := t.ownJournal(dir); err != nil || (j != nil && j.ToCommit != l.GitCommit) {
 			return errors.Join(errUnfinished, err)
 		}
+	} else if stop, err := takesUp(refusalIn(sc.ID, sc.Kind, dir, target, root), allowed); stop {
+		return err
 	} else if err := s.recover(ctx, dir, t, r, &l); err != nil {
 		var notUndone *errNotUndone
 		if errors.As(err, &notUndone) && !notUndone.reread {
@@ -770,6 +856,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// a volume is not mounted, the directory was made anew, or the
 		// record is new. Nothing that is absent here was removed
 		// (ADR-016, decision 11).
+		if stop, err := allowed(); stop {
+			return err
+		}
 		if l.RevisionID != "" {
 			s.log.Warn("the directory is not the one the record of the scope is of; it is taken as a new one", "scope", sc.ID)
 		}
@@ -862,6 +951,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// its state says (stateOf).
 		s.failedAsItIs(&report, sc, l, st, keys)
 	} else if head := sc.Head; !current && head != nil {
+		if stop, err := allowed(); stop {
+			return err
+		}
 		err := s.advance(ctx, dir, t, r, &l, *head, keys)
 		switch {
 		case err == nil:
@@ -904,6 +996,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			current = false
 		} else if len(lc.missing) > 0 {
 			// Files of the revision that were never put here.
+			if stop, err := allowed(); stop {
+				return err
+			}
 			if err := s.place(ctx, dir, t, r, &l, lc.missing); err != nil {
 				if stale(err, l.RevisionID, "apply.failed") {
 					return err
@@ -951,6 +1046,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			// every look, whether or not anything changed here (publish).
 			if _, waits := s.failed[sc.ID]; !current || (len(sub.changes) == 0 && len(l.proposals()) == 0) || waits {
 				break
+			}
+			if stop, err := allowed(); stop {
+				return err
 			}
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
 			rev := became.ID
@@ -1047,7 +1145,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 					}
 				}
 			}
-		} else if drift, err := s.settle(ctx, dir, t, r, &l); err == nil {
+		} else if drift, err := s.settle(ctx, dir, t, r, &l, asks.act); err == nil {
 			report.Drift = drift
 			if l.Drift != drift {
 				l.Drift = drift
@@ -1055,6 +1153,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 					return err
 				}
 			}
+		} else if out, no := unlessAllowed(err); no {
+			return out
 		} else if stale(err, l.RevisionID, "apply.failed") {
 			return err
 		} else if ctx.Err() != nil {
@@ -2848,6 +2948,18 @@ func (s *Syncer) contents(ctx, net context.Context, r repo, l ledger, need map[s
 	return out, nil
 }
 
+// takesUp asks, before a look takes up what an application left, whether
+// it may act (allowed), where something is left to take up (left, as a
+// refusal would tell of it: a journal, a staging directory). Where
+// neither is, the taking up does nothing in the directory, and nothing is
+// asked.
+func takesUp(left Unsupported, allowed func() (bool, error)) (stop bool, err error) {
+	if !left.Journal && !left.Staged {
+		return false, nil
+	}
+	return allowed()
+}
+
 // recover takes up what an application left (takeUp): the record of the
 // scope is read again into l, and an application that did not end is
 // undone, judging each path again from what is there (ADR-037 A 6): the
@@ -2939,14 +3051,18 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 // settle brings the directory to the revision of l without changing which
 // revision that is: files that went missing are written again. It returns
 // how many files differ because they were changed here. (A path that ends
-// uncertain is marked in l.)
-func (s *Syncer) settle(ctx context.Context, dir string, t tree, r repo, l *ledger) (int, error) {
+// uncertain is marked in l.) Where there is something to write, act is
+// asked first (question.act), and its error returned.
+func (s *Syncer) settle(ctx context.Context, dir string, t tree, r repo, l *ledger, act func() error) (int, error) {
 	found, err := t.planFor(*l, l.Files, l.Files, false, nil)
 	if err != nil {
 		return 0, err
 	}
 	if len(found.changes) == 0 {
 		return found.drift, nil
+	}
+	if err := act(); err != nil {
+		return found.drift, err
 	}
 	held, err := s.put(ctx, dir, t, r, l, found.changes)
 	return found.drift + held, err
