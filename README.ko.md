@@ -30,7 +30,7 @@ AEOS는 multi-agent orchestrator, 분산 장비 관리 도구, 개발 자동화 
 | Adaptive Intelligence | 작업, 예산, 품질, 시간, 가용성으로 정하고 결과에서 배우는 routing, 위험과 예산에 따른 자율성, 여러 층의 평가 | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | 계획 (P3). 평가를 거친 route의 승격은 P6 | 하나의 영역으로서의 정의, 그리고 판단 능력의 성장을 요구로 적은 문장 |
 | Self-Evolving Knowledge System | 출처와 함께 수집하고, 검증하고, version을 매기며, 원본이 바뀌면 stale로 표시하거나 다시 만드는 지식 | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) | 지식의 재구성, 기존 지식과 새 경험의 결합 |
 | Personal Intelligence | 한 사람의 작업 기억, 학습, 선호. 기본은 개인 tenant입니다 | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md), [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) | 개인화 |
-| Collective Intelligence | 정책이 이름을 든 팀 기억, 승인을 거치는 개인 기억과 기업 기억 사이의 공유, 그리고 Skill·전략·팀 조합을 평가해 개선하는 것 | POL-013, POL-015, POL-026 | 계획 (P4, P6) | 지식 명세의 팀 범위, 조직 기억 |
+| Collective Intelligence | 정책이 이름을 든 팀 기억, 승인을 거치는 개인 기억과 기업 기억 사이의 공유, 그리고 Skill·전략·팀 조합을 평가해 개선하는 것 | POL-013, POL-015, POL-026 | 계획. 팀 기억은 P4, 집단 진화는 P6. 공유는 로드맵과 task 목록에 Phase가 배정되어 있지 않습니다 | 지식 명세의 팀 범위, 조직 기억 |
 | Governed Continuous Self-Improvement | 개선은 평가와 승인을 거치고 되돌릴 수 있는 version 후보입니다. 플랫폼 자신의 저장소는 격리해 개발하며 외부 CI, 승인, 서명, rollback을 거칩니다 | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | 계획. 이 저장소의 자체 개발은 P4부터, canary와 production 승격은 P5, Skill·prompt·routing의 진화는 P6 | 개발 정책의 개선 (설계는 정책 변경을 ADR과 소유자의 승인에 둡니다) |
 
 밝힌 방향이 명세를 넘어서는 곳은 그 차이를 [지시 기록](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)에 적어 뒤의 Phase에서 검토합니다. 마지막 열은 그 목록을 줄인 것입니다. 일정이 잡힌 작업이 아니며, P1에는 어떤 요구사항도 더하지 않습니다.
@@ -90,7 +90,7 @@ AEOS는 multi-agent orchestrator, 분산 장비 관리 도구, 개발 자동화 
 
 ### 설계에 명세된 것
 
-각 행은 옆에 적은 문서가 적고 있는 것입니다. Phase는 [로드맵](docs/ROADMAP.md)과 [task 목록](docs/TASK_CATALOG.md)이 주는 것입니다.
+각 행은 옆에 적은 문서가 적고 있는 것입니다. Phase는 [로드맵](docs/ROADMAP.md)이나 [task 목록](docs/TASK_CATALOG.md)이 배정한 경우에만 적었습니다.
 
 | 기능 | 명세된 곳 | 상태 |
 |---|---|---|
@@ -99,7 +99,7 @@ AEOS는 multi-agent orchestrator, 분산 장비 관리 도구, 개발 자동화 
 | 정확성, 신뢰도, 최신성을 평가합니다: 게시 전에 인용과 근거를 검증하고, confidence는 점수이지 사실 판정이 아니며, 원본이 바뀌면 파생 지식을 stale로 표시하거나 다시 만듭니다 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-014 | 계획 (P4) |
 | 중복과 상충을 찾습니다: 수집 단계에서 source의 중복을 없애고, 서로 모순되는 항목은 reviewer가 해결할 때까지 연결된 채로 함께 둡니다 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) |
 | 종류가 정해진 entity와 edge로 지식을 잇습니다. 모든 edge는 tenant 범위, 출처 참조, confidence, 유효성을 가집니다 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) |
-| 개인 기억과 기업 기억 사이의 공유는 분류, 출처, license, review를 갖춘 명시적 export와 import로만 합니다. 승인된 공유 기록 없이는 graph edge가 범위를 넘지 않습니다 | [TENANT](docs/specifications/TENANT.md), POL-026 | 계획 (P4, 기억과 함께. task 목록에 따로 된 task는 없습니다) |
+| 개인 기억과 기업 기억 사이의 공유는 분류, 출처, license, review를 갖춘 명시적 export와 import로만 합니다. 승인된 공유 기록 없이는 graph edge가 범위를 넘지 않습니다 | [TENANT](docs/specifications/TENANT.md), POL-026 | 계획. 로드맵과 task 목록에 Phase가 배정되어 있지 않습니다 |
 | 여러 층으로 평가합니다. agent·model·Skill version의 시간에 따른 결과와 지식의 정확성이 들어 있고, 후보는 고정된 같은 dataset과 holdout으로 기준선과 비교합니다 | [EVALUATION](docs/specifications/EVALUATION.md) | 계획 (P3). 후보 version은 P6 |
 | agent 역할, Skill, prompt, 기억 색인, routing 가중치, 계획 전략을 근거와 평가 참조를 가진 불변의 version 후보로 개선합니다. 정책 gate는 스스로 고치지 않습니다 | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-015 | 계획 (P6) |
 | 명시된 목표, event, 일정에서 시작해 능동적으로 실행합니다. 예산, 중복 방지, 중지 스위치가 있고 기본은 꺼짐입니다 | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-017, [ROADMAP](docs/ROADMAP.md) | 계획 (P6) |
@@ -113,7 +113,7 @@ AEOS는 multi-agent orchestrator, 분산 장비 관리 도구, 개발 자동화 
 | 지식 시스템의 범위로서의 팀별·조직별 기억 | POL-013이 팀 기억의 이름을 들고, [TENANT](docs/specifications/TENANT.md)에 조직과 팀의 계층이 있습니다. [KNOWLEDGE](docs/specifications/KNOWLEDGE.md)는 tenant로 범위를 정하며 팀이나 조직 범위는 없습니다 | P4, P7 |
 | 성공과 실패에서 배우고 다시 쓰는 것 | ontology의 issue, fix, 원인 관계([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)), 결과에서 배우는 routing(POL-006). 이 프로젝트 자신의 개발에 대해서는 로드맵과 [자체 개발 runbook](docs/SELF_DEVELOPMENT_RUNBOOK.md)이 적고 있습니다 | P4, P6 |
 | 기존 지식과 새 경험의 결합 | 대체(supersede), version을 매긴 게시, 사용자의 정정이 앞서는 것, stale이 된 파생 지식의 재생성([KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-014) | P4, P6 |
-| 새 관계의 발견과 지식의 재구성 | 근거와 함께 추출하는 종류가 정해진 edge, version이 남는 수동 수정([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)) | P4 |
+| 새 관계의 발견과 지식의 재구성 | 수집 단계는 후보 사실과 entity를 추출합니다. ontology의 종류가 정해진 edge는 출처 참조를 가지며 `CAUSED_BY`에는 근거가 필요합니다. 수동 수정에는 version이 남습니다([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)) | P4 |
 | 개인화, 그리고 축적된 지식을 쓰는 선제적 지원 | 선호 기억과 사용자 학습([KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-013). 능동 실행 scheduler는 명세되어 있지만, 저장된 지식과 잇는 명세는 없습니다([EVOLUTION](docs/specifications/EVOLUTION.md)) | P4, P6 |
 | 개인 지식을 조직과 공유할 때 검증을 조건으로 두는 것 | export와 import에 review가 들어 있습니다([TENANT](docs/specifications/TENANT.md)). 검증은 조건으로 적혀 있지 않고, 조직은 대상 범위로 적혀 있지 않습니다 | P4, P7 |
 | 개발 정책의 개선 | 진화의 범위 밖입니다. 정책 gate는 스스로 고치지 않고, 정책은 ADR과 소유자의 승인으로 바뀝니다([EVOLUTION](docs/specifications/EVOLUTION.md), [AGENTS.md](AGENTS.md)). 제안까지를 뜻하는지는 열려 있습니다 | P6 |
@@ -376,7 +376,7 @@ flowchart TD
   pr["Pull request"]
   pre{"CI failure before<br/>the reviews start?"}
   prefix["Fix it before the reviews start"]
-  round["Review round at one commit"]
+  round["Review round, where possible at the same commit"]
   ci["CI on the reviewed commit"]
   r1["First reviewer:<br/>the provider that did not implement the range"]
   r2["Second reviewer:<br/>a fresh-context reviewer"]

@@ -1,6 +1,6 @@
 # Architecture and flow diagrams
 
-This document holds the diagrams that the [README](../../README.md) links to instead of carrying. A diagram here follows the implemented code or an approved design document and says which. Dashed elements are planned and have no product code. The decisions behind the diagrams are in the [architecture document](ARCHITECTURE.md), the [specifications](../specifications/) and the [ADRs](../adr/); where a diagram and those documents differ, those documents are right.
+This document holds the diagrams that the [README](../../README.md) links to instead of carrying. A diagram here follows the implemented code or an approved design document and says which. Dashed elements are planned and have no product code. In sections 10 and 11, elements drawn with a heavier dotted line are directions that no specification states yet: they are the nodes and edges labelled "not yet specified" and the edges into such a node. The decisions behind the diagrams are in the [architecture document](ARCHITECTURE.md), the [specifications](../specifications/) and the [ADRs](../adr/); where a diagram and those documents differ, those documents are right.
 
 ## Index
 
@@ -17,7 +17,7 @@ This document holds the diagrams that the [README](../../README.md) links to ins
 | 8 | CI, independent review, merge and quality gates | [README, Development Workflow](../../README.md#development-workflow) | In use |
 | 9 | Roadmap P0 to P7 | [README, Development Roadmap](../../README.md#development-roadmap) | Plan |
 | 10 | Knowledge and experience flow | [Section 10](#10-knowledge-and-experience-flow-planned) | Planned (P4 to P6) |
-| 11 | Personal and collective intelligence | [Section 11](#11-personal-and-collective-intelligence-planned) | Planned (P4) |
+| 11 | Personal and collective intelligence | [Section 11](#11-personal-and-collective-intelligence-planned) | Planned: memory P4; the sharing has no phase assigned in the roadmap or task catalogue |
 
 ## 3. Distributed execution across macOS, Linux and Windows
 
@@ -210,10 +210,13 @@ flowchart TD
   evolve -.-> g3
   g3 -. "passes" .-> active
   g3 -. "fails" .-> rejected
-  active -. "from the next task" .-> apply
+  active -. "from the next task" .-> g4
   outcome -. "kept as experience (not yet specified)" .-> src
   classDef future stroke-dasharray: 5 5
-  class src,meta,ingest,draft,publish,conflict,relate,restructure,evolve,active,rejected,apply,proactive,personal,outcome,g2,g3,g4 future
+  classDef unspecified stroke-dasharray: 2 6,stroke-width:3px
+  class src,meta,ingest,draft,publish,conflict,relate,evolve,active,rejected,apply,proactive,outcome,g2,g3,g4 future
+  class restructure,personal unspecified
+  linkStyle 7,10,11,18 stroke-dasharray: 2 6,stroke-width:3px
 ```
 
 - Order. The specification deduplicates at ingestion, before verification. Contradicting items are not removed: they are linked and coexist until a reviewer resolves them.
@@ -245,7 +248,10 @@ flowchart LR
   gate <-.-> emem
   gate -. "verified personal knowledge to organization knowledge (not yet specified)" .-> omem
   classDef future stroke-dasharray: 5 5
-  class pmem,emem,omem,tmem,gate future
+  classDef unspecified stroke-dasharray: 2 6,stroke-width:3px
+  class pmem,emem,gate future
+  class omem,tmem unspecified
+  linkStyle 2 stroke-dasharray: 2 6,stroke-width:3px
 ```
 
 - Specified. A personal tenant by default and the hierarchy tenant, organization, team, workspace, project. Sharing between personal and enterprise memory is an explicit export and import with classification, provenance, licence and review; the specification does not say which enterprise scope receives it. Graph edges do not cross a scope without an approved sharing record, enterprise data does not flow to personal memory by default, and retrieval never falls back to all tenants.

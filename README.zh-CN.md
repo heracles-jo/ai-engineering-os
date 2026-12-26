@@ -30,7 +30,7 @@ AEOS 并不只是一个 multi-agent orchestrator、分布式机器管理工具�
 | Adaptive Intelligence | 按任务、预算、质量、时间和可用性决定并从结果中学习的 routing，按风险和预算决定的自主程度，分层的评估 | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | 计划 (P3)。经过评估的 route 升级在 P6 | 作为一个领域的定义，以及把判断能力的成长写成要求的语句 |
 | Self-Evolving Knowledge System | 带出处采集、经过验证、带 version 的知识；来源变化时标记为 stale 或重新生成 | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) | 知识的重构，已有知识与新经验的结合 |
 | Personal Intelligence | 一个人的工作记忆、学习和偏好，默认位于个人 tenant | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md), [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) | 个性化 |
-| Collective Intelligence | 政策中提到的团队记忆，个人记忆与企业记忆之间经批准的共享，以及对 Skill、策略和团队组合的评估与改进 | POL-013, POL-015, POL-026 | 计划 (P4, P6) | 知识规格中的团队范围，组织记忆 |
+| Collective Intelligence | 政策中提到的团队记忆，个人记忆与企业记忆之间经批准的共享，以及对 Skill、策略和团队组合的评估与改进 | POL-013, POL-015, POL-026 | 计划。团队记忆在 P4，集体演进在 P6。共享在路线图和 task 目录中都没有分配 Phase | 知识规格中的团队范围，组织记忆 |
 | Governed Continuous Self-Improvement | 改进是经过评估和批准、可以回退的 version 候选。平台自身的仓库在隔离环境中开发，并经过外部 CI、批准、签名和 rollback | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | 计划。本仓库的自身开发从 P4 开始，canary 和 production 的升级在 P5，Skill、prompt 和 routing 的演进在 P6 | 开发政策的改进（设计把政策变更交给 ADR 和所有者的批准） |
 
 所提出的方向超出规格的地方，其差异记录在[指示记录](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)中，在之后的 Phase 复核。最后一列是该清单的简写。它不是已排期的工作，也不给 P1 增加任何要求。
@@ -90,7 +90,7 @@ AEOS 并不只是一个 multi-agent orchestrator、分布式机器管理工具�
 
 ### 设计中已有规格的内容
 
-每一行都是旁边所列文档写明的内容。Phase 取自[路线图](docs/ROADMAP.md)和 [task 目录](docs/TASK_CATALOG.md)。
+每一行都是旁边所列文档写明的内容。只有[路线图](docs/ROADMAP.md)或 [task 目录](docs/TASK_CATALOG.md)分配了 Phase 时才写出 Phase。
 
 | 能力 | 规格所在 | 状态 |
 |---|---|---|
@@ -99,7 +99,7 @@ AEOS 并不只是一个 multi-agent orchestrator、分布式机器管理工具�
 | 评估准确性、可信度和时效性：发布前验证引用和证据，confidence 是分数而不是事实判定，来源变化时把派生知识标记为 stale 或重新生成 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md)，POL-014 | 计划 (P4) |
 | 发现重复和冲突：在采集阶段对 source 去重，相互矛盾的条目保持关联并共存，直到 reviewer 解决 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) |
 | 用带类型的 entity 和 edge 关联知识。每条 edge 都带 tenant 范围、出处引用、confidence 和有效性 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) |
-| 个人记忆与企业记忆之间只能通过带分类、出处、license 和 review 的显式 export 与 import 共享。没有经批准的共享记录，graph 的 edge 不得跨越范围 | [TENANT](docs/specifications/TENANT.md)，POL-026 | 计划 (P4，随记忆一起；task 目录中没有单独的 task) |
+| 个人记忆与企业记忆之间只能通过带分类、出处、license 和 review 的显式 export 与 import 共享。没有经批准的共享记录，graph 的 edge 不得跨越范围 | [TENANT](docs/specifications/TENANT.md)，POL-026 | 计划。路线图和 task 目录中都没有分配 Phase |
 | 分层评估，其中包括 agent、model 和 Skill 各 version 随时间的结果以及知识的正确性。候选与基线在相同的固定 dataset 和 holdout 上比较 | [EVALUATION](docs/specifications/EVALUATION.md) | 计划 (P3)。候选 version 在 P6 |
 | 把 agent 角色、Skill、prompt、记忆索引、routing 权重和计划策略作为带有证据和评估引用的不可变 version 候选加以改进。政策 gate 不由系统自行修改 | [EVOLUTION](docs/specifications/EVOLUTION.md)，POL-015 | 计划 (P6) |
 | 由明确的目标、event 和日程触发主动运行，有预算、去重和停止开关，默认关闭 | [EVOLUTION](docs/specifications/EVOLUTION.md)，POL-017，[ROADMAP](docs/ROADMAP.md) | 计划 (P6) |
@@ -113,7 +113,7 @@ AEOS 并不只是一个 multi-agent orchestrator、分布式机器管理工具�
 | 作为知识系统范围的团队记忆和组织记忆 | POL-013 提到团队记忆，[TENANT](docs/specifications/TENANT.md) 中有组织和团队的层级。[KNOWLEDGE](docs/specifications/KNOWLEDGE.md) 按 tenant 划定范围，没有团队或组织范围 | P4, P7 |
 | 从成功和失败中学习并加以复用 | ontology 中的 issue、fix 和原因关系（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)），从结果中学习的 routing（POL-006）。对于本项目自身的开发，路线图和[自身开发 runbook](docs/SELF_DEVELOPMENT_RUNBOOK.md)有所描述 | P4, P6 |
 | 已有知识与新经验的结合 | 取代（supersede）、带 version 的发布、用户更正优先、对 stale 派生知识的重新生成（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)，POL-014） | P4, P6 |
-| 发现新的关系并重构知识 | 带证据抽取的带类型 edge，保留 version 的人工修改（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)） | P4 |
+| 发现新的关系并重构知识 | 采集阶段抽取候选事实和 entity；ontology 中带类型的 edge 带有出处引用，`CAUSED_BY` 需要证据；人工修改保留 version（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)） | P4 |
 | 个性化，以及利用已积累知识的主动支持 | 偏好记忆和用户学习（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)，POL-013）。主动运行的 scheduler 已有规格，但没有规格把它与已保存的知识关联起来（[EVOLUTION](docs/specifications/EVOLUTION.md)） | P4, P6 |
 | 把验证作为与组织共享个人知识的条件 | export 与 import 中包含 review（[TENANT](docs/specifications/TENANT.md)）。验证没有被写成条件，组织也没有被写成目标范围 | P4, P7 |
 | 开发政策的改进 | 不在演进范围内。政策 gate 不由系统自行修改，政策通过 ADR 和所有者的批准变更（[EVOLUTION](docs/specifications/EVOLUTION.md)，[AGENTS.md](AGENTS.md)）。是否包括提出建议尚无定论 | P6 |
@@ -376,7 +376,7 @@ flowchart TD
   pr["Pull request"]
   pre{"CI failure before<br/>the reviews start?"}
   prefix["Fix it before the reviews start"]
-  round["Review round at one commit"]
+  round["Review round, where possible at the same commit"]
   ci["CI on the reviewed commit"]
   r1["First reviewer:<br/>the provider that did not implement the range"]
   r2["Second reviewer:<br/>a fresh-context reviewer"]

@@ -30,7 +30,7 @@ The owner's stated goal is a self-evolving AI engineering OS with the seven area
 | Adaptive Intelligence | Routing that is decided by task, budget, quality, time and availability and learns from results; autonomy by risk and budget; evaluation in layers | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | Planned (P3); evaluated promotion of routes P6 | A definition as one area, and growth of judgement stated as a requirement |
 | Self-Evolving Knowledge System | Knowledge collected with provenance, verified, versioned, and marked stale or regenerated when its source changes | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) | Restructuring of knowledge, and combining existing knowledge with new experience |
 | Personal Intelligence | A person's working memory, learning and preferences, in a personal tenant by default | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md), [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) | Personalization |
-| Collective Intelligence | Team memory as the policy names it; sharing between personal and enterprise memory by approval; evaluated improvement of skills, strategies and team composition | POL-013, POL-015, POL-026 | Planned (P4, P6) | A team scope in the knowledge specification; organization memory |
+| Collective Intelligence | Team memory as the policy names it; sharing between personal and enterprise memory by approval; evaluated improvement of skills, strategies and team composition | POL-013, POL-015, POL-026 | Planned: team memory P4, collective evolution P6; the sharing has no phase assigned in the roadmap or task catalogue | A team scope in the knowledge specification; organization memory |
 | Governed Continuous Self-Improvement | Improvements are versioned candidates that are evaluated, approved and reversible; the platform's own repository is developed in isolation behind external CI, approval, signing and rollback | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | Planned: self-development of this repository from P4, canary and production promotion P5, evolution of skills, prompts and routing P6 | Improvement of development policy (the design keeps a policy change to an ADR and the owner's approval) |
 
 Where the stated direction goes beyond the specifications, the difference is recorded in the [instruction record](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md) for review in a later phase; the last column is that list in short. It is not scheduled work, and it adds no requirement to P1.
@@ -90,7 +90,7 @@ Nothing in this section is implemented. It compares the design of the knowledge 
 
 ### Specified in the design
 
-Each row is stated by the document named beside it. The phase is the one that the [roadmap](docs/ROADMAP.md) and the [task catalogue](docs/TASK_CATALOG.md) give.
+Each row is stated by the document named beside it. A phase is given only where the [roadmap](docs/ROADMAP.md) or the [task catalogue](docs/TASK_CATALOG.md) assigns one.
 
 | Capability | Specified in | Status |
 |---|---|---|
@@ -99,7 +99,7 @@ Each row is stated by the document named beside it. The phase is the one that th
 | Evaluates accuracy, trust and freshness: citations and evidence are verified before publication, confidence is a score and not a truth claim, and derived knowledge is marked stale or regenerated when its source changes | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-014 | Planned (P4) |
 | Detects duplicates and conflicts: sources are deduplicated at ingestion, and contradicting items stay linked until a reviewer resolves them | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) |
 | Relates knowledge through typed entities and typed edges. Every edge carries its tenant scope, source references, confidence and validity | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) |
-| Shares between personal and enterprise memory only by explicit export and import with classification, provenance, licence and review. No graph edge crosses a scope without an approved sharing record | [TENANT](docs/specifications/TENANT.md), POL-026 | Planned (P4, with memory; the task catalogue names no separate task) |
+| Shares between personal and enterprise memory only by explicit export and import with classification, provenance, licence and review. No graph edge crosses a scope without an approved sharing record | [TENANT](docs/specifications/TENANT.md), POL-026 | Planned; phase not assigned in the roadmap or task catalogue |
 | Evaluates in layers, including agent, model and skill versions over time and the correctness of knowledge. A candidate is compared with its baseline on the same pinned datasets and a holdout | [EVALUATION](docs/specifications/EVALUATION.md) | Planned (P3); candidate versions P6 |
 | Improves agent roles, skills, prompts, memory indexing, routing weights and plan strategies as immutable candidate versions that carry their evidence and evaluation references. Policy gates are not self-edited | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-015 | Planned (P6) |
 | Runs proactively from explicit goals, events and schedules, with budgets, deduplication and a stop switch; off by default | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-017, [ROADMAP](docs/ROADMAP.md) | Planned (P6) |
@@ -113,7 +113,7 @@ The rows below come from the owner's third text in the [instruction record](cont
 | Memory per team and per organization as scopes of the knowledge system | POL-013 names team memory, and [TENANT](docs/specifications/TENANT.md) has the organization and team hierarchy. [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) scopes by tenant and names no team or organization scope | P4, P7 |
 | Learning from success and failure, and reusing it | Issue, fix and cause relations in the ontology ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)); routing that learns from results (POL-006). For this project's own development, the roadmap and the [self-development runbook](docs/SELF_DEVELOPMENT_RUNBOOK.md) describe it | P4, P6 |
 | Combining existing knowledge with new experience | Supersession, versioned publication, a user's correction that supersedes, and regeneration of stale derived knowledge ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-014) | P4, P6 |
-| Discovering new relations and restructuring knowledge | Typed edges extracted with evidence, and manual edits that are versioned ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)) | P4 |
+| Discovering new relations and restructuring knowledge | Ingestion extracts candidate facts and entities; the ontology's typed edges carry source references, with evidence required for `CAUSED_BY`; manual edits are versioned ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)) | P4 |
 | Personalization, and proactive support that uses accumulated knowledge | Preference memory and user learning ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-013). The proactive scheduler is specified, but no specification connects it to stored knowledge ([EVOLUTION](docs/specifications/EVOLUTION.md)) | P4, P6 |
 | Verification as a condition of sharing personal knowledge with an organization | Review is part of export and import ([TENANT](docs/specifications/TENANT.md)). Verification is not named as a condition, and the organization is not named as the target scope | P4, P7 |
 | Improvement of development policy | Outside the evolution scope: policy gates are not self-edited, and a policy changes by ADR and the owner's approval ([EVOLUTION](docs/specifications/EVOLUTION.md), [AGENTS.md](AGENTS.md)). Whether proposals are meant is open | P6 |
@@ -376,7 +376,7 @@ flowchart TD
   pr["Pull request"]
   pre{"CI failure before<br/>the reviews start?"}
   prefix["Fix it before the reviews start"]
-  round["Review round at one commit"]
+  round["Review round, where possible at the same commit"]
   ci["CI on the reviewed commit"]
   r1["First reviewer:<br/>the provider that did not implement the range"]
   r2["Second reviewer:<br/>a fresh-context reviewer"]

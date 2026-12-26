@@ -30,7 +30,7 @@ AEOS は、multi-agent orchestrator、分散したマシンの管理ツール、
 | Adaptive Intelligence | 作業、予算、品質、時間、可用性で決め、結果から学ぶ routing、リスクと予算に応じた自律性、多層の評価 | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | 計画 (P3)。評価を経た route の昇格は P6 | 一つの領域としての定義、および判断力の成長を要求として書いた文 |
 | Self-Evolving Knowledge System | 出所とともに収集し、検証し、version を付け、元が変われば stale と表示するか作り直す知識 | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) | 知識の再構成、既存の知識と新しい経験の結合 |
 | Personal Intelligence | 一人の作業記憶、学習、好み。既定では個人 tenant にあります | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md), [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) | パーソナライズ |
-| Collective Intelligence | 政策が名前を挙げるチームの記憶、承認を経た個人の記憶と企業の記憶の間の共有、そして Skill・戦略・チーム編成を評価して改善すること | POL-013, POL-015, POL-026 | 計画 (P4, P6) | 知識の仕様におけるチームの範囲、組織の記憶 |
+| Collective Intelligence | 政策が名前を挙げるチームの記憶、承認を経た個人の記憶と企業の記憶の間の共有、そして Skill・戦略・チーム編成を評価して改善すること | POL-013, POL-015, POL-026 | 計画。チームの記憶は P4、集団的な進化は P6。共有には、ロードマップにも task 一覧にも Phase が割り当てられていません | 知識の仕様におけるチームの範囲、組織の記憶 |
 | Governed Continuous Self-Improvement | 改善は、評価と承認を経て元に戻せる version 候補です。プラットフォーム自身のリポジトリは隔離して開発し、外部 CI、承認、署名、rollback を経ます | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | 計画。このリポジトリ自身の開発は P4 から、canary と production への昇格は P5、Skill・prompt・routing の進化は P6 | 開発政策の改善（設計は政策の変更を ADR と所有者の承認に置いています） |
 
 示された方向が仕様を超える箇所は、その差を[指示の記録](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)に書き、後の Phase で検討します。最後の列はその一覧を短くしたものです。予定された作業ではなく、P1 には要件を一つも加えません。
@@ -90,7 +90,7 @@ AEOS は、multi-agent orchestrator、分散したマシンの管理ツール、
 
 ### 設計に仕様があるもの
 
-各行は、横に挙げた文書が定めているものです。Phase は[ロードマップ](docs/ROADMAP.md)と [task 一覧](docs/TASK_CATALOG.md)が示すものです。
+各行は、横に挙げた文書が定めているものです。Phase は、[ロードマップ](docs/ROADMAP.md)または [task 一覧](docs/TASK_CATALOG.md)が割り当てている場合にだけ書いています。
 
 | 機能 | 仕様のある場所 | 状態 |
 |---|---|---|
@@ -99,7 +99,7 @@ AEOS は、multi-agent orchestrator、分散したマシンの管理ツール、
 | 正確さ、信頼度、鮮度を評価します：公開の前に引用と根拠を検証し、confidence は点数であって事実の判定ではなく、元が変われば派生した知識を stale と表示するか作り直します | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md)、POL-014 | 計画 (P4) |
 | 重複と矛盾を見つけます：取り込みの段階で source の重複を除き、矛盾する項目は reviewer が解決するまでリンクしたまま併存させます | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) |
 | 型のある entity と edge で知識を結びます。すべての edge は tenant の範囲、出所への参照、confidence、有効性を持ちます | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) |
-| 個人の記憶と企業の記憶の間の共有は、分類、出所、license、review を伴う明示的な export と import でのみ行います。承認された共有の記録がなければ、graph の edge は範囲を越えません | [TENANT](docs/specifications/TENANT.md)、POL-026 | 計画 (P4、記憶とともに。task 一覧に独立した task はありません) |
+| 個人の記憶と企業の記憶の間の共有は、分類、出所、license、review を伴う明示的な export と import でのみ行います。承認された共有の記録がなければ、graph の edge は範囲を越えません | [TENANT](docs/specifications/TENANT.md)、POL-026 | 計画。ロードマップにも task 一覧にも Phase が割り当てられていません |
 | 多層で評価します。agent・model・Skill の version の経時的な結果と知識の正確さが含まれ、候補は固定した同じ dataset と holdout で基準と比較します | [EVALUATION](docs/specifications/EVALUATION.md) | 計画 (P3)。候補 version は P6 |
 | agent の役割、Skill、prompt、記憶の索引、routing の重み、計画の戦略を、根拠と評価への参照を持つ不変の version 候補として改善します。政策 gate は自分では変更しません | [EVOLUTION](docs/specifications/EVOLUTION.md)、POL-015 | 計画 (P6) |
 | 明示された目標、event、スケジュールから先回りして実行します。予算、重複の防止、停止スイッチがあり、既定では無効です | [EVOLUTION](docs/specifications/EVOLUTION.md)、POL-017、[ROADMAP](docs/ROADMAP.md) | 計画 (P6) |
@@ -113,7 +113,7 @@ AEOS は、multi-agent orchestrator、分散したマシンの管理ツール、
 | 知識システムの範囲としてのチーム別・組織別の記憶 | POL-013 がチームの記憶の名前を挙げ、[TENANT](docs/specifications/TENANT.md) に組織とチームの階層があります。[KNOWLEDGE](docs/specifications/KNOWLEDGE.md) は tenant で範囲を決め、チームや組織の範囲はありません | P4, P7 |
 | 成功と失敗から学び、再利用すること | ontology の issue、fix、原因の関係（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)）、結果から学ぶ routing（POL-006）。このプロジェクト自身の開発については、ロードマップと[自己開発の runbook](docs/SELF_DEVELOPMENT_RUNBOOK.md)が書いています | P4, P6 |
 | 既存の知識と新しい経験の結合 | 置き換え（supersede）、version を付けた公開、ユーザーの訂正の優先、stale になった派生知識の作り直し（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)、POL-014） | P4, P6 |
-| 新しい関係の発見と知識の再構成 | 根拠とともに抽出する型のある edge、version が残る手動の修正（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)） | P4 |
+| 新しい関係の発見と知識の再構成 | 取り込みは候補となる事実と entity を抽出します。ontology の型のある edge は出所への参照を持ち、`CAUSED_BY` には根拠が必要です。手動の修正には version が残ります（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)） | P4 |
 | パーソナライズ、および蓄積した知識を使う先回りの支援 | 好みの記憶とユーザーの学習（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)、POL-013）。プロアクティブ実行の scheduler には仕様がありますが、保存された知識と結び付ける仕様はありません（[EVOLUTION](docs/specifications/EVOLUTION.md)） | P4, P6 |
 | 個人の知識を組織と共有する際に検証を条件とすること | export と import に review が含まれます（[TENANT](docs/specifications/TENANT.md)）。検証は条件として書かれておらず、組織は対象の範囲として書かれていません | P4, P7 |
 | 開発政策の改善 | 進化の範囲の外です。政策 gate は自分では変更せず、政策は ADR と所有者の承認で変わります（[EVOLUTION](docs/specifications/EVOLUTION.md)、[AGENTS.md](AGENTS.md)）。提案までを意味するのかは未定です | P6 |
@@ -376,7 +376,7 @@ flowchart TD
   pr["Pull request"]
   pre{"CI failure before<br/>the reviews start?"}
   prefix["Fix it before the reviews start"]
-  round["Review round at one commit"]
+  round["Review round, where possible at the same commit"]
   ci["CI on the reviewed commit"]
   r1["First reviewer:<br/>the provider that did not implement the range"]
   r2["Second reviewer:<br/>a fresh-context reviewer"]
