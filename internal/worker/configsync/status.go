@@ -51,6 +51,28 @@ func refusalIn(scopeID, kind, dir, target string, root *os.Root) Unsupported {
 	return u
 }
 
+// refusedDir asks the file system of target, the directory of a scope,
+// whether the Worker can sync there (tree.probe), and returns the refusal
+// where it cannot. A directory that is not there, or cannot be asked now
+// (a failure of the disk, which a look of the Worker reports as its own),
+// is not refused here. dir is the directory of the scope's records, ""
+// for none. The caller holds the lock of the state directory: the
+// question makes and removes files in the staging directory.
+func refusedDir(scopeID, kind, dir, target string) (Unsupported, bool) {
+	if info, err := os.Lstat(target); err != nil || !info.IsDir() {
+		return Unsupported{}, false
+	}
+	opened, err := os.OpenRoot(target)
+	if err != nil {
+		return Unsupported{}, false
+	}
+	defer opened.Close()
+	if err := (tree{root: opened}).probe(); !errors.Is(err, errNoSwap) {
+		return Unsupported{}, false
+	}
+	return refusalIn(scopeID, kind, dir, target, opened), true
+}
+
 // Error is what a person is told: the directory, the reason, and what to
 // do.
 func (u Unsupported) Error() string {
@@ -185,20 +207,6 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 	for _, kind := range []string{"user", "tenant"} {
 		name := kindDirs[kind]
 		target := filepath.Join(w.SyncDir, name)
-		if info, err := os.Lstat(target); err != nil || !info.IsDir() {
-			continue
-		}
-		opened, err := os.OpenRoot(target)
-		if err != nil {
-			continue
-		}
-		err = (tree{root: opened}).probe()
-		if !errors.Is(err, errNoSwap) {
-			// Followed, or not to be asked now (a failure of the disk,
-			// which a look of the Worker reports as its own).
-			opened.Close()
-			continue
-		}
 		at := -1
 		for i := range out {
 			if out[i].Name == name {
@@ -210,8 +218,10 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 			scopeID = out[at].ScopeID
 			dir = filepath.Join(root, scopeID)
 		}
-		u := refusalIn(scopeID, kind, dir, target, opened)
-		opened.Close()
+		u, refused := refusedDir(scopeID, kind, dir, target)
+		if !refused {
+			continue
+		}
 		if at < 0 {
 			out = append(out, ScopeStatus{Name: name, Unsupported: &u})
 			continue

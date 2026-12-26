@@ -648,3 +648,109 @@ func TestStoredAStoppedUpgradeLeavesMainItsOwnStateOrARecordItDoesNotRead(t *tes
 	}
 	t.Logf("%d stops; %d times a scope's record was still one main reads", steps, kept.Load())
 }
+
+// The cell of a scope that is refused (owner decision 29, item 4: the
+// file system of its directory exchanges no files): what an earlier build
+// left for it is left as it is, byte for byte, and is said to be there.
+// The journals are the ones main and the development builds wrote, the
+// record beside each is of this Worker's version or of the version
+// before, and a file is left in the staging directory. At every look the
+// Worker does nothing there: it does not take the journal up, does not
+// refuse it by its version, and does not bring the record forward (in a
+// scope that is followed, a record of before is written forward before
+// the journal is judged: the test above). The commands answer the
+// refusal, which says what to do, and not that the Worker is to be run,
+// which does nothing there. The other scope is followed.
+func TestStoredWhatAnEarlierBuildLeftInARefusedScopeIsLeft(t *testing.T) {
+	t.Parallel()
+	for _, f := range []struct{ name, journal, log string }{
+		{"version 1 of main, stopped before a file was placed", "main-b0eca3d/journal-stopped.json", ""},
+		{"version 1 of main, stopped after the last", "main-b0eca3d/journal-placed.json", ""},
+		{"version 2 of 86c0978", "dev-86c0978/journal.json", ""},
+		{"version 3 of d02c806", "dev-d02c806/journal.json", "dev-d02c806/journal.log"},
+		{"version 4 of a47726a", "dev-a47726a/journal.json", "dev-a47726a/journal.log"},
+		{"version 4 of 851c537", "dev-851c537/journal.json", "dev-851c537/journal.log"},
+		{"version 4 of 9a1f65f", "dev-9a1f65f/journal.json", "dev-9a1f65f/journal.log"},
+	} {
+		for _, kind := range []string{"user", "tenant"} {
+			for _, older := range []bool{true, false} {
+				t.Run(f.name+", "+kindDirs[kind]+map[bool]string{true: ", record of version 2"}[older], func(t *testing.T) {
+					t.Parallel()
+					e := r5Both(t)
+					sc, other, in := e.personal, e.shared, ScopePersonal
+					if kind == "tenant" {
+						sc, other, in = e.shared, e.personal, ScopeShared
+					}
+					dir, target := filepath.Join(e.stateDir, ledgerDir, sc.ID), e.path(kindDirs[kind])
+					if older {
+						e.editRecord(sc, func(m map[string]any) { m["version"] = 2 })
+					}
+					if err := os.WriteFile(filepath.Join(dir, journalFile), storedFile(t, f.journal), 0o600); err != nil {
+						t.Fatal(err)
+					}
+					if f.log != "" {
+						if err := os.WriteFile(filepath.Join(dir, logFile), storedFile(t, f.log), 0o600); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if err := os.Mkdir(filepath.Join(target, tmpDir), 0o700); err != nil {
+						t.Fatal(err)
+					}
+					e.write(kindDirs[kind]+"/"+tmpDir+"/0", "staged by the build of before\n")
+					e.write(kindDirs[kind]+"/a.md", "the user's, saved while the journal waits\n")
+					state, files := storedTree(t, dir), everything(t, target)
+					noExchange(t, target)
+					e.restart()
+					for look := range 3 {
+						if err := e.once(); err != nil {
+							t.Fatalf("look %d: %v", look, err)
+						}
+					}
+					st := e.asked(sc)
+					if st.Unsupported == nil || !st.Unsupported.Journal || !st.Unsupported.Staged {
+						t.Fatalf("the status does not say what is left there: %+v", st.Unsupported)
+					}
+					if got, want := st.Unsupported.Error(), refusedText(target, true); got != want {
+						t.Fatalf("the status says:\n%s\nwant:\n%s", got, want)
+					}
+					ctx := context.Background()
+					var refused Unsupported
+					for _, mine := range []bool{false, true} {
+						if _, err := ResolveIn(ctx, e.stateDir, in, "a.md", mine); !errors.As(err, &refused) || refused.Error() != refusedText(target, true) {
+							t.Fatalf("resolve, mine %v: %v, want the refusal", mine, err)
+						}
+					}
+					if kind == "user" {
+						if _, err := Add(ctx, e.stateDir, nil, true); !errors.As(err, &refused) {
+							t.Fatalf("add: %v, want the refusal", err)
+						}
+						if _, err := Diff(ctx, e.stateDir, "a.md"); !errors.As(err, &refused) {
+							t.Fatalf("diff: %v, want the refusal", err)
+						}
+					}
+					if d := storedDiff(state, storedTree(t, dir)); len(d) != 0 {
+						t.Fatalf("the state of the refused scope was written: %q", d)
+					}
+					if diff := sameEverything(files, everything(t, target)); diff != "" {
+						t.Fatalf("the directory of the refused scope was written: %s", diff)
+					}
+					if n := len(e.plane.published); n != 0 {
+						t.Fatalf("%d commits were published", n)
+					}
+					// The other scope is followed.
+					next := e.plane.publish(other, map[string]string{"a.md": "A\n", "b.md": "b1\n", "c.md": "new in the other scope\n"})
+					for range 3 {
+						_ = e.once()
+					}
+					if got := e.ledger(other).RevisionID; got != next.ID {
+						t.Fatalf("the other scope is at %s, its head is %s", got, next.ID)
+					}
+					e.holds(kindDirs[other.Kind]+"/c.md", "new in the other scope\n")
+					if d := storedDiff(state, storedTree(t, dir)); len(d) != 0 {
+						t.Fatalf("the state of the refused scope was written: %q", d)
+					}
+				})
+			}
+		}
+	}
+}
