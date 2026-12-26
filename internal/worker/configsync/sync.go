@@ -744,6 +744,24 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	} else if err != nil {
 		return err
 	}
+	// allowed is asked before each thing this look does in the scope
+	// (question.act: the file system is asked once in a look). stop says
+	// the look ends here: with nothing where the file system refuses,
+	// with the error where it gave no answer.
+	allowed := func() (stop bool, err error) {
+		out, no := unlessAllowed(asks.act())
+		return no, out
+	}
+	// keep writes the record, asked for as anything else this look does: a
+	// scope that is refused keeps what is stored of it as it is, the
+	// counts for the status included (Codex R11-M3).
+	keep := func() (stop bool, err error) {
+		if stop, err := allowed(); stop {
+			return true, err
+		}
+		err = l.save(dir)
+		return err != nil, err
+	}
 	if l.forward() {
 		// A record a Worker of before wrote is written as this one's
 		// before anything is done in the scope: whatever this Worker
@@ -751,7 +769,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// proposal not answered, a journal), a Worker of before finds
 		// under a version it does not read, and leaves the scope alone
 		// (ledgerVersion).
-		if err := l.save(dir); err != nil {
+		if stop, err := keep(); stop {
 			return err
 		}
 	}
@@ -789,15 +807,6 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err := r.ensure(ctx); err != nil {
 		return err
 	}
-	// allowed is asked before each thing this look does in the scope
-	// (question.act: the file system is asked once in a look). stop says
-	// the look ends here: with nothing where the file system refuses,
-	// with the error where it gave no answer.
-	allowed := func() (stop bool, err error) {
-		out, no := unlessAllowed(asks.act())
-		return no, out
-	}
-
 	// An application that did not end is undone before anything else:
 	// once per retry time, as every write here (stalled). While a failure
 	// to write is remembered, a journal left is not undone, and nothing
@@ -861,7 +870,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if err := l.rebind(dir, id); err != nil {
 			return err
 		}
-		if err := l.save(dir); err != nil {
+		if stop, err := keep(); stop {
 			return err
 		}
 		if err := t.setMark(id); err != nil {
@@ -885,7 +894,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			}
 		}
 		l.Surveyed = true
-		if err := l.save(dir); err != nil {
+		if stop, err := keep(); stop {
 			return err
 		}
 	}
@@ -912,7 +921,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if !own {
 			if found, err := t.planFor(l, l.Files, l.Files, false, nil); err == nil && l.Drift != found.drift {
 				l.Drift = found.drift
-				if err := l.save(dir); err != nil {
+				if stop, err := keep(); stop {
 					return err
 				}
 			}
@@ -932,7 +941,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if current && l.Refused != nil {
 		// The head that was refused is no longer shown.
 		l.Refused, l.Fetched = nil, nil
-		if err := l.save(dir); err != nil {
+		if stop, err := keep(); stop {
 			return err
 		}
 	}
@@ -969,7 +978,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if seen, err := t.seesWaiting(&l); err != nil {
 			return err
 		} else if seen {
-			if err := l.save(dir); err != nil {
+			if stop, err := keep(); stop {
 				return err
 			}
 		}
@@ -1097,7 +1106,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			break
 		}
 		if changed {
-			if err := l.save(dir); err != nil {
+			if stop, err := keep(); stop {
 				return err
 			}
 		}
@@ -1125,7 +1134,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				report.Drift = found.drift
 				if l.Drift != found.drift {
 					l.Drift = found.drift
-					if err := l.save(dir); err != nil {
+					if stop, err := keep(); stop {
 						return err
 					}
 				}
@@ -1134,7 +1143,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			report.Drift = drift
 			if l.Drift != drift {
 				l.Drift = drift
-				if err := l.save(dir); err != nil {
+				if stop, err := keep(); stop {
 					return err
 				}
 			}
