@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"sort"
 	"testing"
-	"time"
 )
 
 // The reproductions of the third review of P1-003J (of b5593be), each by
@@ -697,53 +696,6 @@ func TestR3CodexN3ARefusedSendingDoesNotHoldBackOtherChanges(t *testing.T) {
 	}
 	e.holds("personal/a.md", "2\n")
 	e.holds("personal/b.md", "1\n")
-}
-
-// Codex M1: a file seen to arrive whole (moved to its path) and written
-// again through a new handle, with the same length and its modification
-// time set back, is not the file that arrived whole: the look reads
-// another stamp than the glance saw, and the glances after it, which do
-// not see the whole directory, leave nothing standing. It waits the
-// unsure time.
-func TestR3CodexM1AWriteOfTheSameLengthIsNotWhatArrivedWhole(t *testing.T) {
-	t.Parallel()
-	if !stampsTellHere() {
-		t.Skip("the inode change time is read on darwin and linux only")
-	}
-	q := newQuietEnv(t)
-	writeInPlace(t, q.path("personal/temp.md"), "full\n")
-	q.glance()
-	if err := os.Rename(q.path("personal/temp.md"), q.path("personal/notes.md")); err != nil {
-		t.Fatal(err)
-	}
-	q.glance()
-	if _, whole := q.syncer.whole["notes.md"]; !whole {
-		t.Fatal("the file that was moved is not taken as one that arrived whole")
-	}
-	info, err := os.Stat(q.path("personal/notes.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Before the next look: entries that sort first, a write in place of
-	// the same length, and the time set back.
-	if err := os.MkdirAll(q.path("personal/a/b/c"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	writeInPlace(t, q.path("personal/notes.md"), "half\n")
-	if err := os.Chtimes(q.path("personal/notes.md"), info.ModTime(), info.ModTime()); err != nil {
-		t.Fatal(err)
-	}
-	q.c.pass(time.Second)
-	q.mustOnce()
-	q.syncer.glanceLimit = 2
-	for range 4 {
-		q.after(time.Second)
-	}
-	for i := range q.plane.published {
-		if got := q.plane.sentFiles(t, i)["notes.md"]; got == "half\n" {
-			t.Fatalf("published %q within 5 s of the write", got)
-		}
-	}
 }
 
 // Claude R3-M1, as the reviewer wrote it (TestX3…): a save between the

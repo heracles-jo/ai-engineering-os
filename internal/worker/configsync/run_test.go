@@ -3055,14 +3055,11 @@ func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	}
 }
 
-// Under Run: a process that sets the times of a file, or only its mode,
-// again and again puts its publication off for as long as it goes on: the
-// Worker cannot tell either from a file written again and again with the
-// same content, which is not content that stayed (ADR-037 C 4 and its
-// addition of 2026-12-26; the rule itself, on a clock of the test:
-// TestTheAgeOfAFileThatWasOnlyTouched). When it stops, the file goes.
-// (Until that addition the mode case went on changing the mode until the
-// file was published.)
+// Under Run: a file whose times, or whose mode, a process sets a few times
+// is published. (A process that sets the modification time puts the
+// publication off for as long as it goes on: ADR-037 C 4. The rules
+// themselves, on a clock of the test: TestTheAgeOfAFileThatWasOnlyTouched,
+// TestR11AttributesDoNotHoldASavedFileBack.)
 func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 	t.Parallel()
 	for _, how := range []string{"times", "mode"} {
@@ -4851,7 +4848,7 @@ func TestWhatAGlanceKnowsOfAPath(t *testing.T) {
 		}
 		defer top.Close()
 		v := newView()
-		glanceScope(func(string, string) {}, &v, top, "personal", limit, nil)
+		glanceScope(func(string, string) {}, &v, top, "personal", limit)
 		return v
 	}
 	mk := func(t *testing.T, dir string, files ...string) {

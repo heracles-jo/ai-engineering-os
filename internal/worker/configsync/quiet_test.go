@@ -1,7 +1,6 @@
 package configsync
 
 import (
-	"bytes"
 	"context"
 	"math"
 	"os"
@@ -9,8 +8,6 @@ import (
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
 
 // quietEnv is an env whose looks keep the product's ages (ADR-034,
@@ -150,208 +147,6 @@ func TestARemovalWaitsTheQuietTime(t *testing.T) {
 	}
 }
 
-// A save that writes another file whole and renames it over the one it
-// saves is published after the quiet time, when a glance saw that other
-// file first; and so is a file moved from another path. Every other way a
-// file comes to a path waits the unsure time.
-func TestWhatArrivesWholeWaitsTheQuietTime(t *testing.T) {
-	t.Parallel()
-	type step func(q *quietEnv)
-	at := func(q *quietEnv, rel string) string { return q.path("personal/" + rel) }
-	for _, c := range []struct {
-		name string
-		// save makes the change of notes.md (or of path, when it is
-		// set), glancing where it says.
-		save  step
-		path  string
-		whole bool
-	}{
-		{"by rename, its other file seen first", func(q *quietEnv) {
-			writeInPlace(t, at(q, "draft.md"), "v2\n")
-			q.glance()
-			if err := os.Rename(at(q, "draft.md"), at(q, "notes.md")); err != nil {
-				t.Fatal(err)
-			}
-		}, "", true},
-		{"moved from a path seen before", func(q *quietEnv) {
-			if err := os.Rename(at(q, "notes.md"), at(q, "moved.md")); err != nil {
-				t.Fatal(err)
-			}
-		}, "moved.md", true},
-		{"by rename, its other file never seen", func(q *quietEnv) {
-			saveByRename(t, at(q, "notes.md"), "v2\n")
-		}, "", false},
-		{"by rename, its other file written on after it was seen", func(q *quietEnv) {
-			writeInPlace(t, at(q, "draft.md"), "v")
-			q.glance()
-			appendTo(t, at(q, "draft.md"), "2\n")
-			if err := os.Rename(at(q, "draft.md"), at(q, "notes.md")); err != nil {
-				t.Fatal(err)
-			}
-		}, "", false},
-		{"in place, after a file that arrived whole", func(q *quietEnv) {
-			writeInPlace(t, at(q, "draft.md"), "v2\n")
-			q.glance()
-			if err := os.Rename(at(q, "draft.md"), at(q, "notes.md")); err != nil {
-				t.Fatal(err)
-			}
-			q.glance()
-			if _, whole := q.syncer.whole["notes.md"]; !whole {
-				t.Fatal("the file that was moved is not taken as one that arrived whole")
-			}
-			writeInPlace(t, at(q, "notes.md"), "v3\n")
-		}, "", false},
-		{"in place", func(q *quietEnv) {
-			writeInPlace(t, at(q, "notes.md"), "v2\n")
-		}, "", false},
-		{"removed and made again", func(q *quietEnv) {
-			if err := os.Remove(at(q, "notes.md")); err != nil {
-				t.Fatal(err)
-			}
-			writeInPlace(t, at(q, "notes.md"), "v2\n")
-		}, "", false},
-		{"a hard link to a file that stays", func(q *quietEnv) {
-			writeInPlace(t, at(q, "draft.md"), "v2\n")
-			q.glance()
-			if err := os.Remove(at(q, "notes.md")); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.Link(at(q, "draft.md"), at(q, "notes.md")); err != nil {
-				t.Fatal(err)
-			}
-			q.glance()
-			if _, whole := q.syncer.whole["notes.md"]; whole {
-				t.Fatal("a hard link to a file that stays is taken as one that arrived whole")
-			}
-		}, "", false},
-		{"a copy", func(q *quietEnv) {
-			writeInPlace(t, at(q, "draft.md"), "v2\n")
-			q.glance()
-			data, err := os.ReadFile(at(q, "draft.md"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			saveByRename(t, at(q, "notes.md"), string(data))
-		}, "", false},
-		{"by rename, where the inode of a file seen before is given again", func(q *quietEnv) {
-			// A file the glance saw is removed, and a new one, written in
-			// place, gets its inode (as a file system may give it): the
-			// glance is made to see that.
-			writeInPlace(t, at(q, "draft.md"), "draft\n")
-			q.glance()
-			reused := q.was.view.seen["draft.md"].id
-			if err := os.Remove(at(q, "draft.md")); err != nil {
-				t.Fatal(err)
-			}
-			writeInPlace(t, at(q, "notes.md"), "v2\n")
-			q.syncer.glanced = func(g *glimpse) {
-				if o, ok := g.view.seen["notes.md"]; ok {
-					o.id = reused
-					g.view.seen["notes.md"] = o
-				}
-			}
-		}, "", false},
-		{"by rename, where files cannot be told apart", func(q *quietEnv) {
-			q.syncer.glanced = func(g *glimpse) {
-				for p, o := range g.view.seen {
-					o.id = ""
-					g.view.seen[p] = o
-				}
-			}
-			q.glance()
-			writeInPlace(t, at(q, "draft.md"), "v2\n")
-			q.glance()
-			if err := os.Rename(at(q, "draft.md"), at(q, "notes.md")); err != nil {
-				t.Fatal(err)
-			}
-		}, "", false},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			q := newQuietEnv(t)
-			path := c.path
-			if path == "" {
-				path = "notes.md"
-			}
-			c.save(q)
-			q.after(time.Second)
-			q.syncer.glanced = nil
-			q.after(defaultTiming.quiet)
-			if c.whole {
-				if len(q.plane.published) != 1 {
-					t.Fatalf("%d publications after the quiet time", len(q.plane.published))
-				}
-				if _, there := q.plane.sentFiles(t, 0)[path]; !there {
-					t.Fatalf("%s is not in the publication", path)
-				}
-				return
-			}
-			if len(q.plane.published) != 0 {
-				t.Fatalf("published after the quiet time: %v", q.plane.sentFiles(t, 0))
-			}
-			q.after(defaultTiming.unsure - defaultTiming.quiet)
-			if len(q.plane.published) != 1 {
-				t.Fatalf("%d publications after the unsure time", len(q.plane.published))
-			}
-			if _, there := q.plane.sentFiles(t, 0)[path]; !there {
-				t.Fatalf("%s is not in the publication", path)
-			}
-		})
-	}
-}
-
-// A file the Worker put in place itself, from a revision, is no file that
-// arrived whole for the glances, nor the reverse: a save after it is
-// taken as any other.
-func TestAFilePutInPlaceByTheWorkerIsNoSaveThatArrivedWhole(t *testing.T) {
-	t.Parallel()
-	q := newQuietEnv(t)
-	q.plane.publish(q.personal, map[string]string{"notes.md": "v2\n"})
-	q.after(time.Second)
-	q.wantFiles(map[string]string{"personal/notes.md": "v2\n"})
-	q.glance()
-	if _, whole := q.syncer.whole["notes.md"]; whole {
-		t.Fatal("the file the Worker put in place is taken as one that arrived whole")
-	}
-	writeInPlace(t, q.path("personal/notes.md"), "v3\n")
-	q.after(time.Second)
-	q.after(defaultTiming.quiet)
-	if len(q.plane.published) != 0 {
-		t.Fatal("a save in place after the Worker's own was published after the quiet time")
-	}
-	writeInPlace(t, q.path("personal/draft.md"), "v4\n")
-	q.glance()
-	if err := os.Rename(q.path("personal/draft.md"), q.path("personal/notes.md")); err != nil {
-		t.Fatal(err)
-	}
-	q.after(time.Second)
-	q.after(defaultTiming.quiet)
-	q.wantSent("notes.md", "v4\n")
-}
-
-// After a restart nothing is known of where a file came from: the first
-// change waits the unsure time, though its other file was seen before.
-func TestAfterARestartTheFirstChangeWaitsTheUnsureTime(t *testing.T) {
-	t.Parallel()
-	q := newQuietEnv(t)
-	writeInPlace(t, q.path("personal/draft.md"), "v2\n")
-	q.glance()
-	if err := os.Rename(q.path("personal/draft.md"), q.path("personal/notes.md")); err != nil {
-		t.Fatal(err)
-	}
-	// The Worker starts again: its first glance is all it knows (Run).
-	q.syncer = q.newSyncer()
-	q.syncer.now = q.c.now
-	q.syncer.confirmAge, q.syncer.groupWait, q.syncer.unsureAge = defaultTiming.quiet, 2*defaultTiming.quiet, defaultTiming.unsure
-	q.was = q.syncer.glance()
-	q.syncer.saw = q.was.view
-	q.after(time.Second)
-	q.after(defaultTiming.quiet)
-	q.wantSent("notes.md")
-	q.after(defaultTiming.unsure - defaultTiming.quiet)
-	q.wantSent("notes.md", "v2\n")
-}
-
 // The unsure time and groupWait overlap: a change waits for the rest of
 // its scope as long after it is ripe as groupWait leaves after the quiet
 // time, not groupWait again; and a file saved once goes, by itself, while
@@ -412,43 +207,6 @@ func TestRunKeepsTheUnsureTime(t *testing.T) {
 	}
 	if sent := e.plane.sentFiles(t, 0); sent["other.md"] != "o2\n" || sent["notes.md"] != "v2\n" {
 		t.Fatalf("the publication holds %v", sent)
-	}
-}
-
-// A look that finds a file before a glance has seen it arrive whole takes
-// it as one that may still be being written; the glance after it, that
-// sees it arrived whole and holding what the look found, makes it ripe
-// after the quiet time.
-func TestAGlanceAfterTheLookSeesAFileArriveWhole(t *testing.T) {
-	t.Parallel()
-	q := newQuietEnv(t)
-	writeInPlace(t, q.path("personal/draft.md"), "v2\n")
-	q.glance()
-	if err := os.Rename(q.path("personal/draft.md"), q.path("personal/notes.md")); err != nil {
-		t.Fatal(err)
-	}
-	q.mustOnce()
-	if q.syncer.ages[q.personal.ID]["notes.md"].whole {
-		t.Fatal("taken as whole before a glance saw it")
-	}
-	q.after(defaultTiming.quiet)
-	q.wantSent("notes.md", "v2\n")
-}
-
-// A file a glance saw at two paths (hard links) is no file that may have
-// been moved from either.
-func TestAFileSeenAtTwoPathsIsAtNone(t *testing.T) {
-	t.Parallel()
-	ids := idsOf(map[string]observation{
-		"a.md": {regular: true, id: "1:7"},
-		"b.md": {regular: true, id: "1:7"},
-		"c.md": {regular: true, id: "1:8"},
-		"d":    {id: "1:9"},
-		"e.md": {regular: true},
-	})
-	want := map[string]string{"1:7": "", "1:8": "c.md"}
-	if len(ids) != len(want) || ids["1:7"] != "" || ids["1:8"] != "c.md" {
-		t.Fatalf("idsOf: %v, want %v", ids, want)
 	}
 }
 
@@ -690,112 +448,28 @@ func TestARemovalGoesWithAFileSavedWithIt(t *testing.T) {
 // again only after the removal was found and is ripe (a gap of a few
 // seconds) publishes the removal by itself, after the quiet time, and the
 // new file the unsure time after it appears: the other PC is without the
-// file meanwhile. The same holds for a file renamed away and made again
-// at its old path later.
+// file meanwhile. (A file renamed away goes with its new path, after the
+// unsure time.)
 func TestARemovalAndALateRecreationGoApart(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		name string
-		away func(q *quietEnv)
-		sent string // a path the first publication holds, "" for none
-	}{
-		{"removed", func(q *quietEnv) { q.remove("personal/notes.md") }, ""},
-		{"renamed away", func(q *quietEnv) {
-			if err := os.Rename(q.path("personal/notes.md"), q.path("personal/moved.md")); err != nil {
-				t.Fatal(err)
-			}
-		}, "moved.md"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			q := newQuietEnv(t)
-			c.away(q)
-			q.after(time.Second)
-			q.after(defaultTiming.quiet)
-			if len(q.plane.published) != 1 {
-				t.Fatalf("%d publications after the quiet time", len(q.plane.published))
-			}
-			first := q.plane.sentFiles(t, 0)
-			if _, there := first["notes.md"]; there {
-				t.Fatal("notes.md is still in the first publication")
-			}
-			if _, there := first[c.sent]; c.sent != "" && !there {
-				t.Fatalf("%s is not in the first publication", c.sent)
-			}
-			writeInPlace(t, q.path("personal/notes.md"), "made again\n")
-			q.after(time.Second)
-			q.after(defaultTiming.unsure - time.Second)
-			if len(q.plane.published) != 1 {
-				t.Fatalf("%d publications before the new file is ripe", len(q.plane.published))
-			}
-			q.after(time.Second)
-			q.wantSent("notes.md", "", "made again\n")
-		})
-	}
-}
-
-// A glance that stopped at its limit does not know the path a file was
-// seen at before: that is no evidence the file moved. A hard link made to
-// a file of the scope, seen by such a glance at its new path only, waits
-// the unsure time (it may still be being written through the old one).
-func TestAnUnknownPathIsNoEvidenceOfAMove(t *testing.T) {
-	t.Parallel()
 	q := newQuietEnv(t)
-	writeInPlace(t, q.path("personal/z.md"), "half")
-	for range int(defaultTiming.unsure/time.Second) + 3 {
-		q.after(time.Second)
+	q.remove("personal/notes.md")
+	q.after(time.Second)
+	q.after(defaultTiming.quiet)
+	if len(q.plane.published) != 1 {
+		t.Fatalf("%d publications after the quiet time", len(q.plane.published))
 	}
-	q.wantSent("z.md", "half")
-	if err := os.Link(q.path("personal/z.md"), q.path("personal/a.md")); err != nil {
-		t.Fatal(err)
+	if _, there := q.plane.sentFiles(t, 0)["notes.md"]; there {
+		t.Fatal("notes.md is still in the first publication")
 	}
-	// The glances see a.md and stop: notes.md and z.md are not known.
-	q.syncer.glanceLimit = 1
-	for range 4 {
-		q.after(time.Second)
+	writeInPlace(t, q.path("personal/notes.md"), "made again\n")
+	q.after(time.Second)
+	q.after(defaultTiming.unsure - time.Second)
+	if len(q.plane.published) != 1 {
+		t.Fatalf("%d publications before the new file is ripe", len(q.plane.published))
 	}
-	if n := len(q.plane.published); n != 1 {
-		t.Fatalf("a.md was published %d s after it was found: %q", 4, q.plane.sentFiles(t, n-1)["a.md"])
-	}
-}
-
-// Nor is a path the glance before did not know: a file there may have been
-// there all along (here, a second name of it) and written in place.
-func TestAPathNotKnownBeforeIsNoEvidenceOfAMove(t *testing.T) {
-	t.Parallel()
-	q := newQuietEnv(t)
-	writeInPlace(t, q.path("personal/z.md"), "half")
-	for range int(defaultTiming.unsure/time.Second) + 3 {
-		q.after(time.Second)
-	}
-	q.wantSent("z.md", "half")
-	if err := os.Link(q.path("personal/z.md"), q.path("personal/a.md")); err != nil {
-		t.Fatal(err)
-	}
-	// The glances see a.md and stop: z.md is not known.
-	q.syncer.glanceLimit = 1
-	for range 2 {
-		q.after(time.Second)
-	}
-	// Written in place through the other name, size and time kept, and
-	// that name removed; the glances see all of the directory again.
-	info, err := os.Stat(q.path("personal/z.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeInPlace(t, q.path("personal/a.md"), "HALF")
-	if err := os.Chtimes(q.path("personal/z.md"), info.ModTime(), info.ModTime()); err != nil {
-		t.Fatal(err)
-	}
-	q.remove("personal/a.md")
-	q.syncer.glanceLimit = maxScanned
-	sent := len(q.plane.published)
-	for range 5 {
-		q.after(time.Second)
-	}
-	if n := len(q.plane.published); n != sent {
-		t.Fatalf("z.md was published within 5 s of the write: %q", q.plane.sentFiles(t, n-1)["z.md"])
-	}
+	q.after(time.Second)
+	q.wantSent("notes.md", "", "made again\n")
 }
 
 // Each ripe change goes alone by its own time: one found long before the
@@ -839,40 +513,6 @@ func TestAChangeFoundEarlierDoesNotTakeTheRestWithIt(t *testing.T) {
 	}
 }
 
-// Codex M1: a file a glance saw arrive whole, then written in place before
-// the next look, did not arrive whole: what the look finds waits the quiet
-// time of a file being written, though the glances after it stop before
-// the path.
-func TestAWriteInPlaceAfterAWholeArrivalIsNotTakenAsWhole(t *testing.T) {
-	t.Parallel()
-	q := newQuietEnv(t)
-	writeInPlace(t, q.path("personal/temp.md"), "v2\n")
-	q.glance()
-	if err := os.Rename(q.path("personal/temp.md"), q.path("personal/notes.md")); err != nil {
-		t.Fatal(err)
-	}
-	q.glance()
-	if _, whole := q.syncer.whole["notes.md"]; !whole {
-		t.Fatal("the file that was moved is not taken as one that arrived whole")
-	}
-	// Before the next look: entries that sort first, and a write in place.
-	if err := os.MkdirAll(q.path("personal/a/b/c"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	writeInPlace(t, q.path("personal/notes.md"), "half written")
-	q.c.pass(time.Second)
-	q.mustOnce()
-	q.syncer.glanceLimit = 2
-	for range 4 {
-		q.after(time.Second)
-	}
-	for i := range q.plane.published {
-		if got := q.plane.sentFiles(t, i)["notes.md"]; got == "half written" {
-			t.Fatalf("published %q within 5 s of the write", got)
-		}
-	}
-}
-
 // Codex M2: a removal and a new file found in the same look go together,
 // though a change found later keeps the rest from going all at once: the
 // later one does not split them.
@@ -903,202 +543,5 @@ func TestALaterChangeDoesNotSplitWhatWasFoundTogether(t *testing.T) {
 	first := q.plane.sentFiles(t, 0)
 	if _, notes := first["notes.md"]; notes || first["new.md"] != "n\n" {
 		t.Fatalf("the first publication holds notes.md %v, new.md %q", notes, first["new.md"])
-	}
-}
-
-// Claude N6: what a glance saw arrive whole is of that arrival: once the
-// change is published, it is not carried to the next save at the path.
-func TestWhatArrivedWholeIsForgottenOncePublished(t *testing.T) {
-	t.Parallel()
-	q := newQuietEnv(t)
-	writeInPlace(t, q.path("personal/draft.md"), "v2\n")
-	q.glance()
-	if err := os.Rename(q.path("personal/draft.md"), q.path("personal/notes.md")); err != nil {
-		t.Fatal(err)
-	}
-	q.glance()
-	if _, whole := q.syncer.whole["notes.md"]; !whole {
-		t.Fatal("the file that was moved is not taken as one that arrived whole")
-	}
-	for range 4 {
-		q.after(time.Second)
-	}
-	q.wantSent("notes.md", "v2\n")
-	if _, whole := q.syncer.whole["notes.md"]; whole {
-		t.Fatal("what arrived whole is kept after it was published")
-	}
-}
-
-// Codex R9-M3, "rename": a glance sees a draft, whole. It is moved into
-// place and, before the next glance, written again there to the same
-// length, its modification time set back. Nothing the file system tells
-// of the file without reading it tells this from the move alone (a move
-// changes the inode's time too). What the look reads is not what the
-// glance read in the draft: the file did not arrive whole, and waits as a
-// file that is being written.
-func TestAFileWrittenAgainRightAfterItsMoveDidNotArriveWhole(t *testing.T) {
-	t.Parallel()
-	q := newQuietEnv(t)
-	draft, notes := q.path("personal/draft.md"), q.path("personal/notes.md")
-	writeInPlace(t, draft, "done")
-	info, err := os.Stat(draft)
-	if err != nil {
-		t.Fatal(err)
-	}
-	q.glance()
-	if err := os.Rename(draft, notes); err != nil {
-		t.Fatal(err)
-	}
-	writeInPlace(t, notes, "half")
-	if err := os.Chtimes(notes, info.ModTime(), info.ModTime()); err != nil {
-		t.Fatal(err)
-	}
-	if now, err := os.Stat(notes); err != nil || now.Size() != info.Size() || !now.ModTime().Equal(info.ModTime()) || !os.SameFile(now, info) {
-		t.Fatalf("the file is not the draft with its size and time: the test does not run what it names (%v)", err)
-	}
-	q.glance()
-	q.mustOnce() // the content is found
-	for i := range 11 {
-		q.after(time.Second)
-		if n := len(q.plane.published); n != 0 {
-			t.Fatalf("published %q %d s after it was found", q.plane.sentFiles(t, 0)["notes.md"], i+1)
-		}
-	}
-	for range 4 {
-		q.after(time.Second)
-	}
-	q.wantSent("notes.md", "half")
-}
-
-// A draft the glances saw while it was written is read again when it is
-// seen with another size or time: once it is complete and moved into
-// place, it arrived whole, and goes after the quiet time.
-func TestADraftSeenWhileItWasWrittenArrivesWholeOnceItIsMoved(t *testing.T) {
-	t.Parallel()
-	q := newQuietEnv(t)
-	draft := q.path("personal/draft.md")
-	writeInPlace(t, draft, "v")
-	q.glance()
-	writeInPlace(t, draft, "v2\n")
-	q.glance()
-	if err := os.Rename(draft, q.path("personal/notes.md")); err != nil {
-		t.Fatal(err)
-	}
-	q.glance()
-	q.mustOnce()
-	if a := q.syncer.ages[q.personal.ID]["notes.md"]; !a.whole {
-		t.Fatalf("the draft that was moved is not taken as one that arrived whole: %+v", a)
-	}
-	for range 4 {
-		q.after(time.Second)
-	}
-	q.wantSent("notes.md", "v2\n")
-}
-
-// A draft no glance could read where it was, moved into place and
-// written again to the same length with its time set back: the glance
-// that sees it in place reads it there, and that is not what it held
-// before the move. It did not arrive whole.
-func TestADraftNoGlanceReadDidNotArriveWhole(t *testing.T) {
-	t.Parallel()
-	if os.Geteuid() == 0 {
-		t.Skip("as root every file can be read")
-	}
-	q := newQuietEnv(t)
-	draft, notes := q.path("personal/draft.md"), q.path("personal/notes.md")
-	writeInPlace(t, draft, "done")
-	info, err := os.Stat(draft)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(draft, 0o000); err != nil {
-		t.Fatal(err)
-	}
-	q.glance()
-	if o, seen := q.was.view.seen["draft.md"]; !seen || o.sum != "" {
-		t.Fatalf("the glance read the draft (%v, %q): the test does not run what it names", seen, o.sum)
-	}
-	if err := os.Rename(draft, notes); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(notes, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	writeInPlace(t, notes, "half")
-	if err := os.Chtimes(notes, info.ModTime(), info.ModTime()); err != nil {
-		t.Fatal(err)
-	}
-	q.glance()
-	if o := q.was.view.seen["notes.md"]; o.sum == "" {
-		t.Fatal("the glance did not read the file in place: the test does not run what it names")
-	}
-	if _, whole := q.syncer.whole["notes.md"]; whole {
-		t.Fatal("a file no glance read before it was moved is taken as one that arrived whole")
-	}
-	q.mustOnce()
-	for i := range 11 {
-		q.after(time.Second)
-		if n := len(q.plane.published); n != 0 {
-			t.Fatalf("published %q %d s after it was found", q.plane.sentFiles(t, 0)["notes.md"], i+1)
-		}
-	}
-}
-
-// What the reading costs: a glance reads a file when it sees it for the
-// first time and when it sees it with another stamp (its size, its
-// times, its inode change time), and not otherwise. What the Syncer keeps
-// of the first reading is changed here by the test: a glance that sees
-// the file as it was gives that back, so it did not read. A change of the
-// file's mode alone gives it another stamp, and it is read again (until
-// 2026-12-27 a reading was kept for the size and the modification time,
-// and this test said that a mode changed is no reason to read); so is
-// the file written again.
-func TestAGlanceReadsAFileOnceUntilItIsWrittenAgain(t *testing.T) {
-	t.Parallel()
-	q := newQuietEnv(t)
-	notes := q.path("personal/notes.md")
-	writeInPlace(t, notes, "one\n")
-	q.glance()
-	seen := q.was.view.seen["notes.md"]
-	if seen.sum != sha256Hex([]byte("one\n")) {
-		t.Fatalf("the glance read %q in a file it saw for the first time", seen.sum)
-	}
-	q.syncer.read[seen.id] = readAt{sum: "kept", stamp: seen.stamp}
-	q.glance()
-	if got := q.was.view.seen["notes.md"].sum; got != "kept" {
-		t.Fatalf("a glance read the file again though nobody touched it (it knows %q of it now)", got)
-	}
-	if err := os.Chmod(notes, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	q.glance()
-	if got := q.was.view.seen["notes.md"].sum; got != seen.sum {
-		t.Fatalf("a glance did not read a file whose stamp is another (it knows %q of it)", got)
-	}
-	writeInPlace(t, notes, "two!\n")
-	q.glance()
-	if got := q.was.view.seen["notes.md"].sum; got != sha256Hex([]byte("two!\n")) {
-		t.Fatalf("a glance did not read the file that was written again (it knows %q of it)", got)
-	}
-}
-
-// A glance reads no file larger than a revision takes: such a file is
-// never published, and reading it would cost every glance that sees it
-// written. One of exactly that size is read.
-func TestAGlanceDoesNotReadAFileLargerThanARevisionTakes(t *testing.T) {
-	t.Parallel()
-	q := newQuietEnv(t)
-	most := bytes.Repeat([]byte("x"), configspec.MaxFileBytes)
-	for name, data := range map[string][]byte{"most.md": most, "more.md": append(most[:len(most):len(most)], 'x')} {
-		if err := os.WriteFile(q.path("personal/"+name), data, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	q.glance()
-	if got := q.was.view.seen["most.md"].sum; got != sha256Hex(most) {
-		t.Fatalf("the glance read %q in a file of the largest size a revision takes", got)
-	}
-	if o, seen := q.was.view.seen["more.md"]; !seen || o.sum != "" {
-		t.Fatalf("the glance read a file larger than a revision takes (seen %v, %q)", seen, o.sum)
 	}
 }
