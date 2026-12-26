@@ -217,7 +217,7 @@ CI의 macOS runner는 core가 셋이다. `e15f562`가 그 CI에서 571.9 s였고
 | 같은 자리 | 되돌리기의 첫 오류를 버린다(X1) | 살아남음 | 살아남음 | 잡힘: `TestAFailedSettlingMarksWhatItFoundUncertain`, `TestR7NoRebindWhileAJournalExists` |
 | 이 회차에 test가 없던 곳 | 정체를 견주지 않는다, 첫 오류에서 멈춘다, 다시 서 있을 때의 오류를 뺀다, 제 파일을 내리지 않는다, 옮기기의 기록을 내리지 않는다, journal을 version 4로 쓴다, 묻지 않고 장부를 쓴다 | | 일곱 다 잡힘(이름한 test) | |
 
-줄인 sweep이 놓친 것은 줄이기 전에도 놓치던 것뿐이다. "줄인 뒤"의 P와 X는 `5a72cf1`의 sweep으로 돌렸다. `f9c3b52`의 sweep으로는 matrix를 가르는 X2–X4와 P3을 되풀이했고 넷 다 잡혔다. "나머지"는 긴 sweep 셋과 `TestTheProductsPaceAcrossTwoPCs`를 뺀 package 전체다. P9와 P10은 이번에 넣은 code가 아니다. 결과가 같다고 보인 것이 아니라 **가르는 test가 없다**: P9는 전원이 끊긴 때만 다를 수 있고, P10은 경로들이 서로 기대는 때만 다를 수 있다고 읽었다.
+줄인 sweep이 놓친 것은 줄이기 전에도 놓치던 것뿐이다. "줄인 뒤"의 P와 X는 `5a72cf1`의 sweep으로 돌렸다. `f9c3b52`의 sweep으로는 matrix를 가르는 X2–X4와 P3을 되풀이했고 넷 다 잡혔다. "나머지"는 긴 sweep 셋과 `TestTheProductsPaceAcrossTwoPCs`를 뺀 package 전체다. P9와 P10은 이번에 넣은 code가 아니다. 결과가 같다고 보인 것이 아니라 **가르는 test가 없었다**. (2026-12-27 고침, 리뷰 12차 R12-M3: 여기에 P9는 전원이 끊긴 때만, P10은 경로들이 서로 기대는 때만 다를 수 있다고 읽었다고 적었던 것은 틀렸다. log를 내리는 일이 실패하면 P9가, 서로 상관없는 두 경로의 되돌리기 사이에 멈추면 P10이 드러난다. 위 "리뷰 12차의 수정"의 두 test가 가른다.)
 
 ### 실행한 명령과 결과
 
