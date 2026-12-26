@@ -940,6 +940,8 @@ func TestTheAgeOfChanges(t *testing.T) {
 			s.observed(g, map[string]string{step.touched: ""})
 		}
 		s.unconfirmed = false
+		// Each step is a look of its own (Once numbers them).
+		s.look = looks.Add(1)
 		got := s.settled(scope, ledger{}, step.lc, true)["notes.md"]
 		if since := s.ages[scope]["notes.md"].since; got != step.want || !since.Equal(step.since) {
 			t.Fatalf("%s: may be published %v (want %v), found first at %s (want %s)", step.what, got, step.want, since, step.since)
@@ -953,6 +955,7 @@ func TestTheAgeOfChanges(t *testing.T) {
 	// confirmed soon: nothing may be published there.
 	s.unconfirmed = false
 	c.pass(time.Second)
+	s.look = looks.Add(1)
 	s.settled(scope, ledger{}, at("b"), false)
 	if s.unconfirmed || !s.ages[scope]["notes.md"].since.Equal(c.at) {
 		t.Fatalf("not following: left to be confirmed %v, found first at %s", s.unconfirmed, s.ages[scope]["notes.md"].since)
@@ -970,6 +973,8 @@ func TestWhatIsRipeMayGoAlone(t *testing.T) {
 		for _, p := range moving {
 			lc.unsynced[p] = whyMoving
 		}
+		// A look of its own, as Once numbers them.
+		s.look = looks.Add(1)
 		return slices.Sorted(maps.Keys(s.settled("scope", l, lc, true)))
 	}
 	start := func(t *testing.T) (*Syncer, *clock) {
@@ -2243,8 +2248,14 @@ func TestAFailedPublicationIsRemembered(t *testing.T) {
 				e, _ := start(t)
 				e.write("personal/notes.md", "v3\n")
 				e.looks(2)
-				if e.plane.attempts != 2 || len(e.plane.published) != 1 {
+				// The proposal that was not sent goes first, as it was
+				// made; what the look before found goes on the revision
+				// it became, by the same look (K3).
+				if e.plane.attempts != 3 || len(e.plane.published) != 2 {
 					t.Fatalf("%d attempts, %d publications", e.plane.attempts, len(e.plane.published))
+				}
+				if first, second := e.plane.sentFiles(t, 0), e.plane.sentFiles(t, 1); first["notes.md"] != "v2\n" || second["notes.md"] != "v3\n" {
+					t.Fatalf("published %v, then %v", first, second)
 				}
 			})
 			t.Run("the same on another revision", func(t *testing.T) {
@@ -3081,6 +3092,11 @@ const listSlack = 50 * time.Millisecond
 // a whole look more. One that is not ripe yet is left to be confirmed at
 // its time, as before; a look publishes twice at most; and nothing more
 // is sent by a look whose part was not taken.
+//
+// The look that asks again is not the look after itself (ADR-034,
+// decisions 2 and 8: the look before found the same): what it found
+// first, or found written again, is not sent by it, however long the
+// part took.
 func TestWhatIsLeftWhenAPartIsSent(t *testing.T) {
 	t.Parallel()
 	// a.md is saved once and b.md before each of four looks a second
@@ -3137,6 +3153,33 @@ func TestWhatIsLeftWhenAPartIsSent(t *testing.T) {
 			t.Fatalf("left to be confirmed %v at %s; want at %s", e.syncer.unconfirmed, e.syncer.ripe, want)
 		}
 	})
+	// b.md is saved once more before the look at 4 s, which sends a.md
+	// alone and takes 2 s for it: at 6 s what it found of b.md is as old
+	// as a change must be, and no look before this one found it.
+	for name, save := range map[string]string{
+		"found first by the look that sent the part: not sent by it": "b5\n",
+		"found written again by the look that sent the part":         "b4\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e, c, began := begin(t)
+			e.write("personal/b.md", save)
+			e.plane.onPublish = func() { c.pass(2 * time.Second) }
+			e.mustOnce()
+			if len(e.plane.published) != 1 {
+				t.Fatalf("%d publications by the look that sent the part", len(e.plane.published))
+			}
+			if want := began.Add(6 * time.Second); !e.syncer.unconfirmed || !e.syncer.ripe.Equal(want) || want.After(c.at) {
+				t.Fatalf("left to be confirmed %v at %s; want at %s, which is now (%s)", e.syncer.unconfirmed, e.syncer.ripe, want, c.at)
+			}
+			// The look after it found the same: it goes.
+			e.plane.onPublish = nil
+			e.mustOnce()
+			if len(e.plane.published) != 2 || e.plane.sentFiles(t, 1)["b.md"] != save {
+				t.Fatalf("%d publications after the look that follows", len(e.plane.published))
+			}
+		})
+	}
 	t.Run("a look publishes twice at most", func(t *testing.T) {
 		t.Parallel()
 		e, c, began := begin(t)
