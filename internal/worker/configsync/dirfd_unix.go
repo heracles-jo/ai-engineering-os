@@ -720,7 +720,6 @@ func (d *staging) names() ([]string, error) {
 }
 
 // move moves name of the staging directory to p of the scope, as how says.
-// (What leaves its path without anything coming there goes by moveOnto.)
 func (t tree) move(d *staging, name, p string, how renameHow) error {
 	// The seam, right before the move: any failure of it.
 	if err := t.check("rename", p); err != nil {
@@ -734,23 +733,9 @@ func (t tree) move(d *staging, name, p string, how renameHow) error {
 	return renameAt(d.fd, name, dir, path.Base(p), how)
 }
 
-// moveOnto moves what is at p of the scope onto name of the staging
-// directory, where the Worker made the file spot for it, which it holds
-// (placer.spot): a plain rename. The system refuses it where p holds a
-// directory, with content or without (ENOTDIR: errUnsafePath), and
-// leaves the directory where it is.
-//
-// Right before the rename the name is looked at through the handle held:
-// it holds that file still, and the file has the stamp it had while it was
-// read as the Worker wrote it (stamp: nothing was written into it since;
-// "" for a file that did not hold that). Where it does not (it is gone,
-// another object has the name, or the file was touched), nothing is
-// moved: fs.ErrExist. Nothing lies between that look and the
-// rename. What somebody puts at the name in that instant is replaced by
-// the move, and is lost: the limit of this move (ADR-037, limit 23; the
-// names of the staging directory are the Worker's, owner decision 29,
-// item 2).
-func (t tree) moveOnto(d *staging, name, p string, spot *os.File, stamp string) error {
+// take moves what is at p of the scope to name of the staging directory,
+// replacing nothing (fs.ErrExist where the name is taken).
+func (t tree) take(d *staging, p, name string) error {
 	// The seam, right before the move: any failure of it.
 	if err := t.check("rename", p); err != nil {
 		return err
@@ -760,18 +745,7 @@ func (t tree) moveOnto(d *staging, name, p string, spot *os.File, stamp string) 
 		return err
 	}
 	defer unix.Close(dir)
-	held, err := identityOf(spot)
-	if err != nil {
-		return err
-	}
-	info, err := spot.Stat()
-	if err != nil {
-		return err
-	}
-	if id, plain, err := d.identity(name); err != nil || !plain || id != held || stamp == "" || stampOf(info).all != stamp {
-		return fmt.Errorf("configsync: the Worker's file at %s of the staging directory is another now: %w", name, fs.ErrExist)
-	}
-	return renameAt(dir, path.Base(p), d.fd, name, onto)
+	return renameAt(dir, path.Base(p), d.fd, name, noReplace)
 }
 
 // removeStaging removes the staging directory when it is empty.
