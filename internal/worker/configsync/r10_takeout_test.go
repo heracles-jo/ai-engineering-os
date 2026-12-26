@@ -397,6 +397,9 @@ func TestR10ADirectoryAtThePathOfAFileTheWorkerTakesBackIsNeverMoved(t *testing.
 				if stopped {
 					e.restart()
 				}
+				if !stopped && e.journalLeft(e.personal) {
+					t.Error("the run did not end its undoing: a directory at the path is the user's, and no failure")
+				}
 				e.syncer.fault = nil
 				stands("when the look ended")
 				e.someLooks(3)
