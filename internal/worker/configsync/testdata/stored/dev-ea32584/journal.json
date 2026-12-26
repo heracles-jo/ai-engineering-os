@@ -1,0 +1,30 @@
+{
+  "version": 4,
+  "fromCommit": "2be8497139b4ff7514cd3f62cc3d4168ee1e0c0f",
+  "toCommit": "84fed9194745aa62c46c45d32328796f4d331152",
+  "toRevision": "72000000-0000-7000-8000-000000000003",
+  "changes": [
+    {
+      "path": "a.md",
+      "before": "4fc93a7e3b47e4212e938e7565c56b87fea6951468f59b1fd19cc4c1d8343f22",
+      "after": "09d0e85fc483bcd80dc0d863b033e14450dff829a1959465b6cfad1bf1575b5d"
+    },
+    {
+      "path": "b.md",
+      "before": "f73142bdf6a916819079f148abf45f28c45f2a9dfb777803d0ce618c0d7ec965",
+      "after": ""
+    },
+    {
+      "path": "d/e.md",
+      "before": "cf45131d133b316e2ecd193f603a5dd2b80a0f744acfc9eec75261f115abdde3",
+      "after": "16702722fe73d89cadbbcc95c69cf8c052a5e042f21a2fd64b010c67efdc0cfb"
+    },
+    {
+      "path": "n/new.md",
+      "before": "",
+      "after": "c5863b143e0016d912d3736f3c2a15568c2dd0f56394858c3c2de23b7434ba8d"
+    }
+  ],
+  "gen": "d19d6b38bda972ff",
+  "root": "16777229:388425494"
+}
