@@ -62,7 +62,7 @@ func (t tree) reach(dir string) error {
 				return err
 			}
 		case errors.Is(err, fs.ErrNotExist):
-			if err := w.at(k, level, "", false, birth{}); err != nil {
+			if err := w.at(k, level, "", false, ""); err != nil {
 				return err
 			}
 			return fs.ErrNotExist
@@ -71,7 +71,7 @@ func (t tree) reach(dir string) error {
 		case err != nil:
 			return err
 		default:
-			if err := w.at(k, level, id, true, birth{}); err != nil {
+			if err := w.at(k, level, id, true, ""); err != nil {
 				return err
 			}
 		}
@@ -91,7 +91,7 @@ func (t tree) proven(p string) error {
 // name: intent before (with no identity: the directory is made at its
 // name here, and has none before), outcome after, with the identity read
 // by name after the making (W6).
-func (t tree) makeLevel(level string, intent func() error, outcome func(id string, made bool) error) error {
+func (t tree) makeLevel(level string, intent func() error, outcome func(id, born string, made bool) error) error {
 	if err := t.reach(path.Dir(level)); err != nil {
 		return err
 	}
@@ -110,7 +110,7 @@ func (t tree) makeLevel(level string, intent func() error, outcome func(id strin
 			err = fs.ErrExist
 		}
 	}
-	if oerr := outcome(id, err == nil); oerr != nil {
+	if oerr := outcome(id, "", err == nil); oerr != nil {
 		return oerr
 	}
 	return err
@@ -125,7 +125,7 @@ var errStays = errors.New("configsync: the directory stays")
 // proof and intent, the name read once more right before (W6). outcome is
 // told what came of it; errUnproven where the name does not lead to the
 // directory that was looked at.
-func (t tree) removeLevel(level string, intent func(id string) error, outcome func(id string, removed bool) error) (bool, error) {
+func (t tree) removeLevel(level string, intent func(id, born string) error, outcome func(id, born string, removed bool) error) (bool, error) {
 	if err := t.reach(level); err != nil {
 		return false, err
 	}
@@ -140,15 +140,15 @@ func (t tree) removeLevel(level string, intent func(id string) error, outcome fu
 		now, err := t.dirID(level)
 		return err == nil && now == id
 	}
-	if err := intent(id); err != nil {
+	if err := intent(id, ""); err != nil {
 		return false, err
 	}
 	if named() {
 		if err = t.root.Remove(level); err == nil {
-			return true, outcome(id, true)
+			return true, outcome(id, "", true)
 		}
 	}
-	if err := outcome(id, false); err != nil {
+	if err := outcome(id, "", false); err != nil {
 		return false, err
 	}
 	if !named() {
@@ -185,8 +185,14 @@ func (t tree) openFile(name string) (*os.File, error) {
 	return t.root.Open(name)
 }
 
-// selfBorn: no birth time is read on this system (bornAt).
-func (t tree) selfBorn() (birth, error) { return birth{}, nil }
+// selfBorn: no birth time is read on this system.
+func (t tree) selfBorn() (string, error) { return "", nil }
+
+// objectOf says which file f is, as identityOf does.
+func (t tree) objectOf(f *os.File) (object, error) {
+	id, err := identityOf(f)
+	return object{ID: id}, err
+}
 
 // self is the identity of the scope's directory itself (dirIdentity: on
 // Windows the volume serial number and the file index), "" where the

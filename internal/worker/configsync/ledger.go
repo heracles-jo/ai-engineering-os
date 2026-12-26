@@ -316,6 +316,13 @@ type journal struct {
 	// (tree.self): a recovery takes the journal up only in that
 	// directory. "" where the system gives none.
 	Root string `json:"root,omitempty"`
+	// RootBorn is when that directory was made, as its file system says
+	// (bornText), "" where it says none, or where the build that wrote the
+	// journal did not store it. With step.WaysBorn, object.Born and
+	// dirEvent.Born it is a stored field that is proposed and waits for
+	// the owner (ADR-037); a build that does not know them reads the
+	// journal without them.
+	RootBorn string `json:"rootBorn,omitempty"`
 	// Dir is the mark of the owner's own directory the journal is of
 	// (tree.mark), "" for the shared one: what binds the journal where
 	// the system gives no identity (owns). Part of the journal version 4
@@ -326,12 +333,10 @@ type journal struct {
 	// both are read from the log (logFile), not from the head.
 	Stage string           `json:"-"`
 	Steps map[string]*step `json:"-"`
-	// since is when the head of the journal was made, as the file system
-	// of the records says (the birth time of journalFile, which is
-	// written once, by a rename of a file made for it: save): the zero
-	// time where it says none. It is read, never stored: what a directory
-	// of the scope made after it is told by (errReborn).
-	since time.Time `json:"-"`
+	// as, where it is not nil, is how the identities of the log are read
+	// and written while the scope's directory has another device number
+	// than when the journal was begun (renumber).
+	as func(id string) string
 	// Kept are the names in the kept directory the ending of this
 	// journal keeps something as, each recorded before it is used
 	// (tree.keeping): what is flushed before the journal goes, also by
@@ -387,6 +392,9 @@ type fileLog struct {
 	// nosync leaves out the flush to the disk (the tests that stop no
 	// machine: tree.unsynced).
 	nosync bool
+	// as, where it is not nil, is the numbering of the journal's head for
+	// the identities added (journal.renumbered).
+	as func(id string) string
 }
 
 // createLog starts the log of the journal whose mark is gen, empty, and
@@ -446,6 +454,9 @@ func openLog(dir string) (*fileLog, error) {
 
 func (l *fileLog) add(r record) error {
 	r.G = l.gen
+	if l.as != nil {
+		r = r.renumbered(l.as)
+	}
 	raw, err := json.Marshal(r)
 	if err != nil {
 		return err
@@ -722,7 +733,6 @@ func loadJournal(dir string) (*journal, error) {
 		return nil, fmt.Errorf("configsync: the journal is of version %d, which this Worker does not read: nothing is done in this scope until it is dealt with (docs/runbooks/RECOVERY.md)", j.Version)
 	}
 	j.Steps = map[string]*step{}
-	j.since, _ = bornAt(filepath.Join(dir, journalFile))
 	// The log is read whatever the version of the head: a journal of
 	// version 1 had none when its Worker wrote it, and has the records of
 	// the recovery that took it up since (what it kept aside, what it
@@ -741,61 +751,10 @@ func loadJournal(dir string) (*journal, error) {
 	return &j, nil
 }
 
-// instantFile is made and removed under the records of a scope while a
-// journal is begun (pastTheInstant). One left by a stop is nothing.
-const instantFile = "journal.instant"
-
-// pastTheInstant returns when the file system of dir stamps what is made
-// now later than what was made when it was called: the head of a journal
-// written after it is younger, by its birth time, than every directory
-// that was there before the journal was begun, also where the system
-// keeps its stamps by the tick (Linux: 1 to 10 ms, in which a directory
-// and the head made one after the other get the same stamp). It makes a
-// file and makes it again until the stamp moved: at once where the
-// stamps are fine, within a tick where they are not. Where the file
-// system gives no birth time there is nothing to wait for; and it waits
-// no longer than instantWait for a stamp that does not move (then what
-// is as old as the head counts as made after it, and is not gone
-// through: errReborn).
-func pastTheInstant(dir string) error {
-	name := filepath.Join(dir, instantFile)
-	stamp := func() (time.Time, bool, error) {
-		if err := os.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return time.Time{}, false, err
-		}
-		f, err := os.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-		if err != nil {
-			return time.Time{}, false, err
-		}
-		f.Close()
-		at, known := bornAt(name)
-		return at, known, nil
-	}
-	first, known, err := stamp()
-	defer os.Remove(name)
-	for begun := time.Now(); err == nil && known && time.Since(begun) < instantWait; {
-		var now time.Time
-		if now, known, err = stamp(); err != nil || !known || now.After(first) {
-			break
-		}
-		time.Sleep(100 * time.Microsecond)
-	}
-	return err
-}
-
-// instantWait is how long pastTheInstant waits at most: longer than the
-// coarsest stamp of a file system the Worker syncs on (HFS+: a second).
-const instantWait = 3 * time.Second
-
-// save writes the head of the journal (what is planned), durably, and
-// reads when the file system says it was made (since). What is done is
-// written to the log (createLog).
+// save writes the head of the journal (what is planned), durably. What is
+// done is written to the log (createLog).
 func (j *journal) save(dir string) error {
-	if err := writeJSON(filepath.Join(dir, journalFile), j); err != nil {
-		return err
-	}
-	j.since, _ = bornAt(filepath.Join(dir, journalFile))
-	return nil
+	return writeJSON(filepath.Join(dir, journalFile), j)
 }
 
 // removeJournal removes the head, durably, and then the log: without its

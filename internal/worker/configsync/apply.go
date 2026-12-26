@@ -14,7 +14,6 @@ import (
 	"strings"
 	"sync"
 	"syscall"
-	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
@@ -80,55 +79,45 @@ func (t tree) left(dir string, j *journal) bool {
 	return !ok || gen != j.Gen
 }
 
-// birth is when a directory was made, as its file system says: known is
-// false where it says none.
-type birth struct {
-	at    time.Time
-	known bool
-}
-
-// The evidence of time (ADR-037 W1, Codex R9-H3). A file system can give
-// the identity of a directory that was removed to the next one made
-// (ext4 gives the inode number again), so the identity alone does not
-// say that a directory is the one a journal was written of. What the
-// Worker can read beside it, with nothing stored: the time the directory
-// was made, against the time the head of the journal was made
-// (journal.since). A directory made when the journal was there already,
-// and not by the Worker (no record of its making), is not the one the
-// journal means: errReborn. An equal stamp counts as made after (the
-// stamps are coarse where the system keeps them by the tick).
+// The time of making (ADR-037 W1, Codex R9-H3; stored: proposed, waits
+// for the owner). A file system can give the identity of an object that
+// was removed to the next one made (ext4 gives the inode number again), so
+// the identity alone does not say that a directory or a file is the one a
+// journal was written of. The journal says beside each identity when the
+// object was made, as the file system tells it (born), and the two are
+// compared by equality: no clock is asked, and nothing is said of before
+// and after. Another time than the recorded one is another object:
+// errReborn.
 //
-// Where the system gives no such time, a run that began the journal
-// itself goes on by the identity, as it always did; a journal left by a
-// run before is not acted on through such a directory: errUndated.
-//
-// A time that is later than now is none (dated): the directory was made
-// while the clock was ahead, or the clock was set back since, and the
-// stamp says nothing about before or after the journal. Were it taken as
-// "made after", nothing could be applied under such a directory until
-// the clock has passed its stamp.
+// Where one of the two is not known (the file system tells none, or the
+// journal was written by a build that did not store it), a run that began
+// the journal itself goes on by the identity, as it always did; a journal
+// left by a run before is not acted on through such a directory:
+// errUndated.
 var (
-	errReborn  = errors.New("the directory there was made after the application began, and not by the Worker: it is another directory under the same identity (docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로')")
-	errUndated = errors.New("the file system does not say when the directory there was made (or says a time later than now), so it cannot be told from one made anew under the same identity after the Worker stopped: a person ends this (docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로')")
+	errReborn  = errors.New("the directory there was made at another time than the one the application names: it is another directory under the same identity, or a program set that time (docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로')")
+	errUndated = errors.New("nothing says when the directory there was made, or when the one the application names was, so it cannot be told from one made anew under the same identity after the Worker stopped: a person ends this (docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로')")
 )
 
-// birthless, in tests, names the directories of scopes whose file system
-// is taken to give other birth times than it does (a func(birth) birth:
-// none, as ext4 with small inodes; later ones, as of a directory made
-// while the clock was ahead). Empty outside tests.
-var birthless sync.Map
+// bornText is a time of making as the journal has it: seconds and
+// nanoseconds, "" for none.
+func bornText(sec, nsec int64) string { return fmt.Sprintf("%d.%09d", sec, nsec) }
 
-// dated is the birth time b as the evidence of time takes it: what the
-// file system of the scope gave (in tests, what the test says it gives
-// instead), and none where that is later than now.
-func (t tree) dated(b birth) birth {
-	if as, other := birthless.Load(t.root.Name()); other {
-		b = as.(func(birth) birth)(b)
+// remade says that two times of making are both known and are not one.
+func remade(was, now string) bool { return was != "" && now != "" && was != now }
+
+// bornOther, in tests, names the directories of scopes whose file system
+// is taken to tell other times of making than it does (a func(string)
+// string: none, as ext4 with small inodes). Empty outside tests.
+var bornOther sync.Map
+
+// told is the time of making born as the scope's file system tells it (in
+// tests, as the test says it does).
+func (t tree) told(born string) string {
+	if as, other := bornOther.Load(t.root.Name()); other {
+		return as.(func(string) string)(born)
 	}
-	if b.known && b.at.After(time.Now()) {
-		return birth{}
-	}
-	return b
+	return born
 }
 
 // way is how the directories on the way to the paths of one directory of
@@ -145,8 +134,8 @@ type way struct {
 	// make it. errUnproven: it is not the one the Worker knows, or is
 	// missing and the Worker did not remove it. Any other error stops
 	// the operation as it is (placer.level). born is when the directory
-	// there was made.
-	at func(k int, level, id string, there bool, born birth) error
+	// there was made, "" for not known.
+	at func(k int, level, id string, there bool, born string) error
 }
 
 // errUnproven: a directory on the way to a path is not the one the Worker

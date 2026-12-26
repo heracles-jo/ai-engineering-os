@@ -65,16 +65,16 @@ const (
 	// A journal is left that was written in another directory than the
 	// one given for the scope.
 	CauseOtherDirectory = "journal.other_directory"
-	// The same, told by time: the scope's directory was made after the
-	// journal, or its file system does not say when it was made.
-	CauseRootMadeLater = "journal.directory_made_later"
-	CauseRootUndated   = "journal.directory_undated"
+	// The same, told by when it was made: the scope's directory was made
+	// at another time than the journal names, or nothing says when.
+	CauseRootMadeAnew = "journal.directory_made_anew"
+	CauseRootUndated  = "journal.directory_undated"
 	// A directory above a path of the application is not shown to be the
-	// one the Worker worked in: it was made after the journal, its file
-	// system does not say when it was made, or it is another.
-	CausePathMadeLater = "path.directory_made_later"
-	CausePathUndated   = "path.directory_undated"
-	CausePathUnproven  = "path.directory_unproven"
+	// one the Worker worked in: it was made at another time than the
+	// journal names, nothing says when it was made, or it is another.
+	CausePathMadeAnew = "path.directory_made_anew"
+	CausePathUndated  = "path.directory_undated"
+	CausePathUnproven = "path.directory_unproven"
 	// An application that did not end is left, and is not taken up now.
 	CauseUnfinished = "application.unfinished"
 	// None of these.
@@ -93,13 +93,13 @@ func causeOf(err error) string {
 	case errors.As(err, &no):
 		return CauseUnasked
 	case errors.Is(err, errRootReborn):
-		return CauseRootMadeLater
+		return CauseRootMadeAnew
 	case errors.Is(err, errRootUndated):
 		return CauseRootUndated
 	case errors.Is(err, errOtherDirectory):
 		return CauseOtherDirectory
 	case errors.Is(err, errReborn):
-		return CausePathMadeLater
+		return CausePathMadeAnew
 	case errors.Is(err, errUndated):
 		return CausePathUndated
 	case errors.Is(err, errUnproven):
@@ -165,14 +165,14 @@ func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 // waits for a person in the directory root, and why: it is of another
 // directory than this one (ownJournal says which evidence is against
 // it), or a path of it waits for a directory above it (W4: moved,
-// replaced, made anew, or on a file system that does not say when it was
-// made). "" where no journal is left, or the Worker takes it up by
-// itself at its next look. Nothing is done with the journal here, and a
-// journal that cannot be read says nothing here (the commands say that).
+// replaced, made anew, or nothing says when it was made). "" where no
+// journal is left, or the Worker takes it up by itself at its next look.
+// Nothing is done with the journal here, and a journal that cannot be read
+// says nothing here (the commands say that).
 //
 // The status did not begin the journal, so it reads it as a Worker does
 // that starts now. A Worker that began it itself and is still running
-// goes on by the identity where the file system gives no birth time
+// goes on by the identity where nothing says when a directory was made
 // (errUndated): there the status can say "waits" of a journal that
 // Worker takes up again at its next try.
 func waitingIn(dir string, root *os.Root) string {
@@ -193,7 +193,7 @@ func waitingIn(dir string, root *os.Root) string {
 		return ""
 	}
 	sort.Strings(paths)
-	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew, or its file system does not say when it was made). Nothing is done in this scope until a person ends it: docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로'; the Worker's log says why in the field cause of 'an application could not be undone' and 'a scope was not followed this time'"
+	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew, or nothing says when it was made). Nothing is done in this scope until a person ends it: docs/runbooks/RECOVERY.md '윗 directory가 바뀌어 기다리는 경로'; the Worker's log says why in the field cause of 'an application could not be undone' and 'a scope was not followed this time'"
 }
 
 // Error is what a person is told: the directory, the reason, and what to

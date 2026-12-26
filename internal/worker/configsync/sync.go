@@ -2832,12 +2832,6 @@ func (t tree) started(dir string, j *journal, marked bool) (*placer, *fileLog, e
 	if err := t.bind(j, marked); err != nil {
 		return nil, nil, err
 	}
-	// The head is stamped later than everything that was there when this
-	// began (pastTheInstant): what is made after it is told by that
-	// (errReborn).
-	if err := pastTheInstant(dir); err != nil {
-		return nil, nil, err
-	}
 	if err := j.save(dir); err != nil {
 		return nil, nil, err
 	}
@@ -3033,7 +3027,7 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 	if err != nil {
 		return err
 	}
-	log.nosync = log.nosync || t.unsynced
+	log.nosync, log.as = log.nosync || t.unsynced, j.as
 	defer log.close()
 	p, err := t.resume(j, log)
 	if err != nil {

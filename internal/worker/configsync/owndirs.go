@@ -84,8 +84,11 @@ const (
 // removed, written before the removal): such a record is read as that
 // build read it.
 type dirEvent struct {
-	Path  string `json:"path"`
-	ID    string `json:"id"`
+	Path string `json:"path"`
+	ID   string `json:"id"`
+	// Born is when the directory ID was made (bornText), "" where that is
+	// not known.
+	Born  string `json:"born,omitempty"`
 	State string `json:"state,omitempty"`
 	Made  bool   `json:"made,omitempty"`
 }
@@ -151,34 +154,38 @@ func (p *placer) wayOf(level string) *wayLog {
 }
 
 // knows is what a step that looked at ways knows of the directory at
-// level, the k-th on its way (W1): its identity, or that the Worker
-// removed it and made none since (gone). ok is false for a level the step
-// did not look at.
-func (p *placer) knows(ways []string, k int, level string) (id string, gone, ok bool) {
-	if k >= len(ways) {
-		return "", false, false
+// level, the k-th on its way (W1): its identity and when it was made, or
+// that the Worker removed it and made none since (gone). ok is false for
+// a level the step did not look at.
+func (p *placer) knows(st *step, k int, level string) (id, born string, gone, ok bool) {
+	if k >= len(st.Ways) {
+		return "", "", false, false
 	}
-	id = ways[k]
+	id = st.Ways[k]
+	if k < len(st.WaysBorn) {
+		born = st.WaysBorn[k]
+	}
 	for _, e := range p.wayOf(level).acts {
 		switch {
-		case e.kind() == dirRemoved && !gone && e.ID == id:
+		case e.kind() == dirRemoved && !gone && e.ID == id && !remade(born, e.Born):
 			gone = true
 		case e.kind() == dirMade && gone:
-			id, gone = e.ID, false
+			id, born, gone = e.ID, e.Born, false
 		}
 	}
-	return id, gone, true
+	return id, born, gone, true
 }
 
 // madeHere says whether the last the Worker did at level was to make the
-// directory id: it is of the Worker's own making, and still the level's.
-func (p *placer) madeHere(level, id string) bool {
+// directory id, made at born: it is of the Worker's own making, and still
+// the level's.
+func (p *placer) madeHere(level, id, born string) bool {
 	w := p.wayOf(level)
 	if w.pending != nil || len(w.acts) == 0 {
 		return false
 	}
 	last := w.acts[len(w.acts)-1]
-	return last.kind() == dirMade && last.ID == id
+	return last.kind() == dirMade && last.ID == id && !remade(last.Born, born)
 }
 
 // settle concludes an intent of level that has no outcome in the journal
@@ -195,16 +202,15 @@ func (p *placer) madeHere(level, id string) bool {
 //
 // The identity alone does not say that the name still has the directory
 // of a removal: the system may have given it to one made since (ext4
-// gives the inode number again). born is the evidence of time where the
-// caller has it (the zero birth where it has none). A directory there
-// that was made when the journal was there already, and not by the
-// Worker, is not the one the removal was told of: that one is gone, the
-// removal was made, and what is there took its place. (Concluded not
-// removed, it would be refused right after as a directory made anew
-// under the same identity, dated, and an ordinary stop would end with a
-// path that waits for a person.) Where the evidence does not say so, the
-// identity decides as before.
-func (p *placer) settle(level, id string, there bool, born birth) error {
+// gives the inode number again). born is when the directory there was
+// made, "" where the caller does not know it. Another time than the one
+// the removal was told with is another directory: the one of the removal
+// is gone, the removal was made, and what is there took its place.
+// (Concluded not removed, it would be refused right after as a directory
+// made anew under the same identity, dated, and an ordinary stop would
+// end with a path that waits for a person.) Where one of the two times is
+// not known, the identity decides.
+func (p *placer) settle(level, id string, there bool, born string) error {
 	e := p.wayOf(level).pending
 	if e == nil || p.acting[level] {
 		// (acting: the intent is this run's own, told for a batch, and
@@ -228,30 +234,13 @@ func (p *placer) settle(level, id string, there bool, born birth) error {
 		if made == "" {
 			made = id
 		}
-		return p.note(dirEvent{Path: level, ID: made, State: dirMade}, true)
+		return p.note(dirEvent{Path: level, ID: made, Born: born, State: dirMade}, true)
 	case e.State == dirMaking:
 		return p.note(dirEvent{Path: level, ID: e.ID, State: dirNot}, false)
-	case is && !(id == e.ID && id != "" && p.madeSince(level, id, born)):
-		return p.note(dirEvent{Path: level, ID: e.ID, State: dirNot}, true)
+	case is && !(id == e.ID && id != "" && remade(e.Born, born)):
+		return p.note(dirEvent{Path: level, ID: e.ID, Born: e.Born, State: dirNot}, true)
 	}
-	return p.note(dirEvent{Path: level, ID: e.ID, State: dirRemoved}, false)
-}
-
-// madeSince says that the directory id at level was made when the journal
-// was there already, and not by the Worker (no record of its making):
-// the evidence of time against its being a directory the journal was
-// written of (errReborn). False where the file system does not say when
-// it was made.
-func (p *placer) madeSince(level, id string, born birth) bool {
-	if !born.known || p.j.since.IsZero() || born.at.Before(p.j.since) {
-		return false
-	}
-	for _, e := range p.wayOf(level).acts {
-		if e.kind() == dirMade && e.ID == id {
-			return false
-		}
-	}
-	return true
+	return p.note(dirEvent{Path: level, ID: e.ID, Born: e.Born, State: dirRemoved}, false)
 }
 
 // level is the one judge (W1), asked by tree.dirAt for each level it
@@ -268,7 +257,7 @@ func (p *placer) madeSince(level, id string, born birth) bool {
 // The rows are the table of ADR-037 ("복구가 (log, disk)의 모든 쌍에서
 // 결론짓는 것"); its test is TestWhatTheJournalAndTheDiskSayOfALevel.
 func (p *placer) level(st *step, k int, level, id string, there, back bool) error {
-	if err := p.settle(level, id, there, birth{}); err != nil {
+	if err := p.settle(level, id, there, ""); err != nil {
 		return err
 	}
 	if st == nil || len(st.Ways) == 0 {
@@ -277,7 +266,7 @@ func (p *placer) level(st *step, k int, level, id string, there, back bool) erro
 		}
 		return nil
 	}
-	known, gone, ok := p.knows(st.Ways, k, level)
+	known, _, gone, ok := p.knows(st, k, level)
 	switch {
 	case !ok:
 		return errUnproven
@@ -299,33 +288,28 @@ func (p *placer) level(st *step, k int, level, id string, there, back bool) erro
 	return errUnproven
 }
 
-// dated is the evidence of time for a directory that level accepted by
-// its identity (errReborn, errUndated in apply.go): the directory id at
-// level, the k-th on the way of the step st, made at born. It is asked
-// only where the identity is all that says the directory is the one the
-// step knows: not of a look that takes the levels as they are, not of
-// what took the place of a directory the Worker removed (an undoing goes
-// into that whatever it is), and not of a directory this journal says
-// the Worker made (it was made after the journal began, by the Worker).
-// The reason is kept for what the step is told (unproven).
-func (p *placer) dated(st *step, k int, level, id string, born birth) error {
+// dated asks when the directory that level accepted by its identity was
+// made (errReborn, errUndated in apply.go): the directory id at level, the
+// k-th on the way of the step st, made at born. It is asked only where the
+// identity is all that says the directory is the one the step knows: not
+// of a look that takes the levels as they are, and not of what took the
+// place of a directory the Worker removed (an undoing goes into that
+// whatever it is). A directory the Worker made is asked as any other is:
+// its record says when it was made. The reason is kept for what the step
+// is told (unproven).
+func (p *placer) dated(st *step, k int, level, id, born string) error {
 	if st == nil || len(st.Ways) == 0 || id == "" {
 		return nil
 	}
-	if _, gone, ok := p.knows(st.Ways, k, level); !ok || gone {
-		return nil
-	}
+	_, was, gone, ok := p.knows(st, k, level)
 	switch {
-	case p.madeSince(level, id, born):
+	case !ok, gone:
+		return nil
+	case remade(was, born):
 		p.why = fmt.Errorf("%w: %s: %w", errUnproven, level, errReborn)
-	case born.known && !p.j.since.IsZero(), !p.left:
+	case was != "" && born != "", !p.left:
 		return nil
 	default:
-		for _, e := range p.wayOf(level).acts {
-			if e.kind() == dirMade && e.ID == id {
-				return nil
-			}
-		}
 		p.why = fmt.Errorf("%w: %s: %w", errUnproven, level, errUndated)
 	}
 	return p.why
@@ -339,12 +323,12 @@ func (p *placer) way(at string, st *step, back bool) *way {
 	if dir == "." {
 		return nil
 	}
-	return &way{dir: dir, at: func(k int, level, id string, there bool, born birth) error {
+	return &way{dir: dir, at: func(k int, level, id string, there bool, born string) error {
 		if k == 0 {
 			p.why = nil
 		}
-		// An intent a stop left is concluded with the evidence of time
-		// too, before the level is judged (settle).
+		// An intent a stop left is concluded with the time of making too,
+		// before the level is judged (settle).
 		if err := p.settle(level, id, there, born); err != nil {
 			return err
 		}
@@ -373,7 +357,7 @@ func (p *placer) goneFor(at string, st *step) (bool, error) {
 		return false, err
 	}
 	for k, level := range levels(at) {
-		if _, gone, ok := p.knows(st.Ways, k, level); ok && gone {
+		if _, _, gone, ok := p.knows(st, k, level); ok && gone {
 			return true, nil
 		}
 	}
@@ -391,29 +375,34 @@ func backward(kind string) bool {
 	return kind == moveGive || kind == moveBack || kind == moveDraw
 }
 
-// looked reads the identity of each directory on the way to at, the top
-// first, each on its handle: fs.ErrNotExist where one is missing,
-// errUnsafePath where one is no directory.
-func (p *placer) looked(at string) ([]string, error) {
+// looked reads the identity of each directory on the way to at, and when
+// it was made (borns: nil where that is known of none), the top first,
+// each on its handle: fs.ErrNotExist where one is missing, errUnsafePath
+// where one is no directory.
+func (p *placer) looked(at string) (ids, borns []string, err error) {
 	dir := path.Dir(at)
 	if dir == "." {
-		return nil, nil
+		return nil, nil, nil
 	}
-	var ids []string
-	err := p.t.through(&way{dir: dir, at: func(k int, level, id string, there bool, born birth) error {
+	known := false
+	err = p.t.through(&way{dir: dir, at: func(k int, level, id string, there bool, born string) error {
 		if err := p.settle(level, id, there, born); err != nil {
 			return err
 		}
 		if !there {
 			return fs.ErrNotExist
 		}
-		ids = append(ids[:k], id)
+		ids, borns = append(ids[:k], id), append(borns[:k], born)
+		known = known || born != ""
 		return nil
 	}}).reach(dir)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return ids, nil
+	if !known {
+		borns = nil
+	}
+	return ids, borns, nil
 }
 
 // seen holds what the path at holds, read through its proven way (W2,
@@ -533,9 +522,9 @@ func (p *placer) makeWay(at string, st *step, back bool) error {
 				func() error {
 					return p.note(dirEvent{Path: level, State: dirMaking}, true)
 				},
-				func(id string, made bool) error {
+				func(id, born string, made bool) error {
 					if made {
-						return p.note(dirEvent{Path: level, ID: id, State: dirMade}, true)
+						return p.note(dirEvent{Path: level, ID: id, Born: born, State: dirMade}, true)
 					}
 					return p.note(dirEvent{Path: level, ID: id, State: dirNot}, false)
 				})
@@ -609,10 +598,10 @@ func (p *placer) makeWays(ats []string) error {
 			told := false
 			err := p.via(level, nil, false).makeLevel(level,
 				func() error { return p.broken },
-				func(id string, made bool) error {
+				func(id, born string, made bool) error {
 					told = true
 					if made {
-						return p.note(dirEvent{Path: level, ID: id, State: dirMade}, false)
+						return p.note(dirEvent{Path: level, ID: id, Born: born, State: dirMade}, false)
 					}
 					return p.note(dirEvent{Path: level, ID: id, State: dirNot}, false)
 				})
@@ -688,9 +677,9 @@ func (p *placer) clearWays(paths []clearing, made bool) (unproven []clearing, er
 	// under, the way it is removed through, and the paths it is on the
 	// way of.
 	type plan struct {
-		id   string
-		via  tree
-		over []int
+		id, born string
+		via      tree
+		over     []int
 	}
 	deepest := 0
 	ways := make([][]string, len(paths))
@@ -711,9 +700,9 @@ func (p *placer) clearWays(paths []clearing, made bool) (unproven []clearing, er
 			}
 			level := ways[i][depth-1]
 			via := p.via(c.at, c.st, false)
-			id, removable := "", false
-			_, err := via.removeLevel(level, func(found string) error {
-				id, removable = found, !made || p.madeHere(level, found)
+			id, born, removable := "", "", false
+			_, err := via.removeLevel(level, func(found, at string) error {
+				id, born, removable = found, at, !made || p.madeHere(level, found, at)
 				return errStays
 			}, nil)
 			switch {
@@ -722,11 +711,11 @@ func (p *placer) clearWays(paths []clearing, made bool) (unproven []clearing, er
 			case removable:
 				pl := plans[level]
 				if pl == nil {
-					pl = &plan{id: id, via: via}
+					pl = &plan{id: id, born: born, via: via}
 					plans[level] = pl
 					order = append(order, level)
 				}
-				if pl.id != id {
+				if pl.id != id || pl.born != born {
 					// Another directory than the one planned, in this
 					// instant: it stays.
 					done[i] = true
@@ -748,7 +737,7 @@ func (p *placer) clearWays(paths []clearing, made bool) (unproven []clearing, er
 			continue
 		}
 		for _, level := range order {
-			if err := p.note(dirEvent{Path: level, ID: plans[level].id, State: dirRemoving}, false); err != nil {
+			if err := p.note(dirEvent{Path: level, ID: plans[level].id, Born: plans[level].born, State: dirRemoving}, false); err != nil {
 				return nil, err
 			}
 		}
@@ -765,8 +754,8 @@ func (p *placer) clearWays(paths []clearing, made bool) (unproven []clearing, er
 			var stop error
 			told := false
 			removed, err := pl.via.removeLevel(level,
-				func(id string) error {
-					if id != pl.id {
+				func(id, born string) error {
+					if id != pl.id || born != pl.born {
 						return errStays
 					}
 					// The seam, between the intent, on the disk, and the
@@ -776,12 +765,12 @@ func (p *placer) clearWays(paths []clearing, made bool) (unproven []clearing, er
 					stop = p.t.check("rmdir", level)
 					return stop
 				},
-				func(id string, removed bool) error {
+				func(id, born string, removed bool) error {
 					told = true
 					if removed {
-						return p.note(dirEvent{Path: level, ID: id, State: dirRemoved}, false)
+						return p.note(dirEvent{Path: level, ID: id, Born: born, State: dirRemoved}, false)
 					}
-					return p.note(dirEvent{Path: level, ID: id, State: dirNot}, true)
+					return p.note(dirEvent{Path: level, ID: id, Born: born, State: dirNot}, true)
 				})
 			delete(p.acting, level)
 			switch {
@@ -792,7 +781,7 @@ func (p *placer) clearWays(paths []clearing, made bool) (unproven []clearing, er
 			}
 			if !told {
 				// The removal was not come to.
-				if nerr := p.note(dirEvent{Path: level, ID: pl.id, State: dirNot}, true); nerr != nil {
+				if nerr := p.note(dirEvent{Path: level, ID: pl.id, Born: pl.born, State: dirNot}, true); nerr != nil {
 					return nil, nerr
 				}
 			}

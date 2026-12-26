@@ -43,13 +43,15 @@ import (
 //     or taken from it until the user resolves it.
 
 // object is a file (or anything else) by its name in the staging
-// directory, its identity, and the SHA-256 of what it held when it was
+// directory, its identity, when it was made (Born, bornText: "" where that
+// is not known, or was not read), and the SHA-256 of what it held when it was
 // read: absent where nothing is, unsafe where it is no plain file, or more
 // than a file of a revision may be.
 type object struct {
 	Name string `json:"name,omitempty"`
 	ID   string `json:"id,omitempty"`
 	Sum  string `json:"sum,omitempty"`
+	Born string `json:"born,omitempty"`
 }
 
 // The moves the journal records before they are made (step.Moving, Kind).
@@ -130,6 +132,9 @@ type step struct {
 	// the top first, as the Worker looked at them when it judged the
 	// change (ownDirs).
 	Ways []string `json:"ways,omitempty"`
+	// WaysBorn say when each of them was made (bornText), "" for one the
+	// file system does not say it of; none where it says it of none.
+	WaysBorn []string `json:"waysBorn,omitempty"`
 	// Unproven says a directory on the way to the path was not the one
 	// the Worker knows when something of the application was at the path
 	// (ADR-037 W4): nothing is concluded or moved there, the journal
@@ -252,26 +257,29 @@ func sumOf(f *os.File) (string, error) {
 }
 
 // pinOf holds f, which is name, and reads what it is.
-func pinOf(f *os.File, name string) (*pin, error) {
-	id, err := identityOf(f)
+func (t tree) pinOf(f *os.File, name string) (*pin, error) {
+	o, err := t.objectOf(f)
 	if err != nil {
 		f.Close()
 		return nil, err
 	}
+	o.Name = name
 	info, err := f.Stat()
 	if err != nil {
 		f.Close()
 		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return &pin{f: f, o: object{Name: name, ID: id, Sum: unsafe}}, nil
+		o.Sum = unsafe
+		return &pin{f: f, o: o}, nil
 	}
 	sum, stamp, err := readHeld(f)
 	if err != nil {
 		f.Close()
 		return nil, err
 	}
-	return &pin{f: f, o: object{Name: name, ID: id, Sum: sum}, stamp: stamp}, nil
+	o.Sum = sum
+	return &pin{f: f, o: o, stamp: stamp}, nil
 }
 
 // readHeld reads the regular file f: what it holds (sumOf), and the stamp
@@ -298,7 +306,7 @@ func readHeld(f *os.File) (sum, stamp string, err error) {
 func (t tree) pin(at string) (*pin, error) {
 	f, err := t.openFile(at)
 	if err == nil {
-		return pinOf(f, "")
+		return t.pinOf(f, "")
 	}
 	id, serr := t.identity(at)
 	switch {
@@ -323,7 +331,7 @@ func (p *placer) pin(name string) (*pin, error) {
 	}
 	f, err := p.d.open(name)
 	if err == nil {
-		return pinOf(f, name)
+		return p.t.pinOf(f, name)
 	}
 	id, _, serr := p.d.identity(name)
 	switch {
@@ -353,6 +361,16 @@ func (h *pin) is(o *object) bool {
 	return o != nil && h.o.ID != "" && h.o.ID == o.ID && h.o.Sum == o.Sum
 }
 
+// uncertainly says of an object that is o (is) that it may be another all
+// the same, made anew with the content under the identity o had: it was
+// made at another time than o, or the time is known of one of the two
+// only (a journal without it). It is asked where the Worker would take
+// the object from its path, or delete it, and take what the user made
+// again for its own: there such an object is neither the Worker's nor
+// known to be the user's. Everywhere else is loses nothing. (A time known
+// of neither says nothing: ADR-037, limit (나).)
+func (h *pin) uncertainly(o *object) bool { return h.is(o) && h.o.Born != o.Born }
+
 // placer places the changes of one application, keeping its journal.
 type placer struct {
 	t   tree
@@ -374,8 +392,8 @@ type placer struct {
 	// written or read (told).
 	last map[string]string
 	// left says the journal was left by a run before this one (tree.left):
-	// where the file system gives no birth time, nothing of it is done
-	// through a directory known by its identity alone (dated).
+	// where nothing says when a directory was made, nothing of it is
+	// done through one known by its identity alone (dated).
 	left bool
 	// acting are the levels whose intent of a removal this run told for a
 	// batch and has not acted on yet (clearWays): settle leaves them.
@@ -384,7 +402,7 @@ type placer struct {
 	// to go after a file was taken out (cleared), for the batch to clear
 	// them together (commitAll, clearWays).
 	later *[]clearing
-	// why is the evidence of time against the way last proven, nil for
+	// why is what the time of making says against the way last proven, nil for
 	// none (dated).
 	why error
 	// undoes says the journal is of an application that did not end, and
@@ -670,12 +688,12 @@ func (p *placer) stage(changes []change, content func(sha256 string) ([]byte, bo
 			return fmt.Errorf("configsync: stage %s: %w", c.Path, err)
 		}
 		open = append(open, f)
-		id, err := identityOf(f)
+		o, err := p.t.objectOf(f)
 		if err != nil {
 			done()
 			return err
 		}
-		o := object{Name: strconv.Itoa(i), ID: id, Sum: c.After}
+		o.Name, o.Sum = strconv.Itoa(i), c.After
 		st := p.step(c, i)
 		st.Staged, st.Own = &o, append(st.Own, o)
 		if err := p.rec(c.Path, false); err != nil {
@@ -721,12 +739,12 @@ func (p *placer) make(at string, st *step, data []byte, sum string) (*pin, error
 	if err != nil {
 		return nil, err
 	}
-	id, err := identityOf(f)
+	o, err := p.t.objectOf(f)
 	if err != nil {
 		f.Close()
 		return nil, err
 	}
-	o := object{Name: name, ID: id, Sum: sum}
+	o.Name, o.Sum = name, sum
 	st.Own = append(st.Own, o)
 	if err := p.rec(at, false); err != nil {
 		f.Close()
@@ -934,11 +952,11 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 	// through them, and every later operation at the path goes through
 	// them or is not made (W2). Nothing is at stake at the path yet: a
 	// way that changed since is a change made meanwhile.
-	ways, err := p.looked(c.Path)
+	ways, borns, err := p.looked(c.Path)
 	if err != nil {
 		return nil, refuse("apply.changed_meanwhile")
 	}
-	st.Ways = ways
+	st.Ways, st.WaysBorn = ways, borns
 	now, err := p.via(c.Path, st, false).pin(c.Path)
 	if errors.Is(err, errUnproven) {
 		return nil, refuse("apply.changed_meanwhile")
@@ -1159,6 +1177,13 @@ func (p *placer) give(at string, st *step, save, over *pin) error {
 		return err
 	}
 	defer now.close()
+	if over == nil && now.uncertainly(st.Over) {
+		// After a stop: what the Worker left there, or what the user
+		// made again. The save is kept, and the path waits.
+		st.Kept = append(st.Kept, save.o)
+		st.Save, st.Over, st.OverOwn = nil, nil, false
+		return p.uncertain(at, st, now.o)
+	}
 	if !overIs(st.Over, now, over) {
 		// The user's later action: a save, or a removal. The path is
 		// the user's, and no undoing touches it.
@@ -1450,13 +1475,14 @@ func (p *placer) spot(st *step) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	id, err := identityOf(f)
+	o, err := p.t.objectOf(f)
 	if err != nil {
 		f.Close()
 		return nil, err
 	}
 	text := p.spotText()
-	st.Own = append(st.Own, object{Name: st.To, ID: id, Sum: sha256Hex(text)})
+	o.Name, o.Sum = st.To, sha256Hex(text)
+	st.Own = append(st.Own, o)
 	if _, err := f.Write(text); err != nil {
 		f.Close()
 		return nil, err
@@ -2207,6 +2233,9 @@ func (p *placer) unplace(c change, st *step) error {
 		return err
 	}
 	defer now.close()
+	if now.uncertainly(st.Placed) {
+		return p.uncertain(c.Path, st, now.o)
+	}
 	if !now.is(st.Placed) {
 		st.User, st.Placed = &now.o, nil
 		return p.rec(c.Path, false)
@@ -2279,6 +2308,9 @@ func (p *placer) withdraw(c change, st *step) error {
 		return err
 	}
 	defer now.close()
+	if now.uncertainly(st.Placed) {
+		return p.uncertain(c.Path, st, now.o)
+	}
 	if !now.is(st.Placed) {
 		// What the user did since the Worker found its file there, read
 		// through the proven way: an ordinary change (unplace).
@@ -2464,7 +2496,7 @@ func (p *placer) clean() (int, error) {
 		}
 		mine := false
 		for k := range gone {
-			if h.is(&gone[k]) {
+			if h.is(&gone[k]) && !h.uncertainly(&gone[k]) {
 				mine = true
 				break
 			}

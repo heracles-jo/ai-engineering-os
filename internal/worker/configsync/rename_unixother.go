@@ -4,7 +4,6 @@ package configsync
 
 import (
 	"os"
-	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -17,5 +16,6 @@ func renameAt(int, string, int, string, renameHow) error { return errNoSwap }
 // flushAll makes what was written to files durable, one by one.
 func (t tree) flushAll(files []*os.File) error { return syncEach(files, 1) }
 
-// bornOf: no birth time is read on this system (bornAt).
-func bornOf(int, *unix.Stat_t) (time.Time, bool) { return time.Time{}, false }
+// bornOf: no birth time is read on this system. Every scope is refused
+// here (tree.probe), so nothing rests on one.
+func bornOf(int, *unix.Stat_t) string { return "" }

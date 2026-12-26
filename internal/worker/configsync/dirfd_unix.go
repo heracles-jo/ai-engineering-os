@@ -57,7 +57,7 @@ func (t tree) dirAt(dir string) (int, error) {
 			case errors.Is(err, unix.ENOENT):
 				// Missing: whether the Worker may make it, or somebody
 				// else moved it away, the way says.
-				if err := w.at(k, level, "", false, birth{}); err != nil {
+				if err := w.at(k, level, "", false, ""); err != nil {
 					return -1, err
 				}
 				return -1, fs.ErrNotExist
@@ -124,7 +124,7 @@ func (t tree) reach(dir string) error {
 // is not empty or no directory, it is another's, put there in that
 // instant, and is judged as any found there (fs.ErrExist); an empty one
 // put there in that instant is taken for the one made.
-func (t tree) makeLevel(level string, intent func() error, outcome func(id string, made bool) error) error {
+func (t tree) makeLevel(level string, intent func() error, outcome func(id, born string, made bool) error) error {
 	parent, err := t.dirAt(path.Dir(level))
 	if err != nil {
 		return err
@@ -141,11 +141,11 @@ func (t tree) makeLevel(level string, intent func() error, outcome func(id strin
 			err = pathErr(err)
 		}
 	}
-	id := ""
+	id, born := "", ""
 	if err == nil {
-		id, err = emptyDirAt(parent, base)
+		id, born, err = t.emptyDirAt(parent, base)
 	}
-	if oerr := outcome(id, err == nil); oerr != nil {
+	if oerr := outcome(id, born, err == nil); oerr != nil {
 		return oerr
 	}
 	if errors.Is(err, fs.ErrExist) || errors.Is(err, unix.ENOTEMPTY) || errors.Is(err, errUnsafePath) {
@@ -154,26 +154,26 @@ func (t tree) makeLevel(level string, intent func() error, outcome func(id strin
 	return err
 }
 
-// emptyDirAt is the identity of the directory base of dir, opened without
-// following a link, when it is empty: fs.ErrExist where it is not, or is
+// emptyDirAt is the identity of the directory base of dir, and when it was
+// made, opened without following a link, when it is empty: fs.ErrExist where it is not, or is
 // no directory.
-func emptyDirAt(dir int, base string) (string, error) {
+func (t tree) emptyDirAt(dir int, base string) (id, born string, err error) {
 	fd, err := unix.Openat(dir, base, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
-		return "", fs.ErrExist
+		return "", "", fs.ErrExist
 	}
 	f := os.NewFile(uintptr(fd), base)
 	defer f.Close()
 	var st unix.Stat_t
 	if err := unix.Fstat(fd, &st); err != nil {
-		return "", err
+		return "", "", err
 	}
 	if names, err := f.Readdirnames(1); len(names) > 0 {
-		return "", fs.ErrExist
+		return "", "", fs.ErrExist
 	} else if err != nil && !errors.Is(err, io.EOF) {
-		return "", err
+		return "", "", err
 	}
-	return idOf(&st), nil
+	return idOf(&st), t.born(fd, &st), nil
 }
 
 // errStays is what the intent of removeLevel returns for a directory that
@@ -203,7 +203,7 @@ var errStays = errors.New("configsync: the directory stays")
 // errUnproven where the name does not lead to the directory held, before
 // the removal or after one that failed: it was moved away, or another
 // has the name. The Worker did not remove it then, and says so (outcome).
-func (t tree) removeLevel(level string, intent func(id string) error, outcome func(id string, removed bool) error) (bool, error) {
+func (t tree) removeLevel(level string, intent func(id, born string) error, outcome func(id, born string, removed bool) error) (bool, error) {
 	fd, err := t.dirAt(level)
 	if err != nil {
 		return false, err
@@ -214,7 +214,7 @@ func (t tree) removeLevel(level string, intent func(id string) error, outcome fu
 	if err := unix.Fstat(fd, &st); err != nil {
 		return false, err
 	}
-	id := idOf(&st)
+	id, born := idOf(&st), t.born(fd, &st)
 	if names, err := dir.Readdirnames(1); len(names) > 0 {
 		return false, nil
 	} else if err != nil && !errors.Is(err, io.EOF) {
@@ -233,15 +233,15 @@ func (t tree) removeLevel(level string, intent func(id string) error, outcome fu
 	if !named() {
 		return false, errUnproven
 	}
-	if err := intent(id); err != nil {
+	if err := intent(id, born); err != nil {
 		return false, err
 	}
 	if named() {
 		if err = unix.Unlinkat(parent, base, unix.AT_REMOVEDIR); err == nil {
-			return true, outcome(id, true)
+			return true, outcome(id, born, true)
 		}
 	}
-	if err := outcome(id, false); err != nil {
+	if err := outcome(id, born, false); err != nil {
 		return false, err
 	}
 	if !named() {
@@ -344,26 +344,33 @@ func (t tree) identity(name string) (string, error) {
 // a recovery compares before it takes the journal up (ADR-037 A 6).
 func (t tree) self() (string, error) { return t.identity(".") }
 
-// born is when the directory held open as fd, of which st was read, was
-// made (bornOf, dated).
-func (t tree) born(fd int, st *unix.Stat_t) birth {
-	at, known := bornOf(fd, st)
-	return t.dated(birth{at: at, known: known})
-}
+// born is when the object held open as fd, of which st was read, was made
+// (bornOf), "" where the file system does not say.
+func (t tree) born(fd int, st *unix.Stat_t) string { return t.told(bornOf(fd, st)) }
 
 // selfBorn is when the scope's directory itself was made, read from the
 // handle the tree holds.
-func (t tree) selfBorn() (birth, error) {
+func (t tree) selfBorn() (string, error) {
 	fd, err := t.dirAt(".")
 	if err != nil {
-		return birth{}, err
+		return "", err
 	}
 	defer unix.Close(fd)
 	var st unix.Stat_t
 	if err := unix.Fstat(fd, &st); err != nil {
-		return birth{}, err
+		return "", err
 	}
 	return t.born(fd, &st), nil
+}
+
+// objectOf says which file f is: its identity (identityOf), and when it was
+// made.
+func (t tree) objectOf(f *os.File) (object, error) {
+	var st unix.Stat_t
+	if err := unix.Fstat(int(f.Fd()), &st); err != nil {
+		return object{}, err
+	}
+	return object{ID: idOf(&st), Born: t.born(int(f.Fd()), &st)}, nil
 }
 
 // openFile opens the file name of the scope to read, not following a

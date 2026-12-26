@@ -3,6 +3,7 @@ package configsync
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -12,27 +13,33 @@ import (
 // the Worker held), and Dir, the mark of the owner's own directory
 // (tree.mark). Each that the journal has must be the directory's now
 // (bind writes both, and nothing else does): an identity can be given
-// again to a directory made anew, and a mark can be copied into another. ownJournal is the one place where a journal is
-// judged for action: takeUp and the stalled branch of
+// again to a directory made anew, and a mark can be copied into another.
+// ownJournal is the one place where a journal is judged for action: takeUp and the stalled branch of
 // a look ask it, and nothing is done with a journal it does not accept.
 // The commands, which never act on a journal, refuse any (openLocked,
 // desk.resolve); unfinished only names its revision in a report.
 // TestR7JournalIsJudgedInOnePlace holds the package to that.
 
 // errRemounted is why a journal of what looks like the same directory
-// after a remount is not taken up either: the inode (file index) is the
-// same and the device (volume) number is not. Its steps name objects by
-// both, so it is not acted on; a person reconciles it.
+// after a remount is not taken up either, where nothing else says that it
+// is: the inode (file index) is the same, the device (volume) number is
+// not, and when the directory was made is not known on both sides, or is
+// another time. A person reconciles it. (Where that time is known and the
+// same, it is the directory: ownJournal.)
 var errRemounted = errors.New("it looks like the same directory after a remount (device number changed); see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
 
 // bind writes into the head j, before it is saved, what the journal is
-// bound by: the identity of the directory t holds (Root), and, where the
+// bound by: the identity of the directory t holds (Root) and when it was
+// made (RootBorn), and, where the
 // Worker marks the directory (marked: the owner's own, ledger.marked),
 // the mark it wrote there (Dir). A directory the Worker does not mark has
 // no mark of the Worker's: a file at the mark's name there is somebody
 // else's, and is not read (Codex review 8, section 7).
 func (t tree) bind(j *journal, marked bool) (err error) {
-	if j.Root, err = t.self(); err != nil || !marked {
+	if j.Root, err = t.self(); err != nil {
+		return err
+	}
+	if j.RootBorn, err = t.selfBorn(); err != nil || !marked {
 		return err
 	}
 	j.Dir, err = t.mark()
@@ -62,38 +69,115 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 			return nil, err
 		}
 	}
-	if err := owns(j.Root, j.Dir, here, mark); err != nil {
+	born, err := t.selfBorn()
+	if err != nil {
+		return nil, err
+	}
+	err = owns(j.Root, j.Dir, here, mark)
+	if errors.Is(err, errRemounted) && born != "" && born == j.RootBorn {
+		// The same inode, made at the same time to the nanosecond: the
+		// same directory, on a volume that has another device number now.
+		// Its mark must hold as ever.
+		if err = owns(here, j.Dir, here, mark); err == nil {
+			j.renumber(j.Root, here)
+		}
+	}
+	if err != nil {
 		return j, err
 	}
 	if j.Root == "" {
 		return j, nil
 	}
-	// The identity is the one the journal names. The evidence of time
-	// (errReborn, errUndated in apply.go) says whether the directory is:
-	// one made when the journal was there already is another, made anew.
-	// Where the system gives no such time, the owner's own directory has
-	// its mark, which a directory made anew has not; the shared one has
-	// nothing, and a journal a run before left there is not acted on.
-	born, err := t.selfBorn()
-	if err != nil {
-		return nil, err
-	}
+	// The identity is the one the journal names. When it was made says
+	// whether the directory is (errReborn, errUndated in apply.go).
+	// Where that is not known, the owner's own directory has its mark,
+	// which a directory made anew has not; the shared one has nothing,
+	// and a journal a run before left there is not acted on.
 	switch {
-	case born.known && !j.since.IsZero():
-		if !born.at.Before(j.since) {
-			return j, fmt.Errorf("%w; %w", errOtherDirectory, errRootReborn)
-		}
-	case j.Dir == "" && t.left(dir, j):
+	case remade(j.RootBorn, born):
+		return j, fmt.Errorf("%w; %w", errOtherDirectory, errRootReborn)
+	case (born == "" || j.RootBorn == "") && j.Dir == "" && t.left(dir, j):
 		return j, fmt.Errorf("%w; %w", errOtherDirectory, errRootUndated)
 	}
 	return j, nil
 }
 
+// renumber has the identities the journal's records name read as those of
+// the same directory under another device number: root is the identity the
+// journal has of it, and here its identity now;
+// every identity of the scope begins with the device number, and it is the
+// only part that a remount changes. What is added to the log is written in
+// the numbering of the head again (fileLog.as), so the journal is in one
+// numbering whatever became of the volume, and the head is not written
+// again. The two numbers change places, so that an identity of another
+// volume that has the head's number now is not taken for one of the
+// scope's.
+func (j *journal) renumber(root, here string) {
+	was, _, _ := strings.Cut(root, ":")
+	now, _, _ := strings.Cut(here, ":")
+	j.as = func(id string) string {
+		switch dev, rest, ok := strings.Cut(id, ":"); {
+		case ok && dev == was:
+			return now + ":" + rest
+		case ok && dev == now:
+			return was + ":" + rest
+		}
+		return id
+	}
+	if j.Stage != "" {
+		j.Stage = j.as(j.Stage)
+	}
+	for at, st := range j.Steps {
+		j.Steps[at] = st.renumbered(j.as)
+	}
+	for k := range j.Dirs {
+		j.Dirs[k].ID = j.as(j.Dirs[k].ID)
+	}
+}
+
+// renumbered is r with every identity in it as as says. r is not changed.
+func (r record) renumbered(as func(string) string) record {
+	r.Stage = as(r.Stage)
+	r.Step = r.Step.renumbered(as)
+	if r.Way != nil {
+		w := *r.Way
+		w.ID = as(w.ID)
+		r.Way = &w
+	}
+	return r
+}
+
+// renumbered is st with every identity in it as as says. st is not changed.
+func (st *step) renumbered(as func(string) string) *step {
+	if st == nil {
+		return nil
+	}
+	c := *st
+	for _, o := range []**object{&c.Staged, &c.Moving, &c.From, &c.Placed, &c.Out, &c.Save, &c.Over, &c.User} {
+		if *o != nil {
+			n := **o
+			n.ID = as(n.ID)
+			*o = &n
+		}
+	}
+	for _, l := range []*[]object{&c.Own, &c.Kept} {
+		*l = slices.Clone(*l)
+		for k := range *l {
+			(*l)[k].ID = as((*l)[k].ID)
+		}
+	}
+	c.Ways = slices.Clone(c.Ways)
+	for k := range c.Ways {
+		c.Ways[k] = as(c.Ways[k])
+	}
+	return &c
+}
+
 // errRootReborn and errRootUndated are errReborn and errUndated of the
 // scope's directory itself, and say where its way out is written.
 var (
-	errRootReborn  = errors.New("the directory there was made after the application began: it is another directory under the same identity; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
-	errRootUndated = errors.New("the file system does not say when the directory there was made (or says a time later than now), so it cannot be told from one made anew under the same identity after the Worker stopped: a person ends this; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
+	errRootReborn  = errors.New("the directory there was made at another time than the one the application names: it is another directory under the same identity, or a program set that time; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
+	errRootUndated = errors.New("nothing says when the directory there was made, or when the one the application names was, so it cannot be told from one made anew under the same identity after the Worker stopped: a person ends this; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
 )
 
 // errUnmarked is why a journal of the owner's own directory is not taken
