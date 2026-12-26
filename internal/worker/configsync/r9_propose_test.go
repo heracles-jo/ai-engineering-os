@@ -310,3 +310,59 @@ func TestR9TheFilesOfAProposalAreNamedByGitOrNotAtAll(t *testing.T) {
 		t.Errorf("a command that named part of the files: %v, %v; want the error that says so", ids, err)
 	}
 }
+
+// What a command that died left of itself in the Worker's repository goes,
+// and nothing else does: neither in a directory beside it that the path of
+// the repository names when it is read as a pattern (Codex R11-H3: a file
+// of another scope's was deleted), nor what has not the exact name git
+// gives its report, or is no ordinary file.
+func TestR11OnlyGitsOwnReportOfItsEndIsRemoved(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	how, _ := tellingGit(t, e.syncer, 20*time.Second)
+	dir := t.TempDir()
+	mine, beside := filepath.Join(dir, "state[1]", "r.git"), filepath.Join(dir, "state1", "r.git")
+	for _, d := range []string{mine, beside} {
+		if out, err := exec.Command("git", "init", "-q", "--bare", d).CombinedOutput(); err != nil {
+			t.Fatalf("git init: %v: %s", err, out)
+		}
+	}
+	var stays []string
+	for _, p := range []string{
+		filepath.Join(beside, "fast_import_crash_77"), filepath.Join(beside, "fast_import_crash_notes"),
+		filepath.Join(mine, "fast_import_crash_notes"), filepath.Join(mine, "fast_import_crash_"),
+		filepath.Join(mine, "fast_import_crash_7.md"), filepath.Join(mine, "my_fast_import_crash_7"),
+	} {
+		if err := os.WriteFile(p, []byte("somebody's\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		stays = append(stays, p)
+	}
+	if err := os.Symlink(stays[0], filepath.Join(mine, "fast_import_crash_8")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(mine, "fast_import_crash_9"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	stays = append(stays, filepath.Join(mine, "fast_import_crash_8"), filepath.Join(mine, "fast_import_crash_9"))
+	was := everyFile(t, mine)
+	if err := os.WriteFile(how, []byte("crash"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	work := filepath.Join(dir, "work")
+	if err := os.MkdirAll(filepath.Join(work, "objects"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r := repo{git: e.syncer.git, dir: mine}
+	if _, err := r.store(t.Context(), gitexec.View{GitDir: r.dir, Quarantine: filepath.Join(work, "objects")}, work, [][]byte{[]byte("one\n"), []byte("two\n")}); err == nil {
+		t.Fatal("the command did not fail: the test does not run what it names")
+	}
+	for _, p := range stays {
+		if _, err := os.Lstat(p); err != nil {
+			t.Errorf("%s is gone: %v", p, err)
+		}
+	}
+	if now := everyFile(t, mine); fmt.Sprint(now) != fmt.Sprint(was) {
+		t.Errorf("the repository holds %v after the command died, want %v", now, was)
+	}
+}
