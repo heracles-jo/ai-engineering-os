@@ -1148,7 +1148,7 @@ PR #58(task P1-005C)이 main에 들어간 뒤에, branch `agent/P1-GATE-5`에서
 
 그래서 닫지 않았다: 상태를 READY에서 PARTIALLY_IMPLEMENTED로 고치고 `related_pr`(56), `related_commit`(`a1836d8`), `verification_evidence`(main에 있는 것과 "남은 것")를 채웠다. **나누지 않았다.** ADR-036 적용 세부 2는 "task 하나가 끝났는데 항목의 일부가 남으면 남은 것을 새 task에 잇거나 새 항목으로 나눈다"고 적고, 같은 ADR의 "한계" 5는 나누지 않으면 PARTIALLY_IMPLEMENTED로 남는다고 적는다. 새 항목은 새 번호를, 새 task는 task의 번호와 계획을 쓴다: 조정 agent가 이 기록에 새 번호를 쓰지 말라고 했고, 어느 쪽으로 할지는 조정 agent가 정한다. 그때까지: `related_task`는 P1-004K 그대로이고(끝난 몫은 그 task의 기록이다), 활성화 조건은 "지금 할 수 있다" 그대로이되 남은 줄을 맡은 task가 아직 없다고 적는다(남은 줄은 줄마다 오늘 할 수 있는 일이다. 그 말을 빼면 규칙 검사 R25가 `start_reading`을 둔 항목에 건다: 빼 보고 되돌렸다). 규칙 검사 R07은 열린 PARTIALLY_IMPLEMENTED 항목이 DONE인 task를 가리키는 것을 걸지 않는다.
 
-**2. 이 merge를 기다리던 것.** BL-277(task P1-004N)을 BLOCKED에서 READY로 다시 갈랐다: 막던 것은 PR #56의 merge 하나였고 task P1-004N의 `depends_on`(P1-004K)이 DONE이다. BL-275의 dependency 가운데 PR #56의 merge를 든 것(`reviewer B L6 (ADR-019의 몫)`의 줄)과 BL-276(task P1-004M)은 이 branch의 뒤의 기록 commit이 본다.
+**2. 이 merge를 기다리던 것.** BL-277(task P1-004N)을 BLOCKED에서 READY로 다시 갈랐다: 막던 것은 PR #56의 merge 하나였고 task P1-004N의 `depends_on`(P1-004K)이 DONE이다. BL-275의 dependency 가운데 PR #56의 merge를 든 것(`reviewer B L6 (ADR-019의 몫)`의 줄)과 BL-276(task P1-004M)은 이 branch의 뒤의 기록 commit이 본다. (2026-12-26 더함: 뒤의 기록 commit이 그 줄을 BL-278로 옮겼다. BL-276과 task P1-004M은 그대로다: [P1-004M의 증거](../P1-004M/README.md)의 "PR #58의 merge 뒤의 기록 (2026-12-26)".)
 
 **3. 장부.** [`review_findings.json`](review_findings.json)에 7차(마지막 확인, `179def3`)를 더했다. 이 기록의 작성자가 두 보고서의 전문을 읽었다(위 절은 PR의 댓글에서 옮겼다).
 
@@ -1162,3 +1162,14 @@ reviewer A는 이 회차에 읽지 않았다. 처분이 바뀐 둘은 앞의 처
 **4. 두 검사의 출력.** 이 directory의 `registry_rules_check.txt`와 `conservation_check.txt`는 PR #56의 기록 때의 것 그대로다. 이 기록의 출력은 그 기록의 증거 directory에 둔다.
 
 작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: 이 절을 실은 기록의 commit들(branch `agent/P1-GATE-5`).
+
+### 뒤의 기록이 고쳐 적은 것 (2026-12-26, 같은 branch의 다음 commit)
+
+장부의 reviewer B의 지적 둘의 처분이 바뀌었다. 닫은 것은 없다: reviewer B의 보고서는 `179def3`의 것이 마지막이다.
+
+| 지적 | 앞의 처분 | 지금 | 까닭 |
+|---|---|---|---|
+| R3-L1 (low) | `registered` (BL-275의 줄) | `fixed`: 고쳤고 낸 reviewer의 확인을 기다린다 | 그 단언은 PR #59(task P1-004M)가 고쳐 main에 있다(`c57fd0f`). 줄은 BL-275에 `evidence`와 함께 남아 있다 |
+| L6의 ADR-019의 몫 (low) | `registered` (BL-275의 줄) | `registered` (BL-278의 줄) | 막던 PR #56의 merge가 채워져 줄이 옮겨 갔다. ADR-019에 주석을 더한 변경은 아직 없다 |
+
+둘 다 앞의 처분을 `disposition.earlier`에 지닌다. 지금의 수: 지적 36(medium 6, low 30) 가운데 낸 reviewer가 닫은 것 29, 등록해 열려 있는 것 6, 고쳤고 확인을 기다리는 것 1. O1(medium)의 처분은 그대로다(등록, 닫히지 않음). task의 `delivery.approval`의 끝에 날짜를 단 문장을 더했다(PR #59의 `92d2210`의 확인 리뷰의 Claude reviewer의 L2: 머리의 "YES"는 소유자의 위임을 받은 쪽이 적은 승인의 기록이 있다는 뜻이다). 위의 "등록해 열려 있는 것 7, 고쳤다고 적고 확인을 기다리는 것 0"은 이 고침 전의 수다.

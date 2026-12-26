@@ -922,3 +922,14 @@ PR #58이 main에 들어간 뒤에, branch `agent/P1-GATE-5`에서 조정 agent�
 **리뷰의 장부.** [`review_findings.json`](review_findings.json)에 9차(확인, `eb02ed5`: 둘 다 PASS)를 더했다. merge 전에는 그 회차의 결과가 PR의 댓글에만 있었다(마지막 확인은 그 확인이 본 commit에 들어갈 수 없다). 닫힌 것 다섯: Codex CLI의 R4-L1·R4-L2, Claude reviewer의 N-1·L-3·L-4(두 보고서의 "Closing table"의 "CLOSED"). 새 지적 하나: Claude reviewer의 L-5(low). 그 reviewer가 같은 보고서에 날짜를 달아 덧붙인 글("L-5 is (b): residual work that is already carried by a registry line as it stands at eb02ed5.")을 `clarification`에 옮기고, 새 줄을 더하지 않고 BL-086의 그 줄을 가리키는 등록으로 적었다. 처분이 바뀐 다섯은 앞의 처분을 `disposition.earlier`에 지닌다. 지금의 수: 지적 46 가운데 낸 reviewer가 닫은 것 31, registry의 줄로 등록해 열려 있는 것 12, 고쳤다고 적고 확인을 기다리는 것 3(구현의 독립 리뷰 1차와 2차의 low 셋: reviewer B의 L8과 N1, reviewer A의 R2-L1. 앞의 commit들에 있던 그대로다). task P1-004J의 장부는 고치지 않았다: 그 회차에 그 장부의 지적 가운데 닫히거나 새로 난 것이 없다.
 
 **이 절이 하지 않은 것.** Codex CLI가 9차에 적은, 이 PR의 것이 아닌 앞의 기록 하나(task P1-003J의 `delivery`가 PR이 없다고 적는다)는 고치지 않았다: 그 task의 기록(PR #50의 branch)의 것이다. 작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: 이 절을 실은 기록의 commit들(branch `agent/P1-GATE-5`).
+
+### 계기가 이 기록이던 줄 둘 (2026-12-26, 같은 branch의 뒤의 commit)
+
+BL-281의 줄 가운데 둘은 계기가 "PR #58이 main에 들어간 뒤의 기록"이었다. 둘의 일을 했고 줄마다 `evidence`를 적었다. 줄은 지우지 않았고 항목은 나머지 줄 열로 SCHEDULED 그대로다. 낸 reviewer가 본 것은 아니다.
+
+| 줄 | 수용 기준 | 한 것 |
+|---|---|---|
+| `PR #58 기록 확인 리뷰(554d27e) / Claude reviewer L2` | (10) | 번호만 옮긴 commit 둘(`f9a6662`, `4a8e61a`)은 main의 이력에 없다: `git merge-base --is-ancestor`가 둘 다 1을 냈다([`delivery_check.txt`](delivery_check.txt)의 3). 두 PR은 squash로 들어왔다 |
+| `PR #58 기록 확인 리뷰(47b8a6d) / Claude reviewer L2` | (11) | task P1-004K는 DONE이다([증거](../P1-004K/README.md)). task P1-004M은 IN_REVIEW이고 까닭이 적혀 있다([증거](../P1-004M/README.md)의 "IN_REVIEW로 둔 까닭") |
+
+장부의 두 지적(4차와 5차의 Claude reviewer의 L2)에 `after_merge`를 더했다. 처분의 kind와 수는 그대로다. BL-279와 BL-282에는 계기가 이 기록인 줄이 없다(registry의 줄 1450개에서 "들어간 뒤의 기록"을 찾았다: 위의 둘뿐이다).
