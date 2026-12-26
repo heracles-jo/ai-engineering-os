@@ -765,8 +765,8 @@ code는 `3cddeee`(둘째 merge)의 것, 돌린 tree는 `95b0913`(그 위의 B5 �
 | 12 Worker의 두 directory 안의 다른 writer (Q-A, Q-B) | Codex R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H6의 이름으로 지우는 둘. R5-H1·R5-H2는 답과 상관없는 만큼 고쳤다(위) | 리뷰 4차 때 그대로 |
 | 14 맞바꾸기가 없는 file system의 범위 | Codex R5-H5(셋), R5-H6 | link·복사 절차 그대로 |
 | 16 downgrade | Codex R5-H9 | 장부 version 3을 제안으로 담았다(승인 대기) |
-| 21 시각만 바뀐 파일 (Q-C) | Codex R4-M5, R4-M6 | 리뷰 4차 때 그대로 |
-| 22 재시작, 큰 revision (Q-D) | Codex R4-M8 | 리뷰 4차 때 그대로 |
+| 21 시각만 바뀐 파일 (Q-C) | Codex R4-M5, R4-M6 | 리뷰 4차 때 그대로 (2026-12-26 추가) 소유자 결정 29의 6번이 정했다: 규칙과 12초를 유지하고, 쓰다 만 내용의 게시를 새로 허용하지 않는다. ADR-037 "결함 모델"의 2026-12-26 문단 |
+| 22 재시작, 큰 revision (Q-D) | Codex R4-M8 | 리뷰 4차 때 그대로 (2026-12-26 추가) 소유자 결정 29의 7번: 재시작은 30초 약속의 밖으로 정해졌다. 큰 revision은 예외가 아니고 두 Mac의 측정으로 판단한다(gate 전). ADR-037 "결함 모델"의 2026-12-26 문단 |
 | 13 상태 파일을 고침 (확인) | Codex R5-H3B, R5-H7A, R5-M3의 구성 | 답과 상관없이 싼 것을 했다(위의 `replay`, `readLedger`) |
 
 그 밖에 열린 것(구현자의 말): 놓기와 되돌리기에서의 "본 그 윗 directory" 규칙(지우기만 했다). 위 mutation 하나(`Doubt`를 지우는 뒤의 판단). matrix가 Q-A의 줄을 판정하지 않는 것. Syncer 쪽의 남는 것(모든 저장소에서 망가진 git, git의 최소 version, 같은 bytes의 파일이 `--theirs`를 지나는 것, 기다리는 제안 여덟이 저절로 쌓이는 순서를 만들지 않은 것). 쓰는 일이 실패한 경우의 지연이 30초 약속 안인지(ADR-037 "그 밖에 정해지지 않은 것").
@@ -814,10 +814,10 @@ ADR-037 "6회차: 승인을 기다리는 것" 그대로다: journal version 4와
 | R4-M2 Medium: 윗 directory가 옮겨져도 지움이 성공으로 끝난다 | 엔진 | `takeOut`: 파일이 없을 때 그 directory가 있는지 본다. 없으면 `apply.changed_meanwhile` | `TestR4CodexM2AParentMovedAwayDuringARemovalIsNotApplied` | 보았다 (적용된 것으로 적혔다) |
 | R4-M3 Medium: 보통 저장과 지움에 거짓 불확실 (관찰 둘) | 엔진 (둘째만) | 둘째 관찰: `unplace`·`withdraw`가 그 자리의 다른 것을 사용자의 것(`User`)으로 적는다. **첫째 관찰(멈춘 뒤 돌아온 저장의 표시)은 고치지 않았다: Q-A** | `TestR4CodexM3ADeletionAfterThePlacementIsAnOrdinaryChangeWhenUndone`(둘), 그리고 기대를 바꾼 `TestH3ARemovalBeforeTheUndoingIsNotUndone` | 둘째 관찰의 셋은 보았다. 첫째는 돌리지 않았다 |
 | R4-M4 Medium: 맞바꾸기·배타적 rename·link가 없는 곳에서 치우기가 끝나지 않는다 | 엔진 | `unlinkHeld`→`unlinkSeen`, `clean`(하나씩 옮길 수 없으면 통째로 보관), `giveHeld` | `TestR4CodexM4CleaningEndsWhereNothingIsRenamedOrLinked` | `d02c806` 그대로에서는 통과한다(staging 안의 rename과 link를 막는 seam이 없어 아무것도 막지 못한다: 빈 통과). seam만 더한 사본에서 "look 2: unsupported operation"으로 실패하는 것을 보았다 |
-| R4-M5 Medium: 조용한 시간의 두 순서가 쓰다 만 내용을 게시한다 | 없음 | **고치지 않았다: Q-C** (R4-M6과 함께 설 수 없다) | 두지 않았다 | 돌리지 않았다 |
-| R4-M6 Medium: 시각만 바뀌는 것이 끝난 저장을 한없이 늦춘다 | 없음 | **고치지 않았다: Q-C** | 두지 않았다 | 돌리지 않았다 |
+| R4-M5 Medium: 조용한 시간의 두 순서가 쓰다 만 내용을 게시한다 | 없음 | **고치지 않았다: Q-C** (R4-M6과 함께 설 수 없다) | 두지 않았다 | 돌리지 않았다 (2026-12-26 추가) 결정 29의 6번 뒤에도 code는 그대로다. **닫힌 것으로 세지 않는다**: 두 재현이 전부터 승인된 12초 정책의 한계(ADR-037 "남는 한계" 3·4)에 드는 경우이면 그 한계로 닫히고, 아니면 새 허용이 없으므로 결함으로 남는다. 다시 돌리지 않았다: reviewer가 9차에서 판정한다 |
+| R4-M6 Medium: 시각만 바뀌는 것이 끝난 저장을 한없이 늦춘다 | 없음 | **고치지 않았다: Q-C** | 두지 않았다 | 돌리지 않았다 (2026-12-26 추가) 결정 29의 6번이 그 규칙을 유지했다: 이 finding이 적은 동작은 이제 적힌 한계다(code의 변경이 아니라 결정이 닫는다). 규칙을 붙드는 test: `TestTheAgeOfAFileThatWasOnlyTouched`, `TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame`, `TestTouchingAFileDoesNotPutItOff` |
 | R4-M7 Medium: 여느 forbidden 게시가 거절의 보류를 지나친다 | Syncer 쪽 | `sync.go` `heldBack`(`holdKey`를 대신한다), `statementOf` | `r5s_refused_test.go` | 그 구현자의 보고: 여섯 look에 다섯 번 보냈다(이제 한 번) |
-| R4-M8 Medium: 30초 주장에 맞는 한계가 없다 | 없음 | **고치지 않았다: Q-D.** `P1_GATE_SMOKE.md`의 "모든 경우 28초"만 고쳤다(Claude R4-L2) | 두지 않았다 | 돌리지 않았다 |
+| R4-M8 Medium: 30초 주장에 맞는 한계가 없다 | 없음 | **고치지 않았다: Q-D.** `P1_GATE_SMOKE.md`의 "모든 경우 28초"만 고쳤다(Claude R4-L2) | 두지 않았다 | 돌리지 않았다 (2026-12-26 추가) 결정 29의 7·8번: 재시작과, 실제 disk I/O 오류·연결 장애의 경우는 30초 약속의 밖으로 정해졌다(그 부분은 닫힌다). **큰 revision의 부분은 열려 있다**: 예외가 아니고, 두 Mac에서 파일 1,000개와 그 이상의 revision을 두 방향으로 재어 30초 안임을 보이거나 넘으면 고쳐야 닫힌다(task 기록의 수용 기준, gate 전) |
 | R4-M9 Medium: `WaitDelay`가 git의 일시 실패를 한 시간 거절로 만든다 | Syncer 쪽 | `repo.go` `saidNo`(`has`·`ingest`·`whole`·`files`): 끝까지 돌아 0이 아닌 값으로 끝난 git만 답이다. `internal/gitexec`의 값은 건드리지 않았다(task 밖) | `r5s_git_test.go` | 그 구현자의 보고: 세 경우가 실패했다 |
 | R4-M10 Medium: matrix의 판정이 계약 위반을 통과시킨다 | 엔진 | `matrix_test.go`의 판정과 칸(아래 "matrix") | `TestPlacementInterleavings`, `TestR4CodexM10TheOracleSeesAMarkThatIsMissing`, `TestR4CodexM10AStopRightBeforeAMoveEndsTheRun`, `TestR4WhatIsProposedAfterAnOutcome` | `…AStopRightBeforeAMove…`의 stop 셋은 보았다(멈춤이 버려졌다). 나머지는 판정 자체의 test이거나 `d02c806`에서도 통과한다: 판정이 세졌다는 근거는 mutation이다(아래) |
 | "Durability" Medium: directory를 여는 오류를 지나친다, 새 윗 directory를 내리지 않는다, `keyfile.Replace` 뒤와 journal을 지운 뒤 directory를 내리지 않는다, `undo`가 `mark`보다 먼저 치운다 | 엔진 | `flushDirs`, `writeJSON`, `removeJournal`, `createLog`, `conclude` | `TestR4ADirectoryThatCannotBeFlushedIsAnError`, `TestR4TheMarkIsWrittenBeforeAnythingIsCleaned` | 둘 다 보았다. 윗 directory와 rename 뒤의 fsync는 **test가 없다**: 전원을 끊지 않고는 보이지 않는다(code만 있다) |
