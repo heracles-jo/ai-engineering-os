@@ -331,7 +331,7 @@ base branch(`agent/P1-004K-1`, `179def3`: `main` 61699d7을 담고 있다)를 me
 | diff의 파일 | 목록에 대어 읽은 것 |
 |---|---|
 | `docs/adr/ADR-019.md` (106행, 145행) | **승인을 구한다.** 승인된 ADR의 글에 "(2026-12-25에 더한 것, P1-004M)"으로 더한 것이다(결정 8의 첫 문단 끝, 한계 14의 끝). 앞의 승인된 글은 그대로다. 더한 글이 적는 것: 쓰기마다 10초가 무엇의 한도인가, 한 번의 쓰기가 끝나면 기한을 푼다는 것, HTTP/1.1의 끝 chunk의 기한, HTTP/2에서 연결의 쓰기가 막힌 경우에 결정 8의 두 문장과 결정 7의 "시작된 쓰기는 10초 안에 끝나거나 끊긴다", 한계 5의 "25초쯤"이 성립하지 않는다는 것, 끝 chunk의 기한과 종료 유예가 겹치는 경우. 값은 바꾸지 않았다. Codex CLI는 승인된 운영상의 약속을, 그 가운데 세션에 관한 한도를 한정하는 변경이어서 명시 승인이 맞다고 적었다 |
-| `internal/controlplane/events.go` | **승인을 구한다(무거운 쪽으로 넣었다).** event stream의 쓰기 기한을 거는 때와 푸는 때, HTTP/1.1의 끝 chunk에 따로 거는 기한. 인증, 세션, 권한의 줄은 바뀌지 않았다(세 reviewer가 그렇게 적었다). 세션이 끝난 stream이 언제 끝나는가에 닿는 동작이고 위 "승인"이 ADR의 글과 함께 든 것이다 |
+| `internal/controlplane/events.go` | **승인을 구한다(무거운 쪽으로 넣었다).** event stream의 쓰기 기한을 거는 때와 푸는 때, HTTP/1.1의 끝 chunk에 따로 거는 기한. 인증, 세션, 권한의 줄은 바뀌지 않았다(diff로 확인한 것이다: `git diff origin/main...HEAD -- internal/controlplane/events.go`의 더한 13줄과 뺀 2줄은 쓰기 기한을 걸고 푸는 줄과 주석이다. 2026-12-26 고침, Codex CLI의 R4-L3: 앞의 글은 "세 reviewer가 그렇게 적었다"였다. 세 reviewer가 함께 그렇게 적은 것으로 둘 근거가 없다: Codex CLI는 자기의 보고서 셋에 그 말이 없다고 적었다). 세션이 끝난 stream이 언제 끝나는가에 닿는 동작이고 위 "승인"이 ADR의 글과 함께 든 것이다 |
 | `internal/controlplane/events_tls_test.go`, `internal/controlplane/write_limit_test.go` | 해당하지 않는다고 읽었다. test 파일이다(앞의 것이 test 안에서 일회용 인증서를 만든다: 제품의 인증서 처리가 아니다) |
 | `context/evidence/P1-004M/`, 이 기록의 `context/` 파일(registry, task 기록, 감사 보고, 인계, 상태, 소유자 지시 36의 원문 기록) | 해당하지 않는다고 읽었다. 기록이다 |
 
@@ -346,6 +346,7 @@ diff에 없는 것: db/migrations, 계약(api/), 의존성(go.mod, go.sum), .git
 3. BL-275의 수용 기준 (7)(TLS로 뜬 Control Plane에 대한 재생 e2e의 구절)을 BL-048로 돌려보낸다.
 4. 이 기록이 더한 새 항목을 다시 가른다(막는 것이 풀린다).
 5. `delivery`의 `ci`, `review`, `approval`, `merged`, `main_verified`를 그때의 사실로 고친다.
+6. BL-109의 상태를 확인하고, 이 기록이 그 항목에 더한 `startBrowser`의 줄(`P1-004M의 구현자가 그 task의 경로 밖에서 본 것 / …`)을 다시 놓는다. 그 줄은 task P1-004K의 일이 아니다(BL-109의 `note`): 그 task를 DONE으로 적는 변경(PR #56의 merge 기록)이 BL-109를 닫거나 나눌 때, 오늘 시작할 수 있는 그 줄이 닫힌 항목에 남거나 충돌을 풀다 빠지지 않게 열린 항목에 둔다. (2026-12-26 더함, reviewer B의 R5-L2: 위 다섯에 이 일이 빠져 있었다. 더한 때의 사실: PR #56은 main에 들어왔고(`a1836d8`) 그 merge 기록은 아직 없다. BL-109는 READY이고 그 줄은 그 항목에 그대로 있다.)
 
 ### 돌린 검사와 둔 출력
 
@@ -391,3 +392,100 @@ Go test는 다시 돌리지 않았다: 이 기록은 code와 test를 건드리�
 - 받은 때(2026-12-24, 세션의 기록에 13:07 UTC)는 조정 agent가 알린 값이다: 기록 agent가 확인한 것이 아니다.
 - 빚을 적은 글들은 고치지 않았다(P1-004K의 날짜 단 문장들과 지시 37의 기록): 그때의 글이다. 갚았다는 문장은 이 절, 인계의 "P1-004M 인계", 상태의 P1-004M의 줄에 날짜를 달아 적었다.
 - 놓은 글은 기록이다: 그 내용을 다른 문서에 옮겨 적거나 지침에 반영하지 않았다. registry와 수는 이 commit으로 바뀌지 않는다(두 검사의 출력은 위의 것과 byte까지 같다).
+
+## merge의 차례의 준비 (2026-12-26)
+
+조정 agent가 맡긴 일이다. 쓴 것은 이 PR의 구현자도 앞 절의 기록 agent도 아닌 다른 agent(Claude)다. merge하지 않았다: 준비까지다.
+
+### 합친 것
+
+- PR #56(task P1-004K)이 main에 들어왔다(squash merge `a1836d8`, 2026-12-25T23:34:20Z). main을 합쳤다: merge commit `d1ec8f1`. 파일 여섯이 충돌했다(`context/ACTIVE_TASKS.yaml`, `context/BACKLOG.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, 감사 보고, `internal/controlplane/write_limit_test.go`). squash merge가 이력을 잇지 않아 git이 양쪽이 고친 것으로 본 것이다. 파일마다 main의 것이 이 branch가 이미 담은 PR #56의 head(`179def3`)의 것과 같다는 것을 확인하고(`git diff --quiet 179def3 origin/main -- 파일`: 여섯 다 차이 없음. main의 tree 전체도 `179def3`의 tree와 같다: `9ac1151`) 이 branch의 것을 두었다. 합친 tree는 합치기 전의 head `b8e3929`의 tree와 같다(`5a893f4`).
+- 이어 PR #60(task OPS-016)이 main에 들어왔다(squash merge `c9097a8`, 2026-12-25T23:49:57Z). 다시 합쳤다: merge commit `8a08e22`, 충돌 없음. 들어온 것은 그 PR이 main에 더한 파일 둘이다(`context/audits/2026-12-26_OWNER_INSTRUCTION_38.md`, `docs/adr/ADR-035.md`의 절 하나).
+- `git diff origin/main...HEAD --stat`(둘째 merge 뒤, 이 절의 기록 전): 이 PR의 파일 14개, 더한 2386줄과 뺀 30줄. 합치기 전(`origin/agent/P1-004K-1...b8e3929`)과 같은 14개다.
+
+### 고친 low 다섯
+
+두 reviewer가 `b8e3929`의 기록에서 낸 것이다(PR의 댓글 issuecomment-8047895904가 한 줄씩 적는다). 고친 글은 두 reviewer의 보고서의 원문을 읽고 적었다: 보고서는 저장소에 없고 조정 agent의 작업 directory에 있다. **고쳤다는 것은 닫은 것이 아니다: 낸 reviewer가 닫는다.** 고친 자리마다 날짜와 지적의 이름, 앞의 글을 적어 두었다.
+
+| 지적 | 낸 reviewer가 적은 것 | 고친 자리 | 고친 것 |
+|---|---|---|---|
+| R4-L1 (low) | Codex CLI: 장부의 마지막 회차의 "확인하지 않았다고 적은 것"이 Codex CLI가 제품의 Go test를 다시 돌리지 않았다고만 적어, 첫 보고에서 돌린 것을 빠뜨린다 | `review_findings.json`의 그 관찰의 `about` | 회차마다 나눠 적었다: 첫 보고(장부의 2차, `e4a7fe8`)에서 좁힌 Go test 여섯 묶음을 Go 1.27.5, darwin/arm64에서 돌려 모두 통과했다고 적은 것, 그 보고가 다시 돌리지 않았다고 적은 것, 둘째와 셋째 보고가 그 회차에 돌리지 않았다고 적은 것. 그 reviewer의 보고서 셋에서 옮겼다(첫 보고서 115–128행, 둘째 187행, 셋째 55행) |
+| R4-L2 (low) | Codex CLI: task의 `acceptance_result`의 끝 문장들이 commit된 pipe 위의 test가 연결의 재사용까지 보이는 것으로 읽힌다. 그 test들은 요청 하나를 보내고 응답과 EOF를 보며 재사용을 단언하지 않는다 | `context/ACTIVE_TASKS.yaml`의 task P1-004M의 `acceptance_result` | commit된 test가 제품의 값으로 보이는 것(깨끗이 끝나는 것과 기한의 동작)과 두 reviewer가 한도를 줄인 loopback의 실험에서 따로 본 것(연결의 재사용)을 갈라 적었다. `internal/controlplane/events_tls_test.go`를 읽어 확인했다: 요청은 연결마다 하나이고(`open`의 `RoundTrip` 한 번), 연결의 상태(`connState`)를 보는 단언은 두 종료 test(`TestHTTP1EventTermination`, `TestHTTP2EventTermination`)에만 있으며, 같은 연결로 보내는 다음 요청은 어디에도 없다 |
+| R4-L3 (low) | Codex CLI: 승인의 설명이 "인증, 세션, 권한의 줄은 바뀌지 않았다"를 세 reviewer가 그렇게 적었다고 한다. 자기의 보고서 셋에는 그 말이 없다. 그 사실 자체는 diff가 받친다 | task P1-004M의 `delivery.approval`, 위 "승인"의 표의 `events.go`의 행 | diff의 확인으로 고쳐 적었다: `git diff origin/main...HEAD -- internal/controlplane/events.go`는 더한 13줄과 뺀 2줄이고 쓰기 기한을 걸고 푸는 줄과 주석이다(이 절의 작성자가 읽었다) |
+| R5-L1 (low) | reviewer B: 새 항목의 `note`가 Codex CLI의 M1이 닫힌 회차를 3차로 적는다. 장부는 4차(`3c7a872`)다 | `context/BACKLOG.yaml`의 BL-278의 `note` (그 항목의 `updated_at`도 2026-12-26으로) | "3차"를 "4차"로. 같은 항목의 다른 두 곳의 "3차에 닫았다"는 reviewer B의 N1의 것이고 맞다: 그대로 두었다 |
+| R5-L2 (low) | reviewer B: "merge 뒤의 기록이 할 일"의 목록 셋(이 README, task의 `note`, 인계의 (나))에 BL-109에 더한 `startBrowser`의 줄을 다시 놓는 일이 빠졌다 | 위 "merge 뒤의 기록이 할 일"의 6, task P1-004M의 `note`의 (마), 인계 "P1-004M 인계"의 (나) | 그 일을 세 목록에 더했다 |
+
+장부(`review_findings.json`)에는 이 다섯을 지적으로 더하지 않았다: 장부가 적는 마지막 회차는 4차 그대로이고 `totals`의 수(지적 17)도 그대로다. `b8e3929`의 회차를 장부에 적을지는 조정 agent가 정한다.
+
+### 승인
+
+| | |
+|---|---|
+| 누가 | 소유자의 위임을 받은 쪽. 댓글은 저장소 소유자의 GitHub 계정으로 적혔고 자기를 이렇게 적는다: "이는 ChatGPT가 소유자 위임에 따라 남긴 결정 기록이며, 독립 reviewer의 추가 PASS 또는 미결 사항에 대한 포괄적 승인이 아닙니다. 범위가 실질적으로 변경되는 경우 기존 승인 정책을 적용합니다." |
+| 언제 | 2026-12-25T23:33:48Z (2026-12-26 08:33 +09:00) |
+| 어디 | https://github.com/heracles-jo/ai-engineering-os/pull/59#issuecomment-8079132265 |
+| 든 head | "대상 head: `b8e392906cd9ddd0c3334df71f3d8a5b25dd5399`" |
+| 든 범위 | "승인 범위: ADR-019 결정 8 및 한계 14 보완, Event Stream 쓰기 제한 적용 및 해제 방식(기존 10초 값 유지)" |
+| 위임의 기록 | [소유자 지시 39](../../audits/2026-12-26_OWNER_INSTRUCTION_39.md). 그 원문은 조정 agent가 건넨 글이다: 이 절의 작성자는 소유자의 말을 직접 확인하지 않았다 |
+
+**지금의 head는 그 댓글이 든 head(`b8e3929`)가 아니다.** 그 위에 commit 셋이 있다: main을 합친 `d1ec8f1`와 `8a08e22`, 그리고 이 절을 싣는 기록의 commit. 그 댓글은 이 일을 미리 적는다: "실제 merge는 기존 필수 검증, 최신 main 기준 및 보호 규칙, 선행 PR/Backlog 번호 정합성 조건을 모두 충족할 때만 진행합니다. 선행 PR을 먼저 main에 반영하고 현재 작업 방식대로 base를 갱신하여 필요한 영향 범위 검증과 CI를 마칩니다." 이 commit들이 그 일이다(먼저 들어온 PR #56과 그 뒤의 main을 합쳤고, 아래의 검사를 돌렸으며, CI는 올린 뒤에 돈다).
+
+승인 범위가 든 것은 `b8e3929`와 같다:
+
+- `git diff b8e3929 HEAD -- internal cmd web`: 비어 있다(제품 code와 test).
+- `git diff b8e3929 HEAD -- docs/adr/ADR-019.md`: 비어 있다(결정 8과 한계 14의 덧붙임).
+- `b8e3929`와 달라진 것은 둘뿐이다: main이 들여온 것(PR #60의 파일 둘: 소유자 지시 38의 원문 기록, `docs/adr/ADR-035.md`의 절 하나. 이 PR의 diff가 아니다)과 이 절의 기록(`context/` 아래의 기록 파일. 아래 "바꾼 파일").
+
+그 댓글은 "범위가 실질적으로 변경되는 경우 기존 승인 정책을 적용합니다"라고도 적는다. 위의 diff가 보이는 것은 여기까지이고, 그것으로 충분한지를 이 절이 판정하지 않는다.
+
+### 이 PR이 함께 싣는 기록
+
+- [소유자 지시 39](../../audits/2026-12-26_OWNER_INSTRUCTION_39.md)의 원문 기록(조정 agent가 건넨 글을 byte까지 그대로).
+- 먼저 들어온 PR #56(task P1-004K)의 merge 뒤의 사실: 그 task의 `delivery`, [`context/evidence/P1-004K/README.md`](../P1-004K/README.md)의 끝 절, [`delivery_check.txt`](../P1-004K/delivery_check.txt), 인계의 "P1-004K 인계"의 줄. **그 task는 DONE으로 적지 않았다**: 까닭과 남은 일은 그 README의 끝 절에 있다. registry는 그 merge 때문에 바뀐 것이 없다(BL-109, BL-275, BL-276, BL-277은 그대로다).
+
+### 수와 번호
+
+registry의 수는 그대로다: 항목 278, 열린 것 233, task 66. 이 절의 기록이 registry에서 바꾼 것은 BL-278의 `note`의 한 군데와 `updated_at`뿐이다. `incremental_checks`에 기록을 더하지 않았다(항목의 내용, 상태, 줄, 수가 바뀌지 않았다). 새 항목의 번호는 BL-278 그대로다: main의 마지막 항목은 BL-277이고 이 PR이 그 다음이다.
+
+### branch
+
+이 commit을 올린 다음 PR의 base를 `agent/P1-004K-1`에서 main으로 바꾼다. **PR #59를 merge할 때 branch `agent/P1-004M-1`을 지우지 않는다**: PR #57(task P1-004J)의 base가 그 branch이고 PR #58(task P1-005C)의 base는 PR #57의 branch다. base가 바뀐 뒤에는 `agent/P1-004K-1`을 base로 둔 열린 PR이 없다(2026-12-26에 `gh pr list`로 읽은 것: 열린 PR은 #50, #57, #58, #59이고 #57과 #58의 base는 위와 같다). 그 branch를 지울지는 이 기록이 정하지 않는다.
+
+### 바꾼 파일
+
+기록의 commit 하나가 바꾼 것이다(merge commit 둘은 위 "합친 것"). 제품 code, test, ADR, gate 파일, 검증 script는 없다.
+
+| 파일 | 바꾼 것 |
+|---|---|
+| `context/ACTIVE_TASKS.yaml` | task P1-004M: `acceptance_result`(R4-L2), `delivery.approval`(R4-L3과 승인의 기록을 가리키는 문장), `delivery.pr`(이 차례의 문장), `note`의 (마)(R5-L2). task P1-004K: `delivery`의 여섯 값과 `note`의 2026-12-26의 글. `status`는 둘 다 그대로다 |
+| `context/BACKLOG.yaml` | BL-278의 `note`의 한 군데(R5-L1)와 `updated_at` |
+| `context/HANDOFF.md` | "P1-004M 인계"의 (나)(R5-L2)와 2026-12-26의 줄, "P1-004K 인계"의 2026-12-26의 줄 |
+| `context/evidence/P1-004M/review_findings.json` | 4차의 관찰 "확인하지 않았다고 적은 것"의 `about`(R4-L1) |
+| `context/evidence/P1-004M/README.md` | "승인"의 표의 한 행(R4-L3), "merge 뒤의 기록이 할 일"의 6(R5-L2), 이 절 |
+| `context/evidence/P1-004K/README.md` | 끝 절 "merge 뒤의 기록 가운데 적은 것" |
+| `context/evidence/P1-004K/delivery_check.txt` | 새 파일 |
+| `context/audits/2026-12-26_OWNER_INSTRUCTION_39.md` | 새 파일 |
+
+`context/PROJECT_STATUS.md`, 감사 보고(`context/audits/2026-12-23_BACKLOG_AUDIT.md`), `docs/TRACEABILITY.csv`는 고치지 않았다: 상태와 수가 바뀌지 않았다.
+
+### 돌린 검사
+
+이 절의 표를 적기 바로 전의 tree에서의 결과다(그 뒤에 바뀐 것은 이 "바꾼 파일"과 "돌린 검사" 두 절뿐이다). 표를 적은 뒤에 `make check`를 뺀 나머지를 다시 돌렸고 같았다.
+
+| 한 것 | 결과 |
+|---|---|
+| `python3 scripts/validate_bundle.py` | 0, PASS |
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | 0, `total flagged: 0`, 항목 278, task 66, 쓰인 예외 넷 그대로. 표준 출력이 둔 [`registry_rules_check.txt`](registry_rules_check.txt)와 byte까지 같다(`cmp`): 둔 파일은 바뀌지 않았다 |
+| `python3 context/evidence/OPS-009/conservation_check.py` | 0, `flagged: 0`. 표준 출력이 둔 [`conservation_check.txt`](conservation_check.txt)와 byte까지 같다 |
+| `mise exec -- make check` | 0 (164초). Go package 25개 ok, web test 77개 통과, python test 66개와 67개 OK |
+| `git diff --check` | 0 |
+| `context/BACKLOG.yaml`, `context/ACTIVE_TASKS.yaml`, `review_findings.json`의 JSON 읽기 | 셋 다 읽힌다 |
+| 소유자 지시 39의 `text` 구역과 건네받은 글의 비교 | byte까지 같다(58행, 2685 byte) |
+| `git diff b8e3929 HEAD -- internal cmd web docs/adr/ADR-019.md` | 비어 있다 |
+| 더한 줄의 개인 정보 검사(home 경로, host 이름, 전자우편, IP, 작업 directory의 경로) | 0. 저장소의 공개 주소(PR 댓글의 URL)는 싣는다: 인계와 상태가 이미 같은 주소를 적는다 |
+
+Go test는 `make check`가 돌린 것이 전부다: 통합 test(`make test-integration`)와 e2e는 다시 돌리지 않았고 CI가 돌린다. 이 절의 commit들은 code와 test를 건드리지 않는다.
+
+### 읽은 reviewer가 없는 commit
+
+`b8e3929`까지는 두 reviewer(Codex CLI, reviewer B)가 기록의 범위를 통과로 냈다. 그 뒤의 셋은 어느 reviewer도 읽지 않았다: main을 합친 `d1ec8f1`(바꾼 내용 없음: tree가 `b8e3929`와 같다), main을 합친 `8a08e22`(PR #60의 파일 둘이 들어왔다), 이 절을 싣는 기록의 commit.
