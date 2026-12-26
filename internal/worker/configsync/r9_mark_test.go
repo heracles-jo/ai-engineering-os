@@ -3,6 +3,7 @@
 package configsync
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -27,6 +28,10 @@ func TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted(t *testing.T) {
 		"upper case with the line feed": "ABCDEF0123456789ABCDEF0123456789\n",
 		"a digit short":                 "abcdef0123456789abcdef012345678\n",
 		"empty":                         "",
+		// The very form of a mark, and no mark this record knows of: a
+		// person's file, or the mark of another record (Codex R10-H3 in
+		// round 11: it was deleted for its form).
+		"the form of a mark": "00000000000000000000000000000000\n",
 	}
 	cases := []string{"a directory with a file", "a file too large for a mark", "a link"}
 	for what := range notWritten {
@@ -73,5 +78,46 @@ func TestR9WhatStandsAtTheNameOfTheMarkIsNotDeleted(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// An ordinary upgrade: the mark main wrote and its record names is the
+// record's here too. The scope is followed as before, the mark is the same
+// file, nothing is kept aside and nothing published. So it is with the
+// record of this version.
+func TestR11TheMarkTheRecordNamesStaysOverAnUpgrade(t *testing.T) {
+	t.Parallel()
+	for _, version := range []int{2, ledgerVersion} {
+		t.Run(fmt.Sprintf("a record of version %d", version), func(t *testing.T) {
+			t.Parallel()
+			e, _ := twoPCs(t, map[string]string{"a.md": "a\n"})
+			at := e.path("personal/" + markFile)
+			mark, id := fileHolds(t, at), trueID(t, at)
+			e.editRecord(e.personal, func(m map[string]any) { m["version"] = version })
+			e.restart()
+			e.plane.publish(e.personal, map[string]string{"a.md": "a2\n"})
+			e.looks(3)
+			e.wantFiles(map[string]string{"personal/a.md": "a2\n"})
+			e.nothingPublished()
+			if got := fileHolds(t, at); got != mark || trueID(t, at) != id || strings.TrimSpace(mark) != e.ledger(e.personal).Dir {
+				t.Errorf("the mark is %q, was %q; the record names %q", got, mark, e.ledger(e.personal).Dir)
+			}
+			if kept := e.keptOf("personal"); len(kept) != 0 {
+				t.Errorf("kept aside: %v", kept)
+			}
+		})
+	}
+}
+
+// A directory with nothing at the name of the mark is marked, and nothing
+// is made in it to keep anything in.
+func TestR11MarkingLeavesNothingBeside(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"a.md": "A\n"})
+	e.looks(2)
+	if is := everything(t, e.path("personal")); len(is) != 3 || is[markFile] == "" || is["a.md"] != "A\n" {
+		t.Errorf("the directory holds %v, want the mark and the file", is)
 	}
 }

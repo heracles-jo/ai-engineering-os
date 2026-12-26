@@ -102,7 +102,12 @@ func TestADirectoryThatIsNotTheOneOfTheRecord(t *testing.T) {
 		}
 		e.looks(3)
 		e.nothingPublished()
-		e.wantFiles(want)
+		e.wantFilesButKept(want)
+		// The record is of the empty directory by now: the mark that
+		// came back is not the one it names.
+		if kept := e.keptOf("personal"); len(kept) != 1 || kept[0].path != markFile {
+			t.Errorf("kept aside: %v, want the mark that came back", kept)
+		}
 		e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
 		other.looks(2)
 		other.wantFiles(want)

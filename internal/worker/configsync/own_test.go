@@ -295,8 +295,13 @@ func TestALostRecordNeitherRemovesNorBringsBack(t *testing.T) {
 		t.Fatalf("a PC without a record published: %+v", e.plane.published)
 	}
 	// What it lacked is written again; what was removed elsewhere stays
-	// here as a file of this PC, held, and is in no revision.
-	e.wantFiles(map[string]string{"personal/a.md": "a\n", "personal/b.md": "b\n", "personal/removed.md": "old\n"})
+	// here as a file of this PC, held, and is in no revision. The mark of
+	// the record that was lost is no longer known for the Worker's: it is
+	// kept, and another is written.
+	if kept := e.keptOf("personal"); len(kept) != 1 || kept[0].path != markFile {
+		t.Errorf("kept aside: %v, want the mark of before", kept)
+	}
+	e.wantFilesButKept(map[string]string{"personal/a.md": "a\n", "personal/b.md": "b\n", "personal/removed.md": "old\n"})
 	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Unsynced: 1})
 	if e.personal.Head != head {
 		t.Fatal("the head moved")
