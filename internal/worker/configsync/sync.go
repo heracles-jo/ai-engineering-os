@@ -1080,17 +1080,15 @@ type pathAge struct {
 	since  time.Time
 	size   int64 // of the content the look read
 	// stamp is the stamp of the file the look read (stampOf). A look that
-	// finds the same content in a file written again since (another
-	// stamp.written: its size or its modification time) found content
-	// that did not stay as it was, and its age begins again, whatever a
-	// glance read in the file in between: a writer passes through the same
-	// content at every save (the empty file after its truncation, the
-	// first part of what it writes), and a glance that reads it there
-	// knows nothing of the time before. A file whose times alone were set
-	// cannot be told from one written again with the same content, and
-	// begins again too. One that finds only stamp.all changed (the file's
-	// mode, owner or links) found the file's content as it was: the age
-	// goes on.
+	// finds the same content in a file with another stamp found content
+	// that is not known to have stayed as it was, and its age begins
+	// again, whatever a glance read in the file in between: a writer
+	// passes through the same content at every save (the empty file after
+	// its truncation, the first part of what it writes), and a glance
+	// that reads it there knows nothing of the time before. A file whose
+	// times, mode, owner or links alone changed cannot be told from one
+	// written again with the same content and its modification time set
+	// back, and begins again too.
 	stamp fileStamp
 	// whole says the file was seen to arrive whole (Syncer.whole): it is
 	// ripe after confirmAge, not unsureAge.
@@ -1221,15 +1219,13 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		case a.stamp.all == stamp.all:
 			// The very file the look before read, which nobody wrote
 			// since.
-		case a.stamp.written == stamp.written:
-			// Its mode, its owner or its links changed (what a write
-			// changes of a file is as it was): the content stayed. It is
-			// no longer the file a glance saw arrive whole (M1).
-			a.stamp, a.whole = stamp, s.arrived(p, stamp.all, digest)
 		default:
-			// Written again since the look before, or its times set: the
-			// same content found again is not content that stayed. Its
-			// age begins again.
+			// Written again since the look before, or its times, its
+			// mode, its owner or its links changed: the same content
+			// found again is not known to be content that stayed (a
+			// writer that sets the modification time back leaves the
+			// file as one whose mode alone changed). Its age begins
+			// again.
 			a.since, a.stamp, a.whole, a.look = now, stamp, s.arrived(p, stamp.all, digest), s.look
 		}
 		ages[p] = a

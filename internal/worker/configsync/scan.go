@@ -215,16 +215,11 @@ type fileStamp struct {
 	// modification time. Two looks that find the same content under the
 	// same all found a file nobody wrote in between.
 	all string
-	// written is which file it is, its size and its modification time:
-	// what a write changes, unless a program sets the time back after it.
-	// A change of the file's mode, owner or links leaves it as it was.
-	written string
 }
 
 // stampOf is the stamp of the file info tells of.
 func stampOf(info fs.FileInfo) fileStamp {
-	written := fmt.Sprintf("%s %d %d", fileID(info), info.Size(), info.ModTime().UnixNano())
-	return fileStamp{all: written + inode(info), written: written}
+	return fileStamp{all: fmt.Sprintf("%s %d %d", fileID(info), info.Size(), info.ModTime().UnixNano()) + inode(info)}
 }
 
 // Why a file of the directory is not sent, where no rule of a revision

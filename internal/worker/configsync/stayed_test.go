@@ -21,7 +21,7 @@ func writtenAgain(t *testing.T, p, content, was string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if stampOf(info).written != was {
+		if stampOf(info).all != was {
 			return
 		}
 	}
@@ -34,7 +34,7 @@ func stampAt(t *testing.T, p string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return stampOf(info).written
+	return stampOf(info).all
 }
 
 // Two looks that find the same content are not two sightings of a file
