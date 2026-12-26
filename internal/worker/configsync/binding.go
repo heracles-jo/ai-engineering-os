@@ -7,11 +7,12 @@ import (
 )
 
 // An application that did not end is bound to the directory it was made
-// in (ADR-037 J5/J7, Codex R6-H1 and R7-H1). Its journal says which: Root,
-// the identity of that directory (tree.self, from the handle the Worker
-// held), and Dir, the mark of the owner's own directory (tree.mark), which
-// binds it where the system gives no identity (bind writes both, and
-// nothing else does). ownJournal is the one place where a journal is
+// in (ADR-037 J5/J7, Codex R6-H1, R7-H1 and R9-H3). Its journal says
+// which: Root, the identity of that directory (tree.self, from the handle
+// the Worker held), and Dir, the mark of the owner's own directory
+// (tree.mark). Each that the journal has must be the directory's now
+// (bind writes both, and nothing else does): an identity can be given
+// again to a directory made anew, and a mark can be copied into another. ownJournal is the one place where a journal is
 // judged for action: takeUp and the stalled branch of
 // a look ask it, and nothing is done with a journal it does not accept.
 // The commands, which never act on a journal, refuse any (openLocked,
@@ -55,7 +56,7 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 		return nil, err
 	}
 	mark := ""
-	if j.Root == "" && j.Dir != "" {
+	if j.Dir != "" {
 		if mark, err = t.mark(); err != nil {
 			return nil, err
 		}
@@ -66,28 +67,36 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 	return j, nil
 }
 
+// errUnmarked is why a journal of the owner's own directory is not taken
+// up in a directory that has the identity the journal names and not its
+// mark: the mark is gone, or is another. A directory made anew can be
+// given the identity of the one before it; it has no mark of that one.
+// Where it is the journal's own directory after all (the mark was removed
+// in place), writing the mark back is what ends this.
+var errUnmarked = errors.New("the directory has not the mark the application was made under (" + markFile + " is gone or is another): if it is that very directory, write the journal's \"dir\" back into " + markFile + "; see docs/runbooks/RECOVERY.md 'journal이 다른 directory의 것이다'")
+
 // owns says whether a journal of the directory root (its identity, "" for
 // none) marked dir ("" for none) is of the directory here, marked mark:
-// nil when it is. The root decides where the journal has one: the mark is
-// not asked then, so a mark removed in place leaves the journal to be
-// taken up. The mark decides where there is no root. A journal with
-// neither (written before, or of the shared directory where the system
-// gives no identity) is bound to nothing.
+// nil when it is. Each of the two the journal has must hold: the identity
+// where it has one, and the mark where it has one (the owner's own
+// directory). Either alone is not proof against the other's evidence: a
+// directory made anew at the path can have the identity again and has no
+// mark (Codex R9-H3); a directory copied with its mark has another
+// identity (R6-H1). A journal with neither (written before, or of the
+// shared directory where the system gives no identity) is bound to
+// nothing.
 func owns(root, dir, here, mark string) error {
-	switch {
-	case root != "":
-		if root == here {
-			return nil
-		}
+	if root != "" && root != here {
 		if remounted(root, here) {
 			return fmt.Errorf("%w; %w", errOtherDirectory, errRemounted)
 		}
 		return errOtherDirectory
-	case dir != "":
-		if dir == mark {
-			return nil
+	}
+	if dir != "" && dir != mark {
+		if root == "" {
+			return errOtherDirectory
 		}
-		return errOtherDirectory
+		return fmt.Errorf("%w; %w", errOtherDirectory, errUnmarked)
 	}
 	return nil
 }
