@@ -156,6 +156,64 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## main `14ac171`을 합친 뒤의 맞춤 (2026-12-26)
+
+조정 agent가 후보 `14cfc0e` 위에 main `14ac171`을 합쳤다(merge commit `c0d28af`: 겹친 자리 없이 자동으로 합쳐졌다고 알려 왔다. 이 branch가 main과 갈라진 자리는 `b0eca3d`였다). 그 tree에서 조정 agent가 돌린 `context/evidence/OPS-009/registry_rules_check.py`가 스물셋을 냈다(R12 다섯, R17 셋, R23 열다섯). 아래는 그 맞춤이고 구현한 agent의 기록이다: **독립 검증이 아니다.** 제품 code와 test는 바꾸지 않았다.
+
+| commit | 한 일 |
+|---|---|
+| `c6fc1ee` | 승인된 ADR의 한계 줄 둘을 승인된 글로 되돌리고 이 branch의 글을 그 뒤에 두었다(아래 "한계 줄") |
+| 이 기록의 commit | registry의 자리 셋, task 기록의 첫 낱말 다섯, `incremental_checks`의 한 줄, 검사의 출력, 이 절 |
+
+### registry와 task 기록
+
+- **R17 셋, R23 열다섯.** BL-089, BL-090, BL-094의 `approval_basis`가 `docs/adr/ADR-016.md:167`의 글을 든다. 그 글("9. 한계들(특히 2번 줄 단위 병합, 14번 파일↔directory 전환, 16번 번갈아 게시, 19번 놓는 순간의 저장).")은 이 branch에서 168행에 있고 main의 167행과 byte까지 같다(`cmp`): 이 branch가 그 위, 한계 19 아래에 한 줄을 더해 한 줄 내려갔다. 세 곳의 `source`의 줄 번호만 고쳤다. `words`, `covers`, 항목의 내용·상태·줄·수는 그대로다. `updated`와 항목의 `updated_at`은 건드리지 않았다.
+- **R12 다섯.** task P1-003J의 `delivery`의 다섯 칸이 ADR-029 결정 5의 네 낱말(`YES`·`NO`·`PENDING`·`N/A`)로 시작하지 않았다(`PARTIAL` 넷, `FAIL` 하나). 첫 낱말을 지금의 사실로 고쳤고 그 뒤의 글은 그대로 두었다: `implemented` PENDING(구현은 commit되어 있으나 리뷰 9차와 소유자가 정하지 않은 행이 남았다), `tested` PENDING(두 Mac의 재측정 전), `ci` PENDING(지금의 head의 run이 없다: push 전), `review` NO(8차까지 통과가 아니고 지금의 head는 리뷰되지 않았다), `approval` PENDING(merge의 명시 승인은 요청 전).
+- registry의 `incremental_checks`에 한 줄을 더했다(ADR-036 적용 세부 9: registry나 task 목록을 고치는 변경의 작성자가 읽기만 하는 검사 둘을 돌려 그 출력을 둔다).
+- **하지 않은 것.** 파일 시스템 호환성의 backlog 후보 여섯(결정 29의 4번)은 등록하지 않았다: 번호는 조정 agent가 merge의 차례에 준다. 아래 "덧붙인 줄"의 `covers`도 고치지 않았다.
+
+### 한계 줄 (`c6fc1ee`)
+
+`context/evidence/OPS-009/adr_limits_check.py`는 승인된 ADR의 한계 줄을 승인 commit의 것과 견준다. `c0d28af`에서 그것이 이 branch의 줄 둘을 "rewritten"(승인된 문장이 줄 안에 온전히 서 있지 않다)으로 읽었다: main에서는 아니다. 둘 다 이 PR의 앞선 회차의 commit이 줄 안을 고친 것이다(결정 29의 구현이 아니다).
+
+- **ADR-015 한계 7**(`95de011`): 승인된 두 구절("임시 파일을 지운다.", "잘못된 내용이 자리에 남지는 않게 했다(놓기 직전과 직후에 hash를 확인하고, 다르면 되돌린다).")을 지금의 동작의 글로 바꿔 놓았었다. registry의 BL-089(받아들인 한계)의 줄 하나가 이 한계에 기댄다. main의 줄을 byte까지 그대로 되돌리고(script가 견주었다), 이 branch가 적던 두 사실을 그 뒤에 날짜 있는 주로 두었다(2026-12-24, P1-003J, ADR-037 A 5, 소유자 결정 28).
+- **ADR-034 한계 2**(`8d91701`): 줄의 첫 문장 뒤에 ADR-037 결정 C의 문장을 끼워 넣었었다. 승인된 문장은 모두 있었으나 한 덩어리가 아니었다. 그 문장을 줄 끝으로 옮겼다. 낱말은 바뀌지 않았다.
+
+조정 agent가 둘 다 그렇게 하라고 정했다(승인된 글을 승인된 꼴로 되돌리는 것이다). 고친 뒤 `adr_limits_check.py HEAD`가 이 branch가 건드린 한계마다 내는 줄(main `14ac171`의 출력과 다른 줄 전부):
+
+| ADR | main `14ac171` | 이 branch (`c6fc1ee`) |
+|---|---|---|
+| ADR-015 | edited: 한계 3, 한계 7 (둘 다 appended) | edited: 한계 3, 한계 7, 한계 8 — 한계 7 appended(main과 같다), **한계 8 appended** |
+| ADR-016 | edited: 한계 11, 한계 17 (둘 다 appended) | edited: 한계 7, 한계 11, 한계 17 — **한계 7 appended** |
+| ADR-034 | edited: 한계 1 (appended) | edited: 한계 1, 한계 2, 한계 14 — **한계 2 appended, 한계 14 appended** |
+| 합 | same 297, edited 22(appended 16, rewritten 6) | same 293, edited 26(appended 20, rewritten 6) |
+
+이 branch가 더한 넷은 모두 appended다. rewritten 여섯은 main의 것 그대로이고 이 branch의 것이 아니다(두 출력에서 그 줄들이 같다).
+
+### 덧붙인 줄: merge의 차례에 registry가 맞출 글 (고치지 않았다)
+
+- **ADR-016 한계 7**(ADR-037 결정 B의 주가 덧붙었다). BL-094의 줄 "7"이 이 한계다. 그 항목의 `covers`는 "이 항목의 한계 줄은 승인이 가리키는 commit과 지금의 main에서 글자까지 같다 … (뒤에 고쳐진 줄은 한계 11이고 이 항목에 없다)"고 적는다: 이 branch가 main에 들어가면 한계 7도 뒤에 덧붙은 줄이다(승인된 문장은 온전하다).
+- **ADR-015 한계 8**(ADR-037 A로 닫혔다는 글이 덧붙었다). BL-093의 줄(4·5·9·10·12·13·14·15)에 없다. BL-069(열린 항목, task P1-003J)가 이 한계를 든다: 닫는 변경에서 본다.
+- **ADR-034 한계 2·14**(ADR-037 결정 C와 B의 글이 덧붙었다). 받아들인 한계의 항목이 드는 한계가 아니다(BL-099는 한계 4·5). 열린 BL-189(한계 2)와 BL-070(한계 14)이 든다.
+- **ADR-015 한계 7**: main과 같이 appended이고 주가 하나 늘었다. BL-089의 줄의 근거(ADR-015 "승인받는 것" 5)는 그대로다.
+
+### main의 기록과의 대조
+
+main이 `b0eca3d` 뒤에 더한 글 가운데 P1-003J를 말하는 것(`context/HANDOFF.md`, `context/PROJECT_STATUS.md`, `context/gates/P1_GATE.md`, 감사 보고, 소유자 지시의 원문)을 읽었다. 그 글들은 날짜가 있는 그때의 기록이다(2026-12-24의 gate 보고서와 그 리뷰: P1-003J는 IN_PROGRESS, 그때 PR 없음, gate 전 필수). 이 branch의 기록과 어긋나는 사실을 찾지 못했다. 이 branch는 그 세 파일을 고치지 않는다(main과 같다). gate 보고서의 "P1-003J | 없음 | …"의 줄처럼 그때의 상태를 적은 줄은 gate의 재판정 때 다시 쓰인다(그 보고서가 그렇게 적는다).
+
+### 실행한 명령과 결과 (이 기록의 tree, macOS arm64)
+
+| 명령 | 종료 상태와 결과 |
+|---|---|
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | 0, `total flagged: 0`, 항목 280, task 66, 쓰인 예외 넷. 출력: [`registry_rules_check.txt`](registry_rules_check.txt)(표준 출력 그대로) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | 0, `flagged: 0`. 출력: [`conservation_check.txt`](conservation_check.txt) |
+| `python3 context/evidence/OPS-009/adr_limits_check.py HEAD`(`c6fc1ee`)와 `… origin/main`(`14ac171`) | 둘 다 0. 앞의 것의 출력: [`adr_limits_check_head.txt`](adr_limits_check_head.txt). 다른 줄은 위 표가 전부다 |
+| `mise exec -- make docs-check` | 0: `validate_bundle.py` PASS, `scripts/test_pr_audit.py` 66 tests OK |
+| `git diff --check`(작업 tree, 그리고 `14ac171..HEAD`) | 0, 출력 없음 |
+| `go build ./...`, `go vet ./internal/worker/... ./cmd/worker/...` | 조정 agent가 `c0d28af`에서 돌렸다고 알려 왔다(통과). 이 agent는 이 차례에 code를 바꾸지 않았고 다시 돌리지 않았다 |
+
+`context/evidence/OPS-009/`의 둔 출력(`registry_rules_check.txt`, `adr_limits_check.txt`)은 그 task 때의 것이고 다시 내지 않았다.
+
 ## 소유자 결정 29의 1·2·3·4·9번의 구현 (`130f7c7` 뒤의 commit, 9차 리뷰 전)
 
 2026-12-26. 소유자 결정 29(글 셋: [기록](../../audits/2026-12-26_OWNER_DECISION_29.md))가 결함 모델의 행 5, 행 12(Q-A, Q-B), 행 14와 scope 안의 빈 directory를 정했다. 이 절은 그것을 구현한 agent의 기록이고 **독립 검증이 아니다.** 결정이 code에서 무엇이 되었는지의 원본은 ADR-037 "결함 모델"의 "(2026-12-26 추가) 행 5·12·14와 scope 안의 빈 directory"이고, 사용자가 보는 글과 할 일은 RECOVERY의 "`config status`가 `NOT SYNCED`를 말한다"와 "scope directory에 `.aeos-kept/`가 생겼다"다.
