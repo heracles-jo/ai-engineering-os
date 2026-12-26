@@ -104,3 +104,41 @@ func TestR9AnEndingHoldsFewDirectoriesOpen(t *testing.T) {
 		t.Errorf("the record names %q (want %q); %d files (want %d), %d empty directories, left of the Worker's: %v", got, commit, len(files), len(want), len(empty), hidden)
 	}
 }
+
+// The ending makes the names durable in every directory the application
+// changed, a group at a time (flushGroup): in those of the last group as
+// in those of the first. A mutant that flushed the first group and left
+// the rest passed every other test, since no test stops the machine; this
+// one counts, at the seam of the flush, the directories that were opened
+// for it.
+func TestAnEndingFlushesEveryDirectoryItChanged(t *testing.T) {
+	t.Parallel()
+	const dirs = 2*flushGroup + 44
+	b := protoBatch{name: "more directories than one group", from: map[string]string{"top.md": "t\n"}}
+	for i := range dirs {
+		p := fmt.Sprintf("d%04d/f.md", i)
+		b.from[p] = "A\n"
+		b.changes = append(b.changes, [2]string{p, "B\n"})
+	}
+	c := newProtoCell(t, b, false, false)
+	c.synced = true
+	c.run(protoFault{at: -1})
+	if c.journal() || c.record().GitCommit != "to" {
+		t.Fatalf("the journal is left (%v), the record names %q: the application did not end", c.journal(), c.record().GitCommit)
+	}
+	flushed := map[string]bool{}
+	for _, e := range c.runs[0] {
+		if e.step == "flushdir" {
+			flushed[e.path] = true
+		}
+	}
+	missing := 0
+	for i := range dirs {
+		if !flushed[fmt.Sprintf("d%04d", i)] {
+			missing++
+		}
+	}
+	if missing != 0 || !flushed["."] || !flushed[tmpDir] {
+		t.Fatalf("of %d directories the application changed, %d were not flushed at its ending; the top %v, the staging directory %v", dirs, missing, flushed["."], flushed[tmpDir])
+	}
+}
