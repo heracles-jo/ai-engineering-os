@@ -8,3 +8,7 @@ import "io/fs"
 // there a glance sees sizes, modes and modification times only, and a
 // write that keeps all three is seen by the look at the interval.
 func inode(fs.FileInfo) string { return "" }
+
+// fileID is nothing there too: every change is taken as one that may still
+// be being written (ADR-037 C).
+func fileID(fs.FileInfo) string { return "" }

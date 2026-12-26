@@ -30,6 +30,7 @@ const committer = "aeos-worker <worker@aeos.invalid>"
 type proposal struct {
 	commit string
 	bundle []byte
+	at     int64 // the time the commit says it was made
 }
 
 // tree returns the files of a commit by path with the blob each is, the
@@ -153,24 +154,97 @@ func (n *node) levels() [][]*node {
 	}
 }
 
+// store writes contents as objects where view writes them, and returns
+// the name git gave each, in their order. One command writes all of them
+// into one pack (git fast-import): what it costs grows with the bytes,
+// which a revision bounds (configspec.MaxTotalBytes), and hardly with the
+// number of files. (With a command that writes each file as an object of
+// its own, two thousand new files on a busy PC took longer than the
+// deadline every git command has, at every look, and were never
+// published.) The pack is kept as a pack whatever its size: the objects
+// are sent as it holds them (propose).
+//
+// The names are read from what git wrote when it ended (its marks). A
+// command that did not end, or ended without a name for every content,
+// is an error: nothing is concluded from part of it.
+func (r repo) store(ctx context.Context, view gitexec.View, work string, contents [][]byte) ([]string, error) {
+	var stream bytes.Buffer
+	for i, data := range contents {
+		fmt.Fprintf(&stream, "blob\nmark :%d\ndata %d\n", i+1, len(data))
+		stream.Write(data)
+		stream.WriteByte('\n')
+	}
+	marks := filepath.Join(work, "marks")
+	if _, err := r.git.Run(ctx, view, &stream, "-c", "fastimport.unpackLimit=0", "fast-import", "--quiet", "--export-marks="+marks); err != nil {
+		r.dropCrashReports()
+		return nil, err
+	}
+	listed, err := os.ReadFile(marks)
+	if err != nil {
+		return nil, fmt.Errorf("configsync: read what git wrote of the proposal: %w", err)
+	}
+	ids := make([]string, len(contents))
+	named := 0
+	for _, line := range strings.Split(strings.TrimSpace(string(listed)), "\n") {
+		mark, id, found := strings.Cut(line, " ")
+		n, err := strconv.Atoi(strings.TrimPrefix(mark, ":"))
+		if !found || err != nil || !strings.HasPrefix(mark, ":") || n < 1 || n > len(ids) || ids[n-1] != "" || !gitexec.IsObjectID(id) {
+			return nil, errors.New("configsync: git did not name the files of the proposal as it was asked to")
+		}
+		ids[n-1] = id
+		named++
+	}
+	if named != len(ids) {
+		return nil, errors.New("configsync: git did not write every file of the proposal")
+	}
+	return ids, nil
+}
+
+// dropCrashReports removes what a command that died (a full disk) left of
+// itself in the repository, one report for every look: the repository
+// holds nothing the Worker made, and the error says what was wrong. The
+// repository's own directory is read, and only an ordinary file of the
+// exact name git gives a report goes: fast_import_crash_ and the number of
+// the process. (Asked of the path as a pattern, the reports of another
+// directory were named and removed: Codex R11-H3.)
+func (r repo) dropCrashReports() {
+	entries, err := os.ReadDir(r.dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		pid, report := strings.CutPrefix(e.Name(), "fast_import_crash_")
+		if report && pid != "" && strings.Trim(pid, "0123456789") == "" && e.Type().IsRegular() {
+			_ = os.Remove(filepath.Join(r.dir, e.Name()))
+		}
+	}
+}
+
 // propose builds the commit that holds the revision l follows with the
 // changes of lc made to it, on that revision's commit, and returns it as a
 // bundle (ADR-016, decision 5). The objects are made in a directory of
-// their own that is removed again: the Worker's repository holds what it
-// was sent and nothing it made.
-func (s *Syncer) propose(ctx context.Context, dir string, r repo, l ledger, lc local) (proposal, error) {
+// their own that is removed again, whatever comes of it: the Worker's
+// repository holds what it was sent and nothing it made, and a proposal
+// holds nothing but what this look read (every look builds its objects
+// anew, in a directory that was empty). at is the time the commit says it
+// was made, 0 for now: the same changes on the same revision at the same
+// time are the same commit.
+func (s *Syncer) propose(ctx context.Context, dir string, r repo, l ledger, lc local, at int64) (made proposal, err error) {
 	out := filepath.Join(dir, outgoingDir)
+	objects := filepath.Join(out, "objects")
 	if err := os.RemoveAll(out); err != nil {
 		return proposal{}, fmt.Errorf("configsync: prepare a proposal: %w", err)
 	}
 	defer os.RemoveAll(out)
-	objects, files := filepath.Join(out, "objects"), filepath.Join(out, "files")
-	for _, d := range []string{out, objects, files} {
+	for _, d := range []string{out, objects} {
 		if err := keyfile.MakeDir(d); err != nil {
 			return proposal{}, err
 		}
 	}
 	view := gitexec.View{GitDir: r.dir, Quarantine: objects}
+	// named are the objects of the commit this look made: the content it
+	// read, the directories of that, and the commit.
+	var named []string
 
 	// The files the commit holds: those of the revision, by the blobs it
 	// has for them, with the changes made.
@@ -208,24 +282,12 @@ func (s *Syncer) propose(ctx context.Context, dir string, r repo, l ledger, lc l
 	sort.Strings(fresh)
 	manifest, _ := configspec.BuildManifestOfSums(sums)
 
-	// The new content, written once and handed to git by name: one
-	// command for all of it.
-	var names bytes.Buffer
-	for i, data := range append(contentsOf(lc, fresh), manifest) {
-		name := filepath.Join(files, strconv.Itoa(i))
-		if err := os.WriteFile(name, data, 0o600); err != nil {
-			return proposal{}, fmt.Errorf("configsync: prepare a proposal: %w", err)
-		}
-		names.WriteString(name + "\n")
-	}
-	written, err := r.git.Run(ctx, view, &names, "hash-object", "-w", "--no-filters", "--stdin-paths")
+	// The new content, and the manifest of the whole.
+	ids, err := r.store(ctx, view, out, append(contentsOf(lc, fresh), manifest))
 	if err != nil {
 		return proposal{}, err
 	}
-	ids := strings.Fields(string(written))
-	if len(ids) != len(fresh)+1 {
-		return proposal{}, errors.New("configsync: git did not write every file of the proposal")
-	}
+	named = append(named, ids...)
 	for i, path := range fresh {
 		blobOf[path] = ids[i]
 	}
@@ -261,6 +323,7 @@ func (s *Syncer) propose(ctx context.Context, dir string, r repo, l ledger, lc l
 		for i, dir := range levels[depth] {
 			dir.id = trees[i]
 		}
+		named = append(named, trees...)
 	}
 
 	var commit bytes.Buffer
@@ -268,38 +331,24 @@ func (s *Syncer) propose(ctx context.Context, dir string, r repo, l ledger, lc l
 	if l.GitCommit != "" {
 		fmt.Fprintf(&commit, "parent %s\n", l.GitCommit)
 	}
-	at := s.now().UTC().Unix()
+	if at == 0 {
+		at = s.now().UTC().Unix()
+	}
 	fmt.Fprintf(&commit, "author %s %d +0000\ncommitter %s %d +0000\n\nconfiguration changed on a PC\n", committer, at, committer, at)
-	made, err := r.git.Run(ctx, view, &commit, "hash-object", "-t", "commit", "-w", "--stdin")
+	wrote, err := r.git.Run(ctx, view, &commit, "hash-object", "-t", "commit", "-w", "--stdin")
 	if err != nil {
 		return proposal{}, err
 	}
-	id := strings.TrimSpace(string(made))
+	id := strings.TrimSpace(string(wrote))
 	if !gitexec.IsObjectID(id) {
 		return proposal{}, errors.New("configsync: git did not name the commit it wrote")
 	}
+	named = append(named, id)
 
-	// What was written is what is sent: the Control Plane has the rest.
-	var send bytes.Buffer
-	fans, err := os.ReadDir(objects)
-	if err != nil {
-		return proposal{}, fmt.Errorf("configsync: read the proposal: %w", err)
-	}
-	for _, fan := range fans {
-		if !fan.IsDir() || len(fan.Name()) != 2 {
-			continue
-		}
-		loose, err := os.ReadDir(filepath.Join(objects, fan.Name()))
-		if err != nil {
-			return proposal{}, fmt.Errorf("configsync: read the proposal: %w", err)
-		}
-		for _, o := range loose {
-			if object := fan.Name() + o.Name(); gitexec.IsObjectID(object) {
-				send.WriteString(object + "\n")
-			}
-		}
-	}
-	pack, err := r.git.Run(ctx, view, &send, "pack-objects", "--stdout", "-q")
+	// What is sent is what was written here, of what the commit names:
+	// the Control Plane has the rest, which git did not write again or
+	// which is in the Worker's repository as well (--local).
+	pack, err := r.git.Run(ctx, view, strings.NewReader(strings.Join(named, "\n")+"\n"), "pack-objects", "--stdout", "-q", "--local")
 	if err != nil {
 		return proposal{}, err
 	}
@@ -313,7 +362,7 @@ func (s *Syncer) propose(ctx context.Context, dir string, r repo, l ledger, lc l
 	if bundle.Len() > s.maxBundle {
 		return proposal{}, refuse("publish.too_large")
 	}
-	return proposal{commit: id, bundle: bundle.Bytes()}, nil
+	return proposal{commit: id, bundle: bundle.Bytes(), at: at}, nil
 }
 
 func contentsOf(lc local, paths []string) [][]byte {

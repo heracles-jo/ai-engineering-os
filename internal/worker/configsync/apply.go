@@ -11,8 +11,8 @@ import (
 	"os"
 	"path"
 	"sort"
-	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
@@ -41,10 +41,133 @@ type tree struct {
 	// fault, when set, is asked before each step that changes the
 	// directory. Tests make an application fail with it.
 	fault func(step, path string) error
+	// flushed, when set, is told each time the log of a journal is put on
+	// the disk. Tests count by it.
+	flushed func()
 	// wrote, when set, is given each path of the directory before it is
 	// changed (the staging directory aside): Run tells by it what a look
 	// did itself.
 	wrote map[string]bool
+	// kept, when set, is told how many files a clean-up of the staging
+	// directory kept (clean).
+	kept func(n int)
+	// keeping, when set, is told each name in the kept directory an entry
+	// is about to be kept as, before anything is moved there: the ending
+	// records it, and flushes those names before the journal goes
+	// (conclude).
+	keeping func(p string) error
+	// unsynced leaves out the flush to the disk of what is written into
+	// the staging directory: only for tests of the order of the steps,
+	// which do not stop the machine.
+	unsynced bool
+	// way, when set, is the proof every operation at a path under way.dir
+	// makes of the directories it goes through, at the time it is made
+	// (through; ADR-037 W2).
+	way *way
+	// began, when set, holds, by the directory of a scope's records, the
+	// mark (Gen) of the journal this run of the Worker, or this command,
+	// last began there (started): a journal with another mark was left
+	// by a run before (left). Kept in memory only.
+	began map[string]string
+}
+
+// left says whether the journal j under dir was left by a run before
+// this one: this run did not begin it, and did not see what happened to
+// the directory since it was written.
+func (t tree) left(dir string, j *journal) bool {
+	gen, ok := t.began[dir]
+	return !ok || gen != j.Gen
+}
+
+// The time of making (ADR-037 W1, Codex R9-H3; stored: proposed, waits
+// for the owner). A file system can give the identity of an object that
+// was removed to the next one made (ext4 gives the inode number again), so
+// the identity alone does not say that a directory or a file is the one a
+// journal was written of. The journal says beside each identity when the
+// object was made, as the file system tells it (born), and the two are
+// compared by equality: no clock is asked, and nothing is said of before
+// and after. Another time than the recorded one is another object:
+// errReborn.
+//
+// Where one of the two is not known (the file system tells none, or the
+// journal was written by a build that did not store it), a run that began
+// the journal itself goes on by the identity, as it always did; a journal
+// left by a run before is not acted on through such a directory:
+// errUndated.
+var (
+	errReborn  = errors.New("the directory there was made at another time than the one the application names: it is another directory under the same identity, or a program set that time")
+	errUndated = errors.New("nothing says when the directory there was made, or when the one the application names was, so it cannot be told from one made anew under the same identity after the Worker stopped")
+)
+
+// bornText is a time of making as the journal has it: seconds and
+// nanoseconds, "" for none.
+func bornText(sec, nsec int64) string { return fmt.Sprintf("%d.%09d", sec, nsec) }
+
+// remade says that two times of making are both known and are not one.
+func remade(was, now string) bool { return was != "" && now != "" && was != now }
+
+// bornOther, in tests, names the directories of scopes whose file system
+// is taken to tell other times of making than it does (a func(string)
+// string: none, as ext4 with small inodes). Empty outside tests.
+var bornOther sync.Map
+
+// told is the time of making born as the scope's file system tells it (in
+// tests, as the test says it does).
+func (t tree) told(born string) string {
+	if as, other := bornOther.Load(t.root.Name()); other {
+		return as.(func(string) string)(born)
+	}
+	return born
+}
+
+// way is how the directories on the way to the paths of one directory of
+// the scope are proven (ADR-037 W1, W2). Each level is opened from the
+// handle of the one above, following no link, and what that handle is on
+// is judged by at; where the system gives no directory handles, by name,
+// right before the operation (W6).
+type way struct {
+	// dir is the directory the paths are in.
+	dir string
+	// at judges level, the k-th on the way: the directory there has the
+	// identity id, or nothing is there (there false). nil: it is the one
+	// the Worker knows. fs.ErrNotExist: it is missing, and the Worker may
+	// make it. errUnproven: it is not the one the Worker knows, or is
+	// missing and the Worker did not remove it. Any other error stops
+	// the operation as it is (placer.level). born is when the directory
+	// there was made, "" for not known.
+	at func(k int, level, id string, there bool, born string) error
+}
+
+// errUnproven: a directory on the way to a path is not the one the Worker
+// knows, or is no directory now, or is gone and the Worker did not remove
+// it. Nothing is done through it and nothing is concluded from what is
+// read through it (ADR-037 W2, W4). It is an errUnsafePath.
+var errUnproven = fmt.Errorf("%w, or not the one the Worker knows", errUnsafePath)
+
+// through returns t whose operations at the paths of w.dir are made
+// through the directories w proves, or not at all (errUnproven); nil for
+// no proof (the top of the scope).
+func (t tree) through(w *way) tree {
+	t.way = w
+	return t
+}
+
+// proves returns the way that judges the levels of dir, nil where t has
+// none for it: dir is the way's directory, or one above it.
+func (t tree) proves(dir string) *way {
+	if t.way == nil || (dir != t.way.dir && !strings.HasPrefix(t.way.dir, dir+"/")) {
+		return nil
+	}
+	return t.way
+}
+
+// flush makes what was written to f last on the disk (fsync), unless t
+// is unsynced.
+func (t tree) flush(f *os.File) error {
+	if t.unsynced {
+		return nil
+	}
+	return f.Sync()
 }
 
 func (t tree) writes(name string) {
@@ -303,7 +426,19 @@ type outcome struct {
 // it (ledger.Unplaced). A file is not written under a directory of
 // another spelling either: it would be found under that name, and be
 // missing under its own.
-func (t tree) plan(applied, target map[string]string, own bool, unplaced map[string]bool) (outcome, error) {
+//
+// A path that waits for the user (waits: ledger.waits, a marked path and
+// what is below it) is not changed whatever it holds (ADR-037 A 2). It is
+// left out of the plan, and the rest of the revision goes on (Codex round
+// 10, R10-M1: only the marked path itself was left out, and a file of a
+// revision below it stopped the whole application at the Syncer's guard,
+// look after look). A file the revision has below a marked path (marks
+// says which path is marked itself) is one that was not put in the
+// directory, like any the plan blocks: once the user resolved the mark,
+// the look that follows writes it where nothing is, and finds a conflict
+// where something else is (ledger.Unplaced). Without that it would be
+// taken for a file the user removed.
+func (t tree) plan(applied, target map[string]string, own bool, unplaced map[string]bool, waits, marks func(p string) bool) (outcome, error) {
 	out := outcome{kept: map[string]bool{}, blocked: map[string]bool{}, stray: map[string]bool{}}
 	paths := make([]string, 0, len(target)+len(applied))
 	for p := range target {
@@ -321,6 +456,16 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 		now, err := t.look(p)
 		if err != nil {
 			return outcome{}, fmt.Errorf("configsync: look at %s: %w", p, err)
+		}
+		if waits(p) {
+			if now != want {
+				out.drift++
+				if own && want != absent && !marks(p) {
+					out.blocked[p] = true
+				}
+			}
+			out.kept[p] = true
+			continue
 		}
 		respelled := false
 		if now != absent || want != absent {
@@ -387,39 +532,6 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 	return out, nil
 }
 
-// stage writes the new content of every change under tmpDir and reads it
-// back. Nothing of the revision is in place yet.
-func (t tree) stage(changes []change, content func(sha256 string) ([]byte, bool)) error {
-	if err := t.root.RemoveAll(tmpDir); err != nil {
-		return fmt.Errorf("configsync: clear the staging directory: %w", err)
-	}
-	if err := t.root.Mkdir(tmpDir, 0o700); err != nil {
-		return fmt.Errorf("configsync: make the staging directory: %w", err)
-	}
-	for i, c := range changes {
-		if c.After == "" {
-			continue
-		}
-		if err := t.check("stage", c.Path); err != nil {
-			return err
-		}
-		data, ok := content(c.After)
-		if !ok {
-			return fmt.Errorf("configsync: no content for %s", c.Path)
-		}
-		name := staged(i)
-		if err := t.write(name, data); err != nil {
-			return fmt.Errorf("configsync: stage %s: %w", c.Path, err)
-		}
-		if got, err := t.look(name); err != nil || got != c.After {
-			return fmt.Errorf("configsync: %s was not staged as it was sent", c.Path)
-		}
-	}
-	return nil
-}
-
-func staged(i int) string { return tmpDir + "/" + strconv.Itoa(i) }
-
 // write creates a file with content and waits until it is on disk.
 func (t tree) write(name string, content []byte) error {
 	f, err := t.root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
@@ -436,168 +548,105 @@ func (t tree) write(name string, content []byte) error {
 	return err
 }
 
-// commit moves every staged file into place and removes what is to go,
-// in order, and returns how many changes it made before it stopped. Each
-// file is looked at again first, and so is what was staged for it: one
-// that changed since stops the application (commitOne).
-func (t tree) commit(changes []change) (done int, err error) {
-	for i := range changes {
-		if moved, err := t.commitOne(i, &changes[i]); err != nil {
-			if moved {
-				return i + 1, err
-			}
-			return i, err
-		}
-	}
-	return len(changes), nil
-}
+// How a file is moved (rename): replacing nothing (noReplace), or
+// exchanging the two names in one step (exchange). The Worker makes one
+// rename that replaces what is at the other name (onto): of a path's file
+// onto a file the Worker itself made for it in the staging directory a
+// moment before (placer.takeOut). The system refuses that
+// rename where the path holds a directory, with or without content, and
+// leaves it where it is, which neither of the other two does.
+type renameHow int
 
-// commitOne makes the i-th change c of an application: it looks at the
-// file again first, and at what was staged for it, and refuses
-// (apply.changed_meanwhile) when the file is not what c says it was
-// before; it reads the file back after it moved it. moved says whether
-// the file was changed (then it counts as done, whatever err says).
-//
-// A file that does not read back as it was staged is still what this put
-// there. Its change is then made to say what is there, so that undoing
-// takes it back like any other and it is not taken for the user's.
-func (t tree) commitOne(i int, c *change) (moved bool, err error) {
-	if err := t.check("commit", c.Path); err != nil {
-		return false, err
-	}
-	now, err := t.look(c.Path)
-	if err != nil {
-		return false, fmt.Errorf("configsync: look at %s: %w", c.Path, err)
-	}
-	if now != c.Before {
-		return false, refuse("apply.changed_meanwhile")
-	}
-	t.writes(c.Path)
-	if c.After == "" {
-		if err := t.remove(c.Path); err != nil {
-			return false, fmt.Errorf("configsync: remove %s: %w", c.Path, err)
-		}
-		return true, nil
-	}
-	if dir := path.Dir(c.Path); dir != "." {
-		if err := t.root.MkdirAll(dir, 0o755); err != nil {
-			return false, fmt.Errorf("configsync: make the directory of %s: %w", c.Path, err)
-		}
-	}
-	if got, err := t.look(staged(i)); err != nil || got != c.After {
-		return false, fmt.Errorf("configsync: what was staged for %s is no longer what was sent", c.Path)
-	}
-	if err := t.root.Rename(staged(i), c.Path); err != nil {
-		return false, fmt.Errorf("configsync: put %s in place: %w", c.Path, err)
-	}
-	// From here the file is changed: it counts as done whether or not
-	// it reads back right.
-	if err := t.check("readback", c.Path); err != nil {
-		return true, err
-	}
-	if got, err := t.look(c.Path); err != nil || got != c.After {
-		if err == nil && got != unsafe {
-			c.After = got
-		}
-		return true, fmt.Errorf("configsync: %s does not read back as it was written", c.Path)
-	}
-	return true, nil
-}
+const (
+	noReplace renameHow = iota
+	exchange
+	onto
+)
 
-// remove deletes a file and the directories it leaves empty.
-func (t tree) remove(name string) error {
-	t.writes(name)
-	if err := t.root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	for dir := path.Dir(name); dir != "."; dir = path.Dir(dir) {
-		if t.root.Remove(dir) != nil {
-			break // not empty, or not ours to remove
-		}
+var (
+	// errNoSwap: the system or the file system does not exchange two
+	// files in one step, or rename without replacing. The Worker has no
+	// other way to move a file (owner decision 29, item 4): a scope on
+	// such a file system is refused before anything is done there
+	// (tree.probe), and a move that meets it later is not made.
+	errNoSwap = errors.New("configsync: the file system exchanges no files")
+	// errUnsafePath: a directory on the way is a link or a file now.
+	errUnsafePath = errors.New("configsync: a directory on the way is no directory now")
+)
+
+// probeFaults, in tests, holds for a directory of a scope what asking its
+// file system returns (a func() error), before anything is made there: the
+// Worker and the commands ask the same question (tree.probe), each through
+// a tree of its own. In the Worker it is empty.
+var probeFaults sync.Map
+
+// probeFault is what a test makes the question to the file system of the
+// tree's directory return, nil in the Worker.
+func (t tree) probeFault() error {
+	if f, ok := probeFaults.Load(t.root.Name()); ok {
+		return f.(func() error)()
 	}
 	return nil
 }
 
-// undo puts back what the changes replaced. A change is undone only where
-// the directory still holds what the change put there: a file that is
-// something else by now is left alone. old returns the content the
-// directory held before, by SHA-256.
-func (t tree) undo(changes []change, old func(sha256 string) ([]byte, bool)) error {
-	var first error
-	note := func(err error) {
-		if first == nil {
-			first = err
-		}
-	}
-	for i := len(changes) - 1; i >= 0; i-- {
-		c := changes[i]
-		now, err := t.look(c.Path)
-		if err != nil {
-			note(fmt.Errorf("configsync: look at %s: %w", c.Path, err))
-			continue
-		}
-		if now != c.After || now == c.Before {
-			continue
-		}
-		if c.Before == absent {
-			if err := t.remove(c.Path); err != nil {
-				note(fmt.Errorf("configsync: take %s back: %w", c.Path, err))
-			}
-			continue
-		}
-		data, ok := old(c.Before)
-		if !ok {
-			note(fmt.Errorf("configsync: the content %s held before is gone", c.Path))
-			continue
-		}
-		if err := t.replace(c.Path, data, c.Before); err != nil {
-			note(fmt.Errorf("configsync: put %s back: %w", c.Path, err))
-		}
-	}
-	if err := t.root.RemoveAll(tmpDir); err != nil {
-		note(fmt.Errorf("configsync: clear the staging directory: %w", err))
-	}
-	return first
-}
+// probeSteps, in tests, holds for a directory of a scope a func(step
+// string) error that is asked inside the question to its file system
+// (tree.probe), where probeFaults is asked before it: at "exchange",
+// right before the two names are exchanged (an error returned there is
+// what the exchange answers), and at "checked", after the last check of
+// the answer and before the question's own files are removed. In the
+// Worker it is empty.
+var probeSteps sync.Map
 
-// replace writes content at name through the staging directory, so that
-// the file is whole whenever it is seen.
-func (t tree) replace(name string, content []byte, sum string) error {
-	// A link in the place of the staging directory would lead what
-	// follows to another directory of the scope: it is removed, the
-	// link and not what it names.
-	if info, err := t.root.Lstat(tmpDir); err == nil && !info.IsDir() {
-		if err := t.root.Remove(tmpDir); err != nil {
-			return err
-		}
-	}
-	if err := t.root.MkdirAll(tmpDir, 0o700); err != nil {
-		return err
-	}
-	tmp := tmpDir + "/undo"
-	if err := t.root.Remove(tmp); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if err := t.write(tmp, content); err != nil {
-		return err
-	}
-	t.writes(name)
-	if dir := path.Dir(name); dir != "." {
-		if err := t.root.MkdirAll(dir, 0o755); err != nil {
-			return err
-		}
-	}
-	if err := t.root.Rename(tmp, name); err != nil {
-		return err
-	}
-	if got, err := t.look(name); err != nil || got != sum {
-		return errors.New("it does not read back as it was")
+// probeStep asks the test's seam of the tree's directory at step, nil in
+// the Worker.
+func (t tree) probeStep(step string) error {
+	if f, ok := probeSteps.Load(t.root.Name()); ok {
+		return f.(func(string) error)(step)
 	}
 	return nil
 }
+
+// ownName says whether name, at the top of the directory of a scope, is
+// the Worker's own and no part of the scope: the look, the glance and the
+// counts leave it out.
+func ownName(name string) bool {
+	return name == tmpDir || name == asideDir || name == markFile || strings.HasPrefix(name, probePrefix)
+}
+
+// probePrefix begins the name of the directory the question to the file
+// system is asked in (tree.probe), at the top of the directory of a
+// scope: the rest is of the instant. It is gone when the question is
+// answered; one that is left (a stop in that instant, or something put
+// into it) is no part of the scope and is never used again.
+const probePrefix = ".aeos-probe-"
+
+// asideDir, in the directory of a scope, is where a file the Worker took
+// out of its place and could not put back, or could not tell to be its
+// own, is kept (ADR-037 A 5): nothing a user saved is removed by a
+// clean-up. Like tmpDir it is the platform's, and no file of a revision.
+const asideDir = ".aeos-kept"
 
 // contextErr reports whether err is the caller giving up, which is no
 // fault of the revision or the directory.
 func contextErr(ctx context.Context, err error) bool {
 	return ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+}
+
+// syncEach syncs each of files (fsync), up to n at a time.
+func syncEach(files []*os.File, n int) error {
+	errs := make(chan error, len(files))
+	slots := make(chan struct{}, max(n, 1))
+	for _, f := range files {
+		slots <- struct{}{}
+		go func() {
+			defer func() { <-slots }()
+			errs <- f.Sync()
+		}()
+	}
+	var first error
+	for range files {
+		first = errors.Join(first, <-errs)
+	}
+	return first
 }

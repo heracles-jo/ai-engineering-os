@@ -1,0 +1,30 @@
+package configsync
+
+import (
+	"bytes"
+	"log/slog"
+	"path/filepath"
+	"testing"
+)
+
+// The same PC as this build leaves it, and with what only this build
+// records: a path that waits for the user in each scope, and a proposal
+// that was sent and not answered.
+func xbWriteQuiet(t *testing.T, dir string, r *xbResult, logger *slog.Logger) {
+	e := xbQuiet(t, dir, logger)
+	e.uncertainAt(e.personal, "w.md", "USER waits in personal\n")
+	e.uncertainAt(e.shared, "t.md", "USER waits in shared\n")
+	if os := len(e.plane.published); os != 1 {
+		t.Fatalf("published %d", os)
+	}
+	xbUnseen(e)
+	e.plane.delay = func([]byte) bool { return true }
+	for look := 0; look < 6 && len(e.plane.delayed) == 0; look++ {
+		_ = e.once()
+	}
+	if len(e.plane.delayed) == 0 {
+		t.Fatal("nothing was sent")
+	}
+	xbDump(t, e, filepath.Join(dir, "plane"))
+	xbFinish(t, e, r, &bytes.Buffer{}, nil)
+}

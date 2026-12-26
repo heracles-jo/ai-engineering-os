@@ -14,6 +14,7 @@
 package configsync
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -22,13 +23,18 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
@@ -150,22 +156,21 @@ var ErrUnavailable = errors.New("configsync: the Control Plane has no configurat
 var kindDirs = map[string]string{"user": "personal", "tenant": "shared"}
 
 const (
-	// DefaultInterval is how often the Worker asks for the heads. It is
-	// the safety net of ADR-034: with no glance and no word of the
-	// Control Plane, a save is found by the look at the interval (at
-	// most 9.6 s after the one before began), published by the one that
-	// confirms it (the quiet time after; while other files keep being
-	// saved, 4 s after it was found, or, when a look ends just before
-	// that, the rest of that look and 2 s after it: 6 s and that work),
-	// and another PC takes it at its own (at most 9.6 s): 25.2 s and four
-	// stretches of work at the most (the look that finds it, the one that
-	// ends just before its time, the one that publishes it, and the other
-	// PC's), within 30 s (TestTheProductsPace), when the publication is
-	// taken. One answered that the head moved (another PC published
+	// DefaultInterval is how often the Worker asks for the heads and
+	// reads the directories in full (±20%: at most 4.8 s after the look
+	// before began). It is the safety net of ADR-034 and ADR-037 C: a save
+	// no glance finds is found by the look at the interval, and another
+	// PC whose word of the Control Plane is lost, or whose Control Plane
+	// does not wait, takes it at its own. With the unsure time (12 s) and
+	// a look that ends just before a change may go alone, the slowest row
+	// of the bound table of ADR-037 is 4.8 + 16 + 4.8 s and 2 s of work:
+	// 27.6 s, within 30 s (TestTheProductsPace). 4 s is the largest round
+	// value that keeps every row at or under 28 s (the bound is 4.17 s).
+	// One look answered that the head moved (another PC published
 	// meanwhile) adds a look at once for each such answer: one stretch of
 	// work and no pause (Run). The heartbeat
 	// (workerproto.HeartbeatInterval) is another interval.
-	DefaultInterval = 8 * time.Second
+	DefaultInterval = 4 * time.Second
 	// maxPackBytes is the largest pack the Worker takes. A revision is at
 	// most configspec.MaxTotalBytes of files.
 	maxPackBytes = 2 * configspec.MaxTotalBytes
@@ -192,7 +197,57 @@ type Options struct {
 	Logger   *slog.Logger
 	// Interval is the time between two looks. Zero means DefaultInterval.
 	Interval time.Duration
+	// Memory, when set, keeps what the looks found of the changes of the
+	// directory, and since when, for the next Syncer of this process on the
+	// same directories (NewMemory).
+	Memory *Memory
 }
+
+// Memory is what the looks of a Syncer found of the changes of its
+// directory, and since when (Syncer.ages), kept for the next Syncer of the
+// same process: one made for another connection does not begin the quiet
+// time of every change again (N4). It is not written to the disk: a
+// process that starts begins it again (ADR-037 C). Where a look's stamp
+// cannot tell a file written again (stampsTell), it is not kept.
+type Memory struct {
+	mu   sync.Mutex
+	dirs string
+	ages map[string]map[string]pathAge
+}
+
+// NewMemory returns an empty Memory.
+func NewMemory() *Memory { return &Memory{} }
+
+// take hands what m keeps of the directories of o to a Syncer that runs,
+// and keeps nothing meanwhile.
+func (m *Memory) take(o Options) map[string]map[string]pathAge {
+	if m == nil || !stampsTell() {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ages := m.ages
+	m.ages = nil
+	if m.dirs != o.StateDir+"\x00"+o.SyncDir {
+		return nil
+	}
+	return ages
+}
+
+// give keeps ages, of the directories of o, when a Syncer stops running.
+func (m *Memory) give(o Options, ages map[string]map[string]pathAge) {
+	if m == nil || !stampsTell() {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.dirs, m.ages = o.StateDir+"\x00"+o.SyncDir, ages
+}
+
+// stampsTell says whether a look's stamp (stampOf) tells a file written
+// again, whatever it holds: where the file system gives its inode change
+// time.
+func stampsTell() bool { return runtime.GOOS == "darwin" || runtime.GOOS == "linux" }
 
 // Syncer follows the configuration for one Worker.
 type Syncer struct {
@@ -209,8 +264,13 @@ type Syncer struct {
 	maxBundle int
 	// fault is passed to the directory operations. Tests set it.
 	fault func(step, path string) error
+	// flushed is told each flush of a journal's log. Tests set it.
+	flushed func()
 	// now is the clock. Tests set it.
 	now func() time.Time
+	// chanceOf, when set, is where Run's jitter falls in its range, in
+	// [0, 1) (chance). Tests set it.
+	chanceOf func() float64
 	// ages is, by scope and changed path, what the last look found there
 	// and when a look first found that (ADR-016 decision 4, ADR-034
 	// decision 2). A change is ripe when the look before found it too, it
@@ -221,6 +281,13 @@ type Syncer struct {
 	// then seen to change, is not the same content when a look finds it
 	// again.
 	ages map[string]map[string]pathAge
+	// unsureAge is the age a change must have that puts a file at its
+	// path: New and Run make it the unsure time of Run; tests that call
+	// Once themselves set it to zero with confirmAge (ADR-037 C).
+	unsureAge time.Duration
+	// found is the paths the last look found changed in the owner's own
+	// scope (Run.freshIn).
+	found map[string]bool
 	// groupWait is how long a ripe change waits for the other changes of
 	// its scope to ripen too, counted from when a look first found it:
 	// after that the ripe ones are published without them. Files that
@@ -228,9 +295,16 @@ type Syncer struct {
 	// (one written again goes later). A file that is done is not held for
 	// one that keeps changing. New and Run make it deferMost quiet times.
 	groupWait time.Duration
+	// journals is, by state directory of a scope, the mark of the journal
+	// this Worker last began there, in this process (tree.began): any
+	// other journal found there was left by a run before.
+	journals map[string]string
 	// began is when the look that runs began: the memories of failures
 	// count from it, as the interval does.
 	began time.Time
+	// look names the look that runs, among all the looks of the process
+	// (looks): an age tells by it which look began it (pathAge.look).
+	look uint64
 	// failed is, by scope, a publication that failed (no refusal: the
 	// Control Plane could not be reached, or the commit not be made) and
 	// when the same changes on the same revision may be sent again
@@ -282,6 +356,13 @@ type Syncer struct {
 	// Run tells by them which changes after a look are its own.
 	wrote  map[string]map[string]bool
 	undone map[string]bool
+	// probed is, by scope, the directory the file system was asked in
+	// (its identity) and whether the scope is refused there (refuses): it
+	// is asked once a directory, and said once.
+	probed map[string]probedDir
+	// crowded are the scopes whose changes are not sent for the
+	// proposals not answered (publish): said once in the log.
+	crowded map[string]bool
 	// stalled is, by scope, the memory of a failure to write into its
 	// directory: of applying a head (not a refusal by rule: that has its
 	// own memory, l.Refused), of placing files of the revision, or of
@@ -357,8 +438,8 @@ func New(o Options) (*Syncer, error) {
 		return nil, err
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
-		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
-		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, retryAfter: o.Interval * 4 / 5}, nil
+		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, unsureAge: defaultTiming.unsure, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
+		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, probed: map[string]probedDir{}, crowded: map[string]bool{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -392,6 +473,7 @@ func (s *Syncer) Once(ctx context.Context) error {
 	s.unconfirmed, s.ripe, s.alone = false, time.Time{}, time.Time{}
 	s.mismatched, s.mismatchedOn = false, ""
 	s.began = s.now()
+	s.look = looks.Add(1)
 	if s.begun != nil {
 		s.begun(s.began)
 	}
@@ -430,7 +512,8 @@ func (s *Syncer) Once(ctx context.Context) error {
 		}
 		seen[sc.Kind] = true
 		if err := s.follow(ctx, sc, name, listing.Keys); err != nil && !contextErr(ctx, err) {
-			s.log.Warn("a scope was not followed this time", "scope", sc.ID, "kind", sc.Kind, "errorClass", telemetry.Class(err))
+			cause := causeOf(err)
+			s.log.Warn("a scope was not followed this time", "scope", sc.ID, "kind", sc.Kind, "errorClass", telemetry.Class(err), "cause", cause, "see", seeOf(cause))
 			if first == nil {
 				first = err
 			}
@@ -440,6 +523,127 @@ func (s *Syncer) Once(ctx context.Context) error {
 		}
 	}
 	return first
+}
+
+// probedDir is what a run remembers of the question to the file system
+// of a scope's directory (tree.probe): dir, the identity of the directory
+// that was asked last, and whether it refused.
+type probedDir struct {
+	dir     string
+	refused bool
+}
+
+// question is the question of one look to the file system of the
+// directory it holds open: whether it does what every move of the Worker
+// rests on (tree.probe). The permission is that handle's, and this
+// look's: no look acts on a yes an earlier look was given (Codex R9-H4:
+// a yes was remembered by the directory's identity, another directory
+// that came to have that identity was never asked, and the Worker went
+// on applying where the status, which asked, said it could not).
+//
+// The question writes (a directory of its own, made and removed), so it
+// is not put by a look that only reads and finds nothing to do: an idle
+// Worker changes nothing in the user's directory. It is put
+//
+//   - at the first look of a run in a scope, and at the first look at a
+//     directory that is another than the one asked last (begin): so that
+//     a refusal is known and said though nothing is to be done there;
+//   - in any other look before the first thing it does in the scope
+//     (act): a recovery, a marking of the directory, an application, a
+//     writing of files, a publication. Once in a look.
+//
+// A no is remembered while the directory asked is the one held (begin):
+// a refused scope is left alone, the question included, until the
+// directory is another or the Worker starts again. A refusal is said once
+// in the log, when it is found; nothing in the directory, the record of
+// the scope or a journal left there is touched. An error is no answer and
+// no permission: at the first look the look fails, at a later one it does
+// not act, and either asks again next time.
+type question struct {
+	s                 *Syncer
+	sc                Scope
+	name, dir, target string
+	t                 tree
+	at                string
+	asked             bool
+	out               error
+}
+
+// notAllowed is why a look does not act in a scope: its file system
+// refused (err is nil: the look ends there, and is no failure), or could
+// not be asked (err).
+type notAllowed struct{ err error }
+
+func (e *notAllowed) Error() string {
+	if e.err == nil {
+		return "configsync: the file system of the directory refuses what the Worker's moves rest on"
+	}
+	return e.err.Error()
+}
+func (e *notAllowed) Unwrap() error { return e.err }
+
+// unlessAllowed is how a look leaves a scope when err is, or holds, a
+// notAllowed: with nothing for a refusal, with the error for a question
+// that had no answer. ok is false for any other err.
+func unlessAllowed(err error) (out error, ok bool) {
+	var no *notAllowed
+	switch {
+	case !errors.As(err, &no):
+		return nil, false
+	case no.err == nil:
+		return nil, true
+	}
+	// As it is: the log names its cause by that (causeOf).
+	return no, true
+}
+
+// begin is the question of this look, put now where this run has not
+// asked the directory the look holds (question).
+func (s *Syncer) begin(sc Scope, name, dir, target string, root *os.Root) (*question, error) {
+	q := &question{s: s, sc: sc, name: name, dir: dir, target: target, t: tree{root: root, fault: s.fault}}
+	at, err := q.t.self()
+	if err != nil {
+		return nil, err
+	}
+	q.at = at
+	switch was, ok := s.probed[sc.ID]; {
+	case !ok || was.dir != at:
+		return q, q.act()
+	case was.refused:
+		q.asked, q.out = true, &notAllowed{}
+		return q, q.out
+	}
+	return q, nil
+}
+
+// act is nil when the look may act in the scope: the file system of the
+// directory it holds, asked in this look, does what the moves rest on.
+// Otherwise a notAllowed.
+func (q *question) act() error {
+	if q.asked {
+		return q.out
+	}
+	q.asked = true
+	s := q.s
+	switch err := q.t.probe(); {
+	case err == nil:
+		s.probed[q.sc.ID] = probedDir{dir: q.at}
+	case errors.Is(err, errNoSwap):
+		// The refusal is an error for the commands that return it. The log
+		// is given none (ADR-024): the fixed code and what was left there,
+		// read out of it here. Its text is what the status says.
+		left := refusalIn(q.sc.ID, q.sc.Kind, q.dir, q.target, q.t.root)
+		journalLeft, stagingLeft := left.Journal, left.Staged
+		s.probed[q.sc.ID] = probedDir{dir: q.at, refused: true}
+		s.log.Warn("a scope is not synced: the file system of its directory cannot exchange two files in one step or rename without replacing; nothing is applied, published or removed there (see 'config status')",
+			"scope", q.sc.ID, "dir", q.name, "code", UnsupportedFileSystem, "journalLeft", journalLeft, "stagingLeft", stagingLeft)
+		q.out = &notAllowed{}
+	default:
+		// No answer is no permission: nothing is done in the scope
+		// before its file system answered (Codex R9-H4).
+		q.out = &notAllowed{err: fmt.Errorf("configsync: the file system of %s could not be asked whether it can be synced: %w", q.name, err)}
+	}
+	return q.out
 }
 
 // verify checks the head as a statement of the Control Plane: its form,
@@ -519,7 +723,6 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err != nil {
 		return err
 	}
-	known = &l
 	target := filepath.Join(s.o.SyncDir, name)
 	if err := realDir(target); err != nil {
 		return err
@@ -529,12 +732,81 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return fmt.Errorf("configsync: open %s: %w", target, err)
 	}
 	defer root.Close()
-	t := tree{root: root, fault: s.fault, wrote: wrote}
+	// A scope whose file system does not do what every move rests on is
+	// refused before anything is written, in the directory or in its
+	// record (owner decision 29, item 4): this look, and every one after
+	// it in this directory, does nothing there and is no failure. A look
+	// that was not refused here asks before the first thing it does
+	// (question): allowed below.
+	asks, err := s.begin(sc, name, dir, target, root)
+	if out, no := unlessAllowed(err); no {
+		return out
+	} else if err != nil {
+		return err
+	}
+	// allowed is asked before each thing this look does in the scope
+	// (question.act: the file system is asked once in a look). stop says
+	// the look ends here: with nothing where the file system refuses,
+	// with the error where it gave no answer.
+	allowed := func() (stop bool, err error) {
+		out, no := unlessAllowed(asks.act())
+		return no, out
+	}
+	// keep writes the record, asked for as anything else this look does: a
+	// scope that is refused keeps what is stored of it as it is, the
+	// counts for the status included (Codex R11-M3).
+	keep := func() (stop bool, err error) {
+		if stop, err := allowed(); stop {
+			return true, err
+		}
+		err = l.save(dir)
+		return err != nil, err
+	}
+	if l.forward() {
+		// A record a Worker of before wrote is written as this one's
+		// before anything is done in the scope: whatever this Worker
+		// leaves here from now on (a path that waits for the user, a
+		// proposal not answered, a journal), a Worker of before finds
+		// under a version it does not read, and leaves the scope alone
+		// (ledgerVersion).
+		if stop, err := keep(); stop {
+			return err
+		}
+	}
+	known = &l
+	// stale ends the look of this scope at once when err says the record
+	// must be read again (errStateReread) and this look could not: the
+	// recovery ran from the disk, and could not read the record back into
+	// l (errNotUndone.reread false), so l is what this look held from
+	// before. Nothing of it is written after (no save, no survey that
+	// saves) and nothing is reported from it (known: the deferred
+	// report). The failure is remembered as a failed application of rev,
+	// by reason, as any other (stall): the next look reads the record
+	// again. Every other stop already read the record back into l
+	// (takeUp): l is the disk's, and the failure is handled as any
+	// failure is (reported from that record, remembered, the look goes
+	// on); nothing derived from l before the error is used after it.
+	stale := func(err error, rev, reason string) bool {
+		var notUndone *errNotUndone
+		if !errors.As(err, &notUndone) || notUndone.reread {
+			return false
+		}
+		known, failed = nil, true
+		if ctx.Err() == nil {
+			s.stall(sc.ID, rev, reason)
+		}
+		return true
+	}
+	if s.journals == nil {
+		s.journals = map[string]string{}
+	}
+	t := tree{root: root, fault: s.fault, flushed: s.flushed, wrote: wrote, began: s.journals, kept: func(n int) {
+		s.log.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", sc.ID, "files", n)
+	}}
 	r := repo{git: s.git, dir: filepath.Join(dir, repoDir)}
 	if err := r.ensure(ctx); err != nil {
 		return err
 	}
-
 	// An application that did not end is undone before anything else:
 	// once per retry time, as every write here (stalled). While a failure
 	// to write is remembered, a journal left is not undone, and nothing
@@ -544,10 +816,22 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		delete(s.stalled, sc.ID)
 	}
 	if _, waits := s.stalled[sc.ID]; waits {
-		if j, err := loadJournal(dir); err != nil || (j != nil && j.ToCommit != l.GitCommit) {
+		// The journal is judged here as in takeUp (ownJournal): one of
+		// another directory stops the look before anything is written in
+		// the scope or its record (Codex R7-H1).
+		if j, err := t.ownJournal(dir); err != nil || (j != nil && j.ToCommit != l.GitCommit) {
 			return errors.Join(errUnfinished, err)
 		}
-	} else if err := s.recover(ctx, dir, t, r, l); err != nil {
+	} else if stop, err := takesUp(refusalIn(sc.ID, sc.Kind, dir, target, root), allowed); stop {
+		return err
+	} else if err := s.recover(ctx, dir, t, r, &l); err != nil {
+		var notUndone *errNotUndone
+		if errors.As(err, &notUndone) && !notUndone.reread {
+			// The record was not read back: nothing is reported from l
+			// (stale); the stall below is as for any failure of the
+			// recovery.
+			known = nil
+		}
 		if ctx.Err() == nil {
 			if wasRemembered {
 				// The same failure, tried again: remembered as it was.
@@ -573,6 +857,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// a volume is not mounted, the directory was made anew, or the
 		// record is new. Nothing that is absent here was removed
 		// (ADR-016, decision 11).
+		if stop, err := allowed(); stop {
+			return err
+		}
 		if l.RevisionID != "" {
 			s.log.Warn("the directory is not the one the record of the scope is of; it is taken as a new one", "scope", sc.ID)
 		}
@@ -580,8 +867,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if err != nil {
 			return err
 		}
-		l.rebind(id)
-		if err := l.save(dir); err != nil {
+		if err := l.rebind(dir, id); err != nil {
+			return err
+		}
+		if stop, err := keep(); stop {
 			return err
 		}
 		if err := t.setMark(id); err != nil {
@@ -605,12 +894,43 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			}
 		}
 		l.Surveyed = true
-		if err := l.save(dir); err != nil {
+		if stop, err := keep(); stop {
 			return err
 		}
 	}
 
 	report := Report{ScopeID: sc.ID, AppliedRevisionID: l.RevisionID}
+	// halfLeft says err is an application that was not undone though
+	// the record was read back (errNotUndone.reread; stale ends the look
+	// where it was not): the journal stays, and the directory holds part
+	// of a revision the record does not name. leave then ends the look of
+	// the scope: nothing found in that directory is written into the
+	// record or published from it (a survey there would read the half of
+	// the revision as this PC's changes), and the report is the record's,
+	// failed as the caller made it. In the shared scope the drift is
+	// counted and its count kept in the record, as a look does while a
+	// failure is remembered (stateOf reports it): a count, which nothing
+	// publishes or places from. The next look after the retry time takes
+	// the journal up first.
+	halfLeft := func(err error) bool {
+		var notUndone *errNotUndone
+		return errors.As(err, &notUndone) && notUndone.reread
+	}
+	leave := func() error {
+		report.Drift, report.Pending, report.Unsynced, report.Conflicts = l.Drift, l.Pending, l.Unsynced, l.conflicts()
+		if !own {
+			if found, err := t.planFor(l, l.Files, l.Files, false, nil); err == nil && l.Drift != found.drift {
+				l.Drift = found.drift
+				if stop, err := keep(); stop {
+					return err
+				}
+			}
+			report.Drift = l.Drift
+		}
+		report.AppliedRevisionID = l.RevisionID
+		reported = true
+		return s.send(ctx, report)
+	}
 	// The head is what is applied when it names the same revision and
 	// the same commit. The same revision with another commit is not: a
 	// revision does not change, so somebody changed what is said of it.
@@ -621,7 +941,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if current && l.Refused != nil {
 		// The head that was refused is no longer shown.
 		l.Refused, l.Fetched = nil, nil
-		if err := l.save(dir); err != nil {
+		if stop, err := keep(); stop {
 			return err
 		}
 	}
@@ -632,18 +952,37 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// its state says (stateOf).
 		s.failedAsItIs(&report, sc, l, st, keys)
 	} else if head := sc.Head; !current && head != nil {
+		if stop, err := allowed(); stop {
+			return err
+		}
 		err := s.advance(ctx, dir, t, r, &l, *head, keys)
 		switch {
 		case err == nil:
 			current = true
+		case stale(err, head.ID, appliedRule(err)):
+			return err
 		case ctx.Err() != nil:
 			return err
 		default:
 			failed = true
 			s.applyFailed(&report, sc.ID, *head, err)
+			if halfLeft(err) {
+				return leave()
+			}
 		}
 	}
 
+	if !own {
+		// No survey reads this directory: what each path that waits for
+		// the user holds now is looked at here, for the status to say.
+		if seen, err := t.seesWaiting(&l); err != nil {
+			return err
+		} else if seen {
+			if stop, err := keep(); stop {
+				return err
+			}
+		}
+	}
 	if own {
 		// What was changed here. It is published when the directory
 		// follows the head and the changes are what the look before
@@ -658,7 +997,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			current = false
 		} else if len(lc.missing) > 0 {
 			// Files of the revision that were never put here.
-			if err := s.place(ctx, t, r, l, lc.missing); err != nil {
+			if stop, err := allowed(); stop {
+				return err
+			}
+			if err := s.place(ctx, dir, t, r, &l, lc.missing); err != nil {
+				if stale(err, l.RevisionID, "apply.failed") {
+					return err
+				}
 				failed = true
 				if ctx.Err() != nil {
 					return err
@@ -666,6 +1011,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
 				s.writeFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
 				current = false
+				if halfLeft(err) {
+					return leave()
+				}
 			}
 			if lc, _, err = t.survey(&l); err != nil {
 				return err
@@ -675,17 +1023,42 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// Whether the changes are the ones of the look before does not
 		// depend on the revision they are made on: a scope that moves
 		// often does not keep this PC from publishing.
-		// What may be published: the ripe changes, all of them or, when
-		// the rest keeps changing, those alone (settled).
-		sub := lc.only(s.settled(sc.ID, l, lc, current))
-		said := statementOf(l.GitCommit, sub.changes)
-		// Forgotten at its time, or when something else may be sent:
-		// not when nothing may be, for a moment.
-		if f, ok := s.failed[sc.ID]; ok && ((len(sub.changes) > 0 && f.said != said) || !s.began.Before(f.until)) {
-			delete(s.failed, sc.ID)
-		}
-		if _, waits := s.failed[sc.ID]; current && len(sub.changes) > 0 && !waits {
+		//
+		// When a part was published and became the revision followed,
+		// what is left is asked once more in this look (again): a rest
+		// that is ripe by then goes now, on that revision, and does not
+		// wait a quiet time and a whole look for it (it was read again
+		// after the part was sent, and is judged as any look judges it).
+		// Once: a look publishes twice at most, and what ripens after
+		// that is left to be confirmed, as before.
+		left := [...]time.Time{s.ripe, s.alone}
+		leftAny := s.unconfirmed
+		for again := false; ; {
+			// What may be published: the ripe changes, all of them or,
+			// when the rest keeps changing, those alone (settled).
+			sub := lc.only(s.settled(sc.ID, l, lc, current))
+			said := statementOf(l.GitCommit, sub.changes)
+			// Forgotten at its time, or when something else may be sent:
+			// not when nothing may be, for a moment.
+			if f, ok := s.failed[sc.ID]; ok && ((len(sub.changes) > 0 && f.said != said) || !s.began.Before(f.until)) {
+				delete(s.failed, sc.ID)
+			}
+			// Proposals sent before and not answered are sent again at
+			// every look, whether or not anything changed here (publish).
+			if _, waits := s.failed[sc.ID]; !current || (len(sub.changes) == 0 && len(l.proposals()) == 0) || waits {
+				break
+			}
+			if stop, err := allowed(); stop {
+				return err
+			}
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
+			rev := became.ID
+			if rev == "" {
+				rev = l.RevisionID
+			}
+			if stale(err, rev, appliedRule(err)) {
+				return err
+			}
 			if err != nil && became.ID == "" && ctx.Err() == nil {
 				// Not sent: the Control Plane could not be reached, or an
 				// operation of this look ran out of its own time (its
@@ -705,11 +1078,23 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				// The revision the changes became was not applied.
 				current, failed = false, true
 				s.applyFailed(&report, sc.ID, became, err)
+				if halfLeft(err) {
+					return leave()
+				}
 			default:
 				s.log.Warn("changes were not published this time", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			}
+			sent := err == nil && became.ID != ""
 			if lc, _, err = t.survey(&l); err != nil {
 				return err
+			}
+			changed = true
+			if sent && !again {
+				// What this turn left to be confirmed is said anew by
+				// the question that follows.
+				again = true
+				s.unconfirmed, s.ripe, s.alone = leftAny, left[0], left[1]
+				continue
 			}
 			// What is left, and what changed while these were sent, keeps
 			// or begins its age. What was not sent for a failure or a
@@ -718,12 +1103,18 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			// confirmed). What was left when these were sent was left to
 			// be confirmed then, at the first time some of it may go.
 			s.settled(sc.ID, l, lc, current)
-			changed = true
+			break
 		}
 		if changed {
-			if err := l.save(dir); err != nil {
+			if stop, err := keep(); stop {
 				return err
 			}
+		}
+		// The bundle kept of a proposal is what is sent again while its
+		// answer is not known. Once no proposal waits for one it has no
+		// use, and does not stay (Codex §7 of the fourth review).
+		if len(l.proposals()) == 0 {
+			dropSent(dir)
 		}
 		report.Drift, report.Pending, report.Unsynced = lc.drift, len(lc.changes), len(lc.unsynced)
 		report.Conflicts = l.conflicts()
@@ -739,29 +1130,36 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if _, waits := s.stalled[sc.ID]; waits {
 			// Counted, not written; the record holds the count, which a
 			// look that leaves before its report reports (stateOf).
-			if found, err := t.plan(l.Files, l.Files, false, nil); err == nil {
+			if found, err := t.planFor(l, l.Files, l.Files, false, nil); err == nil {
 				report.Drift = found.drift
 				if l.Drift != found.drift {
 					l.Drift = found.drift
-					if err := l.save(dir); err != nil {
+					if stop, err := keep(); stop {
 						return err
 					}
 				}
 			}
-		} else if drift, err := s.settle(ctx, t, r, l); err == nil {
+		} else if drift, err := s.settle(ctx, dir, t, r, &l, asks.act); err == nil {
 			report.Drift = drift
 			if l.Drift != drift {
 				l.Drift = drift
-				if err := l.save(dir); err != nil {
+				if stop, err := keep(); stop {
 					return err
 				}
 			}
+		} else if out, no := unlessAllowed(err); no {
+			return out
+		} else if stale(err, l.RevisionID, "apply.failed") {
+			return err
 		} else if ctx.Err() != nil {
 			return err
 		} else {
 			failed = true
 			s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			s.writeFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
+			if halfLeft(err) {
+				return leave()
+			}
 		}
 	}
 	report.AppliedRevisionID = l.RevisionID
@@ -775,6 +1173,71 @@ type pathAge struct {
 	digest string
 	since  time.Time
 	size   int64 // of the content the look read
+	// stamp is the stamp of the file as the look read it (stampOf). A look
+	// that finds the same content in a file that is another, or has
+	// another size or modification time, found content that is not known
+	// to have stayed: the file was written again, and a writer passes
+	// through the same content at every save (the empty file after its
+	// truncation, the first part of what it writes). Its age begins again,
+	// whatever a glance read in the file in between. Where the inode
+	// change time alone is another (the mode, the owner, the links or an
+	// attribute changed, or the file was written and its modification time
+	// set back), the file is read again, by the glance that sees it so
+	// (observed) and by the look, and the same content keeps its age: the
+	// age rests on what was read (Codex R11-M1).
+	stamp fileStamp
+	// look is the look that began the age (Syncer.look). A change is
+	// ripe when the look before found the same: what a look asks once
+	// more after it published a part (follow) is still that look, and
+	// its own first reading of a change is not a look before it.
+	look uint64
+}
+
+// looks counts the looks of the process: ages are kept from one Syncer
+// to the next (Memory), so the number of a look is no Syncer's own.
+var looks atomic.Uint64
+
+// need is how old a change must be to be ripe: confirmAge for a removal,
+// of which nothing can be half done, unsureAge for a file (ADR-037 C).
+// How a file came to its path makes no difference: a file moved there
+// cannot be told from one moved there and written on with its modification
+// time set back (Codex R9-M3; until 2026-12-27 a file the glances had read
+// where it was before went after confirmAge).
+func (s *Syncer) need(a pathAge) time.Duration {
+	if a.digest == "" {
+		return s.confirmAge
+	}
+	return max(s.confirmAge, s.unsureAge)
+}
+
+// ripeAt is when the change a is ripe: when it has been what it is for the
+// time it needs.
+func (s *Syncer) ripeAt(a pathAge) time.Time { return a.since.Add(s.need(a)) }
+
+// aloneAt is when the change at p may go without the rest of its scope:
+// aloneAfter it was found, and not before the changes found with it (no
+// later than the part of groupWait after the quiet time) are ripe: a
+// removal saved with a file written in place goes with it, not 12 s
+// before it. A change found again later (one that keeps changing) holds
+// nothing up. It is never later than aloneAfter for the longest need.
+func (s *Syncer) aloneAt(p string, ages map[string]pathAge) time.Time {
+	a := ages[p]
+	at := a.since.Add(s.aloneAfter(a))
+	with := a.since.Add(s.groupWait - s.confirmAge)
+	for q, b := range ages {
+		if q != p && !b.since.After(with) {
+			at = later(at, s.ripeAt(b))
+		}
+	}
+	return at
+}
+
+// aloneAfter is how long after a look first found it a ripe change waits
+// for the other changes of its scope: groupWait, or, for one that ripens
+// later than that, as long after it ripens as groupWait leaves after the
+// quiet time. The wait for ripeness and groupWait overlap.
+func (s *Syncer) aloneAfter(a pathAge) time.Duration {
+	return max(s.groupWait, s.need(a)+s.groupWait-s.confirmAge)
 }
 
 // verdict is what an observation of a glance says of a change a look
@@ -814,7 +1277,9 @@ func (a pathAge) against(g glimpse, p string) verdict {
 //   - a change is ripe when the look before found the same at its path,
 //     it was first found at least confirmAge ago, and it was not
 //     changing while it was read (a path that was is no change: it is
-//     not sent);
+//     not sent). A look that asks again after it published a part is not
+//     the look after itself: what it found first, or found written
+//     again, is not ripe in it however long its publication took;
 //   - when every change is ripe and nothing was changing, all of them;
 //   - otherwise, once one ripe change has waited groupWait for the rest, a
 //     part: the ripe changes, but for the additions the revision of the
@@ -843,12 +1308,25 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 	ripe := map[string]bool{}
 	for p, digest := range lc.changes {
 		a, known := was[p]
-		if !known || a.digest != digest {
-			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p]))}
+		stamp := lc.stamps[p]
+		switch {
+		case !known || a.digest != digest:
+			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, look: s.look}
 			continue
+		case a.stamp.written == stamp.written:
+			// The very file the look before read, with the same size and
+			// modification time: nobody wrote it since, or somebody set
+			// the time back, and then it holds the same content all the
+			// same, read again (pathAge.stamp).
+			a.stamp = stamp
+		default:
+			// Written again since the look before, or its times changed:
+			// the same content found again is not known to be content that
+			// stayed. Its age begins again.
+			a.since, a.stamp, a.look = now, stamp, s.look
 		}
 		ages[p] = a
-		if now.Sub(a.since) >= s.confirmAge {
+		if a.look != s.look && !now.Before(s.ripeAt(a)) {
 			ripe[p] = true
 		}
 	}
@@ -856,6 +1334,13 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		delete(s.ages, scopeID)
 	} else {
 		s.ages[scopeID] = ages
+	}
+	if s.found == nil {
+		s.found = map[string]bool{}
+	}
+	clear(s.found)
+	for p := range ages {
+		s.found[p] = true
 	}
 	moving := false
 	for _, why := range lc.unsynced {
@@ -867,19 +1352,39 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 	// waiting are ripe additions that did not fit with the rest: they go
 	// with the rest, not alone, and no look is made for them alone.
 	waiting := map[string]bool{}
-	waited := false
+	// alone are the ripe changes that have waited for the rest as long
+	// as they wait (aloneAt): each by its own time, not once one of them
+	// has.
+	alone := map[string]bool{}
 	for p := range ripe {
-		waited = waited || now.Sub(ages[p].since) >= s.groupWait
+		if !now.Before(s.aloneAt(p, ages)) {
+			alone[p] = true
+		}
+	}
+	// What a change that goes alone waited for (aloneAt) goes with it
+	// when it is ripe, though its own time to go alone is later: the
+	// changes found with it are not split by one found later (M2).
+	with := map[string]bool{}
+	for p := range alone {
+		upTo := ages[p].since.Add(s.groupWait - s.confirmAge)
+		for q := range ripe {
+			if !ages[q].since.After(upTo) {
+				with[q] = true
+			}
+		}
+	}
+	for q := range with {
+		alone[q] = true
 	}
 	switch {
 	case len(ripe) == len(ages) && !moving:
 		out = ripe
-	case waited:
-		holds := make(map[string]bool, len(l.Files)+len(ripe))
+	case len(alone) > 0:
+		holds := make(map[string]bool, len(l.Files)+len(alone))
 		for p := range l.Files {
 			holds[p] = true
 		}
-		for p := range ripe {
+		for p := range alone {
 			if lc.changes[p] == "" {
 				delete(holds, p)
 			} else {
@@ -888,10 +1393,10 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		}
 		left := leftOut(holds, func(p string) bool {
 			_, held := l.Files[p]
-			return ripe[p] && !held
+			return alone[p] && !held
 		})
 		out = map[string]bool{}
-		for p := range ripe {
+		for p := range alone {
 			if left[p] != "" {
 				waiting[p] = true
 			} else {
@@ -913,9 +1418,9 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		if out[p] {
 			continue
 		}
-		all = later(all, a.since.Add(s.confirmAge))
+		all = later(all, s.ripeAt(a))
 		if !waiting[p] {
-			alone := a.since.Add(max(s.confirmAge, s.groupWait))
+			alone := s.aloneAt(p, ages)
 			if next.IsZero() || alone.Before(next) {
 				next = alone
 			}
@@ -952,6 +1457,11 @@ func earlier2(a, b time.Time) time.Time {
 // change while it was read: its times or its mode alone changed. One whose
 // path the glance does not know (view.at) keeps it, unread: the next
 // looks read it again.
+//
+// So the age of a file rests on what the Worker read: the same content
+// after every change of the file it saw. What it does not see is content
+// that came and went again between two readings with the modification time
+// set back (ADR-037 C, what remains).
 func (s *Syncer) observed(g glimpse, changed map[string]string) {
 	for _, ages := range s.ages {
 		for p, a := range ages {
@@ -962,6 +1472,19 @@ func (s *Syncer) observed(g glimpse, changed map[string]string) {
 				if _, ok := changed[p]; ok && !s.holds(p, a.digest) {
 					delete(ages, p)
 				}
+			}
+		}
+	}
+}
+
+// unwatched drops the ages of the files that are not, by the first glance
+// g of a Run, exactly as the look that found them left them: nothing read
+// them while nobody watched, however long that was.
+func (s *Syncer) unwatched(g glimpse) {
+	for _, ages := range s.ages {
+		for p, a := range ages {
+			if o, there := g.view.at(p); a.digest != "" && (there != something || o.stamp != a.stamp.all) {
+				delete(ages, p)
 			}
 		}
 	}
@@ -1033,12 +1556,17 @@ func refusedByVerification(err error) bool {
 func (s *Syncer) applyFailed(report *Report, scopeID string, head Revision, err error) {
 	s.fail(report, scopeID, head, err)
 	if !refusedByVerification(err) {
-		rule := ruleOf(err)
-		if rule == "" {
-			rule = "apply.failed"
-		}
-		s.stall(scopeID, head.ID, rule)
+		s.stall(scopeID, head.ID, appliedRule(err))
 	}
+}
+
+// appliedRule is the rule a failed application of a revision is
+// remembered by: the one err names, apply.failed for none.
+func appliedRule(err error) string {
+	if rule := ruleOf(err); rule != "" {
+		return rule
+	}
+	return "apply.failed"
 }
 
 // writeFailed reports that files of the revision followed (rev) could not
@@ -1227,15 +1755,23 @@ func (r *Report) failed(id, reason string) bool {
 	return true
 }
 
-// conflicts lists the conflicts of l by path.
+// conflicts lists, for the report to the Control Plane, the conflicts of l
+// by path, and, of the owner's own scope, the paths that wait for the user
+// as that report can name them (reportable). What a person is shown is
+// more: every path that waits (shown).
 func (l ledger) conflicts() []Conflict {
-	if len(l.Conflicts) == 0 {
+	var waiting []Conflict
+	if l.Kind == "user" {
+		waiting = l.reportable()
+	}
+	if len(l.Conflicts) == 0 && len(waiting) == 0 {
 		return nil
 	}
-	out := make([]Conflict, 0, len(l.Conflicts))
+	out := make([]Conflict, 0, len(l.Conflicts)+len(waiting))
 	for p, c := range l.Conflicts {
 		out = append(out, Conflict{Path: p, Base: c.Base, Mine: c.Mine, Theirs: c.Theirs})
 	}
+	out = append(out, waiting...)
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
 	return out
 }
@@ -1246,18 +1782,103 @@ func (l ledger) conflicts() []Conflict {
 // the statement of the changes. An error that is a refusal names the
 // revision the changes became, in failed.
 func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *ledger, lc local, said string, keys map[string]ed25519.PublicKey) (failed Revision, err error) {
+	// A refusal of who sends (forbidden) is of this PC sending to the
+	// scope at all, whatever the commit: while the directory holds the
+	// same changes on the same revision (said, which no time is part of),
+	// nothing is sent on either way below, and nothing is built to be
+	// sent (ADR-016 decision 3, ADR-037 B 3). Other changes there try
+	// again at once, and find out whether the owner may publish again (N3).
+	if rp := l.RefusedProposal; rp != nil && rp.Rule == forbidden && s.heldBack(*rp, said) {
+		return Revision{}, nil
+	}
+	// What was sent before and not answered is settled first: while the
+	// head is the revision it was made on, the last of it is sent again,
+	// as the same commit, whatever the directory holds now; nothing new
+	// is made until an answer says what became of it (ADR-037 B).
+	//
+	// Not when a path it changes waits for the user since (Codex R4-H6):
+	// the proposal stays written down (an earlier sending may have landed,
+	// and the revision applied next tells: accepted), and it is not sent
+	// again. What else was changed here goes as a proposal of its own,
+	// which holds for that path what the revision has.
+	if pending := l.proposals(); len(pending) > 0 {
+		last := pending[len(pending)-1]
+		if !maps.Equal(last.Changes, lc.changes) && len(l.waitingAmong(last.Changes)) == 0 {
+			if bundle, ok := sentBundle(dir, last.Commit); ok {
+				return s.resend(ctx, dir, t, r, l, last, bundle, said, keys)
+			}
+		}
+	}
+	if len(lc.changes) == 0 {
+		return Revision{}, nil
+	}
 	if rp := l.RefusedProposal; rp != nil {
-		if age := s.now().Sub(rp.At); rp.Statement == said && age >= 0 && age < refusalRetry {
+		if s.heldBack(*rp, said) {
 			return Revision{}, nil
 		}
 		l.RefusedProposal = nil
 	}
+	// What a failure below leaves of l is what it was (M3): the
+	// proposal is written down only once its bundle is kept.
+	wasUnanswered, wasProposed := slices.Clone(l.Unanswered), l.Proposed
+	// lost: no bundle of a proposal is kept to be sent again (a ledger of
+	// an older Worker, which kept none, or the file went or cannot be
+	// read). Only then does the limit stop a new proposal (below).
+	lost := !keptBundle(dir)
+	// What was sent before and not answered stays (ledger.Unanswered):
+	// until a revision is applied, any of it may still be published.
+	// The same changes sent again are the same commit, made at the same
+	// time, and stay one proposal.
+	if l.Proposed != nil {
+		l.Unanswered, l.Proposed = append(l.Unanswered, *l.Proposed), nil
+	}
+	var at int64
+	for _, p := range l.Unanswered {
+		if p.At != 0 && maps.Equal(p.Changes, lc.changes) {
+			at = p.At
+		}
+	}
+	if at == 0 && lost && len(l.Unanswered) >= maxUnanswered {
+		// Only the last proposal is ever sent again (above). When it
+		// cannot be because it waits for the user (Codex R4-H6), or
+		// because a later one replaced its bundle and was answered (a
+		// refusal of what it holds), a new one is made: kept with its
+		// bundle first, it is the last, sent again until an answer, and
+		// nothing more is made meanwhile. One event, one proposal; the
+		// limit does not stop it (Codex R5-M3, and its follow-up: the
+		// ones before the last are never sent again, waiting or not).
+		// What the limit stops is the case it was set for (ADR-037 B5):
+		// no bundle is kept at all, so that every look would make
+		// another. None is let go to make room: nothing
+		// new is sent until one of them is known to be in the line of
+		// the head or no longer able to be published (a revision
+		// applied, an answer).
+		if !s.crowded[l.ScopeID] {
+			s.crowded[l.ScopeID] = true
+			s.log.Warn("changes are not sent: proposals sent before were not answered", "scope", l.ScopeID, "proposals", len(l.Unanswered))
+		}
+		return Revision{}, nil
+	}
+	delete(s.crowded, l.ScopeID)
+	// earlier says that the commit made was sent before, unanswered.
+	earlier := false
 	refuseAll := func(rule string) error {
-		l.RefusedProposal = &refusedProposal{Statement: said, Rule: rule, At: s.now().UTC()}
+		if earlier && rule == forbidden && l.Proposed != nil {
+			// The Control Plane asks who sends before it looks at the
+			// head: a sending refused so says nothing of an earlier one,
+			// which may have landed (H6). It stays.
+			l.Unanswered = append(l.Unanswered, *l.Proposed)
+		}
+		// A refused proposal is no part of what came before (sentFrom).
+		// What is held back is the statement of the changes on their
+		// revision, whichever rule refused them and on either way of
+		// sending (heldBack): not the commit, which is another at every
+		// second it is built again (Codex R4-M7, Claude R4-L1).
+		l.RefusedProposal, l.Proposed = &refusedProposal{Statement: said, Rule: rule, At: s.now().UTC()}, nil
 		s.log.Warn("changes were refused", "scope", l.ScopeID)
 		return l.save(dir)
 	}
-	made, err := s.propose(ctx, dir, r, *l, lc)
+	made, err := s.propose(ctx, dir, r, *l, lc, at)
 	if errors.Is(err, gitexec.ErrOutputLimit) {
 		// The pack alone is more than git is let to write here.
 		err = refuse("publish.too_large")
@@ -1266,15 +1887,25 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		return Revision{}, refuseAll(rule)
 	}
 	if err != nil {
+		l.Unanswered, l.Proposed = wasUnanswered, wasProposed
 		return Revision{}, err
 	}
 	// Written down before it is sent: the answer may not arrive, and the
-	// commit may be the head all the same.
-	l.Proposed = &proposed{Commit: made.commit, Changes: lc.changes}
+	// commit may be the head all the same. Its bundle is kept first, to be
+	// sent again while the answer is not known: where it cannot be, the
+	// proposal is not written down, nothing is sent, and l is as it was
+	// (M3).
+	if err := keepSent(dir, made.bundle); err != nil {
+		l.Unanswered, l.Proposed = wasUnanswered, wasProposed
+		return Revision{}, fmt.Errorf("configsync: keep the proposal: %w", err)
+	}
+	earlier = slices.ContainsFunc(l.Unanswered, func(p proposed) bool { return p.Commit == made.commit })
+	l.Unanswered = slices.DeleteFunc(l.Unanswered, func(p proposed) bool { return p.Commit == made.commit })
+	l.Proposed = &proposed{Commit: made.commit, Changes: lc.changes, At: made.at}
 	if err := l.save(dir); err != nil {
 		return Revision{}, err
 	}
-	answer, err := s.o.Source.Publish(ctx, l.ScopeID, l.RevisionID, made.bundle)
+	answer, err := s.offer(ctx, l, lc.changes, made.bundle)
 	switch {
 	case err != nil:
 		return Revision{}, fmt.Errorf("configsync: publish: %w", err)
@@ -1284,8 +1915,14 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	case answer.ParentMismatch:
 		// The scope moved on. The next look follows it and tries again:
 		// soon (Run), not at the interval.
+		// The head is not the revision it was made on. That may be
+		// because this very commit, or one sent before and not answered
+		// (Unanswered), became the head on an earlier sending: the
+		// revision applied next tells (accepted), and then none of them
+		// is kept. One that is not in its line is no part of what came
+		// before (sentFrom).
 		s.mismatched, s.mismatchedOn = true, l.RevisionID
-		return Revision{}, nil
+		return Revision{}, l.save(dir)
 	}
 	// Refused. A file that is named and is one of the changes is left
 	// out from now on, for as long as it holds this content; the rest is
@@ -1310,6 +1947,116 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		return Revision{}, refuseAll(rule)
 	}
 	s.log.Warn("files were refused and are left out", "scope", l.ScopeID, "files", named)
+	l.Proposed = nil
+	return Revision{}, l.save(dir)
+}
+
+// forbidden is the rule of a refusal the Control Plane gives before it
+// looks at the head or at the commit: the owner may not publish to the
+// scope, or it is gone (internal/worker/config.go).
+const forbidden = "publish.forbidden"
+
+// heldBack says whether the refusal rp holds back the changes of the
+// statement said (statementOf: the changes of the directory and the commit
+// they are made on) now: it is of that statement, and within its retry
+// time. It is the one identity of "the same refused changes", for every
+// rule and on both ways of sending (publish, resend). Nothing that changes
+// when the same changes are built again is part of it: a commit says when
+// it was made, and one built a second later is another commit.
+func (s *Syncer) heldBack(rp refusedProposal, said string) bool {
+	age := s.now().Sub(rp.At)
+	return rp.Statement == said && age >= 0 && age < refusalRetry
+}
+
+// keepSent keeps the bundle of a proposal (sentFile), durably. What stands
+// at that name and is no file the Worker can replace (a directory) is
+// moved aside first, not deleted (M3).
+func keepSent(dir string, bundle []byte) error {
+	at := filepath.Join(dir, sentFile)
+	if info, err := os.Lstat(at); err == nil && !info.Mode().IsRegular() {
+		if err := os.Rename(at, at+".aside-"+strconv.FormatInt(time.Now().UnixNano(), 10)); err != nil {
+			return err
+		}
+	}
+	return keyfile.Replace(at, bundle)
+}
+
+// dropSent removes the bundle kept of a proposal (sentFile), when it is a
+// file.
+func dropSent(dir string) {
+	at := filepath.Join(dir, sentFile)
+	if info, err := os.Lstat(at); err == nil && info.Mode().IsRegular() {
+		_ = os.Remove(at)
+	}
+}
+
+// keptBundle says whether a bundle of a proposal is kept (sentFile) and
+// can be read: the one of the newest proposal this Worker made.
+func keptBundle(dir string) bool {
+	raw, err := keyfile.Read(filepath.Join(dir, sentFile))
+	if err != nil {
+		return false
+	}
+	_, _, found := bytes.Cut(raw, []byte("\n\n"))
+	return found
+}
+
+// sentBundle is the bundle kept of the proposal commit, when it is the one
+// kept (sentFile).
+func sentBundle(dir, commit string) ([]byte, bool) {
+	raw, err := keyfile.Read(filepath.Join(dir, sentFile))
+	if err != nil {
+		return nil, false
+	}
+	header, _, found := bytes.Cut(raw, []byte("\n\n"))
+	if !found {
+		return nil, false
+	}
+	for _, line := range strings.Split(string(header), "\n") {
+		if id, _, _ := strings.Cut(line, " "); id == commit {
+			return raw, true
+		}
+	}
+	return nil, false
+}
+
+// resend sends last, the proposal sent last and not answered, again as
+// the same commit, while the head is the revision it was made on. An
+// answer settles it: published (the head is that commit now), the head
+// moved (the next look follows it, and tells by its line which proposal
+// landed), or refused by what it holds. A refusal of who sends says
+// nothing of an earlier sending, and nothing is dropped then; it is not
+// sent again for a while (refusalRetry) while the directory holds the
+// changes of the statement said (publish holds it back before it comes
+// here: heldBack). With no answer, nothing new is sent: the next look
+// sends it again.
+func (s *Syncer) resend(ctx context.Context, dir string, t tree, r repo, l *ledger, last proposed, bundle []byte, said string, keys map[string]ed25519.PublicKey) (Revision, error) {
+	answer, err := s.offer(ctx, l, last.Changes, bundle)
+	switch {
+	case err != nil:
+		return Revision{}, fmt.Errorf("configsync: publish: %w", err)
+	case answer.Revision != nil:
+		s.log.Info("changes were published", "scope", l.ScopeID, "seq", answer.Revision.Seq, "changes", len(last.Changes))
+		return *answer.Revision, s.advance(ctx, dir, t, r, l, *answer.Revision, keys)
+	case answer.ParentMismatch:
+		s.mismatched, s.mismatchedOn = true, l.RevisionID
+		return Revision{}, l.save(dir)
+	}
+	for _, v := range answer.Violations {
+		if v.Rule == forbidden {
+			l.RefusedProposal = &refusedProposal{Statement: said, Rule: forbidden, At: s.now().UTC()}
+			s.log.Warn("changes were refused", "scope", l.ScopeID)
+			return Revision{}, l.save(dir)
+		}
+	}
+	// Refused for what it holds: the Control Plane judges that only
+	// after it found the head to be the commit's parent, and it judges
+	// the same bytes by the same rules. No sending of this commit lands.
+	if l.Proposed != nil && l.Proposed.Commit == last.Commit {
+		l.Proposed = nil
+	}
+	l.Unanswered = slices.DeleteFunc(l.Unanswered, func(p proposed) bool { return p.Commit == last.Commit })
+	s.log.Warn("changes sent before were refused", "scope", l.ScopeID)
 	return Revision{}, l.save(dir)
 }
 
@@ -1328,6 +2075,19 @@ func (s *Syncer) advance(ctx context.Context, dir string, t tree, r repo, l *led
 		return refuse(l.Refused.Reason)
 	}
 	next, err := s.apply(ctx, dir, t, r, l, head, keys)
+	if errors.Is(err, errStateReread) {
+		// The run of the application stopped, and what it left was taken
+		// up from the disk: l is the record as the disk has it now, and
+		// next, made before, is not used. Whether head is applied is what
+		// that record says (an error that came after the record was
+		// written does not undo it: Codex R5-H4).
+		if ruleOf(err) != "apply.not_undone" && l.RevisionID == head.ID && l.GitCommit == head.GitCommit {
+			s.log.Warn("a revision was applied, and an error followed its record", "scope", l.ScopeID, "seq", head.Seq, "errorClass", telemetry.Class(err))
+			r.keepOnly(l.Pack)
+			return nil
+		}
+		return err
+	}
 	if rule := ruleOf(err); refusedByVerification(err) {
 		// What was fetched of it is not kept.
 		switch {
@@ -1408,21 +2168,19 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		blobOf[f.sha256] = f.blob
 	}
 	own := l.Kind == "user"
-	found, err := t.plan(l.Files, next.Files, own, l.Unplaced)
+	took, err := s.accepted(ctx, r, *l, head)
+	if err != nil {
+		return ledger{}, err
+	}
+	found, err := t.planFor(*l, sentFrom(*l, took), next.Files, own, l.Unplaced)
 	if err != nil {
 		return ledger{}, err
 	}
 	changes, merged := found.changes, map[string][]byte{}
-	// What this Worker sent last. The answer may not have arrived, and
-	// the commit may be the head, or under the head, all the same: where
-	// the revision has what was sent of a file, the file is not judged
-	// against it (below).
-	var sent map[string]string
-	if l.Proposed != nil {
-		sent = l.Proposed.Changes
-	}
-	// A commit that was sent is of no use once the scope has moved.
-	next.Proposed = nil
+	// A commit that was sent is of no use once the scope has moved: it is
+	// in the line of head (took), or it can no longer be published (the
+	// Control Plane takes a commit only on the head it was made on).
+	next.Proposed, next.Unanswered = nil, nil
 	if own {
 		// What was changed here and there (ADR-016, decisions 6 and 7).
 		next.Held, next.Conflicts, next.Unplaced = map[string]bool{}, map[string]conflict{}, map[string]bool{}
@@ -1463,16 +2221,15 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 			}
 		}
 		for _, b := range found.both {
-			if was, mine := sent[b.path]; mine && was == b.want {
-				// The revision has what this Worker sent of the file,
-				// and the file was changed again since: that is the
-				// next change to send, not two changes to join. Which
-				// commit brought it does not matter: what is here was
-				// made from that content.
-				continue
-			}
 			before, conflicting := l.Conflicts[b.path]
 			mergeable := !conflicting && !l.Held[b.path] && b.now != absent && b.was != absent && b.want != absent
+			if _, sent := took.changes()[b.path]; sent {
+				// What both started from is what this PC sent, which
+				// the Worker does not hold as a revision's file: the
+				// lines are not joined, both sides are kept as a
+				// conflict (ADR-016 decision 7).
+				mergeable = false
+			}
 			if mergeable {
 				into, content, err := s.merge(ctx, dir, t, r, *l, b, blobOf[b.want])
 				if err != nil {
@@ -1500,14 +2257,128 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 			}
 		}
 	}
-	if err := s.change(ctx, dir, t, r, *l, next, changes, blobOf, merged); err != nil {
+	if err := s.change(ctx, dir, t, r, l, next, changes, blobOf, merged); err != nil {
+		// A path that ended uncertain is marked in l already (change).
 		return ledger{}, err
 	}
 	// The packs of other revisions are no longer needed.
 	r.keepOnly(next.Pack)
+	// The revision is the one followed from now on. A path that waits for
+	// the user was left as it is, whatever the revision has for it: the
+	// line says how many, and the status which (shown).
 	s.log.Info("a revision was applied", "scope", l.ScopeID, "seq", head.Seq, "changes", len(changes),
-		"conflicts", len(next.Conflicts))
+		"conflicts", len(next.Conflicts), "uncertain", len(next.waiting()))
 	return next, nil
+}
+
+// sentFrom is what the directory is judged against when it is to follow
+// a revision (ADR-037 B): the files of the revision l follows, but, when
+// a proposal this Worker sent and saw no answer to (l.Proposed or
+// l.Unanswered: written down before it was sent) was taken (accepted: the
+// revision to follow is it or was made on it), what it sent of each path
+// it changed. That is what the
+// directory held there when it was read, and what the revisions after it
+// were made on: what is there now, if it is something else, was saved
+// here since (the content of the revision before included, or a file made
+// again that was sent as removed). It is a change of this PC, to send
+// next, or, where a revision since changed the same path, a change of both
+// (ADR-016 decision 7). A proposal that was not taken, or of which the
+// Worker cannot tell, is no part of what came before: the revision l
+// follows is.
+func sentFrom(l ledger, taken *proposed) map[string]string {
+	if taken == nil {
+		return l.Files
+	}
+	base := make(map[string]string, len(l.Files))
+	maps.Copy(base, l.Files)
+	for p, sum := range taken.Changes {
+		if sum == absent {
+			delete(base, p)
+		} else {
+			base[p] = sum
+		}
+	}
+	return base
+}
+
+// accepted returns the proposal of l (l.proposals) that is in the line of
+// revisions head ends, nil for none: its commit is head's, or one of the
+// commits head was made on, after the revision l follows. At most one can
+// be: all were made on that revision, and the Control Plane takes one
+// commit on a revision. That is told from the commits themselves (each
+// names the one it was made on, and its id is the hash of what it says),
+// not from what the files hold: a proposal the Control Plane refused
+// never is; one whose answer was lost, or that met a head that had moved
+// on after an earlier sending of it or another had landed, may be. The commits between are fetched when
+// the repository does not have them: head.Seq - l.Seq - 1 of them at the
+// most, and only while a proposal's answer is not known.
+func (s *Syncer) accepted(ctx context.Context, r repo, l ledger, head Revision) (*proposed, error) {
+	sent := l.proposals()
+	if len(sent) == 0 {
+		return nil, nil
+	}
+	which := func(commit string) *proposed {
+		for i := range sent {
+			if sent[i].Commit == commit {
+				return &sent[i]
+			}
+		}
+		return nil
+	}
+	if p := which(head.GitCommit); p != nil {
+		return p, nil
+	}
+	at := head.GitCommit
+	for seq := head.Seq; seq > l.Seq+1; seq-- {
+		parent, err := s.parentOf(ctx, r, l.ScopeID, at)
+		if err != nil {
+			// Not known now: the application is tried again, and the
+			// answer with it. A refusal of a commit under the head is no
+			// refusal of the head.
+			return nil, fmt.Errorf("configsync: read the revisions under the head: %v", err)
+		}
+		if p := which(parent); p != nil {
+			return p, nil
+		}
+		if parent == "" || parent == l.GitCommit {
+			return nil, nil
+		}
+		at = parent
+	}
+	return nil, nil
+}
+
+// parentOf returns the commit commit was made on ("" for none), fetching
+// the revision of the scope it is when the repository does not have it.
+func (s *Syncer) parentOf(ctx context.Context, r repo, scopeID, commit string) (string, error) {
+	if !gitexec.IsObjectID(commit) {
+		return "", errors.New("configsync: not a commit id")
+	}
+	if has, err := r.has(ctx, commit); err != nil {
+		return "", err
+	} else if !has {
+		raw, err := s.o.Source.Fetch(ctx, scopeID, commit, maxPackBytes)
+		if err != nil {
+			return "", fmt.Errorf("configsync: fetch: %w", err)
+		}
+		if _, err := r.ingest(ctx, raw); err != nil {
+			return "", err
+		}
+	}
+	text, err := r.git.Run(ctx, r.view(), nil, "cat-file", "commit", commit)
+	if err != nil {
+		return "", err
+	}
+	head, _, _ := strings.Cut(string(text), "\n\n")
+	for _, line := range strings.Split(head, "\n") {
+		if id, ok := strings.CutPrefix(line, "parent "); ok {
+			if !gitexec.IsObjectID(id) {
+				return "", errors.New("configsync: a commit names no commit it was made on")
+			}
+			return id, nil
+		}
+	}
+	return "", nil
 }
 
 // merge joins what the directory holds at b.path with what the revision
@@ -1553,12 +2424,20 @@ func (s *Syncer) merge(ctx context.Context, dir string, t tree, r repo, l ledger
 }
 
 // change makes the changes and records next as applied: all of it, or
-// none. The journal is on disk before the directory is touched and gone
-// only after the ledger is.
+// none. The journal is on disk before the directory is touched, says what
+// was done at each path before anybody else can undo it (ADR-037 A 6),
+// and is gone only after the ledger is.
 //
 // The new content of a change is a file of the new revision, by blobOf,
-// or what a merge made, in merged.
-func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, next ledger, changes []change, blobOf map[string]string, merged map[string][]byte) error {
+// or what a merge made, in merged. A path that ended as owner decision 28
+// says (the Worker's file was not there as it put it) makes the
+// application fail as changed meanwhile, the rest undone: a *conflicted
+// says which.
+func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, l *ledger, next ledger, changes []change, blobOf map[string]string, merged map[string][]byte) error {
+	if err := l.noneWaits("apply a revision", pathsOf(changes)...); err != nil {
+		return err
+	}
+	from := *l
 	var want []string
 	for _, c := range changes {
 		if _, made := merged[c.After]; c.After != "" && !made {
@@ -1576,59 +2455,299 @@ func (s *Syncer) change(ctx context.Context, dir string, t tree, r repo, from, n
 		data, ok := contents[blobOf[sum]]
 		return data, ok
 	}
-	j := journal{Version: journalVersion, FromCommit: from.GitCommit, ToCommit: next.GitCommit, ToRevision: next.RevisionID, Changes: changes}
-	if err := j.save(dir); err != nil {
-		return err
+	j := &journal{Version: journalVersion, FromCommit: from.GitCommit, ToCommit: next.GitCommit, ToRevision: next.RevisionID, Changes: changes}
+	a := application{
+		dir: dir, l: l, content: content,
+		// The revision before is the one of the record as it is when the
+		// undoing runs: read again from the disk (takeUp).
+		undo:   func(p *placer) error { return s.undo(ctx, dir, p, r, *l) },
+		record: func() error { return next.save(dir) },
 	}
-	fail := func(cause error, done []change) error {
-		if undoErr := s.undo(ctx, dir, t, r, from, done); undoErr != nil {
-			// The journal stays: the first look after the retry time
-			// (stalled) tries to undo again before it does anything
-			// else, and the looks before it leave the scope alone.
-			s.log.Error("an application could not be undone", "scope", from.ScopeID, "errorClass", telemetry.Class(undoErr))
-			return refuse("apply.not_undone")
-		}
-		if err := removeJournal(dir); err != nil {
-			return err
-		}
-		// What a merge replaced was kept for this undoing, and for the
-		// one after a stop: with the journal gone it has no use.
-		dropKept(dir)
-		return cause
+	err = t.apply(a, j)
+	var notUndone *errNotUndone
+	if errors.As(err, &notUndone) {
+		// The journal and the staging directory stay: the first look
+		// after the retry time (stalled) takes them up again before it
+		// does anything else, and the looks before it leave the scope
+		// alone.
+		cause := causeOf(notUndone.err)
+		s.log.Error("an application could not be undone", "scope", from.ScopeID, "errorClass", telemetry.Class(notUndone.err), "cause", cause, "see", seeOf(cause))
 	}
-	if err := t.stage(changes, content); err != nil {
-		return fail(err, nil)
-	}
-	done, err := t.commit(changes)
+	return err
+}
+
+// application is what placing one application needs of its caller.
+type application struct {
+	// dir is the directory of the scope's records; l, its record: what
+	// ends uncertain is marked in it, and it is read again from the disk
+	// whenever the journal is taken up (takeUp).
+	dir string
+	l   *ledger
+	// content is the new content of the changes, by SHA-256.
+	content func(sha256 string) ([]byte, bool)
+	// undo undoes what p did (it gives p what the changes replaced).
+	undo func(p *placer) error
+	// record writes the record of the revision applied.
+	record func() error
+}
+
+// errNotUndone: a run stopped, and what it left could not be taken up
+// from the disk (err). The journal and the staging directory stay for the
+// next look. It is the refusal apply.not_undone, and says, as every error
+// of a run that stopped does, that the record is to be read again. reread
+// says whether the record was read back into the caller's ledger before
+// the recovery failed (takeUp got past reading it): where it was not, what
+// the caller holds is from before the error.
+type errNotUndone struct {
+	err, cause error
+	reread     bool
+}
+
+func (e *errNotUndone) Error() string {
+	return "configsync: not undone: " + e.err.Error() + " (after: " + e.cause.Error() + ")"
+}
+func (e *errNotUndone) Unwrap() []error {
+	return []error{refuse("apply.not_undone"), errStateReread}
+}
+
+// apply places the changes of the journal j (ADR-037 A): their content is
+// staged, each change is made, the moves made are durable, the record of
+// the revision is written (a.record), and the journal ends (conclude).
+//
+// That run goes on only while nothing fails. Once the head of the journal
+// is written, any error (a call of the system that failed, a record or a
+// flush of the log that failed, a refusal such as apply.changed_meanwhile,
+// an error of the record or of the ending) ends it where it is: what it
+// holds open is closed, and what it holds in memory of the journal and of
+// the record is not used again. What was done is then taken up from the
+// disk, exactly as a start does (stopped, takeUp): whether the revision is
+// applied is what the record on the disk says, never what this run
+// believed. The error returned says so (errStateReread).
+func (t tree) apply(a application, j *journal) error {
+	p, log, err := t.begun(a, j)
 	if err != nil {
-		return fail(err, changes[:done])
-	}
-	if err := t.check("record", ""); err != nil {
-		return fail(err, changes)
-	}
-	if err := next.save(dir); err != nil {
-		return fail(err, changes)
-	}
-	_ = t.root.RemoveAll(tmpDir)
-	if err := removeJournal(dir); err != nil {
 		return err
 	}
-	dropKept(dir)
+	// What the run holds open (the staging directory, the journal's log)
+	// is closed below, before what it left is taken up. It is closed also
+	// when a panic passes through here: that ends the Worker, which
+	// recovers none, but a test that ends a run so, as the death of the
+	// process, goes on in the same process, where a run that died holds
+	// nothing open. Closing again is nothing.
+	defer p.close()
+	defer log.close()
+	err = t.forward(p, a, j.Changes)
+	log.close()
+	p.close()
+	if err != nil {
+		return t.stopped(a, err)
+	}
+	dropKept(a.dir)
 	return nil
 }
 
-// undo puts back what changes replaced, from the revision of from.
-func (s *Syncer) undo(ctx context.Context, dir string, t tree, r repo, from ledger, changes []change) error {
+// begun is started for a run that keeps its journal to its ending: an
+// application, files written again, a command. Where the beginning failed
+// and the journal stays all the same (it told of a keeping), the run ends
+// as any run does that met an error after the head of its journal was
+// written: in the one recovery from the disk (stopped). So no such run
+// comes back with a journal it left for somebody else without a word, or
+// goes on with what it held of the record (the invariant of stopped; the
+// application did so, files written again and the command did not).
+func (t tree) begun(a application, j *journal) (*placer, *fileLog, error) {
+	p, log, err := t.started(a.dir, j, a.l.marked())
+	var stays *errJournalStays
+	if errors.As(err, &stays) {
+		return nil, nil, t.stopped(a, stays.err)
+	}
+	return p, log, err
+}
+
+// forward is the run of apply that nothing disturbs.
+func (t tree) forward(p *placer, a application, changes []change) error {
+	if err := p.stage(changes, a.content); err != nil {
+		return err
+	}
+	if err := p.commit(changes); err != nil {
+		return err
+	}
+	if err := t.check("record", ""); err != nil {
+		return err
+	}
+	// What was moved stays moved, and the journal says so, before the
+	// record says the revision is applied.
+	if err := p.durable(changes); err != nil {
+		return err
+	}
+	if err := a.record(); err != nil {
+		return err
+	}
+	if err := t.check("recorded", ""); err != nil {
+		return err
+	}
+	// The record on the disk is the revision's now, and a.l is not: the
+	// ending is given none. (Nothing ended uncertain in a run that came
+	// here; if anything did, the ending fails, and the journal is taken
+	// up from the disk.)
+	return t.conclude(p, a.dir, nil, nil, false)
+}
+
+// stopped is what follows a run that met the error cause after the head of
+// its journal was written (ADR-037 A 6): the one recovery, from the disk
+// (takeUp). It is the only thing done after such an error. The error it
+// returns wraps errStateReread: a.l was read again, and nothing a caller
+// derived from the record before the error may be written. It names
+// cause's rule where what was done is undone or settled, and
+// apply.not_undone where it is not (the journal and the staging directory
+// stay for the next look).
+func (t tree) stopped(a application, cause error) error {
+	if err := t.takeUp(a); err != nil {
+		var unread *errUnread
+		return &errNotUndone{err: err, cause: cause, reread: !errors.As(err, &unread)}
+	}
+	return fmt.Errorf("%w (%w)", cause, errStateReread)
+}
+
+// errUnread: takeUp could not read the record of the scope: the caller's
+// ledger is as it was.
+type errUnread struct{ err error }
+
+func (e *errUnread) Error() string { return e.err.Error() }
+func (e *errUnread) Unwrap() error { return e.err }
+
+// takeUp is the one recovery (ADR-037 A 6), run by a start and after any
+// error of a run that keeps a journal: the record of the scope and the
+// journal are read again from the disk, and nothing else decides. No
+// journal: nothing is left to do. A journal whose revision the record
+// names, or one of files written again (put), is of an application that
+// ended: its moves are settled and its saves go back. Any other is undone.
+func (t tree) takeUp(a application) error {
+	l, err := loadLedger(a.dir, a.l.ScopeID, a.l.Kind)
+	if err != nil {
+		return &errUnread{err}
+	}
+	*a.l = l
+	// The journal is of one directory: another given at the same path
+	// (another sync directory, a volume not mounted, the directory made
+	// anew) holds nothing it tells of. Nothing of it is done here, and it
+	// stays, until its directory is back (ownJournal; Codex R6-H1).
+	j, err := t.ownJournal(a.dir)
+	if err != nil {
+		return err
+	}
+	if j == nil {
+		// What a merge wrote down is of an application, and there is
+		// none; a staging directory left is of none either.
+		dropKept(a.dir)
+		return t.keepLeft(a)
+	}
+	return t.recover(a, j, j.ended(l))
+}
+
+// ended says whether the journal is of an application that ended: the
+// record l names its revision, or it is one of files written again (put).
+func (j *journal) ended(l ledger) bool { return j.ToCommit == l.GitCommit || j.Kind == "put" }
+
+// keepLeft keeps whole a staging directory left where no journal is.
+// The keeping is told in a journal of its own, of no change, as every
+// keeping is (newPlacer), and ends as every journal does (conclude): the
+// names are flushed before the journal goes, and where the flush fails
+// the journal stays, and the next start flushes them. Kept with nothing
+// written down, a failed flush left nothing to find the keeping by (Codex
+// R5-M1 in the eighth review). Nothing is written where no staging
+// directory is left.
+func (t tree) keepLeft(a application) error {
+	if _, err := t.root.Lstat(tmpDir); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	j := &journal{Version: journalVersion, Kind: "put", FromCommit: a.l.GitCommit, ToCommit: a.l.GitCommit, ToRevision: a.l.RevisionID}
+	p, log, err := t.started(a.dir, j, a.l.marked())
+	if err != nil {
+		return err
+	}
+	defer log.close()
+	defer p.close()
+	return t.conclude(p, a.dir, a.l, nil, false)
+}
+
+// errOtherDirectory: an application that did not end was made in another
+// directory than the one the scope has now; it is left for that one.
+var errOtherDirectory = errors.New("configsync: an application that did not end was made in another directory than the one given for this scope: nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut)
+
+// started writes the head of the journal j under dir, starts its log, and
+// begins placing (tree.begin); marked says whether the Worker marks the
+// directory (tree.bind). Where it cannot begin, nothing of the
+// journal stays, unless the beginning already kept something aside under
+// it (a staging directory left before): the journal that tells of that
+// stays then (*errJournalStays), and is taken up as after any stop.
+func (t tree) started(dir string, j *journal, marked bool) (*placer, *fileLog, error) {
+	gen, err := newGen()
+	if err != nil {
+		return nil, nil, err
+	}
+	j.Gen = gen
+	if err := t.bind(j, marked); err != nil {
+		return nil, nil, err
+	}
+	if err := j.save(dir); err != nil {
+		return nil, nil, err
+	}
+	if t.began != nil {
+		t.began[dir] = gen
+	}
+	log, err := createLog(dir, gen)
+	if err != nil {
+		return nil, nil, errors.Join(err, removeJournal(dir))
+	}
+	log.nosync = log.nosync || t.unsynced
+	p, err := t.begin(j, log)
+	if err != nil {
+		log.close()
+		if len(j.Kept) > 0 {
+			return nil, nil, &errJournalStays{err}
+		}
+		return nil, nil, errors.Join(err, removeJournal(dir))
+	}
+	return p, log, nil
+}
+
+// durable makes what the placer moved, and what its journal says of it,
+// durable.
+func (p *placer) durable(changes []change) error {
+	if err := p.sync(); err != nil {
+		return err
+	}
+	if p.t.unsynced {
+		return nil
+	}
+	paths := make([]string, 0, len(changes))
+	for _, c := range changes {
+		paths = append(paths, c.Path)
+	}
+	return p.t.flushDirs(paths)
+}
+
+// undo undoes what the journal of p says the Worker did, from the
+// revision of from where nothing of it is left to put back.
+func (s *Syncer) undo(ctx context.Context, dir string, p *placer, r repo, from ledger) error {
 	// Undoing must not be cut short by the caller giving up: what the
 	// Worker reads of its own repository is read to the end. Asking the
 	// Control Plane again, when the repository lost the revision, is
 	// not: that waits for another, and the journal keeps the undoing
-	// for the next look.
-	old, err := s.contentOf(context.WithoutCancel(ctx), ctx, dir, r, from, changes)
-	if err != nil {
-		return err
+	// for the next look. The content is read only where it is needed.
+	var old func(string) ([]byte, bool)
+	p.old = func(sum string) ([]byte, bool) {
+		if old == nil {
+			var err error
+			if old, err = s.contentOf(context.WithoutCancel(ctx), ctx, dir, r, from, p.j.Changes); err != nil {
+				old = func(string) ([]byte, bool) { return nil, false }
+			}
+		}
+		return old(sum)
 	}
-	return t.undo(changes, old)
+	return p.undo()
 }
 
 // contentOf returns the content of what the changes replaced, by
@@ -1729,52 +2848,139 @@ func (s *Syncer) contents(ctx, net context.Context, r repo, l ledger, need map[s
 	return out, nil
 }
 
-// recover undoes an application that did not end.
-func (s *Syncer) recover(ctx context.Context, dir string, t tree, r repo, l ledger) error {
-	j, err := loadJournal(dir)
+// takesUp asks, before a look takes up what an application left, whether
+// it may act (allowed), where something is left to take up (left, as a
+// refusal would tell of it: a journal, a staging directory). Where
+// neither is, the taking up does nothing in the directory, and nothing is
+// asked.
+func takesUp(left Unsupported, allowed func() (bool, error)) (stop bool, err error) {
+	if !left.Journal && !left.Staged {
+		return false, nil
+	}
+	return allowed()
+}
+
+// recover takes up what an application left (takeUp): the record of the
+// scope is read again into l, and an application that did not end is
+// undone, judging each path again from what is there (ADR-037 A 6): the
+// journal says what the Worker did, not what it planned. A path that ends
+// uncertain is marked in l before anything of the journal goes (mark).
+func (s *Syncer) recover(ctx context.Context, dir string, t tree, r repo, l *ledger) error {
+	return t.takeUp(application{
+		dir: dir, l: l,
+		undo: func(p *placer) error {
+			s.log.Warn("an application did not end; undoing it", "scope", l.ScopeID)
+			return s.undo(ctx, dir, p, r, *l)
+		},
+	})
+}
+
+// recover takes up the journal j after a stop (ADR-037 A 6): the moves a
+// stop cut short are settled from what is at their two ends; an
+// application that ended (its record was written) is left as it is, one
+// that did not is undone. What ends uncertain is marked in the record
+// before anything of the journal goes. Then the staging directory is
+// emptied, and the journal goes.
+func (t tree) recover(a application, j *journal, ended bool) error {
+	log, err := openLog(a.dir)
 	if err != nil {
 		return err
 	}
-	if j == nil {
-		// What a merge wrote down is of an application, and there is
-		// none.
-		dropKept(dir)
-		return nil
+	log.nosync, log.as = log.nosync || t.unsynced, j.as
+	defer log.close()
+	p, err := t.resume(j, log)
+	if err != nil {
+		return err
 	}
-	if j.ToCommit == l.GitCommit {
-		// The ledger was written: the application ended and only the
-		// journal was left behind.
-		_ = t.root.RemoveAll(tmpDir)
-		dropKept(dir)
-		return removeJournal(dir)
+	defer p.close()
+	p.left = t.left(a.dir, j)
+	left := p.settleAll()
+	if p.broken != nil {
+		return errors.Join(left, t.markUncertain(p.uncertainties(), a.l, a.dir))
 	}
-	s.log.Warn("an application did not end; undoing it", "scope", l.ScopeID)
-	if err := s.undo(ctx, dir, t, r, l, j.Changes); err != nil {
-		return fmt.Errorf("configsync: undo the unfinished application: %w", err)
+	switch {
+	case ended:
+		// A save that came out when a file was put, and was to go back
+		// in place when the stop came, goes back now, as it does while
+		// the Worker runs (give): it is the user's latest (ADR-037 A
+		// 1).
+		// And a path that waited for its way is proven again (W4): the
+		// wait ends when the directory the step knows is back, here as
+		// in an undoing (again).
+		for _, c := range j.Changes {
+			st := j.Steps[c.Path]
+			if st == nil {
+				continue
+			}
+			var err error
+			if st.Save != nil && !st.Uncertain {
+				err = p.give(c.Path, st, nil, nil)
+			}
+			if err == nil && st.Unproven {
+				err = p.again(c.Path, st)
+			}
+			if err != nil && ruleOf(err) != "apply.changed_meanwhile" {
+				left = errors.Join(left, err)
+			}
+		}
+	case j.Version == 1:
+		if left = p.fromVersion1(); left != nil {
+			break
+		}
+		// (No step of such a journal tells of a move: settleAll had
+		// nothing to judge.)
+		fallthrough
+	default:
+		if a.undo == nil {
+			// A command undoes nothing: the Worker that runs next does.
+			left = errors.New("configsync: an application of the Worker did not end here; run the Worker first, then try again")
+			break
+		}
+		// (A move settleAll could not judge is judged again there first:
+		// what still cannot be is told by the undoing.)
+		left = a.undo(p)
 	}
-	dropKept(dir)
-	return removeJournal(dir)
+	err = t.conclude(p, a.dir, a.l, left, true)
+	var stays *errJournalStays
+	switch {
+	case errors.As(err, &stays) && !ended:
+		return fmt.Errorf("configsync: undo the unfinished application: %w", stays.err)
+	case err != nil:
+		return err
+	}
+	dropKept(a.dir)
+	return nil
 }
 
 // settle brings the directory to the revision of l without changing which
 // revision that is: files that went missing are written again. It returns
-// how many files differ because they were changed here.
-func (s *Syncer) settle(ctx context.Context, t tree, r repo, l ledger) (int, error) {
-	found, err := t.plan(l.Files, l.Files, false, nil)
+// how many files differ because they were changed here. (A path that ends
+// uncertain is marked in l.) Where there is something to write, act is
+// asked first (question.act), and its error returned.
+func (s *Syncer) settle(ctx context.Context, dir string, t tree, r repo, l *ledger, act func() error) (int, error) {
+	found, err := t.planFor(*l, l.Files, l.Files, false, nil)
 	if err != nil {
 		return 0, err
 	}
 	if len(found.changes) == 0 {
 		return found.drift, nil
 	}
-	return found.drift, s.put(ctx, t, r, l, found.changes)
+	if err := act(); err != nil {
+		return found.drift, err
+	}
+	held, err := s.put(ctx, dir, t, r, l, found.changes)
+	return found.drift + held, err
 }
 
 // place writes the files of the revision of l at paths, where nothing is:
-// files of the owner's own scope that were never put in the directory.
-func (s *Syncer) place(ctx context.Context, t tree, r repo, l ledger, paths []string) error {
+// files of the owner's own scope that were never put in the directory. A
+// path that ends uncertain is marked in l.
+func (s *Syncer) place(ctx context.Context, dir string, t tree, r repo, l *ledger, paths []string) error {
 	changes := make([]change, 0, len(paths))
 	for _, p := range paths {
+		if l.waits(p) {
+			continue
+		}
 		if want := l.Files[p]; want != absent {
 			changes = append(changes, change{Path: p, After: want})
 		}
@@ -1782,51 +2988,80 @@ func (s *Syncer) place(ctx context.Context, t tree, r repo, l ledger, paths []st
 	if len(changes) == 0 {
 		return nil
 	}
-	return s.put(ctx, t, r, l, changes)
+	_, err := s.put(ctx, dir, t, r, l, changes)
+	return err
 }
 
 // put makes changes that each write a file of the revision of l where
-// none is.
-func (s *Syncer) put(ctx context.Context, t tree, r repo, l ledger, changes []change) error {
+// none is, through a journal of its own: a stop leaves each file written
+// whole and the revision's, and the staging directory is emptied after it
+// (recover). A path somebody put a file at meanwhile is left (it is
+// theirs); one that ends uncertain is marked in l before the journal goes.
+// It returns how many ended uncertain.
+func (s *Syncer) put(ctx context.Context, dir string, t tree, r repo, l *ledger, changes []change) (int, error) {
+	if err := l.noneWaits("write files of the revision", pathsOf(changes)...); err != nil {
+		return 0, err
+	}
 	need := map[string]bool{}
 	for _, c := range changes {
 		need[c.After] = true
 	}
-	contents, err := s.contents(ctx, ctx, r, l, need)
+	contents, err := s.contents(ctx, ctx, r, *l, need)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	content := func(sum string) ([]byte, bool) {
 		data, ok := contents[sum]
 		return data, ok
 	}
-	// Every change here writes a file that is not there. If it stops
-	// half way, what was written stays: each file is whole and is the
-	// revision's.
-	if err := t.stage(changes, content); err != nil {
-		_ = t.root.RemoveAll(tmpDir)
-		return err
+	j := &journal{Version: journalVersion, Kind: "put", FromCommit: l.GitCommit, ToCommit: l.GitCommit, ToRevision: l.RevisionID, Changes: changes}
+	p, log, err := t.begun(application{dir: dir, l: l}, j)
+	if err != nil {
+		return 0, err
 	}
-	defer func() { _ = t.root.RemoveAll(tmpDir) }()
-	written := 0
-	for i := range changes {
-		_, err := t.commitOne(i, &changes[i])
-		switch {
-		case err == nil:
-			written++
-		case ruleOf(err) == "apply.changed_meanwhile":
+	// Also when a panic passes through (tree.apply).
+	defer p.close()
+	defer log.close()
+	err = p.stage(changes, content)
+	if err == nil {
+		err = p.commitAll(changes, true)
+		if ruleOf(err) == "apply.changed_meanwhile" {
 			// Somebody put a file there meanwhile: it is theirs and is
-			// left as it is (the next survey finds it, as any change
-			// made here). The other files are written all the same.
-		default:
-			if written > 0 {
-				s.log.Info("files that went missing were written again", "scope", l.ScopeID, "files", written)
-			}
-			return err
+			// left as it is (the next survey finds it, as any change made
+			// here). The other files are written all the same.
+			err = nil
 		}
+	}
+	if err == nil {
+		err = p.durable(changes)
+	}
+	written := 0
+	for _, c := range changes {
+		if st := j.Steps[c.Path]; err == nil && st != nil && st.Placed != nil && !st.Uncertain {
+			written++
+		}
+	}
+	if err == nil {
+		// The journal goes only where nothing it tells of is left to do
+		// (conclude).
+		err = t.conclude(p, dir, l, nil, false)
+	}
+	log.close()
+	p.close()
+	if err != nil {
+		// As every run that keeps a journal: an error ends it, and what
+		// it left is taken up from the disk, with the record read again
+		// (stopped).
+		err = t.stopped(application{dir: dir, l: l}, err)
 	}
 	if written > 0 {
 		s.log.Info("files that went missing were written again", "scope", l.ScopeID, "files", written)
 	}
-	return nil
+	held := 0
+	for _, c := range changes {
+		if l.waits(c.Path) {
+			held++
+		}
+	}
+	return held, err
 }

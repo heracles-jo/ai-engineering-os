@@ -1,12 +1,228 @@
 package configsync
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 )
+
+// UnsupportedFileSystem is the code of a scope the Worker refuses because
+// the file system of its directory does not exchange two names in one
+// step, or rename without replacing (owner decision 29, item 4).
+const UnsupportedFileSystem = "scope.unsupported_filesystem"
+
+// Unsupported says that a scope is refused: in such a scope the Worker
+// applies, publishes and removes nothing, and leaves everything there as
+// it is. It is the answer of the file system of the scope's directory,
+// asked when it is needed (tree.probe) by the Worker, by the commands and
+// for the status; nothing of it is stored.
+type Unsupported struct {
+	Code    string
+	ScopeID string
+	// Kind is the kind of the scope: "user" or "tenant".
+	Kind string
+	// Dir is the directory of the scope, as the Worker was given it.
+	Dir string
+	// Journal and Staged say what an earlier run left there, which is
+	// left untouched: an application that did not end, and a staging
+	// directory.
+	Journal bool
+	Staged  bool
+}
+
+// refusalIn is the refusal of the scope whose directory is root (target,
+// as the Worker was given it), with what an earlier run left there: dir is
+// the directory of the scope's records, "" where it has none.
+func refusalIn(scopeID, kind, dir, target string, root *os.Root) Unsupported {
+	u := Unsupported{Code: UnsupportedFileSystem, ScopeID: scopeID, Kind: kind, Dir: target}
+	if dir != "" {
+		if j, err := loadJournal(dir); j != nil || err != nil {
+			// One that cannot be read is there too.
+			u.Journal = true
+		}
+	}
+	if _, err := root.Lstat(tmpDir); err == nil {
+		u.Staged = true
+	}
+	return u
+}
+
+// The causes the Worker's log names, in the field "cause", where a scope
+// was not followed or an application could not be undone (ADR-024: each
+// is a constant; no text of an error, no path). The class of the error
+// (errorClass) says "internal" of all of them, which told nobody which
+// (Codex round 10, R10-M2). docs/runbooks/RECOVERY.md says what a person
+// does about each, and a test holds the two together.
+const (
+	// The file system of the scope's directory gave no answer when it
+	// was asked whether the Worker can sync there.
+	CauseUnasked = "filesystem.unasked"
+	// A journal is left that was written in another directory than the
+	// one given for the scope.
+	CauseOtherDirectory = "journal.other_directory"
+	// The same, told by when it was made: the scope's directory was made
+	// at another time than the journal names, or nothing says when.
+	CauseRootMadeAnew = "journal.directory_made_anew"
+	CauseRootUndated  = "journal.directory_undated"
+	// A directory above a path of the application is not shown to be the
+	// one the Worker worked in: it was made at another time than the
+	// journal names, nothing says when it was made, or it is another.
+	CausePathMadeAnew = "path.directory_made_anew"
+	CausePathUndated  = "path.directory_undated"
+	CausePathUnproven = "path.directory_unproven"
+	// An application that did not end is left, and is not taken up now.
+	CauseUnfinished = "application.unfinished"
+	// None of these.
+	CauseOther = "other"
+)
+
+// wayOut is where the one way is written by which a person ends what waits
+// for them in a scope: with the Worker stopped, the directory of the scope
+// and what is stored of it are moved aside whole, the Worker gives the
+// scope anew, and the person copies back what they want. Nothing of the
+// journal has to be read or judged for it.
+const wayOut = "docs/runbooks/RECOVERY.md 'scope를 옆으로 옮기고 새로 받는다'"
+
+// seeOf is what the log says beside cause of where to read on: the way
+// out, where a person has to end what waits. (Which path waits is no
+// matter of the log, ADR-024: 'config status' names it.)
+func seeOf(cause string) string {
+	switch cause {
+	case CauseOtherDirectory, CauseRootMadeAnew, CauseRootUndated, CausePathMadeAnew, CausePathUndated, CausePathUnproven:
+		return "'config status', which names the path; " + wayOut
+	}
+	return "docs/runbooks/RECOVERY.md"
+}
+
+// causeOf is the cause the log names for err: one of the constants
+// above.
+func causeOf(err error) string {
+	var notUndone *errNotUndone
+	if errors.As(err, &notUndone) {
+		err = notUndone.err
+	}
+	var no *notAllowed
+	switch {
+	case errors.As(err, &no):
+		return CauseUnasked
+	case errors.Is(err, errRootReborn):
+		return CauseRootMadeAnew
+	case errors.Is(err, errRootUndated):
+		return CauseRootUndated
+	case errors.Is(err, errOtherDirectory):
+		return CauseOtherDirectory
+	case errors.Is(err, errReborn):
+		return CausePathMadeAnew
+	case errors.Is(err, errUndated):
+		return CausePathUndated
+	case errors.Is(err, errUnproven):
+		return CausePathUnproven
+	case errors.Is(err, errUnfinished):
+		return CauseUnfinished
+	}
+	return CauseOther
+}
+
+// ErrUnasked says the file system of a scope's directory could not be
+// asked whether the Worker can sync there: no answer is no permission,
+// and nothing is done in the directory (Codex R9-H4).
+var ErrUnasked = errors.New("configsync: the file system of the directory could not be asked whether it can be synced, so nothing is done there; try again, and see the Worker's log if it stays so")
+
+// refusedRoot asks the file system of the directory of a scope, opened
+// as root (target, as the Worker was given it), whether the Worker can
+// sync there (tree.probe): the refusal where it cannot, ErrUnasked where
+// it gave no answer. dir is the directory of the scope's records, "" for
+// none. The caller holds the lock of the state directory: the question
+// makes and removes a directory of its own there.
+func refusedRoot(scopeID, kind, dir, target string, root *os.Root) error {
+	switch err := (tree{root: root}).probe(); {
+	case err == nil:
+		return nil
+	case errors.Is(err, errNoSwap):
+		return refusalIn(scopeID, kind, dir, target, root)
+	default:
+		return fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
+	}
+}
+
+// refusedDir is refusedRoot of the directory target, for the status. A
+// directory that is not there, or is none, is not asked and not refused.
+// One that cannot be looked at (a directory on the way that may not be
+// passed, an error of the disk) was not asked: ErrUnasked, as the Worker
+// does nothing there either (Codex round 10, R10-M2: it was taken for a
+// directory that is not there, and the status said nothing). Where the
+// file system answered that the Worker can sync there, waiting says
+// whether an application that did not end waits there for a person
+// (waitingIn).
+func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
+	switch info, err := os.Lstat(target); {
+	case errors.Is(err, fs.ErrNotExist):
+		return "", nil
+	case err != nil:
+		return "", fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
+	case !info.IsDir():
+		return "", nil
+	}
+	opened, err := os.OpenRoot(target)
+	if err != nil {
+		return "", fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
+	}
+	defer opened.Close()
+	if err := refusedRoot(scopeID, kind, dir, target, opened); err != nil || dir == "" {
+		return "", err
+	}
+	return waitingIn(dir, opened), nil
+}
+
+// waitingIn says, for the status, whether the journal left under dir
+// waits for a person in the directory root, and why: it is of another
+// directory than this one (ownJournal says which evidence is against
+// it), or a path of it waits for a directory above it (W4: moved,
+// replaced, made anew, or nothing says when it was made). "" where no
+// journal is left, or the Worker takes it up by itself at its next look.
+// Nothing is done with the journal here, and a journal that cannot be read
+// says nothing here (the commands say that).
+//
+// The status did not begin the journal, so it reads it as a Worker does
+// that starts now. A Worker that began it itself and is still running
+// goes on by the identity where nothing says when a directory was made
+// (errUndated): there the status can say "waits" of a journal that
+// Worker takes up again at its next try.
+func waitingIn(dir string, root *os.Root) string {
+	j, err := (tree{root: root}).ownJournal(dir)
+	if errors.Is(err, errOtherDirectory) {
+		return fmt.Sprintf("%s (the directory given is %s)", err, root.Name())
+	}
+	if err != nil || j == nil {
+		return ""
+	}
+	var paths []string
+	for p, st := range j.Steps {
+		if st != nil && st.Unproven {
+			paths = append(paths, p)
+		}
+	}
+	if len(paths) == 0 {
+		return ""
+	}
+	sort.Strings(paths)
+	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew, or nothing says when it was made). Nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut
+}
+
+// Error is what a person is told: the directory, the reason, and what to
+// do.
+func (u Unsupported) Error() string {
+	msg := fmt.Sprintf("%s is not synced (%s): the file system there cannot exchange two files in one step or rename a file without replacing another, or part of the directory is on another volume. Without that the Worker cannot keep a file that is saved at the moment it puts another in its place, so it does nothing in this directory: nothing is applied, published or removed, and everything in it is left as it is.", u.Dir, u.Code)
+	if u.Journal || u.Staged {
+		msg += " What an earlier run left there (an application that did not end, files in " + tmpDir + ") is left untouched as well."
+	}
+	return msg + " To sync it, put the Worker's sync directory (--sync-dir) on a local volume whose file system does both (for example APFS on macOS, ext4 on Linux) and start the Worker again."
+}
 
 // ScopeStatus is what the record of one scope says, for a person to read.
 type ScopeStatus struct {
@@ -24,12 +240,22 @@ type ScopeStatus struct {
 	// "" when it was not.
 	RefusedReason string
 
+	// Conflicts are what waits for a person's decision in the scope, by
+	// path, as of the Worker's last look: the files changed here and in
+	// the scope (the owner's own scope only), and every path whose state
+	// the Worker could not establish (ADR-037 A 2), in either scope.
+	Conflicts []Conflict
+	// Uncertain names the paths of Conflicts that are of the second kind,
+	// by path. Such a path is no conflict of two changes: whatever it
+	// holds (what the scope has for it included), nothing is published
+	// from it and nothing is put there until 'config resolve' names its
+	// scope and a side. Name says which scope each is of.
+	Uncertain []UncertainPath
+
 	// Of the owner's own scope, as of the Worker's last look.
 
 	// Pending is how many changes of this PC wait to be published.
 	Pending int
-	// Conflicts are the files changed here and in the scope, by path.
-	Conflicts []Conflict
 	// Unsynced are the files that are not sent, by path, with the rule
 	// each breaks; "held" is a file that was here before the Worker
 	// kept a record and was not added.
@@ -37,6 +263,20 @@ type ScopeStatus struct {
 	// ProposalRefused names the rule the changes as a whole were refused
 	// for by the Control Plane, "" when they were not.
 	ProposalRefused string
+
+	// Unsupported, when not nil, says the Worker refuses the scope for
+	// the file system of its directory (AskFileSystems): whatever else
+	// is said above is of before that.
+	Unsupported *Unsupported
+	// Unasked says the file system of the scope's directory could not be
+	// asked this time (an error of the disk, or something changed the
+	// directory of the question while it was asked): the Worker and the
+	// commands do nothing there until it answers.
+	Unasked bool
+	// Waiting says, where it is not empty, that an application that did
+	// not end waits in this scope for a person, why, and where the way
+	// out is written: the Worker does nothing in the scope until then.
+	Waiting string
 }
 
 // Held is why a file that was in the directory before the Worker kept a
@@ -55,33 +295,28 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 	if err != nil {
 		return nil, err
 	}
-	root := filepath.Join(stateDir, ledgerDir)
-	entries, err := os.ReadDir(root)
+	valid, bad, err := records(filepath.Join(stateDir, ledgerDir))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
+	}
+	if err == nil {
+		// A record that is not valid is not left out: what waits in its
+		// scope would be missing from a status that looked whole.
+		err = bad
 	}
 	if err != nil {
 		return nil, err
 	}
 	var out []ScopeStatus
-	for _, e := range entries {
-		if !e.IsDir() || !uuidText.MatchString(e.Name()) {
-			continue
-		}
-		var l ledger
-		found, err := readJSON(filepath.Join(root, e.Name(), ledgerFile), &l)
-		if err != nil {
-			return nil, err
-		}
-		if !found || l.ScopeID != e.Name() {
-			continue
-		}
+	for _, r := range valid {
+		l := r.l
 		st := ScopeStatus{ScopeID: l.ScopeID, Name: kindDirs[l.Kind], Seq: l.Seq, Files: len(l.Files), Drift: l.Drift}
 		if l.Refused != nil {
 			st.RefusedReason = l.Refused.Reason
 		}
+		st.Conflicts, st.Uncertain = l.shown()
 		if l.Kind == "user" {
-			st.Pending, st.Conflicts, st.Unsynced = l.Pending, l.conflicts(), l.Why
+			st.Pending, st.Unsynced = l.Pending, l.Why
 			if l.RefusedProposal != nil {
 				st.ProposalRefused = l.RefusedProposal.Rule
 			}
@@ -89,5 +324,69 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 		out = append(out, st)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+
+// AskFileSystems says, for the status a person reads, which scopes the
+// Worker refuses because the file system of their directory does not
+// exchange two files in one step or rename without replacing (owner
+// decision 29, item 4). Nothing of that is stored: the file system of
+// each scope's directory is asked here as the Worker and the commands ask
+// it (tree.probe), under the lock of the state directory, so that no look
+// of a Worker runs meanwhile. scopes are what ReadStatus read; a refused
+// scope that has no record yet is added. A directory that is not there is
+// not made and not asked.
+//
+// An error says the question could not be asked (ErrBusy: a Worker held
+// the lock all the while): scopes are returned as they were given.
+func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) ([]ScopeStatus, error) {
+	root, unlock, err := lockState(ctx, stateDir)
+	if errors.Is(err, ErrNoOwnScope) {
+		// No Worker has followed with this state directory.
+		return scopes, nil
+	}
+	if err != nil {
+		return scopes, err
+	}
+	defer unlock()
+	var w where
+	if found, err := readJSON(filepath.Join(root, whereFile), &w); err != nil || !found || !filepath.IsAbs(w.SyncDir) {
+		return scopes, err
+	}
+	out := append([]ScopeStatus(nil), scopes...)
+	for _, kind := range []string{"user", "tenant"} {
+		name := kindDirs[kind]
+		target := filepath.Join(w.SyncDir, name)
+		at := -1
+		for i := range out {
+			if out[i].Name == name {
+				at = i
+			}
+		}
+		dir, scopeID := "", ""
+		if at >= 0 {
+			scopeID = out[at].ScopeID
+			dir = filepath.Join(root, scopeID)
+		}
+		var u Unsupported
+		waiting, err := refusedDir(scopeID, kind, dir, target)
+		refused := errors.As(err, &u)
+		if err == nil && waiting == "" {
+			continue
+		}
+		if at < 0 {
+			out = append(out, ScopeStatus{Name: name})
+			at = len(out) - 1
+		}
+		switch {
+		case refused:
+			out[at].Unsupported = &u
+		case err != nil:
+			out[at].Unasked = true
+		default:
+			out[at].Waiting = waiting
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
 }

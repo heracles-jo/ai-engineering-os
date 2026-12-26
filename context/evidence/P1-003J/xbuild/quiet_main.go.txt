@@ -1,0 +1,34 @@
+package configsync
+
+import (
+	"bytes"
+	"errors"
+	"log/slog"
+	"path/filepath"
+	"testing"
+)
+
+func xbWriteQuiet(t *testing.T, dir string, r *xbResult, logger *slog.Logger) {
+	e := xbQuiet(t, dir, logger)
+	// A file the Control Plane refuses by name: the record holds it as
+	// refused, and it is left out while it holds that content.
+	e.plane.receive = func(string, []byte) *Published {
+		return &Published{Violations: []Violation{{Rule: "content.secret", Path: "x.md"}}}
+	}
+	e.write("personal/x.md", "USER a file the Control Plane refuses\n")
+	for range 3 {
+		_ = e.once()
+	}
+	e.plane.receive = nil
+	// A proposal whose answer did not come: the record holds it as
+	// proposed. The Control Plane did not take it.
+	e.plane.publishErr = errors.New("the answer did not come")
+	e.write("personal/w.md", "USER w, sent and not answered\n")
+	for range 3 {
+		_ = e.once()
+	}
+	e.plane.publishErr = nil
+	xbUnseen(e)
+	xbDump(t, e, filepath.Join(dir, "plane"))
+	xbFinish(t, e, r, &bytes.Buffer{}, nil)
+}

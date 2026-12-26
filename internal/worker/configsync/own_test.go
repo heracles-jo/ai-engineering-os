@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,6 +31,7 @@ func (e *env) commitText(commit string) string {
 // AT-008: a file that was changed, added or removed on a PC reaches the
 // owner's other PC: the removal too.
 func TestPublishesWhatWasChangedHere(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	first := e.plane.publish(e.personal, map[string]string{"edit.md": "v1\n", "gone.md": "v1\n", "d/keep.md": "v1\n"})
 	e.mustOnce()
@@ -118,6 +120,7 @@ func TestPublishesTheFirstRevision(t *testing.T) {
 // A file that is still being written is not sent half way: the changes
 // are sent when two looks find the same.
 func TestWaitsUntilTheChangesAreStill(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.publish(e.personal, map[string]string{"a.md": "v1\n"})
 	e.mustOnce()
@@ -139,6 +142,7 @@ func TestWaitsUntilTheChangesAreStill(t *testing.T) {
 
 // The shared scope is only received: a change there is published nowhere.
 func TestTheSharedScopeIsNotPublished(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	head := e.plane.publish(e.shared, map[string]string{"ours.md": "v1\n", "gone.md": "v1\n"})
 	e.mustOnce()
@@ -158,6 +162,7 @@ func TestTheSharedScopeIsNotPublished(t *testing.T) {
 // are not published until their owner adds them: nobody said they are
 // configuration.
 func TestFilesThatWereThereBeforeAreHeld(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.write("personal/before.md", "was here\n")
@@ -225,6 +230,7 @@ func TestFilesThatWereThereBeforeAreHeld(t *testing.T) {
 // held no more, and a file made at its path later is a new file like any
 // other; a file a revision brings to its path is the platform's.
 func TestWhatIsHeldIsTheFileThatWasThere(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.write("personal/old.md", "was here\n")
@@ -264,6 +270,7 @@ func TestWhatIsHeldIsTheFileThatWasThere(t *testing.T) {
 // AT-008 (tombstone): a PC that lost its record does not bring back what
 // was removed, and does not remove what it merely lacks.
 func TestALostRecordNeitherRemovesNorBringsBack(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.plane.publish(e.personal, map[string]string{"a.md": "a\n", "b.md": "b\n", "removed.md": "old\n"})
@@ -289,8 +296,13 @@ func TestALostRecordNeitherRemovesNorBringsBack(t *testing.T) {
 		t.Fatalf("a PC without a record published: %+v", e.plane.published)
 	}
 	// What it lacked is written again; what was removed elsewhere stays
-	// here as a file of this PC, held, and is in no revision.
-	e.wantFiles(map[string]string{"personal/a.md": "a\n", "personal/b.md": "b\n", "personal/removed.md": "old\n"})
+	// here as a file of this PC, held, and is in no revision. The mark of
+	// the record that was lost is no longer known for the Worker's: it is
+	// kept, and another is written.
+	if kept := e.keptOf("personal"); len(kept) != 1 || kept[0].path != markFile {
+		t.Errorf("kept aside: %v, want the mark of before", kept)
+	}
+	e.wantFilesButKept(map[string]string{"personal/a.md": "a\n", "personal/b.md": "b\n", "personal/removed.md": "old\n"})
 	e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Unsynced: 1})
 	if e.personal.Head != head {
 		t.Fatal("the head moved")
@@ -346,6 +358,7 @@ func TestARecordOfTheVersionBefore(t *testing.T) {
 // AT-008 (reordering): two PCs change different files at the same time.
 // Whoever is second builds on the first, and both end with both changes.
 func TestTwoPCsChangeDifferentFiles(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.plane.publish(e.personal, map[string]string{"a.md": "a1\n", "b.md": "b1\n"})
@@ -377,6 +390,7 @@ func TestTwoPCsChangeDifferentFiles(t *testing.T) {
 // A commit made on a head that is no longer the head is not taken: the
 // Worker follows and sends again.
 func TestAPublicationOnAnOldHeadIsSentAgain(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	first := e.plane.publish(e.personal, map[string]string{"a.md": "a1\n", "b.md": "b1\n"})
@@ -429,6 +443,7 @@ func twoPCs(t *testing.T, files map[string]string) (e, other *env) {
 // AT-008: the same file changed on two PCs in places that do not touch is
 // joined, and the joined file reaches both.
 func TestTheSameFileChangedInTwoPlacesIsMerged(t *testing.T) {
+	t.Parallel()
 	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x\n"})
 	other.write("personal/poem.md", poemTop)
 	other.looks(2)
@@ -454,6 +469,7 @@ func TestTheSameFileChangedInTwoPlacesIsMerged(t *testing.T) {
 // AT-008: the same lines changed on two PCs are a conflict. The file
 // stays as it is here, is not published, and the rest is.
 func TestTheSameLinesChangedOnTwoPCsConflict(t *testing.T) {
+	t.Parallel()
 	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x\n"})
 	other.write("personal/poem.md", poemTop)
 	other.looks(2)
@@ -514,6 +530,7 @@ func TestTheSameLinesChangedOnTwoPCsConflict(t *testing.T) {
 // A conflict ends when its owner chooses a side, or makes the file what
 // the scope has.
 func TestAConflictIsResolved(t *testing.T) {
+	t.Parallel()
 	start := func(t *testing.T) (e, other *env) {
 		e, other = twoPCs(t, map[string]string{"poem.md": poemBase})
 		other.write("personal/poem.md", poemTop)
@@ -594,6 +611,7 @@ func TestAConflictIsResolved(t *testing.T) {
 // a conflict, whichever way round; a file removed on one and untouched on
 // the other is removed.
 func TestRemovedOnOnePCAndChangedOnAnother(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	t.Run("removed there, changed here", func(t *testing.T) {
 		e, other := twoPCs(t, map[string]string{"f.md": "v1\n", "plain.md": "v1\n"})
@@ -656,6 +674,7 @@ func TestRemovedOnOnePCAndChangedOnAnother(t *testing.T) {
 // The same new file on two PCs: the same content is no conflict, another
 // content is one.
 func TestTheSameNewFileOnTwoPCs(t *testing.T) {
+	t.Parallel()
 	e, other := twoPCs(t, map[string]string{"k.md": "k\n"})
 	other.write("personal/same.md", "the same\n")
 	other.write("personal/differs.md", "theirs\n")
@@ -674,6 +693,7 @@ func TestTheSameNewFileOnTwoPCs(t *testing.T) {
 // A file that could not be in a revision is left out by itself, with the
 // rule it breaks, and the rest is published.
 func TestFilesThatCannotBePublishedAreLeftOut(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.plane.publish(e.personal, map[string]string{"k.md": "k\n", "Readme.md": "r\n"})
@@ -728,6 +748,7 @@ func TestFilesThatCannotBePublishedAreLeftOut(t *testing.T) {
 // What only the Control Plane can judge comes back with the file it is
 // about: that file is left out while it holds that content.
 func TestAFileTheControlPlaneRefuses(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.plane.publish(e.personal, map[string]string{"k.md": "k\n"})
@@ -772,6 +793,7 @@ func TestAFileTheControlPlaneRefuses(t *testing.T) {
 // A refusal that names no file of the changes is about all of them: they
 // are not sent again for a while, unless they change.
 func TestChangesRefusedAsAWhole(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 	e.syncer.now = func() time.Time { return now }
@@ -806,6 +828,7 @@ func TestChangesRefusedAsAWhole(t *testing.T) {
 // A publication whose answer did not arrive may have happened. The file
 // it changed, changed again since, is the next change and no conflict.
 func TestAnAnswerThatDidNotArrive(t *testing.T) {
+	t.Parallel()
 	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "gone.md": "v1\n"})
 	e.write("personal/poem.md", poemTop)
 	e.remove("personal/gone.md")
@@ -833,6 +856,7 @@ func TestAnAnswerThatDidNotArrive(t *testing.T) {
 // own revision: the head is another commit, and it still has what this
 // Worker sent of the file.
 func TestAnAnswerThatDidNotArriveAndAnotherPCWentOn(t *testing.T) {
+	t.Parallel()
 	e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x1\n"})
 	e.write("personal/poem.md", poemTop)
 	e.mustOnce()
@@ -860,6 +884,7 @@ func TestAnAnswerThatDidNotArriveAndAnotherPCWentOn(t *testing.T) {
 // A merge is part of the application: when the application fails or is
 // cut off, the file is again what its owner wrote.
 func TestAMergeIsUndoneWithTheApplication(t *testing.T) {
+	t.Parallel()
 	start := func(t *testing.T) *env {
 		e, other := twoPCs(t, map[string]string{"poem.md": poemBase, "x.md": "x1\n", "z.md": "z1\n"})
 		other.write("personal/poem.md", poemTop)
@@ -902,7 +927,7 @@ func TestAMergeIsUndoneWithTheApplication(t *testing.T) {
 			t.Fatal("the application did not stop where the test stops it")
 		}
 		// The merged file is in place and the record does not say so.
-		e.wantFiles(after)
+		e.wantFilesButStaging(maps.Clone(after))
 		if !kept(e) {
 			t.Fatal("nothing was kept to undo the merge with")
 		}
@@ -926,6 +951,7 @@ func TestAMergeIsUndoneWithTheApplication(t *testing.T) {
 // A merged file is a file of a revision like any other: one that would
 // break the rules is a conflict, and the file is left as it is.
 func TestAMergeThatBreaksTheRulesIsAConflict(t *testing.T) {
+	t.Parallel()
 	// Lines that make a megabyte with what either side adds, and more
 	// than a file may hold with both.
 	line := func(i int) string { return fmt.Sprintf("%06d %s\n", i, strings.Repeat("abcdefghij", 9)) }
@@ -964,6 +990,7 @@ func TestAMergeThatBreaksTheRulesIsAConflict(t *testing.T) {
 // A file that changes while the Worker reads it is not sent, and nothing
 // else is at that look: a set of changes is sent as it was at one moment.
 func TestAFileThatChangesWhileItIsRead(t *testing.T) {
+	t.Parallel()
 	e, other := twoPCs(t, map[string]string{"a.md": "a\n"})
 	e.write("personal/a.md", "being written 0\n")
 	e.write("personal/still.md", "still\n")
@@ -999,6 +1026,7 @@ func TestAFileThatChangesWhileItIsRead(t *testing.T) {
 // A revision holds so many files and no more: the new files over that are
 // left out, and the rest is published.
 func TestMoreFilesThanARevisionHolds(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("writes two thousand files")
 	}
@@ -1026,6 +1054,7 @@ func TestMoreFilesThanARevisionHolds(t *testing.T) {
 // what is over is left out, file by file, and the rest goes. (The Control
 // Plane counts the whole revision, which the Worker does not.)
 func TestMoreContentThanARevisionHolds(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("writes twenty megabytes")
 	}
@@ -1077,13 +1106,14 @@ func TestMoreContentThanARevisionHolds(t *testing.T) {
 	e.looks(4)
 	other.mustOnce()
 	if st, _ := ReadStatus(e.stateDir); len(st[0].Unsynced) != 0 || len(other.listing()) != 2+left {
-		t.Fatalf("after the first ones were removed: %+v, %d files on the other PC", st[0], len(other.listing()))
+		t.Fatalf("after the first ones were removed: %+v, %d files on the other PC (%+v)", st[0], len(other.listing()), other.last(e.personal))
 	}
 }
 
 // A bundle the Control Plane would not take for its size is not sent, and
 // the changes are not built again at every look.
 func TestChangesTooLargeToSend(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		limit func(s *Syncer)
@@ -1130,6 +1160,7 @@ func TestChangesTooLargeToSend(t *testing.T) {
 // The commands wait for a Worker that is looking, and do not work around
 // an application that did not end.
 func TestTheCommandsAndTheWorker(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	if _, err := Add(ctx, t.TempDir(), nil, true); err != ErrNoOwnScope {
 		t.Fatalf("with no record: %v", err)
@@ -1175,6 +1206,7 @@ func TestTheCommandsAndTheWorker(t *testing.T) {
 
 // The commands do nothing through a link.
 func TestTheCommandsDoNothingThroughALink(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	e, _ := twoPCs(t, map[string]string{"a.md": "a\n"})
 	dir, file := outside(t)

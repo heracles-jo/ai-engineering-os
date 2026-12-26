@@ -27,10 +27,27 @@ const maxScanned = 8 * configspec.MaxFiles
 // hidden name.
 const markFile = ".aeos-dir"
 
+// markOf is the id data says, if data is a mark as the Worker writes it
+// (setMark, newMark): 32 hexadecimal digits in lower case and a line
+// feed, and nothing else. Any other bytes are not the Worker's: it wrote
+// none of them, whatever they look like (Codex round 10, R10-H3: an id in
+// upper case between spaces was read as a mark, and removed as one).
+func markOf(data []byte) (string, bool) {
+	if len(data) != 33 || data[32] != '\n' {
+		return "", false
+	}
+	for _, c := range data[:32] {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return "", false
+		}
+	}
+	return string(data[:32]), true
+}
+
 // mark returns what the mark of the directory says, "" when there is
-// none that the Worker wrote. A mark that could not be read for a reason
-// that may pass is an error: the look is given up, and the record is not
-// begun anew for it.
+// none that the Worker wrote (markOf). A mark that could not be read for
+// a reason that may pass is an error: the look is given up, and the
+// record is not begun anew for it.
 func (t tree) mark() (string, error) {
 	info, err := t.root.Lstat(markFile)
 	switch {
@@ -38,7 +55,7 @@ func (t tree) mark() (string, error) {
 		return "", nil
 	case err != nil:
 		return "", fmt.Errorf("configsync: read the mark of the directory: %w", err)
-	case !info.Mode().IsRegular() || info.Size() > 128:
+	case !info.Mode().IsRegular() || info.Size() != 33:
 		return "", nil
 	}
 	data, _, err := t.read(markFile)
@@ -48,13 +65,24 @@ func (t tree) mark() (string, error) {
 	case err != nil:
 		return "", fmt.Errorf("configsync: read the mark of the directory: %w", err)
 	}
-	return strings.TrimSpace(string(data)), nil
+	id, _ := markOf(data)
+	return id, nil
 }
 
-// setMark marks the directory with a new id and returns it.
+// setMark marks the directory with the new id. It is called where the mark
+// that stands there, if any, is not the one the record names (follow), so
+// whatever stands there is not known to be the Worker's: a mark of another
+// record or of one that was lost, or something of somebody's. It is kept,
+// whole, in the kept directory, replacing nothing, and nothing is removed
+// for its form (Codex R9-H6, R10-H3). Where nothing stands there no kept
+// directory is made.
 func (t tree) setMark(id string) error {
-	if err := t.root.RemoveAll(markFile); err != nil {
-		return fmt.Errorf("configsync: mark the directory: %w", err)
+	_, err := t.root.Lstat(markFile)
+	if err == nil {
+		err = t.setAsidePath(markFile, markFile)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("configsync: keep what stands at the name of the mark of the directory: %w", err)
 	}
 	if err := t.write(markFile, []byte(id+"\n")); err != nil {
 		return fmt.Errorf("configsync: mark the directory: %w", err)
@@ -98,7 +126,7 @@ func (t tree) walk() (map[string]string, map[string]int64, error) {
 			name := e.Name()
 			if dir != "." {
 				name = dir + "/" + name
-			} else if name == tmpDir || name == markFile {
+			} else if ownName(name) {
 				continue
 			}
 			if len(found) >= maxScanned {
@@ -137,17 +165,59 @@ func (t tree) walk() (map[string]string, map[string]int64, error) {
 // caller looked at it first: a file is never larger than one of a revision
 // may be when it is read here.
 func (t tree) read(name string) ([]byte, string, error) {
+	data, sum, _, err := t.readStamped(name)
+	return data, sum, err
+}
+
+// errChanging: the file changed while it was read.
+var errChanging = errors.New("configsync: the file changed while it was read")
+
+// readStamped is read, with the stamp of the file read (stampOf): taken
+// from the file opened, before and after it was read, and the same both
+// times (else errChanging).
+func (t tree) readStamped(name string) ([]byte, string, fileStamp, error) {
 	f, err := t.root.Open(name)
 	if err != nil {
-		return nil, "", err
+		return nil, "", fileStamp{}, err
 	}
 	defer f.Close()
+	before, err := f.Stat()
+	if err != nil {
+		return nil, "", fileStamp{}, err
+	}
 	data, err := io.ReadAll(io.LimitReader(f, configspec.MaxFileBytes+1))
 	if err != nil {
-		return nil, "", err
+		return nil, "", fileStamp{}, err
+	}
+	after, err := f.Stat()
+	if err != nil {
+		return nil, "", fileStamp{}, err
+	}
+	stamp := stampOf(after)
+	if stampOf(before) != stamp || after.Size() != int64(len(data)) {
+		return nil, "", fileStamp{}, errChanging
 	}
 	sum := sha256.Sum256(data)
-	return data, hex.EncodeToString(sum[:]), nil
+	return data, hex.EncodeToString(sum[:]), stamp, nil
+}
+
+// fileStamp is what a look knows of a file besides its content (stampOf).
+type fileStamp struct {
+	// all is which file it is, its inode change time (which no write
+	// leaves as it was, and no program can set), its size and its
+	// modification time. Two looks that find the same content under the
+	// same all found a file nobody wrote in between.
+	all string
+	// written is the part of all that a writer changes who does not set
+	// the times back: without the inode change time, which a change of the
+	// mode, the owner, the links or an extended attribute changes too.
+	written string
+}
+
+// stampOf is the stamp of the file info tells of.
+func stampOf(info fs.FileInfo) fileStamp {
+	written := fmt.Sprintf("%s %d %d", fileID(info), info.Size(), info.ModTime().UnixNano())
+	return fileStamp{all: written + inode(info), written: written}
 }
 
 // Why a file of the directory is not sent, where no rule of a revision
@@ -171,8 +241,10 @@ type local struct {
 	// the file has now, "" for a file that is gone.
 	changes map[string]string
 	// content is the content of the changed files that are there, by
-	// path, as it was read once.
+	// path, as it was read once; stamps, the stamps of those files as
+	// they were read (stampOf).
 	content map[string][]byte
+	stamps  map[string]fileStamp
 	// unsynced are the files that are not sent, by path, with why.
 	unsynced map[string]string
 	// drift is how many files of the revision differ in the directory.
@@ -209,7 +281,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	if err != nil {
 		return local{}, false, err
 	}
-	lc = local{changes: map[string]string{}, content: map[string][]byte{}, unsynced: map[string]string{}}
+	lc = local{changes: map[string]string{}, content: map[string][]byte{}, stamps: map[string]fileStamp{}, unsynced: map[string]string{}}
 	// A path the walk did not come by is looked at by itself: "not
 	// listed" is not "gone". Under a directory that cannot be read, or
 	// that is a link now, a file is unsafe and not a file that was
@@ -223,7 +295,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// way.
 	sp := t.spelling()
 	respelled := map[string]bool{} // held files that have another spelling now
-	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), keys(l.RefusedFiles)} {
+	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), l.waiting(), keys(l.RefusedFiles)} {
 		for p := range known {
 			if _, listed := found[p]; listed {
 				continue
@@ -282,6 +354,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// its place it is still to be written; with the revision's content
 	// it is in place; with another, the two were made apart.
 	for p := range l.Unplaced {
+		if l.waits(p) {
+			continue
+		}
 		want, has := l.Files[p]
 		switch now := found[p]; {
 		case !has || now == want:
@@ -335,6 +410,16 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			changed = true
 		}
 	}
+	// A path that waits for the user stays marked whatever it holds; what
+	// it holds now, and the directory it was found in, is what the status,
+	// the report and resolve go by: both in the same save (sees).
+	in, err := t.self()
+	if err != nil {
+		return local{}, false, err
+	}
+	if l.sees(found, in) {
+		changed = true
+	}
 
 	paths := make([]string, 0, len(found)+len(l.Files))
 	for p := range found {
@@ -374,6 +459,10 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		if _, conflicting := l.Conflicts[p]; conflicting {
 			continue
 		}
+		if l.waits(p) {
+			// Not published before the user resolves it (ADR-037 A 2).
+			continue
+		}
 		switch {
 		case now == unsafe:
 			lc.unsynced[p] = whyUnsafe
@@ -407,7 +496,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		if err := t.check("read", p); err != nil {
 			return local{}, false, err
 		}
-		data, sum, err := t.read(p)
+		data, sum, stamp, err := t.readStamped(p)
 		if err != nil || sum != now {
 			lc.unsynced[p] = whyMoving
 			lc.moving = true
@@ -427,7 +516,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			continue
 		}
 		total += size
-		lc.changes[p], lc.content[p] = now, data
+		lc.changes[p], lc.content[p], lc.stamps[p] = now, data, stamp
 		holds[p] = true
 	}
 

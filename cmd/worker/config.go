@@ -28,6 +28,10 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"here and is not published until one side is chosen with 'config resolve'.\n\n" +
 			"Files that were in the directory before this Worker first followed it are held\n" +
 			"back until they are added with 'config add'. <sync-dir>/shared is only received.\n\n" +
+			"A path at which the Worker could not establish what stands there is listed by\n" +
+			"'config status' as uncertain, with the directory it is in (personal or shared).\n" +
+			"Nothing is published from it and nothing is written there until 'config\n" +
+			"resolve' says which stays.\n\n" +
 			"status, diff, resolve and add ask nothing of the Control Plane. They work with\n" +
 			"what the Worker recorded at its last look.\n\n" +
 			"history and rollback ask the Control Plane, with this Worker's certificate.\n" +
@@ -35,14 +39,35 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"history is removed, and every PC of the owner receives it like any other change.",
 	}
 	var mine, theirs, all bool
+	var inPersonal, inShared bool
 	resolve := &cobra.Command{
-		Use:   "resolve (--mine | --theirs) <path>",
-		Short: "End a conflict by choosing a side",
+		Use:   "resolve (--mine | --theirs) [--personal | --shared] <path>",
+		Short: "End a conflict, or what is uncertain at a path, by choosing a side",
 		Long: "With --mine the file stays as it is on this PC and is published over what the\n" +
 			"configuration has. With --theirs the file on this PC is REPLACED by what the\n" +
 			"configuration has, or removed if it has none; what was written here is gone.\n" +
 			"--theirs also takes back a change of this PC that conflicts with nothing.\n" +
-			"<path> is under <sync-dir>/personal, like claude/settings.json.",
+			"<path> is under <sync-dir>/personal, like claude/settings.json.\n\n" +
+			"A path that 'config status' lists as uncertain (the Worker could not establish\n" +
+			"what stands there, and neither publishes it nor writes there) is ended the same\n" +
+			"way, in the scope status names for it: --personal for <sync-dir>/personal,\n" +
+			"--shared for <sync-dir>/shared. The shared directory is only received: there\n" +
+			"--mine leaves the file as it is here and publishes nothing, and only a path\n" +
+			"that is uncertain can be resolved. A shared file that is not there is written\n" +
+			"again, so --mine of a path that holds no file here is refused; --theirs writes\n" +
+			"the configuration's file there. --theirs replaces a shared file only while\n" +
+			"it holds what the Worker found at its last look (what status shows): a file\n" +
+			"saved since is left as it is until the Worker has looked again. An uncertain\n" +
+			"path is resolved only in the directory the Worker found it in: in another\n" +
+			"(another --sync-dir, the directory made anew or remounted), even one holding\n" +
+			"the same bytes, neither --mine nor --theirs changes anything, and the mark\n" +
+			"stays, until the Worker has looked at it there.\n\n" +
+			"Without --personal or --shared the path says which scope is meant: the one in\n" +
+			"which it is in conflict or uncertain. A path that is so in both is not\n" +
+			"resolved, and nothing is changed, until the scope is named; nor is one while a\n" +
+			"record of either scope cannot be read; a path that is so in neither is one of\n" +
+			"the personal directory. With a scope named, only that scope is read and worked\n" +
+			"on: what fails there is the answer.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := requireDir(); err != nil {
@@ -51,19 +76,27 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			if mine == theirs {
 				return errors.New("choose one of --mine and --theirs")
 			}
-			if err := configsync.Resolve(cmd.Context(), *stateDir, args[0], mine); err != nil {
+			scope := ""
+			switch {
+			case inPersonal && inShared:
+				return errors.New("choose one of --personal and --shared")
+			case inPersonal:
+				scope = configsync.ScopePersonal
+			case inShared:
+				scope = configsync.ScopeShared
+			}
+			in, err := configsync.ResolveIn(cmd.Context(), *stateDir, scope, args[0], mine)
+			if err != nil {
 				return err
 			}
-			if mine {
-				fmt.Fprintf(cmd.OutOrStdout(), "%s: this PC's file stays and is published at the Worker's next look.\n", args[0])
-			} else {
-				fmt.Fprintf(cmd.OutOrStdout(), "%s: now as the configuration has it.\n", args[0])
-			}
+			fmt.Fprintln(cmd.OutOrStdout(), resolved(in, args[0], mine))
 			return nil
 		},
 	}
-	resolve.Flags().BoolVar(&mine, "mine", false, "keep this PC's file and publish it")
+	resolve.Flags().BoolVar(&mine, "mine", false, "keep this PC's file (in the personal directory it is published)")
 	resolve.Flags().BoolVar(&theirs, "theirs", false, "replace this PC's file with the configuration's")
+	resolve.Flags().BoolVar(&inPersonal, "personal", false, "the path is under <sync-dir>/personal")
+	resolve.Flags().BoolVar(&inShared, "shared", false, "the path is under <sync-dir>/shared (only a path that is uncertain there)")
 
 	add := &cobra.Command{
 		Use:   "add (<path>... | --all)",
@@ -168,6 +201,7 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 				if err != nil {
 					return err
 				}
+				scopes = askFileSystems(cmd, *stateDir, scopes)
 				describeConfig(cmd.OutOrStdout(), scopes)
 				describeChanges(cmd.OutOrStdout(), scopes)
 				return nil
@@ -270,6 +304,40 @@ func describeWaiting(out io.Writer, scopes []configsync.ScopeStatus) {
 	}
 }
 
+// resolved says what 'config resolve' did at the path p of the scope it
+// was resolved in.
+func resolved(scope, p string, mine bool) string {
+	switch {
+	case scope == configsync.ScopeShared && mine:
+		return fmt.Sprintf("shared/%s: this PC's file stays as it is. The shared configuration is only received: nothing is published.", p)
+	case scope == configsync.ScopeShared:
+		return fmt.Sprintf("shared/%s: now as the shared configuration has it.", p)
+	case mine:
+		// A file the Worker holds is not published by --mine: its owner's
+		// consent to publish it is 'config add' (ADR-016 decision 2).
+		return fmt.Sprintf("%s: this PC's file stays, and is published at the Worker's next look unless it is held ('held' in 'config status': a file that was there before the Worker kept a record is published only after 'config add %s').", p, p)
+	}
+	return fmt.Sprintf("%s: now as the configuration has it.", p)
+}
+
+// holds says what a path that is uncertain held at the Worker's last
+// look, against what the revision followed has for it.
+func holds(c configsync.Conflict, u configsync.UncertainPath) string {
+	switch {
+	case u.NoFile:
+		return "what stands there is no plain file"
+	case c.Mine == "" && c.Theirs == "":
+		return "no file here, and the configuration has none"
+	case c.Mine == "":
+		return "no file here, the configuration has one"
+	case c.Theirs == "":
+		return "a file here, the configuration has none"
+	case c.Mine == c.Theirs:
+		return "this PC holds what the configuration has"
+	}
+	return "this PC holds something else than the configuration has"
+}
+
 // side says what one side of a conflict did with the file.
 func side(sum, base string) string {
 	switch {
@@ -284,10 +352,25 @@ func side(sum, base string) string {
 }
 
 // describeChanges lists, for the owner's own scope, the conflicts and the
-// files that are not sent.
+// files that are not sent; and, for every scope, the paths that are
+// uncertain, each with the scope it is of: the same relative path may wait
+// in the personal and in the shared directory, and 'config resolve' is
+// told which.
 func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 	for _, sc := range scopes {
+		uncertain := make(map[string]configsync.UncertainPath, len(sc.Uncertain))
+		for _, u := range sc.Uncertain {
+			uncertain[u.Path] = u
+		}
+		conflicts := 0
 		for _, c := range sc.Conflicts {
+			if u, waits := uncertain[c.Path]; waits {
+				fmt.Fprintf(out, "  uncertain, in %s: %s (%s)\n", sc.Name, c.Path, holds(c, u))
+				continue
+			}
+			conflicts++
+			// The line as it was before uncertain paths were listed: a
+			// conflict of two changes is of the owner's own scope only.
 			fmt.Fprintf(out, "  conflict: %s (this PC %s, the configuration %s)\n", c.Path, side(c.Mine, c.Base), side(c.Theirs, c.Base))
 		}
 		paths := make([]string, 0, len(sc.Unsynced))
@@ -302,8 +385,11 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			}
 			fmt.Fprintf(out, "  not sent: %s (%s)\n", p, why)
 		}
-		if len(sc.Conflicts) > 0 {
+		if conflicts > 0 {
 			fmt.Fprintln(out, "  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.")
+		}
+		if len(uncertain) > 0 {
+			fmt.Fprintf(out, "  What is uncertain is neither published nor written over. Say which stays with 'config resolve --%s --mine|--theirs <path>'.\n", sc.Name)
 		}
 	}
 }

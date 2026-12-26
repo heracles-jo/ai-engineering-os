@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"syscall"
 	"testing"
@@ -74,6 +76,7 @@ func atFirst(t *testing.T) (e *env, first, second *Revision) {
 // AT-008: an application that fails leaves the directory as the previous
 // revision had it, wherever it fails.
 func TestAFailedApplicationRestoresThePreviousRevision(t *testing.T) {
+	t.Parallel()
 	broken := errors.New("the disk said no")
 	for name, at := range map[string]struct{ step, path string }{
 		"staging the first file":           {"stage", "a.md"},
@@ -82,15 +85,16 @@ func TestAFailedApplicationRestoresThePreviousRevision(t *testing.T) {
 		"after one file was replaced":      {"commit", "b.md"},
 		"after a file was removed":         {"commit", "d/e.md"},
 		"before the last change":           {"commit", "f/g.md"},
-		"a replaced file reads back wrong": {"readback", "a.md"},
-		"a new file reads back wrong":      {"readback", "f/g.md"},
+		"right after a file was replaced":  {"after", "a.md"},
+		"right after a new file was put":   {"after", "f/g.md"},
 		"every change made, none recorded": {"record", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, first, second := atFirst(t)
 			hit := false
 			e.syncer.fault = func(step, path string) error {
-				if step == at.step && path == at.path {
+				// Once: the undoing passes some of these steps too.
+				if step == at.step && path == at.path && !hit {
 					hit = true
 					return broken
 				}
@@ -131,10 +135,14 @@ func TestAFailedApplicationRestoresThePreviousRevision(t *testing.T) {
 	}
 }
 
-// What was staged, or what was put in place, is not what was sent: as when
-// another process writes in the directory at that moment. The application
-// fails and the file is put back as the previous revision had it; it is
-// not left there to be taken for a file the user changed.
+// What was staged is not what was sent: as when another process writes in
+// the staging directory at that moment. The application fails and the
+// file is as the previous revision had it; what was staged is not put in
+// place. (A file of the directory that is written after it was put in
+// place is somebody's save, not what was staged: it is kept,
+// TestASaveWhileAFileIsPutInPlaceIsKept.) A staged file that no longer
+// holds what the Worker wrote is not removed either: it is kept, by the
+// name of its path (ADR-037 A 5).
 func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 	for name, tt := range map[string]struct {
 		step   string
@@ -152,11 +160,6 @@ func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 				}
 			}
 		}, true},
-		"the file was changed right after it was put in place": {"readback", func(e *env) {
-			if err := os.WriteFile(e.path("shared/a.md"), []byte("not what was signed\n"), 0o644); err != nil {
-				e.t.Fatal(err)
-			}
-		}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, first, second := atFirst(t)
@@ -165,7 +168,7 @@ func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 				if step == tt.step && path == "a.md" && !hit {
 					hit = true
 					tt.spoil(e)
-				} else if step == "readback" && path == "a.md" {
+				} else if step == "held" && path == "a.md" {
 					placed = true
 				}
 				return nil
@@ -177,10 +180,18 @@ func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 			if tt.before && placed {
 				t.Fatal("what was staged was put in place though it was not what was sent")
 			}
-			e.wantFiles(withFirst)
+			e.wantFilesButKept(withFirst)
 			e.wantReport(e.shared, Report{AppliedRevisionID: first.ID, Failed: true, FailedRevisionID: second.ID, Reason: "apply.failed", Drift: 1})
 			if e.journalLeft(e.shared) {
 				t.Fatal("the journal of an application that was undone is still there")
+			}
+			got := keptFiles(t, e.path("shared"))
+			sort.Slice(got, func(i, j int) bool { return got[i].path < got[j].path })
+			if want := []kept{{"a.md", "not what was signed\n"}, {"d/e.md", "not what was signed\n"}, {"f/g.md", "not what was signed\n"}}; fmt.Sprint(got) != fmt.Sprint(want) {
+				t.Fatalf("kept %+v; want %+v", got, want)
+			}
+			if err := os.RemoveAll(e.path("shared/" + asideDir)); err != nil {
+				t.Fatal(err)
 			}
 			e.mustOnce()
 			e.wantFiles(withSecond)
@@ -216,7 +227,9 @@ func TestStoppingInTheMiddleUndoesTheApplication(t *testing.T) {
 }
 
 // Undoing puts back what the record says a file held, or nothing: content
-// of the repository that is not that is not written in its place.
+// of the repository that is not that is not written in its place. (What
+// the application took out of the place is put back from the staging
+// directory, whatever it held: here that is gone too.)
 func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 	e, _, second := atFirst(t)
 	// The record says a.md held something the first revision does not
@@ -232,6 +245,9 @@ func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
 	e.syncer.fault = func(step, path string) error {
 		if step == "record" {
+			if err := os.RemoveAll(e.path("shared/" + tmpDir)); err != nil {
+				t.Fatal(err)
+			}
 			return errors.New("the disk said no")
 		}
 		return nil
@@ -246,13 +262,15 @@ func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 	}
 	// a.md could not be put back and holds what the application wrote;
 	// the first revision's a.md, which the record does not name, was
-	// not written over it. Everything else was put back.
+	// not written over it. Everything else was put back. What the
+	// undoing took out stays in the staging directory with the journal:
+	// it is emptied only by an undoing that ends (ADR-037 A 6).
 	want := map[string]string{}
 	for path, content := range withFirst {
 		want[path] = content
 	}
 	want["shared/a.md"] = "a2\n"
-	e.wantFiles(want)
+	e.wantFilesButStaging(want)
 	if !e.journalLeft(e.shared) {
 		t.Fatal("the journal of an application that was not undone is gone")
 	}
@@ -305,6 +323,11 @@ func TestUndoingDoesNotWaitForAFetchNobodyWaitsFor(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(e.stateDir, ledgerDir, e.shared.ID, repoDir)); err != nil {
 		t.Fatal(err)
 	}
+	// Nor is anything left in the staging directory to put back: the
+	// content of the revision before is what the undoing needs.
+	if err := os.RemoveAll(e.path("shared/" + tmpDir)); err != nil {
+		t.Fatal(err)
+	}
 	e.syncer = e.newSyncer()
 	e.plane.fetchHangs = true
 	ctx, cancel := context.WithCancel(context.Background())
@@ -354,6 +377,7 @@ func (e *env) crashAt(step, path string) (crashed bool) {
 // A Worker that was stopped in the middle of an application undoes it
 // when it starts again, before anything else.
 func TestAnApplicationThatWasCutOffIsUndone(t *testing.T) {
+	t.Parallel()
 	for name, at := range map[string]struct{ step, path string }{
 		"while staging":                    {"stage", "d/e.md"},
 		"after one file was replaced":      {"commit", "b.md"},

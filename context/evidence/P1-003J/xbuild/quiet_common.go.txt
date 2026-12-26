@@ -1,0 +1,50 @@
+package configsync
+
+import (
+	"log/slog"
+	"os"
+	"testing"
+)
+
+// xbQuiet is a PC at rest with one of everything the record of main's
+// Worker holds: a file that was there before (held), a file in the way
+// of one of the shared scope (unplaced), a publication of its own that
+// is an ancestor of the head by now (proposed), a conflict, a shared file
+// changed here, and two changes the Worker has not seen yet (an edit, a
+// removal).
+func xbQuiet(t *testing.T, dir string, logger *slog.Logger) *env {
+	t.Helper()
+	e := xbFresh(t, dir)
+	e.syncer.log = logger
+	e.write("personal/mine.md", "USER was here before the Worker\n")
+	if err := os.MkdirAll(e.path("shared/u.md"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	e.write("shared/u.md/inside.txt", "USER in the way of a shared file\n")
+	e.plane.publish(e.shared, map[string]string{"s.md": "S1\n", "t.md": "T1\n", "u.md": "U1\n"})
+	e.plane.publish(e.personal, map[string]string{"a.md": "A1\n", "b.md": "B1\n", "c.md": "C1\n", "w.md": "W1\n"})
+	for range 3 {
+		_ = e.once()
+	}
+	e.write("personal/n.md", "USER new file, published by this PC\n")
+	for range 3 {
+		_ = e.once()
+	}
+	if len(e.plane.published) != 1 {
+		t.Fatalf("published %d times, want the one publication of n.md", len(e.plane.published))
+	}
+	e.write("personal/a.md", "USER my a\n")
+	e.plane.publish(e.personal, map[string]string{"a.md": "A2 of another PC\n", "b.md": "B1\n", "c.md": "C1\n", "w.md": "W1\n", "n.md": "USER new file, published by this PC\n"})
+	for range 3 {
+		_ = e.once()
+	}
+	e.write("shared/s.md", "USER changed the shared file\n")
+	_ = e.once()
+	return e
+}
+
+// xbUnseen are the changes the Worker has not looked at when it stops.
+func xbUnseen(e *env) {
+	e.write("personal/c.md", "USER edit not yet seen\n")
+	e.remove("personal/b.md")
+}

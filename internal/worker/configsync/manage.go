@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path"
@@ -29,6 +30,16 @@ var ErrOtherDirectory = errors.New("configsync: the personal directory is not th
 
 // ErrNoOwnScope says no record of the owner's own scope is kept here.
 var ErrNoOwnScope = errors.New("configsync: this Worker has not followed its owner's own scope yet (run it with --sync-dir first)")
+
+// ErrNoSharedScope says no record of the shared scope is kept here.
+var ErrNoSharedScope = errors.New("configsync: this Worker follows no shared scope: nothing waits there")
+
+// The scopes as a command names them: the directories of the scopes under
+// the directory configuration is applied to.
+const (
+	ScopePersonal = "personal"
+	ScopeShared   = "shared"
+)
 
 // lockWait is how long a command waits for a Worker that is looking.
 const lockWait = 20 * time.Second
@@ -118,37 +129,13 @@ func unreadable(how string, err error) error {
 	return fmt.Errorf("configsync: the state directory could not be read %s: %w", how, err)
 }
 
-// openDesk takes the lock and opens the owner's own scope. A Worker that
-// is running holds the lock while it looks, which is short: the command
-// waits for it.
+// openDesk takes the lock and opens the owner's own scope.
 func openDesk(ctx context.Context, stateDir string) (*desk, error) {
-	stateDir, err := absStateDir(stateDir)
-	if errors.Is(err, errNoStateDir) {
-		return nil, ErrNoOwnScope
-	}
+	root, unlock, err := lockState(ctx, stateDir)
 	if err != nil {
 		return nil, err
 	}
-	root := filepath.Join(stateDir, ledgerDir)
-	if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) {
-		return nil, ErrNoOwnScope
-	}
-	var unlock func()
-	for until := time.Now().Add(lockWait); ; {
-		var err error
-		if unlock, err = lockDir(root); err == nil {
-			break
-		}
-		if !errors.Is(err, ErrBusy) || time.Now().After(until) {
-			return nil, err
-		}
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(200 * time.Millisecond):
-		}
-	}
-	d, err := openLocked(ctx, root)
+	d, err := openLocked(ctx, root, "user")
 	if err != nil {
 		unlock()
 		return nil, err
@@ -158,64 +145,194 @@ func openDesk(ctx context.Context, stateDir string) (*desk, error) {
 	return d, nil
 }
 
-func openLocked(ctx context.Context, root string) (*desk, error) {
-	var w where
-	if found, err := readJSON(filepath.Join(root, whereFile), &w); err != nil {
-		return nil, err
-	} else if !found || !filepath.IsAbs(w.SyncDir) {
-		return nil, ErrNoOwnScope
+// lockState takes the lock of the state directory for a command and
+// returns the directory of all scopes under it. A Worker that is running
+// holds the lock while it looks, which is short: the command waits for it.
+// A command takes it once, whatever it then reads and opens under it: the
+// lock is of the open file, and a second request of the same process
+// would wait for the first until its time ran out (Claude R4-M1).
+func lockState(ctx context.Context, stateDir string) (root string, unlock func(), err error) {
+	stateDir, err = absStateDir(stateDir)
+	if errors.Is(err, errNoStateDir) {
+		return "", nil, ErrNoOwnScope
 	}
+	if err != nil {
+		return "", nil, err
+	}
+	root = filepath.Join(stateDir, ledgerDir)
+	if _, err := os.Stat(root); errors.Is(err, fs.ErrNotExist) {
+		return "", nil, ErrNoOwnScope
+	}
+	for until := time.Now().Add(lockWait); ; {
+		if unlock, err = lockDir(root); err == nil {
+			return root, unlock, nil
+		}
+		if !errors.Is(err, ErrBusy) || time.Now().After(until) {
+			return "", nil, err
+		}
+		select {
+		case <-ctx.Done():
+			return "", nil, ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
+
+// scopeRecord is the record of one scope under the directory of all
+// scopes, with the directory it is in.
+type scopeRecord struct {
+	dir string
+	l   ledger
+}
+
+// records reads the record of every scope under root, the directory of all
+// scopes, each through the one reader (readLedger). bad joins what is wrong
+// with the ones that are not valid: such a record is of a scope and a kind
+// that are not known, so it is never "no record" to a caller that has to
+// know what every scope says (scopeOf, the status). A directory with no
+// record yet is none.
+func records(root string) (valid []scopeRecord, bad error, err error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, e := range entries {
 		if !e.IsDir() || !uuidText.MatchString(e.Name()) {
 			continue
 		}
 		dir := filepath.Join(root, e.Name())
-		var l ledger
-		if found, err := readJSON(filepath.Join(dir, ledgerFile), &l); err != nil {
-			return nil, err
-		} else if !found || l.ScopeID != e.Name() || l.Kind != "user" {
+		l, found, err := readLedger(dir, e.Name())
+		switch {
+		case err != nil:
+			bad = errors.Join(bad, err)
+		case found:
+			valid = append(valid, scopeRecord{dir: dir, l: l})
+		}
+	}
+	return valid, bad, nil
+}
+
+// errTwoRecords says two records under the state directory are of one
+// kind of scope: which of them the directory follows is not known.
+func errTwoRecords(kind string) error {
+	return fmt.Errorf("configsync: two records of the %s scope are kept here, and which of them the directory follows is not known: nothing is changed (docs/runbooks/RECOVERY.md: the record of a scope that is no longer followed is removed)", kindDirs[kind])
+}
+
+// recordOf finds the record of the scope of kind ("user": the owner's own;
+// "tenant": the shared one) under root, the directory of all scopes: its
+// directory and what it says. found is false when there is none. Two
+// records of the kind are an error (errTwoRecords). A record that is not
+// valid is of a kind that is not known: it is an error when no record of
+// kind is found besides it (it may be the one), and is nothing to a caller
+// that named the scope and whose record is found.
+func recordOf(root, kind string) (dir string, l ledger, found bool, err error) {
+	valid, bad, err := records(root)
+	if err != nil {
+		return "", ledger{}, false, err
+	}
+	for _, r := range valid {
+		if r.l.Kind != kind {
 			continue
 		}
-		if l.Version != ledgerVersion || !l.Surveyed {
-			// Written by a Worker of before: the one of now brings it
-			// forward at its first look.
-			return nil, ErrNoOwnScope
+		if found {
+			return "", ledger{}, false, errTwoRecords(kind)
 		}
-		if j, err := loadJournal(dir); err != nil {
-			return nil, err
-		} else if j != nil {
-			return nil, errors.New("configsync: an application did not end; run the Worker so that it is undone, then try again")
-		}
-		target := filepath.Join(w.SyncDir, kindDirs[l.Kind])
-		if err := realDir(target); err != nil {
-			return nil, err
-		}
-		opened, err := os.OpenRoot(target)
-		if err != nil {
+		dir, l, found = r.dir, r.l, true
+	}
+	if !found {
+		return "", ledger{}, false, bad
+	}
+	return dir, l, true, nil
+}
+
+// openLocked opens the scope of kind under root as a command works with
+// it. The caller holds the lock (lockState).
+func openLocked(ctx context.Context, root, kind string) (*desk, error) {
+	var w where
+	if found, err := readJSON(filepath.Join(root, whereFile), &w); err != nil {
+		return nil, err
+	} else if !found || !filepath.IsAbs(w.SyncDir) {
+		return nil, ErrNoOwnScope
+	}
+	dir, l, found, err := recordOf(root, kind)
+	if err != nil {
+		return nil, err
+	}
+	switch {
+	case !found && kind == "tenant":
+		return nil, ErrNoSharedScope
+	case !found:
+		return nil, ErrNoOwnScope
+	}
+	// A command changes nothing in a scope the Worker refuses (owner
+	// decision 29, item 4), and says that before anything else: beside a
+	// record of before or an application that did not end, "run the
+	// Worker" would send a person to a Worker that does nothing there.
+	// The file system is asked here as the Worker asks it.
+	// The directory is opened once, and the one asked is the one the
+	// command then works in (Codex R9-H4). One that is not there, or is
+	// none, is not asked: the command says below what it is.
+	target := filepath.Join(w.SyncDir, kindDirs[l.Kind])
+	var opened *os.Root
+	if realDir(target) == nil {
+		if opened, err = os.OpenRoot(target); err != nil {
 			return nil, fmt.Errorf("configsync: open %s: %w", target, err)
 		}
-		if mark, err := (tree{root: opened}).mark(); err != nil {
+		if err := refusedRoot(l.ScopeID, l.Kind, dir, target, opened); err != nil {
 			opened.Close()
+			return nil, err
+		}
+	}
+	// What follows returns the desk or closes the directory.
+	var made *desk
+	defer func() {
+		if made == nil && opened != nil {
+			opened.Close()
+		}
+	}()
+	switch {
+	case l.Version != ledgerVersion && kind == "tenant":
+		return nil, errors.New("configsync: the record of the shared scope was written by a Worker of before; run the Worker, which brings it forward, then try again")
+	case l.Version != ledgerVersion || (kind == "user" && !l.Surveyed):
+		// Written by a Worker of before: the one of now brings it
+		// forward at its first look.
+		return nil, ErrNoOwnScope
+	}
+	if j, err := loadJournal(dir); err != nil {
+		return nil, err
+	} else if j != nil {
+		return nil, errors.New("configsync: an application did not end; run the Worker so that it is undone, then try again")
+	}
+	if err := realDir(target); err != nil {
+		return nil, err
+	}
+	if opened == nil {
+		// It became a directory since it was looked at above.
+		return nil, ErrUnasked
+	}
+	// The mark is the Worker's in the owner's own directory only: in
+	// the shared one a file at that name is somebody else's, and is not
+	// read.
+	if kind == "user" {
+		if mark, err := (tree{root: opened}).mark(); err != nil {
 			return nil, err
 		} else if mark != l.Dir {
 			// Not the directory the record is of. The Worker finds out
 			// what is in it at its next look.
-			opened.Close()
 			return nil, ErrOtherDirectory
 		}
-		git, err := gitexec.Find()
-		if err != nil {
-			opened.Close()
-			return nil, err
-		}
-		git.OutputLimit = maxPackBytes
-		return &desk{dir: dir, l: l, t: tree{root: opened}, r: repo{git: git, dir: filepath.Join(dir, repoDir)}, closer: func() { opened.Close() }}, nil
 	}
-	return nil, ErrNoOwnScope
+	git, err := gitexec.Find()
+	if err != nil {
+		return nil, err
+	}
+	git.OutputLimit = maxPackBytes
+	warn := slog.Default()
+	t := tree{root: opened, began: map[string]string{}, kept: func(n int) {
+		warn.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", l.ScopeID, "files", n)
+	}}
+	made = &desk{dir: dir, l: l, t: t, r: repo{git: git, dir: filepath.Join(dir, repoDir)}, closer: func() { opened.Close() }}
+	return made, nil
 }
 
 // ownPath checks a path a person named: of the scope's directory, with
@@ -223,7 +340,7 @@ func openLocked(ctx context.Context, root string) (*desk, error) {
 func ownPath(name string) (string, error) {
 	name = filepath.ToSlash(name)
 	if name == "" || path.IsAbs(name) || path.Clean(name) != name || name == "." || name == ".." || strings.HasPrefix(name, "../") {
-		return "", fmt.Errorf("configsync: %q is not a path under the personal directory (write it like claude/settings.json)", name)
+		return "", fmt.Errorf("configsync: %q is not a path under the directory of a scope (write it like claude/settings.json)", name)
 	}
 	return name, nil
 }
@@ -263,26 +380,136 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 	return added, d.l.save(d.dir)
 }
 
-// Resolve ends the conflict at name. With mine, the file stays as it is
-// here and is published over what the scope has. Without, the file is
-// made what the scope has for it, removed if the scope has none: that also
-// takes back a change of this PC that conflicts with nothing.
+// Resolve is ResolveIn for a path given without its scope.
 func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
-	d, err := openDesk(ctx, stateDir)
-	if err != nil {
-		return err
-	}
-	defer d.close()
+	_, err := ResolveIn(ctx, stateDir, "", name, mine)
+	return err
+}
+
+// ResolveIn ends the conflict at name, or what is uncertain there (ADR-037
+// A 2), in the scope named scope (ScopePersonal, ScopeShared), and returns
+// the scope it was. With mine, the file stays as it is here: in the
+// owner's own scope it is published over what the scope has; in the
+// shared one, which is only received, it stays as a file changed here
+// (a path that holds no file here, where the scope has one, is refused:
+// the next look writes a missing shared file again).
+// Without, the file is made what the scope has for it, removed if the
+// scope has none: in the owner's own scope that also takes back a change
+// of this PC that conflicts with nothing (ADR-016 decision 7). In the
+// shared scope only a path that is uncertain there is resolved.
+//
+// With no scope named ("") the path names it (scopeOf): the one scope in
+// which it is in conflict or uncertain; a path that is so in both names
+// neither, and nothing is changed. Whichever way the scope is come to, it
+// is the only one opened and worked on: what fails there is the command's
+// answer, and no other scope is tried instead (Codex R4-H5). The lock of
+// the state directory is taken once for all of it.
+func ResolveIn(ctx context.Context, stateDir, scope, name string, mine bool) (string, error) {
 	p, err := ownPath(name)
 	if err != nil {
+		return "", err
+	}
+	kind := ""
+	for k, dir := range kindDirs {
+		if scope == dir {
+			kind = k
+		}
+	}
+	if kind == "" && scope != "" {
+		return "", fmt.Errorf("configsync: %q is no scope: %s", scope, scopeNames())
+	}
+	root, unlock, err := lockState(ctx, stateDir)
+	if err != nil {
+		return "", err
+	}
+	defer unlock()
+	if kind == "" {
+		if kind, err = scopeOf(root, p); err != nil {
+			return "", err
+		}
+	}
+	d, err := openLocked(ctx, root, kind)
+	if err != nil {
+		return "", err
+	}
+	defer d.close()
+	_, conflicting := d.l.Conflicts[p]
+	waits := d.l.marks(p)
+	if !waits && d.l.waits(p) {
+		return "", fmt.Errorf("configsync: %s is below a path that waits for a decision, or is that path under another spelling, and nothing there is published or written before that: see 'config status', and resolve the path it shows", p)
+	}
+	if kind == "tenant" && !waits {
+		return "", fmt.Errorf("configsync: %s is not uncertain in the shared directory, and nothing else is resolved there: the shared configuration is only received", p)
+	}
+	if err := d.resolve(ctx, p, mine, conflicting, waits); err != nil {
+		return "", err
+	}
+	return kindDirs[kind], nil
+}
+
+// scopeOf says which scope a path given without one is of, from what the
+// records under root say (the caller holds the lock): the one scope in
+// which p is in conflict or uncertain. In both, it names neither: that is
+// an error. So is any record that is not valid (what it says of p is not
+// known, and neither is which scope it is of), and so are two records of
+// one kind: the path names a scope only when every record under root was
+// read and each kind has at most one. In neither, it is a path of the
+// owner's own scope, the only one in which a path that waits for nothing
+// can be worked on (taking back a change of this PC: ADR-016 decision 7).
+func scopeOf(root, p string) (string, error) {
+	valid, bad, err := records(root)
+	if err == nil {
+		err = bad
+	}
+	if err != nil {
+		return "", fmt.Errorf("configsync: a record cannot be read, so %s names no scope by itself, and nothing is changed (name the scope, %s, to work in one whose record is read): %w", p, scopeNames(), err)
+	}
+	seen := map[string]bool{}
+	var in []string
+	for _, r := range valid {
+		if seen[r.l.Kind] {
+			return "", errTwoRecords(r.l.Kind)
+		}
+		seen[r.l.Kind] = true
+		if _, conflicting := r.l.Conflicts[p]; conflicting || r.l.waits(p) {
+			in = append(in, r.l.Kind)
+		}
+	}
+	sort.Strings(in)
+	switch len(in) {
+	case 1:
+		return in[0], nil
+	case 2:
+		return "", fmt.Errorf("configsync: %s waits in both the %s and the %s directory: name the scope to resolve it in", p, kindDirs[in[1]], kindDirs[in[0]])
+	}
+	return "user", nil
+}
+
+// resolve is Resolve at the desk d, of the path p, which is in conflict
+// (conflicting) or uncertain (waits) there, or neither.
+func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits bool) error {
+	if err := d.t.foundHere(d.l, p, waits); err != nil {
 		return err
 	}
-	_, conflicting := d.l.Conflicts[p]
 	if mine {
-		if !conflicting {
+		if !conflicting && !waits {
 			return fmt.Errorf("configsync: %s is not in conflict: what was changed here is published as it is", p)
 		}
-		delete(d.l.Conflicts, p)
+		if d.l.Kind == "tenant" && d.l.Files[p] != absent {
+			// The shared directory is only received: a file of the
+			// configuration that is not there is written again at the
+			// next look (settle). With no file here there is nothing to
+			// leave as it is, and the mark is not ended on a promise the
+			// next look breaks (pre-review S5-shared-mine-absent).
+			now, err := d.t.here(p)
+			if err != nil {
+				return err
+			}
+			if now == absent {
+				return fmt.Errorf("configsync: %s in the shared directory holds no file here, and the shared configuration has one: a shared file that is not there is written again, so there is no file of this PC to keep; it is left as it is (still uncertain); use --theirs to have the shared configuration's file written", p)
+			}
+		}
+		d.l.settled(p)
 		return d.l.save(d.dir)
 	}
 	want, known := d.l.Files[p]
@@ -291,10 +518,18 @@ func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 		return err
 	}
 	switch {
-	case !known && !conflicting:
+	case !known && !conflicting && !waits:
 		return fmt.Errorf("configsync: the scope has no file at %s, and none is in conflict there", p)
 	case now == unsafe:
 		return fmt.Errorf("configsync: %s is a link, a directory, something that cannot be read, or there under another spelling of its name: it is left as it is", p)
+	case d.l.Kind == "tenant" && waits && !d.l.lastFound(p, now):
+		// The shared directory carries no mark of its own (the owner's
+		// does: openLocked), so this is what ties the record to the
+		// file: what the Worker found there at its last look, and the
+		// status showed. Another file there (a save since, or the
+		// directory of another --sync-dir the Worker has not looked at
+		// yet: Codex R5-H7B) is not put over.
+		return fmt.Errorf("configsync: %s in the shared directory is not what the Worker found there at its last look (it was saved since, or the directory is another than the one the Worker looked at): it is left as it is; run the Worker so that it looks at it, see 'config status', then try again", p)
 	}
 	if now != want {
 		c := []change{{Path: p, Before: now, After: want}}
@@ -306,19 +541,60 @@ func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 			}
 			content = func(sum string) ([]byte, bool) { return data, sum == want }
 		}
-		if err := d.t.stage(c, content); err != nil {
+		if j, err := loadJournal(d.dir); err != nil {
 			return err
+		} else if j != nil {
+			return errors.New("configsync: an application of the Worker did not end here; run the Worker first, then try again")
 		}
-		if _, err := d.t.commit(c); err != nil {
-			return err
+		j := &journal{Version: journalVersion, Kind: "put", FromCommit: d.l.GitCommit, ToCommit: d.l.GitCommit, ToRevision: d.l.RevisionID, Changes: c}
+		pl, log, err := d.t.begun(application{dir: d.dir, l: &d.l}, j)
+		if err != nil {
+			return unresolved(p, err)
 		}
-		_ = d.t.root.RemoveAll(tmpDir)
+		// Also when a panic passes through (tree.apply).
+		defer pl.close()
+		defer log.close()
+		err = pl.stage(c, content)
+		if err == nil {
+			err = pl.commit(c)
+		}
+		if err == nil {
+			err = pl.durable(c)
+		}
+		if err == nil {
+			// The journal goes only where nothing it tells of is left to
+			// do (conclude).
+			err = d.t.conclude(pl, d.dir, &d.l, nil, false)
+		}
+		log.close()
+		pl.close()
+		if err != nil {
+			// As every run that keeps a journal: an error ends it, and
+			// what it left is taken up from the disk, with the record
+			// read again (stopped). A path that ended uncertain is marked
+			// there, and is not resolved; a save that has not gone back,
+			// or a move that is not judged, keeps the journal for the
+			// Worker that runs next. Nothing of the record held before is
+			// written after this.
+			return unresolved(p, d.t.stopped(application{dir: d.dir, l: &d.l}, err))
+		}
 	}
-	if conflicting {
-		delete(d.l.Conflicts, p)
+	if conflicting || waits {
+		d.l.settled(p)
 		return d.l.save(d.dir)
 	}
 	return nil
+}
+
+// unresolved is what the command says when its writing at p failed (err):
+// what is true whatever the failure was, and for a path that waited as
+// for one that did not. The path is not resolved (the record's entry of
+// it is ended only after the writing, settled; a mark it had, it has). What
+// was at the path is there, or is kept; and what the command's journal
+// still tells of, if it stays, the Worker ends when it looks next (the
+// commands refuse a journal that is left, and end none).
+func unresolved(p string, err error) error {
+	return fmt.Errorf("configsync: %s is not resolved: the writing failed before it ended, and 'config status' shows the path as it is now. What was at the path is still there or is kept under %s, and what is left to finish the Worker finishes when it looks next; run the Worker, then try again: %w", p, asideDir, err)
 }
 
 // theirs returns what the applied revision has at p. It is read from the

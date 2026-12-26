@@ -51,6 +51,7 @@ func (e *env) nothingPublished() {
 // anew, no file was removed: the files of the revision are written, a
 // file that differs conflicts, and what else is there is held.
 func TestADirectoryThatIsNotTheOneOfTheRecord(t *testing.T) {
+	t.Parallel()
 	files := map[string]string{"a.md": "a\n", "d/b.md": "b\n"}
 	want := map[string]string{"personal/a.md": "a\n", "personal/d/b.md": "b\n"}
 
@@ -101,7 +102,12 @@ func TestADirectoryThatIsNotTheOneOfTheRecord(t *testing.T) {
 		}
 		e.looks(3)
 		e.nothingPublished()
-		e.wantFiles(want)
+		e.wantFilesButKept(want)
+		// The record is of the empty directory by now: the mark that
+		// came back is not the one it names.
+		if kept := e.keptOf("personal"); len(kept) != 1 || kept[0].path != markFile {
+			t.Errorf("kept aside: %v, want the mark that came back", kept)
+		}
 		e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
 		other.looks(2)
 		other.wantFiles(want)
@@ -187,7 +193,9 @@ func TestADirectoryThatIsNotTheOneOfTheRecord(t *testing.T) {
 
 	t.Run("the mark is a link", func(t *testing.T) {
 		// To a file that says what the mark said: a link is not what
-		// the Worker wrote.
+		// the Worker wrote. It is not the Worker's to delete either
+		// (Codex R9-H6): it is kept, as the link it is, and the mark
+		// is written anew.
 		e, _ := twoPCs(t, files)
 		mark := e.path("personal/" + markFile)
 		said, err := os.ReadFile(mark)
@@ -202,9 +210,16 @@ func TestADirectoryThatIsNotTheOneOfTheRecord(t *testing.T) {
 		e.remove("personal/a.md")
 		e.looks(3)
 		e.nothingPublished()
-		e.wantFiles(map[string]string{"personal/a.md": "a\n", "personal/d/b.md": "b\n", "personal/.copy": string(said)})
+		e.wantFilesButKept(map[string]string{"personal/a.md": "a\n", "personal/d/b.md": "b\n", "personal/.copy": string(said)})
 		if info, err := os.Lstat(mark); err != nil || !info.Mode().IsRegular() {
 			t.Fatalf("the mark after: %v, %v", info, err)
+		}
+		kept, _ := filepath.Glob(e.path("personal/" + asideDir + "/*/" + markFile))
+		if len(kept) != 1 {
+			t.Fatalf("the link that stood at the mark's name is kept at %v", kept)
+		}
+		if to, err := os.Readlink(kept[0]); err != nil || to != ".copy" {
+			t.Fatalf("what is kept is not the link: %q, %v", to, err)
 		}
 	})
 
@@ -243,6 +258,7 @@ func TestADirectoryThatIsNotTheOneOfTheRecord(t *testing.T) {
 // file system that takes one for the other, removes one and writes the
 // other: the file is not lost, and its absence is not published.
 func TestAFileRenamedToAnotherSpelling(t *testing.T) {
+	t.Parallel()
 	before := map[string]string{"Foo.txt": "foo\n", "k.md": "k\n"}
 	after := map[string]string{"foo.txt": "foo\n", "k.md": "k\n"}
 	want := map[string]string{"personal/foo.txt": "foo\n", "personal/k.md": "k\n"}
@@ -321,6 +337,7 @@ func TestAFileRenamedToAnotherSpelling(t *testing.T) {
 // nothing of the revision is taken for a file under another name, or for
 // one that was removed.
 func TestADirectoryUnderAnotherSpelling(t *testing.T) {
+	t.Parallel()
 	if !insensitive(t) {
 		t.Skip("the file system tells one spelling from another: the two are two directories")
 	}
@@ -394,6 +411,7 @@ func TestADirectoryUnderAnotherSpelling(t *testing.T) {
 // A revision that has a directory where the one before had a file, or a
 // file where it had a directory.
 func TestARevisionMakesAFileADirectory(t *testing.T) {
+	t.Parallel()
 	file := map[string]string{"a": "a file\n", "k.md": "k\n"}
 	dir := map[string]string{"a/b.md": "b\n", "a/c/d.md": "d\n", "k.md": "k\n"}
 
@@ -468,6 +486,7 @@ func TestARevisionMakesAFileADirectory(t *testing.T) {
 // A new file whose path cannot be in one revision with a file the
 // revision has is left out by itself: the other changes are published.
 func TestANewFileInTheWayOfAFileOfTheRevision(t *testing.T) {
+	t.Parallel()
 	t.Run("a file where the revision has a directory", func(t *testing.T) {
 		e, other := twoPCs(t, map[string]string{"a/b.md": "b\n", "k.md": "k\n"})
 		e.remove("personal/a/b.md")
@@ -537,6 +556,7 @@ func TestCollisions(t *testing.T) {
 // The other side of a conflict is what the revision has now, also when
 // the file could not be looked at while the revision moved.
 func TestAConflictFollowsTheRevision(t *testing.T) {
+	t.Parallel()
 	e, other := twoPCs(t, map[string]string{"f.md": "base\n"})
 	other.write("personal/f.md", "theirs, first\n")
 	other.looks(2)
@@ -582,6 +602,7 @@ func TestAConflictFollowsTheRevision(t *testing.T) {
 // Changes wait for one look, not for the scope to stand still: another PC
 // that publishes all the time does not keep this one from publishing.
 func TestAScopeThatMovesDoesNotKeepAPCFromPublishing(t *testing.T) {
+	t.Parallel()
 	e, other := twoPCs(t, map[string]string{"a.md": "a\n", "b.md": "b\n"})
 	e.write("personal/mine.md", "mine\n")
 	e.mustOnce()
@@ -598,6 +619,7 @@ func TestAScopeThatMovesDoesNotKeepAPCFromPublishing(t *testing.T) {
 // A scope that is shown without a head though a revision of it is applied
 // is not published to.
 func TestAScopeShownWithoutItsHead(t *testing.T) {
+	t.Parallel()
 	e, _ := twoPCs(t, map[string]string{"a.md": "a\n"})
 	head := e.personal.Head
 	e.write("personal/mine.md", "mine\n")

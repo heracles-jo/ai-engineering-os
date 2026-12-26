@@ -68,8 +68,10 @@ type served struct {
 	// refuse is how many waits to refuse for the moment, before the rest
 	// are answered as how says.
 	refuse int
-	// tm, when set, is the timing of Run instead of testTiming.
-	tm *timing
+	// tm, when set, is the timing of Run instead of testTiming; chance,
+	// where its jitter falls (Syncer.chanceOf).
+	tm     *timing
+	chance func() float64
 	// blind makes every glance find what the first blind one found;
 	// fault is the Syncer's.
 	blind  bool
@@ -224,16 +226,35 @@ func (s *served) sentFiles(t *testing.T, i int) map[string]string {
 func (p *plane) sentFiles(t *testing.T, i int) map[string]string {
 	t.Helper()
 	commit := p.published[i].commit
-	out := map[string]string{}
+	var names []string
+	var ask strings.Builder
 	for _, line := range strings.Split(strings.TrimSpace(p.author.Git(nil, "ls-tree", "-r", "--name-only", commit)), "\n") {
 		if line == "" || strings.HasPrefix(line, ".aeos/") {
 			continue
 		}
-		raw, err := exec.Command("git", "--git-dir", p.author.Dir(), "cat-file", "blob", commit+":"+line).Output()
-		if err != nil {
-			t.Fatalf("git cat-file %s: %v", line, err)
+		names = append(names, line)
+		ask.WriteString(commit + ":" + line + "\n")
+	}
+	// One git command gives them all (for each, a line of its id, kind
+	// and size, its bytes, and a line feed): one command for each file
+	// took eighteen seconds for a revision of as many files as one may
+	// hold.
+	cmd := exec.Command("git", "--git-dir", p.author.Dir(), "cat-file", "--batch")
+	cmd.Stdin = strings.NewReader(ask.String())
+	raw, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("git cat-file --batch: %v", err)
+	}
+	out := map[string]string{}
+	for _, name := range names {
+		head, rest, _ := bytes.Cut(raw, []byte("\n"))
+		var id, kind string
+		var size int
+		if n, _ := fmt.Sscanf(string(head), "%s %s %d", &id, &kind, &size); n != 3 || kind != "blob" || len(rest) < size+1 {
+			t.Fatalf("git cat-file %s: %q", name, head)
 		}
-		out[line] = string(raw)
+		out[name] = string(rest[:size])
+		raw = rest[size+1:]
 	}
 	return out
 }
@@ -261,6 +282,8 @@ func (e *env) run(how string, interval time.Duration, set func(*served)) *runnin
 // start is run without the looks before.
 func (e *env) start(how string, interval time.Duration, set func(*served)) *running {
 	e.t.Helper()
+	// The Worker as it runs: its records are flushed.
+	e.flushes()
 	srv := &served{mu: &sync.Mutex{}, p: e.plane, how: how}
 	if set != nil {
 		set(srv)
@@ -280,6 +303,7 @@ func (e *env) start(how string, interval time.Duration, set func(*served)) *runn
 		s.timing = *srv.tm
 	}
 	s.fault = srv.fault
+	s.chanceOf = srv.chance
 	if srv.glanceLimit > 0 {
 		s.glanceLimit = srv.glanceLimit
 	}
@@ -356,10 +380,12 @@ func waitFor(t *testing.T, what string, ok func() bool) {
 	}
 }
 
-// settle waits until Run has made no look for a few quiet times.
+// settle waits until Run has made no look for a few quiet times, or, at
+// an interval shorter than those, for most of the shortest interval.
 func (r *running) settle(t *testing.T) {
 	t.Helper()
 	quiet := max(4*testTiming.quiet, 2*r.syncer.timing.quiet)
+	quiet = min(quiet, r.syncer.o.Interval*3/4)
 	for until := time.Now().Add(patience); ; {
 		before := r.looked()
 		time.Sleep(quiet)
@@ -813,6 +839,12 @@ func (b *lockedBuffer) Write(p []byte) (int, error) {
 	return b.buf.Write(p)
 }
 
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
 func (b *lockedBuffer) count(line string) int {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -927,6 +959,8 @@ func TestTheAgeOfChanges(t *testing.T) {
 			s.observed(g, map[string]string{step.touched: ""})
 		}
 		s.unconfirmed = false
+		// Each step is a look of its own (Once numbers them).
+		s.look = looks.Add(1)
 		got := s.settled(scope, ledger{}, step.lc, true)["notes.md"]
 		if since := s.ages[scope]["notes.md"].since; got != step.want || !since.Equal(step.since) {
 			t.Fatalf("%s: may be published %v (want %v), found first at %s (want %s)", step.what, got, step.want, since, step.since)
@@ -940,6 +974,7 @@ func TestTheAgeOfChanges(t *testing.T) {
 	// confirmed soon: nothing may be published there.
 	s.unconfirmed = false
 	c.pass(time.Second)
+	s.look = looks.Add(1)
 	s.settled(scope, ledger{}, at("b"), false)
 	if s.unconfirmed || !s.ages[scope]["notes.md"].since.Equal(c.at) {
 		t.Fatalf("not following: left to be confirmed %v, found first at %s", s.unconfirmed, s.ages[scope]["notes.md"].since)
@@ -957,6 +992,8 @@ func TestWhatIsRipeMayGoAlone(t *testing.T) {
 		for _, p := range moving {
 			lc.unsynced[p] = whyMoving
 		}
+		// A look of its own, as Once numbers them.
+		s.look = looks.Add(1)
 		return slices.Sorted(maps.Keys(s.settled("scope", l, lc, true)))
 	}
 	start := func(t *testing.T) (*Syncer, *clock) {
@@ -1147,6 +1184,55 @@ func TestAFailedPublicationWaitsForTheInterval(t *testing.T) {
 	})
 }
 
+// saved is what a test's writer wrote to one file, version after version
+// (each another content), and how long each may have been there at the
+// most: from before it was written to after the next was. The empty file
+// every save passes through (os.WriteFile truncates, then writes) was
+// there at the most as long as the longest of the saves took.
+type saved struct {
+	mu           sync.Mutex
+	began, ended map[string]time.Time
+	prev         string
+	empty        time.Duration
+}
+
+// write saves content at p, as os.WriteFile does.
+func (s *saved) write(p, content string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.began == nil {
+		s.began, s.ended = map[string]time.Time{}, map[string]time.Time{}
+	}
+	before := time.Now()
+	s.began[content] = before
+	err := os.WriteFile(p, []byte(content), 0o644)
+	after := time.Now()
+	s.empty = max(s.empty, after.Sub(before))
+	if s.prev != "" {
+		s.ended[s.prev] = after
+	}
+	s.prev = content
+	return err
+}
+
+// stayed is how long the version content was there at the most.
+func (s *saved) stayed(content string) time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if content == "" {
+		return s.empty
+	}
+	began, known := s.began[content]
+	if !known {
+		return 0
+	}
+	ended, over := s.ended[content]
+	if !over {
+		ended = time.Now()
+	}
+	return ended.Sub(began)
+}
+
 // activity runs step every 20 ms until the returned function is called,
 // which returns how many steps were taken. A step that fails fails the
 // test.
@@ -1182,7 +1268,7 @@ func activity(t *testing.T, step func() error) func() int {
 // shared scope makes the Control Plane say a head moved, and the look for
 // that comes a moment later and finds the same half. The revision is
 // applied at once; the half is not published. Once the writer is done and
-// the quiet time has passed, what it wrote is published, once.
+// the unsure time has passed, what it wrote is published, once.
 func TestALookForAHintDoesNotPublishHalfAFile(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -1190,7 +1276,7 @@ func TestALookForAHintDoesNotPublishHalfAFile(t *testing.T) {
 	// Far longer than a look for a hint takes to come, even on a loaded
 	// machine; the test says so if it was not.
 	tm := testTiming
-	tm.quiet = 5 * time.Second
+	tm.unsure = 5 * time.Second
 	r := e.run("", never, func(s *served) { s.tm = &tm })
 	r.settle(t)
 	looks := r.looked()
@@ -1205,8 +1291,8 @@ func TestALookForAHintDoesNotPublishHalfAFile(t *testing.T) {
 		raw, err := os.ReadFile(e.path("shared/team.md"))
 		return err == nil && string(raw) == "t1\n" && r.looked() > looks
 	})
-	if took := time.Since(sawHalf); took >= tm.quiet {
-		t.Fatalf("the look for the hint came %s after the half was found; the test needs it within %s", took, tm.quiet)
+	if took := time.Since(sawHalf); took >= tm.unsure {
+		t.Fatalf("the look for the hint came %s after the half was found; the test needs it within %s", took, tm.unsure)
 	}
 	if n := r.count(func() int { return len(r.publishedAt) }); n != 0 {
 		t.Fatalf("the half was published by the look for the hint (%d publications)", n)
@@ -1459,16 +1545,33 @@ func TestSavesThatGoOnDoNotPutOffLooksForGood(t *testing.T) {
 		r.settle(t)
 		looks := r.looked()
 		i := 0
+		var saves saved
 		stop := activity(t, func() error {
 			i++
-			return os.WriteFile(e.path("personal/notes.md"), []byte(strings.Repeat("x", i)+"\n"), 0o644)
+			return saves.write(e.path("personal/notes.md"), strings.Repeat("x", i)+"\n")
 		})
 		// Without the bound, the first look and then none while it goes on.
 		waitFor(t, "looks while the file keeps changing", func() bool { return r.looked() >= looks+4 })
 		stop()
-		if n := r.count(func() int { return len(r.publishedAt) }); n != 0 {
-			t.Fatalf("a file that kept changing was published %d times", n)
-		}
+		// Nothing of it is published, unless the machine held the writer
+		// up for the quiet time: what was there that long did stay (the
+		// test's writer is at the mercy of the scheduler; the Worker is
+		// judged by how long each version was there, not by the writer's
+		// pace).
+		r.count(func() int {
+			for i := range e.plane.published {
+				got, ok := e.plane.sentFiles(t, i)["notes.md"]
+				if !ok {
+					continue
+				}
+				if stayed := saves.stayed(got); stayed < testTiming.quiet {
+					t.Errorf("a file that kept changing was published: publication %d has notes.md %q, a version that was there %s at the most", i, got, stayed)
+				} else {
+					t.Logf("publication %d has notes.md %q, a version that was there up to %s (the machine was slow)", i, got, stayed)
+				}
+			}
+			return 0
+		})
 	})
 	t.Run("a save beside a file that is not sent", func(t *testing.T) {
 		t.Parallel()
@@ -1646,25 +1749,21 @@ func TestASaveDuringTheLookAfterAnApplication(t *testing.T) {
 // the owner writes more; the glance after the look sees that; then the
 // file is A again and no glance sees it before the confirming look. That
 // look reads A, what the looks before read: but A was seen to change, so
-// its age begins again there, and it is published only a quiet time
+// its age begins again there, and it is published only the unsure time
 // after.
 func TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain(t *testing.T) {
 	t.Parallel()
 	// Another size, or the same size: then only reading the file tells
 	// the glance after the look that it holds something else.
-	for _, middle := range []string{"A, and B", "B"} {
-		t.Run(middle, func(t *testing.T) {
-			t.Parallel()
-			aChangeSeenAfterALookThatWrote(t, middle)
-		})
-	}
+	middles := []string{"A, and B", "B"}
+	together(len(middles), func(i int) { aChangeSeenAfterALookThatWrote(t, middles[i]) })
 }
 
 func aChangeSeenAfterALookThatWrote(t *testing.T, middle string) {
 	e := newEnv(t)
 	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	tm := testTiming
-	tm.quiet = 5 * time.Second
+	tm.unsure = 5 * time.Second
 	r := e.run("", never, func(s *served) { s.tm = &tm })
 	r.settle(t)
 	looks := r.looked()
@@ -1718,7 +1817,7 @@ func aChangeSeenAfterALookThatWrote(t *testing.T, middle string) {
 	})
 	waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 	// The first look after A came back finds it anew: the look that
-	// publishes it is a later one, a quiet time after.
+	// publishes it is a later one, the unsure time after.
 	var p int
 	var starts []time.Time
 	r.count(func() int { p, starts = r.publishedAt[0], slices.Clone(r.listTimes); return 0 })
@@ -1728,8 +1827,8 @@ func aChangeSeenAfterALookThatWrote(t *testing.T, middle string) {
 	if p <= first {
 		t.Fatalf("A was published by look %d, the first after it came back (%d); it was seen to change, so by a later one", p, first)
 	}
-	if age := starts[p-1].Sub(starts[first-1]); age < tm.quiet-listSlack {
-		t.Fatalf("A was published %s after the look that found it again; not before %s", age, tm.quiet)
+	if age := starts[p-1].Sub(starts[first-1]); age < tm.unsure-listSlack {
+		t.Fatalf("A was published %s after the look that found it again; not before %s", age, tm.unsure)
 	}
 	if got := r.sentFiles(t, 0); got["notes.md"] != "A\n" && got["notes.md"] != "A" {
 		t.Fatalf("published %v", got)
@@ -1768,7 +1867,7 @@ func TestAnApplicationThatFailsIsTriedAtTheInterval(t *testing.T) {
 		s.fault = func(step, path string) error {
 			// The merged poem is put in place; reading it back fails, and
 			// the application is undone.
-			if step == "readback" && path == "poem.md" {
+			if step == "held" && path == "poem.md" {
 				mu.Lock()
 				tries = append(tries, time.Now())
 				mu.Unlock()
@@ -1809,6 +1908,13 @@ func TestAnApplicationThatFailsIsTriedAtTheInterval(t *testing.T) {
 		return nil
 	})
 	time.Sleep(5 * interval)
+	// The activity goes on until the looks have seen three revisions of the
+	// shared scope: how many looks end in five intervals is the machine's
+	// affair, and what is asked below is that they followed that scope
+	// while the application failed, not how fast.
+	waitFor(t, "three shared revisions seen by the looks while the application fails", func() bool {
+		return r.count(func() int { return len(shared) }) >= 3
+	})
 	if n := stop(); n < 5 {
 		t.Fatalf("only %d steps of activity", n)
 	}
@@ -1859,7 +1965,7 @@ func TestAFailedApplicationIsRemembered(t *testing.T) {
 	e.syncer.retryAfter = time.Minute
 	tries := 0
 	e.syncer.fault = func(step, path string) error {
-		if step == "readback" && path == "poem.md" {
+		if step == "held" && path == "poem.md" {
 			tries++
 			return os.ErrPermission
 		}
@@ -1952,11 +2058,11 @@ func TestTheIntervalRunsFromTheStartOfALook(t *testing.T) {
 func TestTheProductsPace(t *testing.T) {
 	t.Parallel()
 	tm := defaultTiming
-	if DefaultInterval != 8*time.Second || tm.quiet != 2*time.Second || tm.deferMost != 2 {
+	if DefaultInterval != 4*time.Second || tm.quiet != 2*time.Second || tm.deferMost != 2 {
 		t.Fatalf("interval %s, quiet %s, deferMost %d", DefaultInterval, tm.quiet, tm.deferMost)
 	}
 	most := spread(DefaultInterval, math.Nextafter(1, 0))
-	if lo := spread(DefaultInterval, 0); lo != 6400*time.Millisecond || most > 9600*time.Millisecond || most < 9600*time.Millisecond-time.Microsecond {
+	if lo := spread(DefaultInterval, 0); lo != 3200*time.Millisecond || most > 4800*time.Millisecond || most < 4800*time.Millisecond-time.Microsecond {
 		t.Fatalf("the interval is %s to %s", lo, most)
 	}
 	start := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
@@ -1999,17 +2105,75 @@ func TestTheProductsPace(t *testing.T) {
 			t.Fatalf("confirmed %s after it was found", got.Sub(found))
 		}
 	}
-	// The whole budget, with no glance and no word of the Control Plane:
-	// the save just after a look began; the look at the interval finds
-	// it (at most 9.6 s after the one before began); the look that
-	// publishes it begins at most 4 s after that (alone, while other
-	// files keep being saved), or 2 s after a look that ended just
-	// before that; another PC's look at the interval (at most 9.6 s).
-	// 9.6 + 6 + 9.6 = 25.2 s, which leaves more than 2 s for the work
-	// of the looks within 30 s.
-	budget := most + (4*time.Second + tm.quiet) + most
-	if budget > 25200*time.Millisecond || budget+2*time.Second >= 30*time.Second {
-		t.Fatalf("the budget is %s", budget)
+	// The bound table of ADR-037 C, from the save of a file to its
+	// application on the other PC, with 2 s for the work of the looks
+	// (four pieces of at most 0.5 s each on the two Macs). The look that
+	// finds a save: a quiet time after a glance (1 s) finds it at a path
+	// where nothing waits (fresh); for a path whose earlier change waits,
+	// a quiet time after the glance (3 s), or deferMost quiet times after
+	// the look before while other files keep being saved (4 s: foundAt);
+	// the look at the interval for a save no glance finds (a write the
+	// glance misses, a glance that stops at its limit, an entry it cannot
+	// tell of, a glance paced slower than the interval, ADR-034 limits 6
+	// and 8). A file that may still be being written is ripe the unsure
+	// time after, and a look that ended just before puts its look off by
+	// a quiet time; while other files are saved it goes alone the
+	// groupWait grace after that, and a quiet time after a look that ended
+	// just before. The other PC: the word of the Control Plane (the hint
+	// time), the look at the interval when the word is lost or the
+	// Control Plane does not wait (the poll is not shorter).
+	if tm.unsure != 12*time.Second || tm.poll != 4*time.Second || tm.poll < DefaultInterval {
+		t.Fatalf("unsure %s, poll %s", tm.unsure, tm.poll)
+	}
+	// The bound of ADR-037 B 4: eight proposals in all, the last
+	// included; a forbidden sending of the last is sent again an hour on.
+	if maxUnanswered != 8 || refusalRetry != time.Hour {
+		t.Fatalf("maxUnanswered %d, refusalRetry %s", maxUnanswered, refusalRetry)
+	}
+	const work = 2 * time.Second
+	// What Run's own times give, a look having ended just before (ε).
+	const ε = time.Nanosecond
+	save := start
+	fresh := max(tm.glance, tm.quiet)
+	again := tm.foundAt(save.Add(-ε), save.Add(tm.glance)).Sub(save)
+	againBusy := tm.foundAt(save.Add(-ε), save.Add(time.Hour)).Sub(save)
+	foundLate := most
+	ripeAt := save.Add(tm.unsure)
+	quiet := tm.confirmAt(ripeAt, time.Time{}, ripeAt.Add(-ε), save).Sub(save)
+	s := &Syncer{confirmAge: tm.quiet, unsureAge: tm.unsure, groupWait: time.Duration(tm.deferMost) * tm.quiet}
+	aloneAt := save.Add(s.aloneAfter(pathAge{digest: "x", since: save}))
+	busy := tm.confirmAt(save.Add(time.Hour), aloneAt, aloneAt.Add(-ε), aloneAt.Add(-ε)).Sub(save)
+	word, lost := tm.hint, most
+	for _, d := range []*time.Duration{&again, &againBusy, &quiet, &busy} {
+		*d = d.Round(time.Millisecond)
+	}
+	for _, row := range []struct {
+		name string
+		took time.Duration
+		most time.Duration
+	}{
+		{"in place", fresh + quiet + word + work, 19 * time.Second},
+		{"saved again while it waits", again + quiet + word + work, 20 * time.Second},
+		{"other files saved", fresh + busy + word + work, 21 * time.Second},
+		{"saved again while it waits, other files saved", againBusy + busy + word + work, 23 * time.Second},
+		{"found late", foundLate + quiet + word + work, 21800 * time.Millisecond},
+		{"a Control Plane that does not wait (or the word lost)", fresh + quiet + lost + work, 22800 * time.Millisecond},
+		{"found late, other files saved", foundLate + busy + word + work, 23800 * time.Millisecond},
+		{"other files saved, the word lost", fresh + busy + lost + work, 24800 * time.Millisecond},
+		{"found late, the word lost", foundLate + quiet + lost + work, 25600 * time.Millisecond},
+		{"saved again while it waits, other files saved, the word lost", againBusy + busy + lost + work, 26800 * time.Millisecond},
+		{"found late, other files saved, the word lost", foundLate + busy + lost + work, 27600 * time.Millisecond},
+	} {
+		if row.took.Round(time.Millisecond) != row.most {
+			t.Errorf("%s: %s, the table says %s", row.name, row.took, row.most)
+		}
+		if row.took > 28*time.Second {
+			t.Errorf("%s: %s, over 28 s", row.name, row.took)
+		}
+	}
+	// The interval that keeps the slowest row at 28 s: 4.17 s.
+	if limit := time.Duration(float64(28*time.Second-busy-work) / 2 / 1.2); limit < DefaultInterval || limit > DefaultInterval+200*time.Millisecond {
+		t.Errorf("the largest interval within 28 s is %s", limit)
 	}
 }
 
@@ -2099,8 +2263,14 @@ func TestAFailedPublicationIsRemembered(t *testing.T) {
 				e, _ := start(t)
 				e.write("personal/notes.md", "v3\n")
 				e.looks(2)
-				if e.plane.attempts != 2 || len(e.plane.published) != 1 {
+				// The proposal that was not sent goes first, as it was
+				// made; what the look before found goes on the revision
+				// it became, by the same look (K3).
+				if e.plane.attempts != 3 || len(e.plane.published) != 2 {
 					t.Fatalf("%d attempts, %d publications", e.plane.attempts, len(e.plane.published))
+				}
+				if first, second := e.plane.sentFiles(t, 0), e.plane.sentFiles(t, 1); first["notes.md"] != "v2\n" || second["notes.md"] != "v3\n" {
+					t.Fatalf("published %v, then %v", first, second)
 				}
 			})
 			t.Run("the same on another revision", func(t *testing.T) {
@@ -2149,7 +2319,7 @@ func TestAnUndoneApplicationCallsForNoLook(t *testing.T) {
 	var tries atomic.Int32
 	r := e.start("absent", interval, func(s *served) {
 		s.fault = func(step, path string) error {
-			if step == "readback" && path == "poem.md" {
+			if step == "held" && path == "poem.md" {
 				tries.Add(1)
 				return os.ErrPermission
 			}
@@ -2810,11 +2980,14 @@ func TestWhatWasNotWatchedIsNotOld(t *testing.T) {
 	}
 }
 
-// M3-C(a): a change a glance saw touched keeps its age when its file
-// still holds what the look found: only its times or its mode changed
-// (the mode is no part of a revision). It begins again when the file
+// M3-C(a): a glance that sees a change touched does not forget it when
+// its file still holds what the look found: only its times or its mode
+// changed (the mode is no part of a revision). It forgets it when the file
 // holds something else, cannot be read, was there when it was gone, or
-// when what could not be looked at may be it.
+// when what could not be looked at may be it. Whether the age of what it
+// did not forget goes on is the next look's to say, by the file's stamp
+// (ADR-037 C 4, TestTheAgeOfAFileThatWasOnlyTouched): it begins again
+// when the times were set, and when the mode alone changed too.
 func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	t.Parallel()
 	e, c := d2(t)
@@ -2878,8 +3051,11 @@ func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	}
 }
 
-// Under Run: a process that only sets the times of a file, or its mode,
-// again and again does not put its publication off.
+// Under Run: a file whose times, or whose mode, a process sets a few times
+// is published. (A process that sets the modification time puts the
+// publication off for as long as it goes on: ADR-037 C 4. The rules
+// themselves, on a clock of the test: TestTheAgeOfAFileThatWasOnlyTouched,
+// TestR11AttributesDoNotHoldASavedFileBack.)
 func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 	t.Parallel()
 	for _, how := range []string{"times", "mode"} {
@@ -2890,9 +3066,9 @@ func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 			r := e.run("", never, nil)
 			r.settle(t)
 			e.write("personal/notes.md", "v2\n")
-			i := 0
+			var steps atomic.Int64
 			stop := activity(t, func() error {
-				i++
+				i := int(steps.Add(1))
 				p := e.path("personal/notes.md")
 				if how == "times" {
 					at := time.Now().Add(time.Duration(i) * time.Hour)
@@ -2901,6 +3077,9 @@ func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 				return os.Chmod(p, os.FileMode(0o600+(i%2)*0o044))
 			})
 			defer stop()
+			// It is touched a few times, and then no more.
+			waitFor(t, "the file touched a few times", func() bool { return steps.Load() >= 5 })
+			stop()
 			waitFor(t, "the publication", func() bool { return r.count(func() int { return len(r.publishedAt) }) >= 1 })
 			if n := stop(); n < 3 {
 				t.Fatalf("only %d steps of activity", n)
@@ -2919,28 +3098,182 @@ func TestTouchingAFileDoesNotPutItOff(t *testing.T) {
 // either side; TestTheProductsPace checks the arithmetic exactly.
 const listSlack = 50 * time.Millisecond
 
-// A rest that ripens while a part is sent is looked at again soon, not at
-// the interval: the look after the publication finds it ripe.
-func TestARestThatRipensWhileAPartIsSent(t *testing.T) {
+// K3: what is left when a part has been sent is asked once more by the
+// look that sent it. A rest that is ripe by then goes at once, on the
+// revision the part became; it did wait a quiet time after that look and
+// a whole look more. One that is not ripe yet is left to be confirmed at
+// its time, as before; a look publishes twice at most; and nothing more
+// is sent by a look whose part was not taken.
+//
+// The look that asks again is not the look after itself (ADR-034,
+// decisions 2 and 8: the look before found the same): what it found
+// first, or found written again, is not sent by it, however long the
+// part took.
+func TestWhatIsLeftWhenAPartIsSent(t *testing.T) {
 	t.Parallel()
-	e, c := d2(t)
-	e.write("personal/a.md", "a1\n")
-	for i := range 4 {
-		e.write("personal/b.md", fmt.Sprintf("b%d\n", i+1))
+	// a.md is saved once and b.md before each of four looks a second
+	// apart: at 4 s a.md has waited for the rest and goes alone; b.md is
+	// b4 since the look at 3 s, and ripe at 5 s.
+	begin := func(t *testing.T) (*env, *clock, time.Time) {
+		e, c := d2(t)
+		began := c.at
+		e.write("personal/a.md", "a1\n")
+		for i := range 4 {
+			e.write("personal/b.md", fmt.Sprintf("b%d\n", i+1))
+			e.mustOnce()
+			c.pass(time.Second)
+		}
+		return e, c, began
+	}
+	t.Run("ripe when the part is sent: it goes in the same look", func(t *testing.T) {
+		t.Parallel()
+		e, c, _ := begin(t)
+		other := e.peer()
+		var heads []string
+		e.plane.onPublish = func() {
+			heads = append(heads, e.personal.Head.ID)
+			c.pass(2 * time.Second)
+		}
 		e.mustOnce()
-		c.pass(time.Second)
+		if len(e.plane.published) != 2 {
+			t.Fatalf("%d publications by the look that sent the part", len(e.plane.published))
+		}
+		first, second := e.plane.sentFiles(t, 0), e.plane.sentFiles(t, 1)
+		if first["a.md"] != "a1\n" || first["b.md"] != "b0\n" || second["a.md"] != "a1\n" || second["b.md"] != "b4\n" {
+			t.Fatalf("published %v, then %v", first, second)
+		}
+		// The rest is made on the revision the part became.
+		if heads[1] == heads[0] || e.plane.published[1].parentID != heads[1] {
+			t.Fatalf("the rest was sent on %s; the part on %s, and it became %s", e.plane.published[1].parentID, e.plane.published[0].parentID, heads[1])
+		}
+		// Nothing is left: no look is made to confirm anything.
+		if e.syncer.unconfirmed {
+			t.Fatalf("left to be confirmed at %s though all was sent", e.syncer.ripe)
+		}
+		other.mustOnce()
+		other.wantFiles(map[string]string{"personal/a.md": "a1\n", "personal/b.md": "b4\n"})
+	})
+	t.Run("not ripe when the part is sent: it is left for its time", func(t *testing.T) {
+		t.Parallel()
+		e, c, began := begin(t)
+		e.plane.onPublish = func() { c.pass(500 * time.Millisecond) }
+		e.mustOnce()
+		if len(e.plane.published) != 1 {
+			t.Fatalf("%d publications", len(e.plane.published))
+		}
+		if want := began.Add(5 * time.Second); !e.syncer.unconfirmed || !e.syncer.ripe.Equal(want) {
+			t.Fatalf("left to be confirmed %v at %s; want at %s", e.syncer.unconfirmed, e.syncer.ripe, want)
+		}
+	})
+	// b.md is saved once more before the look at 4 s, which sends a.md
+	// alone and takes 2 s for it: at 6 s what it found of b.md is as old
+	// as a change must be, and no look before this one found it.
+	for name, save := range map[string]string{
+		"found first by the look that sent the part: not sent by it": "b5\n",
+		"found written again by the look that sent the part":         "b4\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e, c, began := begin(t)
+			e.write("personal/b.md", save)
+			e.plane.onPublish = func() { c.pass(2 * time.Second) }
+			e.mustOnce()
+			if len(e.plane.published) != 1 {
+				t.Fatalf("%d publications by the look that sent the part", len(e.plane.published))
+			}
+			if want := began.Add(6 * time.Second); !e.syncer.unconfirmed || !e.syncer.ripe.Equal(want) || want.After(c.at) {
+				t.Fatalf("left to be confirmed %v at %s; want at %s, which is now (%s)", e.syncer.unconfirmed, e.syncer.ripe, want, c.at)
+			}
+			// The look after it found the same: it goes.
+			e.plane.onPublish = nil
+			e.mustOnce()
+			if len(e.plane.published) != 2 || e.plane.sentFiles(t, 1)["b.md"] != save {
+				t.Fatalf("%d publications after the look that follows", len(e.plane.published))
+			}
+		})
 	}
-	// a.md has waited 4 s; b.md is b4 since the last look. The
-	// publication takes two seconds: b.md is ripe when it is done.
-	e.plane.onPublish = func() { c.pass(2 * time.Second) }
-	e.syncer.unconfirmed = false
-	e.mustOnce()
-	if len(e.plane.published) != 1 {
-		t.Fatalf("%d publications", len(e.plane.published))
-	}
-	if !e.syncer.unconfirmed || e.syncer.ripe.After(c.at) {
-		t.Fatalf("left to be confirmed %v at %s; now is %s", e.syncer.unconfirmed, e.syncer.ripe, c.at)
-	}
+	t.Run("a look publishes twice at most", func(t *testing.T) {
+		t.Parallel()
+		e, c, began := begin(t)
+		// c.md is saved while the part is sent, which takes 4 s: the
+		// look finds it at 8 s, when b.md may go alone. b.md takes 4 s
+		// too: c.md is ripe at 10 s, before the look ends at 12 s, and
+		// waits for the next look.
+		e.plane.onPublish = func() {
+			if len(e.plane.published) == 0 {
+				e.write("personal/c.md", "c1\n")
+			}
+			c.pass(4 * time.Second)
+		}
+		e.mustOnce()
+		if len(e.plane.published) != 2 {
+			t.Fatalf("%d publications", len(e.plane.published))
+		}
+		if got := e.plane.sentFiles(t, 1); got["b.md"] != "b4\n" || got["c.md"] != "" {
+			t.Fatalf("the second publication holds %v", got)
+		}
+		if want := began.Add(10 * time.Second); !e.syncer.unconfirmed || !e.syncer.ripe.Equal(want) || want.After(c.at) {
+			t.Fatalf("left to be confirmed %v at %s; want at %s, which is past (now is %s)", e.syncer.unconfirmed, e.syncer.ripe, want, c.at)
+		}
+		e.plane.onPublish = nil
+		e.mustOnce()
+		if len(e.plane.published) != 3 || e.plane.sentFiles(t, 2)["c.md"] != "c1\n" {
+			t.Fatalf("%d publications after the look that follows", len(e.plane.published))
+		}
+	})
+	// The bound itself. Since a look does not send what it found first
+	// (above), the case before this one no longer tells a look that asks
+	// once more from one that asks for as long as something went: there
+	// the third publication would have been of c.md, which that look
+	// found. Here every change was found by an earlier look. p.md, written
+	// in place, needs 6 s and goes alone at 8 s; a.md, removed at 5 s, may
+	// go alone at 9 s; b.md, removed at 7.5 s, is ripe at 9.5 s. The look
+	// at 8 s sends p.md, which takes 1 s, then a.md, which takes 1 s: at
+	// 10 s b.md is ripe, and it waits for the next look.
+	t.Run("a rest that ripens while the second publication is sent waits for the next look", func(t *testing.T) {
+		t.Parallel()
+		e, c := d2(t)
+		e.syncer.unsureAge = 6 * time.Second
+		e.write("personal/p.md", "p1\n")
+		e.mustOnce()
+		c.pass(5 * time.Second)
+		e.remove("personal/a.md")
+		e.mustOnce()
+		c.pass(2500 * time.Millisecond)
+		e.remove("personal/b.md")
+		e.mustOnce()
+		if len(e.plane.published) != 0 {
+			t.Fatalf("%d publications before any change may go alone", len(e.plane.published))
+		}
+		c.pass(500 * time.Millisecond)
+		e.plane.onPublish = func() { c.pass(time.Second) }
+		e.mustOnce()
+		if len(e.plane.published) != 2 {
+			t.Fatalf("%d publications by one look", len(e.plane.published))
+		}
+		first, second := e.plane.sentFiles(t, 0), e.plane.sentFiles(t, 1)
+		if first["p.md"] != "p1\n" || first["a.md"] != "a0\n" || second["a.md"] != "" || second["b.md"] != "b0\n" {
+			t.Fatalf("published %v, then %v", first, second)
+		}
+		if !e.syncer.unconfirmed || e.syncer.ripe.After(c.at) {
+			t.Fatalf("left to be confirmed %v at %s; want at a time that is past (now is %s)", e.syncer.unconfirmed, e.syncer.ripe, c.at)
+		}
+		e.plane.onPublish = nil
+		e.mustOnce()
+		if got := e.plane.sentFiles(t, 2); len(e.plane.published) != 3 || got["b.md"] != "" || got["p.md"] != "p1\n" {
+			t.Fatalf("%d publications after the look that follows; the last holds %v", len(e.plane.published), got)
+		}
+	})
+	t.Run("a part that was not taken: nothing more is sent by that look", func(t *testing.T) {
+		t.Parallel()
+		e, c, _ := begin(t)
+		e.plane.publishErr = errors.New("the gateway cannot be reached")
+		e.plane.onAttempt = func() { c.pass(2 * time.Second) }
+		_ = e.once()
+		if e.plane.attempts != 1 || len(e.plane.published) != 0 {
+			t.Fatalf("%d attempts, %d publications", e.plane.attempts, len(e.plane.published))
+		}
+	})
 }
 
 // N15: a publication that failed is not sent again before its time
@@ -3825,8 +4158,17 @@ func TestOfTwoAdditionsTheOneThatFitsGoes(t *testing.T) {
 // the other PC's file and sends a.md as old as it was. A Control Plane
 // that answers so again and again on the same revision is asked at once,
 // then twice a quiet time on, then at the interval.
+//
+// The bounds are of the clock: each attempt begins soon after the one
+// before ended, and the attempts in a row are over within the interval,
+// the waits inside the looks included (that is what tells "tried again at
+// once" from "tried again at the interval", also where a look would wait
+// inside). So the test is not run beside the package's other tests (no
+// t.Parallel here; its own cases run beside each other): beside the
+// placement matrix under the race detector the looks themselves took three
+// times as long, and the same bound failed on the machine's time, not on
+// the Worker's waits. The bounds are as they were.
 func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
-	t.Parallel()
 	const interval = 10 * time.Second
 	soon := testTiming.quiet + time.Second
 	t.Run("another PC published meanwhile", func(t *testing.T) {
@@ -3922,7 +4264,7 @@ func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 			t.Fatalf("published %v", got)
 		}
 	})
-	// At the product's pace (a quiet time of 2 s, an interval of 8 s): the
+	// At the product's pace (a quiet time of 2 s, the interval of 4 s): the
 	// other PC publishes another file eight times in a row, each between
 	// this PC's listing and its publication. Each attempt is made on the
 	// revision the one before met: the next look begins as soon as the
@@ -3951,14 +4293,40 @@ func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 			return 0
 		})
 		e.write("personal/a.md", "a1\n")
+		wrote := time.Now()
+		// How long a look takes is the machine's, not the schedule's: under
+		// the whole package with -race one took up to 2.6 s here, against
+		// about 0.4 s alone, and nine of them in a row did not fit in one
+		// patience. The schedule is what is asserted below (each attempt by
+		// the next look, begun within a quarter of the quiet time of the
+		// one before ending); the wait allows patience from the last
+		// attempt, and no more than one look after it: attempts that stop
+		// while the looks go on fail at once (Codex, round 2, section 7).
 		var at []int
 		var starts, ends []time.Time
-		waitFor(t, "the look of the last attempt", func() bool {
-			return r.count(func() int {
-				at, starts, ends = slices.Clone(r.publishedAt), slices.Clone(r.listTimes), slices.Clone(r.lookTimes)
-				return btoi(len(at) > others && len(ends) >= at[others])
-			}) == 1
-		})
+		for until, seen := time.Now().Add(patience), 0; r.count(func() int {
+			at, starts, ends = slices.Clone(r.publishedAt), slices.Clone(r.listTimes), slices.Clone(r.lookTimes)
+			return btoi(len(at) > others && len(ends) >= at[others])
+		}) == 0; {
+			if len(at) > seen {
+				until, seen = time.Now().Add(patience), len(at)
+			}
+			if len(at) > 0 && len(at) <= others && len(ends) > at[len(at)-1] {
+				t.Fatalf("a look after the one of attempt %d made none: attempts by looks %v, %d looks ended", len(at), at, len(ends))
+			}
+			if time.Now().After(until) {
+				since := func(ts []time.Time) []string {
+					var out []string
+					for _, x := range ts {
+						out = append(out, x.Sub(wrote).Round(time.Millisecond).String())
+					}
+					return out
+				}
+				t.Fatalf("no look ended within %s, before the last attempt: attempts by looks %v, looks began %v, ended %v (after a.md was written); log:\n%s",
+					patience, at, since(starts), since(ends), r.logs.String())
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
 		for i := 1; i <= others; i++ {
 			if at[i] != at[i-1]+1 {
 				t.Fatalf("attempts by looks %v", at)
@@ -4000,7 +4368,11 @@ func TestAPublicationOnAMovedHeadIsTriedAgainSoon(t *testing.T) {
 		fourth := at[3]
 		waitFor(t, "the look after the fourth attempt", func() bool { return r.looked() > fourth })
 		r.count(func() int { starts, ends = slices.Clone(r.listTimes), slices.Clone(r.lookTimes); return 0 })
-		if d := starts[fourth].Sub(ends[fourth-1]); d < interval*8/10-testTiming.quiet {
+		// The interval counts from when the fourth look began (nextLook):
+		// what it took is not asked of the wait after it (under the whole
+		// of make check a look here took more than a quiet time).
+		took := ends[fourth-1].Sub(starts[fourth-1])
+		if d := starts[fourth].Sub(ends[fourth-1]); d < interval*8/10-took-listSlack {
 			t.Fatalf("the look after four attempts in a row began %s after the fourth, not at the interval", d)
 		}
 	})
@@ -4273,7 +4645,7 @@ func TestAFileThatStaysGoesWhateverElseIsGoingOn(t *testing.T) {
 		}},
 		{name: "after a failed application", short: true, before: func(t *testing.T, e *env, srv *served) {
 			srv.fault = func(step, path string) error {
-				if step == "readback" && path == "other.md" && failedOnce.CompareAndSwap(false, true) {
+				if step == "held" && path == "other.md" && failedOnce.CompareAndSwap(false, true) {
 					return os.ErrPermission
 				}
 				return nil
@@ -4401,11 +4773,12 @@ func TestWhatDidNotStayIsNotPublished(t *testing.T) {
 			r := e.run(how.how, how.interval, nil)
 			p := e.path("personal/notes.md")
 			// How long each version may have been there at the most: from
-			// before it was written to after the next was. On a loaded
-			// machine a sleep may last longer than asked: a version that
-			// did stay the quiet time may go.
-			began, ended := map[string]time.Time{}, map[string]time.Time{}
-			var prev string
+			// before it was written to after the next was (saved). On a
+			// loaded machine a sleep may last longer than asked: a version
+			// that did stay the quiet time may go. So may the empty file
+			// each save passes through, when the machine holds the writer
+			// up between its truncation and its write.
+			var saves saved
 			for i := range 40 {
 				if how.how == "" {
 					// A word of the Control Plane, and a look, soon.
@@ -4418,20 +4791,14 @@ func TestWhatDidNotStayIsNotPublished(t *testing.T) {
 				if i%3 == 0 {
 					content = fmt.Sprintf("version %d\n", i)
 				}
-				began[content] = time.Now()
-				if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+				if err := saves.write(p, content); err != nil {
 					t.Fatal(err)
 				}
-				if prev != "" {
-					ended[prev] = time.Now()
-				}
-				prev = content
 				time.Sleep(testTiming.quiet / time.Duration(2+i%3))
 			}
-			if err := os.WriteFile(p, []byte("last\n"), 0o644); err != nil {
+			if err := saves.write(p, "last\n"); err != nil {
 				t.Fatal(err)
 			}
-			ended[prev] = time.Now()
 			waitFor(t, "the publication", func() bool {
 				return r.count(func() int {
 					for i := range e.plane.published {
@@ -4448,7 +4815,7 @@ func TestWhatDidNotStayIsNotPublished(t *testing.T) {
 					if !ok || got == "last\n" {
 						continue
 					}
-					if stayed := ended[got].Sub(began[got]); stayed < testTiming.quiet {
+					if stayed := saves.stayed(got); stayed < testTiming.quiet {
 						t.Errorf("publication %d has notes.md %q, a version that was there %s at the most", i, got, stayed)
 					} else {
 						t.Logf("publication %d has notes.md %q, a version that was there up to %s (the machine was slow)", i, got, stayed)
@@ -4920,6 +5287,40 @@ func TestAnAncestorOfASecretNameThroughRun(t *testing.T) {
 				}
 				return 0
 			})
+		})
+	}
+}
+
+// Claude N6: where the Control Plane does not wait, the heads are polled
+// besides the looks only when the poll is shorter than the interval; at
+// the default interval (as long as the poll) the looks ask as often, and
+// nothing else asks.
+func TestThePollIsOffWhenItIsNotShorterThanTheInterval(t *testing.T) {
+	t.Parallel()
+	const interval = 400 * time.Millisecond
+	for _, c := range []struct {
+		name  string
+		poll  time.Duration
+		polls bool
+	}{
+		{"as long as the interval", interval, false},
+		{"shorter", interval / 4, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.publish(e.personal, map[string]string{"x.md": "x\n"})
+			tm := testTiming
+			tm.poll = c.poll
+			// A Control Plane that does not wait ("none"): the poll is
+			// for it alone.
+			r := e.run("none", interval, func(s *served) { s.tm = &tm })
+			waitFor(t, "five looks", func() bool { return r.count(func() int { return len(r.lookTimes) }) >= 5 })
+			var lists, looks int
+			r.count(func() int { lists, looks = len(r.listTimes), len(r.lookTimes); return 0 })
+			if extra := lists - looks; (extra > 1) != c.polls {
+				t.Fatalf("%d asked for the heads besides %d looks", extra, looks)
+			}
 		})
 	}
 }

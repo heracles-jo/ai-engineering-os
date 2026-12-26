@@ -12,8 +12,10 @@ import (
 	"reflect"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
@@ -48,9 +50,16 @@ type plane struct {
 	publishErr error
 	// attempts counts the bundles sent, taken or not.
 	attempts int
-	answer   *Published
+	// onAttempt, when set, runs when a bundle arrives, taken or not.
+	onAttempt func()
+	answer    *Published
 	// loseAnswer makes a publication happen and its answer not arrive.
 	loseAnswer bool
+	// delay, when set and true for a bundle, keeps the bundle in delayed
+	// and answers with an error: the sending is cut off before the
+	// Control Plane took it, and it may still arrive (land).
+	delay   func(bundle []byte) bool
+	delayed []sent
 	// origin is the plane this one is another seat at: see peer.
 	origin *plane
 	// onPublish, when set, runs when a publication arrives, before it is
@@ -74,8 +83,15 @@ type sent struct {
 func (p *plane) Publish(_ context.Context, scopeID, parentID string, bundle []byte) (Published, error) {
 	p.t.Helper()
 	p.attempts++
+	if p.onAttempt != nil {
+		p.onAttempt()
+	}
 	if p.publishErr != nil {
 		return Published{}, p.publishErr
+	}
+	if p.delay != nil && p.delay(bundle) {
+		p.delayed = append(p.delayed, sent{scopeID: scopeID, parentID: parentID, bundle: bundle})
+		return Published{}, errors.New("the time ran out before the answer")
 	}
 	if p.onPublish != nil {
 		p.onPublish()
@@ -265,8 +281,59 @@ func (p *plane) publish(sc *Scope, files map[string]string) *Revision {
 	if sc.Head != nil {
 		parent = sc.Head.GitCommit
 	}
-	commit, hash := p.author.Commit(parent, files)
+	commit, hash := p.commit(parent, files)
 	return p.head(sc, commit, hash)
+}
+
+// commit makes the commit that the author's Commit makes of files on
+// parent (the files and the manifest that describes them: the same tree),
+// and returns it with the hash of its manifest. One git command writes
+// the files, the trees and the commit (git fast-import), where Commit
+// starts one for each file and each directory: a revision of as many
+// files as one may hold then took twenty seconds to make, in which the
+// test asked nothing of the Worker, and starting a process is what the
+// tests of this package wait for most (they start them one at a time).
+func (p *plane) commit(parent string, files map[string]string) (string, [32]byte) {
+	p.t.Helper()
+	contents := make(map[string][]byte, len(files)+1)
+	for name, content := range files {
+		contents[name] = []byte(content)
+	}
+	raw, hash := configspec.BuildManifest(contents)
+	contents[configspec.ManifestPath] = raw
+	names := make([]string, 0, len(contents))
+	for name := range contents {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	var in bytes.Buffer
+	in.WriteString("commit refs/aeos-test/made\nmark :1\n")
+	in.WriteString("committer author <author@example.invalid> " + strconv.FormatInt(time.Now().Unix(), 10) + " +0000\n")
+	in.WriteString("data 9\nrevision\n")
+	if parent != "" {
+		in.WriteString("from " + parent + "\n")
+	}
+	in.WriteString("deleteall\n")
+	for _, name := range names {
+		if strings.HasPrefix(name, `"`) || strings.Contains(name, "\n") {
+			// A name git reads only in quotes: the author's Commit
+			// does not write one either.
+			p.t.Fatalf("the test's Control Plane does not write a file named %q", name)
+		}
+		in.WriteString("M 100644 inline " + name + "\ndata " + strconv.Itoa(len(contents[name])) + "\n")
+		in.Write(contents[name])
+		in.WriteString("\n")
+	}
+	marks := filepath.Join(p.t.TempDir(), "marks")
+	// --force: the name the commits are made under is one for all, and
+	// a commit need not follow the one made before it.
+	p.author.Git(in.Bytes(), "-c", "fastimport.unpackLimit=0", "fast-import", "--quiet", "--force", "--export-marks="+marks)
+	made, err := os.ReadFile(marks)
+	commit, found := strings.CutPrefix(strings.TrimSpace(string(made)), ":1 ")
+	if err != nil || !found {
+		p.t.Fatalf("git fast-import told no commit: %q, %v", made, err)
+	}
+	return commit, hash
 }
 
 // resign signs the head of sc again after a test changed it.
@@ -298,8 +365,48 @@ func newEnv(t *testing.T) *env {
 		shared:   &Scope{ID: spectest.ID('s', 2), Kind: "tenant"},
 	}
 	p.scopes = []*Scope{e.shared, e.personal}
+	e.unflushed()
 	e.syncer = e.newSyncer()
 	return e
+}
+
+// recordDirs are the directories of e's records: the one of the Worker's
+// own, and one for each of its two scopes.
+func (e *env) recordDirs() []string {
+	at := filepath.Join(e.stateDir, ledgerDir)
+	return []string{at, filepath.Join(at, e.personal.ID), filepath.Join(at, e.shared.ID)}
+}
+
+// unflushed leaves out the flush to the disk of what e's Worker writes of
+// its records (unsyncedDirs): the journal, its log, the record of a scope,
+// and their names. No test here stops the machine, so none can see what a
+// flush does; each record flushed costs it, and every other test of the
+// package, the time the drive takes (on macOS a flush of its whole cache).
+// What a test does see of a flush is there as before: the log's flushes
+// are told (Syncer.flushed) and can fail (logSyncFaults) whether or not
+// the drive is asked, and the scope's own files and directories are
+// flushed for real in every test, at their steps of the seam.
+//
+// The flushes of the records are made for real where a test runs the
+// Worker as it runs (start: Run, with the product's own waits) and where
+// one makes the flush of the names fail (failFlush): flushes says so.
+func (e *env) unflushed() {
+	dirs := e.recordDirs()
+	for _, d := range dirs {
+		unsyncedDirs.Store(d, true)
+	}
+	e.t.Cleanup(func() {
+		for _, d := range dirs {
+			unsyncedDirs.Delete(d)
+		}
+	})
+}
+
+// flushes makes e's Worker flush its records as the Worker does.
+func (e *env) flushes() {
+	for _, d := range e.recordDirs() {
+		unsyncedDirs.Delete(d)
+	}
 }
 
 // peer returns another PC of the same owner: directories of its own, the
@@ -314,6 +421,7 @@ func (e *env) peer() *env {
 		t: e.t, plane: p, stateDir: e.t.TempDir(), syncDir: filepath.Join(e.t.TempDir(), "sync"),
 		personal: e.personal, shared: e.shared,
 	}
+	other.unflushed()
 	other.syncer = other.newSyncer()
 	return other
 }
@@ -336,7 +444,7 @@ func (e *env) newSyncer() *Syncer {
 	}
 	// These tests look by calling Once: two looks in a row confirm a
 	// change, as before ADR-034. Run sets its own quiet time.
-	s.confirmAge, s.retryAfter = 0, 0
+	s.confirmAge, s.unsureAge, s.retryAfter = 0, 0, 0
 	return s
 }
 
@@ -449,6 +557,40 @@ func (e *env) wantFiles(want map[string]string) {
 		sort.Strings(problems)
 		e.t.Fatalf("the directory is not as expected:\n  %s", strings.Join(problems, "\n  "))
 	}
+}
+
+// wantFilesButStaging is wantFiles, the staging directories aside: what a
+// Worker stopped in the middle of an application took out of its place is
+// there until it starts again (ADR-037 A 6).
+func (e *env) wantFilesButStaging(want map[string]string) {
+	e.t.Helper()
+	got := e.listing()
+	for path := range got {
+		for _, dir := range kindDirs {
+			if strings.HasPrefix(path, dir+"/"+tmpDir+"/") {
+				want[path] = got[path]
+			}
+		}
+	}
+	e.wantFiles(want)
+}
+
+// wantFilesButKept is wantFiles, the kept directories aside (keptFiles
+// says what they hold).
+func (e *env) wantFilesButKept(want map[string]string) {
+	e.t.Helper()
+	all := map[string]string{}
+	for k, v := range want {
+		all[k] = v
+	}
+	for path, content := range e.listing() {
+		for _, dir := range kindDirs {
+			if strings.HasPrefix(path, dir+"/"+asideDir+"/") {
+				all[path] = content
+			}
+		}
+	}
+	e.wantFiles(all)
 }
 
 func quote(s string) string {

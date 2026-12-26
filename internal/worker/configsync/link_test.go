@@ -48,6 +48,7 @@ func wantOutside(t *testing.T, dir string, want map[string]string) {
 // Nothing is written, replaced or removed through a link, wherever it
 // points: what is behind a link is not the platform's.
 func TestNothingIsDoneThroughALink(t *testing.T) {
+	t.Parallel()
 	t.Run("a link where a file goes", func(t *testing.T) {
 		e := newEnv(t)
 		dir, file := outside(t)
@@ -133,7 +134,10 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 		head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 		e.mustOnce()
 		wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
-		e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
+		// The link is not followed and not deleted: it is kept, as a link
+		// (ADR-037 A 5).
+		e.keptLink("personal", dir)
+		e.wantFilesButKept(map[string]string{"personal/notes.md": "v1\n"})
 		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
 	})
 	t.Run("the directory of the scope is a link", func(t *testing.T) {
@@ -176,7 +180,8 @@ func TestUndoingDoesNotGoThroughALinkedStagingDirectory(t *testing.T) {
 	for path, content := range withFirst {
 		want[path] = content
 	}
-	e.wantFiles(want)
+	e.keptLink("shared", "mine")
+	e.wantFilesButKept(want)
 }
 
 // A file the Worker may not read is somebody's own: it is left, counted,

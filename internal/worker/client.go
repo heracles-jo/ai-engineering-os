@@ -32,6 +32,7 @@ import (
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
+	"github.com/heracles-jo/ai-engineering-os/internal/worker/configsync"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 	"github.com/heracles-jo/ai-engineering-os/internal/workertransport"
 )
@@ -215,6 +216,10 @@ func Run(ctx context.Context, o RunOptions) error {
 	// does not make this Worker connect without end (the third review's
 	// B-M12).
 	quick := 0
+	// What the looks found of the owner's directory, and since when,
+	// outlives a stream: a Worker that connects again does not begin the
+	// quiet time of every change again (N4).
+	memory := configsync.NewMemory()
 	for {
 		// Read for every stream: a renewal, a pin, trust-server or another
 		// enrollment changes it.
@@ -235,6 +240,7 @@ func Run(ctx context.Context, o RunOptions) error {
 			ctx:      ctx,
 			syncDir:  o.SyncDir,
 			syncWait: o.SyncInterval,
+			memory:   memory,
 			version:  o.Version,
 		}
 		if !o.Now().Before(cert.NotAfter) {
@@ -388,6 +394,8 @@ type session struct {
 	stateDir string
 	syncDir  string
 	syncWait time.Duration
+	// memory is what the configuration's looks found, kept across streams.
+	memory *configsync.Memory
 	// peerPin is the pin of the certificate the gateway presented on the
 	// connection that carries this stream, read from the stream itself
 	// once the gateway answered Hello. It does not change while the stream
@@ -643,7 +651,7 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 						following = make(chan struct{})
 						go func() {
 							defer close(following)
-							followConfig(ctx, conn, scope, s.stateDir, s.syncDir, s.syncWait, s.log)
+							followConfig(ctx, conn, scope, s.stateDir, s.syncDir, s.syncWait, s.memory, s.log)
 						}()
 					}
 				}

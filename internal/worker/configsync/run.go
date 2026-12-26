@@ -39,6 +39,20 @@ type timing struct {
 	// taken as one that failed, and is not asked again before the
 	// interval.
 	shortWait time.Duration
+	// unsure is how long a change of the owner's own scope must have been
+	// what it is before it is published when it puts a file at its path:
+	// the file may still be being written, however it came there (ADR-037
+	// C). Only a removal goes after the quiet time. A writer that pauses
+	// longer than this in the middle of a file still gets it published
+	// half written (ADR-037, limit 3 of what remains).
+	unsure time.Duration
+	// poll is how often the heads are asked for (List, and a look when
+	// they moved) while the Control Plane does not wait (ErrNoAwait: an
+	// older one), ±20%, where the interval is longer: what another PC
+	// published is known that soon, not at the interval (ADR-037 C). At
+	// the default interval (as long) the look at the interval asks for
+	// them as often, and there is no poll besides.
+	poll time.Duration
 	// deferMost bounds how long saves that go on in the owner's own
 	// scope put off the look that confirms its changes: a look comes at
 	// least every deferMost quiet times. Putting it off is an economy,
@@ -68,7 +82,7 @@ const (
 	offFactor = 20
 )
 
-var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: time.Second, shortWait: time.Second, deferMost: 2}
+var defaultTiming = timing{quiet: 2 * time.Second, unsure: 12 * time.Second, poll: 4 * time.Second, glance: time.Second, hint: time.Second, shortWait: time.Second, deferMost: 2}
 
 // Run looks at the heads now and then until ctx ends. A look is Once; one
 // that fails is logged and a later one tries again.
@@ -106,7 +120,12 @@ var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: ti
 // at the interval only, and neither glances nor waits.
 func (s *Syncer) Run(ctx context.Context) {
 	tm := s.timing
-	s.confirmAge, s.groupWait = tm.quiet, time.Duration(tm.deferMost)*tm.quiet
+	s.confirmAge, s.unsureAge, s.groupWait = tm.quiet, tm.unsure, time.Duration(tm.deferMost)*tm.quiet
+	// What the Syncer before this one, in this process, found (N4).
+	if kept := s.o.Memory.take(s.o); kept != nil {
+		s.ages = kept
+	}
+	defer func() { s.o.Memory.give(s.o, s.ages) }()
 	awaiter, _ := s.o.Source.(Awaiter)
 	var (
 		busy, unavailable bool
@@ -117,6 +136,9 @@ func (s *Syncer) Run(ctx context.Context) {
 		dirty             bool      // a glance found a change since the last look began
 		echo              bool      // dirty is only for what changed while a look ran
 		changedAt         time.Time // when a glance last found the owner's own scope changed
+		fresh             bool      // a glance found changed a path of it with no change waiting
+		glancedFresh      bool      // the last glance did
+		pollAt            time.Time // when the heads are asked for, while the Control Plane does not wait
 		hinted            bool      // the Awaiter said a head moved
 		hintKey           string    // the heads it was asked on
 		hintAt            time.Time // when the last look for a hint began
@@ -142,6 +164,7 @@ func (s *Syncer) Run(ctx context.Context) {
 		was := mark
 		mark = s.glance()
 		own = mark.ownChanges(was)
+		glancedFresh = s.freshIn(own)
 		s.observed(mark, own)
 		end := time.Now()
 		glanceAt = end.Add(min(max(glanceCost*end.Sub(began), tm.glance), s.o.Interval))
@@ -158,8 +181,14 @@ func (s *Syncer) Run(ctx context.Context) {
 	baseline := false
 	s.following = func() {
 		if !baseline {
-			clear(s.ages)
+			// Where a look's stamp tells a file written again (stampsTell),
+			// the age of a change found before stays: a look that finds it
+			// under the same stamp found a file nobody wrote since.
+			if !stampsTell() {
+				clear(s.ages)
+			}
 			mark = s.glance()
+			s.unwatched(mark)
 			glanceAt = time.Now().Add(tm.glance)
 			baseline = true
 		}
@@ -172,6 +201,18 @@ func (s *Syncer) Run(ctx context.Context) {
 		// a quiet time after the look before, and either the owner's
 		// scope quiet for that long or put off for long enough.
 		confirmAt := tm.confirmAt(s.ripe, s.alone, last, changedAt)
+		switch {
+		case fresh:
+			// A change at a path where none waits is looked at as soon
+			// as one in a directory that holds none: a quiet time after
+			// the look before. Its own age begins at that look, not once
+			// the changes left are ripe (the unsure time, ADR-037 C).
+			confirmAt = earlier(confirmAt, last.Add(tm.quiet))
+		case dirty:
+			// Changes of the paths that wait: a look within deferMost
+			// quiet times, as saves that go on put it off.
+			confirmAt = earlier(confirmAt, tm.foundAt(last, changedAt))
+		}
 		due := !now.Before(next) ||
 			(hinted && !now.Before(hintAt.Add(tm.hint))) ||
 			(!calm && dirty && !s.unconfirmed && !now.Before(last.Add(tm.quiet))) ||
@@ -181,7 +222,7 @@ func (s *Syncer) Run(ctx context.Context) {
 			if forHint {
 				hintAt = now
 			}
-			hinted, dirty, echo = false, false, false
+			hinted, dirty, echo, fresh = false, false, false, false
 			err := s.Once(ctx)
 			if s.looked != nil {
 				s.looked(err)
@@ -206,12 +247,17 @@ func (s *Syncer) Run(ctx context.Context) {
 			}
 			busy, unavailable = errors.Is(err, ErrBusy), errors.Is(err, ErrUnavailable)
 			last = time.Now()
+			if callOff {
+				pollAt = last.Add(s.jitter(tm.poll))
+			}
 			switch {
 			case busy || unavailable:
 				// No glances while only the interval makes the Worker look,
 				// and what was found is not watched: it is not old.
 				baseline = false
-				clear(s.ages)
+				if !stampsTell() {
+					clear(s.ages)
+				}
 			case !baseline:
 				// The look did not come to the directories: the next takes
 				// what is there then.
@@ -250,7 +296,7 @@ func (s *Syncer) Run(ctx context.Context) {
 				}
 				switch {
 				case prompt:
-					dirty, echo = true, false
+					dirty, echo, fresh = true, false, glancedFresh
 				case again:
 					dirty, echo = true, true
 				}
@@ -259,7 +305,7 @@ func (s *Syncer) Run(ctx context.Context) {
 			if unavailable {
 				wait *= 20
 			}
-			next = tm.nextLook(started, last, wait, rand.Float64())
+			next = tm.nextLook(started, last, wait, s.chance())
 			// A publication that met a head that moved on is tried again
 			// on the head as it is then. Made on another revision than the
 			// one before it that met a moved head (the head moved: another
@@ -300,13 +346,27 @@ func (s *Syncer) Run(ctx context.Context) {
 			if forHint && (err != nil || headsKey(s.heads) == hintKey) {
 				// The word led to no new head: the next wait begins at the
 				// interval.
-				callAt = last.Add(jitter(s.o.Interval))
+				callAt = last.Add(s.jitter(s.o.Interval))
 			}
 			continue
 		}
 		mayWait := awaiter != nil && call == nil && !calm && !hinted && s.heads != nil
 		if mayWait && !now.Before(callAt) {
 			call = s.await(ctx, awaiter)
+		}
+		// A Control Plane that does not wait: the heads are asked for at
+		// the poll time, and a look follows when they moved, as for a
+		// word of the Awaiter.
+		polls := callOff && tm.poll > 0 && tm.poll < s.o.Interval && call == nil && !calm && !hinted && s.heads != nil
+		if polls && !now.Before(pollAt) {
+			key := headsKey(s.heads)
+			if moved, err := s.headsMoved(ctx, key); err == nil && moved {
+				hinted, hintKey = true, key
+			} else if err != nil && ctx.Err() == nil {
+				s.log.Debug("the heads could not be asked for", "errorClass", telemetry.Class(err))
+			}
+			pollAt = time.Now().Add(s.jitter(tm.poll))
+			continue
 		}
 
 		wake := next
@@ -328,6 +388,9 @@ func (s *Syncer) Run(ctx context.Context) {
 			}
 			if mayWait && call == nil {
 				soonest(callAt)
+			}
+			if polls {
+				soonest(pollAt)
 			}
 		}
 		var answers <-chan awaitAnswer
@@ -357,9 +420,10 @@ func (s *Syncer) Run(ctx context.Context) {
 				// and asked to wait again rarely, as it may be upgraded.
 				if !callOff {
 					callOff = true
+					pollAt = end.Add(s.jitter(tm.poll))
 					s.log.Info("the Control Plane does not say when the configuration changes; it is asked at the interval")
 				}
-				callAt = end.Add(jitter(offFactor * s.o.Interval))
+				callAt = end.Add(s.jitter(offFactor * s.o.Interval))
 			case errors.Is(a.err, ErrAwaitRefused):
 				// Most likely the wait this one replaces is not over at the
 				// Control Plane yet. From the awaitRetries-th refusal in a
@@ -369,21 +433,22 @@ func (s *Syncer) Run(ctx context.Context) {
 				if refused < awaitRetries {
 					callAt = end.Add(tm.hint)
 				} else {
-					callAt = end.Add(jitter(s.o.Interval))
+					callAt = end.Add(s.jitter(s.o.Interval))
 				}
 			case a.err != nil:
 				s.log.Debug("the wait for a new revision failed", "errorClass", telemetry.Class(a.err))
-				callAt = end.Add(jitter(s.o.Interval))
+				callAt = end.Add(s.jitter(s.o.Interval))
 			case a.changed:
 				hinted, hintKey = true, call.key
 			case end.Sub(call.began) < tm.shortWait:
-				callAt = end.Add(jitter(s.o.Interval))
+				callAt = end.Add(s.jitter(s.o.Interval))
 			}
 			call = nil
 		case <-timer.C:
 			if !calm && !time.Now().Before(glanceAt) {
 				if own, other := glance(); len(own) > 0 || other {
 					dirty, echo = true, false
+					fresh = fresh || glancedFresh
 					if len(own) > 0 {
 						changedAt = time.Now()
 					}
@@ -394,7 +459,16 @@ func (s *Syncer) Run(ctx context.Context) {
 }
 
 // jitter is 80% to 120% of d, so that many Workers do not ask at once.
-func jitter(d time.Duration) time.Duration { return spread(d, rand.Float64()) }
+func (s *Syncer) jitter(d time.Duration) time.Duration { return spread(d, s.chance()) }
+
+// chance is where the jitter is in its range, in [0, 1): random, but for
+// a test that sets Syncer.chanceOf.
+func (s *Syncer) chance() float64 {
+	if s.chanceOf != nil {
+		return s.chanceOf()
+	}
+	return rand.Float64()
+}
 
 // spread is d scaled by 80% plus 40% of f, f in [0, 1).
 func spread(d time.Duration, f float64) time.Duration {
@@ -423,6 +497,44 @@ func (tm timing) confirmAt(ripe, alone, last, changedAt time.Time) time.Time {
 		return all
 	}
 	return earlier(all, later(alone, last.Add(tm.quiet)))
+}
+
+// headsMoved asks the Source for the heads and says whether they are not
+// key (headsKey of the heads the last look listed).
+func (s *Syncer) headsMoved(ctx context.Context, key string) (bool, error) {
+	listing, err := s.o.Source.List(ctx)
+	if err != nil {
+		return false, err
+	}
+	heads := map[string]string{}
+	for _, sc := range listing.Scopes {
+		heads[sc.ID] = ""
+		if sc.Head != nil {
+			heads[sc.ID] = sc.Head.ID
+		}
+	}
+	return headsKey(heads) != key, nil
+}
+
+// freshIn says whether changed, what a glance found changed in the owner's
+// own scope, holds a path where the last look found no change (found): a
+// new change, not one more save of one that waits. (Its age, a glance may
+// have forgotten: the path is still one that waits.)
+func (s *Syncer) freshIn(changed map[string]string) bool {
+	for p := range changed {
+		if !strings.HasPrefix(p, notPath) && !s.found[p] {
+			return true
+		}
+	}
+	return false
+}
+
+// foundAt is when a look for what a glance found changed comes, while
+// changes are left to be confirmed: a quiet time after the look before at
+// the soonest, and once the owner's scope has been quiet for a quiet time
+// or deferMost quiet times have passed since that look.
+func (tm timing) foundAt(last, changedAt time.Time) time.Time {
+	return later(last.Add(tm.quiet), earlier(changedAt.Add(tm.quiet), last.Add(time.Duration(tm.deferMost)*tm.quiet)))
 }
 
 func later(a, b time.Time) time.Time {
@@ -576,10 +688,12 @@ func (v view) at(p string) (observation, presence) {
 
 // observation is what a glance saw at a path: an ordinary file as the
 // look takes it (Mode().IsRegular: the setuid, setgid and sticky bits do
-// not matter) and its size, or something else.
+// not matter) and its size, or something else; and its stamp (stampOf, all
+// of it), as a look takes it.
 type observation struct {
 	regular bool
 	size    int64
+	stamp   string
 }
 
 // ownChanges returns the keys of the owner's own scope that are not what
@@ -703,7 +817,7 @@ func glanceScope(emit func(key, value string), v *view, top *os.Root, name strin
 			name := e.Name()
 			if dir != "." {
 				name = dir + "/" + name
-			} else if name == tmpDir || name == markFile {
+			} else if ownName(name) {
 				continue
 			}
 			if n++; n > limit {
@@ -744,7 +858,7 @@ func glanceScope(emit func(key, value string), v *view, top *os.Root, name strin
 				continue
 			}
 			if v != nil {
-				v.seen[name] = observation{regular: info.Mode().IsRegular(), size: info.Size()}
+				v.seen[name] = observation{regular: info.Mode().IsRegular(), size: info.Size(), stamp: stampOf(info).all}
 			}
 			emit(name, fmt.Sprintf("%v %d %d%s", info.Mode(), info.Size(), info.ModTime().UnixNano(), inode(info)))
 		}

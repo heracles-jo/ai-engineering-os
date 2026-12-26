@@ -102,7 +102,7 @@ func newRootCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				describeConfig(cmd.OutOrStdout(), scopes)
+				describeConfig(cmd.OutOrStdout(), askFileSystems(cmd, stateDir, scopes))
 				return nil
 			},
 		},
@@ -165,6 +165,19 @@ func transportFlag(cmd *cobra.Command, value *string) {
 	cmd.Flags().StringVar(value, "transport", "auto", "gateway transport: auto (gRPC first, WSS fallback), grpc or wss")
 }
 
+// askFileSystems adds to scopes which of them the Worker refuses for the
+// file system of their directory. Where that could not be asked (a Worker
+// held the lock of the state directory all the while) the status says so
+// and goes on with what it read.
+func askFileSystems(cmd *cobra.Command, stateDir string, scopes []configsync.ScopeStatus) []configsync.ScopeStatus {
+	asked, err := configsync.AskFileSystems(cmd.Context(), stateDir, scopes)
+	if err != nil {
+		fmt.Fprintln(cmd.OutOrStdout(), "Configuration: whether the file system of the sync directory can be synced was not asked this time (the Worker is at work); run the command again")
+		return scopes
+	}
+	return asked
+}
+
 func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {
 	if len(scopes) == 0 {
 		fmt.Fprintln(out, "Configuration: nothing applied yet (run with --sync-dir to follow it)")
@@ -198,6 +211,21 @@ func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {
 			line += fmt.Sprintf("; the newest revision was refused (%s)", sc.RefusedReason)
 		}
 		fmt.Fprintln(out, line)
+		if sc.Unsupported != nil {
+			// The Worker does nothing in this scope: what the line above
+			// says is of before it found that out.
+			fmt.Fprintf(out, "Configuration, %s scope: NOT SYNCED. %s\n", sc.Name, sc.Unsupported.Error())
+		}
+		if sc.Waiting != "" {
+			// The Worker does nothing in this scope until a person ends
+			// what waits: why, and where the way out is written.
+			fmt.Fprintf(out, "Configuration, %s scope: RECOVERY WAITS. %s\n", sc.Name, strings.TrimPrefix(sc.Waiting, "configsync: "))
+		}
+		if sc.Unasked {
+			// No answer is no permission: the Worker and the commands do
+			// nothing in this scope until the file system answers.
+			fmt.Fprintf(out, "Configuration, %s scope: the file system of its directory could not be asked whether it can be synced. Until it answers, the Worker and the commands do nothing there: nothing is applied, published or removed. Run the command again; if it stays so, see the Worker's log (the directory may not be writable, or the disk fails).\n", sc.Name)
+		}
 	}
 }
 

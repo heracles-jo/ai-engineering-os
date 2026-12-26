@@ -1,0 +1,130 @@
+#!/bin/sh
+# The cross-build runs of P1-003J (owner's decision 29, item 5).
+#
+#   XB_HOME=<an empty scratch directory> XB_REPO=<this repository> sh run.sh prep
+#     (with the Go of the repository: mise exec -- sh run.sh prep)
+#   XB_HOME=... sh run.sh all        (or one section: a b c d e f g h i)
+#   python3 analyse_af.py "$XB_HOME/xbrun"; python3 analyse_gi.py "$XB_HOME/xbrun"
+#
+# prep checks out a tree of each build under XB_HOME, copies the driver
+# into its package and builds its test binary. Nothing is written in the
+# repository. The runs take about two hours on a loaded laptop.
+S=${XB_HOME:?set XB_HOME to a scratch directory}
+R=${XB_RUNS:-$S/xbrun}
+HERE=$(cd "$(dirname "$0")" && pwd)
+MAIN=b0eca3d                 # the Worker of main
+NEW=${XB_NEW:-f70a3ac}       # this build (the head of the branch when the runs were made)
+DEVS="86c0978 d02c806 a47726a ad319a7 ea32584 851c537 9a1f65f"
+M=main_$MAIN; N=new_$NEW
+
+# prep1 <commit> <name>: a tree of the commit with the driver in it, and its test binary
+prep1() {
+  c=$1; b=$2; t=$S/$b; d=$t/internal/worker/configsync
+  if [ ! -d "$t" ]; then mkdir -p "$t" && (cd "${XB_REPO:?set XB_REPO to the repository}" && git archive "$c" go.mod go.sum internal cmd | tar -x -C "$t"); fi
+  mkdir -p "$S/xbbin"
+  cp "$HERE/driver_test.go.txt" "$d/xb_test.go"; cp "$HERE/quiet_common.go.txt" "$d/xb_quiet_common_test.go"
+  # the scenario at rest: with the paths that wait and the proposal not answered where the build has them
+  cp "$HERE/quiet_new.go.txt" "$d/xb_quiet_test.go"
+  if ! (cd "$t" && go test -c -o "$S/xbbin/$b.test" ./internal/worker/configsync/ >/dev/null 2>&1); then
+    cp "$HERE/quiet_main.go.txt" "$d/xb_quiet_test.go"
+    (cd "$t" && go test -c -o "$S/xbbin/$b.test" ./internal/worker/configsync/) && echo "$c: built with main's scenario at rest"
+  else echo "$c: built"; fi
+}
+
+# xb <build> <scenario> <do> [arg]: one build's driver in one scenario directory
+xb() {
+  build=$1; name=$2; do=$3; arg=$4
+  mkdir -p "$R/$name"
+  _k=$(ls "$R/$name" | grep -c '^result-')
+  out=$R/$name/result-$_k-$build-$do.json
+  (cd "$S/$build/internal/worker/configsync" && AEOS_XB_DIR=$R/$name AEOS_XB_DO=$do AEOS_XB_ARG=$arg AEOS_XB_OUT=$out "$S/xbbin/$build.test" -test.run '^TestXB$' -test.count=1 -test.v 2>&1) > "$R/$name/log-$_k-$build-$do.txt"
+  echo "$name $build $do $arg -> $(tail -1 "$R/$name/log-$_k-$build-$do.txt")"
+}
+
+# A. upgrade at rest: main goes on on its copy (the reference), this build on the other
+sec_a() { xb $M mq-a write-quiet; xb $M mq-b write-quiet; xb $M mq-a follow; xb $N mq-b follow; }
+# B. main stopped in an application, at every step; plain, and with the user's saves after the stop
+sec_b() {
+  for i in 7 8 9 10 11 12 13 14 15 16 17; do
+    for v in "" "-saved"; do
+      xb $M mj$v-$i-a write-stop$v $i; xb $M mj$v-$i-b write-stop$v $i
+      xb $M mj$v-$i-a follow; xb $N mj$v-$i-b follow
+    done
+  done
+}
+# C. this build's first look on main's stop fails at its first step; main meets what is left; this build returns
+sec_c() {
+  for i in 10 13 16; do
+    xb $M mx-$i write-stop-saved $i; xb $N mx-$i follow-faulted; xb $M mx-$i refuse; xb $N mx-$i follow
+  done
+}
+# D. downgrade at rest
+sec_d() {
+  xb $N nq write-quiet; xb $M nq refuse; xb $N nq follow
+  xb $N nq2 write-quiet; xb $M nq2 refuse plant-tmp
+  xb $N nq3 write-quiet; xb $M nq3 dropped
+  xb $N nq4 write-quiet; xb $M nq4 dropped plant-tmp
+}
+# E. this build stopped in an application, at every step: main meets it, this build returns
+sec_e() {
+  i=7; while [ $i -le 64 ]; do
+    xb $N nj-$i write-stop $i; xb $M nj-$i refuse; xb $N nj-$i follow
+    i=$((i+1))
+  done
+}
+# F. this build's journal beside a record main reads (made by hand: the record's version set back to 2)
+sec_f() {
+  for i in 8 16 33 40 50 60; do
+    xb $N njv2-$i write-stop $i
+    for f in "$R"/njv2-$i/state/config/*/state.json; do sed -i.bak 's/"version": 3/"version": 2/' "$f" && rm "$f.bak"; done
+    xb $M njv2-$i refuse
+  done
+}
+# G. the upgrade itself stopped dead, at every step of this build's first look on main's stop
+sec_g() {
+  for i in 13 16; do
+    n=0
+    while [ $n -le 60 ]; do
+      xb $M mx3-$i-$n write-stop-saved $i
+      xb $N mx3-$i-$n follow-crash $n
+      if grep -q 'crashed=false' "$R"/mx3-$i-$n/log-1-*.txt; then break; fi
+      xb $M mx3-$i-$n refuse; xb $N mx3-$i-$n follow
+      n=$((n+1))
+    done
+  done
+}
+# H. a directory of kept files (.aeos-kept) and each build
+sec_h() {
+  xb $N nq5 write-quiet; xb $M nq5 dropped plant-kept
+  xb $M mq6 write-quiet; xb $M mq6 follow plant-kept
+  xb $N nq7 write-quiet; xb $N nq7 follow plant-kept
+}
+# I. the development builds of this branch: what each left, met by this build
+sec_i() {
+  for c in 86c0978 d02c806; do
+    for i in 8 12 16 20 24 28 32 36 40 44 48; do
+      xb dev_$c dj-$c-$i write-stop $i; xb $N dj-$c-$i refuse; xb $N dj-$c-$i follow
+    done
+  done
+  for c in a47726a ad319a7 ea32584; do
+    i=7; while [ $i -le 61 ]; do
+      for v in "" "-saved"; do xb dev_$c dj$v-$c-$i write-stop$v $i; xb $N dj$v-$c-$i follow; done
+      i=$((i+3))
+    done
+    xb dev_$c dq-$c write-quiet; xb $N dq-$c follow
+  done
+  for c in 851c537 9a1f65f; do
+    i=7; while [ $i -le 63 ]; do
+      for v in "" "-saved"; do xb dev_$c dj$v-$c-$i write-stop$v $i; xb $N dj$v-$c-$i follow; done
+      i=$((i+1))
+    done
+    xb dev_$c dq-$c write-quiet; xb $N dq-$c follow
+  done
+}
+
+case "$1" in
+  prep) prep1 $MAIN $M; prep1 $NEW $N; for c in $DEVS; do prep1 $c dev_$c; done ;;
+  all) for s in a b c d e f g h i; do sec_$s; done ;;
+  a|b|c|d|e|f|g|h|i) sec_$1 ;;
+  *) echo "usage: run.sh prep | all | a..i" >&2; exit 2 ;;
+esac
