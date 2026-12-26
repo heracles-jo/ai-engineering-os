@@ -1045,32 +1045,35 @@ func TestADraftNoGlanceReadDidNotArriveWhole(t *testing.T) {
 }
 
 // What the reading costs: a glance reads a file when it sees it for the
-// first time and when it sees it with another size or time, and not
-// otherwise. The file is made unreadable after the first glance: a glance
-// that read it again would know nothing of it; this one still knows what
-// it read. Written again and made readable, it is read again.
+// first time and when it sees it with another stamp (its size, its
+// times, its inode change time), and not otherwise. What the Syncer keeps
+// of the first reading is changed here by the test: a glance that sees
+// the file as it was gives that back, so it did not read. A change of the
+// file's mode alone gives it another stamp, and it is read again (until
+// 2026-12-27 a reading was kept for the size and the modification time,
+// and this test said that a mode changed is no reason to read); so is
+// the file written again.
 func TestAGlanceReadsAFileOnceUntilItIsWrittenAgain(t *testing.T) {
 	t.Parallel()
-	if os.Geteuid() == 0 {
-		t.Skip("as root every file can be read")
-	}
 	q := newQuietEnv(t)
 	notes := q.path("personal/notes.md")
 	writeInPlace(t, notes, "one\n")
 	q.glance()
-	first := q.was.view.seen["notes.md"].sum
-	if first != sha256Hex([]byte("one\n")) {
-		t.Fatalf("the glance read %q in a file it saw for the first time", first)
+	seen := q.was.view.seen["notes.md"]
+	if seen.sum != sha256Hex([]byte("one\n")) {
+		t.Fatalf("the glance read %q in a file it saw for the first time", seen.sum)
 	}
-	if err := os.Chmod(notes, 0o000); err != nil {
+	q.syncer.read[seen.id] = readAt{sum: "kept", stamp: seen.stamp}
+	q.glance()
+	if got := q.was.view.seen["notes.md"].sum; got != "kept" {
+		t.Fatalf("a glance read the file again though nobody touched it (it knows %q of it now)", got)
+	}
+	if err := os.Chmod(notes, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	q.glance()
-	if got := q.was.view.seen["notes.md"].sum; got != first {
-		t.Fatalf("a glance read the file again though nobody wrote it (it knows %q of it now)", got)
-	}
-	if err := os.Chmod(notes, 0o644); err != nil {
-		t.Fatal(err)
+	if got := q.was.view.seen["notes.md"].sum; got != seen.sum {
+		t.Fatalf("a glance did not read a file whose stamp is another (it knows %q of it)", got)
 	}
 	writeInPlace(t, notes, "two!\n")
 	q.glance()
