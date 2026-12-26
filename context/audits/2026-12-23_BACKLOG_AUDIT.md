@@ -1233,7 +1233,7 @@ PR #58(task P1-005C: identity·tenant의 열린 지적과 test 공백, 다시 �
 - **읽기를 다시 했다**(적용 세부 12의 끝 문장: 글이 바뀐 항목). BL-026: 셋 다 그대로 참이다. BL-031: `approved_value`와 `real_execution`은 그대로 참이고 `pending_decision`에 줄 셋의 남은 일을 결정 항목(BL-032, BL-283, BL-284)이 든다는 것을 더했다. BL-281: `approved_value`와 `protected_reading`에 ADR-010 한계 5를 읽기만 한다는 것을 더했다. BL-282: 옮긴 것을 `approved_value`에 더했고 나머지는 그대로 참이다. 아래 승인 표의 줄: BL-031은 그대로이고(항목의 `approval_reason`과 같다) BL-282의 줄을 고친 글에 맞췄으며 BL-284의 줄을 더했다.
 - **task를 시작할 때의 다시 읽기**(적용 세부 11): task P1-005C의 note에 있다. 시작할 때 한 것이 아니라 2026-12-25에 늦게 한 것이라고 적혀 있다(기록의 첫 commit). 위 "이 규칙 전에 편입된 task의 다시 읽기"의 "OPS-010 하나다"는 그 절을 쓴 때의 말이고 이 보충은 그 문장을 고치지 않았다.
 - **수를 다시 세었다.** 통계 표의 수는 registry에서 다시 낸 것과 같다(위 "수의 변화"의 "지금"). 한 문장은 고치지 않았다: "그 밖의 수: 목표 Phase가 P1인 열린 항목 49, "관련 모듈 변경 시" 16"은 다른 PR이 고친다고 조정 agent가 알렸다. 이 tree에서 그 두 수는 50과 21이다. registry에서 다시 낼 수 없는 수가 둘 있다(두 영역 이상이 낸 같은 일을 합친 항목 40, 조사하지 못한 범위 11): 다시 세지 않았다.
-- **commit 범위마다의 리뷰 기록**(ADR-027 적용 세부 1·7)은 증거 README와 task의 `delivery.review`에 있다. Claude Code가 쓴 범위(조정 agent의 commit과 기록의 commit)의 첫 reviewer는 다른 provider여야 하고, 그 리뷰(Codex CLI)는 아직 없다.
+- **commit 범위마다의 리뷰 기록**(ADR-027 적용 세부 1·7)은 증거 README와 task의 `delivery.review`에 있다. Claude Code가 쓴 범위(조정 agent의 commit과 기록의 commit)의 첫 reviewer는 다른 provider여야 하고, 그 리뷰(Codex CLI)는 아직 없다. (2026-12-26 고침: 지난 글이다. 그 리뷰는 있었다: Codex CLI가 `c4f4d8f`에서 조정 agent의 commit 셋을 읽었고 PASS였다. 증거 README의 "Codex CLI의 `c4f4d8f` 리뷰를 기록에 넣음 (2026-12-26)".)
 
 ### PR #57의 branch를 합친 뒤: 번호를 옮김 (2026-12-26, merge의 차례의 준비)
 
