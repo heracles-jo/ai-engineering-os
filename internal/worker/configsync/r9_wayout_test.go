@@ -37,14 +37,12 @@ import (
 //   - The shared scope is only received: nothing is published from it.
 //     What its record has and the directory lacks is written again.
 //
-// What the way out leaves to the person, in the shared scope and only
-// when the head moved while the recovery waited (pinned here, the rows
-// "left"): a file the Worker had placed stays. Where the scope still has
-// a file at the path, the status counts it as a file changed here, and
-// the scope's file is written once the person removes it (no command
-// resolves a file changed in the shared directory); where the scope has
-// none there any more, it stays as a file of the user's would, and no
-// status shows it. The copy of the journal says which paths those are.
+// In the shared scope, too, a path at which the Worker had put its file is
+// marked, where nothing says when that directory was made (the way it
+// comes to wait here): the file stays, and 'config resolve --shared' ends
+// it. (Until 2026-12-27 it was not marked. With the head moved back
+// meanwhile the file stayed as a file changed here, or shown nowhere.) A
+// path that holds nothing is not marked: the scope's file is written.
 func TestR9TheWayOutOfAWaitingRecoveryPublishesNothingOfTheApplication(t *testing.T) {
 	t.Parallel()
 	type cell struct{ kind, level, op, stop, head string }
@@ -170,38 +168,25 @@ func TestR9TheWayOutOfAWaitingRecoveryPublishesNothingOfTheApplication(t *testin
 				}
 				return
 			}
-			left := c.stop == "after" && c.head == "moved back" && becomes != ""
-			switch {
-			case !left:
-				if got != head || st.Drift != 0 {
-					t.Errorf("the path holds %q and %d file(s) differ, want what the head has, %q", got, st.Drift, head)
+			if c.stop != "after" || becomes == "" {
+				if got != head || st.Drift != 0 || len(st.Uncertain) != 0 {
+					t.Errorf("the path holds %q, %d file(s) differ and %v is marked, want what the head has, %q", got, st.Drift, st.Uncertain, head)
 				}
-			case was != "":
-				// Left: the Worker's file of the revision that was being
-				// applied, where the head has the file of the revision
-				// before again. Shown as a file changed here.
-				if got != becomes || st.Drift != 1 {
-					t.Fatalf("the path holds %q and %d file(s) differ; the limit this test pins (%q stays, shown as changed here) is gone: say so in ADR-037", got, st.Drift, becomes)
-				}
-				// No command resolves a file changed in the shared
-				// directory (it is only received): the person removes
-				// it, and the next look writes the scope's file.
-				if _, err := ResolveIn(context.Background(), e.stateDir, ScopeShared, at, false); err == nil {
-					t.Fatal("config resolve --shared --theirs took a path that is not marked: the way to end this changed; say so in RECOVERY.md")
-				}
-				if err := os.Remove(e.path(c.kind + "/" + at)); err != nil {
-					t.Fatal(err)
-				}
-				e.someLooks(3)
-				if got, st := fileHoldsOrNone(e.path(c.kind), at), e.asked(sc); got != head || st.Drift != 0 {
-					t.Errorf("the file removed, the path holds %q and %d file(s) differ, want what the head has, %q", got, st.Drift, head)
-				}
-			default:
-				// Left: the Worker's file, where the head has none any
-				// more. No status shows it.
-				if got != becomes || st.Drift != 0 {
-					t.Fatalf("the path holds %q and %d file(s) differ; the limit this test pins (%q stays, shown nowhere) is gone: say so in ADR-037", got, st.Drift, becomes)
-				}
+				return
+			}
+			// The Worker had put its file there. With no time of making to
+			// go by it may be one the user made again: it stays, marked,
+			// until the user says which is right.
+			if got != becomes || len(st.Uncertain) != 1 || st.Uncertain[0].Path != at {
+				t.Fatalf("the path holds %q and the status marks %v, want %q there and the path marked", got, st.Uncertain, becomes)
+			}
+			if _, err := ResolveIn(context.Background(), e.stateDir, ScopeShared, at, false); err != nil {
+				t.Fatalf("config resolve --shared --theirs: %v", err)
+			}
+			e.restart()
+			e.someLooks(3)
+			if got, st := fileHoldsOrNone(e.path(c.kind), at), e.asked(sc); got != head || st.Drift != 0 || len(st.Uncertain) != 0 {
+				t.Errorf("resolved, the path holds %q, %d file(s) differ and %v is marked, want what the head has, %q", got, st.Drift, st.Uncertain, head)
 			}
 		})
 	}

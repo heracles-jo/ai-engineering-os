@@ -1280,3 +1280,83 @@ func TestADirectoryPutThereBeforeTheWorkerLooksIsTakenAsItIs(t *testing.T) {
 		t.Fatal("f/y.md is there: the revision removes it")
 	}
 }
+
+// Why taking such a directory as it is loses nothing of what is in it: the
+// path is judged by the file found there then. A file of the user's of the
+// very name the change is for, with a content the change does not expect,
+// is a change made meanwhile: it is not replaced, not moved and not
+// removed (the same file, by inode, with its content), the revision is
+// refused as changed meanwhile, and nothing of the Worker's is left in the
+// directory. For a file the revision adds, replaces and removes, with the
+// directory put there at the first boundary of the application; and for
+// one it adds, also in the instant the Worker makes the directory itself.
+func TestAUsersFileInADirectoryPutThereBeforeTheWorkerLooksStays(t *testing.T) {
+	t.Parallel()
+	for _, op := range []struct{ name, had, becomes, seam string }{
+		{"added", "", "B\n", ""},
+		{"added, in the instant of the making", "", "B\n", "mkdir"},
+		{"replaced", "A\n", "B\n", ""},
+		{"removed", "A\n", "", ""},
+	} {
+		t.Run(op.name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{"top.md": "t\n"}
+			c := change{Path: "f/y.md", Before: absent, After: absent}
+			if op.had != "" {
+				files["f/y.md"], c.Before = op.had, waySum(op.had)
+			}
+			if op.becomes != "" {
+				c.After = waySum(op.becomes)
+			}
+			w := wayOne(t, files, c)
+			f := filepath.Join(w.dir, "f")
+			var dir, file uint64
+			err := w.apply(func(step, p string) error {
+				if dir != 0 || (op.seam != "" && step != op.seam) {
+					return nil
+				}
+				if !w.journal() {
+					t.Error("the journal is not there yet: the test does not run what it names")
+				}
+				if op.had != "" {
+					if err := os.Rename(f, filepath.Join(w.dir, "f-away")); err != nil {
+						t.Error(err)
+					}
+				}
+				if err := errors.Join(
+					os.Mkdir(f, 0o755),
+					os.WriteFile(filepath.Join(f, "y.md"), []byte("the user's\n"), 0o644)); err != nil {
+					t.Error(err)
+				}
+				dir, file = dirIno(t, f), dirIno(t, filepath.Join(f, "y.md"))
+				return nil
+			})
+			if dir == 0 {
+				t.Fatalf("no directory was put there: the test does not run what it names (%v)", err)
+			}
+			if ruleOf(err) != "apply.changed_meanwhile" || w.applied {
+				t.Errorf("the application: %v, applied %v; want it refused as changed meanwhile", err, w.applied)
+			}
+			if w.journal() {
+				t.Error("the journal is left")
+			}
+			if got := dirIno(t, f); got != dir {
+				t.Errorf("the user's directory is gone or another (inode %d, was %d)", got, dir)
+			}
+			if got := dirIno(t, filepath.Join(f, "y.md")); got != file || fileHoldsOrNone(w.dir, "f/y.md") != "the user's\n" {
+				t.Errorf("the user's file is gone or another (inode %d, was %d), and the path holds %q", got, file, fileHoldsOrNone(w.dir, "f/y.md"))
+			}
+			if got := everything(t, f); len(got) != 2 { // the directory itself, and the file
+				t.Errorf("the user's directory holds more than the user's file: %v", got)
+			}
+			for _, hidden := range []string{tmpDir, asideDir} {
+				if _, err := os.Lstat(filepath.Join(w.dir, hidden)); err == nil {
+					t.Errorf("%s is left", hidden)
+				}
+			}
+			if l := w.record(); len(l.Uncertain) != 0 {
+				t.Errorf("marked: %v", l.Uncertain)
+			}
+		})
+	}
+}

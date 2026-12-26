@@ -58,57 +58,116 @@ func TestR10ADirectoryMadeAnewIsToldWhateverItsBirthTimeSays(t *testing.T) {
 }
 
 // Variant B (TestZZCreated): the revision creates a file, in a directory
-// the Worker makes for it or at the top. The Worker stops before the
-// record. The user removes both and makes them again, with the same
-// content, and the file system gives the identities again. The head goes
-// back. What the user made is not taken out of its path by the undoing.
+// the Worker makes for it or at the top, or replaces one. The Worker stops
+// before the record, or goes on and has to undo the application. The user
+// removes what it put and makes it again with the same content, and the
+// file system gives the identities again. The head goes back. What the
+// user made is not taken out of its path by the undoing, and the path is
+// marked: where the times of making tell the two apart, and as well where
+// nothing says when files are made, from the start or since the stop
+// (identity and content alone take nothing away).
 func TestR10WhatIsMadeAnewWhereTheWorkerCreatedStays(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"personal", "shared"} {
 		for _, at := range []string{"d/a.md", "a.md"} {
-			t.Run(kind+", "+at, func(t *testing.T) {
-				t.Parallel()
-				e := newEnv(t)
-				sc := e.shared
-				if kind == "personal" {
-					sc = e.personal
-				}
-				e.plane.scopes = []*Scope{sc}
-				before := map[string]string{"keep.md": "k\n"}
-				e.plane.publish(sc, before)
-				e.looks(2)
-				e.plane.publish(sc, map[string]string{"keep.md": "k\n", at: "new\n"})
-				if !e.crashAt("record", "") || !e.journalLeft(sc) {
-					t.Fatal("the Worker did not stop with a journal: the test does not run what it names")
-				}
-				file := e.path(kind + "/" + at)
-				wasFile := trueID(t, file)
-				if dir := filepath.Dir(file); at != "a.md" {
-					wasDir := trueID(t, dir)
-					if err := errors.Join(os.RemoveAll(dir), os.Mkdir(dir, 0o755)); err != nil {
-						t.Fatal(err)
+			for _, times := range []string{"told", "never told", "not told since the stop"} {
+				for _, replaces := range []bool{false, true} {
+					for _, live := range []bool{false, true} {
+						if live && times == "not told since the stop" {
+							continue
+						}
+						t.Run(fmt.Sprintf("%s, %s, times %s, replaces %v, live %v", kind, at, times, replaces, live), func(t *testing.T) {
+							t.Parallel()
+							madeAgainWhereTheWorkerPutIt(t, kind, at, times, replaces, live)
+						})
 					}
-					readAs(t, dir, wasDir)
-				} else if err := os.Remove(file); err != nil {
-					t.Fatal(err)
 				}
-				// Not in the tick the first was made in.
-				time.Sleep(20 * time.Millisecond)
-				if err := os.WriteFile(file, []byte("new\n"), 0o644); err != nil {
-					t.Fatal(err)
-				}
-				readAs(t, file, wasFile)
-				e.restart()
-				e.plane.publish(sc, before)
-				e.someLooks(4)
-				e.holds(kind+"/"+at, "new\n")
-				if got := fmt.Sprint(e.unsure(sc)); got != "["+at+"]" {
-					t.Errorf("marked %s, want [%s]", got, at)
-				}
-				if n := len(e.plane.published); n != 0 {
-					t.Errorf("%d publications of a file nobody can tell the maker of", n)
-				}
-			})
+			}
+		}
+	}
+}
+
+func madeAgainWhereTheWorkerPutIt(t *testing.T, kind, at, times string, replaces, live bool) {
+	e := newEnv(t)
+	sc := e.shared
+	if kind == "personal" {
+		sc = e.personal
+	}
+	e.plane.scopes = []*Scope{sc}
+	if times == "never told" {
+		e.without(kind)
+	}
+	before := map[string]string{"keep.md": "k\n"}
+	if replaces {
+		before[at] = "old\n"
+	}
+	e.plane.publish(sc, before)
+	e.looks(2)
+	e.plane.publish(sc, map[string]string{"keep.md": "k\n", at: "new\n"})
+	file := e.path(kind + "/" + at)
+	again := func() {
+		if fileHolds(t, file) != "new\n" {
+			t.Fatal("the Worker has not put its file there: the test does not run what it names")
+		}
+		wasFile := trueID(t, file)
+		if dir := filepath.Dir(file); at != "a.md" && !live {
+			wasDir := trueID(t, dir)
+			if err := errors.Join(os.RemoveAll(dir), os.Mkdir(dir, 0o755)); err != nil {
+				t.Fatal(err)
+			}
+			readAs(t, dir, wasDir)
+		} else if err := os.Remove(file); err != nil {
+			t.Fatal(err)
+		}
+		// Not in the tick the first was made in.
+		time.Sleep(20 * time.Millisecond)
+		if err := os.WriteFile(file, []byte("new\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		readAs(t, file, wasFile)
+	}
+	if live {
+		done := false
+		e.syncer.fault = func(step, _ string) error {
+			if step != "record" || done {
+				return nil
+			}
+			done = true
+			again()
+			return errors.New("the disk said no")
+		}
+		_ = e.once()
+		e.syncer.fault = nil
+		if !done {
+			t.Fatal("the application came to no record: the test does not run what it names")
+		}
+	} else {
+		if !e.crashAt("record", "") || !e.journalLeft(sc) {
+			t.Fatal("the Worker did not stop with a journal: the test does not run what it names")
+		}
+		again()
+		if times == "not told since the stop" {
+			e.without(kind)
+		}
+		e.restart()
+	}
+	e.plane.publish(sc, before)
+	e.someLooks(4)
+	e.holds(kind+"/"+at, "new\n")
+	if got := fmt.Sprint(e.unsure(sc)); got != "["+at+"]" {
+		t.Errorf("marked %s, want [%s]", got, at)
+	}
+	if n := len(e.plane.published); n != 0 {
+		t.Errorf("%d publications of a file nobody can tell the maker of", n)
+	}
+	if replaces {
+		// What stood there before is in the kept directory, or in the
+		// staging directory while the recovery waits, or was the
+		// Worker's to delete.
+		for p, c := range everything(t, e.path(kind)) {
+			if c == "old\n" && !strings.HasPrefix(p, asideDir) && !strings.HasPrefix(p, tmpDir) {
+				t.Errorf("what stood there before is at %s", p)
+			}
 		}
 	}
 }
@@ -256,8 +315,8 @@ func TestR10ARenumberedRecordNamesEveryIdentityAnew(t *testing.T) {
 // what it lacks is not known, and the journal is not acted on where only
 // the identity would say that an object is the one. The shared directory
 // waits; in the owner's own one, which its mark tells, the path at the top
-// is not taken from the user and the one under a directory waits: both are
-// marked, and nothing is published.
+// is not taken from the user and the one under a directory waits. In either
+// both are marked, and nothing is published.
 func TestR10AJournalWithoutTheTimesOfMakingIsNotActedOnByIdentityAlone(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"personal", "shared"} {
@@ -307,12 +366,8 @@ func TestR10AJournalWithoutTheTimesOfMakingIsNotActedOnByIdentityAlone(t *testin
 			}
 			e.holds(kind+"/a.md", "A2\n")
 			e.holds(kind+"/d/b.md", "B2\n")
-			want := "[]"
-			if kind == "personal" {
-				want = "[a.md d/b.md]"
-			}
-			if got := fmt.Sprint(e.unsure(sc)); got != want {
-				t.Errorf("marked %s, want %s", got, want)
+			if got := fmt.Sprint(e.unsure(sc)); got != "[a.md d/b.md]" {
+				t.Errorf("marked %s, want both paths", got)
 			}
 			if n := len(e.plane.published); n != 0 {
 				t.Errorf("%d publications", n)

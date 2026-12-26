@@ -3,6 +3,7 @@
 package configsync
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -453,9 +454,15 @@ func TestR9WithNoBirthTimeAJournalLeftByAStopWaitsForAPerson(t *testing.T) {
 	}
 }
 
-// A run that began the journal itself goes on by the identity where the
-// file system gives no birth time, as it always did: an application that
-// fails half way is undone at once, in the same run, and nothing waits.
+// A run that began the journal itself goes on through its directories by
+// their identity where the file system gives no birth time, and nothing
+// waits. An ordinary application leaves nothing marked and nothing kept.
+// One that fails half way ends in the same run too, and this is what the
+// missing times cost: the files the Worker had put stay where they are,
+// every path of them marked, for nothing says that a file with the
+// identity and the content is not one the user made again (identity and
+// content alone take nothing away). Resolved, the paths are followed
+// again.
 func TestR9WithNoBirthTimeARunUndoesItsOwnApplication(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"personal", "shared"} {
@@ -468,6 +475,12 @@ func TestR9WithNoBirthTimeARunUndoesItsOwnApplication(t *testing.T) {
 		e.without(kind)
 		e.plane.publish(sc, map[string]string{"d/a.md": "A\n", "d/b.md": "b\n", "top.md": "t\n"})
 		e.looks(2)
+		e.plane.publish(sc, map[string]string{"d/a.md": "A1\n", "d/b.md": "b\n", "top.md": "t\n"})
+		e.someLooks(2)
+		e.holds(kind+"/d/a.md", "A1\n")
+		if got := e.keptOf(kind); len(got) != 0 || len(e.unsure(sc)) != 0 {
+			t.Fatalf("%s: an ordinary application kept %v and marked %v", kind, got, e.unsure(sc))
+		}
 		e.plane.publish(sc, map[string]string{"d/a.md": "A2\n", "d/b.md": "b2\n", "top.md": "t2\n"})
 		failed := false
 		e.syncer.fault = func(step, p string) error {
@@ -483,15 +496,28 @@ func TestR9WithNoBirthTimeARunUndoesItsOwnApplication(t *testing.T) {
 			t.Fatal("the application did not come to its record: the test does not run what it names")
 		}
 		if e.journalLeft(sc) {
-			t.Fatalf("%s: the run did not undo its own application", kind)
-		}
-		e.holds(kind+"/d/a.md", "A\n")
-		e.holds(kind+"/top.md", "t\n")
-		if st := e.asked(sc); st.Waiting != "" || len(st.Uncertain) != 0 {
-			t.Fatalf("%s: the status: %+v", kind, st)
+			t.Fatalf("%s: the run did not end its own application", kind)
 		}
 		e.someLooks(2)
 		e.holds(kind+"/d/a.md", "A2\n")
+		e.holds(kind+"/top.md", "t2\n")
+		if got, st := fmt.Sprint(e.unsure(sc)), e.asked(sc); st.Waiting != "" || got != "[d/a.md d/b.md top.md]" {
+			t.Fatalf("%s: waiting %q, marked %s; want the three paths marked and nothing waiting", kind, st.Waiting, got)
+		}
+		if n := len(e.plane.published); n != 0 {
+			t.Errorf("%s: %d publications", kind, n)
+		}
+		for _, at := range []string{"d/a.md", "d/b.md", "top.md"} {
+			if _, err := ResolveIn(context.Background(), e.stateDir, kindDirs[sc.Kind], at, false); err != nil {
+				t.Fatalf("%s: config resolve --theirs %s: %v", kind, at, err)
+			}
+		}
+		e.restart()
+		e.someLooks(3)
+		e.holds(kind+"/d/a.md", "A2\n")
+		if got := e.unsure(sc); len(got) != 0 {
+			t.Errorf("%s: resolved, still marked %v", kind, got)
+		}
 	}
 }
 
