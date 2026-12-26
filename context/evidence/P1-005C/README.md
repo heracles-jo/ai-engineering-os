@@ -429,3 +429,120 @@ Go test는 다시 돌리지 않았다: 보충의 commit은 code와 test를 바�
 | `python3 scripts/validate_bundle.py` | 종료 상태 0, `PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references.` |
 | `mise exec -- make check` | 종료 상태 0(166초. Go test의 package 25개 ok, 실패 없음) |
 | `git diff --check` | 종료 상태 0, 출력 없음 |
+
+## merge의 차례의 준비 (2026-12-26)
+
+조정 agent가 맡긴 일이다. 쓴 것은 위 "번호를 옮김 (2026-12-26)"을 쓴 agent(Claude)다: 이 PR의 구현자(Codex CLI)가 아니다. merge하지 않았다: 준비까지다. 독립 리뷰가 아니다.
+
+**합친 것.** PR #56(`a1836d8`), PR #60(`c9097a8`), PR #59(`c57fd0f`), PR #57(`14ac171`, 2026-12-26T00:54:58Z)이 main에 들어왔다. main `14ac171`을 이 branch에 합쳤다: merge commit `07d261b`. 앞의 PR들은 squash merge여서 main의 tree는 PR #57의 마지막 commit `e9249b1`의 tree와 같고, 이 branch는 그 PR의 branch를 `c91ee52`까지만 담고 있었다(위 "번호를 옮김"의 `5309af0`). 이력이 이어지지 않아(git이 찾는 공통 조상은 `61699d7`이다) git이 열 파일을 충돌로 꼽았다. **열은 합칠 때 git이 낸 충돌 목록의 수다**: `git merge-tree --write-tree --name-only 554d27e 14ac171`이 같은 열을 낸다. `git show --cc 07d261b`가 보이는 것은 넷뿐이다(`context/ACTIVE_TASKS.yaml`, `context/BACKLOG.yaml`, `context/HANDOFF.md`, `context/PROJECT_STATUS.md`): 결과가 어느 부모의 것과도 다른 파일만 거기에 나오고, 한쪽 부모의 것을 그대로 둔 여섯은 나오지 않는다. 어느 쪽을 통째로 고르지 않고 파일마다 셋을 견주었다: 양쪽이 함께 담은 `c91ee52`의 것(S), main `14ac171`의 것(M), 이 branch `554d27e`의 것(B).
+
+| 파일 | 견준 것 | 둔 것 |
+|---|---|---|
+| `context/audits/2026-12-23_BACKLOG_AUDIT.md` | M이 S와 같다(`git diff --quiet c91ee52 origin/main -- 파일`). 고친 것은 B뿐이다 | B |
+| `context/evidence/P1-004J/README.md` | B가 S와 같다(`git diff --quiet c91ee52 554d27e -- 파일`). 고친 것은 M뿐이다 | M |
+| `context/evidence/P1-004J/review_findings.json` | B가 S와 같다. 고친 것은 M뿐이다 | M |
+| `context/evidence/P1-004K/README.md` | B가 S와 같다. 고친 것은 M뿐이다 | M |
+| `context/evidence/P1-004M/README.md` | B가 S와 같다. 고친 것은 M뿐이다 | M |
+| `context/evidence/P1-004M/review_findings.json` | B가 S와 같다. 고친 것은 M뿐이다 | M |
+| `context/ACTIVE_TASKS.yaml` | 양쪽이 고쳤다. S를 바탕으로 `git merge-file`: 겹친 자리 0. 결과를 task마다 견주었다(66개): M이 고친 것은 P1-004J, P1-004K, P1-004M, B가 고친 것은 P1-005C, 양쪽이 함께 고친 task는 없다. 맨 위의 칸들은 셋이 같다 | 합친 것 |
+| `context/BACKLOG.yaml` | 양쪽이 고쳤다. S를 바탕으로 `git merge-file`: 겹친 자리 0. 결과를 항목의 칸마다 견주었다(S 280, M 280, B 284, 결과 284개. 번호는 BL-001부터 BL-284까지 이어진다): M이 고친 것은 BL-278, B가 고친 것은 BL-026과 BL-031, B가 더한 것은 BL-281–BL-284와 `incremental_checks`의 줄 둘, 양쪽이 함께 고친 칸은 없다 | 합친 것 |
+| `context/HANDOFF.md` | 양쪽이 고쳤다. S를 바탕으로 `git merge-file`: 겹친 자리 0 | 합친 것 |
+| `context/PROJECT_STATUS.md` | 양쪽이 파일의 끝에 줄을 더했다: `git merge-file`이 겹친 자리 하나를 냈다. S, main이 더한 줄(2026-12-26의 PR #56·#60·#59의 줄), 이 branch가 더한 줄 둘(P1-005C)의 순서로 모두 두었다. 결과가 `S + M의 끝 + B의 끝`과 글자까지 같은지 도구로 견주었다 | 양쪽의 줄 모두 |
+
+- 합친 결과가 `554d27e`에 더한 것은 main이 `c91ee52` 뒤에 더한 것과 글자까지 같다: stage한 tree와 `554d27e`의 차이가 `git diff c91ee52 origin/main`과 같다(파일 14개, 더한 833줄과 뺀 31줄. 파일마다의 수와 더하고 뺀 줄을 견주었다). 들어온 것은 PR #59와 PR #57의 merge의 차례의 기록과 PR #60의 파일 둘이다.
+- 이 PR이 main에 더하는 것은 합치기 전과 같다: `git diff origin/main...HEAD`(합친 뒤, 이 절의 기록 전)는 파일 20개, 더한 3058줄과 뺀 166줄이고 `git diff c91ee52...554d27e`와 파일마다의 수와 더하고 뺀 줄이 같다. 그 20개: `internal/tenant`의 여섯(`service.go`, `members.go`와 test 넷), `internal/identity`의 test 둘, `docs/adr/ADR-012.md`, 이 directory의 여섯, `context/`의 기록 다섯(`ACTIVE_TASKS.yaml`, `BACKLOG.yaml`, `HANDOFF.md`, `PROJECT_STATUS.md`, 감사 보고).
+- 충돌하지 않은 것 가운데 이 PR의 제품 파일과 ADR-012는 main이 건드리지 않았다.
+- 합친 tree에서 `registry_rules_check.py`와 `conservation_check.py`는 걸린 것 0이었다(항목 284, task 66).
+
+**기록 확인 리뷰가 남긴 low.** 두 reviewer가 `554d27e`에서 낸 것 가운데 이 PR에 닿는 둘이다(Codex CLI: PASS, 이 PR의 저장소 기록에 대한 지적 없음. Claude의 새 문맥 reviewer: PASS). 두 보고서의 원문을 읽고 적었다(보고서는 저장소에 없고 조정 agent의 작업 directory에 있다). **고쳤다는 것은 닫은 것이 아니다: 낸 reviewer가 닫는다.**
+
+| 지적 | 낸 reviewer가 적은 것 | 한 것 |
+|---|---|---|
+| Codex CLI가 두 PR의 본문에 함께 낸 것 (low) | PR의 본문이 registry의 등록을 PR #53 뒤의 일로 적는다. 리뷰의 절에 공급자별 구성과 reviewer의 model이 없다 | 앞의 것은 조정 agent가 본문에서 이미 고쳤다("merge 전에 남은 것"의 2026-12-26의 글). 뒤의 것은 이 차례에 본문에 더하는 절에 적는다(구현 Codex CLI, 조정 agent의 commit과 기록은 Claude Code, reviewer 둘은 새 문맥의 Claude Code subagent이고 model은 claude-fable-5-2: 위 "commit 범위마다의 리뷰 기록"이 조정 agent의 읽기로 적은 것이다). 저장소 밖이다: 이 commit을 올린 뒤에 한다 |
+| Claude reviewer L2 (low) | 번호만 옮긴 commit `f9a6662`는 그것 하나만으로는 R01이 통과하지 않는다(합친 tree는 통과한다. 위 "번호를 옮김"이 그렇게 적는다) | 고치지 않았다. 지나간 commit의 tree는 고칠 수 없다(commit을 고쳐 쓰거나 force push하지 않는다). 그 commit 하나만 떼어 검사하거나 bisect할 때만 드러난다. 앞의 PR들처럼 squash merge로 들어가면 그 commit은 main에 남지 않는다 |
+
+장부([`review_findings.json`](review_findings.json))에는 `554d27e`의 회차를 더하지 않았다.
+
+**읽은 reviewer에 대하여 조정 agent가 볼 것.** 위 "commit 범위마다의 리뷰 기록"의 둘째 줄(Claude Code가 쓴 범위)은 첫 reviewer가 Codex CLI여야 한다고 적고 "아직 없다"고 적는다. 그 뒤 Codex CLI가 `554d27e`에서 읽은 것은 그 범위 가운데 `6bac8fd` 뒤의 기록 commit과 merge `5309af0`이다(PR의 본문과 그 보고서가 적는 범위다. 보고서: "I did not review product code or tests"). 그 범위의 나머지인 조정 agent의 `c1316cd`, `35021ef`, `6bac8fd`(증거의 실행 결과와 `docs/adr/ADR-012.md`에 더한 문장 둘)를 Codex CLI가 읽었다고 적은 보고서를 이 절의 작성자는 받지 못했다: 그 commit들을 읽은 것은 Claude reviewer 둘이다(1차와 2차). 그것이 ADR-027 적용 세부 1에 비추어 merge 전에 남은 일인지는 이 절이 판정하지 않는다.
+
+**승인.**
+
+| | |
+|---|---|
+| 누가 | 소유자의 위임을 받은 쪽. 댓글은 저장소 소유자의 GitHub 계정으로 적혔고 자기를 이렇게 적는다: "이는 ChatGPT가 소유자 위임에 따라 남긴 결정 기록이며, 독립 reviewer의 추가 PASS 또는 미결 사항에 대한 포괄적 승인이 아닙니다. 범위가 실질적으로 변경되는 경우 기존 승인 정책을 적용합니다." |
+| 언제 | 2026-12-25T23:34:01Z (2026-12-26 08:34 +09:00) |
+| 어디 | https://github.com/heracles-jo/ai-engineering-os/pull/58#issuecomment-8079136355 |
+| 든 head | "대상 head: `554d27efdd1db4dce041f33b913e7970ee9b9d2b`" |
+| 든 범위 | "승인 범위: ADR-012 보완, tenant 생성·프로젝트 생성·구성원 변경의 lock 대기 3초 한도 및 retryable 503 반환. 그 외 lock과 설정 게시·rollback·Worker 폐기 동작은 기존대로 유지" |
+| 위임의 기록 | [소유자 지시 39](../../audits/2026-12-26_OWNER_INSTRUCTION_39.md). 그 원문은 조정 agent가 건넨 글이다: 이 절의 작성자는 소유자의 말을 직접 확인하지 않았다 |
+
+댓글의 범위가 든 것은 이 PR이 승인을 구한 셋(task의 `delivery.approval`의 (1)–(3): ADR-012의 글, `internal/tenant`의 lock 대기의 한도와 503, 3초라는 값)과 같은 것이라고 읽었다. 낱말은 다르다: 작성자의 읽기다. "그 외 lock과 설정 게시·rollback·Worker 폐기 동작은 기존대로 유지"는 이 PR이 바꾸지 않은 것이다(독립 리뷰 1차의 medium 뒤에 한도를 tenant 자신의 작업으로 좁혔다).
+
+**지금의 head는 그 댓글이 든 head(`554d27e`)가 아니다.** 그 위에 commit 둘이 있다: main을 합친 `07d261b`와 이 절을 싣는 기록의 commit. 그 댓글은 이 일을 미리 적는다: "실제 merge는 기존 필수 검증, 최신 main 기준 및 보호 규칙, 선행 PR/Backlog 번호 정합성 조건을 모두 충족할 때만 진행합니다. 선행 PR을 먼저 main에 반영하고 현재 작업 방식대로 base를 갱신하여 필요한 영향 범위 검증과 CI를 마칩니다." 이 commit들이 그 일이다(먼저 들어온 PR #56, #60, #59, #57을 담은 main을 합쳤고 아래의 검사를 돌렸다. CI는 올린 뒤의 일이다).
+
+승인 범위가 든 것은 `554d27e`와 같다(기록을 commit하기 전의 tree에서 돌렸다):
+
+```
+$ git diff --stat 554d27e -- internal cmd web docs/adr/ADR-012.md
+(출력 없음)
+$ git diff --stat 554d27e -- internal cmd web docs
+ docs/adr/ADR-035.md | 52 ++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 52 insertions(+)
+$ git diff --stat 554d27e 07d261b
+ context/ACTIVE_TASKS.yaml                         |  38 ++--
+ context/BACKLOG.yaml                              |   4 +-
+ context/HANDOFF.md                                |   6 +-
+ context/PROJECT_STATUS.md                         |   2 +
+ context/audits/2026-12-26_OWNER_INSTRUCTION_38.md | 216 ++++++++++++++++++++++
+ context/audits/2026-12-26_OWNER_INSTRUCTION_39.md |  73 ++++++++
+ context/evidence/P1-004J/README.md                | 104 +++++++++++
+ context/evidence/P1-004J/review_findings.json     |  10 +-
+ context/evidence/P1-004K/README.md                |  30 +++
+ context/evidence/P1-004K/delivery_check.txt       |  81 ++++++++
+ context/evidence/P1-004M/README.md                | 164 +++++++++++++++-
+ context/evidence/P1-004M/delivery_check.txt       |  82 ++++++++
+ context/evidence/P1-004M/review_findings.json     |   2 +-
+ docs/adr/ADR-035.md                               |  52 ++++++
+ 14 files changed, 833 insertions(+), 31 deletions(-)
+```
+
+`554d27e`와 달라진 것은 둘뿐이다: main이 들여온 것(위의 열네 파일. PR #59와 PR #57의 기록과 PR #60의 파일 둘이고 이 PR의 diff가 아니다. `docs/adr/ADR-035.md`의 52줄은 PR #60의 것이다)과 이 절의 기록(아래 "바꾼 파일": 모두 `context/` 아래다). 그 댓글은 "범위가 실질적으로 변경되는 경우 기존 승인 정책을 적용합니다"라고도 적는다. 위의 diff가 보이는 것은 여기까지이고, 그것으로 충분한지를 이 절이 판정하지 않는다.
+
+task의 `delivery.approval`을 `YES`와 이 기록으로 적었다. registry의 BL-031의 `approval_status`는 `pending` 그대로 두었다(BL-026은 승인 대상이 아니다): 항목을 닫는 변경(merge와 main의 확인 뒤)이 함께 고친다.
+
+**이 commit이 함께 싣는 기록.** 먼저 들어온 PR #57(task P1-004J)의 merge 뒤의 사실이다: 그 task의 `delivery`와 `status`(DONE), 그 task의 항목 BL-141과 BL-182의 닫음(VERIFIED_DONE), [`context/evidence/P1-004J/README.md`](../P1-004J/README.md)의 "merge 뒤의 기록 (2026-12-26)", [`delivery_check.txt`](../P1-004J/delivery_check.txt), 감사 보고의 "task P1-004J의 기록"의 "merge 뒤의 기록", 인계와 `context/PROJECT_STATUS.md`의 줄, 그 PR의 마지막 확인 리뷰가 낸 low 넷의 고침(그 가운데 하나가 BL-276의 `note`의 문장이고 하나가 `context/evidence/P1-004M/README.md`의 한 문장이다). **BL-141의 닫음이 기대는 읽기**(그 항목의 출처는 reviewer가 medium으로 낸 것이고, 낸 쪽인 Codex CLI가 reviewer로서 닫은 기록은 없다)는 그 README의 "닫음이 기대는 것"에 적었다: 독립 리뷰가 본다. **하지 않은 것**: BL-109를 가르는 것과 task P1-004K의 DONE, BL-276의 닫음과 task P1-004M의 DONE, O1의 확인이 낸 새 low의 등록. 조정 agent가 이 PR 뒤의 기록에서 한다고 전했다.
+
+**수와 번호.** 합친 tree의 registry는 `554d27e`와 수가 같았다(항목 284, 열린 것 239, task 66). 이 기록이 BL-141과 BL-182를 닫아 움직인 수: 열린 것 239 → 237, READY 26 → 24, VERIFIED_DONE 18 → 20, 열린 Medium 90 → 89, 열린 Low 97 → 96, 열린 `merge` 72 → 70, 목표가 P2인 열린 항목 109 → 107, 개발 task를 가리키는 열린 항목 46 → 44와 그 task 26 → 25. 항목의 수와 묶인 줄(1441)은 그대로다. 수를 적는 문장(감사 보고의 통계와 표, 인계, `context/PROJECT_STATUS.md`의 끝 줄)을 그 수로 고쳤고 `incremental_checks`에 줄 하나를 더했다. 이 task의 네 항목의 번호는 BL-281–BL-284 그대로다: main의 마지막 항목이 BL-280이 되어 그 다음이다(규칙 검사 R01 ok). 이 task의 항목 BL-026과 BL-031, 새 항목 넷은 고치지 않았다.
+
+**branch와 CI.** 이 commit을 올린 다음 PR의 base를 `agent/P1-004J-1`에서 main으로 되돌린다. PR #57에서는 충돌하던 PR에 올린 commit에 CI run이 생기지 않았고 base를 되돌린 것도 run을 만들지 않았다: 이번에 run이 생기지 않으면 PR을 닫았다가 다시 열지 않고 조정 agent에게 알린다(조정 agent의 지시다). `agent/P1-004J-1`, `agent/P1-004M-1`, `agent/P1-004K-1`은 이 차례에 지우지 않았다.
+
+**바꾼 파일**(기록의 commit. 모두 `context/` 아래다).
+
+| 파일 | 바꾼 것 |
+|---|---|
+| `context/ACTIVE_TASKS.yaml` | task P1-005C의 `delivery`의 pr·ci·review(끝에 2026-12-26의 글)와 approval(승인의 기록): `status`는 IN_REVIEW 그대로다. task P1-004J의 `delivery`의 여섯 칸, `status`(DONE), `note`의 끝 |
+| `context/BACKLOG.yaml` | BL-141과 BL-182의 닫음(상태, 비운 칸 다섯, `approval_status`, `related_pr`, `related_commit`, `verification_evidence`, `note`, `updated_at`. BL-141은 제목의 끝과 묶음의 줄 둘의 `evidence`도). BL-276의 `note`의 끝과 `updated_at`. 머리의 `updated`와 `incremental_checks`의 새 줄 |
+| `context/audits/2026-12-23_BACKLOG_AUDIT.md` | 통계의 줄 다섯, 수를 적는 문장 하나, "개발은 시작할 수 있고 merge에 명시 승인이 필요한 것"의 제목의 수와 줄 둘(뺐다), "제안에서 개발 task로 바꾼 것"의 표의 P1-004J의 줄, 전체 표의 줄 둘, 새 절 "merge 뒤의 기록 (2026-12-26, `main` 14ac171)" |
+| `context/HANDOFF.md` | "P1-005C 인계"와 "P1-004J 인계"의 맨 위 줄, "P1-004J 인계"의 문장 셋 뒤의 고침, 수를 적는 문장 셋 |
+| `context/PROJECT_STATUS.md` | 끝의 줄 하나 |
+| 이 문서 | 이 절 |
+| [`registry_rules_check.txt`](registry_rules_check.txt), [`conservation_check.txt`](conservation_check.txt) | 이 tree에서 명령으로 다시 냈다 |
+| `context/evidence/P1-004J/README.md` | 한 문장 뒤의 고침, "merge 뒤의 기록 (2026-12-26)" |
+| `context/evidence/P1-004J/delivery_check.txt` | 새 파일 |
+| `context/evidence/P1-004M/README.md` | 한 문장 뒤의 고침 |
+
+이 commit 뒤에 `git diff origin/main...HEAD`가 보이는 파일은 23개다: 이 PR의 20개와, 이 기록이 더한 셋(`context/evidence/P1-004J/README.md`, `context/evidence/P1-004J/delivery_check.txt`, `context/evidence/P1-004M/README.md`). 나머지 기록 파일은 그 20개 안에 있다.
+
+**돌린 것**(이 기록의 tree, commit 전. macOS arm64, 시스템의 python3, mise의 Go 1.27.5).
+
+| 명령 | 결과 |
+|---|---|
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | 종료 상태 0, `registry_rules_check: 284 items, 66 tasks`, `total flagged: 0`(R01 포함 규칙 스물일곱 모두 ok, 쓴 예외 넷). 출력을 다시 만들었다: `registry_rules_check.txt` |
+| `python3 context/evidence/OPS-009/conservation_check.py` | 종료 상태 0, `flagged: 0`. 출력을 다시 만들었다: `conservation_check.txt` |
+| `python3 scripts/validate_bundle.py` | 종료 상태 0, `PASS: 30 policies / 30 trace rows / 30 acceptance cases, all specs present; 8 phases; structured document parse and API references.` |
+| `mise exec -- make docs-check` | 종료 상태 0(`Ran 66 tests`, `OK`) |
+| `git diff --check` | 종료 상태 0, 출력 없음(새 파일 `context/evidence/P1-004J/delivery_check.txt`를 넣고 돌렸다) |
+| `mise exec -- make check` | 종료 상태 0(96초. Go test의 package 25개 ok, 실패 없음. web의 test 77개 통과, python의 test 66개와 67개 통과). 이 절과 `context/evidence/P1-004J/README.md`의 새 절을 쓰기 전의 tree에서 돌렸다: 그 뒤에 바뀐 것은 `context/` 아래의 그 두 문서와 검사의 출력 둘뿐이고, 문서를 읽는 검사(위의 다섯)는 마지막 tree에서 다시 돌렸다 |
+| 더한 줄의 비공개 정보 검사(`git diff 07d261b`의 더한 줄에서 host 이름, IP 주소, 계정 이름, home 경로를 찾았다) | 나온 것은 이 저장소의 공개 주소뿐이다(PR의 댓글의 URL 셋과 CI log에서 옮긴 Go module의 경로 하나). 계정의 이름은 "저장소 소유자의 계정"으로만 적었다 |
+
+작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: main을 합친 `07d261b`와 이 기록의 commit. 제품 code와 test는 이 둘에서 바뀌지 않았다.

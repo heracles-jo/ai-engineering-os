@@ -372,7 +372,7 @@ R25 statements (start_reading), as the items carry them: 10
       - BL-189 (READY) 두 대, 실제 Mac: 소유자의 Mac 두 대가 지금 있고 변경 전의 466건도 그 위에서 쟀다. 재는 도구(bench.py와 함께 쓰는 script들)는 2026-12-24에 개발 장비에, 저장소 밖에 남아 있는 것이 확인되었다(총괄 agent가 확인해 알렸다). 저장소와 원격 ref에는 없고 그 보존은 BL-123의 줄이다
       - BL-189 (READY) 소유자가: 소유자가 이미 한 승인과 정한 것을 인용한 문장이다(지시 26 §2의 12초 방식): 기다리는 답이 아니다
       - BL-189 (READY) 소유자의: 지시 26 §2가 받아들인 것 밖의 경우가 나오면 `decision` 항목으로 올린다는 문장이다: 지금 기다리는 답이 아니다
-R26 readings (authorization_reading), as the items carry them: 134
+R26 readings (authorization_reading), as the items carry them: 132
       - BL-010 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 기록과 문서의 문장을 고치는 일이다(evals/CASES.json의 remaining). 실제 장비의 실행을 하지 않는다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
           두 PC, 두 대, 실제 keychain, 실제 장비: remaining에 "남은 것"이나 "한 것"으로 적을 낱말이다: 이 항목은 그 문장을 main의 증거에 맞출 뿐 그 실행을 하지 않는다
       - BL-011 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 있다: 활성화 조건이 "object store 결정 뒤"라고 적는다. 그 결정은 BL-018이 묻고, Qdrant·Neo4j를 들이는 것은 BL-218가 묻는다. 둘을 dependencies에 적었다
@@ -482,7 +482,6 @@ R26 readings (authorization_reading), as the items carry them: 134
       - BL-137 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 산출물을 GitHub artifact로 남겨야 한다는 결론이면(ADR-025의 결정과 CI 구성의 변경) 이 항목에서 하지 않고 `decision`으로 올린다고 적혀 있다
       - BL-139 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 훈련은 격리된 fixture의 DB에서 한다. 활성화 조건의 "실제 운영 database"는 그 전에 끝내라는 기한이고 운영 DB에 닿는 일이 아니다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-140 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 훈련은 격리된 fixture의 DB에서 한다. 활성화 조건의 "실제 운영 database"는 그 전에 끝내라는 기한이고 운영 DB에 닿는 일이 아니다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
-      - BL-141 (merge) approved value: 없다: inventory의 줄이 바뀌지 않아 그 전에 봉인한 세트가 그대로 통과한다고 수용 기준이 적는다(형식을 바꾸는 쪽은 BL-183이 묻는다). 2026-12-25에 PR #57의 실제 diff에 다시 대어 읽었다: 승인된 ADR-026의 글은 날짜를 적은 문장이 더해지기만 했고(지운 낱말이 없다) "승인받는 것" 7이 적는 거부(git init이 쓰는 key 밖의 설정이 있는 세트, 따옴표가 필요한 이름의 role)는 그대로다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-142 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-144 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 규모의 측정은 만든 data로 한다. 활성화 조건의 "실제 운영 data"는 일정을 앞당기는 조건이다 | pending decision: 있다: 오프사이트 사본에서 회수하는 훈련은 사본을 둘 곳(소유자의 장비나 외부 서비스, 비용)의 결정이 먼저다: BL-229에 묶었다. 옛 세트를 읽지 못하게 되는 형식 변경은 이 항목에서 하지 않는다고 적혀 있다
           bound to BL-229: 오프사이트 사본에서 회수해 복구하는 훈련과 그 시간
@@ -514,7 +513,6 @@ R26 readings (authorization_reading), as the items carry them: 134
       - BL-178 (no) approved value: 없다: 재는 일만 남겼다. 승인된 값(ADR-034 결정 1의 1초 간격의 가벼운 확인)을 바꿀지는 BL-228가 묻고 이 항목은 ADR도 code도 고치지 않는다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-179 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-180 (merge) approved value: 없다: 소유자의 지시(11–18의 16절, 24·25)를 AGENTS.md에 옮겨 적는다. gate 자체의 글이어서 `merge`다: agent의 권한을 넓히는 문장은 넣지 않는다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
-      - BL-182 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다. 2026-12-25에 PR #57의 실제 diff에 다시 대어 읽었다: 승인된 ADR-026의 글은 날짜를 적은 문장이 더해지기만 했고(지운 낱말이 없다) "승인받는 것" 7이 적는 거부(git init이 쓰는 key 밖의 설정이 있는 세트, 따옴표가 필요한 이름의 role)는 그대로다. 같은 날의 보충에서 수용 기준에 끝 문장을 더하고 옮겨 실은 글의 한 구절을 나눈 뒤 다시 읽었다: 나눈 것은 그 구절을 맡는 항목을 적은 것이고 이 항목의 일을 더하거나 승인된 값을 건드리지 않는다. 여전히 없다(real_execution과 pending_decision도 다시 읽었고 그대로다) | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-188 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다. gate 보고서에 사실과 한계를 적는 일이다: gate 보고서는 AGENTS.md가 든 gate 자체의 목록에 없어 `no`로 둔다(ADR-036 한계 17. 다시 평가한 결과를 그 Phase의 gate 보고서에 적는다: 6차에 같은 낱말로 찾았다) | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 이 항목은 T-23의 재평가와 그 기록까지다. 줄이기로 하면 그 설계(보안·권한 모델의 변경)는 `decision`으로 따로 올린다고 적혀 있다
       - BL-189 (merge) approved value: 없다: 방식은 소유자가 지시 26 §2로 승인한 12초의 안정화 대기이고 그 값을 쓴다(바꾸지 않는다). 30초 요구사항과 N26·N27의 예외 범위는 그대로다. 받아들인 것 밖의 경우가 나오면 `decision`으로 올린다고 적혀 있다 | real execution: 있다: 성능과 안정성을 소유자의 Mac 두 대에서 다시 잰다. 그 장비는 지금 있다(변경 전의 466건도 그 위에서 쟀다) | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
           두 대, 실제 Mac: 지금 있는 소유자의 Mac 두 대다(start_reading)
@@ -624,38 +622,38 @@ exceptions used: 4
       - R12 P1-GATE: main의 기록이다(PR #49가 BLOCKED로 적었다): 이 변경은 다른 task의 기록을 고치지 않는다. gate의 재판정 때 채운다 [tracked by BL-037]
 counts:
       items = 284
-      open = 239
+      open = 237
       PARTIALLY_IMPLEMENTED = 4
-      READY = 26
+      READY = 24
       SCHEDULED = 77
       BLOCKED = 27
       NEEDS_APPROVAL = 105
-      VERIFIED_DONE = 18
+      VERIFIED_DONE = 20
       DUPLICATE = 4
       SUPERSEDED = 6
       ACCEPTED_LIMITATION = 16
       REJECTED = 1
       open_Critical = 2
       open_High = 42
-      open_Medium = 90
-      open_Low = 97
+      open_Medium = 89
+      open_Low = 96
       open_Enhancement = 8
       open_decision = 105
-      open_merge = 72
+      open_merge = 70
       open_no = 62
       decision_P1 = 31
       decision_later_phase = 68
       decision_module = 6
       open_target_P1 = 51
-      open_target_P2 = 109
+      open_target_P2 = 107
       open_target_P3 = 24
       open_target_P4 = 10
       open_target_P5 = 6
       open_target_P6 = 2
       open_target_P7 = 15
       open_target_관련 모듈 변경 시 = 22
-      open_with_task = 46
-      tasks_linked = 26
+      open_with_task = 44
+      tasks_linked = 25
       members = 1441
       candidates_registered = 379
       tasks = 66

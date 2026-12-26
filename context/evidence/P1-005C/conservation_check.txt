@@ -1,18 +1,15 @@
 conservation check of context/BACKLOG.yaml (284 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
 A  candidates of open items and their own acceptance text: 379 rows
-       210  carried in source_acceptance
-        90  closed: the item rests on its verification_evidence
+       207  carried in source_acceptance
+        93  closed: the item rests on its verification_evidence
         79  word for word in acceptance_criteria
-      clauses recorded as moved inside a carried text: 68 (to another item 45, done on main 14, replaced 9)
+      clauses recorded as moved inside a carried text: 65 (to another item 42, done on main 14, replaced 9)
       - BL-123 audit_trace:p1-004b-history-outside-remote: "076edb9(와 그 조상 0e1121b·cef4515·003687c·2702c8a)가 원격의 ref에서 닿고, 증거 README가 그 ref의 이름을 적으며" -> BL-267
       - BL-058 audit_trace:adr-024-stale-after-adr-031: "ADR-031·ADR-024의 상태 줄이 승인과 merge를 적는다" -> BL-088
       - BL-109 audit_trace:p1-004b-unverified: "버릴 수 있는 DB에서 runbook의 goose 절차를 글자 그대로 친 기록이 있다" -> BL-275
       - BL-056 audit_trace:p1-004b-open-lows-worker: "describe가 오류의 종류로 pin 불일치를 가르고(글이 아니라)" -> BL-057
       - BL-091 audit_trace:p1-004b-open-lows-docs: "증거 README의 출처" -> BL-268
-      - BL-141 backup:p1-004j-inventory-and-checks: "pg_default_acl 항목마다 있음과 범위의 줄이 나와 빈 항목을 지운 사본을 훈련이 거부한다" -> BL-183
-      - BL-141 backup:p1-004j-inventory-and-checks: "허용 목록 밖 key 다섯과 parameter 둘의 순서에 따로 된 test가 있고, 허용된 key의 이상한 값이 거부 문장에 나오지 않는다" -> BL-182
       - BL-091 backup:p1-004c-open-lows-docs: "members의 열린 문장이 지금의 사실과 맞고" -> BL-268
-      - BL-182 backup:p1-004c-open-lows-internal-backup: "거부 문장이 줄바꿈이 든 경로를 한 줄로 낸다" -> BL-279
       - BL-037 backup:p1-004c-stale-status-records: "ADR-026의 상태 문장이 2026-12-22의 승인과 merge를 말한다" -> done on main
       - BL-142 backup:test-integration-password-as-docker-arg: "비밀번호가 `-e POSTGRES_PASSWORD`(값 없이 환경에서)나 env 파일로 넘어가고 process 목록에 없다." -> BL-208
       - BL-091 compose:p1-006-records-not-covered-by-pr37: "ADR-025 머리줄에 승인 일자와 근거(지시 9의 3절, PR #34)가 있고" -> done on main
@@ -80,14 +77,12 @@ B  member lines of the candidates, matched by their source: 978 rows
       - compose:p1-006-evidence-and-measuring-tool-lows "옮긴 뒤 "돌리지 않은 것"" -> BL-130 / p1-006-evidence-and-measuring-tool-lows / 옮긴 뒤 "돌리지 않은 것" (mutation_browser_tls.py, probe_compose_errors.py); BL-232 / p1-006-evidence-and-measuring-tool-lows / 옮긴 뒤 "돌리지 않은 것" (rendering_before_after.py)
       - p0:at019-remaining "task·검색 경로의 교차 tenant" -> BL-190 / task 경로의 교차 tenant; BL-191 / 검색 경로의 교차 tenant
       - ui_events:ui-spec-overview-workers-gaps "/workers update/drain" -> BL-116 / ui-spec-overview-workers-gaps / /workers update/drain (drain의 몫); BL-138 / ui-spec-overview-workers-gaps / /workers update/drain (update의 몫)
-E  candidates of open items whose member lines are in another item as well: 42 pairs
+E  candidates of open items whose member lines are in another item as well: 40 pairs
       - audit_trace:adr-024-limit-6-trace-to-execution (BL-126) / BL-225: hand statement
       - audit_trace:p1-004b-context-records-stale (BL-037) / BL-088: hand statement
       - audit_trace:p1-004b-open-lows-docs (BL-091) / BL-268: a clause of the carried text is recorded as moved to BL-268
       - audit_trace:p1-004b-open-lows-worker (BL-056) / BL-057: a clause of the carried text is recorded as moved to BL-057
       - backup:p1-004c-open-lows-docs (BL-091) / BL-268: a clause of the carried text is recorded as moved to BL-268
-      - backup:p1-004j-inventory-and-checks (BL-141) / BL-182: a clause of the carried text is recorded as moved to BL-182
-      - backup:p1-004j-inventory-and-checks (BL-141) / BL-183: a clause of the carried text is recorded as moved to BL-183
       - compose:p1-006-evidence-and-measuring-tool-lows (BL-130) / BL-232: a clause of the carried text is recorded as moved to BL-232
       - compose:p1-006b-suite-start-and-remaining-mutations (BL-130) / BL-230: hand statement
       - config:unverified-config-misc (BL-086) / BL-035: hand statement
@@ -125,8 +120,8 @@ E  candidates of open items whose member lines are in another item as well: 42 p
       - worker_d:p1001d-time-dependent-tests-false-pass (BL-056) / BL-277: a clause of the carried text is recorded as moved to BL-277
 C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews, 880a61b read by the fifth pair of reviews, e6614b6 read by the sixth pair of reviews, 2f77ec3 read by the seventh pair of reviews): 503 distinct clauses of 194 items
         31  hand table
-       450  same item
-        19  the item is closed now
+       446  same item
+        23  the item is closed now
          3  word for word in another open item
       - BL-037 "main의 ACTIVE_TASKS·HANDOFF·PROJECT_STATUS가 merge된 task를 merge된 것으로 적고(merged, main_verified와 확인한 명령), ADR-029 결정 7이 요구하는 P1 필수 task의 delivery가 채워지며, 승인 기록이 있는 ADR의 상태 줄이 승인으로 적힌다" -> BL-037: "묶음의 줄마다 main에서 확인한 명령과 결과가 gate의 증거에 있다(PR #49가 고친 것 포함)" / done on main
       - BL-037 "gate branch가 다루지 않는 것(OPS-008의 기록, P1-001A·B의 delivery, P1-001B의 pull_request #13)이 빠지지 않는다" -> BL-037: "P1-001B의 pull_request가 #13도 적는다" / done on main

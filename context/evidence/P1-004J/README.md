@@ -675,7 +675,7 @@ task P1-004J의 기록에서는 `delivery.pr`(올라가 있는 head와 conflict)
 
 조정 agent가 맡긴 일이다. 쓴 것은 위 "번호를 옮김 (2026-12-26)"을 쓴 agent(Claude)다: 이 PR의 구현자(Codex CLI)가 아니다. merge하지 않았다: 준비까지다. 독립 리뷰가 아니다.
 
-**합친 것.** PR #56(`a1836d8`), PR #60(`c9097a8`), PR #59(`c57fd0f`, 2026-12-26T00:17:08Z)가 main에 들어왔다. main `c57fd0f`를 이 branch에 합쳤다: merge commit `ac2cc5c`. PR #59는 squash merge여서 main의 tree가 그 PR의 마지막 commit `92d2210`의 tree와 같고(`72aa558`), 이 branch는 그 PR의 branch를 `b8e3929`까지만 담고 있었다(위 "번호를 옮김"의 `efe254f`). 이력이 이어지지 않아 git이 여덟 파일을 양쪽이 고친 것으로 보았다. 어느 쪽을 통째로 고르지 않고 파일마다 셋을 견주었다: 양쪽이 함께 담은 `b8e3929`의 것(S), main `c57fd0f`의 것(M), 이 branch `c91ee52`의 것(B).
+**합친 것.** PR #56(`a1836d8`), PR #60(`c9097a8`), PR #59(`c57fd0f`, 2026-12-26T00:17:08Z)가 main에 들어왔다. main `c57fd0f`를 이 branch에 합쳤다: merge commit `ac2cc5c`. PR #59는 squash merge여서 main의 tree가 그 PR의 마지막 commit `92d2210`의 tree와 같고(`72aa558`), 이 branch는 그 PR의 branch를 `b8e3929`까지만 담고 있었다(위 "번호를 옮김"의 `efe254f`). 이력이 이어지지 않아 git이 여덟 파일을 양쪽이 고친 것으로 보았다. (2026-12-26 고침, Claude reviewer가 `e9249b1`의 확인 리뷰에서 낸 L2: 여덟은 합칠 때 git이 충돌로 꼽은 파일의 수다. `git merge-tree --write-tree --name-only c91ee52 c57fd0f`가 같은 여덟을 낸다. `git show --cc ac2cc5c`가 보이는 것은 셋뿐이다(`context/ACTIVE_TASKS.yaml`, `context/BACKLOG.yaml`, `context/HANDOFF.md`): 결과가 어느 부모의 것과도 다른 파일만 거기에 나오고, 한쪽 부모의 것을 그대로 둔 다섯은 나오지 않는다. 그래서 그 commit만 보아서는 여덟이라는 수를 확인할 수 없다.) 어느 쪽을 통째로 고르지 않고 파일마다 셋을 견주었다: 양쪽이 함께 담은 `b8e3929`의 것(S), main `c57fd0f`의 것(M), 이 branch `c91ee52`의 것(B).
 
 | 파일 | 견준 것 | 둔 것 |
 |---|---|---|
@@ -774,3 +774,56 @@ task의 `delivery.approval`을 `YES`와 이 기록으로 적었다. registry의 
 | 더한 줄의 비공개 정보 검사(`git diff c91ee52`의 더한 줄에서 host 이름, IP 주소, 계정 이름, home 경로를 찾았다) | 나온 것은 이 저장소의 공개 주소(PR의 댓글의 URL)뿐이다. 계정의 이름은 "저장소 소유자의 계정"으로만 적었다 |
 
 작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: main을 합친 `ac2cc5c`와 이 기록의 commit. 제품 code와 test는 이 둘에서 바뀌지 않았다.
+
+### merge 뒤의 기록 (2026-12-26)
+
+PR #57이 main에 들어온 뒤의 사실이다. 쓴 것은 위 "merge의 차례의 준비 (2026-12-26)"를 쓴 agent(Claude)다: 이 PR의 구현자(Codex CLI)가 아니다. PR #57은 자기의 merge 뒤의 사실을 실을 수 없어 그 다음 PR(#58, branch `agent/P1-005C-1`)의 기록 commit이 싣는다. 독립 리뷰가 아니다: 이 절과 그 commit은 어느 reviewer도 읽지 않았다.
+
+**merge와 그 근거.** 명령과 출력은 [`delivery_check.txt`](delivery_check.txt)에 있다(읽기만 했다).
+
+| 무엇 | 읽은 것 |
+|---|---|
+| merge | PR #57, squash merge, 2026-12-26T00:54:58Z(2026-12-26 09:54 +09:00). merge한 것은 저장소 소유자의 GitHub 계정이다. main `14ac171`, 부모는 `c57fd0f` 하나 |
+| merge된 것 | PR의 마지막 commit `e9249b1`. main의 tree가 그 commit의 tree와 같다(`6e64d5c`) |
+| 그 commit의 CI | run 51872357525(pull_request): job 다섯 성공. 이 run은 push로 생기지 않았다: 올린 때에 PR이 그때의 base와 충돌하고 있었고 base를 되돌린 것도 run을 만들지 않아, PR을 한 번 닫았다가 다시 열었다(이 절의 작성자가 했고 조정 agent에게 보고했다). 위 "merge의 차례의 준비"가 "CI는 올린 뒤에 돈다"고 적은 것은 그렇게 되지 않았다 |
+| 그 commit의 리뷰 | 확인 리뷰 둘, 범위는 `c91ee52..e9249b1`의 merge의 해결과 기록. Codex CLI: PASS, high 0, medium 0, low 2. Claude의 새 문맥 reviewer: PASS, high 0, medium 0, low 2. PR의 댓글 issuecomment-8080547881이 같은 판정을 적는다. 보고서는 저장소에 없다 |
+| 승인 | 위 "승인"의 댓글(head `c91ee52`). merge된 head와 그 head 사이에 `internal`, `cmd`, `web`, ADR-026, RECOVERY.md의 차이가 없다 |
+| merge 뒤 main의 CI | run 51873881262(push): linux의 job 넷 성공, macOS의 job은 push에서 돌지 않는다(skipped는 통과가 아니다. 같은 tree의 PR run에서는 성공이었다). integration job의 log에 `ok … internal/backup`이 있다 |
+| 점검 도구 | `python3 scripts/pr-audit.py`가 `#57 … MERGED_INTO_MAIN`을 낸다. exit status 1은 앞서부터 있던 PR #24, #26, #32 때문이다 |
+| 되돌려지지 않았다 | 읽은 때의 `origin/main`이 `14ac171` 자신이다 |
+
+**task P1-004J는 DONE이다.** `delivery`의 여섯 칸을 위의 사실로 적었다. 글이 있던 넷(pr, ci, review, approval)은 앞의 글을 "앞의 기록" 뒤에 그대로 두었고, `merged`와 `main_verified`의 앞의 값은 `NO`였다.
+
+**BL-141과 BL-182를 닫았다(VERIFIED_DONE).** task가 DONE이 되는 변경에서 닫는다(ADR-036 적용 세부 2, registry 규칙 3: 위 "기록의 자기 점검"이 그때까지 비워 둔 `related_pr`, `related_commit`, `verification_evidence`를 이 변경이 채웠다). 닫기 전에 두 항목의 수용 기준을 구절마다 main `14ac171`의 code와 test에 다시 대어 읽었다. test의 이름과 자리는 `git grep`으로 `origin/main`에서 찾았다([`delivery_check.txt`](delivery_check.txt)의 5). **이 절의 작성자는 그 test들을 따로 돌리지 않았다**: 돌린 것은 위의 두 CI run이다. 채워지지 않은 구절은 찾지 못했다. 작성자의 읽기다.
+
+| 항목 | 수용 기준의 구절 | main에 있는 것 |
+|---|---|---|
+| BL-141 | inventory를 읽는 session이 quote_all_identifiers를 끄고 | `inventory.go` 62행: 읽기 전용 transaction 안의 `SET LOCAL quote_all_identifiers = off` |
+| BL-141 | 그 설정이 켜진 role로도 backup create와 verify --role이 선다는 test가 있다 | 통합 test `TestInventoryQuoteAllIdentifiers`: 그 설정을 login의 기본값으로 켠 접속으로 봉인하고(`Create`), 켜진 접속이 읽은 inventory로 설정이 꺼진 접속이 봉인한 세트를 대조하며(`verify`), 켜진 접속이 봉인한 세트를 대조한다(`Verify`). CLI를 부르는 test는 아니다: 위 "변경 전 세트와 같은 DB의 대조"의 2가 CLI의 `verify --role`과 같은 DB 읽기와 검증이라고 적는다 |
+| BL-141 | inventory의 줄이 바뀌지 않아 그 전에 봉인한 세트가 그대로 통과한다 | 같은 통합 test가 두 inventory 전체가 같음을 본다. 단위 test `TestSetSealedBeforeQuoteSetting`이 변경 전의 manifest 원문과 digest를 검증한다(fixture). 변경 전의 code가 실제 database에서 봉인한 세트와의 대조는 한 번의 실행이다(위 "조정 agent의 실행 결과"의 `compare`): 저장소에 남는 test가 그것을 쥐지 않는다. 그 남는 test는 BL-279의 줄이다(열려 있다) |
+| BL-141 | (옮겨 실은 글) 설정이 켜진 login으로도 inventory가 같은 줄을 내고 봉인과 대조가 통과한다 | 위의 둘 |
+| BL-182 | 허용 목록 밖 key 다섯과 parameter 둘의 순서에 따로 된 test가 있고 | `TestCreateRefuses`와 `TestVerifyRefusesWhatReadsOutsideTheSet`의 key 이름별 subtest 다섯, `TestGrantOrderAcrossParameters` |
+| BL-182 | 허용된 key의 이상한 값이 거부 문장에 나오지 않으며 | `TestGitSettingValueNotRepeated`, `TestGitSettingNotRepeated` |
+| BL-182 | 거부 문장의 "in that repository"가 고쳐져 있다 | `origin/main`의 `internal/backup`에 그 낱말이 든 줄이 없다. 안내는 저장소 밖에서 절대 경로로 이름만 보는 명령이다(`TestGitSettingNotRepeated`가 문장 전체를 견준다) |
+| BL-182 | internal/backup의 열린 low(members)마다 고쳐졌거나 하지 않는 까닭이 적혀 있다 | 줄 열 가운데 아홉은 고쳤고 "새 문맥 9차 관찰 (3)"은 까닭을 적었다(항목의 `note`, 위 "항목별 조치와 회귀 검사"). 열 줄 모두 reviewer가 low로 낸 것이다 |
+| BL-182 | 타입이 틀린 JSON manifest가 거부되는 test가 있고 변형 r8l12c가 죽는다 | `TestRoleNamesThatNeedQuotes`의 `boolean Restore`. 변형의 검출은 구현자의 실행 결과다(위 "항목별 조치와 회귀 검사"): 다시 돌리지 않았다 |
+| BL-182 | 세트 안에서 온 경로를 싣는 거부 문장은 줄바꿈이 든 경로를 한 줄로 낸다 | `TestGitSettingPathOnOneLine`, `TestRefusalPaths`, `TestGitFailures`, `TestDisplayPathBytes`. 운영자가 명령에 준 경로를 싣는 거부 문장 둘은 BL-279가 맡는다(열려 있다) |
+
+닫힌 항목은 수용 기준, 우선순위, 목표, 활성화 조건을 두지 않는다(규칙 검사 R02): 수용 기준의 글은 항목의 `verification_evidence`에 그대로 옮겼고 나머지 값은 `note`에 적었다. `approval_status`는 `approved`다(위 "승인"의 기록). BL-141의 묶음의 줄 둘에 `evidence`를 적었고(registry 규칙 9) 제목 끝에 지금의 사실을 더했다(제목의 "main에서 그대로다"는 최초 감사 때의 사실이다).
+
+**닫음이 기대는 것 — 읽는 쪽이 볼 것.** BL-141의 출처 B-M4는 P1-004C의 리뷰에서 Codex가 medium으로 낸 것이다. 그것을 고친 구현자가 Codex CLI이고, 수정을 읽고 통과시킨 것은 Claude 쪽의 새 문맥 reviewer 둘이다(세 회차). **Codex CLI가 reviewer로서 이 수정을 닫는다고 적은 보고서는 없다**(Codex CLI의 기록 확인 리뷰 둘은 범위가 기록이었다). 이 절의 작성자는 이렇게 읽었다: B-M4는 PR #57의 리뷰가 낸 지적이 아니라 이미 main에 있던 결함이고(ADR-026 한계 25), 소유자 지시 23 §6으로 개발에 편입된 항목이며, 그런 항목은 task가 DONE이 되는 변경에서 닫는다(ADR-036 적용 세부 2). reviewer의 확인을 닫음의 조건으로 적은 BL-276과는 다르다(그 항목은 자기의 `note`가 그 조건을 적는다). 이 읽기는 작성자의 것이고 판정이 아니다: 틀렸다면 BL-141의 닫음과 이 task의 DONE은 그 확인 뒤로 미뤄야 한다.
+
+**남은 것.** 이 task의 리뷰가 남긴 것은 BL-279(SCHEDULED)와 BL-280(BLOCKED)에 열려 있다: 고치지 않았다. default ACL의 줄은 BL-183이 소유자의 결정을 기다린다.
+
+**확인 리뷰가 남긴 low.** 두 reviewer가 `e9249b1`에서 낸 넷이다. 두 보고서의 원문을 읽고 적었다. **고쳤다는 것은 닫은 것이 아니다: 낸 reviewer가 닫는다.**
+
+| 지적 | 낸 reviewer가 적은 것 | 한 것 |
+|---|---|---|
+| Codex CLI의 첫째 (low) | `context/HANDOFF.md`가 이 PR이 main에 더하는 파일을 15개로 적는다. 합친 commit `ac2cc5c`에서는 맞고, 기록 commit `e9249b1`이 task P1-004M의 증거 파일 둘을 더해 head에서는 17개다 | 그 문장 뒤에 날짜를 단 고침을 달았다(15는 `ac2cc5c`까지의 수, merge된 head에서는 17) |
+| Codex CLI의 둘째 (low) | `context/evidence/P1-004M/README.md`가 `delivery`의 여섯 칸의 앞의 글을 모두 남겼다고 적는다. 남긴 것은 넷이고 `merged`와 `main_verified`의 `NO`는 바꾼 것이다(새 값은 맞다) | 그 문장 뒤에 날짜를 단 고침을 달았다 |
+| Claude reviewer L1 (low) | BL-276이 BLOCKED이고 막는 까닭으로 적은 것(PR #56이 main에 들어간다)이 지난 것이다 | 그 항목의 `note`에 날짜를 단 문장을 더했다: PR #56과 #59는 main에 들어왔고, reviewer의 확인은 2026-12-26에 났으며(새 문맥의 Claude reviewer가 O1을 낸 reviewer의 자리를 대신해 main `c57fd0f`에서 보고 닫았다. 새 low 하나), 닫음은 뒤의 기록이 한다. **상태와 다른 칸은 고치지 않았다**(조정 agent의 지시다) |
+| Claude reviewer L2 (low) | 증거가 충돌한 파일을 여덟으로 적는다. `git show --cc ac2cc5c`가 보이는 것은 셋이어서 그 commit으로는 여덟을 확인할 수 없다 | 위 "merge의 차례의 준비"와 인계의 그 문장 뒤에 날짜를 단 고침을 달았다: 여덟은 합칠 때 git이 충돌로 꼽은 수이고 `git merge-tree`로 다시 낼 수 있다 |
+
+**하지 않은 것.** BL-109를 가르는 것과 task P1-004K의 DONE, BL-276의 닫음과 task P1-004M의 DONE, O1의 확인이 낸 새 low의 등록: 조정 agent가 PR #58 뒤의 기록에서 한다고 전했다. 장부([`review_findings.json`](review_findings.json))에 `c91ee52`와 `e9249b1`의 회차를 더하지 않았다. 이 directory의 [`registry_rules_check.txt`](registry_rules_check.txt)와 [`conservation_check.txt`](conservation_check.txt)는 PR #57의 마지막 commit 때의 출력 그대로다: 이 변경의 tree의 출력은 [`../P1-005C/`](../P1-005C/registry_rules_check.txt)에 있다. branch `agent/P1-004J-1`은 지우지 않았다.
+
+**바꾼 파일과 돌린 검사**는 [P1-005C의 증거](../P1-005C/README.md)의 "merge의 차례의 준비 (2026-12-26)"에 있다(같은 commit이다).
