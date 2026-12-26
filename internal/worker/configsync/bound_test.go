@@ -188,7 +188,9 @@ func TestADirectoryThatIsNotTheOneOfTheRecord(t *testing.T) {
 
 	t.Run("the mark is a link", func(t *testing.T) {
 		// To a file that says what the mark said: a link is not what
-		// the Worker wrote.
+		// the Worker wrote. It is not the Worker's to delete either
+		// (Codex R9-H6): it is kept, as the link it is, and the mark
+		// is written anew.
 		e, _ := twoPCs(t, files)
 		mark := e.path("personal/" + markFile)
 		said, err := os.ReadFile(mark)
@@ -203,9 +205,16 @@ func TestADirectoryThatIsNotTheOneOfTheRecord(t *testing.T) {
 		e.remove("personal/a.md")
 		e.looks(3)
 		e.nothingPublished()
-		e.wantFiles(map[string]string{"personal/a.md": "a\n", "personal/d/b.md": "b\n", "personal/.copy": string(said)})
+		e.wantFilesButKept(map[string]string{"personal/a.md": "a\n", "personal/d/b.md": "b\n", "personal/.copy": string(said)})
 		if info, err := os.Lstat(mark); err != nil || !info.Mode().IsRegular() {
 			t.Fatalf("the mark after: %v, %v", info, err)
+		}
+		kept, _ := filepath.Glob(e.path("personal/" + asideDir + "/*/" + markFile))
+		if len(kept) != 1 {
+			t.Fatalf("the link that stood at the mark's name is kept at %v", kept)
+		}
+		if to, err := os.Readlink(kept[0]); err != nil || to != ".copy" {
+			t.Fatalf("what is kept is not the link: %q, %v", to, err)
 		}
 	})
 

@@ -154,9 +154,12 @@ func TestTheExchangeKeepsWhatLandsAroundIt(t *testing.T) {
 		{"removed before the exchange", map[string]func(e *env){
 			"swap": func(e *env) { e.remove("shared/a.md") },
 		}, "", nil},
+		// The first save is written in place right before the move,
+		// after the Worker's last look (the seam "rename"): written
+		// before that look, it is seen there and nothing comes out.
 		{"saved, and saved again before it is put back", map[string]func(e *env){
-			"swap": func(e *env) { writeInPlace(e.t, e.path("shared/a.md"), "first save\n") },
-			"held": func(e *env) { saveByRename(e.t, e.path("shared/a.md"), "second save\n") },
+			"rename": func(e *env) { writeInPlace(e.t, e.path("shared/a.md"), "first save\n") },
+			"held":   func(e *env) { saveByRename(e.t, e.path("shared/a.md"), "second save\n") },
 		}, "second save\n", []string{"first save\n"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

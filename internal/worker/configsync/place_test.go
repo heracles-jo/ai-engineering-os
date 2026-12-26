@@ -161,11 +161,18 @@ func TestAWriteThroughADescriptorOpenedBeforeIsLost(t *testing.T) {
 
 // ADR-037 A: a program that opened the file before it was put in place,
 // and writes through what it opened before the Worker looked at what the
-// path held, has its write put back at the path.
+// path held, has its write put back at the path. The write comes right
+// after the Worker's move, before the Worker reads what came out: it
+// lands in that object, and nothing tells it from a write through the
+// object's name in the staging directory, so the path waits for the user
+// as well (Codex R9-H1). (The file is opened without emptying it: emptied
+// before the Worker's last look, it is seen changed there, and nothing is
+// moved at all.)
 func TestAWriteThroughADescriptorBeforeTheCheckIsKept(t *testing.T) {
 	t.Parallel()
 	e, first, second := atFirst(t)
 	var f *os.File
+	wrote := false
 	defer func() {
 		if f != nil {
 			f.Close()
@@ -175,10 +182,14 @@ func TestAWriteThroughADescriptorBeforeTheCheckIsKept(t *testing.T) {
 		switch {
 		case step == "place" && path == "a.md" && f == nil:
 			var err error
-			if f, err = os.OpenFile(e.path("shared/a.md"), os.O_WRONLY|os.O_TRUNC, 0); err != nil {
+			if f, err = os.OpenFile(e.path("shared/a.md"), os.O_WRONLY, 0); err != nil {
 				t.Fatal(err)
 			}
-		case step == "held" && path == "a.md" && f != nil:
+		case step == justMoved && path == "a.md" && f != nil && !wrote:
+			wrote = true
+			if err := f.Truncate(0); err != nil {
+				t.Fatal(err)
+			}
 			if _, err := f.WriteString("written late\n"); err != nil {
 				t.Fatal(err)
 			}
@@ -186,8 +197,11 @@ func TestAWriteThroughADescriptorBeforeTheCheckIsKept(t *testing.T) {
 		return nil
 	}
 	_ = e.once()
-	if f == nil {
-		t.Fatal("the application never reached the step the test opens the file at")
+	if f == nil || !wrote {
+		t.Fatal("the application never reached the steps the test opens the file and writes at")
+	}
+	if u := e.unsure(e.shared); len(u) != 1 || u[0] != "a.md" {
+		t.Fatalf("marked %v; want a.md: who wrote into what came out is not known", u)
 	}
 	if got, err := os.ReadFile(e.path("shared/a.md")); err != nil || string(got) != "written late\n" {
 		t.Fatalf("a.md: %q, %v", got, err)
