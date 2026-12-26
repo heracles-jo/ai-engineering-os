@@ -438,9 +438,18 @@ type outcome struct {
 // another spelling either: it would be found under that name, and be
 // missing under its own.
 //
-// A path that is uncertain (ledger.Uncertain) is not changed whatever it
-// holds: it waits for the user (ADR-037 A 2).
-func (t tree) plan(applied, target map[string]string, own bool, unplaced map[string]bool, uncertain map[string]conflict) (outcome, error) {
+// A path that waits for the user (waits: ledger.waits, a marked path and
+// what is below it) is not changed whatever it holds (ADR-037 A 2). It is
+// left out of the plan, and the rest of the revision goes on (Codex round
+// 10, R10-M1: only the marked path itself was left out, and a file of a
+// revision below it stopped the whole application at the Syncer's guard,
+// look after look). A file the revision has below a marked path (marks
+// says which path is marked itself) is one that was not put in the
+// directory, like any the plan blocks: once the user resolved the mark,
+// the look that follows writes it where nothing is, and finds a conflict
+// where something else is (ledger.Unplaced). Without that it would be
+// taken for a file the user removed.
+func (t tree) plan(applied, target map[string]string, own bool, unplaced map[string]bool, waits, marks func(p string) bool) (outcome, error) {
 	out := outcome{kept: map[string]bool{}, blocked: map[string]bool{}, stray: map[string]bool{}}
 	paths := make([]string, 0, len(target)+len(applied))
 	for p := range target {
@@ -459,9 +468,12 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 		if err != nil {
 			return outcome{}, fmt.Errorf("configsync: look at %s: %w", p, err)
 		}
-		if _, waits := uncertain[p]; waits {
+		if waits(p) {
 			if now != want {
 				out.drift++
+				if own && want != absent && !marks(p) {
+					out.blocked[p] = true
+				}
 			}
 			out.kept[p] = true
 			continue

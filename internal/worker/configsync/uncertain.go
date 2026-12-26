@@ -36,20 +36,30 @@ import (
 // file was, or at the path in the instant of a move: Codex R9-H1, R9-H2):
 // nothing below a marked path is published, and nothing is put there,
 // until the user resolves the path.
+//
+// A mark is by path, and a path is compared as a file system that
+// ignores case compares it (covers): a marked directory renamed to
+// another spelling of its name, or below a directory so renamed, is at
+// the marked path still (Codex round 10, R9-H1: compared as a string,
+// what was in it was published under the other spelling). One renamed to
+// another name is at another path: what is in it is a change there like
+// any other (ADR-037, the boundary of a mark).
 func (l ledger) waits(p string) bool {
-	if len(l.Uncertain) == 0 {
-		return false
-	}
-	for at := p; ; {
-		if l.marks(at) {
+	for at := range l.Uncertain {
+		if covers(at, p) {
 			return true
 		}
-		i := strings.LastIndexByte(at, '/')
-		if i < 0 {
-			return false
-		}
-		at = at[:i]
 	}
+	return false
+}
+
+// covers says whether the path p is the path at or is below it, under any
+// spelling that differs in case only: the comparison configspec makes
+// when it refuses two paths of a revision that a file system that ignores
+// case takes for one (configspec.CaseConflicts). The names of a revision
+// are ASCII (configspec.PathChar), so the two fold alike.
+func covers(at, p string) bool {
+	return len(p) >= len(at) && strings.EqualFold(p[:len(at)], at) && (len(p) == len(at) || p[len(at)] == '/')
 }
 
 // marks says whether the path p itself is marked in l: what a command
@@ -159,7 +169,7 @@ func pathsIn(changes map[string]string) []string {
 // target, the paths that wait for the user in l left as they are. It is
 // the one way a Syncer plans.
 func (t tree) planFor(l ledger, applied, target map[string]string, own bool, unplaced map[string]bool) (outcome, error) {
-	return t.plan(applied, target, own, unplaced, l.Uncertain)
+	return t.plan(applied, target, own, unplaced, l.waits, l.marks)
 }
 
 // sees records what each path that waits for the user holds at this look,

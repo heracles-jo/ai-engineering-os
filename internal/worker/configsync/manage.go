@@ -436,7 +436,7 @@ func ResolveIn(ctx context.Context, stateDir, scope, name string, mine bool) (st
 	_, conflicting := d.l.Conflicts[p]
 	waits := d.l.marks(p)
 	if !waits && d.l.waits(p) {
-		return "", fmt.Errorf("configsync: %s is below a path that waits for a decision, and nothing below it is published or written before that: see 'config status', and resolve that path", p)
+		return "", fmt.Errorf("configsync: %s is below a path that waits for a decision, or is that path under another spelling, and nothing there is published or written before that: see 'config status', and resolve the path it shows", p)
 	}
 	if kind == "tenant" && !waits {
 		return "", fmt.Errorf("configsync: %s is not uncertain in the shared directory, and nothing else is resolved there: the shared configuration is only received", p)
