@@ -134,11 +134,25 @@ func TestR7H2SharedSwappedInTheSameRoot(t *testing.T) {
 // A personal directory made anew, with no journal: the record is rebound,
 // the directory marked and the revision's files placed, and every mark
 // that was kept names the new directory after that look (sees).
+//
+// The directory that is removed is held open until the test ends. A file
+// system may give the number of a removed directory to the next one made
+// (ext4 does, at once, when nothing else was made in between; APFS never
+// does), and then the two have one identity and a mark that was never
+// written again would pass for one that follows. A number is not given
+// out again while its directory is open, so here the directory made anew
+// is another one by its identity on both. What the Worker concludes when
+// the identity is the same is TestADirectoryMadeAnewIsANewOneWhateverItsIdentity.
 func TestR7PersonalMadeAnewIsReboundAndMarksFollow(t *testing.T) {
 	t.Parallel()
 	e := r5Both(t)
 	e.uncertainAt(e.personal, "a.md", "mine\n")
 	old := e.onDisk(e.personal).Uncertain["a.md"].In
+	held, err := os.Open(e.path("personal"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { held.Close() })
 	if err := os.RemoveAll(e.path("personal")); err != nil {
 		t.Fatal(err)
 	}
