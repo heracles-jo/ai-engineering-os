@@ -27,9 +27,6 @@ const (
 	// scanLockFile is the file dirlock keeps in a directory where the
 	// directory cannot be locked itself (Windows).
 	scanLockFile = "lock"
-	// ownLockWait is how long a check waits for its turn to make a layout:
-	// others make theirs, and a sweep looks at one, in a few steps each.
-	ownLockWait = 30 * time.Second
 	// leftLockWait is how long a sweep tries the lock of a layout it found,
 	// to see whether it is in use. Making a layout waits meanwhile.
 	leftLockWait = 100 * time.Millisecond
@@ -44,6 +41,11 @@ const (
 	inTemp    = "in the temporary directory (TMPDIR)"
 	inRecords = "in scanner/ of the configuration directory (--config-dir), where they are noted first"
 )
+
+// ownLockWait is how long a check waits for its turn to make a layout:
+// others make theirs, and a sweep looks at one, in a few steps each. Tests
+// shorten it.
+var ownLockWait = 30 * time.Second
 
 var scanDirName = regexp.MustCompile(`^` + scanDirPrefix + `[0-9a-f]{32}$`)
 
@@ -213,7 +215,8 @@ func (l *layout) intact() error {
 
 // remove removes the layout, and then its record, which stays while the
 // layout does. The layout is held until it is gone, so that no sweep meets
-// it half removed. A directory that took its name is not touched.
+// it half removed; what cannot be removed is left to a later one. A
+// directory that took its name is not touched.
 func (l *layout) remove() {
 	err := l.named()
 	ours := err == nil
@@ -222,8 +225,12 @@ func (l *layout) remove() {
 	}
 	_ = l.held.Close()
 	l.unlock()
-	if ours && err != nil {
-		err = removeScanDir(l.dir) // where the lock was a file in it
+	if ours && err != nil && lockIsAFile {
+		// The lock's file was open and could not go. Without the lock
+		// nothing else is removed: the file, which the system keeps for
+		// whoever has it open now, and then the directory if it is empty.
+		_ = os.Remove(filepath.Join(l.dir, scanLockFile))
+		err = os.Remove(l.dir)
 	}
 	if err == nil || errors.Is(err, errNotHeld) {
 		_ = os.Remove(l.record)
@@ -232,16 +239,22 @@ func (l *layout) remove() {
 
 // sweep removes the layouts that were left: those a record names, that are
 // directories of the server's user, and whose lock is free. It goes with
-// the process that held it.
-func (p scanPlace) sweep() {
+// the process that held it. It ends with ctx, and waits no longer than a
+// check does, whatever the number of the records.
+func (p scanPlace) sweep(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, ownLockWait)
+	defer cancel()
 	entries, err := os.ReadDir(p.records)
 	if err != nil {
 		return
 	}
 	for _, e := range entries {
+		if ctx.Err() != nil {
+			return // the next sweep goes on
+		}
 		// Removed after the lock of the records is free again: checks that
 		// make theirs do not wait for it.
-		if l := p.left(e); l != nil {
+		if l := p.left(ctx, e); l != nil {
 			l.remove()
 		}
 	}
@@ -249,13 +262,11 @@ func (p scanPlace) sweep() {
 
 // left decides about one record. It returns the layout, held, when that was
 // left, and removes a record that tells of nothing.
-func (p scanPlace) left(e fs.DirEntry) *layout {
+func (p scanPlace) left(ctx context.Context, e fs.DirEntry) *layout {
 	half := strings.HasPrefix(e.Name(), "."+scanDirPrefix)
 	if !half && !isScanDir(e.Name()) {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), ownLockWait)
-	defer cancel()
 	release, err := dirlock.Lock(ctx, p.records, scanLockFile)
 	if err != nil {
 		return nil
@@ -300,7 +311,7 @@ func (p scanPlace) left(e fs.DirEntry) *layout {
 		_ = os.Remove(record)
 		return nil
 	}
-	try, stop := context.WithTimeout(context.Background(), leftLockWait)
+	try, stop := context.WithTimeout(ctx, leftLockWait)
 	defer stop()
 	l, err := hold(try, dir, record)
 	if err != nil {

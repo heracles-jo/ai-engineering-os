@@ -249,7 +249,7 @@ func open(ctx context.Context, root string, g git, s scanner) (*Store, error) {
 		return nil, err
 	}
 	// What a killed server left may be what fills the space.
-	scans.sweep()
+	scans.sweep(ctx)
 	if err := selfTest(ctx, s, scans); err != nil {
 		return nil, err
 	}
@@ -1340,7 +1340,7 @@ func (s *Store) sweepDue() {
 	if due {
 		// The upload that is due does not wait for the removal of what a
 		// killed server laid out, nor for the locks of what is in use.
-		s.sweeping.Go(s.scans.sweep)
+		s.sweeping.Go(func() { s.scans.sweep(context.Background()) })
 		s.sweepAll()
 	}
 }

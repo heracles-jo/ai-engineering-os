@@ -5,7 +5,7 @@
 **이 변경이 보이는 것은 검사에 드는 시간이 준다는 것까지다. "2,000개가 30초 안에 닿는다"는 보이지 않는다**: 바꾼 뒤에도 30초를 넘은 표본이 있다.
 
 ## 시험
-마지막 code는 `e2aa8fc`다(독립 리뷰 1차 뒤의 수정). 첫 code `da235d4`에서 한 것은 그렇게 적었다.
+아래 표는 `e2aa8fc`(독립 리뷰 1차 뒤의 수정)의 것이다. 첫 code `da235d4`에서 한 것은 그렇게 적었다. 그 뒤의 작은 수정에서 다시 돌린 것은 바로 다음 절에 있고, 거기 없는 것은 다시 돌리지 않았다.
 
 | 무엇 | 어디 | 결과 | 파일 |
 |---|---|---|---|
@@ -20,6 +20,19 @@
 | **화면의 검사(`make web-check`)** | Mac 1, 첫 code에서 `make check`의 일부로 | 통과. 그 뒤 화면은 바뀌지 않았다 | |
 
 `linux.sh`를 돌린 뒤에 제품 code는 바뀌지 않았고 test 셋이 더해지거나 엄해졌다.
+
+## 독립 리뷰 2차 뒤의 수정
+먼저 `ef0b2cc`에서 재현했다(Mac 1).
+
+| 지적 | 재현한 것 | 고친 뒤 |
+|---|---|---|
+| 취소된 시작이 `scanner/`의 lock을 계속 기다린다(Codex 관찰, Claude L7) | 1초 뒤 취소, 기록 둘: 60초. 올리기는 취소되면 바로 끝났다(고칠 것이 없었다) | 취소되면 바로 끝난다 |
+| 기록마다 따로 기다린다(Claude L7) | 기다림을 0.5초로 줄이고 기록 20개: 10.5초 | 기록 수와 관계없이 한 번 |
+| lock을 놓은 뒤 이름으로 다시 지운다(Codex 관찰) | 첫 지우기가 실패하면 lock이 비어 있는 채로 두 번째를 했다 | 한 번만 한다. 남으면 다음 치우기의 일이다 |
+| 사본이 남았는데 절차서의 명령이 `nothing is left`라고 한다(Codex 관찰) | 들어갈 수 없는 임시 directory: 기록을 지우고 그렇게 말했다 | 기록을 두고 `cannot look in:`이라고 한다. 사본을 이름으로도 찾는다([rollback.txt](rollback.txt)) |
+| 시작 시험의 마지막 확인에 test가 없다(Claude L9) | 그 확인을 뺀 변형 | test가 검출한다 |
+
+Mac 1에서 차례로: `go test -race ./internal/configrepo`, `./cmd/controlplane`, `./internal/controlplane`, `make docs-check`, `rollback.sh` 통과. 변형은 이 수정에 닿는 것만 돌렸다([mutations_round2.txt](mutations_round2.txt)). 모두 검출했다. Windows의 지우기는 build와 vet만 했다. 통합 test와 `linux.sh`는 이 수정 뒤에 돌리지 않았다.
 
 ## 치우는 쪽과 검사의 경합 (독립 리뷰 1차: Codex M1, Claude M1)
 첫 code에서는 만들어졌고 아직 lock이 없는 directory를 치우는 쪽이 지울 수 있었고, Claude reviewer는 다른 사용자가 그 이름을 가져가 token이 든 올리기 370번 가운데 1번이 받아들여지는 것을 보였다. 고친 것은 ADR-014의 추가 5번이다(차례, 이름과 물건). 확인한 것:

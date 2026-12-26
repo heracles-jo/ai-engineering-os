@@ -6,6 +6,7 @@ Nothing in the working tree is changed (go test -overlay). Exit status 1 when a 
 """
 import concurrent.futures
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -14,7 +15,7 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[4]
 PKG = "internal/configrepo/"
 PLACE, UNIX, STORE, SCAN = (PKG + n for n in ("scanplace.go", "scanplace_unix.go", "store.go", "scan.go"))
-RUN = "TestTheScan|TestAFull|TestAStart|TestTheSweep|TestOpen|TestTheTemporary|TestTheSelfTest|TestTheOwner|TestARecord|TestALink|TestASweep|TestALayout|TestNoSecret|TestAnError|TestWaiting|TestLayouts|TestNoDescriptor"
+RUN = "TestARemoval|TestTheScan|TestAFull|TestAStart|TestTheSweep|TestOpen|TestTheTemporary|TestTheSelfTest|TestTheOwner|TestARecord|TestALink|TestASweep|TestALayout|TestNoSecret|TestAnError|TestWaiting|TestLayouts|TestNoDescriptor"
 
 MUTANTS = [
     # Which directory, and that it is decided once.
@@ -57,10 +58,10 @@ MUTANTS = [
     ("the lock is never released", PLACE, "	l.unlock()\n	if ours", "	if ours"),
     ("the record goes though the layout stays", PLACE, "	if err == nil || errors.Is(err, errNotHeld) {\n", "	if true {\n"),
     # The sweep.
-    ("no sweep before the self-test", STORE, "	scans.sweep()\n", ""),
-    ("a start sweeps twice", STORE, "	scans.sweep()\n", "	scans.sweep()\n	scans.sweep()\n"),
-    ("a running server does not sweep", STORE, "		s.sweeping.Go(s.scans.sweep)\n", ""),
-    ("an upload waits for the sweep", STORE, "s.sweeping.Go(s.scans.sweep)", "s.scans.sweep()"),
+    ("no sweep before the self-test", STORE, "	scans.sweep(ctx)\n", ""),
+    ("a start sweeps twice", STORE, "	scans.sweep(ctx)\n", "	scans.sweep(ctx)\n	scans.sweep(ctx)\n"),
+    ("a running server does not sweep", STORE, "		s.sweeping.Go(func() { s.scans.sweep(context.Background()) })\n", ""),
+    ("an upload waits for the sweep", STORE, "s.sweeping.Go(func() { s.scans.sweep(context.Background()) })", "s.scans.sweep(context.Background())"),
     ("a sweep waits long for what is in use", PLACE, "leftLockWait = 100 * time.Millisecond", "leftLockWait = time.Second"),
     ("a relative place in a record is used", PLACE, "	if !filepath.IsAbs(at) {", "	if false {"),
     ("a sweep follows a record to anything", PLACE, "case !there.IsDir() || !isOwn(there):\n		// Another", "case there == nil:\n		// Another"),
@@ -70,6 +71,10 @@ MUTANTS = [
     ("a half-written record stays", PLACE, "(keyfile.Create).\n		if old {", "(keyfile.Create).\n		if false {"),
     ("a record being written goes", PLACE, "(keyfile.Create).\n		if old {", "(keyfile.Create).\n		if true {"),
     ("a record is old after two seconds", PLACE, "abandonedAfter = 15 * time.Minute", "abandonedAfter = 2 * time.Second"),
+    ("a start's sweep goes on after its cancellation", STORE, "	scans.sweep(ctx)\n", "	scans.sweep(context.Background())\n"),
+    ("a sweep waits for each record", PLACE, "p.left(ctx, e)", "p.left(func() context.Context { c, _ := context.WithTimeout(context.Background(), ownLockWait); return c }(), e)"),
+    ("a removal is repeated without the lock", PLACE, "	if ours && err != nil && lockIsAFile {\n", "	if ours && err != nil {\n		err = removeScanDir(l.dir)\n	}\n	if ours && err != nil && lockIsAFile {\n"),
+    ("the self-test does not look at its place again", SCAN, "	if err := l.intact(); err != nil {", "	if err := l.intact(); false {"),
     # What does not fit.
     ("the commit's write error is ignored", STORE, "neutralName(len(entries))), raw, 0o600); err != nil {", "neutralName(len(entries))), raw, 0o600); false {"),
     ("a neutral copy's write error is ignored", STORE, "neutralName(i)), content, 0o600); err != nil {", "neutralName(i)), content, 0o600); false {"),
@@ -104,16 +109,18 @@ def run(work, number, mutant):
 
 
 def main():
-    with tempfile.TemporaryDirectory() as work, concurrent.futures.ThreadPoolExecutor(3) as pool:
+    # Part of a label, for each argument: only the mutants with one of them.
+    chosen = [m for m in MUTANTS if not sys.argv[1:] or any(a in m[0] for a in sys.argv[1:])]
+    with tempfile.TemporaryDirectory() as work, concurrent.futures.ThreadPoolExecutor(int(os.environ.get("AT_ONCE", "3"))) as pool:
         if run(work, "control", ("control", PLACE, "package configrepo", "package configrepo"))[1] != "SURVIVED":
             sys.exit("control: the unchanged code does not pass")
         print("control: pass", flush=True)
         good = 0
-        for label, state in pool.map(lambda m: run(work, *m), enumerate(MUTANTS)):
+        for label, state in pool.map(lambda m: run(work, *m), enumerate(chosen)):
             good += state.startswith("detected Test")
             print(f"{label}: {state}", flush=True)
-    print(f"{good}/{len(MUTANTS)} detected")
-    sys.exit(good != len(MUTANTS))
+    print(f"{good}/{len(chosen)} detected")
+    sys.exit(good != len(chosen))
 
 
 main()

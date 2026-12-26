@@ -560,7 +560,7 @@ func TestARecordStaysAsLongAsItMayBeNeeded(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s.scans.sweep()
+	s.scans.sweep(context.Background())
 	if left := listed(t, records); !slices.Equal(left, []string{"." + young + ".123", young}) {
 		t.Fatalf("the records left are %v", left)
 	}
@@ -591,7 +591,7 @@ func TestARecordStaysAsLongAsItMayBeNeeded(t *testing.T) {
 	if err := os.Chmod(stuck, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	s.scans.sweep()
+	s.scans.sweep(context.Background())
 	nothingLeft(t, s, temp)
 }
 
@@ -671,6 +671,37 @@ func TestOpenRefusesATemporaryDirectoryOthersCanChange(t *testing.T) {
 			t.Fatal("the store opened without a temporary directory")
 		}
 	})
+}
+
+// What the self-test found counts only if it was found in the place itself,
+// as in a check.
+func TestTheSelfTestLooksAtItsPlaceAgain(t *testing.T) {
+	tempPlace(t)
+	root := t.TempDir()
+	if err := prepareRoot(root); err != nil {
+		t.Fatal(err)
+	}
+	g, err := findGit()
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner, scans := &fakeScanner{}, 0
+	_, err = open(context.Background(), root, g, scannerFunc(func(dir string) ([]finding, error) {
+		found, err := inner.scan(context.Background(), dir)
+		if scans++; scans == 2 {
+			own := filepath.Dir(dir)
+			if err := os.RemoveAll(own); err != nil {
+				t.Error(err)
+			}
+			if err := os.Mkdir(own, 0o700); err != nil {
+				t.Error(err)
+			}
+		}
+		return found, err
+	}))
+	if scans != 2 || !errors.Is(err, ErrScanner) {
+		t.Errorf("after %d scans the store opened with %v", scans, err)
+	}
 }
 
 // The place is decided once, at the start, and made absolute: gitleaks is

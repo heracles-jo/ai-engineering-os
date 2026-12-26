@@ -46,7 +46,7 @@ func TestHelperSweeper(t *testing.T) {
 	if os.Getenv("AEOS_TEST_SWEEP_FOREVER") != "" {
 		go func() {
 			for {
-				p.sweep()
+				p.sweep(context.Background())
 			}
 		}()
 		_, _ = in.ReadString('\n')
@@ -56,7 +56,7 @@ func TestHelperSweeper(t *testing.T) {
 		if _, err := in.ReadString('\n'); err != nil {
 			return
 		}
-		p.sweep()
+		p.sweep(context.Background())
 		_, _ = os.Stdout.WriteString("swept\n")
 	}
 }
@@ -108,7 +108,7 @@ func TestASweepNeverComesBetweenTheRecordAndTheLock(t *testing.T) {
 				s, c := newStore(t), newClient(t)
 				sweep := func() <-chan bool {
 					done := make(chan bool)
-					go func() { s.scans.sweep(); close(done) }()
+					go func() { s.scans.sweep(context.Background()); close(done) }()
 					return done
 				}
 				if who != "the same server" {
@@ -285,7 +285,7 @@ func TestNoSecretIsAcceptedWhateverSweeps(t *testing.T) {
 			}
 		})
 	}
-	loop(s.scans.sweep)
+	loop(func() { s.scans.sweep(context.Background()) })
 	seen := map[string]bool{}
 	loop(func() {
 		entries, _ := os.ReadDir(temp)
@@ -415,7 +415,7 @@ func TestALayoutIsHeldUntilItIsGone(t *testing.T) {
 	}
 	l.remove()
 	leaveLayout(t, s)
-	s.scans.sweep()
+	s.scans.sweep(context.Background())
 	if removals != 2 {
 		t.Errorf("removed %d times", removals)
 	}
@@ -453,7 +453,7 @@ func TestAStartSweepsOnce(t *testing.T) {
 	if _, err := open(context.Background(), s.root, s.git, &fakeScanner{}); err != nil {
 		t.Fatal(err)
 	}
-	if tries != 2 { // held, and again after the lock
+	if tries != 1 {
 		t.Errorf("a start tried %d times to remove what was left", tries)
 	}
 }
@@ -471,7 +471,7 @@ func TestLayoutsInUseDoNotHoldASweepUp(t *testing.T) {
 		defer l.remove()
 	}
 	began := time.Now()
-	s.scans.sweep()
+	s.scans.sweep(context.Background())
 	if took := time.Since(began); took > 4*time.Second {
 		t.Errorf("a sweep past eight layouts in use took %v", took)
 	}
@@ -544,5 +544,90 @@ func TestWaitingForALayoutEndsWithTheCheck(t *testing.T) {
 		t.Errorf("ended with %v (%s)", err, telemetry.Class(err))
 	}
 	unlock()
+	nothingLeft(t, s, temp)
+}
+
+// holdRecords holds the lock of the records, as a process does that was
+// stopped in the middle, with some layouts that were left.
+func holdRecords(t *testing.T, s *Store, left int) {
+	t.Helper()
+	for range left {
+		leaveLayout(t, s)
+	}
+	unlock, err := dirlock.Lock(context.Background(), s.scans.records, scanLockFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(unlock)
+}
+
+// A start and an upload that are cancelled stop waiting for it at once.
+func TestWaitingForTheRecordsEndsWithACancellation(t *testing.T) {
+	tempPlace(t)
+	s, c := newStore(t), newClient(t)
+	c.revision(basic)
+	raw := c.bundle("")
+	holdRecords(t, s, 2)
+	for name, do := range map[string]func(context.Context) error{
+		"a start": func(ctx context.Context) error {
+			_, err := open(ctx, s.root, s.git, &fakeScanner{})
+			return err
+		},
+		"an upload": func(ctx context.Context) error {
+			_, err := s.Receive(ctx, testKey, "", bytes.NewReader(raw))
+			return err
+		},
+	} {
+		ctx, cancel := context.WithCancel(context.Background())
+		time.AfterFunc(time.Second, cancel)
+		began := time.Now()
+		err := do(ctx)
+		if took := time.Since(began); err == nil || took > ownLockWait/2 {
+			t.Errorf("%s that was cancelled ended after %v with %v", name, took, err)
+		}
+	}
+}
+
+// A start waits once for all the records it finds, not for each.
+func TestAStartWaitsOnceForTheRecords(t *testing.T) {
+	tempPlace(t)
+	s := newStore(t)
+	holdRecords(t, s, 20)
+	defer func(was time.Duration) { ownLockWait = was }(ownLockWait)
+	ownLockWait = 500 * time.Millisecond
+	began := time.Now()
+	_, err := open(context.Background(), s.root, s.git, &fakeScanner{})
+	if took := time.Since(began); !errors.Is(err, ErrScanner) || took > 8*ownLockWait {
+		t.Errorf("a start past 20 records ended after %v with %v", took, err)
+	}
+}
+
+// What could not be removed is left to a later sweep: once its lock is free
+// another sweep may hold it.
+func TestARemovalThatFailedIsNotRepeatedWithoutTheLock(t *testing.T) {
+	temp := tempPlace(t)
+	s := newStore(t)
+	l, err := s.scans.make(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, filepath.Join(l.dir, "x"), "x")
+	tries := 0
+	removeScanDir = func(dir string) error {
+		tries++
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+		if unlock, err := dirlock.Lock(ctx, dir, scanLockFile); err == nil {
+			t.Error("removed by name while the lock was free for another sweep")
+			unlock()
+		}
+		return fs.ErrPermission
+	}
+	l.remove()
+	removeScanDir = os.RemoveAll
+	if tries != 1 || len(listed(t, l.dir)) != 1 || len(listed(t, filepath.Join(s.root, "scanner"))) != 1 {
+		t.Errorf("after %d tries %v is left, and the records %v", tries, listed(t, l.dir), listed(t, filepath.Join(s.root, "scanner")))
+	}
+	s.scans.sweep(context.Background())
 	nothingLeft(t, s, temp)
 }

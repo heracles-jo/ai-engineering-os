@@ -69,8 +69,12 @@ killed; start old; state "1 1"
 # What must stay: a directory no record tells of, and a link a record tells of.
 mkdir "$TMPDIR/aeos-scan-other" "$WORK/precious"; touch "$WORK/precious/x"
 L=aeos-scan-00000000000000000000000000000000; ln -s "$WORK/precious" "$TMPDIR/$L"; echo "$TMPDIR" > "$ZZ_ROOT/scanner/$L"
-(cd "$ZZ_ROOT" && sh "$WORK/leftovers.sh"); state "2 1"
+(cd "$ZZ_ROOT" && sh "$WORK/leftovers.sh") | sed "s|$WORK|<work>|"; state "2 1"
 [ -f "$WORK/precious/x" ] && [ -d "$TMPDIR/aeos-scan-other" ]
-rm "$TMPDIR/$L"; (cd "$ZZ_ROOT" && sh "$WORK/leftovers.sh"); state "1 0"
+echo "== a temporary directory that cannot be looked into"
+rm "$TMPDIR/$L"; chmod 000 "$TMPDIR"; (cd "$ZZ_ROOT" && sh "$WORK/leftovers.sh") | sed "s|$WORK|<work>|"; chmod 700 "$TMPDIR"; state "1 1"
+echo "== and once it can: the record goes, the copy no record tells of is named"
+(cd "$ZZ_ROOT" && sh "$WORK/leftovers.sh") | sed "s|$WORK|<work>|"; state "1 0"
+rm -r "$TMPDIR/aeos-scan-other"; (cd "$ZZ_ROOT" && sh "$WORK/leftovers.sh") | grep -v "^/private/tmp/\|^/tmp/"; state "0 0"
 start old
 echo "done"

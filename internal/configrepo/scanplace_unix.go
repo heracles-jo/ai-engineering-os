@@ -8,6 +8,10 @@ import (
 	"syscall"
 )
 
+// lockIsAFile: the lock of a layout is that of the directory itself, and
+// its removal needs no second step (dirlock).
+const lockIsAFile = false
+
 // namesAreSafe says nobody but root and the server's user can rename or
 // remove what the server's user makes in the directory: it is owned by one
 // of the two, and is writable by its owner only or sticky.

@@ -11,9 +11,18 @@ the new build was killed in a scan
   copies: 1, records: 1
 the old build started, checked an upload and stopped
   copies: 1, records: 1
-aeos-scan-00000000000000000000000000000000
+record: aeos-scan-00000000000000000000000000000000
+<work>/tmp/aeos-scan-00000000000000000000000000000000
+<work>/tmp/aeos-scan-other
   copies: 2, records: 1
-nothing is left
+== a temporary directory that cannot be looked into
+record: aeos-scan-00000000000000000000000000000000
+cannot look in: <work>/tmp
+  copies: 1, records: 1
+== and once it can: the record goes, the copy no record tells of is named
+<work>/tmp/aeos-scan-other
   copies: 1, records: 0
+nothing is left
+  copies: 0, records: 0
 the old build started, checked an upload and stopped
 done

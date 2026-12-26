@@ -71,7 +71,7 @@ func TestAStartLeavesAnotherUsersDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustWrite(t, filepath.Join(s.root, "scanner", name), temp+"\n")
-	s.scans.sweep()
+	s.scans.sweep(context.Background())
 	if _, err := os.Lstat(filepath.Join(dir, "x")); err != nil {
 		t.Errorf("a sweep removed another user's file: %v", err)
 	}
@@ -95,7 +95,7 @@ func TestNoDescriptorStaysOpen(t *testing.T) {
 		}
 		l.remove()
 		leaveLayout(t, s)
-		s.scans.sweep()
+		s.scans.sweep(context.Background())
 	}
 	if after := count(); after > before+20 {
 		t.Errorf("%d descriptors were open, and %d after 40 layouts and sweeps", before, after)

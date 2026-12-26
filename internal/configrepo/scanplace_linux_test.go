@@ -86,7 +86,7 @@ func TestAnotherUserNeverGetsAScan(t *testing.T) {
 			case <-stop:
 				return
 			default:
-				s.scans.sweep()
+				s.scans.sweep(context.Background())
 			}
 		}
 	})
