@@ -27,10 +27,27 @@ const maxScanned = 8 * configspec.MaxFiles
 // hidden name.
 const markFile = ".aeos-dir"
 
+// markOf is the id data says, if data is a mark as the Worker writes it
+// (setMark, newMark): 32 hexadecimal digits in lower case and a line
+// feed, and nothing else. Any other bytes are not the Worker's: it wrote
+// none of them, whatever they look like (Codex round 10, R10-H3: an id in
+// upper case between spaces was read as a mark, and removed as one).
+func markOf(data []byte) (string, bool) {
+	if len(data) != 33 || data[32] != '\n' {
+		return "", false
+	}
+	for _, c := range data[:32] {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return "", false
+		}
+	}
+	return string(data[:32]), true
+}
+
 // mark returns what the mark of the directory says, "" when there is
-// none that the Worker wrote. A mark that could not be read for a reason
-// that may pass is an error: the look is given up, and the record is not
-// begun anew for it.
+// none that the Worker wrote (markOf). A mark that could not be read for
+// a reason that may pass is an error: the look is given up, and the
+// record is not begun anew for it.
 func (t tree) mark() (string, error) {
 	info, err := t.root.Lstat(markFile)
 	switch {
@@ -38,7 +55,7 @@ func (t tree) mark() (string, error) {
 		return "", nil
 	case err != nil:
 		return "", fmt.Errorf("configsync: read the mark of the directory: %w", err)
-	case !info.Mode().IsRegular() || info.Size() > 128:
+	case !info.Mode().IsRegular() || info.Size() != 33:
 		return "", nil
 	}
 	data, _, err := t.read(markFile)
@@ -48,15 +65,19 @@ func (t tree) mark() (string, error) {
 	case err != nil:
 		return "", fmt.Errorf("configsync: read the mark of the directory: %w", err)
 	}
-	return strings.TrimSpace(string(data)), nil
+	id, _ := markOf(data)
+	return id, nil
 }
 
 // setMark marks the directory with the new id. A mark that stands there
 // (of another record: the directory was another's, or the record is new)
 // is removed, and nothing else is: what stands at the name of the mark and
-// is no mark (a directory, a link, a file of another form) is somebody's,
-// and is kept, whole, in the kept directory, replacing nothing (Codex
-// R9-H6: it was removed with all that was in it, on main too).
+// is no mark (a directory, a link, a file of other bytes than the Worker
+// writes) is somebody's, and is kept, whole, in the kept directory,
+// replacing nothing (Codex R9-H6: it was removed with all that was in it,
+// on main too). The mark is removed by its name, right after it was read:
+// a file put at that name in between goes with it (ADR-037, the list of
+// what the Worker removes by a name).
 func (t tree) setMark(id string) error {
 	switch is, err := t.isMark(); {
 	case err != nil:
@@ -77,8 +98,8 @@ func (t tree) setMark(id string) error {
 }
 
 // isMark says whether what stands at the name of the mark is a mark as the
-// Worker writes it (newMark): a regular file that holds an id and nothing
-// else. False where nothing stands there.
+// Worker writes it (markOf): a regular file of exactly those bytes. False
+// where nothing stands there.
 func (t tree) isMark() (bool, error) {
 	info, err := t.root.Lstat(markFile)
 	switch {
@@ -86,15 +107,15 @@ func (t tree) isMark() (bool, error) {
 		return false, nil
 	case err != nil:
 		return false, err
-	case !info.Mode().IsRegular() || info.Size() > 128:
+	case !info.Mode().IsRegular() || info.Size() != 33:
 		return false, nil
 	}
 	data, _, err := t.read(markFile)
 	if err != nil {
 		return false, nil
 	}
-	raw, err := hex.DecodeString(strings.TrimSpace(string(data)))
-	return err == nil && len(raw) == 16, nil
+	_, is := markOf(data)
+	return is, nil
 }
 
 func newMark() (string, error) {
