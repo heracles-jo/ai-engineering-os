@@ -1002,6 +1002,17 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// What was changed here. It is published when the directory
 		// follows the head and the changes are what the look before
 		// found: a file that is being written is not sent half way.
+		//
+		// A look that reads the directory and ends before it compared
+		// what it read with what was found before (settled) knows of no
+		// file that it stayed: it may have read another content in it.
+		// The ages begin anew (Codex R9-M3 in round 12).
+		judged := false
+		defer func() {
+			if !judged {
+				delete(s.ages, sc.ID)
+			}
+		}()
 		lc, changed, err := t.survey(&l)
 		if err != nil {
 			return err
@@ -1052,6 +1063,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			// What may be published: the ripe changes, all of them or,
 			// when the rest keeps changing, those alone (settled).
 			sub := lc.only(s.settled(sc.ID, l, lc, current))
+			judged = true
 			said := statementOf(l.GitCommit, sub.changes)
 			// Forgotten at its time, or when something else may be sent:
 			// not when nothing may be, for a moment.
@@ -1100,6 +1112,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				s.log.Warn("changes were not published this time", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			}
 			sent := err == nil && became.ID != ""
+			judged = false
 			if lc, _, err = t.survey(&l); err != nil {
 				return err
 			}
@@ -1118,6 +1131,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			// confirmed). What was left when these were sent was left to
 			// be confirmed then, at the first time some of it may go.
 			s.settled(sc.ID, l, lc, current)
+			judged = true
 			break
 		}
 		if changed {
@@ -1194,10 +1208,12 @@ type pathAge struct {
 	// to have stayed: the file was written again, and a writer passes
 	// through the same content at every save (the empty file after its
 	// truncation, the first part of what it writes). Its age begins again,
-	// whatever a glance read in the file in between. Where the inode
+	// whatever a glance read in the file in between, and also when only a
+	// glance saw it so (observed). Where the inode
 	// change time alone is another (the mode, the owner, the links or an
 	// attribute changed, or the file was written and its modification time
-	// set back), the file is read again, by the glance that sees it so
+	// set back before anything saw it), the file is read again, by the
+	// glance that sees it so
 	// (observed) and by the look, and the same content keeps its age: the
 	// age rests on what was read (Codex R11-M1).
 	stamp fileStamp
@@ -1467,16 +1483,19 @@ func earlier2(a, b time.Time) time.Time {
 // change a look found keeps its age unless the glance contradicts it
 // (against), whatever the glance before saw there: a look may have found
 // it between the two, and the writer undone it before either. One the
-// glance saw changed and is consistent with keeps it only when the file
-// still holds what the look found, read as a look reads it, and did not
-// change while it was read: its times or its mode alone changed. One whose
+// glance saw changed and is consistent with keeps it only when it is the
+// very file the look read, with the modification time it had then (else it
+// was written, or somebody set its time: whatever it holds now, and
+// whatever its time is by the next look, what the look found is not known
+// to have stayed: Codex R9-M3 in round 12), and when that file still holds what the look found, read as a look reads it, and did not
+// change while it was read: its mode or an attribute alone changed. One whose
 // path the glance does not know (view.at) keeps it, unread: the next
 // looks read it again.
 //
 // So the age of a file rests on what the Worker read: the same content
-// after every change of the file it saw. What it does not see is content
-// that came and went again between two readings with the modification time
-// set back (ADR-037 C, what remains).
+// in a file it did not see written. What it does not see is content that
+// came and went again between two readings with the modification time set
+// back before either (ADR-037 C, what remains).
 func (s *Syncer) observed(g glimpse, changed map[string]string) {
 	for _, ages := range s.ages {
 		for p, a := range ages {
@@ -1484,7 +1503,11 @@ func (s *Syncer) observed(g glimpse, changed map[string]string) {
 			case contradicts:
 				delete(ages, p)
 			case consistent:
-				if _, ok := changed[p]; ok && !s.holds(p, a.digest) {
+				if _, ok := changed[p]; !ok {
+					continue
+				}
+				o, _ := g.view.at(p)
+				if a.digest != "" && o.stamp.written != a.stamp.written || !s.holds(p, a.digest) {
 					delete(ages, p)
 				}
 			}
@@ -1498,7 +1521,7 @@ func (s *Syncer) observed(g glimpse, changed map[string]string) {
 func (s *Syncer) unwatched(g glimpse) {
 	for _, ages := range s.ages {
 		for p, a := range ages {
-			if o, there := g.view.at(p); a.digest != "" && (there != something || o.stamp != a.stamp.all) {
+			if o, there := g.view.at(p); a.digest != "" && (there != something || o.stamp.all != a.stamp.all) {
 				delete(ages, p)
 			}
 		}

@@ -2981,13 +2981,12 @@ func TestWhatWasNotWatchedIsNotOld(t *testing.T) {
 }
 
 // M3-C(a): a glance that sees a change touched does not forget it when
-// its file still holds what the look found: only its times or its mode
-// changed (the mode is no part of a revision). It forgets it when the file
-// holds something else, cannot be read, was there when it was gone, or
-// when what could not be looked at may be it. Whether the age of what it
-// did not forget goes on is the next look's to say, by the file's stamp
-// (ADR-037 C 4, TestTheAgeOfAFileThatWasOnlyTouched): it begins again
-// when the times were set, and when the mode alone changed too.
+// its file still holds what the look found and has the modification time
+// it had: its mode alone changed (which is no part of a revision). It
+// forgets it when that time is another (whatever the time is by the next
+// look: Codex R9-M3 in round 12), when the file holds something else,
+// cannot be read, was there when it was gone, or when what could not be
+// looked at may be it.
 func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	t.Parallel()
 	e, c := d2(t)
@@ -3001,18 +3000,31 @@ func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	kept := func(p string) bool { return s.ages[scope][p].since.Equal(first) }
 	c.pass(time.Second)
 	touch := func(p string) { s.sawChange(s.glance(), p) }
-	later := time.Now().Add(time.Hour)
-	if err := os.Chtimes(e.path("personal/a.md"), later, later); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.Chmod(e.path("personal/a.md"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	touch("a.md")
 	touch("b.md")
 	if !kept("a.md") || !kept("b.md") {
-		t.Fatalf("times and mode alone: %+v", s.ages[scope])
+		t.Fatalf("the mode alone: %+v", s.ages[scope])
 	}
+	was, err := os.Stat(e.path("personal/a.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := time.Now().Add(time.Hour)
+	for _, at := range []time.Time{later, was.ModTime()} {
+		if err := os.Chtimes(e.path("personal/a.md"), at, at); err != nil {
+			t.Fatal(err)
+		}
+		if at.Equal(later) {
+			touch("a.md")
+		}
+	}
+	if _, ok := s.ages[scope]["a.md"]; ok {
+		t.Fatal("a file whose time a glance saw set kept its age")
+	}
+	e.mustOnce()
 	if os.Geteuid() != 0 {
 		if err := os.Chmod(e.path("personal/a.md"), 0); err != nil {
 			t.Fatal(err)
@@ -3044,9 +3056,9 @@ func TestATouchedChangeKeepsItsAgeWhenItsFileHoldsTheSame(t *testing.T) {
 	delete(g.view.entries, "a.md")
 	delete(g.view.seen, "a.md")
 	g.own[notPath+"more"] = ""
-	was := s.ages[scope]["a.md"]
+	age := s.ages[scope]["a.md"]
 	s.sawChange(g, notPath+"more")
-	if got, ok := s.ages[scope]["a.md"]; !ok || got != was {
+	if got, ok := s.ages[scope]["a.md"]; !ok || got != age {
 		t.Fatalf("what a glance did not see: %+v", s.ages[scope])
 	}
 }
@@ -3471,11 +3483,11 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 		e, _ := d2(t)
 		e.write("personal/a.md", "the first part")
 		e.mustOnce()
-		at := time.Now().Add(time.Hour)
-		if err := os.Chtimes(e.path("personal/a.md"), at, at); err != nil {
+		if err := os.Chmod(e.path("personal/a.md"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		seen := e.syncer.glance()
+		at := time.Now()
 		e.syncer.fault = func(step, path string) error {
 			if step == "hold" {
 				at = at.Add(time.Hour)
@@ -3487,16 +3499,15 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 		if _, ok := e.syncer.ages[e.personal.ID]["a.md"]; ok {
 			t.Fatal("the age was kept though the file changed while it was read")
 		}
-		// Without the change while it is read, the times alone: kept.
+		// Without the change while it is read, the mode alone: kept.
 		e.syncer.fault = nil
 		e.mustOnce()
-		at = at.Add(time.Hour)
-		if err := os.Chtimes(e.path("personal/a.md"), at, at); err != nil {
+		if err := os.Chmod(e.path("personal/a.md"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		e.syncer.sawChange(e.syncer.glance(), "a.md")
 		if _, ok := e.syncer.ages[e.personal.ID]["a.md"]; !ok {
-			t.Fatal("the age was not kept though only the times changed")
+			t.Fatal("the age was not kept though only the mode changed")
 		}
 	})
 }

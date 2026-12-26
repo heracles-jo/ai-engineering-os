@@ -688,12 +688,12 @@ func (v view) at(p string) (observation, presence) {
 
 // observation is what a glance saw at a path: an ordinary file as the
 // look takes it (Mode().IsRegular: the setuid, setgid and sticky bits do
-// not matter) and its size, or something else; and its stamp (stampOf, all
-// of it), as a look takes it.
+// not matter) and its size, or something else; and its stamp (stampOf), as
+// a look takes it.
 type observation struct {
 	regular bool
 	size    int64
-	stamp   string
+	stamp   fileStamp
 }
 
 // ownChanges returns the keys of the owner's own scope that are not what
@@ -858,7 +858,7 @@ func glanceScope(emit func(key, value string), v *view, top *os.Root, name strin
 				continue
 			}
 			if v != nil {
-				v.seen[name] = observation{regular: info.Mode().IsRegular(), size: info.Size(), stamp: stampOf(info).all}
+				v.seen[name] = observation{regular: info.Mode().IsRegular(), size: info.Size(), stamp: stampOf(info)}
 			}
 			emit(name, fmt.Sprintf("%v %d %d%s", info.Mode(), info.Size(), info.ModTime().UnixNano(), inode(info)))
 		}
