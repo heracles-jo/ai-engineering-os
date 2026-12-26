@@ -771,7 +771,7 @@ task의 `delivery.approval`을 `YES`와 이 기록으로 적었다. registry의 
 
 **수.** 묶인 줄 1447 → 1448(BL-281 11 → 12). 항목 284, 열린 것 237, 상태·우선순위·목표·승인 구분마다의 수는 그대로다.
 
-**CI.** `e90486c`의 run 51886138950(event pull_request, 2026-12-26T02:48:03Z에 만들어졌다)은 첫 시도에서 실패했다: job 다섯 가운데 "linux amd64 (go, web, docs)" 하나가 `make check`에서 실패했고 나머지 넷은 성공했다. 실패한 것은 test 하나다: package `internal/worker/configsync`의 `TestSavesThatGoOnDoNotPutOffLooksForGood/a_file_that_keeps_changing`(`run_test.go:1470: a file that kept changing was published 1 times`). 그 job을 한 번 다시 돌렸고(둘째 시도) 성공했다: run은 completed, success이고 job 다섯이 모두 성공이다. 같은 commit이고 그 사이에 바뀐 것은 없다(기록을 적은 agent가 2026-12-26에 `gh run view`와 그 job의 log로 읽었다. 다시 돌린 것은 조정 agent가 전했다). 그 test는 main의 제품 code의 시간에 기대는 test다. `e90486c`는 `context/` 아래의 파일만 바꿨고(`git diff --stat 47b8a6d e90486c -- . ':!context'`가 비어 있다) 이 PR은 그 package를 바꾸지 않는다(`git diff --stat origin/main...HEAD -- internal/worker`가 비어 있다). 그 test의 이름을 지닌 registry의 줄은 찾지 못했다(이름으로 찾았다: 0). 이 기록은 그것을 등록하지 않았다: 조정 agent에게 알렸다. `47b8a6d`의 run 51881593192는 성공이었다(위 절).
+**CI.** `e90486c`의 run 51886138950(event pull_request, 2026-12-26T02:48:03Z에 만들어졌다)은 첫 시도에서 실패했다: job 다섯 가운데 "linux amd64 (go, web, docs)" 하나가 `make check`에서 실패했고 나머지 넷은 성공했다. 실패한 것은 test 하나다: package `internal/worker/configsync`의 `TestSavesThatGoOnDoNotPutOffLooksForGood/a_file_that_keeps_changing`(`run_test.go:1470: a file that kept changing was published 1 times`). 그 job을 한 번 다시 돌렸고(둘째 시도) 성공했다: run은 completed, success이고 job 다섯이 모두 성공이다. 같은 commit이고 그 사이에 바뀐 것은 없다(기록을 적은 agent가 2026-12-26에 `gh run view`와 그 job의 log로 읽었다. 다시 돌린 것은 조정 agent가 전했다). 그 test는 main의 제품 code의 시간에 기대는 test다. `e90486c`는 `context/` 아래의 파일만 바꿨고(`git diff --stat 47b8a6d e90486c -- . ':!context'`가 비어 있다) 이 PR은 그 package를 바꾸지 않는다(`git diff --stat origin/main...HEAD -- internal/worker`가 비어 있다). 그 test의 이름을 지닌 registry의 줄은 찾지 못했다(이름으로 찾았다: 0). 이 기록은 그것을 등록하지 않았다: 조정 agent에게 알렸다. (2026-12-26 고침, 재확인(`cfc2512`)의 Claude reviewer N-1과 Codex CLI R4-L2: 등록했다. BL-086의 줄. 등록하지 않고 둔 것이 틀린 처리였다: 작업 중에 찾았으나 그 task의 범위가 아닌 것은 그 PR이 merge되기 전에 등록한다. 아래 "재확인(cfc2512)의 지적을 고침 (2026-12-26)".) `47b8a6d`의 run 51881593192는 성공이었다(위 절).
 
 **하지 않은 것.** 되돌리기(task P1-004J를 IN_REVIEW로, BL-141과 BL-182를 READY로): 낸 reviewer의 닫음이 났다. BL-109를 가르는 것과 task P1-004K의 DONE, BL-276의 닫음과 task P1-004M의 DONE, O1의 확인이 낸 새 low의 등록: 뒤의 기록이다. 제품 code, test, `docs/`, gate의 파일은 바꾸지 않았다.
 
@@ -802,5 +802,83 @@ task의 `delivery.approval`을 `YES`와 이 기록으로 적었다. registry의 
 | 옮겨 적은 영어 문장의 대조(바뀐 줄과 칸에서 따옴표로 묶인 영어 글을 모두 보고서 열둘의 글에 대어 찾았다. 굵게 적는 표시와 줄바꿈은 무시했다. 앞의 절의 도구는 짧은 인용 뒤에서 따옴표의 짝을 잘못 맞출 수 있어 짝을 차례로 맞추는 것으로 바꿨다) | 찾은 것 201개 가운데 보고서에 없는 것은 21개이고 모두 보고서의 글이 아니다: 절의 이름, 다시 적힌 앞의 글, CI의 job 이름, 규칙 검사의 출력 |
 | 더한 줄의 비공개 정보 검사(`git diff e90486c`의 더한 줄 434개(빈 줄 37개를 포함한다)에서 host 이름, IP 주소, e-mail 주소, 계정 이름, home 경로와 임시 경로, token 꼴을 찾았다) | 나온 것은 이 저장소의 공개 주소 하나뿐이다: task 목록의 한 줄이 통째로 다시 적히면서 함께 든 앞의 글의 PR 댓글 주소다. 낱말 단위로 견주면(`git diff --word-diff`) 더한 글에는 하나도 없다 |
 | `mise exec -- make check` | 돌리지 않았다: `context/` 밖에서 바뀐 것이 없다(`git diff --stat e90486c -- . ':!context'`가 비어 있다) |
+
+작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: 이 절의 commit. 이 commit의 CI run은 올린 뒤에 돈다. (2026-12-26 고침: 이 절의 commit은 `cfc2512`다. 그 뒤 두 reviewer가 그 commit을 다시 보았다(Codex CLI PASS, Claude reviewer FAIL). 그 commit의 CI run 51890325876은 첫 시도에서 성공으로 끝났다: job 다섯 모두 성공, 2026-12-26T03:40:57Z, `gh run view`로 읽었다. 아래 "재확인(cfc2512)의 지적을 고침 (2026-12-26)".)
+
+## 재확인(cfc2512)의 지적을 고침 (2026-12-26)
+
+기록을 쓴 agent의 일이고 독립 리뷰는 따로 받는다. `cfc2512`(위 절의 commit)를 두 reviewer가 다시 보았다(`e90486c..cfc2512`). 보고서 둘은 저장소에 없고 조정 agent의 작업 directory에 있다: 전문을 읽고 옮겼다. 따옴표 안의 영어 문장은 보고서의 글 그대로다(굵게 적는 표시만 뺐다). 판정은 reviewer의 것이고 이 절은 그것을 옮긴다.
+
+| reviewer | 본 것 | 판정 | 제 앞의 지적에 적은 것 | 새 지적 |
+|---|---|---|---|---|
+| Codex CLI | `cfc2512` | "VERDICT: PASS". 끝 줄: "Final disposition — PASS for the requested record diff. All my previous medium findings are closed. The two new lows remain for tracking." | M1, M2, N1, N2, N3, N4 모두 "CLOSED". task P1-004J의 장부에서 확인을 기다리던 low 둘도 닫았다: "I now formally close the remaining two lows on `cfc2512`." | R4-L1(low), R4-L2(low) |
+| Claude reviewer(새 문맥, 기록 확인) | `cfc2512` | "VERDICT: FAIL". "One open item stops the PASS: the flaky test that failed in CI is described in the records and not registered (N-1, medium). Every one of my earlier findings is closed." | M-A, L-1, L-2 "CLOSED". `47b8a6d`의 L2는 "CLOSED (carried by a registry line)" | N-1(medium), L-3(low), L-4(low) |
+
+**B-M4의 닫음에 대한 두 reviewer의 판정.** 둘 다 Codex CLI가 B-M4를 낸 reviewer의 자리에서 낸 처분이 닫는 규칙을 채운다고 냈다. Codex CLI: "I accept the recorded originating-reviewer disposition." "BL-141 and BL-182 may remain VERIFIED_DONE. P1-004J may remain DONE." Claude reviewer: 물음 "M-A: does the Codex CLI disposition meet the closing rule?"에 "Yes." 위 절이 확인하지 못했다고 적어 둔 것(그 처분을 낸 session)에 대해 Claude reviewer는 "I judge that it cannot be established from the repository and that the rule does not ask for it. It is a limit to carry, and the two reviewers' acceptance is how it is carried. This is not a defect."라고 적었고, Codex CLI는 session을 확인하지 않았다고 적었다("I did not independently authenticate reviewer session identities"). 그 한계는 그대로 남는다.
+
+**새 지적마다 한 것.** 처분의 글 전체는 [장부](review_findings.json)의 8차에 있다. "고쳤다"는 닫은 것이 아니다: 낸 reviewer가 닫는다.
+
+| 지적 | reviewer가 적은 것 | 한 것 |
+|---|---|---|
+| Claude reviewer N-1(medium, merge 전에 필요)과 Codex CLI R4-L2(low): 같은 것이다. 심각도는 두 reviewer가 준 그대로 적는다 | Claude reviewer: "N-1 (medium, required before merge): the flaky test seen in CI is unregistered". Codex CLI: "Register the observed failure with its run, test name, retry outcome and investigation trigger, potentially as a compatible BL-086 member. Preserve the uncertainty about its cause." | BL-086에 줄 하나를 더했다(아래 "registry"). 위 절의 "등록하지 않았다"에 날짜를 단 고침을 달았다(이 문서, 인계) |
+| Codex CLI R4-L1(low)과 Claude reviewer L-3(low): 같은 것이다 | Codex CLI: "Preserve the two previous strings in a clearly identified historical disposition field when the ledger is next updated. Keep BL-281 as the current registration." Claude reviewer: "Next time, add a new disposition entry and keep the old one." | 두 장부에서 처분이 바뀐 지적마다 앞의 처분을 통째로 `disposition.earlier`에 두었다(아래 "장부") |
+| Claude reviewer L-4(low) | "No action beyond keeping the wording." | 그 글("다시 돌린 것은 조정 agent가 전했다")을 그대로 두었다. 새로 적은 글도 같은 한정을 지닌다 |
+
+**registry.** 새 항목은 만들지 않았다(조정 agent가 필요하면 쓰라고 준 새 번호는 쓰지 않았다). 항목은 284개 그대로다. 바뀐 항목은 BL-086 하나다.
+
+| 항목 | 한 것 |
+|---|---|
+| BL-086 (READY, Low, `merge`: 그대로) | 줄 하나를 더했다: `PR #58(P1-005C)의 CI에서 본 것 / internal/worker/configsync의 TestSavesThatGoOnDoNotPutOffLooksForGood`(severity low). `description`, `authorization_reading`, `note`에 덧붙였다. 수용 기준은 바꾸지 않았다(첫 문장이 건다). 줄은 58 → 59 |
+| `incremental_checks` | 스물아홉째 기록 |
+
+줄이 지니는 것: run 51886138950, 첫 시도, job "linux amd64 (go, web, docs)", test와 subtest의 이름, 실패의 글(`run_test.go:1470: a file that kept changing was published 1 times`), commit `e90486c`(돈 code는 그 branch에 합쳐져 있던 main `14ac171`의 것이다), 둘째 시도의 통과. **원인은 모른다고 적었다**: Codex CLI의 글 "The available evidence does not establish whether the failure arose from scheduling, the test design or product behavior."를 줄에 옮겼다. 두 reviewer의 심각도(Claude reviewer의 medium은 등록이 없다는 지적의 값, Codex CLI의 low)를 줄과 장부에 낸 그대로 적었다. 줄의 `severity`는 그 실패 자체의 값 low다(Codex CLI가 준 값이고 Claude reviewer도 줄의 값으로 low를 적었다: "I'd keep severity as what the record can honestly say").
+
+함께 적은 사실: PR #50(task P1-003J)은 2026-12-26에 열려 있고 main에 들어가지 않았다(head `533f887`: `gh pr view`). 그 branch에서는 이 subtest가 달리 적혀 있다: main의 `run_test.go` 1470행의 단언(`a file that kept changing was published %d times`)이 없고 게시마다의 내용을 보는 단언이 있다(`git grep`으로 읽었다). 그 PR의 작성 쪽은 고쳐 쓴 subtest가 쓰는 쪽의 박자에 기대어 단언하지 않는다고 말한다: 조정 agent가 전한 것이고 여기서 확인하지 않았다. 줄의 계기: PR #50이 main에 들어간 뒤 main의 그 subtest가 이 꼴로 실패할 수 있는지를 본다. 그 PR이 main에 없는 채로 그 항목의 task가 그 줄에 이르면 그때의 main의 subtest를 되풀이해 돌려 본 결과를 적는다(READY인 항목이 오늘 채울 수 없는 줄을 지니지 않게 적은 길이다: 기록 작성 agent가 더했다).
+
+**BL-086에 둔 까닭.** 그 항목의 제목이 `internal/worker/configsync`를 이름하고, 같은 package의 같은 꼴의 줄이 이미 있다(`PR #56(P1-004K)의 통합 test 실행에서 본 것 / internal/worker/configsync의 시간에 기대는 test`: 다른 test 둘이다). Codex CLI도 그 항목을 들었다. 조정 agent가 함께 보라고 든 BL-056의 묶음 둘(`timing-dependent-tests`, `p1001d-flaky-configsync-under-load`)도 읽었다: 그 둘은 package `internal/worker`와 `internal/gateway`의 test이고, 그 항목은 test 파일만 고치며(원인이 제품 code이면 다른 항목으로 넘긴다) 남은 몫이 줄 넷으로 정해져 task P1-001H에 맡겨져 있다. 심각도: BL-086의 줄은 low이거나 심각도가 없다(medium이 없어 섞이지 않는다: registry 규칙 9). 승인 구분: 원인이 test인지 제품 code인지 모르고, BL-086(`merge`: 기존 구현의 결함 수정과 test 보완)은 둘 다를 지닌다.
+
+**장부.**
+
+| 장부 | 더한 것 | 바꾼 것 |
+|---|---|---|
+| 이 task([`review_findings.json`](review_findings.json)) | 8차(재확인, `cfc2512`: PASS, FAIL). 지적 다섯(Codex CLI R4-L1·R4-L2, Claude reviewer N-1·L-3·L-4)과 관찰 둘 | 열을 `closed_by_reviewer`(8차)로: Codex CLI의 5차의 M1·M2와 6차의 N1–N4, Claude reviewer의 6차의 M-A·L-1·L-2와 5차의 L2(그 일은 BL-281의 줄이 지닌다: `registered_as`). 처분이 바뀐 지적 열여섯에 `disposition.earlier`. rounds 7 → 8, findings 40 → 45, observations 21 → 23 |
+| task P1-004J([`../P1-004J/review_findings.json`](../P1-004J/review_findings.json)) | 11차(이 재확인: 새 지적은 이 장부의 8차에 있다). `closings`의 `accepted_at_recheck` | 둘을 `closed_by_reviewer`(11차)로: Codex CLI의 6차의 low 둘(HANDOFF의 15개, delivery의 여섯 칸). 처분이 바뀐 지적 넷에 `disposition.earlier`. rounds 10 → 11, findings 46 그대로, observations 29 그대로 |
+
+앞의 처분을 남기는 꼴(R4-L1, L-3): `disposition.earlier`는 그 지적이 앞에 지녔던 처분을 통째로 지니는 목록이고 항목마다 `recorded_at`이 그 처분이 적혀 있던 commit(`e90486c`, `cfc2512`)을 적는다. 다른 task의 장부가 이미 쓰는 칸이다. Codex CLI가 없다고 든 둘(`e90486c`의 5차의 Claude reviewer L2의 `member`와 `trigger`)은 그 지적의 `earlier`에 그대로 있다. 8차의 새 지적 다섯 가운데 닫힌 것은 없다(넷은 `fixed`, R4-L2는 `registered`).
+
+**수.** 묶인 줄 1448 → 1449(BL-086 58 → 59). 항목 284, 열린 것 237, 상태·우선순위·목표·승인 구분마다의 수는 그대로다.
+
+**CI.** `cfc2512`의 run 51890325876(event pull_request, 2026-12-26T03:27:02Z에 만들어졌다)은 첫 시도에서 completed, success이고 job 다섯이 모두 성공이다(2026-12-26T03:40:57Z. 기록을 적은 agent가 `gh run view`로 읽었다). `e90486c`의 run 51886138950의 두 시도는 GitHub에 그대로 있다: `gh run view 51886138950 --attempt 1`이 failure(그 job 하나가 failure, 나머지 넷 success)를, 지금의 시도 2가 success를 낸다. 다시 돌리기를 시작한 것은 조정 agent다(조정 agent가 전했다). Codex CLI는 첫 시도의 log를 스스로 읽지 못했다고 적었다("First-attempt verification is incomplete."). Claude reviewer는 읽었다고 적었다.
+
+**하지 않은 것.** 그 subtest를 고치거나 원인을 찾는 것: 이 task의 범위가 아니고 BL-086의 줄이 지닌다. BL-109를 가르는 것과 task P1-004K의 DONE, O1의 자격 있는 닫음과 BL-276의 닫음, task P1-004M의 DONE, O1의 확인이 낸 새 low의 등록: 뒤의 기록이다. 제품 code, test, `docs/`, gate의 파일은 바꾸지 않았다.
+
+**바꾼 파일.**
+
+| 파일 | 무엇을 |
+|---|---|
+| `context/BACKLOG.yaml` | BL-086(줄 하나, 칸의 덧붙임), `incremental_checks`의 스물아홉째 기록 |
+| `review_findings.json`(이 directory) | 8차, 닫힌 열의 처분, `earlier` |
+| `../P1-004J/review_findings.json` | 11차, 닫힌 둘의 처분, `earlier`, `closings`의 덧붙임 |
+| 이 README | 날짜를 단 고침 둘과 이 절 |
+| `../P1-004J/README.md` | 끝의 덧붙임 한 문단 |
+| `context/ACTIVE_TASKS.yaml` | task P1-005C의 `delivery.ci`와 `delivery.review`, task P1-004J의 `delivery.review`에 덧붙임(상태는 그대로다) |
+| `context/HANDOFF.md`, `context/PROJECT_STATUS.md`, `context/audits/2026-12-23_BACKLOG_AUDIT.md` | 이 변경의 글(인계의 첫 줄, 상태 문서의 마지막 줄, 감사 보고서의 "task P1-005C의 기록"의 끝 절)과 앞의 글에 단 날짜를 단 고침 |
+| `registry_rules_check.txt`(이 directory) | 이 tree에서 다시 낸 출력 |
+
+**돌린 것** (이 변경의 tree에서, 2026-12-26).
+
+| 명령 | 결과 |
+|---|---|
+| `python3 context/evidence/OPS-009/registry_rules_check.py` | 종료 상태 0, `registry_rules_check: 284 items, 66 tasks`, `total flagged: 0`. 출력의 `members = 1449`. 쓰는 동안 한 번 걸렸고 고쳤다: R19(BL-086의 새 줄이 검사 target의 이름을 적었다: 줄에서는 이름 없이 적었다) |
+| `python3 context/evidence/OPS-009/conservation_check.py` | 종료 상태 0, `flagged: 0` |
+| 두 검사의 출력과 둔 파일의 견줌(`cmp`) | 다시 돌린 출력이 이 commit의 `registry_rules_check.txt`와 byte까지 같다(이 commit에서 바뀐 파일이다). 보존 검사의 출력은 앞의 `conservation_check.txt`와 byte까지 같아 이 commit에 들어 있지 않다 |
+| `python3 scripts/validate_bundle.py` | 종료 상태 0, `PASS` |
+| `mise exec -- make docs-check` | 종료 상태 0(`Ran 66 tests`, `OK`) |
+| `git diff --check` | 종료 상태 0, 출력 없음 |
+| 두 장부의 글자열 값의 견줌(`e90486c`와 `cfc2512`의 두 장부의 글자열 값마다 지금의 장부의 글자열 값 안에 있는지를 찾았다) | 없는 것 0. `e90486c`: 이 장부 377개(값 그대로 376, 더 긴 값 안에 1), task P1-004J 582개(577, 5). `cfc2512`: 이 장부 456개(455, 1), task P1-004J 615개(614, 1) |
+| 앞의 commit(`cfc2512`)과의 견줌(도구로) | registry: 바뀐 항목은 BL-086 하나이고 상태가 바뀐 것은 없다. 글의 칸은 앞의 값 뒤에 덧붙였고 줄은 뒤에 더했다. `incremental_checks`는 28 → 29이고 앞의 기록은 그대로다. 장부: 앞의 회차와 관찰은 그대로이고, 처분이 바뀐 지적은 이 절이 적은 것뿐이다(이 장부의 열, task P1-004J의 장부의 둘). 그 밖의 바뀜은 `earlier`를 더한 것뿐이다. Markdown: 지워진 글이 없다(바뀐 줄은 모두 앞의 글에 끼워 넣은 것이다) |
+| 옮겨 적은 영어 문장의 대조(바뀐 줄과 칸에서 따옴표로 묶인 영어 글을 모두 보고서 열넷의 글에 대어 찾았다. 굵게 적는 표시와 줄바꿈은 무시했다) | 찾은 것 116개 가운데 보고서에 없는 것은 5개이고 모두 보고서의 글이 아니다: 절의 이름, 장부의 지적 이름, 다시 적힌 앞의 글 |
+| 더한 줄의 비공개 정보 검사(`git diff cfc2512`의 더한 줄 488개(빈 줄 28개를 포함한다)에서 host 이름, IP 주소, e-mail 주소, 계정 이름, home 경로와 임시 경로, token 꼴을 찾았다) | 나온 것은 이 저장소의 공개 주소 하나뿐이다: task 목록의 한 줄이 통째로 다시 적히면서 함께 든 앞의 글의 PR 댓글 주소다. 낱말 단위로 견주면(`git diff --word-diff`) 더한 글에는 하나도 없다 |
+| `mise exec -- make check` | 돌리지 않았다: `context/` 밖에서 바뀐 것이 없다(`git diff --stat cfc2512 -- . ':!context'`가 비어 있다) |
 
 작성자의 확인이고 독립 리뷰가 아니다. **읽은 reviewer가 없는 commit**: 이 절의 commit. 이 commit의 CI run은 올린 뒤에 돈다.

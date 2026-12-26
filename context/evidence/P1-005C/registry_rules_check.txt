@@ -442,7 +442,7 @@ R26 readings (authorization_reading), as the items carry them: 132
       - BL-082 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-084 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 수용 기준의 "소유자 role"은 DB의 role 이름이다. 절차는 시험 DB에서 친다: 운영 DB에 닿지 않는다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
       - BL-085 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: Worker가 state directory의 자리를 판단하는 code를 고친다. 그 directory에 key와 등록 기록이 있어 `merge`로 적었다(key를 읽고 쓰는 방법은 바꾸지 않는다). test는 임시 directory에서 한다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
-      - BL-086 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 2026-12-25(bdaeef6의 재확인 뒤): 줄 하나와 수용 기준의 문장 하나가 왔다(internal/configrepo의 log 줄 하나를 test로 고정하는 것). test를 더하는 일이고 승인된 값이나 결정을 바꾸지 않는다 | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
+      - BL-086 (merge) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 2026-12-25(bdaeef6의 재확인 뒤): 줄 하나와 수용 기준의 문장 하나가 왔다(internal/configrepo의 log 줄 하나를 test로 고정하는 것). test를 더하는 일이고 승인된 값이나 결정을 바꾸지 않는다 2026-12-26(PR #58의 cfc2512의 재확인 뒤): 줄 하나가 왔다(CI에서 한 번 실패한 internal/worker/configsync의 subtest를 다시 보는 것). 보고 적는 일이고, 고친다면 test나 그 package의 code다: 승인된 값이나 결정을 바꾸지 않는다. real_execution과 pending_decision도 다시 읽었고 그대로다(CI와 이 project의 장비에서 돌리는 test다) | real execution: 없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
           smoke: 줄이 적은 test의 범위다(binary smoke)
           두 Mac: 줄이 "실제 두 Mac 재실행: 뒤에 했다"고 적는다: 이미 한 일의 기록이다
       - BL-087 (no) approved value: 없다: 수용 기준과 줄 가운데 승인된 ADR이 "승인받는 것"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 | real execution: 없다: 한 단계 내린 schema는 시험 DB에서 만든다. 운영 DB에 닿지 않고 migration 파일을 고치지 않는다 | pending decision: 없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다
@@ -654,7 +654,7 @@ counts:
       open_target_관련 모듈 변경 시 = 22
       open_with_task = 44
       tasks_linked = 25
-      members = 1448
+      members = 1449
       candidates_registered = 379
       tasks = 66
 not checked by a program (applied by reading; the reading is in the items):

@@ -35,7 +35,7 @@ PR #37(OPS-007의 나머지)은 2026-12-24에 `main`에 들어왔다(cb37a8b, `m
 
 | 항목 | 수 | 무엇을 센 것인가 |
 |---|---|---|
-| 전체 발견 항목 | 284 | registry의 항목. 영역 조사가 낸 후보 388개를 합친 것에 뒤의 변경이 더한 것이고(task OPS-014의 반영이 36개를, task P1-001E의 기록이 하나를, task OPS-015의 반영이 3개를, task P1-004K의 기록이 셋을, task P1-004M의 기록이 하나를, task P1-004J의 기록이 2개를, task P1-005C의 기록이 4개를 더했다), 항목 안에 묶인 개별 지적·한계는 1441개다(task P1-004K의 기록이 줄 25개를, task P1-004M의 기록이 줄 4개를, task P1-004J의 기록이 줄 26개를, task P1-005C의 기록이 줄 15개를 더했다: 2026-12-25). (2026-12-26 고침, PR #58의 `e90486c`의 재확인의 Codex CLI N2: 1441은 `47b8a6d`까지의 수다. 지금은 1448개다. 그 뒤에 더한 줄은 일곱이다: `e90486c`가 여섯(BL-279에 셋, BL-281에 둘, BL-282에 하나), 그 재확인의 지적을 고친 기록이 하나(BL-281). 항목의 수 284는 그대로다.) 후보 9개는 등록하지 않았다(아래) |
+| 전체 발견 항목 | 284 | registry의 항목. 영역 조사가 낸 후보 388개를 합친 것에 뒤의 변경이 더한 것이고(task OPS-014의 반영이 36개를, task P1-001E의 기록이 하나를, task OPS-015의 반영이 3개를, task P1-004K의 기록이 셋을, task P1-004M의 기록이 하나를, task P1-004J의 기록이 2개를, task P1-005C의 기록이 4개를 더했다), 항목 안에 묶인 개별 지적·한계는 1441개다(task P1-004K의 기록이 줄 25개를, task P1-004M의 기록이 줄 4개를, task P1-004J의 기록이 줄 26개를, task P1-005C의 기록이 줄 15개를 더했다: 2026-12-25). (2026-12-26 고침, PR #58의 `e90486c`의 재확인의 Codex CLI N2: 1441은 `47b8a6d`까지의 수다. 지금은 1448개다. 그 뒤에 더한 줄은 일곱이다: `e90486c`가 여섯(BL-279에 셋, BL-281에 둘, BL-282에 하나), 그 재확인의 지적을 고친 기록이 하나(BL-281). 항목의 수 284는 그대로다.) (2026-12-26, 그 뒤의 기록: 지금은 1449개다. `cfc2512`의 재확인의 지적을 고친 기록이 하나를 더했다(BL-086). 항목의 수는 그대로다.) 후보 9개는 등록하지 않았다(아래) |
 | 이미 해결된 항목 | 20 | VERIFIED_DONE. 그 밖에 SUPERSEDED(대체됨) 6 |
 | 중복 항목 | 4 | DUPLICATE. 그 밖에 두 영역 이상이 낸 같은 일을 하나로 합친 항목이 40개다 |
 | 실제 미해결 항목 | 237 | READY 24, PARTIALLY_IMPLEMENTED 4, SCHEDULED 77, BLOCKED 27, NEEDS_APPROVAL 105. 우선순위: Critical 2, High 42, Medium 89, Low 96, Enhancement 8 |
@@ -1278,6 +1278,18 @@ PR #58의 재확인 둘이 `e90486c`에서 FAIL을 냈다(Codex CLI: 앞의 medi
 - **하지 않은 것.** BL-109를 가르는 것과 task P1-004K의 DONE, BL-276의 닫음과 task P1-004M의 DONE, O1의 확인이 낸 새 low의 등록(뒤의 기록).
 
 수의 변화(`e90486c`의 registry → 지금. 둘 다 284개): 묶인 줄 1447 → 1448(BL-281 11 → 12). 다른 수는 그대로다(열린 것 237, READY 24, PARTIALLY_IMPLEMENTED 4, SCHEDULED 77, BLOCKED 27, NEEDS_APPROVAL 105, VERIFIED_DONE 20, 열린 `merge` 70, 개발 task를 가리키는 열린 항목 44와 그 task 25): "통계"의 표와 그 밖의 수의 문장은 고치지 않았다(요약의 표의 묶인 줄의 수에는 날짜를 단 고침을 달았다: Codex CLI의 N2). 규칙 검사와 보존 검사는 걸린 것 0이다(출력: [`registry_rules_check.txt`](../evidence/P1-005C/registry_rules_check.txt), [`conservation_check.txt`](../evidence/P1-005C/conservation_check.txt)). `incremental_checks`에 스물여덟째 기록을 더했다.
+
+### 재확인(cfc2512)의 지적을 고침 (2026-12-26)
+
+이 절은 registry에서 바뀐 것만 적는다. 한 일과 지적마다의 처분은 [증거 README](../evidence/P1-005C/README.md)의 같은 이름의 절과 두 장부에 있다. 기록을 쓴 agent의 일이고 독립 리뷰는 따로 받는다.
+
+PR #58의 재확인이 `cfc2512`에서 났다(Codex CLI: PASS, 새 low 2. 새 문맥의 Claude reviewer: FAIL, 새 medium 1, low 2. 둘 다 제 앞의 지적은 모두 닫았다). registry에 닿는 지적은 하나다.
+
+- **BL-086에 줄 하나를 더했다. 새 항목은 없다.** `PR #58(P1-005C)의 CI에서 본 것 / internal/worker/configsync의 TestSavesThatGoOnDoNotPutOffLooksForGood`(severity low). PR #58의 `e90486c`의 CI run 51886138950의 첫 시도에서 그 subtest가 실패했고(`run_test.go:1470: a file that kept changing was published 1 times`) 그 job을 한 번 다시 돌려 통과했다. 위 절의 기록은 그것을 적으면서 등록하지 않았다: Claude reviewer가 medium으로(N-1, merge 전에 필요), Codex CLI가 low로(R4-L2) 냈다(ADR-036 적용 세부 5: 작업 중에 찾았으나 그 task의 범위가 아닌 것은 그 PR이 merge되기 전에 등록한다). 두 심각도를 낸 그대로 적었다. 원인(scheduling, test의 짜임, 제품의 동작)은 모른다고 줄에 적었다. 계기: PR #50(task P1-003J)이 `main`에 들어간 뒤 `main`의 그 subtest를 본다.
+- **그 항목에 둔 까닭.** 제목이 `internal/worker/configsync`를 이름하고 같은 꼴의 줄(PR #56의 실행에서 본 그 package의 시간에 기대는 test의 실패)이 이미 있다. BL-056의 묶음 둘(`timing-dependent-tests`, `p1001d-flaky-configsync-under-load`)도 읽었다: 다른 package의 test이고 그 항목은 test 파일만 고친다. BL-086의 줄은 low이거나 심각도가 없고(registry 규칙 9), 원인이 test이든 제품 code이든 그 항목이 지닌다(`merge`). 상태(READY), 우선순위, 목표, 승인 구분, 수용 기준은 그대로다.
+- **하지 않은 것.** BL-109를 가르는 것과 task P1-004K의 DONE, BL-276의 닫음과 task P1-004M의 DONE, O1의 확인이 낸 새 low의 등록(뒤의 기록).
+
+수의 변화(`cfc2512`의 registry → 지금. 둘 다 284개): 묶인 줄 1448 → 1449(BL-086 58 → 59). 다른 수는 그대로다(열린 것 237, READY 24, PARTIALLY_IMPLEMENTED 4, SCHEDULED 77, BLOCKED 27, NEEDS_APPROVAL 105, VERIFIED_DONE 20, 열린 `merge` 70, 개발 task를 가리키는 열린 항목 44와 그 task 25): "통계"의 표와 그 밖의 수의 문장은 고치지 않았다(요약의 표의 묶인 줄의 수에는 날짜를 단 글을 더했다). 규칙 검사와 보존 검사는 걸린 것 0이다(출력: [`registry_rules_check.txt`](../evidence/P1-005C/registry_rules_check.txt), [`conservation_check.txt`](../evidence/P1-005C/conservation_check.txt)). `incremental_checks`에 스물아홉째 기록을 더했다.
 
 ## 이름으로 확인한 것 (지시 23 §2)
 
