@@ -4,13 +4,13 @@
 
 [![ci](https://github.com/heracles-jo/ai-engineering-os/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/heracles-jo/ai-engineering-os/actions/workflows/ci.yml)
 
-AI Engineering OS（AEOS、仮称）は、複数のマシンで商用 AI coding CLI を使って行うソフトウェア開発を管理するための self-hosted control plane で、開発中です。Go で書かれた Control Plane が ID、tenant、署名付きの設定 revision、event、監査ログを管理し、各マシンの native Worker が mTLS で Control Plane に接続して、Control Plane が公開した内容を適用します。プロジェクトは 8 段階（P0–P7）のうち P1 にあります。マシンの登録、Worker の接続、設定の同期、最初の console 画面は `main` にあります。AI provider adapter、multi-agent orchestration、agent の監視、Windows 対応は仕様のみで、実装されていません。
+AI Engineering OS（AEOS、仮称）は、複数のマシンで商用 AI coding CLI を使って行うソフトウェア開発のための self-hosted システムです。長期の目標は、自ら発展する AI engineering OS（Self-Evolving AI Engineering OS）です。使うほど個人と組織の知識、経験、判断力、ソフトウェア開発の能力が伸び、すべての自己改善が権限、検証、監査の統制下にあるシステムを指します。プロジェクトは開発の初期で、8 段階（P0–P7）のうち P1 にあり、現在あるのはその目標の基盤です。Go で書かれた Control Plane が ID、tenant、署名付きの設定 revision、event、監査ログを管理し、各マシンの native Worker が mTLS で Control Plane に接続して、Control Plane が公開した内容を適用します。マシンの登録、Worker の接続、設定の同期、最初の console 画面は `main` にあります。AI provider adapter、multi-agent orchestration、agent の監視、Windows 対応、知識システム、自己改善は実装されていません。大半には仕様があり、長期の方向の一部にはまだ仕様がありません（ビジョンの節を参照）。
 
 この文書は英語版 [README.md](README.md) の翻訳です。基準は英語版で、内容が異なる場合は英語版が正しいものです。図の label と code block は英語のままです。このリポジトリの設計文書、ADR、状態の記録は韓国語で書かれています。
 
 ## プロジェクト概要
 
-AEOS は [PRD](docs/PRD.md) に書かれた二つの問題を扱います。Skill、prompt、ルール、MCP の設定をマシン間で手作業でそろえなければならないこと、そして AI ツールごとにセッションと蓄積した経験がばらばらになることです。目標は、複数のマシンと provider にまたがる AI 支援開発を一つの console から運用することで、個人利用から始めて組織へ広げます。
+AEOS は、multi-agent orchestrator、分散したマシンの管理ツール、開発自動化プラットフォームのいずれか一つとしてだけ定義されるものではありません。それらは AEOS の一部です。出発点は [PRD](docs/PRD.md) に書かれた二つの問題です。Skill、prompt、ルール、MCP の設定をマシン間で手作業でそろえなければならないこと、そして AI ツールごとにセッションと蓄積した経験がばらばらになることです。PRD の目標は、複数のマシンと provider にまたがる AI 支援開発を一つの console から運用し、プロジェクトと個人の知識を蓄積することで、個人利用から始めて組織へ広げます。その先の長期の方向はビジョンの節にあります。
 
 このリポジトリは二つの binary を作ります。プログラム自身が名乗る名前は `aeos-controlplane` と `aeos-worker` で、`make build` が作るファイルは `bin/controlplane` と `bin/worker` です。
 
@@ -18,6 +18,22 @@ AEOS は [PRD](docs/PRD.md) に書かれた二つの問題を扱います。Skil
 - `aeos-worker`: マシンを登録し、Control Plane との stream を維持し、所有者の設定に従います。AI task はまだ実行しません。
 
 製品要件は所有者が決めた 30 の方針（[プロジェクト憲章](docs/PROJECT_CONSTITUTION.md)）で、それぞれが [`docs/TRACEABILITY.csv`](docs/TRACEABILITY.csv) で仕様と受け入れテストに対応付けられています。対象外は、local LLM とモデルの学習、既存 AI サービスの UI の複製、ログインや課金の中継、サブスクリプションアカウントの無人利用などです。
+
+## ビジョン
+
+所有者が示した目標は、以下の七つの領域を持つ Self-Evolving AI Engineering OS です。領域の名前は所有者によるもので、設計はこれらを[プロジェクト憲法](docs/PROJECT_CONSTITUTION.md)の政策名で持っています。P0–P1 の基盤を除き、すべての領域は計画であり、製品 code はありません。
+
+| 領域 | 設計での意味 | 設計の根拠 | 状態 |
+|---|---|---|---|
+| Distributed Multi-Agent Orchestration | 複数のマシンと provider の agent を、一つの Control Plane を通して計画し、割り当て、制御します | POL-009, POL-010, [ORCHESTRATION](docs/specifications/ORCHESTRATION.md) | 基盤は進行中 (P1)、provider runtime は計画 (P2)、orchestration は計画 (P3) |
+| Autonomous Software Engineering | 要求から設計、実装、検証、pull request、デプロイを経て学習まで続き、リスクに応じて承認を受けます | POL-021, [SDLC](docs/specifications/SDLC.md) | 計画 (P5) |
+| Adaptive Intelligence | 作業、予算、品質、過去の結果に合わせて調整される routing、自律性、評価 | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | 計画 (P3, P6)。設計では一つの領域として定義されていません |
+| Self-Evolving Knowledge System | 出所とともに収集し、検証し、version を付け、元が変われば stale と表示するか作り直す知識 | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) |
+| Personal Intelligence | 個人 tenant にある一人の記憶、好み、学習 | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md) | 計画 (P4)。パーソナライズにはまだ仕様がありません |
+| Collective Intelligence | チームの記憶、承認を経た共有、そして Skill・戦略・チーム編成を評価して改善すること | POL-013, POL-015, POL-026 | 計画 (P4, P6)。組織の記憶にはまだ仕様がありません |
+| Governed Continuous Self-Improvement | 改善は、評価と承認を経て元に戻せる version 候補です。プラットフォーム自身のリポジトリは隔離して開発し、外部 CI、承認、署名、rollback を経ます | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | 計画 (P5, P6) |
+
+示された方向が仕様を超える箇所は、その差を[指示の記録](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)に書き、該当する Phase で検討します。P1 には要件を一つも加えません。
 
 ## 背景と動機
 
@@ -34,6 +50,7 @@ AEOS は [PRD](docs/PRD.md) に書かれた二つの問題を扱います。Skil
 - **Go-first の modular monolith。** Control Plane の binary 一つと Worker の binary 一つから始め、サービスは既存の interface に沿って後で分割します（[ADR-001](docs/adr/ADR-001.md)）。
 - **主張より証拠。** 結果は、それを出したコマンドとともに記録します。プラットフォームは証拠が裏付ける最も強い検証状態でのみ記述し、mock test は provider 連携として数えません。
 - **段階的な進行。** 各 Phase は、基準を明記した gate で終わります。
+- **統制下の自己改善。** 自己改善は無制限の自己修正ではありません。agent の役割、Skill、prompt、記憶の索引、routing の重み、計画の戦略への変更は version の付いた候補であり、sandbox、holdout での評価、承認、canary を経てはじめて有効になり、元に戻せます。政策 gate、quota、監査、release の有効性は自分では変更せず、セキュリティと中核の変更は独立した人が承認し、どの agent も自分の変更を最終承認しません（[EVOLUTION](docs/specifications/EVOLUTION.md)、POL-027）。P5 と P6 の計画です。
 
 ## 主な機能
 
@@ -67,6 +84,25 @@ AEOS は [PRD](docs/PRD.md) に書かれた二つの問題を扱います。Skil
 | Windows native Worker | cross compile のみ。Windows 向けの実装はありません | 計画 (P2) |
 | 知識と記憶、自律 SDLC、進化、企業向け機能 | 仕様のみ | 計画 (P4–P7) |
 
+## 技術的な差別化
+
+この節の内容はどれも実装されていません。文書ストア、RAG、LLM が書く wiki を超えて設計が知識システムに求めるものと、それぞれの仕様がある場所を示します。作業は P4 で始まります。
+
+| 設計上の要求 | 仕様のある場所 | 状態 |
+|---|---|---|
+| 文書だけでなく経験と作業の結果を蓄積します：作業の checkpoint、実行した episode、事実、手順、好み。元になるのはノートと、承認された code diff、ADR、test、review です | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) |
+| 個人、チーム、組織ごとに記憶を管理します | POL-013、[TENANT](docs/specifications/TENANT.md) | 計画 (P4)。チームと組織の範囲にはまだ仕様がありません |
+| 正確さ、信頼度、鮮度を評価します：公開の前に引用と根拠を検証し、confidence は点数であって事実の判定ではなく、元が変われば派生した知識を stale と表示するか作り直します | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md)、POL-014 | 計画 (P4) |
+| 重複と矛盾を見つけます：取り込みの段階で source の重複を除き、矛盾する項目は reviewer が解決するまでリンクしたまま併存させます | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4) |
+| 型のある entity と edge で知識を結び、各 edge に出所、confidence、有効期間を付けます | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 計画 (P4)。新しい関係の発見と再構成にはまだ仕様がありません |
+| 成功と失敗から学び、既存の知識を新しい経験と結び付けます | POL-006、[ROADMAP](docs/ROADMAP.md) | 計画 (P4, P6)。製品の要求としてはまだ仕様がありません |
+| Skill、prompt、agent の役割、routing、計画の戦略を、評価を経た version 候補として改善します | [EVOLUTION](docs/specifications/EVOLUTION.md)、POL-015 | 計画 (P6)。政策はこの範囲の外です：政策は ADR と所有者の承認で変わります |
+| 個人の知識を権限に基づいて組織と共有します：分類、出所、license、review を伴う明示的な export と import | [TENANT](docs/specifications/TENANT.md)、POL-026 | 計画 (P4, P7)。review には仕様があり、検証を共有の条件とすることには仕様がありません |
+| ユーザーを先回りして、個人に合わせて支援します：明示された目標、event、スケジュールから始まるバックグラウンド実行で、予算と停止スイッチがあり、既定では無効です | [EVOLUTION](docs/specifications/EVOLUTION.md)、POL-017 | 計画 (P6)。パーソナライズにはまだ仕様がありません |
+| 循環を閉じます：改善の結果をもう一度評価し、経験として残します | [EVALUATION](docs/specifications/EVALUATION.md)、[EVOLUTION](docs/specifications/EVOLUTION.md) | 計画 (P6)。評価には仕様があり、結果を経験として残すことには仕様がありません |
+
+流れと範囲は [DIAGRAMS.md の 10 節](docs/architecture/DIAGRAMS.md#10-knowledge-and-experience-flow-planned)と [11 節](docs/architecture/DIAGRAMS.md#11-personal-and-collective-intelligence-planned)に描かれています。AI は知識を提案できますが、根拠のない自分の主張を自分で検証することはできず、信頼されない内容がツールを実行することはありません（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)）。
+
 ## システムアーキテクチャ
 
 実線の箱は `main` にあるものです。破線の箱は計画で、製品 code はありません。
@@ -90,7 +126,8 @@ flowchart TB
     adapters["OS Adapter and AI provider adapters (P2)"]
     sessions["Sessions, runs and monitoring (P2 to P3)"]
     orch["Orchestration with Temporal and NATS (P3)"]
-    knowledge["Knowledge stores (P4)"]
+    knowledge["Memory and knowledge:<br/>sources, graph, vector index, wiki (P4)"]
+    evolution["Evaluation, evolution and proactive runs<br/>(P3 to P6)"]
   end
   browser -->|"HTTPS, session cookie"| api
   browser --> console
@@ -106,11 +143,12 @@ flowchart TB
   api -.-> orch
   orch -.-> workerA
   api -.-> knowledge
+  api -.-> evolution
   classDef future stroke-dasharray: 5 5
-  class adapters,sessions,orch,knowledge future
+  class adapters,sessions,orch,knowledge,evolution future
 ```
 
-P1 のシステムは、Control Plane の binary 一つ、Worker の binary 一つ、PostgreSQL、Git です。目標の設計では、P3 で workflow engine と event bus を、P4 で派生的な知識ストアを加え、すでに module を分けている interface の背後に置きます。目標アーキテクチャと実行の流れは [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) に、そのほかの図は [DIAGRAMS.md](docs/architecture/DIAGRAMS.md) にあります。
+P1 のシステムは、Control Plane の binary 一つ、Worker の binary 一つ、PostgreSQL、Git です。目標の設計では、P3 で workflow engine と event bus を、P4 で派生的な知識ストアを加え、すでに module を分けている interface の背後に置きます。目標アーキテクチャと実行の流れは [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) に、そのほかの図は、計画されている知識と経験の流れ、個人・チーム・組織の範囲を含めて、[DIAGRAMS.md](docs/architecture/DIAGRAMS.md) にあります。評価（P3）と、進化、プロアクティブ実行の scheduler（P6）は、Control Plane の計画中の部分です。
 
 ## 分散 Control Plane と Worker のアーキテクチャ
 
@@ -405,6 +443,8 @@ flowchart LR
 | P5 Autonomous SDLC & Self-Development | pull request と branch 保護の連携、CI による配備、独立したセキュリティ gate | 計画 |
 | P6 Collective Evolution & Proactive | 候補 version の評価、目標の scheduling、費用の最適化 | 計画 |
 | P7 Enterprise Platform | SSO、組織、分離、高可用性、プラットフォーム認証 | 計画 |
+
+ビジョンの領域で見ると次のとおりです。P1 と P2 は分散の基盤（Control Plane、Worker、provider runtime）を作ります。P3 は multi-agent orchestration と、適応的な routing、評価を加えます。P4 は個人とチームの記憶を備えた知識システムを加えます。P5 は自律的なソフトウェア開発と、統制下でのプラットフォーム自身の開発を加えます。P6 は集団的な進化とプロアクティブ実行を加え、プロアクティブ実行は既定で無効です。P7 は組織を加えます。P2 から P7 は始まっていません。
 
 範囲、gate、計画上の見積もりは [ROADMAP.md](docs/ROADMAP.md) に、task は [TASK_CATALOG.md](docs/TASK_CATALOG.md) にあります。次の Phase には、前の gate の条件がすべて満たされた場合にのみ進みます（[ADR-038](docs/adr/ADR-038.md)）。P7 の後の release には所有者の承認が必要です。
 

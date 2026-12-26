@@ -4,13 +4,13 @@
 
 [![ci](https://github.com/heracles-jo/ai-engineering-os/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/heracles-jo/ai-engineering-os/actions/workflows/ci.yml)
 
-AI Engineering OS（AEOS，暂定名）是一个自托管的 control plane，用于管理在多台机器上使用商用 AI coding CLI 进行的软件开发，目前仍在开发中。用 Go 编写的 Control Plane 管理身份、tenant、带签名的配置 revision、event 和审计日志；每台机器上的 native Worker 通过 mTLS 连接 Control Plane，并应用 Control Plane 发布的内容。项目共八个阶段（P0–P7），目前处于 P1。机器注册、Worker 连接、配置同步和最初的 console 页面已在 `main` 上。AI provider adapter、multi-agent orchestration、agent 监控和 Windows 支持只有规格，尚未实现。
+AI Engineering OS（AEOS，暂定名）是一个自托管的系统，用于在多台机器上使用商用 AI coding CLI 进行软件开发。它的长期目标是一个自我演进的 AI engineering OS（Self-Evolving AI Engineering OS）：个人和组织的知识、经验、判断能力和软件开发能力随使用而增长，并且每一次自我改进都处于权限、验证和审计的约束之下。项目处于早期开发阶段，共八个阶段（P0–P7），目前在 P1，现有的部分是这一目标的基础。用 Go 编写的 Control Plane 管理身份、tenant、带签名的配置 revision、event 和审计日志；每台机器上的 native Worker 通过 mTLS 连接 Control Plane，并应用 Control Plane 发布的内容。机器注册、Worker 连接、配置同步和最初的 console 页面已在 `main` 上。AI provider adapter、multi-agent orchestration、agent 监控、Windows 支持、知识系统和自我改进尚未实现：大部分已有规格，长期方向中的一部分还没有规格（见愿景一节）。
 
 本文档是英文版 [README.md](README.md) 的译文。以英文版为准，内容不一致时以英文版为正确。图中的 label 和 code block 保留英文。本仓库的设计文档、ADR 和状态记录以韩语撰写。
 
 ## 项目概览
 
-AEOS 针对 [PRD](docs/PRD.md) 中描述的两个问题：Skill、prompt、规则和 MCP 设置需要在机器之间手工同步；每个 AI 工具的会话和积累的经验彼此分散。目标是在一个 console 中运营跨机器、跨 provider 的 AI 辅助开发，先面向个人使用，再扩展到组织。
+AEOS 并不只是一个 multi-agent orchestrator、分布式机器管理工具或开发自动化平台；这些只是它的组成部分。出发点是 [PRD](docs/PRD.md) 中描述的两个问题：Skill、prompt、规则和 MCP 设置需要在机器之间手工同步；每个 AI 工具的会话和积累的经验彼此分散。PRD 的目标是在一个 console 中运营跨机器、跨 provider 的 AI 辅助开发，并积累项目和个人的知识，先面向个人使用，再扩展到组织。在此之上的长期方向见愿景一节。
 
 本仓库构建两个 binary。程序自称 `aeos-controlplane` 和 `aeos-worker`；`make build` 生成的文件是 `bin/controlplane` 和 `bin/worker`。
 
@@ -18,6 +18,22 @@ AEOS 针对 [PRD](docs/PRD.md) 中描述的两个问题：Skill、prompt、规�
 - `aeos-worker`：注册机器，保持与 Control Plane 的 stream，并遵循所有者的配置。目前不执行任何 AI task。
 
 产品需求是所有者确定的 30 条策略（[项目章程](docs/PROJECT_CONSTITUTION.md)），每一条都在 [`docs/TRACEABILITY.csv`](docs/TRACEABILITY.csv) 中对应到规格和验收用例。非目标包括：local LLM 与模型训练、复制现有 AI 服务的 UI、中转登录或计费、无人值守地使用订阅账号。
+
+## 愿景
+
+所有者提出的目标是一个包含以下七个领域的 Self-Evolving AI Engineering OS。领域名称出自所有者；设计以[项目宪章](docs/PROJECT_CONSTITUTION.md)中的政策名称承载它们。除 P0–P1 的基础之外，所有领域都处于计划阶段，没有产品 code。
+
+| 领域 | 在设计中的含义 | 设计依据 | 状态 |
+|---|---|---|---|
+| Distributed Multi-Agent Orchestration | 通过一个 Control Plane 规划、分配和控制多台机器、多个 provider 上的 agent | POL-009, POL-010, [ORCHESTRATION](docs/specifications/ORCHESTRATION.md) | 基础进行中 (P1)，provider runtime 计划 (P2)，orchestration 计划 (P3) |
+| Autonomous Software Engineering | 从需求经设计、实现、验证、pull request、部署直到学习，并按风险取得批准 | POL-021, [SDLC](docs/specifications/SDLC.md) | 计划 (P5) |
+| Adaptive Intelligence | 按任务、预算、质量和以往结果调整的 routing、自主程度和评估 | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | 计划 (P3, P6)。设计中没有把它定义为一个领域 |
+| Self-Evolving Knowledge System | 带出处采集、经过验证、带 version 的知识；来源变化时标记为 stale 或重新生成 | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) |
+| Personal Intelligence | 个人 tenant 中一个人的记忆、偏好和学习 | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md) | 计划 (P4)。个性化尚无规格 |
+| Collective Intelligence | 团队记忆、经批准的共享，以及对 Skill、策略和团队组合的评估与改进 | POL-013, POL-015, POL-026 | 计划 (P4, P6)。组织记忆尚无规格 |
+| Governed Continuous Self-Improvement | 改进是经过评估和批准、可以回退的 version 候选。平台自身的仓库在隔离环境中开发，并经过外部 CI、批准、签名和 rollback | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | 计划 (P5, P6) |
+
+所提出的方向超出规格的地方，其差异记录在[指示记录](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)中，在相应的 Phase 复核。它不给 P1 增加任何要求。
 
 ## 背景与动机
 
@@ -34,6 +50,7 @@ AEOS 针对 [PRD](docs/PRD.md) 中描述的两个问题：Skill、prompt、规�
 - **Go-first 的 modular monolith。** 从一个 Control Plane binary 和一个 Worker binary 开始，之后沿现有 interface 拆分服务（[ADR-001](docs/adr/ADR-001.md)）。
 - **证据重于主张。** 结果与产生它的命令一起记录。平台只按证据所能支持的最强验证状态来描述，mock test 不算作 provider 集成。
 - **分阶段交付。** 每个 Phase 以写明标准的 gate 结束。
+- **受约束的自我改进。** 自我改进不是无限制的自我修改。对 agent 角色、Skill、prompt、记忆索引、routing 权重或计划策略的更改是带 version 的候选，必须经过 sandbox、基于 holdout 的评估、批准和 canary 之后才生效，并且可以回退。政策 gate、quota、审计和 release 的有效性不由系统自行修改，安全和核心更改由独立的人批准，任何 agent 都不对自己的更改做最终批准（[EVOLUTION](docs/specifications/EVOLUTION.md)，POL-027）。这是 P5 和 P6 的计划。
 
 ## 主要功能
 
@@ -67,6 +84,25 @@ AEOS 针对 [PRD](docs/PRD.md) 中描述的两个问题：Skill、prompt、规�
 | Windows native Worker | 仅能 cross compile，没有 Windows 实现 | 计划 (P2) |
 | 知识与记忆、自主 SDLC、演进、企业功能 | 仅有规格 | 计划 (P4–P7) |
 
+## 技术差异
+
+本节的内容均未实现。这里列出设计在文档存储、RAG 或由 LLM 编写的 wiki 之外对知识系统的要求，以及每项要求的规格所在。这项工作从 P4 开始。
+
+| 设计要求 | 规格所在 | 状态 |
+|---|---|---|
+| 不仅积累文档，还积累经验和工作结果：工作 checkpoint、执行过的 episode、事实、流程和偏好，来源是笔记以及已批准的 code diff、ADR、test 和 review | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) |
+| 按个人、团队和组织管理记忆 | POL-013，[TENANT](docs/specifications/TENANT.md) | 计划 (P4)。团队和组织范围尚无规格 |
+| 评估准确性、可信度和时效性：发布前验证引用和证据，confidence 是分数而不是事实判定，来源变化时把派生知识标记为 stale 或重新生成 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md)，POL-014 | 计划 (P4) |
+| 发现重复和冲突：在采集阶段对 source 去重，相互矛盾的条目保持关联并共存，直到 reviewer 解决 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4) |
+| 用带类型的 entity 和 edge 关联知识，每条 edge 都带出处、confidence 和有效期 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 计划 (P4)。新关系的发现和重构尚无规格 |
+| 从成功和失败中学习，并把已有知识与新经验结合 | POL-006，[ROADMAP](docs/ROADMAP.md) | 计划 (P4, P6)。作为产品要求尚无规格 |
+| 把 Skill、prompt、agent 角色、routing 和计划策略作为经过评估的 version 候选加以改进 | [EVOLUTION](docs/specifications/EVOLUTION.md)，POL-015 | 计划 (P6)。政策不在这个范围内：政策通过 ADR 和所有者的批准变更 |
+| 按权限把个人知识共享给组织：带分类、出处、license 和 review 的显式 export 与 import | [TENANT](docs/specifications/TENANT.md)，POL-026 | 计划 (P4, P7)。review 已有规格，把验证作为共享的条件尚无规格 |
+| 主动并按个人情况支持用户：由明确的目标、event 和日程触发的后台运行，有预算和停止开关，默认关闭 | [EVOLUTION](docs/specifications/EVOLUTION.md)，POL-017 | 计划 (P6)。个性化尚无规格 |
+| 形成闭环：对改进的结果再次评估，并作为经验保留 | [EVALUATION](docs/specifications/EVALUATION.md)，[EVOLUTION](docs/specifications/EVOLUTION.md) | 计划 (P6)。评估已有规格，把结果保留为经验尚无规格 |
+
+流程和范围见 [DIAGRAMS.md 第 10 节](docs/architecture/DIAGRAMS.md#10-knowledge-and-experience-flow-planned)和[第 11 节](docs/architecture/DIAGRAMS.md#11-personal-and-collective-intelligence-planned)。AI 可以提出知识，但不能自行验证自己没有依据的说法，不受信任的内容绝不会运行工具（[KNOWLEDGE](docs/specifications/KNOWLEDGE.md)）。
+
 ## 系统架构
 
 实线框是 `main` 上已有的部分。虚线框是计划中的部分，没有产品 code。
@@ -90,7 +126,8 @@ flowchart TB
     adapters["OS Adapter and AI provider adapters (P2)"]
     sessions["Sessions, runs and monitoring (P2 to P3)"]
     orch["Orchestration with Temporal and NATS (P3)"]
-    knowledge["Knowledge stores (P4)"]
+    knowledge["Memory and knowledge:<br/>sources, graph, vector index, wiki (P4)"]
+    evolution["Evaluation, evolution and proactive runs<br/>(P3 to P6)"]
   end
   browser -->|"HTTPS, session cookie"| api
   browser --> console
@@ -106,11 +143,12 @@ flowchart TB
   api -.-> orch
   orch -.-> workerA
   api -.-> knowledge
+  api -.-> evolution
   classDef future stroke-dasharray: 5 5
-  class adapters,sessions,orch,knowledge future
+  class adapters,sessions,orch,knowledge,evolution future
 ```
 
-P1 的系统由一个 Control Plane binary、一个 Worker binary、PostgreSQL 和 Git 组成。目标设计在 P3 加入 workflow engine 和 event bus，在 P4 加入派生的知识存储，它们都位于已经划分 module 的 interface 之后。目标架构及其执行流程见 [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md)，其他图见 [DIAGRAMS.md](docs/architecture/DIAGRAMS.md)。
+P1 的系统由一个 Control Plane binary、一个 Worker binary、PostgreSQL 和 Git 组成。目标设计在 P3 加入 workflow engine 和 event bus，在 P4 加入派生的知识存储，它们都位于已经划分 module 的 interface 之后。目标架构及其执行流程见 [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md)，其他图（包括计划中的知识与经验流程，以及个人、团队和组织的范围）见 [DIAGRAMS.md](docs/architecture/DIAGRAMS.md)。评估（P3）以及演进和主动运行的 scheduler（P6）是 Control Plane 计划中的部分。
 
 ## 分布式 Control Plane 与 Worker 架构
 
@@ -405,6 +443,8 @@ flowchart LR
 | P5 Autonomous SDLC & Self-Development | pull request 与 branch 保护的集成、CI 部署、独立的安全 gate | 计划 |
 | P6 Collective Evolution & Proactive | 候选 version 的评估、目标 scheduling、成本优化 | 计划 |
 | P7 Enterprise Platform | SSO、组织、隔离、高可用、平台认证 | 计划 |
+
+按愿景领域来看：P1 和 P2 建立分布式基础（Control Plane、Worker、provider runtime）。P3 加入 multi-agent orchestration 以及自适应的 routing 和评估。P4 加入带个人和团队记忆的知识系统。P5 加入自主软件开发和受约束的平台自身开发。P6 加入集体演进和主动运行，主动运行默认关闭。P7 加入组织。P2 到 P7 尚未开始。
 
 范围、gate 和规划用的估算见 [ROADMAP.md](docs/ROADMAP.md)，task 见 [TASK_CATALOG.md](docs/TASK_CATALOG.md)。只有在上一个 gate 的所有条件都满足时才进入下一个 Phase（[ADR-038](docs/adr/ADR-038.md)）。P7 之后的 release 需要所有者批准。
 

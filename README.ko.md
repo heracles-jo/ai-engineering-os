@@ -4,13 +4,13 @@
 
 [![ci](https://github.com/heracles-jo/ai-engineering-os/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/heracles-jo/ai-engineering-os/actions/workflows/ci.yml)
 
-AI Engineering OS(AEOS, 가칭)는 여러 장비에서 상용 AI coding CLI를 써서 하는 소프트웨어 개발을 관리하기 위한 self-hosted control plane이며, 개발 중입니다. Go로 작성한 Control Plane이 신원, tenant, 서명된 설정 revision, event, 감사 기록을 관리하고, 각 장비의 native Worker가 mTLS로 Control Plane에 접속해 Control Plane이 게시한 내용을 적용합니다. 프로젝트는 여덟 단계(P0–P7) 가운데 P1에 있습니다. 장비 등록, Worker 연결, 설정 동기화, 첫 console 화면은 `main`에 있습니다. AI provider adapter, multi-agent orchestration, agent 모니터링, Windows 지원은 명세만 있고 구현되지 않았습니다.
+AI Engineering OS(AEOS, 가칭)는 여러 장비에서 상용 AI coding CLI를 써서 하는 소프트웨어 개발을 위한 self-hosted 시스템입니다. 장기 목표는 스스로 발전하는 AI engineering OS(Self-Evolving AI Engineering OS)입니다. 쓸수록 개인과 조직의 지식, 경험, 판단 능력, 소프트웨어 개발 역량이 자라고, 모든 자가개선이 권한, 검증, 감사의 통제 아래에 있는 시스템입니다. 프로젝트는 개발 초기로 여덟 단계(P0–P7) 가운데 P1에 있으며, 지금 있는 것은 그 목표의 기반입니다. Go로 작성한 Control Plane이 신원, tenant, 서명된 설정 revision, event, 감사 기록을 관리하고, 각 장비의 native Worker가 mTLS로 Control Plane에 접속해 Control Plane이 게시한 내용을 적용합니다. 장비 등록, Worker 연결, 설정 동기화, 첫 console 화면은 `main`에 있습니다. AI provider adapter, multi-agent orchestration, agent 모니터링, Windows 지원, 지식 시스템, 자가개선은 구현되지 않았습니다. 대부분은 명세가 있고, 장기 방향의 일부는 아직 명세가 없습니다(비전 절 참고).
 
 이 문서는 영어 [README.md](README.md)의 번역입니다. 기준 문서는 영어판이며, 두 문서가 다르면 영어판이 맞습니다. 다이어그램의 label과 code block은 영어 그대로 둡니다. 이 저장소의 설계 문서, ADR, 상태 기록은 한국어로 작성되어 있습니다.
 
 ## 프로젝트 개요
 
-AEOS는 [PRD](docs/PRD.md)가 적은 두 가지 문제를 다룹니다. Skill, prompt, 규칙, MCP 설정을 장비 사이에서 손으로 맞춰야 하고, AI 도구마다 세션과 쌓인 경험이 따로 흩어집니다. 목표는 여러 장비와 provider에 걸친 AI 기반 개발을 하나의 console에서 운영하는 것이며, 개인용으로 시작해 조직으로 확장합니다.
+AEOS는 multi-agent orchestrator, 분산 장비 관리 도구, 개발 자동화 플랫폼 가운데 하나로만 정의되지 않습니다. 그것들은 AEOS의 일부입니다. 출발점은 [PRD](docs/PRD.md)가 적은 두 가지 문제입니다. Skill, prompt, 규칙, MCP 설정을 장비 사이에서 손으로 맞춰야 하고, AI 도구마다 세션과 쌓인 경험이 따로 흩어집니다. PRD의 목표는 여러 장비와 provider에 걸친 AI 기반 개발을 하나의 console에서 운영하고 프로젝트와 개인의 지식을 축적하는 것이며, 개인용으로 시작해 조직으로 확장합니다. 그 너머의 장기 방향은 비전 절에 있습니다.
 
 이 저장소는 binary 두 개를 만듭니다. program이 스스로 밝히는 이름은 `aeos-controlplane`과 `aeos-worker`이고, `make build`가 만드는 파일은 `bin/controlplane`과 `bin/worker`입니다.
 
@@ -18,6 +18,22 @@ AEOS는 [PRD](docs/PRD.md)가 적은 두 가지 문제를 다룹니다. Skill, p
 - `aeos-worker`: 장비를 등록하고 Control Plane과의 stream을 유지하며 소유자의 설정을 따릅니다. 아직 AI task를 실행하지 않습니다.
 
 제품 요구사항은 소유자가 정한 정책 30개([프로젝트 헌법](docs/PROJECT_CONSTITUTION.md))이고, 정책마다 명세와 수용 시험이 [`docs/TRACEABILITY.csv`](docs/TRACEABILITY.csv)로 이어집니다. 비목표는 local LLM과 모델 학습, 기존 AI 서비스 UI의 복제, 로그인이나 과금의 중계, 구독 계정의 무인 사용 등입니다.
+
+## 비전
+
+소유자가 밝힌 목표는 아래 일곱 영역을 가진 Self-Evolving AI Engineering OS입니다. 영역의 이름은 소유자의 것이고, 설계는 이를 [프로젝트 헌법](docs/PROJECT_CONSTITUTION.md)의 정책 이름으로 담고 있습니다. P0–P1의 기반을 빼면 모든 영역이 계획이며 제품 code가 없습니다.
+
+| 영역 | 설계에서의 뜻 | 설계 근거 | 상태 |
+|---|---|---|---|
+| Distributed Multi-Agent Orchestration | 여러 장비와 provider의 agent를 하나의 Control Plane을 통해 계획하고 배정하고 제어합니다 | POL-009, POL-010, [ORCHESTRATION](docs/specifications/ORCHESTRATION.md) | 기반은 진행 중 (P1), provider runtime은 계획 (P2), orchestration은 계획 (P3) |
+| Autonomous Software Engineering | 요구사항에서 설계, 구현, 검증, pull request, 배포를 거쳐 학습까지 이어지며, 위험도에 따라 승인을 받습니다 | POL-021, [SDLC](docs/specifications/SDLC.md) | 계획 (P5) |
+| Adaptive Intelligence | 작업, 예산, 품질, 지난 결과에 맞추어 조정되는 routing, 자율성, 평가 | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | 계획 (P3, P6). 설계에 하나의 영역으로 정의되어 있지 않습니다 |
+| Self-Evolving Knowledge System | 출처와 함께 수집하고, 검증하고, version을 매기며, 원본이 바뀌면 stale로 표시하거나 다시 만드는 지식 | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) |
+| Personal Intelligence | 개인 tenant 안에 있는 한 사람의 기억, 선호, 학습 | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md) | 계획 (P4). 개인화는 아직 명세가 없습니다 |
+| Collective Intelligence | 팀 기억, 승인을 거친 공유, 그리고 Skill·전략·팀 조합을 평가해 개선하는 것 | POL-013, POL-015, POL-026 | 계획 (P4, P6). 조직 기억은 아직 명세가 없습니다 |
+| Governed Continuous Self-Improvement | 개선은 평가와 승인을 거치고 되돌릴 수 있는 version 후보입니다. 플랫폼 자신의 저장소는 격리해 개발하며 외부 CI, 승인, 서명, rollback을 거칩니다 | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | 계획 (P5, P6) |
+
+밝힌 방향이 명세를 넘어서는 곳은 그 차이를 [지시 기록](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)에 적어 해당 Phase에서 검토합니다. P1에는 어떤 요구사항도 더하지 않습니다.
 
 ## 배경과 동기
 
@@ -34,6 +50,7 @@ AEOS는 [PRD](docs/PRD.md)가 적은 두 가지 문제를 다룹니다. Skill, p
 - **Go-first modular monolith.** Control Plane binary 하나와 Worker binary 하나로 시작하고, 서비스는 기존 interface를 따라 나중에 분리합니다([ADR-001](docs/adr/ADR-001.md)).
 - **주장보다 증거.** 결과는 그것을 낸 명령과 함께 기록합니다. 플랫폼은 증거가 뒷받침하는 가장 강한 검증 상태로만 적고, mock test는 provider 연동으로 치지 않습니다.
 - **단계별 진행.** 각 Phase는 기준이 명시된 gate로 끝납니다.
+- **통제 아래의 자가개선.** 자가개선은 무제한의 자기 수정이 아닙니다. agent 역할, Skill, prompt, 기억 색인, routing 가중치, 계획 전략의 변경은 version이 붙은 후보이고, sandbox, holdout 평가, 승인, canary를 거친 뒤에야 활성화되며 되돌릴 수 있습니다. 정책 gate, quota, 감사, release의 유효성은 스스로 고치지 않고, 보안과 핵심 변경은 독립된 사람이 승인하며, 어떤 agent도 자기 변경을 최종 승인하지 않습니다([EVOLUTION](docs/specifications/EVOLUTION.md), POL-027). P5와 P6의 계획입니다.
 
 ## 주요 기능
 
@@ -67,6 +84,25 @@ AEOS는 [PRD](docs/PRD.md)가 적은 두 가지 문제를 다룹니다. Skill, p
 | Windows native Worker | cross compile만 됩니다. Windows용 구현은 없습니다 | 계획 (P2) |
 | 지식과 기억, 자율 SDLC, 진화, 기업용 기능 | 명세만 있음 | 계획 (P4–P7) |
 
+## 기술적 차별점
+
+이 절의 어느 것도 구현되어 있지 않습니다. 문서 저장소, RAG, LLM이 쓰는 wiki를 넘어서 설계가 지식 시스템에 요구하는 것과 각 요구가 명세된 곳을 적습니다. 작업은 P4에서 시작합니다.
+
+| 설계 요구 | 명세된 곳 | 상태 |
+|---|---|---|
+| 문서만이 아니라 경험과 작업 결과를 축적합니다: 작업 checkpoint, 실행한 episode, 사실, 절차, 선호. 원천은 노트와 승인된 code diff, ADR, test, review입니다 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) |
+| 개인별, 팀별, 조직별로 기억을 관리합니다 | POL-013, [TENANT](docs/specifications/TENANT.md) | 계획 (P4). 팀과 조직 범위는 아직 명세가 없습니다 |
+| 정확성, 신뢰도, 최신성을 평가합니다: 게시 전에 인용과 근거를 검증하고, confidence는 점수이지 사실 판정이 아니며, 원본이 바뀌면 파생 지식을 stale로 표시하거나 다시 만듭니다 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-014 | 계획 (P4) |
+| 중복과 상충을 찾습니다: 수집 단계에서 source의 중복을 없애고, 서로 모순되는 항목은 reviewer가 해결할 때까지 연결된 채로 함께 둡니다 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4) |
+| 종류가 정해진 entity와 edge로 지식을 잇고, 각 edge에 출처, confidence, 유효 기간을 붙입니다 | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | 계획 (P4). 새 관계의 발견과 재구성은 아직 명세가 없습니다 |
+| 성공과 실패에서 배우고, 기존 지식을 새 경험과 결합합니다 | POL-006, [ROADMAP](docs/ROADMAP.md) | 계획 (P4, P6). 제품 요구로는 아직 명세가 없습니다 |
+| Skill, prompt, agent 역할, routing, 계획 전략을 평가를 거친 version 후보로 개선합니다 | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-015 | 계획 (P6). 정책은 이 범위 밖입니다: 정책은 ADR과 소유자의 승인으로 바뀝니다 |
+| 개인 지식을 권한에 따라 조직과 공유합니다: 분류, 출처, license, review를 갖춘 명시적 export와 import | [TENANT](docs/specifications/TENANT.md), POL-026 | 계획 (P4, P7). review는 명세되어 있고, 검증을 공유의 조건으로 두는 것은 명세가 없습니다 |
+| 사용자를 선제적으로, 개인에 맞추어 지원합니다: 명시된 목표, event, 일정에서 시작하는 배경 실행이며 예산과 중지 스위치가 있고 기본은 꺼짐입니다 | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-017 | 계획 (P6). 개인화는 아직 명세가 없습니다 |
+| 순환을 닫습니다: 개선의 결과를 다시 평가하고 경험으로 남깁니다 | [EVALUATION](docs/specifications/EVALUATION.md), [EVOLUTION](docs/specifications/EVOLUTION.md) | 계획 (P6). 평가는 명세되어 있고, 결과를 경험으로 남기는 것은 명세가 없습니다 |
+
+흐름과 범위는 [DIAGRAMS.md 10절](docs/architecture/DIAGRAMS.md#10-knowledge-and-experience-flow-planned)과 [11절](docs/architecture/DIAGRAMS.md#11-personal-and-collective-intelligence-planned)에 그려져 있습니다. AI는 지식을 제안할 수 있지만 근거 없는 자기 주장을 스스로 검증할 수 없고, 신뢰되지 않는 내용은 도구를 실행하지 못합니다([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)).
+
 ## 시스템 아키텍처
 
 실선 상자는 `main`에 있는 것입니다. 점선 상자는 계획이며 제품 code가 없습니다.
@@ -90,7 +126,8 @@ flowchart TB
     adapters["OS Adapter and AI provider adapters (P2)"]
     sessions["Sessions, runs and monitoring (P2 to P3)"]
     orch["Orchestration with Temporal and NATS (P3)"]
-    knowledge["Knowledge stores (P4)"]
+    knowledge["Memory and knowledge:<br/>sources, graph, vector index, wiki (P4)"]
+    evolution["Evaluation, evolution and proactive runs<br/>(P3 to P6)"]
   end
   browser -->|"HTTPS, session cookie"| api
   browser --> console
@@ -106,11 +143,12 @@ flowchart TB
   api -.-> orch
   orch -.-> workerA
   api -.-> knowledge
+  api -.-> evolution
   classDef future stroke-dasharray: 5 5
-  class adapters,sessions,orch,knowledge future
+  class adapters,sessions,orch,knowledge,evolution future
 ```
 
-P1의 시스템은 Control Plane binary 하나, Worker binary 하나, PostgreSQL, Git입니다. 목표 설계는 P3에 workflow engine과 event bus를, P4에 파생 지식 저장소를 더하며, 이미 module을 나누고 있는 interface 뒤에 둡니다. 목표 아키텍처와 실행 흐름은 [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md)에, 그 밖의 다이어그램은 [DIAGRAMS.md](docs/architecture/DIAGRAMS.md)에 있습니다.
+P1의 시스템은 Control Plane binary 하나, Worker binary 하나, PostgreSQL, Git입니다. 목표 설계는 P3에 workflow engine과 event bus를, P4에 파생 지식 저장소를 더하며, 이미 module을 나누고 있는 interface 뒤에 둡니다. 목표 아키텍처와 실행 흐름은 [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md)에, 그 밖의 다이어그램은, 계획된 지식과 경험의 흐름과 개인·팀·조직 범위를 포함해, [DIAGRAMS.md](docs/architecture/DIAGRAMS.md)에 있습니다. 평가(P3)와 진화, 능동 실행 scheduler(P6)는 Control Plane의 계획된 부분입니다.
 
 ## 분산 Control Plane과 Worker 아키텍처
 
@@ -405,6 +443,8 @@ flowchart LR
 | P5 Autonomous SDLC & Self-Development | pull request와 branch 보호 연동, CI 배포, 독립 보안 gate | 계획 |
 | P6 Collective Evolution & Proactive | 후보 version의 평가, 목표 scheduling, 비용 최적화 | 계획 |
 | P7 Enterprise Platform | SSO, 조직, 격리, 고가용성, 플랫폼 인증 | 계획 |
+
+비전 영역으로 보면 이렇습니다. P1과 P2는 분산 기반(Control Plane, Worker, provider runtime)을 만듭니다. P3는 multi-agent orchestration과 적응형 routing, 평가를 더합니다. P4는 개인과 팀의 기억을 갖춘 지식 시스템을 더합니다. P5는 자율 소프트웨어 개발과 통제 아래의 플랫폼 자체 개발을 더합니다. P6는 집단 진화와 능동 실행을 더하며, 능동 실행은 기본이 꺼짐입니다. P7은 조직을 더합니다. P2부터 P7까지는 시작하지 않았습니다.
 
 범위, gate, 계획용 추정은 [ROADMAP.md](docs/ROADMAP.md)에, task는 [TASK_CATALOG.md](docs/TASK_CATALOG.md)에 있습니다. 다음 Phase에는 앞 gate의 조건이 모두 채워졌을 때만 들어갑니다([ADR-038](docs/adr/ADR-038.md)). P7 뒤의 release에는 소유자의 승인이 필요합니다.
 

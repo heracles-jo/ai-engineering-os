@@ -16,6 +16,8 @@ This document holds the diagrams that the [README](../../README.md) links to ins
 | 7 | Authentication and authorization | [Section 7](#7-authentication-and-authorization) | Implemented |
 | 8 | CI, independent review, merge and quality gates | [README, Development Workflow](../../README.md#development-workflow) | In use |
 | 9 | Roadmap P0 to P7 | [README, Development Roadmap](../../README.md#development-roadmap) | Plan |
+| 10 | Knowledge and experience flow | [Section 10](#10-knowledge-and-experience-flow-planned) | Planned (P4 to P6) |
+| 11 | Personal and collective intelligence | [Section 11](#11-personal-and-collective-intelligence-planned) | Planned (P4 to P7) |
 
 ## 3. Distributed execution across macOS, Linux and Windows
 
@@ -169,3 +171,85 @@ sequenceDiagram
 - A Worker is authenticated differently: by an mTLS client certificate that the gateway checks against its record of issued certificates. That flow is in the README.
 
 Planned and not shown: OIDC and enterprise SSO, a policy engine, approvals bound to scope, risk and expiry ([security specification](../specifications/SECURITY.md)).
+
+## 10. Knowledge and experience flow (planned)
+
+Nothing in this diagram is implemented. It is the target flow of the knowledge system for phases P4 to P6, drawn from the [knowledge](../specifications/KNOWLEDGE.md), [evaluation](../specifications/EVALUATION.md) and [evolution](../specifications/EVOLUTION.md) specifications. Hexagons are governance gates. Elements marked "not yet specified" are the owner's stated direction (instruction 40, third text, in the [instruction record](../../context/audits/2026-12-26_OWNER_INSTRUCTION_40.md)) and have no specification text yet.
+
+```mermaid
+flowchart TD
+  src["Accumulate<br/>sources: notes, approved code diffs, ADRs, tests, reviews<br/>memory: working checkpoints, executed episodes,<br/>facts, procedures, preferences"]
+  g1{{"Gate: consent, scope, licence, classification"}}
+  ingest["Ingest: normalize, deduplicate,<br/>extract candidate facts and entities"]
+  g2{{"Gate: citations and evidence verified<br/>an AI cannot verify its own unsupported facts"}}
+  draft["Unsupported: stays a draft"]
+  publish["Publish a version, typed as fact, hypothesis,<br/>preference, assertion, decision or outdated"]
+  conflict["Contradictions are linked and coexist<br/>until a reviewer resolves them"]
+  relate["Relate: ontology entities and typed edges<br/>with sources, confidence and validity,<br/>projected to graph, vector index and wiki"]
+  restructure["Restructure and combine with new experience<br/>(not yet specified)"]
+  evolve["Evolve: candidate version of a skill, prompt,<br/>agent role, routing weight or plan strategy"]
+  g3{{"Gate: sandbox, evaluation on the same holdout,<br/>approval, canary<br/>the audit trail is preserved"}}
+  active["Active version"]
+  rejected["Rejected or rolled back"]
+  g4{{"Gate: authorization filter before and after search<br/>no all-tenant fallback"}}
+  apply["Apply: retrieval for a task with source links,<br/>ranked by relevance, quality and recency"]
+  proactive["Proactive runs from explicit goals, events and schedules<br/>budgets, one stop switch, off by default"]
+  personal["Personalized support<br/>(not yet specified)"]
+  outcome["Evaluate the outcome: evaluation records,<br/>results over time per agent, model and skill version"]
+  src -.-> g1 -.-> ingest -.-> g2
+  g2 -. "fails" .-> draft
+  g2 -. "passes" .-> publish
+  publish -.-> conflict
+  publish -.-> relate
+  relate -.-> restructure
+  relate -.-> g4
+  active -.-> g4
+  g4 -.-> apply
+  apply -.-> proactive
+  apply -.-> personal
+  apply -.-> outcome
+  proactive -.-> outcome
+  outcome -.-> evolve -.-> g3
+  g3 -. "passes" .-> active
+  g3 -. "fails" .-> rejected
+  outcome -. "kept as experience (not yet specified)" .-> src
+  classDef future stroke-dasharray: 5 5
+  class src,ingest,draft,publish,conflict,relate,restructure,evolve,active,rejected,apply,proactive,personal,outcome,g1,g2,g3,g4 future
+```
+
+- Order. The specification deduplicates at ingestion, before verification. Contradicting items are not removed: they are linked and coexist until a reviewer resolves them.
+- What may evolve. An agent role, a skill, a prompt, memory indexing, routing weights and plan strategies. Policy gates, quotas, audit and release validity are not self-edited, external model weights are not modified, and an independent human approves security and core changes.
+- Permission and privacy. Every source carries consent, scope, licence and classification. Retrieval filters by authorization before and after the search. A user's correction supersedes, and deleting a source invalidates the facts derived from it.
+- Not yet specified. Restructuring existing knowledge and combining it with new experience; personalized support; and one closed loop in which the outcome of an improvement is stored again as experience. The specifications end the delivery chain in "observe, knowledge" ([SDLC](../specifications/SDLC.md)), and the loop is described only for the project's own development ([SELF_DEVELOPMENT_RUNBOOK.md](../SELF_DEVELOPMENT_RUNBOOK.md)).
+
+## 11. Personal and collective intelligence (planned)
+
+The tenant boundary exists today (tenants, memberships, row-level security). No memory or knowledge is stored, so nothing else in this diagram is implemented. It follows the [tenant](../specifications/TENANT.md) and [knowledge](../specifications/KNOWLEDGE.md) specifications and the policies POL-013, POL-015 and POL-026 of the [constitution](../PROJECT_CONSTITUTION.md).
+
+```mermaid
+flowchart LR
+  subgraph ptenant["Personal tenant (default)"]
+    pmem["Personal memory and knowledge:<br/>notes, preferences, learning, work results"]
+  end
+  gate{{"Gate: explicit export and import<br/>classification, provenance, licence, review<br/>approved sharing record"}}
+  subgraph etenant["Enterprise tenant"]
+    subgraph org["Organization"]
+      omem["Organization knowledge<br/>(scope not yet specified)"]
+      subgraph team["Team"]
+        tmem["Team memory<br/>(named by POL-013, scope not yet specified)"]
+        proj["Workspace and project knowledge:<br/>retrieval filtered by tenant, project and authorization"]
+      end
+    end
+  end
+  evo["Collective evolution (P6):<br/>skill, strategy and team-composition candidates<br/>evaluated, then promoted or rolled back"]
+  pmem <-.-> gate
+  gate <-.-> tmem
+  tmem -. "promotion (not yet specified)" .-> omem
+  tmem -.-> evo
+  omem -.-> evo
+  classDef future stroke-dasharray: 5 5
+  class pmem,omem,tmem,proj,evo,gate future
+```
+
+- Specified. A personal tenant by default and the hierarchy tenant, organization, team, workspace, project. Sharing between personal and enterprise memory is an explicit export and import with classification, provenance, licence and review. Graph edges do not cross a scope without an approved sharing record, enterprise data does not flow to personal memory by default, and retrieval never falls back to all tenants.
+- Not yet specified. Team and organization memory as scopes of their own (POL-013 names personal and team memory; organization memory is not named), verification as the precondition of sharing, and promotion from a team to the organization. These are the owner's stated direction and are recorded as differences in the instruction record.

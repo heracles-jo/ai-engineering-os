@@ -4,13 +4,13 @@
 
 [![ci](https://github.com/heracles-jo/ai-engineering-os/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/heracles-jo/ai-engineering-os/actions/workflows/ci.yml)
 
-AI Engineering OS (AEOS, a working name) is a self-hosted control plane, under development, for managing AI-assisted software development with commercial AI coding CLIs across several machines. A Go Control Plane holds identity, tenancy, signed configuration revisions, events and the audit log; a native Worker on each machine connects outbound over mTLS and applies what the Control Plane publishes. The project is in Phase P1 of eight (P0–P7). Machine enrollment, the Worker connection, configuration synchronization and the first console screens are on `main`. AI provider adapters, multi-agent orchestration, agent monitoring and Windows support are specified and not implemented.
+AI Engineering OS (AEOS, a working name) is a self-hosted system for AI-assisted software development with commercial AI coding CLIs across several machines. Its long-term goal is a self-evolving AI engineering OS: a system in which the knowledge, experience, judgement and engineering capability of a person and an organization grow with use, and in which every self-improvement stays under permissions, verification and audit. The project is in early development, in Phase P1 of eight (P0–P7), and what exists today is the foundation of that goal. A Go Control Plane holds identity, tenancy, signed configuration revisions, events and the audit log; a native Worker on each machine connects outbound over mTLS and applies what the Control Plane publishes. Machine enrollment, the Worker connection, configuration synchronization and the first console screens are on `main`. AI provider adapters, multi-agent orchestration, agent monitoring, Windows support, the knowledge system and self-improvement are not implemented: most are specified, and part of the long-term direction is not yet specified (see the Vision section).
 
 English is the base language of this README. Design documents, ADRs and status records in this repository are written in Korean.
 
 ## Project Overview
 
-AEOS addresses two problems described in the [PRD](docs/PRD.md): Skills, prompts, rules and MCP settings are synchronized by hand between machines, and the sessions and experience gathered with each AI tool stay separate. The goal is to operate AI-assisted development from one console, across machines and providers, starting as a single-user installation and extending to organizations.
+AEOS is not meant to be only a multi-agent orchestrator, a manager of distributed machines or a development-automation platform; those are parts of it. The starting point is two problems described in the [PRD](docs/PRD.md): Skills, prompts, rules and MCP settings are synchronized by hand between machines, and the sessions and experience gathered with each AI tool stay separate. The PRD's goal is to operate AI-assisted development from one console, across machines and providers, and to accumulate project and personal knowledge, starting as a single-user installation and extending to organizations. The long-term direction beyond that is in the Vision section.
 
 The repository builds two binaries. The programs call themselves `aeos-controlplane` and `aeos-worker`; the files that `make build` writes are `bin/controlplane` and `bin/worker`.
 
@@ -18,6 +18,22 @@ The repository builds two binaries. The programs call themselves `aeos-controlpl
 - `aeos-worker`: enrolls a machine, keeps a stream to the Control Plane and follows the owner's configuration. It runs no AI task yet.
 
 Product requirements are thirty owner-decided policies in the [project constitution](docs/PROJECT_CONSTITUTION.md), each traced to a specification and an acceptance case in [`docs/TRACEABILITY.csv`](docs/TRACEABILITY.csv). Non-goals include local LLMs and model training, copying the UI of existing AI services, relaying logins or billing, and unattended use of subscription accounts.
+
+## Vision
+
+The owner's stated goal is a self-evolving AI engineering OS with the seven areas below. The area names are the owner's; the design carries them under the policy names of the [project constitution](docs/PROJECT_CONSTITUTION.md). Apart from the P0–P1 foundation, every area is planned and has no product code.
+
+| Area | Meaning in the design | Design source | Status |
+|---|---|---|---|
+| Distributed Multi-Agent Orchestration | Agents on several machines and providers are planned, routed and controlled through one Control Plane | POL-009, POL-010, [ORCHESTRATION](docs/specifications/ORCHESTRATION.md) | Foundation In Progress (P1); provider runtimes Planned (P2); orchestration Planned (P3) |
+| Autonomous Software Engineering | From requirement through design, implementation, verification, pull request and deployment to learning, with approval by risk | POL-021, [SDLC](docs/specifications/SDLC.md) | Planned (P5) |
+| Adaptive Intelligence | Routing, autonomy and evaluation that adjust to the task, budget, quality and past results | POL-006, POL-011, POL-016, [EVALUATION](docs/specifications/EVALUATION.md) | Planned (P3, P6); not defined as one area in the design |
+| Self-Evolving Knowledge System | Knowledge collected with provenance, verified, versioned, and marked stale or regenerated when its source changes | POL-014, [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) |
+| Personal Intelligence | A person's memory, preferences and learning in a personal tenant | POL-001, POL-013, [TENANT](docs/specifications/TENANT.md) | Planned (P4); personalization not yet specified |
+| Collective Intelligence | Team memory, sharing by approval, and evaluated improvement of skills, strategies and team composition | POL-013, POL-015, POL-026 | Planned (P4, P6); organization memory not yet specified |
+| Governed Continuous Self-Improvement | Improvements are versioned candidates that are evaluated, approved and reversible; the platform's own repository is developed in isolation behind external CI, approval, signing and rollback | POL-027, POL-015, [EVOLUTION](docs/specifications/EVOLUTION.md) | Planned (P5, P6) |
+
+Where the stated direction goes beyond the specifications, the difference is recorded in the [instruction record](context/audits/2026-12-26_OWNER_INSTRUCTION_40.md) for review in the phase concerned. It adds no requirement to P1.
 
 ## Motivation
 
@@ -34,6 +50,7 @@ Product requirements are thirty owner-decided policies in the [project constitut
 - **Go-first modular monolith.** One Control Plane binary and one Worker binary; services are split later along existing interfaces ([ADR-001](docs/adr/ADR-001.md)).
 - **Evidence over claims.** Results are recorded with the command that produced them. A platform is described by the strongest verification its evidence supports, and a mock test does not count as a provider integration.
 - **Phased delivery.** Each phase ends at a gate with stated criteria.
+- **Self-improvement under governance.** Self-improvement is not unrestricted self-modification. A change to an agent role, skill, prompt, memory indexing, routing weight or plan strategy is a versioned candidate that passes a sandbox, evaluation on a holdout, approval and a canary before it is active, and it can be rolled back. Policy gates, quotas, audit and release validity are not self-edited, an independent human approves security and core changes, and no agent gives final approval to its own change ([EVOLUTION](docs/specifications/EVOLUTION.md), POL-027). Planned for P5 and P6.
 
 ## Key Features
 
@@ -67,6 +84,25 @@ Status labels used in this README:
 | Windows native Worker | Cross-compiles; no Windows implementation | Planned (P2) |
 | Knowledge and memory, autonomous SDLC, evolution, enterprise features | Specifications only | Planned (P4–P7) |
 
+## Technical Differentiation
+
+Nothing in this section is implemented. It lists what the design requires of the knowledge system beyond a document store, retrieval-augmented generation or an LLM-written wiki, and where each requirement is specified. The work starts in P4.
+
+| Design requirement | Specified in | Status |
+|---|---|---|
+| Accumulates experience and work results, not only documents: working checkpoints, executed episodes, facts, procedures and preferences, drawn from notes and from approved code diffs, ADRs, tests and reviews | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) |
+| Keeps memory per person, team and organization | POL-013, [TENANT](docs/specifications/TENANT.md) | Planned (P4); team and organization scopes not yet specified |
+| Evaluates accuracy, trust and freshness: citations and evidence are verified before publication, confidence is a score and not a truth claim, and derived knowledge is marked stale or regenerated when its source changes | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md), POL-014 | Planned (P4) |
+| Detects duplicates and conflicts: sources are deduplicated at ingestion, and contradicting items stay linked until a reviewer resolves them | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4) |
+| Relates knowledge through typed entities and edges, each with sources, confidence and validity | [KNOWLEDGE](docs/specifications/KNOWLEDGE.md) | Planned (P4); discovery of new relations and restructuring not yet specified |
+| Learns from success and failure, and combines existing knowledge with new experience | POL-006, [ROADMAP](docs/ROADMAP.md) | Planned (P4, P6); not yet specified for the product |
+| Improves skills, prompts, agent roles, routing and plan strategies as evaluated candidate versions | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-015 | Planned (P6). Policies are outside this scope: a policy changes by ADR and the owner's approval |
+| Shares personal knowledge with an organization by permission: explicit export and import with classification, provenance, licence and review | [TENANT](docs/specifications/TENANT.md), POL-026 | Planned (P4, P7); review is specified, verification as a condition of sharing is not |
+| Supports the user proactively and personally: background runs from explicit goals, events and schedules, with budgets and a stop switch, off by default | [EVOLUTION](docs/specifications/EVOLUTION.md), POL-017 | Planned (P6); personalization not yet specified |
+| Closes the loop: the result of an improvement is evaluated again and kept as experience | [EVALUATION](docs/specifications/EVALUATION.md), [EVOLUTION](docs/specifications/EVOLUTION.md) | Planned (P6); evaluation is specified, keeping the result as experience is not |
+
+The flow and the scopes are drawn in [DIAGRAMS.md, section 10](docs/architecture/DIAGRAMS.md#10-knowledge-and-experience-flow-planned) and [section 11](docs/architecture/DIAGRAMS.md#11-personal-and-collective-intelligence-planned). An AI may propose knowledge but cannot verify its own unsupported facts, and untrusted content never runs tools ([KNOWLEDGE](docs/specifications/KNOWLEDGE.md)).
+
 ## System Architecture
 
 Solid boxes are on `main`. Dashed boxes are planned and have no product code.
@@ -90,7 +126,8 @@ flowchart TB
     adapters["OS Adapter and AI provider adapters (P2)"]
     sessions["Sessions, runs and monitoring (P2 to P3)"]
     orch["Orchestration with Temporal and NATS (P3)"]
-    knowledge["Knowledge stores (P4)"]
+    knowledge["Memory and knowledge:<br/>sources, graph, vector index, wiki (P4)"]
+    evolution["Evaluation, evolution and proactive runs<br/>(P3 to P6)"]
   end
   browser -->|"HTTPS, session cookie"| api
   browser --> console
@@ -106,11 +143,12 @@ flowchart TB
   api -.-> orch
   orch -.-> workerA
   api -.-> knowledge
+  api -.-> evolution
   classDef future stroke-dasharray: 5 5
-  class adapters,sessions,orch,knowledge future
+  class adapters,sessions,orch,knowledge,evolution future
 ```
 
-In P1 the system is one Control Plane binary, one Worker binary, PostgreSQL and Git. The target design adds a workflow engine and an event bus in P3 and derived knowledge stores in P4, behind interfaces that already separate the modules. The target architecture and its execution flow are in [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md); further diagrams are in [DIAGRAMS.md](docs/architecture/DIAGRAMS.md).
+In P1 the system is one Control Plane binary, one Worker binary, PostgreSQL and Git. The target design adds a workflow engine and an event bus in P3 and derived knowledge stores in P4, behind interfaces that already separate the modules. The target architecture and its execution flow are in [ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md); further diagrams, including the planned flow of knowledge and experience and the personal, team and organization scopes, are in [DIAGRAMS.md](docs/architecture/DIAGRAMS.md). Evaluation (P3), evolution and the proactive scheduler (P6) are planned parts of the Control Plane.
 
 ## Distributed Control Plane and Worker Architecture
 
@@ -405,6 +443,8 @@ flowchart LR
 | P5 Autonomous SDLC & Self-Development | Pull request and branch protection integration, CI deployment, independent security gate | Planned |
 | P6 Collective Evolution & Proactive | Evaluation of candidate versions, goal scheduling, cost optimization | Planned |
 | P7 Enterprise Platform | SSO, organizations, isolation, high availability, platform certification | Planned |
+
+By vision area: P1 and P2 build the distributed foundation (Control Plane, Workers, provider runtimes). P3 adds multi-agent orchestration with adaptive routing and evaluation. P4 adds the knowledge system with personal and team memory. P5 adds autonomous software engineering and the platform's governed self-development. P6 adds collective evolution and proactive runs, which are off by default. P7 adds organizations. P2 to P7 have not started.
 
 Scope, gates and the planning estimate are in [ROADMAP.md](docs/ROADMAP.md); tasks are in [TASK_CATALOG.md](docs/TASK_CATALOG.md). A phase is entered only when every condition of the previous gate is met ([ADR-038](docs/adr/ADR-038.md)). A release after P7 needs the owner's approval.
 
