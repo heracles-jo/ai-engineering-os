@@ -7,7 +7,9 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -121,5 +123,86 @@ func TestR13TheMarkIsNotSetOverADirectory(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(dir, asideDir)); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a kept directory was made: %v", err)
+	}
+}
+
+// Codex R9-H2, the name of the mark: what stands there is moved aside, and
+// in the instant before the move a directory of the user's took its place.
+// It goes back to its name, once, replacing nothing, and the scope is
+// refused as wherever a directory stands there. Where the name is taken
+// again in that instant the directory stays in the kept directory, whole.
+func TestR13ADirectoryPutAtTheNameOfTheMarkInTheInstantGoesBack(t *testing.T) {
+	t.Parallel()
+	for _, again := range []string{"", "a file", "a directory"} {
+		name := "its name is free"
+		if again != "" {
+			name = again + " took its name"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, map[string]string{"k.md": "K\n"})
+			e.looks(2)
+			mark := e.path("personal/" + markFile)
+			if err := os.WriteFile(mark, []byte("another\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			e.restart()
+			ino, back := uint64(0), false
+			e.syncer.fault = func(step, p string) error {
+				switch {
+				case step == "rename" && ino == 0 && strings.HasPrefix(p, asideDir+"/") && path.Base(p) == markFile:
+					ino = putDirAt(t, mark, "mine\n")
+				case step == "rename" && p == markFile && !back:
+					back = true
+					if again == "a file" {
+						e.write("personal/"+markFile, "later\n")
+					} else if again == "a directory" {
+						e.write("personal/"+markFile+"/later.md", "later\n")
+					}
+				}
+				return nil
+			}
+			if err := e.once(); err == nil {
+				t.Error("the look did not fail")
+			}
+			if ino == 0 {
+				t.Fatal("the name was not come to: the test does not run what it names")
+			}
+			e.syncer.fault = nil
+			e.someLooks(3)
+			kept, err := filepath.Glob(e.path("personal/" + asideDir + "/*/" + markFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			inKept := 0
+			for _, k := range kept {
+				if dirIno(t, k) == ino {
+					inKept++
+				}
+			}
+			if got := holdsUnder(t, e.path("personal"), "mine\n"); len(got) != 1 {
+				t.Errorf("what the directory holds is at %v, want once", got)
+			}
+			st := e.asked(e.personal)
+			refused := st.Unsupported != nil && st.Unsupported.Code == MarkIsDirectory
+			if again == "" {
+				if got := dirIno(t, mark); got != ino || inKept != 0 {
+					t.Errorf("the directory is not at its name (inode %d, was %d; kept %d)", got, ino, inKept)
+				}
+			} else if inKept != 1 {
+				t.Errorf("the directory is not in the kept directory: %v", kept)
+			}
+			if refused != (again != "a file") {
+				t.Errorf("refused %v: %+v", refused, st.Unsupported)
+			}
+			if again != "" {
+				if got := holdsUnder(t, e.path("personal"), "later\n"); len(got) != 1 {
+					t.Errorf("what took the name is at %v, want once", got)
+				}
+			}
+			e.nothingPublished()
+		})
 	}
 }
