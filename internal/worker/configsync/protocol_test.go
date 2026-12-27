@@ -401,7 +401,9 @@ func (c *protoCell) tree() (files map[string]string, empty []string, hidden []st
 			return nil
 		}
 		if top := strings.Split(rel, "/")[0]; top == tmpDir || top == asideDir {
-			hidden = append(hidden, rel)
+			if !tookAway(rel) && (rel != asideDir || keptElse(c.dir)) {
+				hidden = append(hidden, rel)
+			}
 			return nil
 		}
 		if d.IsDir() {

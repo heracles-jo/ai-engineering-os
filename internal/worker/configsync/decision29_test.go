@@ -26,7 +26,8 @@ import (
 // an exchange is refused), in refuse_test.go.
 
 // everything is every entry under dir, with the content of the files: a
-// directory is "/", a link "-> target". Nothing is followed.
+// directory is "/", a link "-> target". Nothing is followed. What the Worker
+// took away (tookAway) is left out.
 func everything(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
@@ -36,6 +37,8 @@ func everything(t *testing.T, dir string) map[string]string {
 		}
 		rel, _ := filepath.Rel(dir, p)
 		switch {
+		case tookAway(rel):
+		case d.Name() == asideDir && !keptElse(filepath.Dir(p)):
 		case d.IsDir():
 			out[rel] = "/"
 		case d.Type()&fs.ModeSymlink != 0:

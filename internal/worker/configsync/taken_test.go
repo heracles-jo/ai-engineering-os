@@ -42,7 +42,7 @@ func keptAside(t *testing.T, dir string) []string {
 type kept struct{ path, content string }
 
 // keptFiles returns the files of the kept directory of a scope:
-// .aeos-kept/<time>-<n>/<path>.
+// .aeos-kept/<time>-<n>/<path>; not those the Worker took away (tookAway).
 func keptFiles(t *testing.T, dir string) []kept {
 	t.Helper()
 	top := filepath.Join(dir, asideDir)
@@ -58,8 +58,9 @@ func keptFiles(t *testing.T, dir string) []kept {
 		if err != nil {
 			return err
 		}
-		_, at, _ := strings.Cut(filepath.ToSlash(rel), "/")
-		out = append(out, kept{path: at, content: fileHolds(t, p)})
+		if _, at, _ := strings.Cut(filepath.ToSlash(rel), "/"); !tookAway(asideDir + "/" + rel) {
+			out = append(out, kept{path: at, content: fileHolds(t, p)})
+		}
 		return nil
 	})
 	if errors.Is(err, os.ErrNotExist) {

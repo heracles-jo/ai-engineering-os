@@ -494,8 +494,33 @@ func (e *env) remove(rel string) {
 	}
 }
 
+// tookAway says of a name under a directory of a scope, or under the one above
+// it, that it is where the Worker keeps what left a path without another
+// taking its place, or something in it (asideDir+"/removed", asideDir+"/withdrawn": owner
+// decision 31). Such a file is none the Worker could not place: the tests of
+// d31_kept_test.go say what is there, and those of what a directory holds after
+// something was done leave it out. A save a test looks for and does not find
+// is lost to it, also where it is there.
+func tookAway(rel string) bool {
+	in := "/" + filepath.ToSlash(rel) + "/"
+	return strings.Contains(in, "/"+asideDir+"/removed"+"/") || strings.Contains(in, "/"+asideDir+"/withdrawn"+"/")
+}
+
+// keptElse says whether the kept directory of the scope's directory dir holds
+// anything but what the Worker took away (tookAway).
+func keptElse(dir string) bool {
+	entries, _ := os.ReadDir(filepath.Join(dir, asideDir))
+	for _, d := range entries {
+		if !tookAway(asideDir + "/" + d.Name()) {
+			return true
+		}
+	}
+	return false
+}
+
 // listing returns every file under the directory configuration is applied
-// to, by path, with its content. A link is listed as "-> target".
+// to, by path, with its content, but for what the Worker took away (tookAway).
+// A link is listed as "-> target".
 func (e *env) listing() map[string]string {
 	e.t.Helper()
 	out := map[string]string{}
@@ -506,6 +531,7 @@ func (e *env) listing() map[string]string {
 		rel, _ := filepath.Rel(e.syncDir, path)
 		rel = filepath.ToSlash(rel)
 		switch {
+		case tookAway(rel):
 		case d.Type()&fs.ModeSymlink != 0:
 			target, _ := os.Readlink(path)
 			out[rel] = "-> " + target
@@ -528,14 +554,18 @@ func (e *env) listing() map[string]string {
 }
 
 // dirs returns every directory under the directory configuration is
-// applied to.
+// applied to, but for what the Worker took away (tookAway).
 func (e *env) dirs() []string {
 	e.t.Helper()
 	var out []string
 	_ = filepath.WalkDir(e.syncDir, func(path string, d fs.DirEntry, err error) error {
 		if err == nil && d.IsDir() && path != e.syncDir {
-			rel, _ := filepath.Rel(e.syncDir, path)
-			out = append(out, filepath.ToSlash(rel))
+			if d.Name() == asideDir && !keptElse(filepath.Dir(path)) {
+				return fs.SkipDir
+			}
+			if rel, _ := filepath.Rel(e.syncDir, path); !tookAway(rel) {
+				out = append(out, filepath.ToSlash(rel))
+			}
 		}
 		return nil
 	})

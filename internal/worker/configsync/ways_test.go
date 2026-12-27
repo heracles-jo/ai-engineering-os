@@ -212,6 +212,18 @@ type wayCell struct {
 	users uint64
 }
 
+// nothingLeft says that no staging directory is left, and nothing in the kept
+// directory but what the Worker took away (tookAway).
+func (c *wayCell) nothingLeft() {
+	c.t.Helper()
+	if _, err := os.Lstat(filepath.Join(c.dir, tmpDir)); err == nil {
+		c.t.Errorf("%s is left", tmpDir)
+	}
+	if keptElse(c.dir) {
+		c.t.Errorf("%s is left", asideDir)
+	}
+}
+
 func waySum(s string) string {
 	if s == "" {
 		return absent
@@ -587,7 +599,7 @@ func TestADirectoryPutThereInTheInstantOfItsRemovalStays(t *testing.T) {
 				if _, marked := c.record().Uncertain["e/x.md"]; !c.journal() || !marked || c.applied {
 					t.Fatalf("the directory the Worker knows was moved away: journal %v, marked %v, applied %v; want the path to wait", c.journal(), marked, c.applied)
 				}
-				if _, err := os.Lstat(filepath.Join(c.dir, asideDir)); err == nil {
+				if keptElse(c.dir) {
 					t.Errorf("%s is left", asideDir)
 				}
 				// The directory is back: the wait ends.
@@ -603,11 +615,7 @@ func TestADirectoryPutThereInTheInstantOfItsRemovalStays(t *testing.T) {
 			if !c.applied {
 				t.Errorf("the revision is not applied: %v", err)
 			}
-			for _, hidden := range []string{tmpDir, asideDir} {
-				if _, err := os.Lstat(filepath.Join(c.dir, hidden)); err == nil {
-					t.Errorf("%s is left", hidden)
-				}
-			}
+			c.nothingLeft()
 			if c.journal() {
 				t.Errorf("the journal is left: %v", err)
 			}
@@ -658,11 +666,7 @@ func TestADirectoryMadeThereInTheInstantOfItsMakingIsNotReplaced(t *testing.T) {
 			if err != nil || !c.applied || fileHoldsOrNone(c.dir, "f/y.md") != "B\n" {
 				t.Fatalf("the application in whose instant the directory was made: %v, applied %v; want it made into that directory", err, c.applied)
 			}
-			for _, hidden := range []string{tmpDir, asideDir} {
-				if _, err := os.Lstat(filepath.Join(c.dir, hidden)); err == nil {
-					t.Errorf("%s is left", hidden)
-				}
-			}
+			c.nothingLeft()
 			if c.journal() {
 				t.Fatal("the journal is left")
 			}
@@ -1349,11 +1353,7 @@ func TestAUsersFileInADirectoryPutThereBeforeTheWorkerLooksStays(t *testing.T) {
 			if got := everything(t, f); len(got) != 2 { // the directory itself, and the file
 				t.Errorf("the user's directory holds more than the user's file: %v", got)
 			}
-			for _, hidden := range []string{tmpDir, asideDir} {
-				if _, err := os.Lstat(filepath.Join(w.dir, hidden)); err == nil {
-					t.Errorf("%s is left", hidden)
-				}
-			}
+			w.nothingLeft()
 			if l := w.record(); len(l.Uncertain) != 0 {
 				t.Errorf("marked: %v", l.Uncertain)
 			}

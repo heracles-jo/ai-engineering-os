@@ -3540,7 +3540,7 @@ func caseBlind(t *testing.T) bool {
 }
 
 // names returns the names of the files under dir, as the directory
-// spells them.
+// spells them, but for what the Worker took away (tookAway).
 func names(t *testing.T, dir string) []string {
 	t.Helper()
 	var out []string
@@ -3548,8 +3548,7 @@ func names(t *testing.T, dir string) []string {
 		if err != nil {
 			return err
 		}
-		if !d.IsDir() && !strings.HasPrefix(d.Name(), ".") {
-			rel, _ := filepath.Rel(dir, p)
+		if rel, _ := filepath.Rel(dir, p); !d.IsDir() && !strings.HasPrefix(d.Name(), ".") && !tookAway(rel) {
 			out = append(out, filepath.ToSlash(rel))
 		}
 		return nil
