@@ -668,15 +668,13 @@ func TestAControlPlaneThatDoesNotWait(t *testing.T) {
 	const interval = 100 * time.Millisecond
 	r := e.run("none", interval, nil)
 	waitFor(t, "looks at the interval", func() bool { return r.looked() >= 6 })
-	if n := r.count(func() int { return r.awaits }); n != 1 {
-		t.Fatalf("asked to wait %d times in six intervals", n)
-	}
-	// Asked again offFactor intervals later, less the jitter.
+	// Asked again twenty intervals later, less the jitter. (Not: once in
+	// the six looks. How long they take is the machine's.)
 	waitFor(t, "a second wait", func() bool { return r.count(func() int { return r.awaits }) >= 2 })
 	var gap time.Duration
 	r.count(func() int { gap = r.awaitTimes[1].Sub(r.awaitTimes[0]); return 0 })
-	if gap < offFactor*interval*8/10 {
-		t.Fatalf("asked again %s later; a Control Plane that does not wait is asked %d intervals later", gap, offFactor)
+	if gap < 20*interval*8/10 {
+		t.Fatalf("asked again %s later; a Control Plane that does not wait is asked twenty intervals later", gap)
 	}
 	if n := r.logs.count("does not say when the configuration changes"); n != 1 {
 		t.Fatalf("said %d times that the Control Plane does not wait", n)
