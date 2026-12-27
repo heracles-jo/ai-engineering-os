@@ -270,7 +270,7 @@ func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 	if err := refusedRoot(scopeID, kind, dir, target, opened); err != nil || dir == "" {
 		return "", err
 	}
-	return waitingIn(dir, target, opened)
+	return waitingIn(scopeID, kind, dir, target, opened)
 }
 
 // waitingFor says, for the status, that the journal left under dir waits for
@@ -292,12 +292,14 @@ func waitingFor(dir, target, how string) string {
 // replaced or made anew). "" where no
 // journal is left, or the Worker takes it up by itself at its next look.
 // So does the journal of an application main's build did not end
-// (errOlderBuild), and one that cannot be read or judged, with what failed.
+// (errOlderBuild), and one that cannot be read or judged, with what failed;
+// and one the Worker cannot end as the directory is (hindered).
 // Where that is asking when the directory was made, the file system gave no
 // answer: ErrUnasked, as the Worker does nothing before it does (Codex
 // R14-M2: the status said nothing). Nothing is done with the journal here.
-func waitingIn(dir, target string, root *os.Root) (string, error) {
-	j, err := (tree{root: root}).ownJournal(dir)
+func waitingIn(scopeID, kind, dir, target string, root *os.Root) (string, error) {
+	t := tree{root: root}
+	j, err := t.ownJournal(dir)
 	switch {
 	case errors.Is(err, errOtherDirectory):
 		return fmt.Sprintf("%s (the directory given is %s)", err, root.Name()), nil
@@ -315,7 +317,12 @@ func waitingIn(dir, target string, root *os.Root) (string, error) {
 		}
 	}
 	if len(paths) == 0 {
-		return "", nil
+		l, err := loadLedger(dir, scopeID, kind)
+		why := t.hindered(kind == "user" && err == nil && !j.ended(l))
+		if why == "" {
+			return "", nil
+		}
+		return "configsync: an application that did not end waits: " + why + ". Nothing is done in this scope until then; the Worker goes on at its next look", nil
 	}
 	sort.Strings(paths)
 	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew). Nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut, nil
@@ -425,6 +432,12 @@ type ScopeStatus struct {
 	// not end waits in this scope for a person, why, and where the way
 	// out is written: the Worker does nothing in the scope until then.
 	Waiting string
+
+	// Kept is what is in the scope's directory and not at its path, for a
+	// person to look at; Taken, what the Worker took away and did not
+	// delete. Both are read from the directory (AskFileSystems).
+	Kept  []KeptItem
+	Taken Taken
 }
 
 // Held is why a file that was in the directory before the Worker kept a
@@ -484,7 +497,8 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 // it (tree.probe), under the lock of the state directory, so that no look
 // of a Worker runs meanwhile. scopes are what ReadStatus read; a refused
 // scope that has no record yet is added. A directory that is not there is
-// not made and not asked.
+// not made and not asked. What each directory holds that is not at its path is
+// read in the same go (keptIn).
 //
 // An error says the question could not be asked (ErrBusy: a Worker held
 // the lock all the while): scopes are returned as they were given.
@@ -521,13 +535,18 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 		var none notDirectory
 		waiting, err := refusedDir(scopeID, kind, dir, target)
 		refused := errors.As(err, &u)
+		kept, taken, untold := keptOf(dir, target)
 		if err == nil && waiting == "" {
+			err = untold // else that is the answer already
+		}
+		if err == nil && waiting == "" && len(kept) == 0 && taken.Files == 0 {
 			continue
 		}
 		if at < 0 {
 			out = append(out, ScopeStatus{Name: name})
 			at = len(out) - 1
 		}
+		out[at].Kept, out[at].Taken = kept, taken
 		switch {
 		case refused:
 			out[at].Unsupported = &u

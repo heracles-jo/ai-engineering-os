@@ -1,0 +1,338 @@
+//go:build darwin || linux
+
+package configsync
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+// Owner decision 31 (2026-12-27), boundary 3: a directory put in a file's place
+// in the instant of the Worker's move may be moved, where all of this holds:
+// nothing in it is lost, nothing is overwritten or deleted, nothing wrong is
+// published, the user can see where it was and where it is, also after a stop
+// and a new start, and what does not go back by itself is said. The status
+// reads the directory each time, so there is nothing a stop could lose.
+
+// saysOf is what the status says of what is not at its path in the scope.
+func (e *env) saysOf(sc *Scope) ([]KeptItem, Taken) {
+	e.t.Helper()
+	scopes, err := ReadStatus(e.stateDir)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if scopes, err = AskFileSystems(context.Background(), e.stateDir, scopes); err != nil {
+		e.t.Fatal(err)
+	}
+	for _, st := range scopes {
+		if st.Name == kindDirs[sc.Kind] {
+			return st.Kept, st.Taken
+		}
+	}
+	return nil, Taken{}
+}
+
+// A directory takes the path right before the move, and another file takes it
+// right after, so that the directory cannot go back. Each way the Worker
+// moves something × whether it dies at each step after × the kind of scope.
+func TestD31ADirectoryMovedInTheInstantIsSaid(t *testing.T) {
+	t.Parallel()
+	base := map[string]string{"z.md": "z\n", "d/k.md": "K\n", "zz/a.md": "a\n"}
+	for _, what := range []string{"replaced", "removed", "taken back"} {
+		for _, kind := range []string{"personal", "shared"} {
+			t.Run(what+"/"+kind, func(t *testing.T) {
+				t.Parallel()
+				if stops := eachStop(t, kind, func(t *testing.T, stop func(e *env)) {
+					e := newEnv(t)
+					sc := e.scopeOf(kind)
+					e.plane.scopes = []*Scope{sc}
+					e.plane.publish(sc, base)
+					e.looks(2)
+					at, next := "d/k.md", with(base, "d/k.md", "K2\n")
+					switch what {
+					case "removed":
+						next = with(base, "d/k.md", "")
+					case "taken back":
+						at, next = "d/n.md", with(base, "d/n.md", "N\n", "zz/new.md", "n\n")
+						e.failing(kind)
+					}
+					full := e.path(kind + "/" + at)
+					moves, put := 0, false
+					fault := func(step, p string) error {
+						if put {
+							stop(e)
+						}
+						if step == "rename" && p == at {
+							if moves++; moves == map[string]int{"replaced": 1, "removed": 1, "taken back": 2}[what] {
+								// The file goes, a directory with content comes.
+								if err := errors.Join(os.Rename(full, filepath.Join(t.TempDir(), "x")), os.Mkdir(full, 0o755), os.WriteFile(filepath.Join(full, "one.md"), []byte("one\n"), 0o644), os.WriteFile(filepath.Join(full, "two.md"), []byte("two\n"), 0o644)); err != nil {
+									t.Fatal(err)
+								}
+								put = true
+							}
+						}
+						if step == "after" && p == at && put {
+							if _, err := os.Lstat(full); errors.Is(err, fs.ErrNotExist) {
+								_ = os.WriteFile(full, []byte("later\n"), 0o644)
+							}
+						}
+						return nil
+					}
+					e.plane.publish(sc, next)
+					e.stopAt(fault)
+					if !put {
+						t.Fatal("the move was not reached: the test does not run what it names")
+					}
+					where := func() string {
+						at := ""
+						_ = filepath.WalkDir(e.path(kind), func(p string, d fs.DirEntry, err error) error {
+							if err == nil && d.IsDir() && fileHoldsOrNone(p, "one.md") == "one\n" && fileHoldsOrNone(p, "two.md") == "two\n" {
+								at = p
+							}
+							return nil
+						})
+						return at
+					}
+					said := func(when string) {
+						t.Helper()
+						is := where()
+						if is == "" {
+							t.Fatalf("%s: the directory is gone, or not whole", when)
+						}
+						items, _ := e.saysOf(sc)
+						if is == full {
+							return
+						}
+						for _, k := range items {
+							if k.Path == at && k.At == is && k.Dir {
+								return
+							}
+						}
+						t.Errorf("%s: the directory that was at %s is at %s, and the status says %+v", when, at, is, items)
+					}
+					said("at once")
+					e.restart()
+					e.someLooks(3)
+					said("started again")
+					e.restart()
+					_ = e.once()
+					said("and again")
+					for i := range e.plane.published {
+						for p := range e.plane.sentFiles(t, i) {
+							if strings.HasPrefix(p, at+"/") && where() != full {
+								t.Errorf("%s is published", p)
+							}
+						}
+					}
+				}); stops < 5 {
+					t.Errorf("%d stops: the test does not run what it names", stops)
+				}
+			})
+		}
+	}
+}
+
+// What stands at the name of the Worker's mark is no path that could be
+// marked: the kept directory is where it is found, and said. So is what is put
+// there in the instant the Worker makes its mark, and moved, also where the
+// Worker stops at any step after that, or something else takes the name before
+// it could go back (Codex R9-H2 in round 16).
+func TestD31WhatWasAtTheNameOfTheMarkIsSaid(t *testing.T) {
+	t.Parallel()
+	dir := func(e *env, content string) error {
+		at := e.path("personal/" + markFile)
+		return errors.Join(os.RemoveAll(at), os.Mkdir(at, 0o755), os.WriteFile(filepath.Join(at, "one.md"), []byte(content), 0o644), os.WriteFile(filepath.Join(at, "two.md"), []byte("two\n"), 0o644))
+	}
+	t.Run("a file", func(t *testing.T) {
+		t.Parallel()
+		e := newEnv(t)
+		e.plane.scopes = []*Scope{e.personal}
+		e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+		e.write("personal/"+markFile, "a note of mine\n")
+		e.someLooks(3)
+		e.restart()
+		items, _ := e.saysOf(e.personal)
+		if len(items) != 1 || items[0].Path != markFile || items[0].Dir || fileHolds(t, items[0].At) != "a note of mine\n" {
+			t.Errorf("the status says %+v; the directory holds %v", items, everything(t, e.path("personal")))
+		}
+	})
+	for _, again := range []bool{false, true} {
+		t.Run(fmt.Sprintf("a directory in the instant/another after it %v", again), func(t *testing.T) {
+			t.Parallel()
+			if stops := eachStop(t, "personal", func(t *testing.T, stop func(e *env)) {
+				e := newEnv(t)
+				e.plane.scopes = []*Scope{e.personal}
+				e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+				e.write("personal/"+markFile, "no mark\n")
+				put, second := false, false
+				e.stopAt(func(step, p string) error {
+					at := e.path("personal/" + markFile)
+					if !put && step == "rename" && strings.HasPrefix(p, asideDir+"/") && filepath.Base(p) == markFile {
+						put = true
+						return dir(e, "one\n")
+					}
+					if put {
+						if _, err := os.Lstat(at); again && !second && errors.Is(err, fs.ErrNotExist) {
+							second = true
+							if err := dir(e, "another\n"); err != nil {
+								t.Fatal(err)
+							}
+						}
+						stop(e)
+					}
+					return nil
+				})
+				if !put {
+					t.Fatal("the mark was not made: the test does not run what it names")
+				}
+				e.restart()
+				e.someLooks(3)
+				is := ""
+				_ = filepath.WalkDir(e.path("personal"), func(p string, d fs.DirEntry, err error) error {
+					if err == nil && d.IsDir() && fileHoldsOrNone(p, "one.md") == "one\n" && fileHoldsOrNone(p, "two.md") == "two\n" {
+						is = p
+					}
+					return nil
+				})
+				if is == "" {
+					t.Fatalf("the directory is gone, or not whole: %v", everything(t, e.path("personal")))
+				}
+				st := e.asked(e.personal)
+				if is == e.path("personal/"+markFile) {
+					// It went back, and the Worker says it uses no scope with it.
+					if st.Waiting == "" && st.NoDirectory == "" && st.MarkUnread == "" && st.Unsupported == nil {
+						t.Errorf("it is at the name of the mark, and the status says %+v", st)
+					}
+					return
+				}
+				if !slices.ContainsFunc(st.Kept, func(k KeptItem) bool { return k.Path == markFile && k.At == is && k.Dir }) {
+					t.Errorf("it is at %s, and the status says %+v", is, st)
+				}
+			}); stops < 1 {
+				t.Errorf("%d stops: the test does not run what it names", stops)
+			}
+		})
+	}
+}
+
+// What the Worker took away is one line, however much it is: only a file that
+// was written since is named. And what the user deletes is not said any more.
+func TestD31WhatWasTakenAwayIsCounted(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"personal", "shared"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			sc := e.scopeOf(kind)
+			e.plane.scopes = []*Scope{sc}
+			files := map[string]string{"z.md": "z\n"}
+			for i := range 30 {
+				files[fmt.Sprintf("d%d/f.md", i)] = "four"
+			}
+			e.plane.publish(sc, files)
+			e.looks(2)
+			f := appending(t, e.path(kind+"/d7/f.md"))
+			// (A clock that ticks slowly: the writing before and the move are
+			// not of one tick.)
+			time.Sleep(20 * time.Millisecond)
+			e.plane.publish(sc, map[string]string{"z.md": "z\n"})
+			e.looks(2)
+			items, taken := e.saysOf(sc)
+			if len(items) != 0 || taken.Files != 30 || taken.Bytes != 120 || len(taken.Dirs) != 1 || taken.Dirs[0] != filepath.Join(e.path(kind), ".aeos-kept", "removed") {
+				t.Errorf("the status says %+v, %+v", items, taken)
+			}
+			time.Sleep(20 * time.Millisecond)
+			if _, err := f.WriteString("late"); err != nil {
+				t.Fatal(err)
+			}
+			e.restart()
+			items, taken = e.saysOf(sc)
+			if len(items) != 1 || items[0].Path != "d7/f.md" || !items[0].Late || fileHolds(t, items[0].At) != "fourlate" || taken.Files != 30 {
+				t.Errorf("written since: the status says %+v, %+v", items, taken)
+			}
+			if err := os.Rename(e.path(kind+"/.aeos-kept"), filepath.Join(t.TempDir(), "x")); err != nil {
+				t.Fatal(err)
+			}
+			if items, taken = e.saysOf(sc); len(items) != 0 || taken.Files != 0 {
+				t.Errorf("cleared: the status says %+v, %+v", items, taken)
+			}
+			e.looks(2)
+		})
+	}
+}
+
+// Where the Worker cannot end an application as the directory is, the status
+// says what a person has to do; when that is done it says nothing.
+func TestD31WhatKeepsAnApplicationFromEndingIsSaid(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root writes everywhere, and lists every directory")
+	}
+	base := map[string]string{"z.md": "z\n", "k.md": "K\n", "zz/a.md": "a\n"}
+	for _, c := range []struct {
+		what string
+		// before is done before the revision comes, at right after n.md was put.
+		before, at, undo func(e *env) error
+		undone           bool
+		want             string
+	}{
+		{what: "a file", want: "no directory the Worker can use",
+			before: func(e *env) error { return os.WriteFile(e.path("personal/.aeos-kept"), []byte("mine\n"), 0o644) },
+			undo:   func(e *env) error { return os.Rename(e.path("personal/.aeos-kept"), e.path("personal/note.md")) }},
+		{what: "not writable", want: "may not write into",
+			before: func(e *env) error { return os.Mkdir(e.path("personal/.aeos-kept"), 0o500) },
+			undo:   func(e *env) error { return os.Chmod(e.path("personal/.aeos-kept"), 0o700) }},
+		{what: "a directory that cannot be listed", want: "shut cannot be listed", undone: true,
+			before: func(e *env) error { return os.Mkdir(e.path("personal/shut"), 0o755) },
+			at: func(e *env) error {
+				return errors.Join(os.Link(e.path("personal/n.md"), e.path("personal/shut/mine.md")), os.Chmod(e.path("personal/shut"), 0))
+			},
+			undo: func(e *env) error { return os.Chmod(e.path("personal/shut"), 0o755) }},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, base)
+			e.looks(2)
+			if err := c.before(e); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = c.undo(e) })
+			next := with(base, "k.md", "")
+			if c.undone {
+				e.failing("personal")
+				next = with(base, "n.md", "N\n", "zz/new.md", "n\n")
+				done := false
+				e.syncer.fault = func(step, p string) error {
+					if step == "after" && p == "n.md" && !done {
+						done = true
+						return c.at(e)
+					}
+					return nil
+				}
+			}
+			e.plane.publish(e.personal, next)
+			e.someLooks(2)
+			if got := e.asked(e.personal).Waiting; !strings.Contains(got, c.want) || !strings.Contains(got, e.path("personal")) {
+				t.Errorf("the status says %q; want it to say %q", got, c.want)
+			}
+			if err := c.undo(e); err != nil {
+				t.Fatal(err)
+			}
+			e.plane.publish(e.personal, base)
+			e.someLooks(3)
+			if got := e.asked(e.personal).Waiting; got != "" {
+				t.Errorf("it is done, and the status says %q", got)
+			}
+		})
+	}
+}

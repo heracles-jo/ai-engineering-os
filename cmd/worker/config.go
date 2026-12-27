@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -316,7 +317,7 @@ func describeWaiting(out io.Writer, scopes []configsync.ScopeStatus) {
 
 // saidOfHeld is what 'config status' says of a file the Worker holds, and
 // what a message that sends a person there quotes.
-const saidOfHeld = "was here before; 'config add' publishes it"
+const saidOfHeld = "held back; 'config add' publishes it"
 
 // resolved says what 'config resolve' did at the path p of the scope it
 // was resolved in.
@@ -405,5 +406,48 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 		if len(uncertain) > 0 {
 			fmt.Fprintf(out, "  What is uncertain is neither published nor written over. Say which stays with 'config resolve --%s --mine|--theirs <path>'.\n", sc.Name)
 		}
+		describeKept(out, sc)
+	}
+}
+
+// keptShown is how many things kept aside are listed for a scope.
+const keptShown = 20
+
+// describeKept lists what of the user's is in the scope's directory and not at
+// its path, each with the path it was at and where it is, and says in one line
+// what the Worker took away and did not delete.
+func describeKept(out io.Writer, sc configsync.ScopeStatus) {
+	waits := 0
+	for i, k := range sc.Kept {
+		if k.Waits {
+			waits++
+		}
+		if i >= keptShown {
+			continue
+		}
+		what := "kept aside"
+		switch {
+		case k.Waits:
+			what = "not put back yet"
+		case k.Late:
+			what = "written after it was taken away"
+		}
+		dir := ""
+		if k.Dir {
+			dir = " (a directory)"
+		}
+		fmt.Fprintf(out, "  %s, of %s: %s is at %s%s\n", what, sc.Name, k.Path, k.At, dir)
+	}
+	if n := len(sc.Kept) - keptShown; n > 0 {
+		fmt.Fprintf(out, "  and %d more\n", n)
+	}
+	if waits > 0 {
+		fmt.Fprintln(out, "  An application did not end. When the Worker looks next it puts back what is not put back yet, or keeps it aside.")
+	}
+	if len(sc.Kept) > waits {
+		fmt.Fprintln(out, "  What is kept aside is yours: the Worker neither puts it back nor deletes it. Copy back what you want, then delete it there.")
+	}
+	if sc.Taken.Files > 0 {
+		fmt.Fprintf(out, "  %d file(s) (%d bytes) that were removed or taken back are still in %s. The Worker does not delete them; delete them when you do not need them.\n", sc.Taken.Files, sc.Taken.Bytes, strings.Join(sc.Taken.Dirs, " and "))
 	}
 }

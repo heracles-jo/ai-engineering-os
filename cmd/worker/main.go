@@ -214,6 +214,9 @@ func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {
 		if n := len(sc.Unsynced); n > 0 {
 			line += fmt.Sprintf(", %d not sent", n)
 		}
+		if n := len(sc.Kept); n > 0 {
+			line += fmt.Sprintf(", %d kept aside ('config status' says where)", n)
+		}
 		if sc.ProposalRefused != "" {
 			line += fmt.Sprintf("; the changes were refused (%s)", sc.ProposalRefused)
 		}

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -211,7 +212,7 @@ func TestDescribeConfig(t *testing.T) {
 		"  conflict: gone.md (this PC changed it, the configuration removed it)\n" +
 		"  conflict: new.md (this PC added it, the configuration added it)\n" +
 		"  not sent: big.bin (file.binary)\n" +
-		"  not sent: old.md (was here before; 'config add' publishes it)\n" +
+		"  not sent: old.md (held back; 'config add' publishes it)\n" +
 		"  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.\n"
 	if out.String() != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
@@ -336,5 +337,43 @@ func TestDescribeRollback(t *testing.T) {
 		"They are not undone: they are joined with the restored revision. See 'config status'.\n"
 	if out.String() != want {
 		t.Fatalf("with changes waiting:\n%s", out.String())
+	}
+}
+
+func TestDescribeKept(t *testing.T) {
+	var many []configsync.KeptItem
+	for i := range 23 {
+		many = append(many, configsync.KeptItem{Path: fmt.Sprintf("f%02d.md", i), At: fmt.Sprintf("/s/shared/.aeos-kept/1-0/f%02d.md", i)})
+	}
+	scopes := []configsync.ScopeStatus{
+		{Name: "personal", Seq: 2, Files: 3, Kept: []configsync.KeptItem{
+			{Path: "a.md", At: "/s/personal/.aeos-tmp/held-0-1", Dir: true, Waits: true},
+			{Path: "d/k.md", At: "/s/personal/.aeos-kept/7-0/d/k.md", Dir: true},
+			{Path: "n.md", At: "/s/personal/.aeos-kept/removed/8/n.md", Late: true},
+		}, Taken: configsync.Taken{Files: 2, Bytes: 70, Dirs: []string{"/s/personal/.aeos-kept/removed", "/s/personal/.aeos-kept/withdrawn"}}},
+		{Name: "shared", Seq: 1, Files: 1, Kept: many},
+	}
+	var out bytes.Buffer
+	describeConfig(&out, scopes)
+	want := "Configuration, personal scope: revision 2 (3 files), 3 kept aside ('config status' says where)\n" +
+		"Configuration, shared scope: revision 1 (1 files), 23 kept aside ('config status' says where)\n"
+	if out.String() != want {
+		t.Errorf("status:\n%s\nwant:\n%s", out.String(), want)
+	}
+	out.Reset()
+	describeChanges(&out, scopes[:1])
+	want = "  not put back yet, of personal: a.md is at /s/personal/.aeos-tmp/held-0-1 (a directory)\n" +
+		"  kept aside, of personal: d/k.md is at /s/personal/.aeos-kept/7-0/d/k.md (a directory)\n" +
+		"  written after it was taken away, of personal: n.md is at /s/personal/.aeos-kept/removed/8/n.md\n" +
+		"  An application did not end. When the Worker looks next it puts back what is not put back yet, or keeps it aside.\n" +
+		"  What is kept aside is yours: the Worker neither puts it back nor deletes it. Copy back what you want, then delete it there.\n" +
+		"  2 file(s) (70 bytes) that were removed or taken back are still in /s/personal/.aeos-kept/removed and /s/personal/.aeos-kept/withdrawn. The Worker does not delete them; delete them when you do not need them.\n"
+	if out.String() != want {
+		t.Errorf("config status:\n%s\nwant:\n%s", out.String(), want)
+	}
+	out.Reset()
+	describeChanges(&out, scopes[1:])
+	if n := strings.Count(out.String(), "kept aside, of shared"); n != 20 || !strings.Contains(out.String(), "\n  and 3 more\n") {
+		t.Errorf("%d of 23 are listed:\n%s", n, out.String())
 	}
 }
