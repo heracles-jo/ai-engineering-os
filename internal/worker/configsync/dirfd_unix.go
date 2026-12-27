@@ -613,7 +613,7 @@ func (t tree) probe() (err error) {
 	for i, name := range []string{a, b} {
 		text := texts[i]
 		texts[i] = "" // what it holds so far
-		if files[i], err = d.create(name, 0o644); err != nil {
+		if files[i], err = d.create(name, 0o600); err != nil {
 			return err
 		}
 		if err := t.probeStep("write"); err != nil {

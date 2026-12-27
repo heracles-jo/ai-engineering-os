@@ -26,7 +26,13 @@ func after(t *testing.T, dir string, do func(a, b string) error) *int {
 			t.Errorf("the directory of the question: %v, %v", found, err)
 			return nil
 		}
-		if err := do(filepath.Join(found[0], "a"), filepath.Join(found[0], "b")); err != nil {
+		names := [2]string{filepath.Join(found[0], "a"), filepath.Join(found[0], "b")}
+		for _, p := range names {
+			if info, err := os.Lstat(p); err != nil || info.Mode().Perm() != 0o600 {
+				t.Errorf("a file of the question is not this account's alone: %v, %v", info, err)
+			}
+		}
+		if err := do(names[0], names[1]); err != nil {
 			t.Error(err)
 		}
 		return nil
