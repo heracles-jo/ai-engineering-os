@@ -4,10 +4,13 @@ package configsync
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -265,7 +268,8 @@ func TestAHalfThatWasMergedIsNotPublishedDuringThePause(t *testing.T) {
 // The same program writes the rest through the file it has open, which the
 // merge took away. Until the Worker reads that file for the last time it sees
 // it: what was written is kept, and the merged half begins its time anew. (The
-// half goes out after that, as it did before.)
+// half goes out after that if nothing is saved at its path meanwhile: the Worker
+// cannot know that more was to come.)
 func TestWhatIsWrittenIntoTheFileAMergeTakesAwayIsSeen(t *testing.T) {
 	t.Parallel()
 	h := newJoinedEnv(t, joinBase+"the first half")
@@ -294,25 +298,178 @@ func TestWhatIsWrittenIntoTheFileAMergeTakesAwayIsSeen(t *testing.T) {
 	h.wantSent("notes.md", "ONE\n"+strings.TrimPrefix(joinBase, "1\n")+"the first half")
 }
 
-// The limit: what the program writes into that file after the Worker read it
-// for the last time goes with the file, and nobody sees it. The half goes out
-// when its own time is over. (It went out before as well, 12 s after the
-// merge.)
-func TestWhatIsWrittenIntoTheFileAMergeTookAwayIsNotSeen(t *testing.T) {
+// What the program writes into that file after it was deleted, the Worker sees
+// as well: it holds the file open for as long as the time counts, and each write
+// begins the time anew. So nobody wrote for the whole time, by the path or
+// through the file, when the merged file goes out. (What was written into the
+// deleted file is nowhere: the limit of ADR-037.)
+func TestWhatIsWrittenIntoTheFileAMergeTookAwayBeginsTheWaitAnew(t *testing.T) {
 	t.Parallel()
-	h := newJoinedEnv(t, joinBase+"the first half")
+	half := "ONE\n" + strings.TrimPrefix(joinBase, "1\n") + "the first half"
+	for how, write := range map[string]func(old *os.File) error{
+		"more of it": func(old *os.File) error {
+			_, err := old.WriteString(", and more")
+			return err
+		},
+		"the same size, its time set back": func(old *os.File) error {
+			was, err := old.Stat()
+			if err != nil {
+				return err
+			}
+			if err := old.Truncate(was.Size() - 1); err != nil {
+				return err
+			}
+			if _, err := old.WriteString("F"); err != nil {
+				return err
+			}
+			at := syscall.NsecToTimeval(was.ModTime().UnixNano())
+			return syscall.Futimes(int(old.Fd()), []syscall.Timeval{at, at})
+		},
+	} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			h := newJoinedEnv(t, joinBase+"the first half")
+			old, err := os.OpenFile(h.notes, os.O_WRONLY|os.O_APPEND, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer old.Close()
+			h.revise("ONE\n" + strings.TrimPrefix(joinBase, "1\n"))
+			h.after(3 * time.Second)
+			h.holdsNow(half)
+			for _, wait := range []time.Duration{time.Second, 11 * time.Second} { // found at 4 s and at 15 s
+				if err := write(old); err != nil {
+					t.Fatal(err)
+				}
+				h.after(wait)
+				h.wantSent("notes.md")
+			}
+			h.after(11 * time.Second)
+			h.wantSent("notes.md")
+			h.after(time.Second) // 12 s after the last write was found
+			h.wantSent("notes.md", half)
+		})
+	}
+}
+
+// A program that writes on through the file it has open, and saves the whole at
+// the path a while later (merge, write and save, in seconds after the half was
+// found; a look every other second): the half goes out at no time. Without the
+// merged file taking over the time of the half it did not either. Before the
+// Worker held the file open it went out 1 to 4 s after the last write.
+func TestAHalfDoesNotGoOutWhileItsProgramWritesThroughTheFileItHasOpen(t *testing.T) {
+	t.Parallel()
+	for _, at := range [][3]int{{6, 8, 16}, {6, 11, 18}, {10, 11, 18}} {
+		t.Run(fmt.Sprint(at), func(t *testing.T) {
+			t.Parallel()
+			h := newJoinedEnv(t, joinBase+"the first half")
+			old, err := os.OpenFile(h.notes, os.O_WRONLY|os.O_APPEND, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer old.Close()
+			whole := joinBase + "the first half, and the rest\n"
+			for sec := 1; sec < at[2]+12; sec++ {
+				switch sec {
+				case at[0]:
+					h.revise("ONE\n" + strings.TrimPrefix(joinBase, "1\n"))
+				case at[1]:
+					if _, err := old.WriteString(", and"); err != nil {
+						t.Fatal(err)
+					}
+				case at[2]:
+					h.holdsNow("ONE\n" + strings.TrimPrefix(joinBase, "1\n") + "the first half")
+					saveByRename(t, h.notes, whole)
+				}
+				if sec%2 == 0 {
+					h.after(2 * time.Second)
+					h.wantSent("notes.md")
+				}
+			}
+			h.after(2 * time.Second)
+			h.wantSent("notes.md", whole)
+		})
+	}
+}
+
+// Merged twice, the file went through two files that were taken away: a program
+// may have either open.
+func TestEveryFileThatMergesTookAwayIsAsked(t *testing.T) {
+	t.Parallel()
+	for which, name := range []string{"the first", "the second", "none"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := newJoinedEnv(t, joinEdit)
+			var took [2]*os.File
+			for i := range took {
+				f, err := os.OpenFile(h.notes, os.O_WRONLY|os.O_APPEND, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer f.Close()
+				took[i] = f
+				h.revise(theirs(joinBase, i))
+				h.after(3 * time.Second) // 3 s, 6 s
+				h.holdsNow(theirs(joinEdit, i))
+			}
+			if which < len(took) {
+				if _, err := took[which].WriteString("more\n"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			h.after(6 * time.Second) // 12 s
+			if which == len(took) {
+				h.wantSent("notes.md", theirs(joinEdit, 1))
+				return
+			}
+			h.after(11 * time.Second)
+			h.wantSent("notes.md")
+			h.after(time.Second)
+			h.wantSent("notes.md", theirs(joinEdit, 1))
+		})
+	}
+}
+
+// A merge whose clean-up found the file written takes over no age, and one of
+// its result takes over none either, though no look came to the file between:
+// it failed.
+func TestAMergeOfAMergeWhoseFileWasWrittenTakesOverNoAge(t *testing.T) {
+	t.Parallel()
+	h := newJoinedEnv(t, joinEdit)
 	old, err := os.OpenFile(h.notes, os.O_WRONLY|os.O_APPEND, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer old.Close()
-	h.revise("ONE\n" + strings.TrimPrefix(joinBase, "1\n"))
-	h.after(3 * time.Second)
-	if _, err := old.WriteString(", and the rest\n"); err != nil {
-		t.Fatal(err)
+	h.plane.publish(h.personal, map[string]string{"notes.md": theirs(joinBase, 0), "other.md": "x\n"})
+	wrote := false
+	h.syncer.fault = func(step, _ string) error {
+		if step == "unlink" && !wrote {
+			wrote = true
+			_, err := old.WriteString("more\n")
+			return err
+		}
+		return nil
 	}
-	h.after(9 * time.Second) // 12 s
-	h.wantSent("notes.md", "ONE\n"+strings.TrimPrefix(joinBase, "1\n")+"the first half")
+	h.syncer.observe = func(_, p string) error {
+		if wrote && p == "other.md" {
+			return errors.New("input/output error")
+		}
+		return nil
+	}
+	h.c.pass(3 * time.Second)
+	if err := h.once(); err == nil || !wrote {
+		t.Fatalf("the look says %v, and the file taken out was written: %v; the test does not run what it names", err, wrote)
+	}
+	h.syncer.fault, h.syncer.observe = nil, nil
+	h.holdsNow(theirs(joinEdit, 0))
+	h.plane.publish(h.personal, map[string]string{"notes.md": theirs(joinBase, 1), "other.md": "x\n"})
+	h.after(3 * time.Second) // 6 s
+	h.holdsNow(theirs(joinEdit, 1))
+	h.after(6 * time.Second) // 12 s
+	h.wantSent("notes.md")
+	h.after(6 * time.Second)
+	h.wantSent("notes.md", theirs(joinEdit, 1))
 }
 
 // What was saved together with the edit goes with it, in one revision.
