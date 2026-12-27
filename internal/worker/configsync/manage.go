@@ -269,10 +269,14 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 	// record of before or an application that did not end, "run the
 	// Worker" would send a person to a Worker that does nothing there.
 	// The file system is asked here as the Worker asks it.
+	// So it says of a link or a file in the place of the directory (X18-1).
 	// The directory is opened once, and the one asked is the one the
-	// command then works in (Codex R9-H4). One that is not there, or is
-	// none, is not asked: the command says below what it is.
+	// command then works in (Codex R9-H4). One that is not there is not
+	// asked: the command says below what it is.
 	target := filepath.Join(w.SyncDir, kindDirs[l.Kind])
+	if info, err := os.Lstat(target); err == nil && !info.IsDir() {
+		return nil, fmt.Errorf("configsync: %w", notDirectory{target, info.Mode()})
+	}
 	var opened *os.Root
 	if realDir(target) == nil {
 		if opened, err = os.OpenRoot(target); err != nil {

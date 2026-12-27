@@ -429,8 +429,8 @@ func TestR15ADirectoryWithoutATimeOfMakingIsSaidToBeThat(t *testing.T) {
 
 // Codex R12-M1 in round 15: the directory of a scope is gone, or something
 // else stands there, and an application that did not end is left. The status
-// says that it waits, for what, and the way out. Without such a journal there
-// is nothing to say.
+// says that it waits, for what, and the way out. Without such a journal
+// nothing waits (what stands there is said in any case: TestR18).
 func TestR15TheStatusOfAScopeWithoutItsDirectory(t *testing.T) {
 	t.Parallel()
 	for _, dir := range []string{"personal", "shared"} {

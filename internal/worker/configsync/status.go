@@ -225,10 +225,27 @@ func refusalCode(err error) string {
 	return ""
 }
 
+// notDirectory says, for a person, that something that is no directory stands
+// at dir, where a scope's directory has to be: every look fails there
+// (realDir), and the commands do nothing.
+type notDirectory struct {
+	dir  string
+	mode fs.FileMode
+}
+
+func (n notDirectory) Error() string {
+	what, todo := "a file", "move that file away"
+	if n.mode&fs.ModeSymlink != 0 {
+		what, todo = "a link", "remove the link (what it leads to stays)"
+	}
+	return fmt.Sprintf("%s is not synced: %s stands there, and the Worker syncs a directory only and follows no link, so it does nothing here: nothing is applied, published or removed. To sync it, %s and move the directory back to this place; the Worker goes on at its next look.", n.dir, what, todo)
+}
+
 // refusedDir is refusedRoot of the directory target, for the status. A
-// directory that is not there, or is none, is not asked and not refused; but
-// an application that did not end waits for it, and waiting says so (Codex
-// R12-M1 in round 15).
+// directory that is not there is not asked and not refused, and where
+// something else stands that is said (notDirectory: X18-1); but an
+// application that did not end waits for it, and waiting says so beside
+// either (Codex R12-M1 in round 15).
 // One that cannot be looked at (a directory on the way that may not be
 // passed, an error of the disk) was not asked: ErrUnasked, as the Worker
 // does nothing there either (Codex round 10, R10-M2: it was taken for a
@@ -243,7 +260,7 @@ func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 	case err != nil:
 		return "", fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
 	case !info.IsDir():
-		return waitingFor(dir, target, "is no directory (a link or a file stands there)"), nil
+		return waitingFor(dir, target, "is no directory (a link or a file stands there)"), notDirectory{target, info.Mode()}
 	}
 	opened, err := os.OpenRoot(target)
 	if err != nil {
@@ -393,6 +410,10 @@ type ScopeStatus struct {
 	// directory of the question while it was asked): the Worker and the
 	// commands do nothing there until it answers.
 	Unasked bool
+	// NoDirectory says, where it is not empty, that a link or a file stands
+	// in the place of the scope's directory, and what to do: the Worker and
+	// the commands do nothing in the scope until the directory is back.
+	NoDirectory string
 	// UnaskedTime says, with Unasked, that what could not be asked is
 	// when a file was made (errBirthUnasked).
 	UnaskedTime bool
@@ -497,6 +518,7 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 			dir = filepath.Join(root, scopeID)
 		}
 		var u Unsupported
+		var none notDirectory
 		waiting, err := refusedDir(scopeID, kind, dir, target)
 		refused := errors.As(err, &u)
 		if err == nil && waiting == "" {
@@ -509,6 +531,8 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 		switch {
 		case refused:
 			out[at].Unsupported = &u
+		case errors.As(err, &none):
+			out[at].NoDirectory, out[at].Waiting = none.Error(), waiting
 		case errors.Is(err, errMarkUnread):
 			out[at].MarkUnread = err.Error()
 		case err != nil:

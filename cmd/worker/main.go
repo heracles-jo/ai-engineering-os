@@ -226,6 +226,10 @@ func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {
 			// says is of before it found that out.
 			fmt.Fprintf(out, "Configuration, %s scope: NOT SYNCED. %s\n", sc.Name, sc.Unsupported.Error())
 		}
+		if sc.NoDirectory != "" {
+			// As above: what the first line says is of before.
+			fmt.Fprintf(out, "Configuration, %s scope: NOT SYNCED. %s\n", sc.Name, sc.NoDirectory)
+		}
 		if sc.MarkUnread != "" {
 			fmt.Fprintf(out, "Configuration, %s scope: WAITS. %s\n", sc.Name, strings.TrimPrefix(sc.MarkUnread, "configsync: "))
 		}

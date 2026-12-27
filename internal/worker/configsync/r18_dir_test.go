@@ -26,9 +26,9 @@ func TestR18TheStatusOfAScopeWhereNoDirectoryStands(t *testing.T) {
 		name, what, todo string
 		put              func(at, aside string) error
 	}{
-		{"a link to the directory", "a link stands there", "remove the link", func(at, aside string) error { return os.Symlink(aside, at) }},
-		{"a link to nothing", "a link stands there", "remove the link", func(at, _ string) error { return os.Symlink("nowhere", at) }},
-		{"a file", "a file stands there", "move that file away", func(at, _ string) error { return os.WriteFile(at, []byte("a file\n"), 0o644) }},
+		{"a link to the directory", "a link stands there, and", "remove the link", func(at, aside string) error { return os.Symlink(aside, at) }},
+		{"a link to nothing", "a link stands there, and", "remove the link", func(at, _ string) error { return os.Symlink("nowhere", at) }},
+		{"a file", "a file stands there, and", "move that file away", func(at, _ string) error { return os.WriteFile(at, []byte("a file\n"), 0o644) }},
 		{"nothing", "", "", func(string, string) error { return nil }},
 	}
 	for _, dir := range []string{"personal", "shared"} {
