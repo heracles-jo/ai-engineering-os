@@ -1,12 +1,12 @@
 package configsync
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"maps"
 	"slices"
@@ -221,27 +221,15 @@ func (t tree) readStamped(name string) ([]byte, string, fileStamp, error) {
 		return nil, "", fileStamp{}, err
 	}
 	defer f.Close()
-	before, err := f.Stat()
-	if err != nil {
+	var data bytes.Buffer
+	r, err := t.readOpen(name, f, &data)
+	switch {
+	case err != nil:
 		return nil, "", fileStamp{}, err
-	}
-	data, err := io.ReadAll(io.LimitReader(f, configspec.MaxFileBytes+1))
-	if err != nil {
-		return nil, "", fileStamp{}, err
-	}
-	after, err := t.stat(name, f)
-	if err != nil {
-		return nil, "", fileStamp{}, err
-	}
-	stamp := stampOf(after)
-	if stampOf(before) != stamp || after.Size() != int64(len(data)) {
-		t.reads(name, unsafe, stamp)
+	case r.before != r.after || r.sum == unsafe:
 		return nil, "", fileStamp{}, errChanging
 	}
-	raw := sha256.Sum256(data)
-	sum := hex.EncodeToString(raw[:])
-	t.reads(name, sum, stamp)
-	return data, sum, stamp, nil
+	return data.Bytes(), r.sum, r.after, nil
 }
 
 // fileStamp is what a look knows of a file besides its content (stampOf).

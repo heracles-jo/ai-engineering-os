@@ -252,11 +252,68 @@ func (t tree) look(name string) (string, error) {
 
 // measure is look, with the size of what was read when it is a file.
 func (t tree) measure(name string) (string, int64, error) {
-	sum, size, stamp, err := t.measured(name)
-	if err == nil {
-		t.reads(name, sum, stamp)
+	found, err := t.glimpse(name)
+	if err == nil && found == there {
+		var f *os.File
+		if f, err = t.root.Open(name); err == nil {
+			defer f.Close()
+			r, err := t.readOpen(name, f, io.Discard)
+			return r.sum, r.size, err
+		}
+		if errors.Is(err, fs.ErrPermission) {
+			found, err = unsafe, nil
+		}
 	}
-	return sum, size, err
+	if err != nil {
+		return "", 0, err
+	}
+	t.reads(name, found, fileStamp{})
+	return found, 0, nil
+}
+
+// reading is what readOpen read of a file: what it held (unsafe for what is
+// no regular file, or more than a file of a revision may be), and its stamps
+// before and after.
+type reading struct {
+	sum           string
+	size          int64
+	before, after fileStamp
+}
+
+// readOpen reads f to its end, opened at the path p of the scope ("" for a
+// file of the staging directory), into w. It is the one way a file of the
+// scope is read, and tells what was read (reads), whatever becomes of it.
+// Where it fails, what the file holds is not known, which no change is: that
+// is told (Codex R9-M3 in round 15).
+func (t tree) readOpen(p string, f *os.File, w io.Writer) (r reading, err error) {
+	if p == "" {
+		t.saw, t.observe = nil, nil
+	}
+	r.sum = unsafe
+	defer func() {
+		if err != nil {
+			r.sum, r.after = "", r.before.since(fileStamp{})
+			t.reads(p, unsafe, r.after)
+			return
+		}
+		t.reads(p, r.sum, r.after.since(r.before))
+	}()
+	info, err := t.stat(p, f)
+	if err != nil || !info.Mode().IsRegular() {
+		return r, err
+	}
+	r.before = stampOf(info)
+	h := sha256.New()
+	if r.size, err = io.Copy(io.MultiWriter(h, w), io.LimitReader(f, configspec.MaxFileBytes+1)); err != nil {
+		return r, err
+	}
+	if info, err = t.stat(p, f); err != nil {
+		return r, err
+	}
+	if r.after = stampOf(info); r.size <= configspec.MaxFileBytes {
+		r.sum = hex.EncodeToString(h.Sum(nil))
+	}
+	return r, nil
 }
 
 // reads tells who asked for it (saw) what was found at the path p.
@@ -266,9 +323,13 @@ func (t tree) reads(p, found string, stamp fileStamp) {
 	}
 }
 
-// measured is measure, with the stamp of the file as it was after it was
-// read, and tells nobody.
-func (t tree) measured(name string) (string, int64, fileStamp, error) {
+// there is, of glimpse and onTheWay, that nothing yet says it is absent or
+// unsafe.
+const there = "there"
+
+// onTheWay is whether every directory on the way to name is one: there, or
+// what name is because one is not (absent, unsafe).
+func (t tree) onTheWay(name string) (string, error) {
 	for i := 0; i < len(name); i++ {
 		if name[i] != '/' {
 			continue
@@ -276,44 +337,36 @@ func (t tree) measured(name string) (string, int64, fileStamp, error) {
 		info, err := t.lstat(name[:i])
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			return absent, 0, fileStamp{}, nil
+			return absent, nil
 		case errors.Is(err, fs.ErrPermission):
-			return unsafe, 0, fileStamp{}, nil
+			return unsafe, nil
 		case err != nil:
-			return "", 0, fileStamp{}, err
+			return "", err
 		case !info.IsDir():
-			return unsafe, 0, fileStamp{}, nil
+			return unsafe, nil
 		}
+	}
+	return there, nil
+}
+
+// glimpse is what is at name before anything is opened: absent, unsafe, or a
+// file to be read (there).
+func (t tree) glimpse(name string) (string, error) {
+	if way, err := t.onTheWay(name); err != nil || way != there {
+		return way, err
 	}
 	info, err := t.lstat(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return absent, 0, fileStamp{}, nil
+		return absent, nil
 	case errors.Is(err, fs.ErrPermission):
-		return unsafe, 0, fileStamp{}, nil
+		return unsafe, nil
 	case err != nil:
-		return "", 0, fileStamp{}, err
+		return "", err
 	case !info.Mode().IsRegular() || info.Size() > configspec.MaxFileBytes:
-		return unsafe, 0, fileStamp{}, nil
+		return unsafe, nil
 	}
-	f, err := t.root.Open(name)
-	if errors.Is(err, fs.ErrPermission) {
-		return unsafe, 0, fileStamp{}, nil
-	}
-	if err != nil {
-		return "", 0, fileStamp{}, err
-	}
-	defer f.Close()
-	h := sha256.New()
-	size, err := io.Copy(h, io.LimitReader(f, configspec.MaxFileBytes+1))
-	if err != nil {
-		return "", 0, fileStamp{}, err
-	}
-	after, err := t.stat(name, f)
-	if err != nil {
-		return "", 0, fileStamp{}, err
-	}
-	return hex.EncodeToString(h.Sum(nil)), size, stampOf(after).since(stampOf(info)), nil
+	return there, nil
 }
 
 // spelling tells whether a path is in the directory under the very name

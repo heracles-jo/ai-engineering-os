@@ -1379,14 +1379,29 @@ func (s *Syncer) saw(t tree, scopeID, p, found string, stamp fileStamp) {
 		if !ok || q == p || a.digest == absent {
 			continue
 		}
-		info, err := t.lstat(q)
-		if errors.Is(err, fs.ErrNotExist) || err == nil && stamp.id != "" && fileID(info) == stamp.id && other(a) {
+		// (Where that cannot be told, it is not known to have stayed.)
+		if info, err := t.lstat(q); err != nil || stamp.id != "" && fileID(info) == stamp.id && other(a) {
+			delete(ages, q)
+		}
+	}
+	if stamp.id == "" {
+		return
+	}
+	// Any other name of the file read (a hard link), as the look before
+	// found it there (Codex R9-M3 in round 15).
+	for _, q := range s.folds(scopeID)[byID+stamp.id] {
+		if a, ok := ages[q]; ok && a.digest != absent && a.stamp.id == stamp.id && other(a) {
 			delete(ages, q)
 		}
 	}
 }
 
-// folds are the paths of the ages of a scope by their name in lower case.
+// byID begins the keys of folds that are of a file and not of a name: no
+// name of the directory has it.
+const byID = "\x00"
+
+// folds are the paths of the ages of a scope by their name in lower case,
+// and by the file that was read there (byID).
 // Built when a reading first asks after the ages were last set (aged); an
 // age that ended since is not in ages.
 func (s *Syncer) folds(scopeID string) map[string][]string {
@@ -1394,9 +1409,12 @@ func (s *Syncer) folds(scopeID string) map[string][]string {
 		return by
 	}
 	by := make(map[string][]string, len(s.ages[scopeID]))
-	for q := range s.ages[scopeID] {
+	for q, a := range s.ages[scopeID] {
 		k := strings.ToLower(q)
 		by[k] = append(by[k], q)
+		if a.stamp.id != "" {
+			by[byID+a.stamp.id] = append(by[byID+a.stamp.id], q)
+		}
 	}
 	if s.folded == nil {
 		s.folded = map[string]map[string][]string{}

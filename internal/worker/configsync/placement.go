@@ -231,8 +231,6 @@ type pin struct {
 	// where it changed while it was read or is no regular file. What it
 	// was is not stored: it says something only of the object held.
 	stamp string
-	// read is the stamp of a regular file after its content was read.
-	read fileStamp
 }
 
 func (p *pin) close() {
@@ -279,51 +277,25 @@ func sumOf(f *os.File) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// pinOf holds f, which is name, and reads what it is.
-func (t tree) pinOf(f *os.File, name string) (*pin, error) {
+// pinOf holds f, just opened, and reads what it is: a file at the path at of
+// the scope, or ("" for at) at name of the staging directory.
+func (t tree) pinOf(f *os.File, at, name string) (*pin, error) {
+	r, err := t.readOpen(at, f, io.Discard)
+	if err != nil {
+		f.Close()
+		return nil, err
+	}
 	o, err := t.objectOf(f)
 	if err != nil {
 		f.Close()
 		return nil, err
 	}
-	o.Name = name
-	info, err := f.Stat()
-	if err != nil {
-		f.Close()
-		return nil, err
+	o.Name, o.Sum = name, r.sum
+	h := &pin{f: f, o: o}
+	if r.before == r.after {
+		h.stamp = r.after.all
 	}
-	if !info.Mode().IsRegular() {
-		o.Sum = unsafe
-		return &pin{f: f, o: o}, nil
-	}
-	sum, stamp, read, err := readHeld(f)
-	if err != nil {
-		f.Close()
-		return nil, err
-	}
-	o.Sum = sum
-	return &pin{f: f, o: o, stamp: stamp, read: read}, nil
-}
-
-// readHeld reads the regular file f: what it holds (sumOf), the stamp it
-// had from before the reading to after it (stampOf), "" where it changed in
-// between, and the stamp after it.
-func readHeld(f *os.File) (sum, stamp string, read fileStamp, err error) {
-	before, err := f.Stat()
-	if err != nil {
-		return "", "", fileStamp{}, err
-	}
-	if sum, err = sumOf(f); err != nil {
-		return "", "", fileStamp{}, err
-	}
-	after, err := f.Stat()
-	if err != nil {
-		return "", "", fileStamp{}, err
-	}
-	if read = stampOf(after); read == stampOf(before) {
-		stamp = read.all
-	}
-	return sum, stamp, read.since(stampOf(before)), nil
+	return h, nil
 }
 
 // pin holds what is at the path at of the scope, not following a link:
@@ -332,36 +304,38 @@ func readHeld(f *os.File) (sum, stamp string, read fileStamp, err error) {
 // read (unopened). Where t proves the way (through) and it is not proven,
 // errUnproven.
 func (t tree) pin(at string) (*pin, error) {
-	h, err := t.pinned(at)
-	if err == nil {
-		t.reads(at, h.o.Sum, h.read)
-	}
-	return h, err
-}
-
-// pinned is pin, and tells nobody.
-func (t tree) pinned(at string) (*pin, error) {
 	f, err := t.openFile(at)
 	if err == nil {
-		return t.pinOf(f, "")
+		return t.pinOf(f, at, "")
 	}
+	o, err := t.unheld(at, err)
+	if err != nil {
+		return nil, err
+	}
+	t.reads(at, o.Sum, fileStamp{})
+	return &pin{o: o}, nil
+}
+
+// unheld is what is at the path at of the scope, where opening it failed
+// with err (pin).
+func (t tree) unheld(at string, err error) (object, error) {
 	o, serr := t.entry(at)
 	switch {
 	case errors.Is(err, errUnproven), errors.Is(serr, errUnproven):
 		// Read through a way that is not proven (through): nothing is
 		// said of the path (ADR-037 W2).
-		return nil, errUnproven
+		return object{}, errUnproven
 	case errors.Is(serr, fs.ErrNotExist):
-		return &pin{}, nil
+		return object{}, nil
 	case errors.Is(serr, errUnsafePath):
-		return &pin{o: object{Sum: unsafe}}, nil
+		return object{Sum: unsafe}, nil
 	case serr != nil:
-		return nil, serr
+		return object{}, serr
 	}
 	if o, err = unopened(o, err); err != nil {
-		return nil, fmt.Errorf("configsync: open %s: %w", at, err)
+		return object{}, fmt.Errorf("configsync: open %s: %w", at, err)
 	}
-	return &pin{o: o}, nil
+	return o, nil
 }
 
 // pin holds what is at name of the staging directory.
@@ -371,7 +345,7 @@ func (p *placer) pin(name string) (*pin, error) {
 	}
 	f, err := p.d.open(name)
 	if err == nil {
-		return p.t.pinOf(f, name)
+		return p.t.pinOf(f, "", name)
 	}
 	o, serr := p.t.entryOf(p.d, name)
 	switch {
@@ -1514,7 +1488,11 @@ func still(via tree, at string, read *pin) error {
 		return errOther
 	}
 	if read.f != nil && read.o.Sum != unsafe {
-		if info, err := via.stat(at, read.f); err == nil && stampOf(info).all != read.stamp {
+		info, err := via.stat(at, read.f)
+		if err != nil {
+			return err
+		}
+		if stampOf(info).all != read.stamp {
 			return errOther
 		}
 	}
