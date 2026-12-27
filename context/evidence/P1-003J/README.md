@@ -174,7 +174,7 @@
 | R12-H1 main이 끝내지 못한 적용을 끝내며 옮겨진 반을 게시한다 | main의 실제 build로 재현됨: 게시 하나에 `other/e.md` | `f6dab3c` (proposed) | 거절한다. `TestR12AnApplicationMainDidNotEndIsLeftToMain`과 아래 "main의 build와" |
 | R9-H3 시각이 없으면 남의 파일을 지운다 | Codex의 표: 없음/없음, 없음/있음, 있음/없음에서 다시 만든 파일이 사라졌다(`personal/`. `shared/`에서는 있음/없음에서 사라졌고 앞의 둘은 `.aeos-tmp`에 남아 기다렸다). 살아 있는 실행의 치움도 두 scope에서 지웠다 | `a7f0977` (proposed) | 기록에 시각이 없는 줄은 없어졌다(scope를 거절한다). 있음/없음: 두 scope에서 `.aeos-kept`에 있다. 치움: 그런 scope에서는 아무것도 꺼내지 않는다. `r12_born_test.go`의 넷 |
 | R10-H1 되돌려 놓은 Worker의 파일이 지움을 게시한다 | 멈춤이 있는 꼴(`TestR11LimitAPlaceholderPutBackReadsAsAPathNotComeTo`가 그대로 통과했다)과 살아 있는 꼴(게시 하나에 `a.md`가 없고 표시도 없었다) | `980dcd2` (proposed) | 살아 있는 꼴: `a.md`가 표시되고 게시에서 빠지지 않는다. 멈춘 꼴: 되돌려 놓을 파일이 없다(Codex의 다른 두 꼴, log를 다 지닌 것과 시각을 바꾼 것은 따로 돌리지 않았다). 그 이름을 비우거나 다른 것을 둔 넷은 `TestR12NothingInTheStagingDirectoryMakesTheWorkersRemovalTheUsers` |
-| R11-H1 마지막 순간에 그 이름에 놓이거나 쓰인 것이 사라진다 | 지움과 거두기에서 바꿔 놓은 것과 제자리에 쓴 것 넷 모두 사라졌다(rename 바로 앞에 임시 hook) | `980dcd2` (proposed) | 같은 넷 모두 `.aeos-kept`에 있다. 남은 하나는 경계 1(치움) |
+| R11-H1 마지막 순간에 그 이름에 놓이거나 쓰인 것이 사라진다 | 지움과 거두기에서 바꿔 놓은 것과 제자리에 쓴 것 넷 모두 사라졌다(rename 바로 앞에 임시 hook) | `980dcd2` (proposed) | 같은 넷 모두 `.aeos-kept`에 있다. (2026-12-27 고침, Claude L13-2) 그것은 Worker의 옮기기 **앞에** 그 이름에 놓인 것의 이야기다. 옮긴 바로 뒤 그 이름 위로 rename한 파일은 사용자의 경로에 놓이고 표시되며, Worker가 옮긴 파일은 disk에 없다(경계 1c). 남은 것은 경계 1의 셋이다 |
 | R9-H2 내용 있는 directory가 옮겨진다 | 바꿈·되돌리기에서 재현됨 | 없음 | **열려 있다**: 경계 2. 이제 지움도 든다 |
 | Claude L12-1 `came := x.o`가 살아남는다 | 읽었다 | `a7f0977` (proposed) | 가르던 경우(한쪽 시각이 없다)가 없다 |
 | Claude L12-2 | 읽었다 | `980dcd2` (proposed) | 그 code를 지웠다 |
