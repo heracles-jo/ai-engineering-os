@@ -311,6 +311,9 @@ type local struct {
 	// directory and have nothing in their place now: they are written,
 	// not published as removed (see ledger.Unplaced).
 	missing []string
+	// other is, of a removal, the files under another spelling of its name
+	// that the revision does not have (fitting).
+	other map[string][]string
 }
 
 // only returns lc with the changes at paths alone (none for none).
@@ -331,6 +334,7 @@ func (lc local) only(paths map[string]bool) local {
 // conflicts and held files up to what the directory holds now; changed
 // reports whether l is another than before.
 func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
+	t.sp = t.spelling() // the names of a directory are listed once, for the ages too (saw)
 	found, sizes, err := t.walk()
 	if err != nil {
 		return local{}, false, err
@@ -348,7 +352,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// name it has now, and under this one it is gone. Unless the Worker
 	// never put the file of this name here: then something is in its
 	// way.
-	sp := t.spelling()
+	sp := t.sp
 	respelled := map[string]bool{} // held files that have another spelling now
 	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), l.waiting(), keys(l.RefusedFiles)} {
 		for p := range known {
@@ -607,7 +611,19 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 
 	// The rules about a revision as a whole.
-	for p, why := range fitting(holds, lc.changes, func(p string) bool {
+	byCase := map[string][]string{}
+	for q := range found {
+		if _, platform := l.Files[q]; !platform {
+			byCase[strings.ToLower(q)] = append(byCase[strings.ToLower(q)], q)
+		}
+	}
+	lc.other = map[string][]string{}
+	for p, sum := range lc.changes {
+		if same := byCase[strings.ToLower(p)]; sum == absent && len(same) > 0 {
+			lc.other[p] = same
+		}
+	}
+	for p, why := range fitting(holds, lc.changes, lc.other, func(p string) bool {
 		_, added := lc.changes[p]
 		return added && l.Files[p] == ""
 	}) {
@@ -632,13 +648,17 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 // removal goes of a path that a file left out for its spelling has a name
 // on the way of, or all of it, in another case: what was removed in that
 // directory, moved in it, or renamed with it cannot be told apart. All of it
-// goes once the names agree. The paths of the removals that stay are put
-// into holds. changes are what was
-// changed, by path: "" for a removal.
+// goes once the names agree. And no removal goes of a path that is here in
+// another case (other), unless a file with that name goes too: it was
+// renamed, and where it is not sent, whatever the reason (it is not text, it
+// cannot be read, it is still being saved, it is held), the other PCs would
+// lose it (Codex R15-H6). A file the revision never had holds nothing up.
+// The paths of the removals that stay are put into holds. changes are what
+// was changed, by path: "" for a removal.
 //
 // It is the one rule for a revision of every change (survey) and for one of
 // a part of them (Syncer.settled).
-func fitting(holds map[string]bool, changes map[string]string, isNew func(string) bool) map[string]string {
+func fitting(holds map[string]bool, changes map[string]string, other map[string][]string, isNew func(string) bool) map[string]string {
 	stay := map[string]string{}
 	for {
 		left := leftOut(holds, isNew)
@@ -656,6 +676,11 @@ func fitting(holds map[string]bool, changes map[string]string, isNew func(string
 		more := false
 		for p, sum := range changes {
 			if sum != absent || stay[p] != "" || holds[p] {
+				continue
+			}
+			goes := func(q string) bool { return changes[q] != absent && left[q] == "" }
+			if same := other[p]; len(same) > 0 && !slices.ContainsFunc(same, goes) {
+				stay[p], holds[p], more = whyCase, true, true
 				continue
 			}
 			for _, name := range append(levels(p), p) {

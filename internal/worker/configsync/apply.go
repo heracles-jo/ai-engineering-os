@@ -51,6 +51,9 @@ type tree struct {
 	// kept, when set, is told how many files a clean-up of the staging
 	// directory kept (clean).
 	kept func(n int)
+	// sp, when set, is the spelling of the survey t is of: what it listed is
+	// not listed again (spellings).
+	sp *spelling
 	// keeping, when set, is told each name in the kept directory an entry
 	// is about to be kept as, before anything is moved there: the ending
 	// records it, and flushes those names before the journal goes
@@ -388,6 +391,14 @@ const (
 	unlisted        // a directory on the way cannot be listed: unknown
 )
 
+// spellings is the spelling of the survey t is of, or a new one.
+func (t tree) spellings() *spelling {
+	if t.sp != nil {
+		return t.sp
+	}
+	return t.spelling()
+}
+
 func (t tree) spelling() *spelling { return &spelling{t: t, dirs: map[string]map[string]bool{}} }
 
 func (s *spelling) of(name string) (int, error) {
@@ -655,6 +666,13 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 				}
 				if how == aliased {
 					now = absent
+					if want == absent {
+						// The revision removes it, and the file, if it is
+						// here, was here before: it is not new under the
+						// name it has, nor under this one once the names
+						// agree (stray; Codex R15-H7).
+						out.stray[p] = true
+					}
 				}
 			}
 		}

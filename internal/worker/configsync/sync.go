@@ -1384,7 +1384,7 @@ func (s *Syncer) saw(t tree, scopeID, p, found string, stamp fileStamp) {
 	if a, ok := ages[p]; ok && other(a) {
 		if a.digest != absent {
 			delete(ages, p)
-		} else if how, err := t.spelling().of(p); err != nil || how != aliased {
+		} else if how, err := t.spellings().of(p); err != nil || how != aliased {
 			delete(ages, p)
 		}
 	}
@@ -1535,7 +1535,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		for p := range alone {
 			part[p] = lc.changes[p]
 		}
-		left := fitting(holds, part, func(p string) bool {
+		left := fitting(holds, part, lc.other, func(p string) bool {
 			_, held := l.Files[p]
 			return alone[p] && !held
 		})

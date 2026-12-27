@@ -38,7 +38,7 @@ var mayFail = map[string]string{
 	// A failure is the answer that does nothing, or does it later.
 	"status.go refusalIn t.lstat":                 "only 'not there' is nothing left; anything else asks first",
 	"sync.go saw t.lstat":                         "any failure ends the age",
-	"sync.go saw t.spelling().of":                 "any failure ends the age",
+	"sync.go saw t.spellings().of":                "any failure ends the age",
 	"sync.go holds openReal":                      "no: the look is made, not spared",
 	"sync.go holds tree{…}.measure":               "no: the look is made, not spared",
 	"sync.go holds s.fault":                       "of the tests",

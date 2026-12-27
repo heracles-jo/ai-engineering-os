@@ -176,8 +176,10 @@ func under(files map[string]string, from, to string) map[string]string {
 // other name. Where it has, the two names cannot be in one revision: a
 // change of the same file is a conflict, nothing at all is sent, and the
 // other PC keeps every file (what was in the directory went out as removed
-// before, with no file under the new name). With no file left here there
-// is nothing to keep apart, and the removals go.
+// before, with no file under the new name). A file the revision removes was
+// here before that, whatever its name is now: it is held, and not published
+// again (this table expected it to be, until Codex R15-H7). With no file left
+// here there is nothing to keep apart, and the removals go.
 func TestR14ADirectoryRenamedByCaseWhileARevisionComesIn(t *testing.T) {
 	t.Parallel()
 	for _, act := range []string{"nothing", "removes v", "adds n", "renames v", "changes v", "renames v by case", "removes all"} {
@@ -243,7 +245,14 @@ func TestR14ADirectoryRenamedByCaseWhileARevisionComesIn(t *testing.T) {
 					e.plane.publish(e.personal, next)
 				}
 				e.looks(5)
-				want := next
+				want, held := next, map[string]bool{}
+				for p := range caseBase {
+					for q := range here {
+						if _, stays := next[p]; !stays && strings.EqualFold(p, q) {
+							held[q] = true
+						}
+					}
+				}
 				switch {
 				case apart && len(here) > 0:
 				case apart:
@@ -258,6 +267,9 @@ func TestR14ADirectoryRenamedByCaseWhileARevisionComesIn(t *testing.T) {
 					want = maps.Clone(here)
 					if holds, ok := next["z.md"]; ok {
 						want["z.md"] = holds
+					}
+					for q := range held {
+						delete(want, q)
 					}
 				}
 				// What every other PC gets.
@@ -274,6 +286,9 @@ func TestR14ADirectoryRenamedByCaseWhileARevisionComesIn(t *testing.T) {
 					}
 				}
 				l := e.ledger(e.personal)
+				if !maps.Equal(l.Held, held) {
+					t.Errorf("held %v, want %v", l.Held, held)
+				}
 				var conflicts []string
 				if conflict != "" {
 					conflicts = []string{conflict}
@@ -398,7 +413,7 @@ func TestR14WhatWaitsWithARenameByCaseHoldsWhatNeedsItsPlace(t *testing.T) {
 		"Dir/k.md": "1", "dir/sub": "2", "new.md": "3", "k/A.md": "4", // new
 	}
 	holds := map[string]bool{"dir/r.md": true, "k/a.md": true, "Dir/k.md": true, "dir/sub": true, "new.md": true, "k/A.md": true}
-	got := fitting(holds, changes, func(p string) bool { return changes[p] != absent })
+	got := fitting(holds, changes, nil, func(p string) bool { return changes[p] != absent })
 	want := map[string]string{"Dir/k.md": whyCase, "dir/sub/v.md": whyCase, "dir/sub": whyCase, "k/A.md": whyCase}
 	if !maps.Equal(got, want) {
 		t.Errorf("left out %v, want %v", got, want)
