@@ -289,10 +289,11 @@ func TestR14ADirectoryRenamedByCaseWhileARevisionComesIn(t *testing.T) {
 }
 
 // How that ends (N1), seen from both PCs. While the rename is not sent the
-// status names every file of it and why. Once the directory has the
-// revision's name again the other PC's file is written into it; renamed by
+// status names every file of it and why, and a removal in the directory waits
+// with it. Once the directory has the revision's name again the other PC's
+// file is written into it and the removal goes out; renamed by
 // case after that, all of it goes, and the other PC has all of it under the
-// new name. At no time does the other PC lose a file.
+// new name. At no time does the other PC lose a file nobody removed.
 func TestR14ARenameByCaseHeldBackEndsWithEveryFileOnBothPCs(t *testing.T) {
 	t.Parallel()
 	if !caseBlind(t) {
@@ -339,8 +340,13 @@ func TestR14ARenameByCaseHeldBackEndsWithEveryFileOnBothPCs(t *testing.T) {
 	if l := e.ledger(e.personal); !maps.Equal(l.Why, why) {
 		t.Fatalf("the status says %v, want %v", l.Why, why)
 	}
+	// Removed in the renamed directory: it waits with the rename.
+	e.remove("personal/Dir/v.md")
+	look()
+	has("while a removal waits", all)
 	rename("Dir", "dir")
 	look()
+	delete(all, "dir/v.md")
 	has("with the revision's name", all)
 	if got := fileHoldsOrNone(e.path("personal"), "dir/r.md"); got != "R\n" {
 		t.Fatalf("the other PC's file holds %q here", got)
