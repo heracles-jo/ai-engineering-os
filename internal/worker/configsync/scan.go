@@ -225,7 +225,7 @@ var errChanging = errors.New("configsync: the file changed while it was read")
 // from the file opened, before and after it was read, and the same both
 // times (else errChanging).
 func (t tree) readStamped(name string) ([]byte, string, fileStamp, error) {
-	f, err := t.root.Open(name)
+	f, err := t.open(name)
 	if err != nil {
 		return nil, "", fileStamp{}, err
 	}
@@ -256,21 +256,16 @@ type fileStamp struct {
 	id string
 }
 
-// since is the stamp of a file after it was read, before being the one it
-// had before: written is "" where the file was written, or another took its
-// place, in between. Nothing has that, so no age rests on such a reading.
-func (s fileStamp) since(before fileStamp) fileStamp {
-	if s.written != before.written {
-		s.written = ""
-	}
-	return s
-}
-
 // stampOf is the stamp of the file info tells of.
 func stampOf(info fs.FileInfo) fileStamp {
-	id := fileID(info)
-	written := fmt.Sprintf("%s %d %d", id, info.Size(), info.ModTime().UnixNano())
-	return fileStamp{all: written + inode(info), written: written, id: id}
+	stamp := writtenStamp(fileID(info), info.Size(), info.ModTime().UnixNano())
+	stamp.all = stamp.written + inode(info)
+	return stamp
+}
+
+// writtenStamp is the stamp of the file id, but for all.
+func writtenStamp(id string, size, modified int64) fileStamp {
+	return fileStamp{written: fmt.Sprintf("%s %d %d", id, size, modified), id: id}
 }
 
 // Why a file of the directory is not sent, where no rule of a revision

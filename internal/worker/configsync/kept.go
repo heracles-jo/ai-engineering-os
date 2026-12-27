@@ -169,14 +169,12 @@ func (p *placer) readopt(changes []change) error {
 	if _, err := p.t.lstat(withdrawnDir); err != nil {
 		return nil
 	}
-	t := p.t
-	t.saw = nil // no path of the scope
 	var known []string
 	for i, c := range changes {
 		if c.After == absent {
 			continue
 		}
-		h, err := t.pin(withdrawnDir + "/" + c.Path)
+		h, err := p.t.pin(withdrawnDir + "/" + c.Path)
 		if err != nil {
 			continue
 		}
@@ -203,7 +201,7 @@ func (p *placer) readopt(changes []change) error {
 	}
 	for _, at := range known {
 		st := p.j.Steps[at]
-		if err := t.take(p.d, withdrawnDir+"/"+at, st.Staged.Name); err == nil {
+		if err := p.t.take(p.d, withdrawnDir+"/"+at, st.Staged.Name); err == nil {
 			continue
 		}
 		st.Staged, st.Own = nil, st.Own[:len(st.Own)-1]

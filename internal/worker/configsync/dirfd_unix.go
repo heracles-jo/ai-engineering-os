@@ -366,21 +366,37 @@ func (t tree) entry(name string) (object, error) { return t.object(name, true) }
 func (t tree) object(name string, ask bool) (o object, err error) {
 	dir, err := t.dirAt(path.Dir(name))
 	if err != nil {
+		t.sighted(name, sight{}, err)
 		return object{}, err
 	}
 	defer unix.Close(dir)
 	var st unix.Stat_t
 	if err := unix.Fstatat(dir, path.Base(name), &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
 		if errors.Is(err, unix.ENOENT) {
-			return object{}, fs.ErrNotExist
+			err = fs.ErrNotExist
+		} else {
+			err = pathErr(err)
 		}
-		return object{}, pathErr(err)
+		t.sighted(name, sight{}, err)
+		return object{}, err
 	}
+	t.sighted(name, sightIn(&st), nil)
 	o.ID, o.plain, o.names = idOf(&st), st.Mode&unix.S_IFMT == unix.S_IFREG, uint64(st.Nlink)
 	if ask {
 		o.Born, err = t.told(bornOf(dir, path.Base(name), &st))
 	}
 	return o, gone(err)
+}
+
+// sightIn is sightOf of what st tells of.
+func sightIn(st *unix.Stat_t) sight {
+	switch st.Mode & unix.S_IFMT {
+	case unix.S_IFDIR:
+		return sight{found: directory}
+	case unix.S_IFREG:
+		return sight{there, writtenStamp(fmt.Sprintf("%d:%d", st.Dev, st.Ino), st.Size, unix.TimespecToNsec(st.Mtim))}
+	}
+	return sight{found: unsafe}
 }
 
 // gone is err, and fs.ErrNotExist where it is that the name asked had
@@ -446,12 +462,15 @@ func (t tree) objectOf(f *os.File) (object, error) {
 func (t tree) openFile(name string) (*os.File, error) {
 	dir, err := t.dirAt(path.Dir(name))
 	if err != nil {
+		t.sighted(name, sight{}, err)
 		return nil, err
 	}
 	defer unix.Close(dir)
 	fd, err := unix.Openat(dir, path.Base(name), unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_NONBLOCK, 0)
 	if err != nil {
-		return nil, pathErr(&os.PathError{Op: "open", Path: name, Err: err})
+		err = pathErr(&os.PathError{Op: "open", Path: name, Err: err})
+		t.sighted(name, sight{}, err)
+		return nil, err
 	}
 	return os.NewFile(uintptr(fd), name), nil
 }

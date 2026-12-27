@@ -315,7 +315,6 @@ func (t tree) pin(at string) (*pin, error) {
 	if err != nil {
 		return nil, err
 	}
-	t.reads(at, o.Sum, fileStamp{})
 	return &pin{o: o}, nil
 }
 

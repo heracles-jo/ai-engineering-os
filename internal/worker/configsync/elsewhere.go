@@ -180,7 +180,6 @@ func (p *placer) holdElsewhere(l *ledger, u map[string]conflict) (bool, error) {
 // every file a second name, and where such files waited, a file renamed after it
 // would be sent as removed, and not as what it is now.
 func (t tree) sharing(l *ledger, p string, but map[string]bool) (string, error) {
-	t.saw = nil // nothing is read
 	file, err := t.entry(p)
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errUnsafePath) || errors.Is(err, fs.ErrPermission) || err == nil && (!file.plain || file.names < 2) {
 		// Nothing is seen there: the look that sees it asks again.

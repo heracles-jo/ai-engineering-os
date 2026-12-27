@@ -33,7 +33,7 @@ func (t tree) probe() error {
 }
 
 func (t tree) removeDir(name string) error {
-	info, err := t.root.Lstat(name)
+	info, err := t.lstat(name)
 	if err != nil {
 		return err
 	}
@@ -168,7 +168,7 @@ func (t tree) identity(name string) (string, error) {
 	if err := t.proven(name); err != nil {
 		return "", err
 	}
-	info, err := t.root.Lstat(name)
+	info, err := t.lstat(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", fs.ErrNotExist
 	}
@@ -182,7 +182,7 @@ func (t tree) openFile(name string) (*os.File, error) {
 	if err := t.proven(name); err != nil {
 		return nil, err
 	}
-	return t.root.Open(name)
+	return t.open(name)
 }
 
 // entry is which object is at name of the scope, as identity says it.
@@ -191,7 +191,7 @@ func (t tree) entry(name string) (object, error) {
 	if err != nil {
 		return object{ID: id}, err
 	}
-	info, err := t.root.Lstat(name)
+	info, err := t.lstat(name)
 	return object{ID: id, plain: err == nil && info.Mode().IsRegular()}, err
 }
 
@@ -330,7 +330,7 @@ func (t tree) flushAll(files []*os.File) error { return syncEach(files, 1) }
 // volume and file index), else "": fs.ErrNotExist where nothing is, and
 // errUnsafePath where something that is no directory is (ownDirs).
 func (t tree) dirID(name string) (string, error) {
-	info, err := t.root.Lstat(name)
+	info, err := t.lstat(name)
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", fs.ErrNotExist
 	}

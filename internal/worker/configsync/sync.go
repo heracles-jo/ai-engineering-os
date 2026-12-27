@@ -602,7 +602,7 @@ func unlessAllowed(err error) (out error, ok bool) {
 // begin is the question of this look, put now where this run has not
 // asked the directory the look holds (question).
 func (s *Syncer) begin(sc Scope, name, dir, target string, root *os.Root) (*question, error) {
-	q := &question{s: s, sc: sc, name: name, dir: dir, target: target, t: tree{root: root, fault: s.fault, observe: s.observe}}
+	q := &question{s: s, sc: sc, name: name, dir: dir, target: target, t: s.tree(sc.ID, root)}
 	at, err := q.t.self()
 	if err != nil {
 		return nil, err
@@ -764,7 +764,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if sc.Kind == "user" {
 		// Before anything is done here, the question to the file system
 		// included: it writes.
-		if _, err := (tree{root: root}).mark(); err != nil {
+		if _, err := s.tree(sc.ID, root).mark(); err != nil {
 			return err
 		}
 	}
@@ -803,7 +803,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	// ends the look below, before anything stored is written (Codex R15-H1:
 	// it was read again there, and could be read then: the look went on
 	// with the record of before).
-	j, judged := (tree{root: root, observe: s.observe}).ownJournal(dir)
+	j, judged := s.tree(sc.ID, root).ownJournal(dir)
 	if judged == nil && l.forward() {
 		// A record a Worker of before wrote is written as this one's
 		// before anything is done in the scope: whatever this Worker
@@ -839,10 +839,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 		return true
 	}
-	t := tree{root: root, modes: map[string]uint32{}, fault: s.fault, observe: s.observe, flushed: s.flushed, wrote: wrote, kept: func(n int) {
+	t := s.tree(sc.ID, root)
+	t.modes, t.flushed, t.wrote = map[string]uint32{}, s.flushed, wrote
+	t.kept = func(n int) {
 		s.log.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", sc.ID, "files", n)
-	}}
-	t.saw = func(t tree, p, found string, stamp fileStamp) { s.saw(t, sc.ID, p, found, stamp) }
+	}
 	r := repo{git: s.git, dir: filepath.Join(dir, repoDir)}
 	if made, err := r.there(); err != nil {
 		return err
@@ -1042,6 +1043,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			lc, changed, err := t.survey(&l)
 			if err == nil {
 				s.aged(sc.ID, lc)
+			} else {
+				// What a directory it listed did not have is told by nobody
+				// (walk): nothing is known to have stayed.
+				delete(s.ages, sc.ID)
+				delete(s.folded, sc.ID)
 			}
 			return lc, changed, err
 		}
@@ -1317,6 +1323,20 @@ const (
 	contradicts
 )
 
+// other says whether what was found, with the stamp of the file where one was,
+// is something else than the change a: for a file, other content, another
+// file, or one written again (stamp); for a removal, anything but nothing, or
+// a directory at the name.
+func (a pathAge) other(found string, stamp fileStamp) bool {
+	switch found {
+	case absent, directory:
+		return a.digest != absent
+	case there:
+		return a.digest == absent || stamp.written != a.stamp.written
+	}
+	return found != a.digest || stamp.written != a.stamp.written
+}
+
 // against says what g says of the change a at path p (view.at):
 // something there for a removal, nothing there for a file, no ordinary
 // file, or another size, contradicts it; what the glance does not know
@@ -1374,13 +1394,18 @@ func (s *Syncer) aged(scopeID string, lc local) map[string]pathAge {
 	return ages
 }
 
-// saw is told every reading of a path of a scope, whoever read it and
-// whatever became of what it was read for (tree.saw): found is what was at
-// the path p, stamp the file's; unsafe, which no change is, where the
-// reading did not end. A change that was found to be
-// something else did not stay, and its age ends: a file with other content,
-// or with the same in a file that is another or was written again
-// (pathAge.stamp); a removal where something is.
+// tree is the directory root of a scope, as every look of the Worker takes it:
+// what is seen there is told (saw).
+func (s *Syncer) tree(scopeID string, root *os.Root) tree {
+	return tree{root: root, fault: s.fault, observe: s.observe,
+		saw: func(t tree, p, found string, stamp fileStamp) { s.saw(t, scopeID, p, found, stamp) }}
+}
+
+// saw is told all that is seen at a path of a scope, whoever looked or read
+// and whatever became of what it was for (tree.saw): found is what was at the
+// path p, stamp the file's. A change that was found to be something else did
+// not stay, and its age ends (pathAge.other). So does that of every file below
+// a name that is seen to be no directory.
 //
 // A file can be read under another spelling of its name than the one its
 // change has (a file system that takes the two for one, and a revision that
@@ -1393,22 +1418,32 @@ func (s *Syncer) saw(t tree, scopeID, p, found string, stamp fileStamp) {
 	if len(ages) == 0 {
 		return
 	}
-	other := func(a pathAge) bool { return found != a.digest || found != absent && stamp.written != a.stamp.written }
-	if a, ok := ages[p]; ok && other(a) {
+	t.saw = nil // what is asked here is compared here
+	if a, ok := ages[p]; ok && a.other(found, stamp) {
 		if a.digest != absent {
 			delete(ages, p)
 		} else if how, err := t.spellings().of(p); err != nil || how != aliased {
 			delete(ages, p)
 		}
 	}
-	for _, q := range s.folds(scopeID)[fold(p)] {
+	by := s.folds(scopeID)
+	for _, q := range by[fold(p)] {
 		a, ok := ages[q]
 		if !ok || q == p || a.digest == absent {
 			continue
 		}
 		// (Where that cannot be told, it is not known to have stayed.)
-		if info, err := t.lstat(q); err != nil || stamp.id != "" && fileID(info) == stamp.id && other(a) {
+		info, err := t.lstat(q)
+		at := sightOf(info)
+		if err != nil || a.other(at.found, at.stamp) || stamp.id != "" && at.stamp.id == stamp.id && a.other(found, stamp) {
 			delete(ages, q)
+		}
+	}
+	if found != directory {
+		for _, q := range by[below+p] {
+			if a, ok := ages[q]; ok && a.digest != absent {
+				delete(ages, q)
+			}
 		}
 	}
 	if stamp.id == "" {
@@ -1417,18 +1452,22 @@ func (s *Syncer) saw(t tree, scopeID, p, found string, stamp fileStamp) {
 	// Any other name of the file read (a hard link), as the look before
 	// found it there (Codex R9-M3 in round 15).
 	for _, q := range s.folds(scopeID)[byID+stamp.id] {
-		if a, ok := ages[q]; ok && a.digest != absent && a.stamp.id == stamp.id && other(a) {
+		if a, ok := ages[q]; ok && a.digest != absent && a.stamp.id == stamp.id && a.other(found, stamp) {
 			delete(ages, q)
 		}
 	}
 }
 
-// byID begins the keys of folds that are of a file and not of a name: no
-// name of the directory has it.
-const byID = "\x00"
+// byID begins the keys of folds that are of a file and not of a name, below
+// those of a directory above the path: no name of the directory has either.
+const (
+	byID  = "\x00"
+	below = "\x00/"
+)
 
 // folds are the paths of the ages of a scope by their name but for its case
-// (fold), and by the file that was read there (byID).
+// (fold), by the file that was read there (byID), and by every directory above
+// them (below).
 // Built when a reading first asks after the ages were last set (aged); an
 // age that ended since is not in ages.
 func (s *Syncer) folds(scopeID string) map[string][]string {
@@ -1441,6 +1480,9 @@ func (s *Syncer) folds(scopeID string) map[string][]string {
 		by[k] = append(by[k], q)
 		if a.stamp.id != "" {
 			by[byID+a.stamp.id] = append(by[byID+a.stamp.id], q)
+		}
+		for _, dir := range levels(q) {
+			by[below+dir] = append(by[below+dir], q)
 		}
 	}
 	if s.folded == nil {
@@ -1633,7 +1675,7 @@ func (s *Syncer) observed(g glimpse, changed map[string]string) {
 					continue
 				}
 				o, _ := g.view.at(p)
-				if a.digest != "" && o.stamp.written != a.stamp.written || !s.holds(p, a.digest) {
+				if a.digest != "" && o.stamp.written != a.stamp.written || !s.holds(p, a) {
 					delete(ages, p)
 				}
 			}
@@ -1654,13 +1696,13 @@ func (s *Syncer) unwatched(g glimpse) {
 	}
 }
 
-// holds says whether the file at p of the owner's directory holds what a
-// look found there (its SHA-256 as measure takes it, "" for none), and
-// was the same file of the same size, mode and times before and after it
-// was read. What cannot be opened or read, a link, something that is no
+// holds says whether the file at p of the owner's directory is what a look
+// found there, the change a: it holds the same, everything seen of it
+// meanwhile is of the file that look read (pathAge.other), and it had the same
+// size, mode and times before and after it was read. What cannot be opened or read, a link, something that is no
 // ordinary file, or a file larger than one of a revision may be holds
 // nothing.
-func (s *Syncer) holds(p, digest string) bool {
+func (s *Syncer) holds(p string, a pathAge) bool {
 	top, err := openReal(nil, s.o.SyncDir)
 	if err != nil {
 		return false
@@ -1671,19 +1713,25 @@ func (s *Syncer) holds(p, digest string) bool {
 		return false
 	}
 	defer root.Close()
-	before := stamp(root, p)
-	sum, _, err := tree{root: root}.measure(p)
+	stayed := true
+	t := tree{root: root, saw: func(_ tree, at, found string, stamp fileStamp) {
+		if at == p && a.other(found, stamp) {
+			stayed = false
+		}
+	}}
+	before := stamp(t, p)
+	sum, _, err := t.measure(p)
 	if s.fault != nil {
 		// Tests change the file here, while it is read.
 		_ = s.fault("hold", p)
 	}
-	return err == nil && sum != unsafe && sum == digest && before != "" && stamp(root, p) == before
+	return err == nil && sum != unsafe && sum == a.digest && before != "" && stamp(t, p) == before && stayed
 }
 
 // stamp is what the file system tells of the file at p without reading
 // it, "none" when there is none and "" when it cannot tell.
-func stamp(root *os.Root, p string) string {
-	info, err := root.Lstat(p)
+func stamp(t tree, p string) string {
+	info, err := t.lstat(p)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return "none"

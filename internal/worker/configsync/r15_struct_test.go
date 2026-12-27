@@ -48,9 +48,9 @@ var mayFail = map[string]string{
 	"sync.go saw t.lstat":                         "any failure ends the age",
 	"sync.go saw t.spellings().of":                "any failure ends the age",
 	"sync.go holds openReal":                      "no: the look is made, not spared",
-	"sync.go holds tree{…}.measure":               "no: the look is made, not spared",
+	"sync.go holds t.measure":                     "no: the look is made, not spared",
 	"sync.go holds s.fault":                       "of the tests",
-	"sync.go stamp root.Lstat":                    "\"\", which equals nothing (holds)",
+	"sync.go stamp t.lstat":                       "\"\", which equals nothing (holds)",
 	"run.go glance openReal":                      "a glance only says when to look",
 	"run.go glanceScope openReal":                 "a glance only says when to look",
 	"run.go glanceScope· fs.ReadDir":              "a glance only says when to look",
@@ -97,6 +97,59 @@ func neverAsked(call string) bool {
 // them return the error a line below.)
 func TestR15AFunctionThatCannotFailAsksNothingThatCan(t *testing.T) {
 	t.Parallel()
+	found := map[string]bool{}
+	// The form it is to find is in the sample.
+	for _, p := range typed(t, "func (t tree) zz(p string) bool { _, err := t.lstat(p); return err == nil }") {
+		p.each(func(at string, fn *ast.FuncDecl) {
+			if p.command {
+				at = "cmd/worker"
+			}
+			for _, call := range askedInVain(p.info, fn.Body, fn.Name.Name, p.info.Defs[fn.Name].Type()) {
+				found[at+" "+call] = true
+			}
+		})
+	}
+	if !found["sample.go zz t.lstat"] {
+		t.Error("the form it is to find is not found")
+	}
+	delete(found, "sample.go zz t.lstat")
+	for _, at := range slices.Sorted(maps.Keys(found)) {
+		if mayFail[at] == "" {
+			t.Errorf("%s: it can fail, and the function has no error to return: return it, or say in mayFail why nothing is lost", at)
+		}
+	}
+	for at := range mayFail {
+		if !found[at] && !strings.Contains(at, "_unix.go") {
+			t.Errorf("mayFail names %q, which is not there", at)
+		}
+	}
+}
+
+// typedPackage is this package or the command, type-checked with what it
+// imports, as it is built on the system the test runs on.
+type typedPackage struct {
+	command bool
+	fset    *token.FileSet
+	files   []*ast.File
+	info    *types.Info
+}
+
+// each calls visit for every function with a body, and the file it is in.
+func (p typedPackage) each(visit func(file string, fn *ast.FuncDecl)) {
+	for _, f := range p.files {
+		at := filepath.Base(p.fset.Position(f.Pos()).Filename)
+		for _, d := range f.Decls {
+			if fn, ok := d.(*ast.FuncDecl); ok && fn.Body != nil {
+				visit(at, fn)
+			}
+		}
+	}
+}
+
+// typed is this package, with sample in it as a file of its own (sample.go),
+// and the command.
+func typed(t *testing.T, sample string) (out []typedPackage) {
+	t.Helper()
 	list := exec.Command("go", "list", "-export", "-deps", "-json=ImportPath,Dir,GoFiles,Export", ".", "../../../cmd/worker")
 	raw, err := list.Output()
 	if err != nil {
@@ -129,7 +182,6 @@ func TestR15AFunctionThatCannotFailAsksNothingThatCan(t *testing.T) {
 		}
 		return os.Open(exports[path])
 	})
-	found := map[string]bool{}
 	for _, p := range own {
 		var files []*ast.File
 		for _, name := range p.GoFiles {
@@ -140,45 +192,19 @@ func TestR15AFunctionThatCannotFailAsksNothingThatCan(t *testing.T) {
 			files = append(files, f)
 		}
 		if strings.HasSuffix(p.ImportPath, "/configsync") {
-			// The form it is to find.
-			f, err := parser.ParseFile(fset, "sample.go", "package configsync\nfunc (t tree) zz(p string) bool { _, err := t.lstat(p); return err == nil }", 0)
+			f, err := parser.ParseFile(fset, "sample.go", "package configsync\n"+sample, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
 			files = append(files, f)
 		}
-		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{}}
+		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}}
 		if _, err := (&types.Config{Importer: imports}).Check(p.ImportPath, fset, files, info); err != nil {
 			t.Fatal(err)
 		}
-		for _, f := range files {
-			at := filepath.Base(fset.Position(f.Pos()).Filename)
-			if strings.HasSuffix(p.ImportPath, "/cmd/worker") {
-				at = "cmd/worker"
-			}
-			for _, d := range f.Decls {
-				if fn, ok := d.(*ast.FuncDecl); ok && fn.Body != nil {
-					for _, call := range askedInVain(info, fn.Body, fn.Name.Name, info.Defs[fn.Name].Type()) {
-						found[at+" "+call] = true
-					}
-				}
-			}
-		}
+		out = append(out, typedPackage{strings.HasSuffix(p.ImportPath, "/cmd/worker"), fset, files, info})
 	}
-	if !found["sample.go zz t.lstat"] {
-		t.Error("the form it is to find is not found")
-	}
-	delete(found, "sample.go zz t.lstat")
-	for _, at := range slices.Sorted(maps.Keys(found)) {
-		if mayFail[at] == "" {
-			t.Errorf("%s: it can fail, and the function has no error to return: return it, or say in mayFail why nothing is lost", at)
-		}
-	}
-	for at := range mayFail {
-		if !found[at] && !strings.Contains(at, "_unix.go") {
-			t.Errorf("mayFail names %q, which is not there", at)
-		}
-	}
+	return out
 }
 
 // askedInVain are the calls that can fail in the function name with the body

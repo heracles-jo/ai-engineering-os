@@ -59,12 +59,13 @@ type tree struct {
 	// records it, and flushes those names before the journal goes
 	// (conclude).
 	keeping func(p string) error
-	// saw, when set, is told every reading of a path of the scope, by every
-	// function that reads one (measure, readStamped, pin): what was found
-	// there (the SHA-256 of a file, absent, unsafe, which is also said of a
-	// file whose reading did not end), and the stamp of the file read. The ages of changes rest on it
-	// (Syncer.saw), so what the reader makes of the reading, or that it
-	// fails after it, makes no difference to them (Codex R9-M3).
+	// saw, when set, is told everything the tree sees at a path of the scope,
+	// by whatever looks at one or reads it (sighted, readOpen): the SHA-256 of
+	// a file that was read, there for one that was only looked at, both with
+	// the stamp of the file; absent; a directory; or unsafe, which is also
+	// said where the look or the reading failed. The ages of changes rest on
+	// it (Syncer.saw), so what is made of the look, or that something fails
+	// after it, makes no difference to them (Codex R9-M3).
 	saw func(t tree, p, found string, stamp fileStamp)
 	// observe, when set, is asked before the tree looks at the name p of the
 	// scope (lstat) or once more at a file it holds open (stat), call saying
@@ -238,24 +239,74 @@ func (t tree) check(step, path string) error {
 }
 
 // lstat is what stands at the name p of the scope, a link not followed. It
-// is the one way the tree looks at a name without opening it.
-func (t tree) lstat(p string) (fs.FileInfo, error) {
+// and entry are the ways the tree looks at a name without opening it.
+func (t tree) lstat(p string) (info fs.FileInfo, err error) {
 	if t.observe != nil {
-		if err := t.observe("lstat", p); err != nil {
-			return nil, err
-		}
+		err = t.observe("lstat", p)
 	}
-	return t.root.Lstat(p)
+	if err == nil {
+		info, err = t.root.Lstat(p)
+	}
+	t.sighted(p, sightOf(info), err)
+	return info, err
 }
 
 // stat is what the file f, open, of the path p is now.
-func (t tree) stat(p string, f *os.File) (fs.FileInfo, error) {
+func (t tree) stat(p string, f *os.File) (info fs.FileInfo, err error) {
 	if t.observe != nil {
-		if err := t.observe("stat", p); err != nil {
-			return nil, err
-		}
+		err = t.observe("stat", p)
 	}
-	return f.Stat()
+	if err == nil {
+		info, err = f.Stat()
+	}
+	t.sighted(p, sightOf(info), err)
+	return info, err
+}
+
+// open opens the file at the path p to read it.
+func (t tree) open(p string) (*os.File, error) {
+	f, err := t.root.Open(p)
+	if err != nil {
+		t.sighted(p, sight{}, err)
+	}
+	return f, err
+}
+
+// sight is what a look saw at a path: there, with the stamp of the file, a
+// directory, or unsafe.
+type sight struct {
+	found string
+	stamp fileStamp
+}
+
+// sightOf is the sight of what info tells of, none for a look that failed.
+func sightOf(info fs.FileInfo) sight {
+	switch {
+	case info == nil:
+		return sight{}
+	case info.IsDir():
+		return sight{found: directory}
+	case !info.Mode().IsRegular():
+		return sight{found: unsafe}
+	}
+	return sight{there, stampOf(info)}
+}
+
+// sighted tells saw what a look at the path p came to, before anybody makes
+// anything of it. Every look ends in it (lstat, stat, open, and entry and
+// openFile, which go by the handle of a directory), and there is no other way
+// to look at a path (TestR21WhatIsLookedAtIsTold): so nobody who looks can
+// forget to say that the file was another, or gone.
+func (t tree) sighted(p string, s sight, err error) {
+	switch {
+	case t.saw == nil:
+	case errors.Is(err, fs.ErrNotExist):
+		t.saw(t, p, absent, fileStamp{})
+	case err != nil:
+		t.saw(t, p, unsafe, fileStamp{})
+	default:
+		t.saw(t, p, s.found, s.stamp)
+	}
 }
 
 // look returns what is at path: absent, unsafe, or the SHA-256 of a
@@ -269,28 +320,22 @@ func (t tree) look(name string) (string, error) {
 	return sum, err
 }
 
-// measure is look, with the size of what was read when it is a file. What
-// it saw of the name is told (reads) in every case: with the reading, where
-// the file was opened, and as what no change is where the look failed.
+// measure is look, with the size of what was read when it is a file.
 func (t tree) measure(name string) (string, int64, error) {
-	found, seen, err := t.glimpse(name)
-	if err == nil && found == there {
-		var f *os.File
-		if f, err = t.root.Open(name); err == nil {
-			defer f.Close()
-			r, err := t.readOpen(name, f, io.Discard, seen)
-			return r.sum, r.size, err
-		}
-		if errors.Is(err, fs.ErrPermission) {
-			found, err = unsafe, nil
-		}
+	found, err := t.glimpse(name)
+	if err != nil || found != there {
+		return found, 0, err
 	}
-	if err != nil {
-		t.reads(name, unsafe, fileStamp{})
+	f, err := t.open(name)
+	switch {
+	case errors.Is(err, fs.ErrPermission):
+		return unsafe, 0, nil
+	case err != nil:
 		return "", 0, err
 	}
-	t.reads(name, found, fileStamp{})
-	return found, 0, nil
+	defer f.Close()
+	r, err := t.readOpen(name, f, io.Discard)
+	return r.sum, r.size, err
 }
 
 // reading is what readOpen read of a file: what it held (unsafe for what is
@@ -304,28 +349,24 @@ type reading struct {
 
 // readOpen reads f to its end, opened at the path p of the scope ("" for a
 // file of the staging directory), into w. It is the one way a file of the
-// scope is read, and tells what was read (reads), whatever becomes of it.
+// scope is read, and tells what was read (saw), whatever becomes of it.
 // Where it fails, what the file holds is not known, which no change is: that
-// is told (Codex R9-M3 in round 15). seen are the stamps the file was seen to
-// have at its name before it was opened: one that is another than the stamp
-// it is read with is told as a file written in between is (since; Codex R9-M3
-// in round 16).
-func (t tree) readOpen(p string, f *os.File, w io.Writer, seen ...fileStamp) (r reading, err error) {
+// is told (Codex R9-M3 in round 15). A file written while it was read is told
+// by its two stamps (stat), and one written since it was looked at by those
+// looks (Codex R9-M3 in round 16).
+func (t tree) readOpen(p string, f *os.File, w io.Writer) (r reading, err error) {
 	if p == "" {
-		t.saw, t.observe = nil, nil
+		t.observe = nil
 	}
 	r.sum = unsafe
 	defer func() {
+		found := r.sum
 		if err != nil {
-			r.sum, r.after = "", r.before.since(fileStamp{})
-			t.reads(p, unsafe, r.after)
-			return
+			r.sum, found = "", unsafe
 		}
-		stamp := r.after.since(r.before)
-		for _, at := range seen {
-			stamp = stamp.since(at)
+		if t.saw != nil {
+			t.saw(t, p, found, r.before)
 		}
-		t.reads(p, r.sum, stamp)
 	}()
 	info, err := t.stat(p, f)
 	if err != nil || !info.Mode().IsRegular() {
@@ -345,16 +386,12 @@ func (t tree) readOpen(p string, f *os.File, w io.Writer, seen ...fileStamp) (r 
 	return r, nil
 }
 
-// reads tells who asked for it (saw) what was found at the path p.
-func (t tree) reads(p, found string, stamp fileStamp) {
-	if t.saw != nil {
-		t.saw(t, p, found, stamp)
-	}
-}
-
 // there is, of glimpse and onTheWay, that nothing yet says it is absent or
-// unsafe.
-const there = "there"
+// unsafe; directory, of sighted, that one stands there, which is no file.
+const (
+	there     = "there"
+	directory = "directory"
+)
 
 // onTheWay is whether every directory on the way to name is one: there, or
 // what name is because one is not (absent, unsafe).
@@ -379,23 +416,23 @@ func (t tree) onTheWay(name string) (string, error) {
 }
 
 // glimpse is what is at name before anything is opened: absent, unsafe, or a
-// file to be read (there), with the stamp it has at its name.
-func (t tree) glimpse(name string) (string, fileStamp, error) {
+// file to be read (there).
+func (t tree) glimpse(name string) (string, error) {
 	if way, err := t.onTheWay(name); err != nil || way != there {
-		return way, fileStamp{}, err
+		return way, err
 	}
 	info, err := t.lstat(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return absent, fileStamp{}, nil
+		return absent, nil
 	case errors.Is(err, fs.ErrPermission):
-		return unsafe, fileStamp{}, nil
+		return unsafe, nil
 	case err != nil:
-		return "", fileStamp{}, err
+		return "", err
 	case !info.Mode().IsRegular() || info.Size() > configspec.MaxFileBytes:
-		return unsafe, fileStamp{}, nil
+		return unsafe, nil
 	}
-	return there, stampOf(info), nil
+	return there, nil
 }
 
 // spelling tells whether a path is in the directory under the very name
@@ -657,6 +694,7 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 	}
 	sort.Strings(paths)
 	sp := t.spelling()
+	t.sp = sp // for the ages (saw)
 	for _, p := range paths {
 		want, was := target[p], applied[p]
 		now, err := t.look(p)
