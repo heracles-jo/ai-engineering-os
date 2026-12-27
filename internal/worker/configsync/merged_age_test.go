@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -29,6 +30,11 @@ func newJoinedEnv(t *testing.T, edit string) *joinedEnv {
 	q.after(time.Second)
 	h := &joinedEnv{quietEnv: q, notes: q.path("personal/notes.md")}
 	writeInPlace(t, h.notes, edit)
+	// A time that setBack can set: no call for a deleted file does nanoseconds.
+	at := time.Now().Truncate(time.Microsecond)
+	if err := os.Chtimes(h.notes, at, at); err != nil {
+		t.Fatal(err)
+	}
 	q.after(time.Second)
 	return h
 }
@@ -54,9 +60,9 @@ func (h *joinedEnv) holdsNow(content string) {
 // save needed up to 33 s to the other PC, and more with every further revision.
 //
 // The time is taken over only where everything says that nobody wrote: the
-// file that was taken away is the edit as it was found, when it came out and
-// once more when it is deleted, and the merged file is the one the Worker put
-// there. In each other cell the wait begins anew.
+// file that was taken away is the edit as it was found, when it came out and at
+// every look after that, and the merged file is the one the Worker put there. In
+// each other cell the wait begins anew.
 func TestAMergedFileTakesOverTheAgeOfTheEdit(t *testing.T) {
 	t.Parallel()
 	merged := theirs(joinEdit, 1)
@@ -121,7 +127,13 @@ func TestAMergedFileTakesOverTheAgeOfTheEdit(t *testing.T) {
 			if err := os.Remove(staged[0]); err != nil {
 				t.Error(err)
 			}
-		}, false, false},
+		}, true, false}, // nobody wrote it: the Worker has it open
+		{"the file taken out is written again, the same, its time set back", "later", func(t *testing.T, _ *joinedEnv, old *os.File) {
+			setBack(t, old, func() error {
+				_, err := old.WriteAt([]byte("o"), 0)
+				return err
+			})
+		}, true, false}, // as for the merged file, above
 		{"the file system tells no identity", "", func(_ *testing.T, h *joinedEnv, _ *os.File) {
 			ages := h.syncer.ages[h.personal.ID]
 			a := ages["notes.md"]
@@ -173,6 +185,9 @@ func TestAMergedFileTakesOverTheAgeOfTheEdit(t *testing.T) {
 			}
 			h.holdsNow(merged)
 			h.wantSent("notes.md")
+			if c.how == "the file system tells no identity" && len(h.syncer.taken) != 0 {
+				t.Errorf("%d files are held where none can be told from another", len(h.syncer.taken))
+			}
 			h.after(4 * time.Second) // 12 s
 			if c.over {
 				h.wantSent("notes.md", merged)
@@ -182,6 +197,22 @@ func TestAMergedFileTakesOverTheAgeOfTheEdit(t *testing.T) {
 			h.after(12 * time.Second)
 			h.wantSent("notes.md", merged)
 		})
+	}
+}
+
+// setBack does write to f and then sets the modification time f had back.
+func setBack(t *testing.T, f *os.File, write func() error) {
+	t.Helper()
+	was, err := f.Stat()
+	if err == nil {
+		err = write()
+	}
+	if err == nil {
+		at := syscall.NsecToTimeval(was.ModTime().UnixNano())
+		err = syscall.Futimes(int(f.Fd()), []syscall.Timeval{at, at})
+	}
+	if err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -306,30 +337,23 @@ func TestWhatIsWrittenIntoTheFileAMergeTakesAwayIsSeen(t *testing.T) {
 func TestWhatIsWrittenIntoTheFileAMergeTookAwayBeginsTheWaitAnew(t *testing.T) {
 	t.Parallel()
 	half := "ONE\n" + strings.TrimPrefix(joinBase, "1\n") + "the first half"
-	for how, write := range map[string]func(old *os.File) error{
-		"more of it": func(old *os.File) error {
-			_, err := old.WriteString(", and more")
-			return err
+	for how, write := range map[string]func(t *testing.T, old *os.File, n int){
+		"more of it": func(t *testing.T, old *os.File, _ int) {
+			if _, err := old.WriteString(", and more"); err != nil {
+				t.Fatal(err)
+			}
 		},
-		"the same size, its time set back": func(old *os.File) error {
-			was, err := old.Stat()
-			if err != nil {
+		"the same size, its time set back": func(t *testing.T, old *os.File, n int) {
+			setBack(t, old, func() error {
+				_, err := old.WriteAt([]byte(strconv.Itoa(n)), 0)
 				return err
-			}
-			if err := old.Truncate(was.Size() - 1); err != nil {
-				return err
-			}
-			if _, err := old.WriteString("F"); err != nil {
-				return err
-			}
-			at := syscall.NsecToTimeval(was.ModTime().UnixNano())
-			return syscall.Futimes(int(old.Fd()), []syscall.Timeval{at, at})
+			})
 		},
 	} {
 		t.Run(how, func(t *testing.T) {
 			t.Parallel()
 			h := newJoinedEnv(t, joinBase+"the first half")
-			old, err := os.OpenFile(h.notes, os.O_WRONLY|os.O_APPEND, 0)
+			old, err := os.OpenFile(h.notes, os.O_WRONLY, 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -337,10 +361,8 @@ func TestWhatIsWrittenIntoTheFileAMergeTookAwayBeginsTheWaitAnew(t *testing.T) {
 			h.revise("ONE\n" + strings.TrimPrefix(joinBase, "1\n"))
 			h.after(3 * time.Second)
 			h.holdsNow(half)
-			for _, wait := range []time.Duration{time.Second, 11 * time.Second} { // found at 4 s and at 15 s
-				if err := write(old); err != nil {
-					t.Fatal(err)
-				}
+			for n, wait := range []time.Duration{time.Second, 11 * time.Second} { // found at 4 s and at 15 s
+				write(t, old, n+2)
 				h.after(wait)
 				h.wantSent("notes.md")
 			}
@@ -388,6 +410,52 @@ func TestAHalfDoesNotGoOutWhileItsProgramWritesThroughTheFileItHasOpen(t *testin
 			}
 			h.after(2 * time.Second)
 			h.wantSent("notes.md", whole)
+		})
+	}
+}
+
+// The same at every step of the application that merges: wherever the program
+// writes through its file, the half does not go out sooner than the time after.
+func TestAHalfWrittenOnAtAnyStepOfItsMergeWaits(t *testing.T) {
+	t.Parallel()
+	// play writes at the n-th step, and returns how many there were.
+	play := func(t *testing.T, n int) int {
+		h := newJoinedEnv(t, joinBase+"the first half")
+		old, err := os.OpenFile(h.notes, os.O_WRONLY|os.O_APPEND, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer old.Close()
+		h.revise("ONE\n" + strings.TrimPrefix(joinBase, "1\n"))
+		steps := 0
+		h.syncer.fault = func(string, string) error {
+			if steps++; steps == n {
+				if _, err := old.WriteString(", and more"); err != nil {
+					t.Error(err)
+				}
+			}
+			return nil
+		}
+		h.after(10 * time.Second)
+		h.syncer.fault = nil
+		if n > 0 {
+			for range 2 {
+				h.after(time.Second) // 11 s, 12 s
+				h.wantSent("notes.md")
+			}
+			h.after(9 * time.Second) // 11 s after the look that wrote
+			h.wantSent("notes.md")
+		}
+		return steps
+	}
+	steps := play(t, 0)
+	if steps < 10 {
+		t.Fatalf("%d steps: the test does not run what it names", steps)
+	}
+	for n := 1; n <= steps; n++ {
+		t.Run(strconv.Itoa(n), func(t *testing.T) {
+			t.Parallel()
+			play(t, n)
 		})
 	}
 }
@@ -508,8 +576,152 @@ func TestAConflictTakesOverNoAge(t *testing.T) {
 	h.wantSent("notes.md", joinEdit)
 }
 
-// The time of a merged file is handed to the next connection as any other is,
-// and is gone with the process as any other is.
+// The files that merges took away are held open for as long as the change has an
+// age, and no longer.
+func TestTheFilesMergesTookAwayAreLetGo(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		how string
+		do  func(t *testing.T, h *joinedEnv, taken *pin)
+	}{
+		{"it went out", func(t *testing.T, h *joinedEnv, taken *pin) {
+			h.after(9 * time.Second)
+			h.wantSent("notes.md", theirs(joinEdit, 0))
+			if taken.f != nil {
+				t.Error("the file is held after the look that sent the change")
+			}
+		}},
+		{"it was saved at its path", func(t *testing.T, h *joinedEnv, _ *pin) {
+			writeInPlace(t, h.notes, "all of it another\n")
+		}},
+		{"it was removed", func(t *testing.T, h *joinedEnv, _ *pin) {
+			if err := os.Remove(h.notes); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"it is a conflict", func(_ *testing.T, h *joinedEnv, _ *pin) {
+			h.revise("ONE\n" + strings.TrimPrefix(joinBase, "1\n"))
+			h.after(time.Second)
+			h.conflicting(h.personal, "notes.md")
+		}},
+		{"a look failed, and then it went out", func(t *testing.T, h *joinedEnv, taken *pin) {
+			h.syncer.observe = func(_, p string) error {
+				if p == "other.md" {
+					return errors.New("input/output error")
+				}
+				return nil
+			}
+			h.c.pass(time.Second)
+			if err := h.once(); err == nil {
+				t.Fatal("the look did not fail: the test does not run what it names")
+			}
+			h.syncer.observe = nil
+			if taken.f == nil {
+				t.Error("the file was let go by a look that failed")
+			}
+			h.after(8 * time.Second)
+			h.wantSent("notes.md", theirs(joinEdit, 0))
+		}},
+		// The wait begins anew: nobody can say any more that nobody writes.
+		{"it cannot be asked", func(t *testing.T, h *joinedEnv, taken *pin) {
+			if err := taken.f.Close(); err != nil {
+				t.Fatal(err)
+			}
+			h.after(9 * time.Second) // 12 s
+			h.after(11 * time.Second)
+			h.wantSent("notes.md")
+			h.after(time.Second)
+			h.wantSent("notes.md", theirs(joinEdit, 0))
+		}},
+		{"the Syncer ended", func(_ *testing.T, h *joinedEnv, taken *pin) {
+			over, stop := context.WithCancel(context.Background())
+			stop()
+			h.syncer.Run(over)
+			if taken.f != nil {
+				t.Error("the file is open though the Run ended")
+			}
+		}},
+		{"the Syncer ended while its looks failed", func(t *testing.T, h *joinedEnv, taken *pin) {
+			h.syncer.observe = func(_, p string) error {
+				if p == "other.md" {
+					return errors.New("input/output error")
+				}
+				return nil
+			}
+			over, stop := context.WithCancel(context.Background())
+			defer stop()
+			h.syncer.looked = func(err error) {
+				if err == nil {
+					t.Error("the look did not fail: the test does not run what it names")
+				}
+				if taken.f == nil {
+					t.Error("the file was let go by a look that failed")
+				}
+				stop()
+			}
+			h.syncer.Run(over)
+			h.syncer.observe, h.syncer.looked = nil, nil
+			if taken.f != nil {
+				t.Error("the file is open though the Run ended")
+			}
+		}},
+	} {
+		t.Run(c.how, func(t *testing.T) {
+			t.Parallel()
+			h := newJoinedEnv(t, joinEdit)
+			h.plane.publish(h.personal, map[string]string{"notes.md": theirs(joinBase, 0), "other.md": "x\n"})
+			h.after(3 * time.Second)
+			if len(h.syncer.taken) != 1 || h.syncer.taken[0].f == nil {
+				t.Fatalf("%d files are held after the merge, want 1", len(h.syncer.taken))
+			}
+			taken := h.syncer.taken[0]
+			c.do(t, h, taken)
+			h.after(time.Second)
+			if len(h.syncer.taken) != 0 || taken.f != nil {
+				t.Errorf("%d files are held; the one of the merge is closed: %v", len(h.syncer.taken), taken.f == nil)
+			}
+		})
+	}
+}
+
+// Beyond takenMost files held open a merged file begins its time anew.
+func TestAMergeTakesOverNoAgeBeyondTheFilesThatMayBeHeld(t *testing.T) {
+	t.Parallel()
+	for _, others := range []int{takenMost - 1, takenMost} {
+		t.Run(strconv.Itoa(others)+" held", func(t *testing.T) {
+			t.Parallel()
+			h := newJoinedEnv(t, joinEdit)
+			var held []*pin
+			for range others {
+				f, err := os.Open(os.DevNull)
+				if err != nil {
+					t.Fatal(err)
+				}
+				held = append(held, &pin{f: f})
+			}
+			h.syncer.taken = slices.Clone(held)
+			h.revise(theirs(joinBase, 0))
+			h.after(8 * time.Second)
+			for _, o := range held {
+				if o.f != nil {
+					t.Fatal("a file of no change is still held after the look")
+				}
+			}
+			h.after(4 * time.Second) // 12 s
+			if others < takenMost {
+				h.wantSent("notes.md", theirs(joinEdit, 0))
+				return
+			}
+			h.after(7 * time.Second)
+			h.wantSent("notes.md")
+			h.after(time.Second) // 12 s after the merge
+			h.wantSent("notes.md", theirs(joinEdit, 0))
+		})
+	}
+}
+
+// The files merges took away are held by one Syncer. So the time of a merged
+// file begins anew with the next connection, as it does with the process.
 func TestTheAgeOfAMergedFileOverAConnectionAndAStart(t *testing.T) {
 	t.Parallel()
 	if !stampsTell() {
@@ -538,12 +750,10 @@ func TestTheAgeOfAMergedFileOverAConnectionAndAStart(t *testing.T) {
 			next.Run(over)
 			next.confirmAge, next.unsureAge, next.groupWait, next.now = quiet, unsure, group, h.c.now
 			h.after(4 * time.Second)
-			if started {
-				h.wantSent("notes.md")
-				h.after(11 * time.Second)
-				h.wantSent("notes.md")
-				h.after(time.Second)
-			}
+			h.wantSent("notes.md")
+			h.after(11 * time.Second)
+			h.wantSent("notes.md")
+			h.after(time.Second)
 			h.wantSent("notes.md", theirs(joinEdit, 1))
 		})
 	}

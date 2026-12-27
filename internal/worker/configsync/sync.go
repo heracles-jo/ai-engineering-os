@@ -287,6 +287,10 @@ type Syncer struct {
 	// then seen to change, is not the same content when a look finds it
 	// again.
 	ages map[string]map[string]pathAge
+	// taken are the files that merges took out of the place of a change of the
+	// owner's own scope, held open though they are deleted since, for as long as
+	// that change has an age (askTaken).
+	taken []*pin
 	// folded is folds, by scope.
 	folded map[string]map[string][]string
 	// last is, by scope, what the surveys remember of the files of its
@@ -1266,10 +1270,45 @@ type pathAge struct {
 	// more after it published a part (follow) is still that look, and
 	// its own first reading of a change is not a look before it.
 	look uint64
-	// edit, of a merged file, is the age it took over (placer.replace), until
-	// the file the edit was in is read for the last time and deleted. Where
-	// that did not come, or found it written, the age does not count (aged).
-	edit *pathAge
+	// took, of a merged file, is how many files merges took out of its place
+	// since the age began (placer.replace). The age counts only while all of
+	// them are held and nobody wrote into one (aged, askTaken).
+	took int
+}
+
+// takenMost bounds the files held open (Syncer.taken): beyond it a merged file
+// begins its time anew. (A process may have as few as 256 files open.)
+const takenMost = 32
+
+// askTaken asks the files that merges took out of the place of a change
+// (taken) whether somebody wrote into them, through a handle from before, since
+// they were asked last. As for a file at its path (pathAge.stamp) the inode
+// change time alone is no write where the file holds the same, read again: the
+// Worker's deletion changed it too. Where one was written the age of the change
+// does not count any more, and the file is asked on. It returns how many files
+// are held for each path. This is the one place where they are closed: when
+// the change has no age left, when a file cannot be asked, and, asked with no
+// ages, all of them, as a Run ends (the next Syncer finds an age that rests on
+// files nobody holds, and begins it anew).
+func (s *Syncer) askTaken(ages map[string]pathAge) map[string]int {
+	held := map[string]int{}
+	s.taken = slices.DeleteFunc(s.taken, func(h *pin) bool {
+		info, err := h.f.Stat()
+		if _, known := ages[h.o.Name]; !known || err != nil {
+			h.close()
+			return true
+		}
+		if now := stampOf(info); now != h.file {
+			sum, _ := h.sum()
+			if sum != h.o.Sum || now.written != h.file.written {
+				ages[h.o.Name] = pathAge{took: -1}
+			}
+			h.o.Sum, h.file = sum, now
+		}
+		held[h.o.Name]++
+		return false
+	})
+	return held
 }
 
 // looks counts the looks of the process: ages are kept from one Syncer
@@ -1371,13 +1410,14 @@ func (a pathAge) against(g glimpse, p string) verdict {
 func (s *Syncer) aged(scopeID string, lc local) map[string]pathAge {
 	now := s.now()
 	was := s.ages[scopeID]
+	held := s.askTaken(was)
 	ages := make(map[string]pathAge, len(lc.changes))
 	for p, digest := range lc.changes {
 		a, known := was[p]
 		stamp := lc.stamps[p]
 		switch {
-		case !known || a.digest != digest || a.edit != nil:
-			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, look: s.look}
+		case !known || a.digest != digest || a.took != held[p]:
+			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, look: s.look, took: held[p]}
 			continue
 		case a.stamp.written == stamp.written:
 			// The very file the look before read, with the same size and
@@ -2452,7 +2492,7 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		return ledger{}, err
 	}
 	changes, merged := found.changes, map[string][]byte{}
-	t.ages, t.merged = s.ages[l.ScopeID], map[string]int64{}
+	t.ages, t.merged, t.taken = s.ages[l.ScopeID], map[string]int64{}, &s.taken
 	// A commit that was sent is of no use once the scope has moved: it is
 	// in the line of head (took), or it can no longer be published (the
 	// Control Plane takes a commit only on the head it was made on).
