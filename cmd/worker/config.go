@@ -353,6 +353,10 @@ func holds(c configsync.Conflict, u configsync.UncertainPath) string {
 	return "this PC holds something else than the configuration has"
 }
 
+// unreadHere is what the status says of this PC's side of a conflict while the
+// Worker cannot see it.
+const unreadHere = "what stands here is no plain file or cannot be read"
+
 // side says what one side of a conflict did with the file.
 func side(sum, base string) string {
 	switch {
@@ -377,7 +381,7 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 		for _, u := range sc.Uncertain {
 			uncertain[u.Path] = u
 		}
-		conflicts := 0
+		conflicts, said := 0, map[string]bool{}
 		for _, c := range sc.Conflicts {
 			if u, waits := uncertain[c.Path]; waits {
 				fmt.Fprintf(out, "  uncertain, in %s: %s (%s)\n", sc.Name, c.Path, holds(c, u))
@@ -386,11 +390,18 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			conflicts++
 			// The line as it was before uncertain paths were listed: a
 			// conflict of two changes is of the owner's own scope only.
-			fmt.Fprintf(out, "  conflict: %s (this PC %s, the configuration %s)\n", c.Path, side(c.Mine, c.Base), side(c.Theirs, c.Base))
+			here := "this PC " + side(c.Mine, c.Base)
+			if sc.Unsynced[c.Path] != "" {
+				here = unreadHere // what was read last is not what is here
+			}
+			fmt.Fprintf(out, "  conflict: %s (%s, the configuration %s)\n", c.Path, here, side(c.Theirs, c.Base))
+			said[c.Path] = true
 		}
 		paths := make([]string, 0, len(sc.Unsynced))
 		for p := range sc.Unsynced {
-			paths = append(paths, p)
+			if !said[p] {
+				paths = append(paths, p)
+			}
 		}
 		sort.Strings(paths)
 		for _, p := range paths {

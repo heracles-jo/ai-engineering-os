@@ -504,10 +504,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	for p, c := range l.Conflicts {
 		// This side is what the file is now, unless something that is
-		// no file is there; the other side is what the revision has
-		// now. When they are the same the conflict is over: where the file
-		// was read, that is. What it was when it was last read says nothing
-		// of what it is (Codex R15-H2); the conflict stays as it stands.
+		// no file is there, or it cannot be read: then it is what was
+		// read last, and the status says so (unsynced). The other side is
+		// what the revision has now, in every case (ADR-016 decision 7;
+		// Codex R16-H1). When they are the same the conflict is over: where
+		// the file was read, that is. What it was when it was last read says
+		// nothing of what it is (Codex R15-H2).
 		mine, theirs := c.Mine, l.Files[p]
 		now := found[p]
 		if holds := respelled[p]; holds != "" {
@@ -517,8 +519,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			mine = now
 		}
 		switch {
-		case mine == theirs && now == unsafe:
-		case mine == theirs:
+		case mine == theirs && now != unsafe:
 			delete(l.Conflicts, p)
 			changed = true
 		case mine != c.Mine || theirs != c.Theirs:
@@ -599,6 +600,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			lc.drift++
 		}
 		if _, conflicting := l.Conflicts[p]; conflicting {
+			if now == unsafe {
+				lc.unsynced[p] = whyUnsafe
+			}
 			continue
 		}
 		if l.waits(p) {

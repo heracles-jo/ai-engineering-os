@@ -1934,7 +1934,12 @@ func (l ledger) conflicts() []Conflict {
 	}
 	out := make([]Conflict, 0, len(l.Conflicts)+len(waiting))
 	for p, c := range l.Conflicts {
-		out = append(out, Conflict{Path: p, Base: c.Base, Mine: c.Mine, Theirs: c.Theirs})
+		// Mine is what was read last. Where that is what the revision has and
+		// the file cannot be read now, the contract has no way to say it: the
+		// path is among those not sent (unsynced).
+		if c.Mine != c.Theirs {
+			out = append(out, Conflict{Path: p, Base: c.Base, Mine: c.Mine, Theirs: c.Theirs})
+		}
 	}
 	out = append(out, waiting...)
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })

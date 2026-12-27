@@ -568,12 +568,12 @@ func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 			"held w.md/x.md; w.md/x.md: held", "held w.md; w.md: file.unsafe", "W.md: held; held W.md",
 		},
 		"conflict, removed there": {
-			"", "conflict w.md", "conflict w.md", "conflict w.md", "conflict w.md",
-			"conflict w.md; sent w.md/x.md", "conflict w.md", "W.md: held; held W.md",
+			"", "conflict w.md", "conflict w.md", "conflict w.md; w.md: file.unsafe", "conflict w.md; w.md: file.unsafe",
+			"conflict w.md; sent w.md/x.md; w.md: file.unsafe", "conflict w.md; w.md: file.unsafe", "W.md: held; held W.md",
 		},
 		"conflict, changed there": {
-			"conflict w.md", "conflict w.md", "conflict w.md", "conflict w.md", "conflict w.md",
-			"conflict w.md; w.md/x.md: path.case_conflict", "conflict w.md", "W.md: path.case_conflict; conflict w.md",
+			"conflict w.md", "conflict w.md", "conflict w.md", "conflict w.md; w.md: file.unsafe", "conflict w.md; w.md: file.unsafe",
+			"conflict w.md; w.md/x.md: path.case_conflict; w.md: file.unsafe", "conflict w.md; w.md: file.unsafe", "W.md: path.case_conflict; conflict w.md",
 		},
 		"refused": {
 			"", "refused w.md; w.md: content.secret", "sent w.md", "refused w.md; w.md: file.unsafe", "refused w.md; w.md: file.unsafe",
