@@ -50,6 +50,8 @@ var mayFail = map[string]string{
 	"dirfd_unix.go removeLevel· unix.Fstatat":     "no: the directory is not removed",
 	"dirfd_unix.go probe· d.identity":             "no: the file of the question stays",
 	"dirfd_unix.go probe· f.Stat":                 "no: the file of the question stays",
+	"dirfd_unix.go probe· d.open":                 "no: it is not told to be the question's",
+	"dirfd_unix.go probe· t.readOpen":             "no: it is not told to be the question's",
 	"dirfd_unix.go probe· unix.Fstatat":           "no: the directory of the question stays",
 	"dirfd_unix.go probe· unix.Unlinkat":          "what stays of the question is found by the next",
 	"dirfd_unix.go probe· d.unlink":               "what stays of the question is found by the next",

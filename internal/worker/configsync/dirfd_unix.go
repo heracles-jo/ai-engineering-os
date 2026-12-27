@@ -3,6 +3,7 @@
 package configsync
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -474,18 +475,24 @@ type staging struct {
 //
 // It is asked in a directory of the question's own, made alone at the top
 // of the scope's directory under a name of this instant (probePrefix),
-// with two empty files made alone in it and held open. It needs no
+// with two files made alone in it and held open, each with a content of its
+// own that is random: nobody else has a file that holds it. It needs no
 // staging directory, and touches none: whatever stands at that name, a
 // link or a file too, is as it was. (Only where the top takes no new
 // name for lack of permission is the question's directory made inside a
 // staging directory that is there, beside whatever that holds.) Each of the three checks says "it
 // does not" only where the two files are found as a rename that was not
-// made leaves them; any other finding is somebody else's doing in that
-// directory, and no answer.
+// made leaves them, or as one that replaced does: FAT32 on macOS says yes
+// to an exchange and replaces the one file by the other, and gives the file
+// that is left another identity, so that is told by what the files hold.
+// Any other finding is somebody else's doing in that directory, and no
+// answer.
 //
 // When it is done the question removes what it made and can still tell
-// to be that: a file while its name holds the object made, read from the
-// handle held, and that object is empty; the directory when it is the one
+// to be that: a file while it holds what the question wrote, whatever its
+// identity is, or, where nothing was written yet, while its name holds the
+// object made, read from the handle held, and that object is empty; the
+// directory when it is the one
 // made, and empty (rmdir removes no other). Anything else stays where it
 // is (owner decision 29, items 1 and 2; Codex R9-H5): a directory with
 // that prefix is no part of the scope for any look (ownName).
@@ -528,10 +535,19 @@ func (t tree) probe() (err error) {
 	const a, b, c = "a", "b", "c"
 	var files [2]*os.File
 	var held [2]string
+	texts := [2]string{rand.Text(), rand.Text()}
+	// wrote says whether the file at the name holds what was written into
+	// the one or the other of the two.
+	wrote := func(at string, i int) bool {
+		f, err := d.open(at)
+		if err != nil {
+			return false
+		}
+		defer f.Close()
+		r, err := t.readOpen("", f, io.Discard)
+		return err == nil && r.sum == sha256Hex([]byte(texts[i]))
+	}
 	defer func() {
-		// The files of the question: each while its name holds the
-		// object made, which is held open here, and that object is
-		// empty.
 		for i, f := range files {
 			if f == nil {
 				continue
@@ -539,7 +555,7 @@ func (t tree) probe() (err error) {
 			for _, at := range []string{a, b, c} {
 				id, _, ierr := d.identity(at)
 				info, serr := f.Stat()
-				if ierr == nil && serr == nil && id == held[i] && info.Size() == 0 {
+				if wrote(at, i) || ierr == nil && serr == nil && id == held[i] && info.Size() == 0 {
 					_ = d.unlink(at)
 				}
 			}
@@ -559,6 +575,9 @@ func (t tree) probe() (err error) {
 		if held[i], err = identityOf(files[i]); err != nil {
 			return err
 		}
+		if _, err := files[i].WriteString(texts[i]); err != nil {
+			return err
+		}
 	}
 	// holds says which of the two files each name holds: 0, 1, or -1 for
 	// anything else, nothing included.
@@ -576,12 +595,13 @@ func (t tree) probe() (err error) {
 		return out
 	}
 	// answer says what a rename left: made, as it was (the file system
-	// said yes and did nothing), or neither.
+	// said yes and did nothing), one file replaced by the other (b holds
+	// what a held, and a is gone), or none of these.
 	answer := func(now, made, asBefore [3]int) error {
-		switch now {
-		case made:
+		switch _, _, gone := d.identity(a); {
+		case now == made:
 			return nil
-		case asBefore:
+		case now == asBefore, errors.Is(gone, fs.ErrNotExist) && wrote(b, 0):
 			return errNoSwap
 		}
 		return errors.New("configsync: the directory of the question to the file system was changed while it was asked")
