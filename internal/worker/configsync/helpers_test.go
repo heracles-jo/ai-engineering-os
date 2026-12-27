@@ -16,10 +16,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
+	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 )
 
 // plane is the Control Plane as a Worker sees it, in memory: scopes with
@@ -406,7 +408,62 @@ func newEnv(t *testing.T) *env {
 	p.scopes = []*Scope{e.shared, e.personal}
 	e.unflushed()
 	e.syncer = e.newSyncer()
+	e.repositories()
 	return e
+}
+
+// emptyRepository is a repository as the Worker makes one for a scope
+// (repo.create), made once for this process, without the examples of hooks
+// git puts in it.
+var emptyRepository = sync.OnceValues(func() (fstest.MapFS, error) {
+	git, err := gitexec.Find()
+	if err != nil {
+		return nil, err
+	}
+	in, err := os.MkdirTemp("", "aeos-empty-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(in)
+	r := repo{git: git, dir: filepath.Join(in, repoDir)}
+	if err := r.create(context.Background()); err != nil {
+		return nil, err
+	}
+	out, from := fstest.MapFS{}, os.DirFS(r.dir)
+	return out, fs.WalkDir(from, ".", func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case p == "hooks":
+			return fs.SkipDir
+		case d.IsDir():
+			out[p] = &fstest.MapFile{Mode: fs.ModeDir | 0o755}
+			return nil
+		}
+		data, err := fs.ReadFile(from, p)
+		out[p] = &fstest.MapFile{Data: data, Mode: 0o644}
+		return err
+	})
+})
+
+// repositories gives each scope of e the empty repository its first look
+// would start a git to make. (TestTheWorkersRepository takes it away, and the
+// Worker makes its own.)
+func (e *env) repositories() {
+	e.t.Helper()
+	from, err := emptyRepository()
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	for _, records := range e.recordDirs()[1:] {
+		to := filepath.Join(records, repoDir)
+		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
+			e.t.Fatal(err)
+		}
+		if err := os.CopyFS(to, from); err != nil {
+			e.t.Fatal(err)
+		}
+	}
 }
 
 // recordDirs are the directories of e's records: the one of the Worker's
@@ -468,6 +525,7 @@ func (e *env) peer() *env {
 	}
 	other.unflushed()
 	other.syncer = other.newSyncer()
+	other.repositories()
 	return other
 }
 
