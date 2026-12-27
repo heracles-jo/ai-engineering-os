@@ -290,7 +290,9 @@ const (
 	// than one of a revision may be.
 	whyUnsafe = "file.unsafe"
 	// whyCase: its name, or one above it, is in the revision in another
-	// case, or as a file where this path has a directory.
+	// case, or as a file where this path has a directory. Of a held name: a
+	// directory is in the place of what waits, and what the first look that
+	// listed it found in it is held (survey).
 	whyCase = "path.case_conflict"
 	// whyMoving: it changed while it was read. The next look reads it
 	// again.
@@ -375,11 +377,13 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	//
 	// So is one with a directory in its place, which was listed: the file is
 	// gone, and the files in the directory are new ones. Unless the name was
-	// held: then it may have been this directory all the while, and what is in
-	// it is held in its place. (One that cannot be listed is listed as such by
-	// the walk, and says nothing: the name stays held, whatever a revision has
-	// there; Codex R15-H4 in round 16.) A name of the revision, or one the user
-	// is to resolve, says that a directory stands there.
+	// held. Then it stays held, as behind anything else that stands there: what
+	// waits may come back (a branch with a directory of that name, and back).
+	// And it may have been this directory all the while: what the first look
+	// that lists it finds in it is held too, and has a word of its own from then
+	// on. (One that cannot be listed is listed as such by the walk, and says
+	// nothing; Codex R15-H4 in round 16.) A name of the revision, or one the
+	// user is to resolve, says that a directory stands there.
 	moved := map[string]bool{}                            // names nobody asked to publish that what is there now has under others
 	respelled := map[string]string{}                      // what the other files hold that have a known name in another case
 	cased := make(map[string]bool, len(walked)+len(dirs)) // the names the walk came by, but for their case
@@ -418,10 +422,10 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 					}
 					seen = how == aliased
 				}
-				if seen && l.Held[p] {
+				if seen && l.Held[p] && !(dirs[p] && l.Why[p] == whyCase) {
 					moved[p] = true
 				}
-				if seen && !platform && !conflicting && !l.marks(p) {
+				if seen && !(dirs[p] && l.Held[p]) && !platform && !conflicting && !l.marks(p) {
 					now = absent
 				}
 			case now != absent:
@@ -461,10 +465,15 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// What was held, or in conflict with its removal from the scope, is not
 	// published by the name it has now: nobody asked for that. All that is
 	// there, in any case, is held (Codex round 14, R15-H4), and the name says
-	// nothing more.
+	// nothing more, but for a directory in its place: that is of the name.
 	for p := range moved {
 		l.goesOver(p, walked)
-		if l.Held[p] {
+		for q := range dirs {
+			if l.Held[p] && covers(p, q) && covers(q, p) {
+				l.Held[q], found[q] = true, unsafe
+			}
+		}
+		if l.Held[p] && !dirs[p] {
 			delete(l.Held, p)
 			changed = true
 		}
@@ -639,6 +648,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			continue
 		}
 		switch {
+		case l.Held[p] && dirs[p]:
+			lc.unsynced[p] = whyCase
+			continue
 		case now == unsafe, untold[p]:
 			lc.unsynced[p] = whyUnsafe
 			continue

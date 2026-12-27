@@ -393,12 +393,18 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 			return nil, fmt.Errorf("configsync: %s is not a file that is held back", p)
 		}
 		added = append(added, p)
+		for q := range d.l.Held { // of a directory: what is in it
+			if strings.HasPrefix(q, p+"/") {
+				added = append(added, q)
+			}
+		}
 	}
 	along := map[string]bool{}
 	for _, p := range added {
 		along[p] = true
 	}
 	sort.Strings(added)
+	added = slices.Compact(added)
 	var left error
 	for _, p := range slices.Clone(added) {
 		with, err := d.t.sharing(&d.l, p, along)

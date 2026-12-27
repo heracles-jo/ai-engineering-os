@@ -12,10 +12,10 @@ import (
 )
 
 // Codex R15-H4 in round 16: a directory that was here before the Worker kept a
-// record, and could not be listed. Its name is held until the Worker listed it
-// or saw that it is gone, whatever revisions come and go meanwhile, and
-// whatever stands at the name for a while; then what is in it is held. What was
-// here before is never published unasked.
+// record, and could not be listed. Its name is held until the Worker saw that it
+// is gone, whatever revisions come and go meanwhile, and whatever stands at the
+// name for a while; once it is listed what is in it is held too. What was here
+// before is never published unasked.
 func TestR21AnUnlistedDirectoryIsHeldThroughRevisions(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
@@ -25,7 +25,7 @@ func TestR21AnUnlistedDirectoryIsHeldThroughRevisions(t *testing.T) {
 	for name, c := range map[string]struct {
 		first map[string]string // the first revision, base where nil
 		do    func(e *env)
-		held  []string // d/i.md where nil
+		held  []string // d and d/i.md where nil
 	}{
 		"a file of that name comes and goes": {do: func(e *env) {
 			e.plane.publish(e.personal, with(base, "d", "D\n"))
@@ -82,7 +82,7 @@ func TestR21AnUnlistedDirectoryIsHeldThroughRevisions(t *testing.T) {
 			e.recase("d", "D")
 			e.looks(2)
 			e.plane.publish(e.personal, base)
-		}, held: []string{"D/i.md"}},
+		}, held: []string{"D", "D/i.md"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -92,7 +92,7 @@ func TestR21AnUnlistedDirectoryIsHeldThroughRevisions(t *testing.T) {
 				c.first = base
 			}
 			if c.held == nil {
-				c.held = []string{"d/i.md"}
+				c.held = []string{"d", "d/i.md"}
 			}
 			e.plane.publish(e.personal, c.first)
 			e.write("personal/d/i.md", "I\n")

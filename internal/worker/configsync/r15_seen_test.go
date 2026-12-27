@@ -166,9 +166,10 @@ func TestR15AConflictIsNotOverWhileItsFileIsNotSeen(t *testing.T) {
 
 // Codex R15-H4: a directory that was here before the Worker kept a record,
 // and could not be listed at the first look, is held by its name. What is in
-// it was here before too: once it can be listed its files are held, and its
-// name says nothing more. So where a held file gives way to a directory of its
-// name within one look: the two cannot be told apart.
+// it was here before too: once it can be listed its files are held. So where a
+// held file gives way to a directory of its name within one look: the two cannot
+// be told apart, and the name stays held for the same reason (a file may come
+// back to it, TestAHeldFileWaitsBehindADirectory).
 func TestR15AHeldDirectoryIsWhatIsInIt(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
@@ -201,10 +202,15 @@ func TestR15AHeldDirectoryIsWhatIsInIt(t *testing.T) {
 			e.looks(4)
 			e.nothingPublished()
 			l := e.ledger(e.personal)
-			if got := slices.Sorted(maps.Keys(l.Held)); !slices.Equal(got, []string{"d/local.md", "d/sub/x.md"}) {
+			was := "d"
+			if how == "one in it not listed at first" {
+				was = "d/sub"
+			}
+			want := map[string]string{was: whyCase, "d/local.md": whyHeld, "d/sub/x.md": whyHeld}
+			if got := slices.Sorted(maps.Keys(l.Held)); !slices.Equal(got, slices.Sorted(maps.Keys(want))) {
 				t.Errorf("held %v", got)
 			}
-			if want := map[string]string{"d/local.md": whyHeld, "d/sub/x.md": whyHeld}; !maps.Equal(l.Why, want) {
+			if !maps.Equal(l.Why, want) {
 				t.Errorf("the status says %v, want %v", l.Why, want)
 			}
 		})
@@ -469,6 +475,10 @@ func TestR15WhatIsHeldIsHeldInAnyCase(t *testing.T) {
 					}
 					want[p] = true
 				}
+				if strings.HasPrefix(word, "a directory held") {
+					// The name that was held, in the case it has now.
+					want[map[string]string{"x/dir": "x/Dir", "x": "X/dir", "x/dir/sub": "x/dir"}[from]] = true
+				}
 				l := e.ledger(e.personal)
 				got := maps.Clone(l.Held)
 				if got == nil {
@@ -495,8 +505,8 @@ func TestR15WhatIsHeldIsHeldInAnyCase(t *testing.T) {
 // differ, for each is of something else:
 //
 //   - held is of the name: any file there is held, and so is the file under
-//     another case of it. So is what is in a directory there: it may have
-//     been that directory all the while.
+//     another case of it. It stays held behind a directory; and so is what is
+//     in that held: it may have been that directory all the while.
 //   - a conflict is for the user to resolve, whatever stands there. One with a
 //     removal is over when the file is gone; under another case of its name
 //     the file is held, for nobody asked to publish it.
@@ -555,11 +565,11 @@ func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 	want := map[string][]string{
 		"held": {
 			"", "held w.md; w.md: held", "held w.md; w.md: held", "held w.md; w.md: file.unsafe", "held w.md; w.md: file.unsafe",
-			"held w.md/x.md; w.md/x.md: held", "held w.md; w.md: file.unsafe", "W.md: held; held W.md",
+			"held w.md; held w.md/x.md; w.md/x.md: held; w.md: path.case_conflict", "held w.md; w.md: file.unsafe", "W.md: held; held W.md",
 		},
 		"held, never seen": {
 			"", "held w.md; w.md: held", "held w.md; w.md: held", "held w.md; w.md: file.unsafe", "held w.md; w.md: file.unsafe",
-			"held w.md/x.md; w.md/x.md: held", "held w.md; w.md: file.unsafe", "W.md: held; held W.md",
+			"held w.md; held w.md/x.md; w.md/x.md: held; w.md: path.case_conflict", "held w.md; w.md: file.unsafe", "W.md: held; held W.md",
 		},
 		"conflict, removed there": {
 			"", "conflict w.md", "conflict w.md", "conflict w.md; w.md: file.unsafe", "conflict w.md; w.md: file.unsafe",
