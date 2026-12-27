@@ -444,6 +444,11 @@ func TestAHeldFileComesBackInAnotherCase(t *testing.T) {
 			e.looks(2)
 			return errors.Join(err, os.Remove(at), os.Rename(away, at))
 		}, false},
+		"a link first, then another file": {func(e *env, at, _ string) error {
+			err := os.Symlink("elsewhere", at)
+			e.looks(2)
+			return errors.Join(err, os.Remove(at), os.WriteFile(at, []byte("new\n"), 0o644))
+		}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -547,6 +552,51 @@ func TestWhatIsFreshAtAHeldName(t *testing.T) {
 		without := tree{last: map[string]sighting{"w.md": c.was}, ids: map[string]string{}}
 		if got := without.fresh("w.md", "w.md", c.now); got != c.none {
 			t.Errorf("%s, no identity: fresh is %v", c.name, got)
+		}
+	}
+}
+
+// A directory that stood at the name says that the file was not there, and what
+// comes after it is told in the same way.
+func TestAHeldFileComesBackAfterADirectory(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		put  func(at, away string) error
+		goes bool
+	}{
+		{"moved back", func(at, away string) error { return os.Rename(away, at) }, false},
+		{"another file", func(at, _ string) error { return os.WriteFile(at, []byte("new\n"), 0o644) }, true},
+	} {
+		for _, between := range []int{0, 2} {
+			t.Run(fmt.Sprintf("%s, nothing there for %d looks", c.name, between), func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				e.plane.scopes = []*Scope{e.personal}
+				at, away := e.path("personal/w.md"), e.path("away")
+				e.write("personal/w.md", "mine\n")
+				e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+				e.looks(2)
+				if err := errors.Join(os.Rename(at, away), os.Mkdir(at, 0o755)); err != nil {
+					t.Fatal(err)
+				}
+				e.looks(2)
+				if err := os.Remove(at); err != nil {
+					t.Fatal(err)
+				}
+				e.looks(between)
+				if err := c.put(at, away); err != nil {
+					t.Fatal(err)
+				}
+				e.looks(4)
+				want := map[string]string{"w.md": whyHeld}
+				if c.goes {
+					want = map[string]string{}
+				}
+				if _, sent := e.sentOf()["w.md"]; sent != c.goes || !maps.Equal(e.unsynced(), want) {
+					t.Errorf("published %v, the status says %v", e.sentOf(), e.unsynced())
+				}
+			})
 		}
 	}
 }
