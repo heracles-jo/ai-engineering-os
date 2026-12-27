@@ -65,7 +65,9 @@ func refusalIn(code, scopeID, kind, dir, target string, t tree) Unsupported {
 			}
 		}
 	}
-	if _, err := t.lstat(tmpDir); err == nil {
+	// One that cannot be looked at is there too: a look asks what it may do
+	// before it takes anything up (takesUp; Codex R15-H8).
+	if _, err := t.lstat(tmpDir); !errors.Is(err, fs.ErrNotExist) {
 		u.Staged = true
 	}
 	return u
