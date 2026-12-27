@@ -363,8 +363,12 @@ func TestR15AnAgeEndsWhereItsFileCannotBeLookedAt(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "Notes.md"), []byte("half\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	info, err := root.Lstat("Notes.md")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, fails := range []bool{false, true} {
-		s := &Syncer{ages: map[string]map[string]pathAge{"s": {"Notes.md": {digest: "half", stamp: fileStamp{written: "w", id: "1"}}}}}
+		s := &Syncer{ages: map[string]map[string]pathAge{"s": {"Notes.md": {digest: "half", stamp: stampOf(info)}}}}
 		tr := tree{root: root, observe: func(string, string) error {
 			if fails {
 				return syscall.EIO
