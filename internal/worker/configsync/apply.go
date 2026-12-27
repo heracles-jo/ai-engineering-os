@@ -90,6 +90,9 @@ type tree struct {
 // proposed), and what lacks it on another is not taken for the Worker's.
 var errReborn = errors.New("the directory there was made at another time than the one the application names (it is another directory under the same identity, or a program set that time), or nothing says when it was made")
 
+// errUntold: of the two of errReborn, that nothing says when it was made.
+var errUntold = errors.New("nothing says when it was made")
+
 // bornText is a time of making as the journal has it: seconds and
 // nanoseconds, "" for none.
 func bornText(sec, nsec int64) string { return fmt.Sprintf("%d.%09d", sec, nsec) }

@@ -1364,14 +1364,10 @@ func (p *placer) takeOut(pr *prepared) error {
 			// path. The save is at its path, and nothing was moved.)
 			return refuse("apply.changed_meanwhile")
 		case errors.Is(err, fs.ErrNotExist):
-			// The file is gone from its directory, which is the one the
-			// Worker knows (the move went through its proven way).
-			if _, ierr := via.identity(at); errors.Is(ierr, errUnproven) {
+			if err := via.vanished(at); errors.Is(err, errUnproven) {
 				return p.unproven(at, st)
-			} else if errors.Is(ierr, errBirthUnasked) {
-				return ierr
-			} else if !errors.Is(ierr, fs.ErrNotExist) {
-				return fmt.Errorf("configsync: take %s away: the staging directory is gone", at)
+			} else if err != nil {
+				return err
 			}
 			// Removed by somebody else.
 			return p.cleared(at, st)
@@ -1441,6 +1437,22 @@ func (p *placer) takeAway(pr *prepared, via tree) error {
 			return err
 		}
 	}
+}
+
+// vanished is nil where the file at the path at is gone, asked after taking it
+// out (takeAway) found something missing: else it is the staging directory,
+// and the file is still there. t proves the way of the path, so nothing there
+// is nothing in the directory the Worker knows; errUnproven where it is not
+// that one.
+func (t tree) vanished(at string) error {
+	_, err := t.identity(at)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil:
+		return err
+	}
+	return fmt.Errorf("configsync: take %s away: the staging directory is gone", at)
 }
 
 // errOther: right before a move that takes what the path holds out of
@@ -2268,6 +2280,10 @@ func (p *placer) withdraw(c change, st *step) error {
 	if err := p.takeAway(&prepared{c: c, st: st, now: now}, via); err != nil {
 		st.moved()
 		_ = p.rec(c.Path, false)
+		missing := errors.Is(err, fs.ErrNotExist)
+		if missing {
+			err = via.vanished(c.Path)
+		}
 		if errors.Is(err, errUnproven) {
 			return p.unproven(c.Path, st)
 		}
@@ -2286,7 +2302,7 @@ func (p *placer) withdraw(c change, st *step) error {
 			st.User, st.Placed = &again.o, nil
 			return p.rec(c.Path, false)
 		}
-		if errors.Is(err, fs.ErrNotExist) {
+		if missing && err == nil {
 			st.Back = true
 			return p.rec(c.Path, false)
 		}

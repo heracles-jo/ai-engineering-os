@@ -275,6 +275,9 @@ func (p *placer) level(st *step, k int, level, id, born string, there, back bool
 		return errUnproven
 	case unsure:
 		p.why = fmt.Errorf("%w: %s: %w", errUnproven, level, errReborn)
+		if born == "" {
+			p.why = fmt.Errorf("%w (%w)", p.why, errUntold)
+		}
 		return p.why
 	}
 	return nil
@@ -381,7 +384,8 @@ func (p *placer) seen(at string, st *step, back bool) (*pin, error) {
 
 // unproven is the one reaction to a way that is not proven (W4). Where
 // nothing of the application is at the path, the move was not made, and
-// the change is refused. Else the step says so, durably, before anything
+// the change is refused: as one of a file system without a time of making
+// where that is why (Codex R15-M1). Else the step says so, durably, before anything
 // else: the path waits. Nothing there is concluded to be the user's, to be
 // back, or to be occupied; nothing is moved, made or removed; the journal
 // stays (unfinished) and the path is marked (uncertainties). Each later
@@ -391,6 +395,9 @@ func (p *placer) seen(at string, st *step, back bool) (*pin, error) {
 // record, not one for each run that looks at it.
 func (p *placer) unproven(at string, st *step) error {
 	if st.state() == stateNone {
+		if errors.Is(p.why, errUntold) {
+			return errNoBirth
+		}
 		return refuse("apply.changed_meanwhile")
 	}
 	st.Unproven = true
