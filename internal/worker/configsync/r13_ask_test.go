@@ -352,8 +352,9 @@ func TestR13WhatWentAwayWhileItWasAskedIsGone(t *testing.T) {
 
 // The file to be taken out goes away right before the move, and asking of
 // the directory it was in fails: for the move (0), or for the question
-// after it whether the file is gone (1). Either way what failed is the
-// asking. (The questions after those are of the directories the revision
+// after it whether the file is gone (1). It fails that once, so that the
+// recovery, which asks too, says nothing of it. Either way what failed is
+// the asking. (The questions after those are of the directories the revision
 // emptied; one that fails there leaves the directory.)
 func TestR13WhereAskingFailsAfterAFileWentAway(t *testing.T) {
 	t.Parallel()
@@ -371,7 +372,7 @@ func TestR13WhereAskingFailsAfterAFileWentAway(t *testing.T) {
 			if away {
 				asked++
 			}
-			return asked > n
+			return asked == n+1
 		})
 		e.syncer.fault = func(step, p string) error {
 			if step == "rename" && p == "d/c.md" && !away {
