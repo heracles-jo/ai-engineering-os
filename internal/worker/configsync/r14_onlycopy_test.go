@@ -1,0 +1,102 @@
+//go:build darwin || linux
+
+package configsync
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// Codex R14-H3: a file changed here and not yet published is joined with
+// what a revision changed in it, and the application does not end as it was
+// meant: right after the exchange another program puts its own file over
+// the name the user's came out at. The path holds that file and is marked,
+// and the user's edit was nowhere any more: the copy the Worker had written
+// down to undo the merge with went with the journal. It is kept now, once,
+// also over a stop. Where the application is undone and the edit stands at
+// its path again, nothing is kept.
+func TestR14TheOnlyCopyOfAnEditIsNotDropped(t *testing.T) {
+	t.Parallel()
+	text := func(first, last string) string { return first + "\n2\n3\n4\n5\n6\n" + last + "\n" }
+	mine := text("1", "SEVEN")
+	for _, c := range []struct {
+		name          string
+		foreign, stop bool
+		again         string // a second stop, at this step of the ending
+	}{
+		{"another file over the name", true, false, ""},
+		{"and a stop right after it", true, true, ""},
+		{"and a stop while that is ended", true, true, "note"},
+		{"and a stop once the path is marked", true, true, "marked"},
+		{"undone, nothing in the way", false, true, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, map[string]string{"m.md": text("1", "7")})
+			e.looks(2)
+			e.write("personal/m.md", mine)
+			e.plane.publish(e.personal, map[string]string{"m.md": text("ONE", "7")})
+			came := false
+			stopped := e.stopAt(func(step, p string) error {
+				if step != "after" || p != "m.md" || came {
+					return nil
+				}
+				came = true
+				if c.foreign {
+					x := filepath.Join(t.TempDir(), "x")
+					if err := os.WriteFile(x, []byte("x"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					if err := os.Rename(x, e.path("personal/"+tmpDir+"/0")); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if c.stop {
+					panic(crash{})
+				}
+				return nil
+			})
+			if !came || stopped != c.stop {
+				t.Fatalf("the merge was not put in place (%v) or not stopped (%v)", came, stopped)
+			}
+			if c.stop {
+				e.restart()
+			}
+			if c.again != "" {
+				if !e.stopAt(func(step, _ string) error {
+					if step == c.again {
+						panic(crash{})
+					}
+					return nil
+				}) {
+					t.Fatalf("no second stop at %s", c.again)
+				}
+				e.restart()
+			}
+			e.syncer.fault = nil
+			e.plane.scopes = nil
+			e.someLooks(1)
+			e.plane.scopes = []*Scope{e.personal}
+			e.someLooks(3)
+			copies := 0
+			for _, k := range e.keptOf("personal") {
+				if k.content == mine {
+					copies++
+				}
+			}
+			marked := len(e.unsure(e.personal)) == 1
+			if marked != c.foreign {
+				t.Errorf("marked: %v", e.unsure(e.personal))
+			}
+			if c.foreign && copies != 1 {
+				t.Errorf("the edit is kept %d times: %v; the path holds %q", copies, e.keptOf("personal"), fileHoldsOrNone(e.path("personal"), "m.md"))
+			}
+			if !c.foreign && copies != 0 {
+				t.Errorf("kept though it went back: %v", e.keptOf("personal"))
+			}
+		})
+	}
+}
