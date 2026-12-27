@@ -157,3 +157,43 @@ func TestR16NoWordLetsARenamedFileGoUnasked(t *testing.T) {
 		})
 	}
 }
+
+// What the last look read of a held name is known when a revision comes too: a
+// file that was read there gave way to a directory the user made since, whose
+// files are new ones and go. Where no file was ever read, what is in the
+// directory may have been here from the start, and is held (Codex R15-H4).
+func TestR16WhatTheLastLookReadOutlastsARevision(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
+	}
+	for _, read := range []bool{true, false} {
+		for _, comes := range []bool{true, false} {
+			t.Run(fmt.Sprintf("read %v, a revision comes %v", read, comes), func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				e.plane.scopes = []*Scope{e.personal}
+				e.write("personal/w.md", "mine\n")
+				if !read {
+					_ = os.Chmod(e.path("personal/w.md"), 0)
+				}
+				e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+				e.looks(2)
+				e.remove("personal/w.md")
+				e.write("personal/w.md/x.md", "new\n")
+				if comes {
+					e.plane.publish(e.personal, map[string]string{"z.md": "z2\n"})
+				}
+				e.looks(4)
+				sent := map[string]string{}
+				if len(e.plane.published) > 0 {
+					sent = e.plane.sentFiles(t, 0)
+				}
+				l := e.ledger(e.personal)
+				if (sent["w.md/x.md"] == "new\n") != read || l.Held["w.md/x.md"] == read {
+					t.Errorf("published %q, held %v, the status says %v", sent, l.Held, l.Why)
+				}
+			})
+		}
+	}
+}
