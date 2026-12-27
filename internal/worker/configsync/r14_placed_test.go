@@ -179,14 +179,17 @@ func under(files map[string]string, from, to string) map[string]string {
 // before, with no file under the new name). A file the revision removes was
 // here before that, whatever its name is now: it is held, and not published
 // again (this table expected it to be, until Codex R15-H7). With no file left
-// here there is nothing to keep apart, and the removals go.
+// here there is nothing to keep apart, and the removals go. Where the file
+// system tells the two names apart, the new one is any other name, and the
+// file goes out under it as one renamed to a wholly different name does.
 func TestR14ADirectoryRenamedByCaseWhileARevisionComesIn(t *testing.T) {
 	t.Parallel()
+	blind := caseBlind(t)
 	for _, act := range []string{"nothing", "removes v", "adds n", "renames v", "changes v", "renames v by case", "removes all"} {
 		for _, in := range []string{"nothing", "z", "changes k", "changes v", "removes v", "adds r", "removes all"} {
 			t.Run(act+", and there "+in, func(t *testing.T) {
 				t.Parallel()
-				if act == "renames v by case" && !caseBlind(t) {
+				if act == "renames v by case" && !blind {
 					t.Skip("an ordinary other name here")
 				}
 				e := newEnv(t)
@@ -248,7 +251,7 @@ func TestR14ADirectoryRenamedByCaseWhileARevisionComesIn(t *testing.T) {
 				want, held := next, map[string]bool{}
 				for p := range caseBase {
 					for q := range here {
-						if _, stays := next[p]; !stays && strings.EqualFold(p, q) {
+						if _, stays := next[p]; !stays && blind && strings.EqualFold(p, q) {
 							held[q] = true
 						}
 					}
