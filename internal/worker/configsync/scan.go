@@ -527,6 +527,25 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		changed = true
 	}
 
+	// A new path that is another name of a file that waits, waits with it
+	// (sharing). Where that cannot be told now it is not sent now.
+	untold := map[string]bool{}
+	for p, now := range found {
+		_, platform := l.Files[p]
+		_, conflicting := l.Conflicts[p]
+		if platform || conflicting || now == absent || now == unsafe || l.Held[p] || l.waits(p) {
+			continue
+		}
+		if with, err := t.sharing(l, p, nil); err != nil {
+			untold[p] = true
+		} else if with != "" {
+			if l.Held == nil {
+				l.Held = map[string]bool{}
+			}
+			l.Held[p], changed = true, true
+		}
+	}
+
 	paths := make([]string, 0, len(found)+len(l.Files))
 	for p := range found {
 		paths = append(paths, p)
@@ -570,7 +589,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			continue
 		}
 		switch {
-		case now == unsafe:
+		case now == unsafe, untold[p]:
 			lc.unsynced[p] = whyUnsafe
 			continue
 		case now == absent && l.Unplaced[p]:

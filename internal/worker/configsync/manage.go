@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -355,8 +356,13 @@ func ownPath(name string) (string, error) {
 }
 
 // Add lets the files at paths, which were in the directory before the
-// Worker kept a record of it, be published: all of them when all is set.
-// It returns the paths it added.
+// Worker kept a record of it, or came back or were found under a name that
+// nobody asked to publish, be published: all of them when all is set. It
+// returns the paths it added.
+//
+// One that is another name of a file that still waits, or is in the kept
+// directory (sharing), is not added: the next look would hold it back again.
+// all leaves it out.
 func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]string, error) {
 	d, err := openDesk(ctx, stateDir)
 	if err != nil {
@@ -378,6 +384,20 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 			return nil, fmt.Errorf("configsync: %s is not a file that is held back", p)
 		}
 		added = append(added, p)
+	}
+	along := map[string]bool{}
+	for _, p := range added {
+		along[p] = true
+	}
+	for p := range along {
+		switch with, err := d.t.sharing(&d.l, p, along); {
+		case err != nil:
+			return nil, err
+		case with != "" && !all:
+			return nil, fmt.Errorf("configsync: %s is the same file as %s, which is not to be published yet, under another name (a hard link). Give it a file of its own first: copy it to a place outside the directory, remove %s there, move the copy to its name, and then add it", p, with, p)
+		case with != "":
+			added = slices.DeleteFunc(added, func(q string) bool { return q == p })
+		}
 	}
 	sort.Strings(added)
 	for _, p := range added {
@@ -502,6 +522,9 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 	}
 	if mine {
 		if !conflicting && !waits {
+			if d.l.Held[p] {
+				return fmt.Errorf("configsync: %s is not in conflict, it is held back: 'config add' publishes it", p)
+			}
 			return fmt.Errorf("configsync: %s is not in conflict: what was changed here is published as it is", p)
 		}
 		if d.l.Kind == "tenant" && d.l.Files[p] != absent {
