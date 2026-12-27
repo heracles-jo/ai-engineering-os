@@ -382,6 +382,14 @@ func (s *spelling) fit(name, now string) (string, error) {
 	return now, nil
 }
 
+// unreadable says whether what look calls unsafe at name is a file the
+// Worker may not read (or one larger than it reads), or whether it may not
+// even see what is there; not a link or a directory.
+func (t tree) unreadable(name string) bool {
+	info, err := t.root.Lstat(name)
+	return errors.Is(err, fs.ErrPermission) || err == nil && info.Mode().IsRegular()
+}
+
 // here is look for a path that is to be read as, or written at, name
 // itself (see fit).
 func (t tree) here(name string) (string, error) {
@@ -440,8 +448,10 @@ type outcome struct {
 	// not because somebody removed them.
 	blocked map[string]bool
 	// stray are the files that are in the directory where applied had
-	// a file it never put there, and target has none: not the
-	// platform's, and not made from anything of it. They are held.
+	// a file, and target has none: not the platform's any more, and not
+	// made from anything of it as far as the Worker can tell, because
+	// applied never put its file there, or because what is there could not
+	// be read. They are held.
 	stray map[string]bool
 }
 
@@ -508,17 +518,24 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 		if err != nil {
 			return outcome{}, fmt.Errorf("configsync: look at %s: %w", p, err)
 		}
+		// Whether the revision was to put a file here (ADR-016, decisions 6
+		// and 11): it has another content than the one before had, or
+		// that one was never put here. A path it leaves as it was stays
+		// what it is, a file that was put here, whatever stands in its
+		// place now or keeps the Worker from reading it: when that is gone,
+		// no file there is one the user removed, and another content one
+		// they changed (Codex R14-H4 and the sweep of round 14).
+		puts := want != absent && (want != was || unplaced[p])
 		if waits(p) {
 			if now != want {
 				out.drift++
-				if own && want != absent && !marks(p) {
+				if own && puts && !marks(p) {
 					out.blocked[p] = true
 				}
 			}
 			out.kept[p] = true
 			continue
 		}
-		respelled := false
 		if now != absent || want != absent {
 			// A file under another spelling is another file, and a
 			// file to write is not written under another directory.
@@ -529,15 +546,23 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 			if now, err = sp.fit(p, now); err != nil {
 				return outcome{}, err
 			}
-			if read != absent && read != unsafe && now == unsafe {
-				// Here under another spelling, known as such: not a
-				// directory that cannot be listed, where the spelling
-				// is not known.
-				how, err := sp.of(p)
+			if own && now == unsafe && read != unsafe && was != absent && !unplaced[p] {
+				// A file that was put here, whose name or a directory
+				// above it is spelled otherwise now: under this name it is
+				// gone, as the survey says too, whether the file is there
+				// under the other or not. (Not where a directory cannot be
+				// listed: the spelling is not known then.)
+				named := sp.of
+				if read == absent {
+					named = sp.way
+				}
+				how, err := named(p)
 				if err != nil {
 					return outcome{}, err
 				}
-				respelled = how == aliased
+				if how == aliased {
+					now = absent
+				}
 			}
 		}
 		if unplaced[p] && now != unsafe && now != was {
@@ -554,12 +579,14 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 			// Not a file the Worker reads or replaces.
 			out.drift++
 			out.kept[p] = true
-			// A file it put here, that the revision leaves as it is and
-			// that is here under another spelling, was renamed here: the
-			// look that follows finds the rename. Not blocked, which
-			// would take it for a file never put here.
-			if want != absent && !(respelled && want == was && !unplaced[p]) {
+			switch {
+			case puts:
 				out.blocked[p] = true
+			case want == absent && was != absent && t.unreadable(p):
+				// The revision removes a file, and nobody can say what it
+				// holds here. It is not new when it can be read again
+				// (stray).
+				out.stray[p] = true
 			}
 		case own && now == was:
 			out.changes = append(out.changes, change{Path: p, Before: now, After: want})
