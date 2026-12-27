@@ -72,6 +72,16 @@ func TestR14AFileIsNotMovedOnceNothingSaysWhenItWasMade(t *testing.T) {
 					if u := e.unsure(sc); len(u) != 0 || e.journalLeft(sc) {
 						t.Errorf("marked %v, or a journal is left", u)
 					}
+					// What the user is told.
+					reason := ""
+					for _, r := range e.plane.reports {
+						if r.Failed {
+							reason = r.Reason
+						}
+					}
+					if want := map[string]string{"no time": "apply.no_birth_time", "another time": "apply.changed_meanwhile", "asking fails": "apply.failed"}[how]; reason != want {
+						t.Errorf("reported %q, want %q", reason, want)
+					}
 					bornOther.Delete(e.path(kind))
 					e.syncer.fault = nil
 					e.looks(3)
