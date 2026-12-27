@@ -296,7 +296,8 @@ const (
 	// again.
 	whyMoving = "file.changing"
 	// whyMoved, with the name after it: the file is gone from its path, and
-	// is held at that name (heldAt).
+	// is held at that name. The first look after a start goes by it, and only
+	// so that the removal waits on (heldAt).
 	whyMoved = "file.moved:"
 )
 
@@ -580,16 +581,18 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	sort.Strings(paths)
 
-	// The held files by what tells them (heldAt): their content, where no new
-	// file that is not held has it too, and their identity (byID). Those that
-	// are held since this look come first.
+	// The held files by what tells them (heldAt): their identity (byID), those
+	// that are held since this look first, and of these the content, where no new
+	// file that is not held has it too.
 	held := map[string][]string{}
 	for _, was := range []bool{false, true} {
 		for _, p := range slices.Sorted(maps.Keys(l.Held)) {
 			if before[p] != was || found[p] == absent {
 				continue
 			}
-			held[found[p]] = append(held[found[p]], p)
+			if !was {
+				held[found[p]] = append(held[found[p]], p)
+			}
 			if id := t.ids[p]; id != "" {
 				held[byID+id] = append(held[byID+id], p)
 			}
@@ -720,8 +723,8 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 
 	if t.last != nil {
 		for p := range l.Files {
-			if found[p] != absent {
-				t.last[p] = sighting{id: t.ids[p], ids: t.ids}
+			if id := t.ids[p]; id != "" { // else what was seen before stays
+				t.last[p] = sighting{id: id, ids: t.ids}
 			}
 		}
 		maps.DeleteFunc(t.last, func(p string, _ sighting) bool { return l.Files[p] == absent })
@@ -768,14 +771,17 @@ type sighting struct {
 // It is the file with the identity that was last seen at p, unless it had the
 // other name already then (a hard link, and p was deleted); it stays that file
 // however it is saved. Where nothing is remembered, in the first look after a
-// start, it is one with the content that the revision has at p, if no other new
-// file has that: a file that was deleted while the Worker did not run waits for
-// a held one with its content, then, as if it had been moved there.
+// start, it is what the last look said it is (whyMoved), as long as that name is
+// held and something is there: a record that says anything else says nothing.
+// Else it is one that is held since this look and has the content that the
+// revision has at p, if no other new file has that. (A held copy that was there
+// before keeps nothing back: p was deleted. What was moved onto a held name
+// while the Worker did not run cannot be told from that, and is not.)
 func (t tree) heldAt(p string, l *ledger, held map[string][]string, found map[string]string) string {
 	was, seen := t.last[p]
 	near, at := held[byID+was.id], ""
 	if !seen {
-		near = held[l.Files[p]]
+		was.at, near = MovedTo(l.Why[p]), held[l.Files[p]]
 	}
 	if l.Held[was.at] && found[was.at] != absent {
 		at = was.at
