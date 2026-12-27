@@ -377,21 +377,27 @@ func (e *env) recordDirs() []string {
 	return []string{at, filepath.Join(at, e.personal.ID), filepath.Join(at, e.shared.ID)}
 }
 
-// unflushed leaves out the flush to the disk of what e's Worker writes of
-// its records (unsyncedDirs): the journal, its log, the record of a scope,
-// and their names. No test here stops the machine, so none can see what a
-// flush does; each record flushed costs it, and every other test of the
-// package, the time the drive takes (on macOS a flush of its whole cache).
-// What a test does see of a flush is there as before: the log's flushes
-// are told (Syncer.flushed) and can fail (logSyncFaults) whether or not
-// the drive is asked, and the scope's own files and directories are
-// flushed for real in every test, at their steps of the seam.
+// flushedDirs are the directories whose content e's Worker flushes: those of
+// its records, and those of its scopes.
+func (e *env) flushedDirs() []string {
+	return append(e.recordDirs(), e.path("personal"), e.path("shared"))
+}
+
+// unflushed leaves out the flush to the disk of what e's Worker writes
+// (unsyncedDirs): of its records (the journal, its log, the record of a scope,
+// and their names) and of the scopes (their files and directories). No test
+// here stops the machine, so none can see what a flush does; each one costs
+// the test, and every other test of the package, the time the drive takes (on
+// macOS a flush of its whole cache). What a test does see of a flush is there
+// as before: the log's flushes are told (Syncer.flushed) and can fail
+// (logSyncFaults), and those of a scope are made step by step of the seam
+// (flushdir, flushed), whether or not the drive is asked.
 //
-// The flushes of the records are made for real where a test runs the
-// Worker as it runs (start: Run, with the product's own waits) and where
-// one makes the flush of the names fail (failFlush): flushes says so.
+// All of them are made for real where a test runs the Worker as it runs
+// (start: Run, with the product's own waits) and where one makes the flush of
+// the names fail (failFlush): flushes says so.
 func (e *env) unflushed() {
-	dirs := e.recordDirs()
+	dirs := e.flushedDirs()
 	for _, d := range dirs {
 		unsyncedDirs.Store(d, true)
 	}
@@ -404,7 +410,7 @@ func (e *env) unflushed() {
 
 // flushes makes e's Worker flush its records as the Worker does.
 func (e *env) flushes() {
-	for _, d := range e.recordDirs() {
+	for _, d := range e.flushedDirs() {
 		unsyncedDirs.Delete(d)
 	}
 }

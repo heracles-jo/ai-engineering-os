@@ -446,6 +446,7 @@ var storedStates = []struct {
 	}},
 	{"the journal of no change", true, func(t *testing.T) *env {
 		e := r5Both(t)
+		e.flushes()
 		e.leftStaging(e.personal)
 		e.syncer.fault = func(step, p string) error {
 			if step == "flushdir" && strings.HasPrefix(p, asideDir) {

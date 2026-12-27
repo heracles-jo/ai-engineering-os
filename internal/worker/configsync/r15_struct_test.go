@@ -212,3 +212,60 @@ func fails(of types.Type) bool {
 	}
 	return false
 }
+
+// The tests leave out the drive for a directory by naming it in unsyncedDirs,
+// or in tree.unsynced (helpers_test.go, unflushed). No code of the Worker does:
+// nothing but a test ever puts a name into the one or sets the other, so that
+// in every build of it each flush is made.
+func TestNoCodeOfTheWorkerLeavesOutAFlush(t *testing.T) {
+	t.Parallel()
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, name := range files {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// What is read: unsyncedDirs.Load, and tree.unsynced in a condition.
+		read := map[ast.Node]bool{}
+		ast.Inspect(f, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.SelectorExpr:
+				if x, ok := n.X.(*ast.Ident); ok && x.Name == "unsyncedDirs" && n.Sel.Name == "Load" {
+					read[x] = true
+					seen++
+				}
+			case *ast.ValueSpec:
+				for _, x := range n.Names {
+					read[x] = n.Values == nil
+				}
+			case *ast.Ident:
+				if n.Name == "unsyncedDirs" && !read[n] {
+					t.Errorf("%s uses unsyncedDirs for more than to look a directory up", name)
+				}
+			case *ast.KeyValueExpr:
+				if x, ok := n.Key.(*ast.Ident); ok && x.Name == "unsynced" {
+					if v, ok := n.Value.(*ast.CompositeLit); !ok || v.Type == nil { // (local.unsynced is a map)
+						t.Errorf("%s sets unsynced", name)
+					}
+				}
+			case *ast.AssignStmt:
+				for _, x := range n.Lhs {
+					if x, ok := x.(*ast.SelectorExpr); ok && x.Sel.Name == "unsynced" {
+						t.Errorf("%s sets unsynced", name)
+					}
+				}
+			}
+			return true
+		})
+	}
+	if seen != 1 {
+		t.Errorf("unsyncedDirs is looked up at %d places, want one (synced)", seen)
+	}
+}

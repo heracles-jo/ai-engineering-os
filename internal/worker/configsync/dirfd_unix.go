@@ -886,7 +886,7 @@ func (t tree) flushGroupOf(names []string) error {
 			return fmt.Errorf("configsync: open %s to make its names durable: %w", dir, err)
 		}
 	}
-	if err := t.flushAll(dirs); err != nil {
+	if err := t.flushThese(dirs); err != nil {
 		return err
 	}
 	// The seam, after the flush of a group.

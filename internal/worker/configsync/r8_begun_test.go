@@ -254,6 +254,7 @@ func TestR8AJournalOfNoChangeIsAJournalToEveryReader(t *testing.T) {
 		t.Run(kindDirs[kind], func(t *testing.T) {
 			t.Parallel()
 			e := r5Both(t)
+			e.flushes()
 			sc, in := e.personal, ScopePersonal
 			if kind == "tenant" {
 				sc, in = e.shared, ScopeShared

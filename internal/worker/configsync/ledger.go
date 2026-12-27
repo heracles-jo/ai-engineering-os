@@ -497,10 +497,10 @@ func (l *fileLog) close() {
 	}
 }
 
-// unsyncedDirs are directories of records whose writes are not flushed to
-// the disk: the tests that stop no machine register theirs (the matrix of
-// interleavings), as tree.unsynced does for the scope. In the Worker it is
-// empty: every write of a record is flushed.
+// unsyncedDirs are directories, of records, of a scope and of the repository,
+// where what is written is not flushed to the disk: the tests that stop no
+// machine register theirs. Every step before and after a flush is made as
+// ever. In the Worker it is empty: every flush is made.
 var unsyncedDirs sync.Map
 
 // synced says whether the writes of records in dir are flushed.

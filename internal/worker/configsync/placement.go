@@ -636,7 +636,7 @@ func (p *placer) stage(changes []change, content func(sha256 string) ([]byte, bo
 	done := func() error {
 		var err error
 		if len(open) > 0 && !p.t.unsynced {
-			err = p.t.flushAll(open)
+			err = p.t.flushThese(open)
 		}
 		for _, f := range open {
 			f.Close()

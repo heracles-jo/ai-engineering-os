@@ -205,10 +205,19 @@ func (t tree) proves(dir string) *way {
 // flush makes what was written to f last on the disk (fsync), unless t
 // is unsynced.
 func (t tree) flush(f *os.File) error {
-	if t.unsynced {
+	if t.unsynced || !synced(t.root.Name()) {
 		return nil
 	}
 	return f.Sync()
+}
+
+// flushThese is flushAll, unless a test left the drive out for the directory
+// of t (unsyncedDirs).
+func (t tree) flushThese(files []*os.File) error {
+	if !synced(t.root.Name()) {
+		return nil
+	}
+	return t.flushAll(files)
 }
 
 func (t tree) writes(name string) {
