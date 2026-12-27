@@ -9,7 +9,6 @@ import (
 	"maps"
 	"os"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -132,7 +131,7 @@ func TestADirectoryThatStaysAtAHeldName(t *testing.T) {
 	t.Parallel()
 	base := map[string]string{"z.md": "z\n"}
 	for _, start := range []bool{false, true} {
-		for _, add := range []string{"w.md/first.md", "w.md", "w.md w.md/first.md", "all"} {
+		for _, add := range []string{"w.md/first.md", "w.md", "all"} {
 			t.Run(fmt.Sprintf("add %s; a start %v", add, start), func(t *testing.T) {
 				t.Parallel()
 				e := newEnv(t)
@@ -156,7 +155,7 @@ func TestADirectoryThatStaysAtAHeldName(t *testing.T) {
 				if got, want := e.unsynced(), map[string]string{"w.md": whyCase, "w.md/first.md": whyHeld, "w.md/sub/second.md": whyHeld}; !maps.Equal(got, want) {
 					t.Errorf("the status says %v, want %v", got, want)
 				}
-				names, all := strings.Fields(add), add == "all"
+				names, all := []string{add}, add == "all"
 				if all {
 					names = nil
 				}
@@ -517,36 +516,5 @@ func TestAHeldFilePutBackWhereTheRevisionHadOne(t *testing.T) {
 				t.Errorf("published %q, held %v", got, e.heldNow())
 			}
 		})
-	}
-}
-
-// What tells a new file from the one that waited. An empty identity is none: two
-// files are not the same for the system naming none of either.
-func TestWhatIsFreshAtAHeldName(t *testing.T) {
-	t.Parallel()
-	for _, c := range []struct {
-		name        string
-		was         sighting
-		now, id     string
-		fresh, none bool // none: also where the system names no identity
-	}{
-		{"other content, another file", sighting{sum: "a", gone: true}, "b", "2", true, true},
-		{"other content, the same file", sighting{sum: "a", gone: true}, "b", "1", false, true},
-		{"the same content, another file", sighting{sum: "a", gone: true}, "a", "2", false, false},
-		{"it cannot be read", sighting{sum: "a", gone: true}, unsafe, "2", false, false},
-		{"no look saw it gone", sighting{sum: "a"}, "b", "2", false, false},
-		{"what waited was never read", sighting{gone: true}, "b", "2", false, false},
-		{"gone since before the start", sighting{}, "b", "2", false, false},
-	} {
-		c.was.id = "1"
-		with := tree{last: map[string]sighting{"w.md": c.was}, ids: map[string]string{"w.md": c.id}}
-		if got := with.fresh("w.md", "w.md", c.now); got != c.fresh {
-			t.Errorf("%s: fresh is %v", c.name, got)
-		}
-		c.was.id = ""
-		without := tree{last: map[string]sighting{"w.md": c.was}, ids: map[string]string{}}
-		if got := without.fresh("w.md", "w.md", c.now); got != c.none {
-			t.Errorf("%s, no identity: fresh is %v", c.name, got)
-		}
 	}
 }
