@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -100,7 +101,7 @@ func (e *env) addOwn(p string, shared bool) {
 		if _, err := add(false); err == nil || !strings.Contains(err.Error(), "is the same file as") {
 			e.t.Fatalf("add of a file under another name of what waits: %v", err)
 		}
-		if added, err := add(true); err != nil || slices.Contains(added, p) || !e.ledger(e.personal).Held[p] {
+		if added, err := add(true); err == nil || !strings.Contains(err.Error(), p+" is the same file as") || slices.Contains(added, p) || !e.ledger(e.personal).Held[p] {
 			e.t.Fatalf("add of everything: %v, %v", added, err)
 		}
 		e.itsOwn(p)
@@ -116,7 +117,7 @@ func (e *env) itsOwn(p string) {
 	e.t.Helper()
 	at := e.path("personal/" + p)
 	raw, err := os.ReadFile(at)
-	if err := errors.Join(err, os.WriteFile(e.path("copy"), raw, 0o644), os.Remove(at), os.Rename(e.path("copy"), at)); err != nil {
+	if err := errors.Join(err, os.WriteFile(e.path("copy"), raw, 0o644), os.Rename(e.path("copy"), at)); err != nil {
 		e.t.Fatal(err)
 	}
 }
@@ -385,8 +386,9 @@ func TestD31ADirectoryThatCannotBeListed(t *testing.T) {
 
 // A hard link to a file that waits is held with it, and is not sent under its
 // new name before anybody decided: to one that is held, in conflict,
-// uncertain, or kept aside. One to an agreed file is an ordinary new file, as is
-// one of which the other name is outside the scope (a backup made of links).
+// uncertain, or kept because an application was undone. One to an agreed file is
+// an ordinary new file, as is one to a file a revision removed, and one of which
+// the other name is outside the scope (a backup made of links).
 func TestD31ANewNameOfWhatWaits(t *testing.T) {
 	t.Parallel()
 	base := map[string]string{"z.md": "z\n", "k.md": "K\n"}
@@ -414,7 +416,14 @@ func TestD31ANewNameOfWhatWaits(t *testing.T) {
 			}
 			return "k.md"
 		}, true},
-		{"kept aside", func(e *env) string {
+		{"taken back", func(e *env) string {
+			at := e.path("personal/" + withdrawnDir + "/n.md")
+			if err := errors.Join(os.MkdirAll(filepath.Dir(at), 0o700), os.WriteFile(at, []byte("N\n"), 0o644)); err != nil {
+				e.t.Fatal(err)
+			}
+			return withdrawnDir + "/n.md"
+		}, true},
+		{"removed by a revision", func(e *env) string {
 			e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
 			e.looks(1)
 			for p, held := range everything(e.t, e.path("personal/.aeos-kept")) {
@@ -424,7 +433,7 @@ func TestD31ANewNameOfWhatWaits(t *testing.T) {
 			}
 			e.t.Fatal("nothing is kept")
 			return ""
-		}, true},
+		}, false},
 		{"agreed", func(e *env) string { return "z.md" }, false},
 		{"outside the scope", func(e *env) string {
 			if err := os.WriteFile(e.path("backup.md"), []byte("new\n"), 0o644); err != nil {

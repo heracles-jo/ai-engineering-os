@@ -119,3 +119,17 @@ func TestConfigResolveScopeFlags(t *testing.T) {
 		}
 	}
 }
+
+// Of a file that was moved to a name that waits the status says where it is,
+// and what publishes it (X20-1).
+func TestR21TheStatusSaysWhereAFileWasMoved(t *testing.T) {
+	var out bytes.Buffer
+	describeChanges(&out, []configsync.ScopeStatus{{Name: configsync.ScopePersonal, Unsynced: map[string]string{
+		"h/q.md": configsync.Held, "q.md": "file.moved:h/q.md",
+	}}})
+	want := "  not sent: h/q.md (held back; 'config add' publishes it)\n" +
+		"  not sent: q.md (moved to a name that waits: h/q.md; 'config add h/q.md' publishes both)\n"
+	if out.String() != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+}

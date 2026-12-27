@@ -39,17 +39,18 @@ func TestR21ResolveActsOnWhatTheStatusShowed(t *testing.T) {
 		do   func(at string) error
 		read bool // the next look can say what is there
 	}{
-		"saved":          {func(at string) error { return os.WriteFile(at, []byte("saved since\n"), 0o644) }, true},
-		"removed":        {os.Remove, true},
-		"cannot be read": {func(at string) error { return os.Chmod(at, 0) }, false},
-		"a directory":    {func(at string) error { return errors.Join(os.Remove(at), os.Mkdir(at, 0o755)) }, false},
-		"a link":         {func(at string) error { return errors.Join(os.Remove(at), os.Symlink("elsewhere", at)) }, false},
+		"saved":                       {func(at string) error { return os.WriteFile(at, []byte("saved since\n"), 0o644) }, true},
+		"removed":                     {os.Remove, true},
+		"cannot be read":              {func(at string) error { return os.Chmod(at, 0) }, false},
+		"a directory":                 {func(at string) error { return errors.Join(os.Remove(at), os.Mkdir(at, 0o755)) }, false},
+		"a directory nobody can list": {func(at string) error { return errors.Join(os.Remove(at), os.Mkdir(at, 0)) }, false},
+		"a link":                      {func(at string) error { return errors.Join(os.Remove(at), os.Symlink("elsewhere", at)) }, false},
 	}
 	for _, word := range []string{"conflict", "uncertain", "uncertain, shared"} {
 		for how, c := range since {
 			t.Run(word+", "+how, func(t *testing.T) {
 				t.Parallel()
-				if how == "cannot be read" && os.Geteuid() == 0 {
+				if (how == "cannot be read" || how == "a directory nobody can list") && os.Geteuid() == 0 {
 					t.Skip("as root every file can be read")
 				}
 				e, scope, dir := newEnv(t), (*Scope)(nil), ScopePersonal
@@ -70,10 +71,10 @@ func TestR21ResolveActsOnWhatTheStatusShowed(t *testing.T) {
 				if err := c.do(at); err != nil {
 					t.Fatal(err)
 				}
-				refused := func(when string) {
+				refused := func(when string, sides ...bool) {
 					t.Helper()
 					was, seen := e.ledger(scope), stands(t, at)
-					for _, mine := range []bool{true, false} {
+					for _, mine := range sides {
 						_, err := ResolveIn(context.Background(), e.stateDir, dir, "a.md", mine)
 						if err == nil || !strings.Contains(err.Error(), "nothing is changed") {
 							t.Errorf("%s, --mine %v: %v", when, mine, err)
@@ -86,10 +87,22 @@ func TestR21ResolveActsOnWhatTheStatusShowed(t *testing.T) {
 						}
 					}
 				}
-				refused("before the next look")
+				refused("before the next look", true, false)
 				e.someLooks(1)
+				if how == "a directory" {
+					// The Worker listed it: it is no file of this PC, which is
+					// a side to choose (X20-2). The other would need its name.
+					refused("after the next look", false)
+					if _, err := ResolveIn(context.Background(), e.stateDir, dir, "a.md", true); err != nil {
+						t.Error(err)
+					}
+					if l := e.ledger(scope); len(l.Conflicts)+len(l.Uncertain) != 0 || !strings.HasPrefix(stands(t, at), "d") {
+						t.Errorf("in conflict %v, uncertain %v, there is %s", l.Conflicts, l.Uncertain, stands(t, at))
+					}
+					return
+				}
 				if !c.read {
-					refused("after the next look")
+					refused("after the next look", true, false)
 					return
 				}
 				if _, err := ResolveIn(context.Background(), e.stateDir, dir, "a.md", false); err != nil {
