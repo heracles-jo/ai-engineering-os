@@ -4,9 +4,13 @@ package configsync
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
 
 // Codex R9-M3 in round 14: half a file is found and read again; its writer
@@ -112,5 +116,55 @@ func TestR14NoReadingIsForgotten(t *testing.T) {
 				t.Fatalf("the half, there for its whole time, was published %d times, want once", sent())
 			}
 		})
+	}
+}
+
+// Each function that reads a file of the scope tells what it read, once
+// (tree.saw): what becomes of the reading afterwards has no part in it. One
+// that could not be read whole is told as what no change is.
+func TestR14EveryReaderTellsWhatItRead(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := errors.Join(
+		os.WriteFile(filepath.Join(dir, "a.md"), []byte("A\n"), 0o644),
+		os.WriteFile(filepath.Join(dir, "large"), make([]byte, configspec.MaxFileBytes+2), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	var told []string
+	tr := tree{root: root, unsynced: true, saw: func(_ tree, p, found string, _ fileStamp) { told = append(told, p+" "+found) }}
+	a := "a.md " + sha256Hex([]byte("A\n"))
+	for _, c := range []struct {
+		name string
+		read func() error
+		want string
+	}{
+		{"measure", func() error { _, _, err := tr.measure("a.md"); return err }, a},
+		{"readStamped", func() error { _, _, _, err := tr.readStamped("a.md"); return err }, a},
+		{"pin", func() error {
+			h, err := tr.pin("a.md")
+			if err == nil {
+				h.close()
+			}
+			return err
+		}, a},
+		{"readStamped, not whole", func() error {
+			if _, _, _, err := tr.readStamped("large"); !errors.Is(err, errChanging) {
+				return fmt.Errorf("read: %v", err)
+			}
+			return nil
+		}, "large " + unsafe},
+	} {
+		told = nil
+		if err := c.read(); err != nil {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		if len(told) != 1 || told[0] != c.want {
+			t.Errorf("%s told %v, want %s", c.name, told, c.want)
+		}
 	}
 }
