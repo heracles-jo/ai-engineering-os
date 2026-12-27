@@ -230,14 +230,14 @@ var judgeTable = map[string][5]string{
 	},
 	"take stop": {
 		"Wk Dd Wk -- Wk Wk",     // p W
-		"-k Dd -k -- -k Wk",     // p F
+		"-k -k -k -- -k Wk",     // p F
 		"Wk Dd Wk -- Wk Wk",     // p U
 		"Ss? Dd Ss? W- Ss? Ss?", // p ∅
 		"Wk Dd Wk -- Wk Wk",     // p o
 	},
 	"take live": {
 		"Uk? Dd Uk? W- Uk? Uk?", // p W
-		"Wk Dd Wk W- Wk Uk?",    // p F
+		"Wk Wk Wk W- Wk Uk?",    // p F
 		"Uk? Dd Uk? W- Uk? Uk?", // p U
 		"Ss? Dd Ss? W- Ss? Ss?", // p ∅
 		"Uk? Dd Uk? W- Uk? Uk?", // p o
@@ -285,14 +285,14 @@ var judgeTable = map[string][5]string{
 		"Wd Wk Wk W- Wk Wk",     // p o
 	},
 	"draw stop": {
-		"Bd Dk Dk D- Dk Uk?",    // p W
+		"Dk Dk Dk D- Dk Uk?",    // p W
 		"Bd Uk? Uk? U- Uk? Uk?", // p F
 		"Bd Uk? Uk? U- Uk? Uk?", // p U
 		"Bd Ss? Ss? B- Ss? Ss?", // p ∅
 		"Bd Uk? Uk? U- Uk? Uk?", // p o
 	},
 	"draw live": {
-		"Bd Wk Wk W- Wk Uk?",    // p W
+		"Wk Wk Wk W- Wk Uk?",    // p W
 		"Bd Uk? Uk? W- Uk? Uk?", // p F
 		"Bd Uk? Uk? W- Uk? Uk?", // p U
 		"Bd Ss? Ss? B- Ss? Ss?", // p ∅

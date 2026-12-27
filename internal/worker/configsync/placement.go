@@ -1798,15 +1798,18 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 	switch kind {
 	case moveTake, moveDraw:
 		switch {
-		case x.who(&from) == itself:
-			// Made.
+		case x.who(&from) == itself && there.o.ID != from.ID:
+			// Made. The object at the name says so only where the path
+			// does not hold it too: a file can have two names (Codex
+			// R14-H2).
 			if kind == moveTake {
 				st.Out, st.Taken = &came, true
 			} else {
 				st.Own, st.Back = append(st.Own, came), true
 			}
 		case there.who(&from) == itself && !live:
-			// Not made: anything at the name is not the Worker's.
+			// Not made: anything at the name is not the Worker's, a
+			// second name of the very file included.
 			if x.o.ID != "" {
 				st.Kept = append(st.Kept, x.o)
 			}
