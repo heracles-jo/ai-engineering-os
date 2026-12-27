@@ -3,8 +3,10 @@
 package configsync
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -112,5 +114,29 @@ func TestR13WhatLosesItsTimeAfterThePlanWasAskedIsNotMoved(t *testing.T) {
 			e.holds("personal/d/b.md", "B\n")
 			e.nothingPublished()
 		})
+	}
+}
+
+// Asking of the plan may fail: that is the failure of the application, and
+// not a plan of which everything was told.
+func TestR13ThePlanOfWhichAskingFailedIsNotBegun(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.md"), []byte("A\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	bornOther.Store(dir, func(string) (string, error) { return "", errors.New("the time was not told") })
+	t.Cleanup(func() { bornOther.Delete(dir) })
+	tr := tree{root: root, unsynced: true}
+	if err := tr.dated([]change{{Path: "a.md"}}); !errors.Is(err, errBirthUnasked) {
+		t.Errorf("%v", err)
+	}
+	if err := tr.dated([]change{{Path: "new/x.md"}}); err != nil {
+		t.Errorf("a path with nothing there: %v", err)
 	}
 }

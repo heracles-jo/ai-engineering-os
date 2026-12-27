@@ -149,6 +149,8 @@ func TestR13ADirectoryPutAtTheNameOfTheMarkInTheInstantGoesBack(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.restart()
+			logs := &lockedBuffer{}
+			e.syncer.log = slog.New(slog.NewTextHandler(logs, nil))
 			ino, back := uint64(0), false
 			e.syncer.fault = func(step, p string) error {
 				switch {
@@ -184,6 +186,11 @@ func TestR13ADirectoryPutAtTheNameOfTheMarkInTheInstantGoesBack(t *testing.T) {
 			}
 			if got := holdsUnder(t, e.path("personal"), "mine\n"); len(got) != 1 {
 				t.Errorf("what the directory holds is at %v, want once", got)
+			}
+			// The log is all that says of the directory that stays there;
+			// the file that took the name is kept, and counted, later.
+			if got, want := logs.count("are kept in "+asideDir), map[string]int{"a file": 2, "a directory": 1}[again]; got != want {
+				t.Errorf("the log says %d times that something is kept, want %d", got, want)
 			}
 			st := e.asked(e.personal)
 			refused := st.Unsupported != nil && st.Unsupported.Code == MarkIsDirectory
