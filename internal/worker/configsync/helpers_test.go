@@ -574,6 +574,29 @@ func (e *env) reason(sc *Scope) string {
 
 func (e *env) path(rel string) string { return filepath.Join(e.syncDir, filepath.FromSlash(rel)) }
 
+// writeAnew writes a file again so that its times say so. Linux gives them by
+// a clock that goes on in steps: the same content, written twice in one step,
+// is a file nobody wrote in between.
+func (e *env) writeAnew(rel, content string) {
+	e.t.Helper()
+	was, err := os.Stat(e.path(rel))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	for range 1000 {
+		e.write(rel, content)
+		now, err := os.Stat(e.path(rel))
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		if !now.ModTime().Equal(was.ModTime()) {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	e.t.Fatalf("%s: a thousand writings, and still the time of the first", rel)
+}
+
 func (e *env) write(rel, content string) {
 	e.t.Helper()
 	if err := os.MkdirAll(filepath.Dir(e.path(rel)), 0o755); err != nil {

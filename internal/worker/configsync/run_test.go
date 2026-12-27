@@ -3202,7 +3202,7 @@ func TestWhatIsLeftWhenAPartIsSent(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			e, c, began := begin(t)
-			e.write("personal/b.md", save)
+			e.writeAnew("personal/b.md", save)
 			e.plane.onPublish = func() { c.pass(2 * time.Second) }
 			e.mustOnce()
 			if len(e.plane.published) != 1 {
