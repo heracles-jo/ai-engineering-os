@@ -335,6 +335,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	if err != nil {
 		return local{}, false, err
 	}
+	walked := maps.Clone(found)
 	lc = local{changes: map[string]string{}, content: map[string][]byte{}, stamps: map[string]fileStamp{}, unsynced: map[string]string{}}
 	// A path the walk did not come by is looked at by itself: "not
 	// listed" is not "gone". Under a directory that cannot be read, or
@@ -404,6 +405,33 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 	}
 
+	// A held name that is a directory: one that could not be listed when it
+	// was held, or that took the place of a held file. What is in it was not
+	// asked to be published either: it is held, and the name itself says
+	// nothing more (Codex R15-H4). (One that cannot be listed yet is listed
+	// as such by the walk.)
+	for p := range l.Held {
+		if _, listed := walked[p]; listed || found[p] != unsafe {
+			continue
+		}
+		switch info, err := t.lstat(p); {
+		case errors.Is(err, fs.ErrPermission), errors.Is(err, fs.ErrNotExist):
+			continue
+		case err != nil:
+			return local{}, false, fmt.Errorf("configsync: look at %s: %w", p, err)
+		case !info.IsDir():
+			continue
+		}
+		for q := range walked {
+			if _, platform := l.Files[q]; !platform && strings.HasPrefix(q, p+"/") {
+				l.Held[q] = true
+			}
+		}
+		delete(l.Held, p)
+		delete(found, p)
+		changed = true
+	}
+
 	// A file of the revision that was never put here: with nothing in
 	// its place it is still to be written; with the revision's content
 	// it is in place; with another, the two were made apart.
@@ -443,12 +471,16 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	for p, c := range l.Conflicts {
 		// This side is what the file is now, unless something that is
 		// no file is there; the other side is what the revision has
-		// now. When they are the same the conflict is over.
+		// now. When they are the same the conflict is over: where the file
+		// was read, that is. What it was when it was last read says nothing
+		// of what it is (Codex R15-H2); the conflict stays as it stands.
 		mine, theirs := c.Mine, l.Files[p]
-		if now := found[p]; now != unsafe {
+		now := found[p]
+		if now != unsafe {
 			mine = now
 		}
 		switch {
+		case mine == theirs && now == unsafe:
 		case mine == theirs:
 			delete(l.Conflicts, p)
 			changed = true
@@ -459,7 +491,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 	}
 	for p, r := range l.RefusedFiles {
-		if found[p] != r.SHA256 {
+		if now := found[p]; now != unsafe && now != r.SHA256 {
 			delete(l.RefusedFiles, p)
 			changed = true
 		}
