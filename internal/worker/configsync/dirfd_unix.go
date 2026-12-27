@@ -337,11 +337,13 @@ func (t tree) makeDirs(dir string) error {
 		if name != asideDir {
 			continue
 		}
-		if err := unix.Fstat(fd, &st); err == nil && st.Mode&0o077 != 0 {
-			if err := unix.Fchmod(fd, uint32(st.Mode)&0o700); err != nil {
-				unix.Close(fd)
-				return fmt.Errorf("configsync: close %s to others: %w", asideDir, err)
-			}
+		err = unix.Fstat(fd, &st)
+		if err == nil && st.Mode&0o077 != 0 {
+			err = unix.Fchmod(fd, uint32(st.Mode)&0o700)
+		}
+		if err != nil {
+			unix.Close(fd)
+			return fmt.Errorf("configsync: close %s to others: %w", asideDir, err)
 		}
 	}
 	unix.Close(fd)

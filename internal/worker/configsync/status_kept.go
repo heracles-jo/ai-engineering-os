@@ -62,7 +62,12 @@ func keptIn(target string) ([]KeptItem, Taken) {
 			if d.IsDir() {
 				return nil
 			}
-			if info, err := d.Info(); err == nil {
+			info, err := d.Info()
+			switch {
+			case errors.Is(err, fs.ErrNotExist):
+			case err != nil:
+				add(rel, at, false, false)
+			default:
 				found = true
 				taken.Files++
 				taken.Bytes += info.Size()
@@ -159,9 +164,12 @@ func (t tree) waitingItems(j *journal) []KeptItem {
 		delete(names, "")
 		for name := range names {
 			at := tmpDir + "/" + name
-			if info, err := t.lstat(at); err == nil && !ours[fileID(info)] {
-				out = append(out, KeptItem{Path: p, At: filepath.Join(t.root.Name(), filepath.FromSlash(at)), Dir: info.IsDir(), Waits: true})
+			info, err := t.lstat(at)
+			if errors.Is(err, fs.ErrNotExist) || err == nil && ours[fileID(info)] {
+				continue
 			}
+			// One that cannot be looked at is said too.
+			out = append(out, KeptItem{Path: p, At: filepath.Join(t.root.Name(), filepath.FromSlash(at)), Dir: err == nil && info.IsDir(), Waits: true})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {

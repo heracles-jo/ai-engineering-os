@@ -212,7 +212,11 @@ func (t tree) sharing(l *ledger, p string, but map[string]bool) (string, error) 
 		if err != nil || !d.Type().IsRegular() {
 			return err
 		}
-		if now, err := t.entry(name); err == nil && now.ID == file.ID {
+		switch now, err := t.entry(name); {
+		case errors.Is(err, fs.ErrNotExist), errors.Is(err, errUnsafePath):
+		case err != nil:
+			return err
+		case now.ID == file.ID:
 			at = name
 			return fs.SkipAll
 		}
