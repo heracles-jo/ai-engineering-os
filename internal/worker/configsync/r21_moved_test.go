@@ -5,6 +5,7 @@ package configsync
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -261,6 +262,47 @@ func TestADirectoryAndAFileInItAreAddedOnce(t *testing.T) {
 	added, err := Add(context.Background(), e.stateDir, []string{"w.md", "w.md/first.md"}, false)
 	if want := []string{"w.md/", "w.md/first.md"}; err != nil || !slices.Equal(added, want) {
 		t.Errorf("added %v, %v; want %v", added, err, want)
+	}
+}
+
+// A limit (ADR-037, 33 (다)), on every volume: a directory with a file stood where a
+// file waits, was moved out for one look, and the file is back. It goes out, and
+// nobody asked for it. main keeps it there once the directory stood for two
+// looks, by the way: it had published what was in the directory, unasked too, and
+// the removal of that is still to go. Here that file waits as well, and nothing
+// is in the way.
+func TestAHeldFilePutBackAfterADirectoryWithAFile(t *testing.T) {
+	t.Parallel()
+	for _, looks := range []int{1, 6} {
+		t.Run(fmt.Sprintf("the directory for %d", looks), func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			at, away := e.path("personal/h.md"), e.path("away")
+			e.write("personal/h.md", "mine\n")
+			e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+			e.looks(2)
+			if err := os.Rename(at, away); err != nil {
+				t.Fatal(err)
+			}
+			e.write("personal/h.md/1.md", "1\n")
+			e.looks(looks)
+			e.nothingPublished()
+			if held, want := e.heldNow(), []string{"h.md", "h.md/1.md"}; !slices.Equal(held, want) {
+				t.Errorf("held %v, want %v", held, want)
+			}
+			if err := os.Rename(at, e.path("out")); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(1)
+			if err := os.Rename(away, at); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(4)
+			if got, want := e.sentOf(), map[string]string{"h.md": "mine\n", "z.md": "z\n"}; !maps.Equal(got, want) || len(e.unsynced()) != 0 {
+				t.Errorf("published %v, want %v; the status says %v", got, want, e.unsynced())
+			}
+		})
 	}
 }
 
