@@ -1,0 +1,389 @@
+//go:build darwin || linux
+
+package configsync
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
+)
+
+// What the record says of a path (held, in conflict, refused, not put here,
+// waiting for the user) is judged by what is seen there. While the file
+// cannot be seen (it cannot be read, a link stands there, its directory
+// cannot be listed) every word stays; and when it can, the scope comes to
+// what it would have come to had it been seen all the while (Codex R15-H2 and
+// H4 as a class).
+func TestR15AWordOfTheRecordStaysWhileTheFileIsNotSeen(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
+	}
+	const p = "d/w.md"
+	words := map[string]func(l *ledger, sum, self string){
+		"held": func(l *ledger, _, _ string) { l.Held = map[string]bool{p: true} },
+		"conflict": func(l *ledger, sum, _ string) {
+			l.Conflicts = map[string]conflict{p: {Base: sum, Mine: sum, Theirs: l.Files[p]}}
+		},
+		"refused": func(l *ledger, sum, _ string) {
+			l.RefusedFiles = map[string]refusedFile{p: {SHA256: sum, Rule: "secret.detected"}}
+		},
+		"unplaced": func(l *ledger, _, _ string) { l.Unplaced = map[string]bool{p: true} },
+		"waiting": func(l *ledger, sum, self string) {
+			l.Uncertain = map[string]conflict{p: {Mine: sum, Theirs: l.Files[p], In: self}}
+		},
+	}
+	unseen := map[string]func(e *env) (back func() error){
+		"cannot be read": func(e *env) func() error {
+			_ = os.Chmod(e.path("personal/"+p), 0)
+			return func() error { return os.Chmod(e.path("personal/"+p), 0o644) }
+		},
+		"is a link": func(e *env) func() error {
+			at, aside := e.path("personal/"+p), e.path("aside")
+			_ = errors.Join(os.Rename(at, aside), os.Symlink(aside, at))
+			return func() error { return errors.Join(os.Remove(at), os.Rename(aside, at)) }
+		},
+		"is in a directory that cannot be listed": func(e *env) func() error {
+			_ = os.Chmod(e.path("personal/d"), 0)
+			return func() error { return os.Chmod(e.path("personal/d"), 0o755) }
+		},
+	}
+	for word, say := range words {
+		run := func(t *testing.T, hide func(*env) func() error) (end string) {
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			files := map[string]string{"z.md": "z\n"}
+			if word == "conflict" || word == "unplaced" || word == "waiting" {
+				files[p] = "theirs\n"
+			}
+			e.plane.publish(e.personal, files)
+			e.looks(2)
+			e.write("personal/"+p, "mine\n")
+			root, err := os.OpenRoot(e.path("personal"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer root.Close()
+			self, err := tree{root: root}.self()
+			if err != nil {
+				t.Fatal(err)
+			}
+			l := e.ledger(e.personal)
+			say(&l, sha256Hex([]byte("mine\n")), self)
+			if err := l.save(e.recordsOf(e.personal)); err != nil {
+				t.Fatal(err)
+			}
+			e.restart()
+			said := func() string {
+				l := e.ledger(e.personal)
+				for q, c := range l.Uncertain {
+					c.In = ""
+					l.Uncertain[q] = c
+				}
+				return fmt.Sprint(l.Held, l.Conflicts, l.RefusedFiles, l.Unplaced, l.Uncertain)
+			}
+			if hide != nil {
+				was := said()
+				back := hide(e)
+				e.looks(3)
+				then := said()
+				if word == "waiting" {
+					// What stands at a path that waits is shown as it is now.
+					then = strings.ReplaceAll(then, " unsafe ", " "+sha256Hex([]byte("mine\n"))+" ")
+				}
+				if then != was {
+					t.Errorf("while it is not seen the record says %s, and said %s", then, was)
+				}
+				if err := back(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.looks(4)
+			return said() + fmt.Sprint(len(e.plane.published), e.ledger(e.personal).Why)
+		}
+		t.Run(word, func(t *testing.T) {
+			t.Parallel()
+			want := run(t, nil)
+			for how, hide := range unseen {
+				t.Run(how, func(t *testing.T) {
+					if got := run(t, hide); got != want {
+						t.Errorf("ends as\n%s\nand seen all the while as\n%s", got, want)
+					}
+				})
+			}
+		})
+	}
+}
+
+// Codex R15-H2: the file of a conflict is saved again and cannot be read when
+// the other side becomes what this one was at the last look. That is not that
+// both are the same: the conflict stays, whatever the other side does next,
+// and nothing is published of it.
+func TestR15AConflictIsNotOverWhileItsFileIsNotSeen(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
+	}
+	for _, next := range []string{"mine\n", "other\n", ""} {
+		t.Run(fmt.Sprintf("then %q", next), func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, map[string]string{"a.md": "base\n", "z.md": "z\n"})
+			e.looks(2)
+			e.write("personal/a.md", "mine\n")
+			e.plane.publish(e.personal, map[string]string{"a.md": "theirs\n", "z.md": "z\n"})
+			e.looks(1)
+			e.write("personal/a.md", "mine, saved again\n")
+			_ = os.Chmod(e.path("personal/a.md"), 0)
+			e.plane.publish(e.personal, map[string]string{"a.md": "mine\n", "z.md": "z\n"})
+			e.someLooks(2)
+			files := map[string]string{"z.md": "z\n"}
+			theirs := absent
+			if next != "" {
+				files["a.md"], theirs = next, sha256Hex([]byte(next))
+			}
+			e.plane.publish(e.personal, files)
+			e.someLooks(2)
+			_ = os.Chmod(e.path("personal/a.md"), 0o644)
+			e.someLooks(3)
+			want := map[string]conflict{"a.md": {Base: sha256Hex([]byte("base\n")), Mine: sha256Hex([]byte("mine, saved again\n")), Theirs: theirs}}
+			if got := e.ledger(e.personal).Conflicts; !maps.Equal(got, want) {
+				t.Errorf("the conflicts are %v, want %v", got, want)
+			}
+			e.nothingPublished()
+			e.holds("personal/a.md", "mine, saved again\n")
+		})
+	}
+}
+
+// Codex R15-H4: a directory that was here before the Worker kept a record,
+// and could not be listed at the first look, is held by its name. What is in
+// it was here before too: once it can be listed its files are held, and its
+// name says nothing more. So where a held file gives way to a directory of
+// its name.
+func TestR15AHeldDirectoryIsWhatIsInIt(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
+	}
+	for _, how := range []string{"not listed at first", "one in it not listed at first", "a held file before"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+			closed := e.path("personal/d")
+			if how == "a held file before" {
+				e.write("personal/d", "D\n")
+			} else {
+				e.write("personal/d/local.md", "L\n")
+				e.write("personal/d/sub/x.md", "X\n")
+			}
+			if how == "one in it not listed at first" {
+				closed += "/sub"
+			}
+			_ = os.Chmod(closed, 0)
+			e.looks(3)
+			_ = os.Chmod(closed, 0o755)
+			if how == "a held file before" {
+				e.remove("personal/d")
+				e.write("personal/d/local.md", "L\n")
+				e.write("personal/d/sub/x.md", "X\n")
+			}
+			e.looks(4)
+			e.nothingPublished()
+			l := e.ledger(e.personal)
+			if got := slices.Sorted(maps.Keys(l.Held)); !slices.Equal(got, []string{"d/local.md", "d/sub/x.md"}) {
+				t.Errorf("held %v", got)
+			}
+			if want := map[string]string{"d/local.md": whyHeld, "d/sub/x.md": whyHeld}; !maps.Equal(l.Why, want) {
+				t.Errorf("the status says %v, want %v", l.Why, want)
+			}
+		})
+	}
+}
+
+// Codex R15-H6 as a class: a directory renamed by case, and a file in it, or
+// each of them, that cannot be sent under the new name, for whatever reason.
+// The other PC, with the ages of a Worker as it runs, loses no file: a name
+// is removed there only together with what has it in the other case here. And
+// once the reason is gone, all of it is there under the new name. What the
+// revision never had, and cannot be sent, holds nothing up.
+func TestR15ARenameByCaseRemovesNothingItDoesNotSend(t *testing.T) {
+	t.Parallel()
+	if !caseBlind(t) {
+		t.Skip("names one case apart are two directories here")
+	}
+	for name, hinder := range map[string]func(at string) error{
+		"not text": func(at string) error { return os.WriteFile(at, []byte("\x00\xff"), 0o644) },
+		"not read": func(at string) error { return os.Chmod(at, 0) },
+		"a link":   func(at string) error { return errors.Join(os.Remove(at), os.Symlink("elsewhere", at)) },
+		"too large": func(at string) error {
+			return os.Truncate(at, configspec.MaxFileBytes+1)
+		},
+		"nothing": func(string) error { return nil },
+	} {
+		for _, all := range []bool{false, true} {
+			if name == "nothing" && all || name == "not read" && os.Geteuid() == 0 {
+				continue
+			}
+			t.Run(fmt.Sprintf("%s, all %v", name, all), func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				e.plane.scopes = []*Scope{e.personal}
+				e.plane.publish(e.personal, caseBase)
+				e.looks(2)
+				other := e.peer()
+				other.looks(2)
+				c := e.clocked(defaultTiming.quiet)
+				e.syncer.unsureAge = defaultTiming.unsure
+				e.recase("dir", "Dir")
+				e.write("personal/Dir/.DS_Store", "x")
+				e.write("personal/Dir/i.png", "\x00\xff")
+				hindered := []string{"Dir/k.md"}
+				if all {
+					hindered = append(hindered, "Dir/v.md")
+				}
+				for _, p := range hindered {
+					if err := hinder(e.path("personal/" + p)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				look := func() []string {
+					for range 14 {
+						e.mustOnce()
+						c.pass(2 * time.Second)
+					}
+					other.looks(2)
+					return names(t, other.path("personal"))
+				}
+				got, want := look(), []string{"dir/k.md", "dir/v.md"}
+				if name == "nothing" {
+					want = []string{"Dir/k.md", "Dir/v.md"}
+				}
+				if !slices.Equal(got, want) {
+					t.Fatalf("the other PC has %v, want %v", got, want)
+				}
+				for _, p := range hindered {
+					e.remove("personal/" + p)
+					e.write("personal/"+p, "sent\n")
+				}
+				if got, want := look(), []string{"Dir/k.md", "Dir/v.md"}; !slices.Equal(got, want) {
+					t.Errorf("at the end the other PC has %v, want %v", got, want)
+				}
+			})
+		}
+	}
+}
+
+// recase gives a name of the owner's own scope another spelling, by way of a
+// third.
+func (e *env) recase(from, to string) {
+	e.t.Helper()
+	for _, m := range [][2]string{{from, "between"}, {"between", to}} {
+		if err := os.Rename(e.path("personal/"+m[0]), e.path("personal/"+m[1])); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+}
+
+// A file of the renamed directory that is saved again and again holds the
+// whole rename up, and not the other files alone: what it was is not removed
+// from the other PC before it is there under the new name.
+func TestR15ARenameByCaseWaitsForAFileStillBeingSaved(t *testing.T) {
+	t.Parallel()
+	if !caseBlind(t) {
+		t.Skip("names one case apart are two directories here")
+	}
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, caseBase)
+	e.looks(2)
+	c := e.clocked(defaultTiming.quiet)
+	e.syncer.unsureAge = defaultTiming.unsure
+	e.recase("dir", "Dir")
+	for i := range 30 {
+		e.write("personal/Dir/k.md", fmt.Sprintf("save %d\n", i))
+		e.mustOnce()
+		c.pass(2 * time.Second)
+	}
+	e.nothingPublished()
+	for range 10 {
+		e.mustOnce()
+		c.pass(2 * time.Second)
+	}
+	if n := len(e.plane.published); n != 1 {
+		t.Fatalf("%d publications", n)
+	}
+	if got, want := e.plane.sentFiles(t, 0), map[string]string{"Dir/k.md": "save 29\n", "Dir/v.md": "V\n"}; !maps.Equal(got, want) {
+		t.Errorf("sent %v, want %v", got, want)
+	}
+}
+
+// Codex R15-H7: another PC removes a file of a directory that has another
+// spelling here. It was here before the removal came in and nobody made it
+// anew: it is held, edited here or not, whether the directory gets the
+// revision's name back or stays as it is, and it is published only when the
+// user asks for it.
+func TestR15AFileRemovedThereIsHeldUnderEitherSpelling(t *testing.T) {
+	t.Parallel()
+	if !caseBlind(t) {
+		t.Skip("names one case apart are two directories here")
+	}
+	for _, edited := range []bool{false, true} {
+		for _, added := range []bool{false, true} {
+			for _, restored := range []bool{false, true} {
+				t.Run(fmt.Sprintf("edited %v, another added %v, restored %v", edited, added, restored), func(t *testing.T) {
+					t.Parallel()
+					e := newEnv(t)
+					e.plane.scopes = []*Scope{e.personal}
+					e.plane.publish(e.personal, caseBase)
+					e.looks(2)
+					other := e.peer()
+					other.looks(2)
+					e.recase("dir", "Dir")
+					holds, dir := "K\n", "Dir"
+					if edited {
+						holds = "mine\n"
+						e.write("personal/Dir/k.md", holds)
+					}
+					next := map[string]string{"dir/v.md": "V\n"}
+					if added {
+						next["dir/r.md"] = "R\n"
+					}
+					e.plane.publish(e.personal, next)
+					e.looks(5)
+					if restored {
+						e.recase("Dir", "dir")
+						dir = "dir"
+						e.looks(5)
+					}
+					other.looks(2)
+					k := dir + "/k.md"
+					for i := range e.plane.published {
+						for p := range e.plane.sentFiles(t, i) {
+							if p == "dir/k.md" || p == "Dir/k.md" {
+								t.Fatalf("%s was published again", p)
+							}
+						}
+					}
+					if got := names(t, other.path("personal")); slices.Contains(got, "dir/k.md") || slices.Contains(got, "Dir/k.md") {
+						t.Errorf("the other PC has %v", got)
+					}
+					e.holds("personal/"+k, holds)
+					if l := e.ledger(e.personal); !maps.Equal(l.Held, map[string]bool{k: true}) || l.Why[k] != whyHeld {
+						t.Errorf("held %v, and the status says %v", l.Held, l.Why)
+					}
+				})
+			}
+		}
+	}
+}
