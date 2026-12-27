@@ -155,8 +155,8 @@ func (t tree) makeLevel(level string, intent func() error, outcome func(id, born
 }
 
 // emptyDirAt is the identity of the directory base of dir, and when it was
-// made, opened without following a link, when it is empty: fs.ErrExist where it is not, or is
-// no directory.
+// made, opened without following a link, when it is empty: fs.ErrExist
+// where it is not, or is no directory; errNoBirth where nothing says when.
 func (t tree) emptyDirAt(dir int, base string) (id, born string, err error) {
 	fd, err := unix.Openat(dir, base, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
@@ -173,7 +173,10 @@ func (t tree) emptyDirAt(dir int, base string) (id, born string, err error) {
 	} else if err != nil && !errors.Is(err, io.EOF) {
 		return "", "", err
 	}
-	return idOf(&st), t.born(fd, &st), nil
+	if born = t.born(fd, &st); born == "" {
+		return "", "", errNoBirth
+	}
+	return idOf(&st), born, nil
 }
 
 // errStays is what the intent of removeLevel returns for a directory that

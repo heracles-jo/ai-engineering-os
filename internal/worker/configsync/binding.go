@@ -33,13 +33,21 @@ var errRemounted = errors.New("it looks like the same directory after a remount 
 // Worker marks the directory (marked: the owner's own, ledger.marked),
 // the mark it wrote there (Dir). A directory the Worker does not mark has
 // no mark of the Worker's: a file at the mark's name there is somebody
-// else's, and is not read (Codex review 8, section 7).
+// else's, and is not read (Codex review 8, section 7). errNoBirth where
+// nothing says when the directory was made: no recovery would take up a
+// journal bound to that, and none is begun (Codex R13-M3).
 func (t tree) bind(j *journal, marked bool) (err error) {
 	if j.Root, err = t.self(); err != nil {
 		return err
 	}
-	if j.RootBorn, err = t.selfBorn(); err != nil || !marked {
+	if j.RootBorn, err = t.selfBorn(); err != nil {
 		return err
+	}
+	if j.RootBorn == "" {
+		return errNoBirth
+	}
+	if !marked {
+		return nil
 	}
 	j.Dir, err = t.mark()
 	return err

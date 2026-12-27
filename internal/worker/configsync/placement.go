@@ -655,7 +655,7 @@ func (p *placer) stage(changes []change, content func(sha256 string) ([]byte, bo
 			return fmt.Errorf("configsync: stage %s: %w", c.Path, err)
 		}
 		open = append(open, f)
-		o, err := p.t.objectOf(f)
+		o, err := p.t.newObject(f)
 		if err != nil {
 			done()
 			return err
@@ -687,6 +687,16 @@ func (p *placer) stage(changes []change, content func(sha256 string) ([]byte, bo
 	return p.sync()
 }
 
+// newObject is objectOf of a file the Worker just made and is to record as
+// its own: errNoBirth where nothing says when it was made.
+func (t tree) newObject(f *os.File) (object, error) {
+	o, err := t.objectOf(f)
+	if err == nil && o.Born == "" {
+		err = errNoBirth
+	}
+	return o, err
+}
+
 // make writes data, which is sum, as a new file of the staging directory
 // for the path of st, under a fresh name: made by the Worker alone and
 // recorded (Own) before anything is written into it. It is held.
@@ -706,7 +716,7 @@ func (p *placer) make(at string, st *step, data []byte, sum string) (*pin, error
 	if err != nil {
 		return nil, err
 	}
-	o, err := p.t.objectOf(f)
+	o, err := p.t.newObject(f)
 	if err != nil {
 		f.Close()
 		return nil, err
@@ -906,7 +916,7 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 	// way that changed since is a change made meanwhile.
 	ways, borns, err := p.looked(c.Path)
 	if errors.Is(err, errNoBirth) {
-		return nil, refuse("apply.no_birth_time")
+		return nil, err
 	}
 	if err != nil {
 		return nil, refuse("apply.changed_meanwhile")
@@ -928,7 +938,7 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 		// tells it of others (tree.probe): once out of its path it could
 		// not be told from another, so it is not moved.
 		now.close()
-		return nil, refuse("apply.no_birth_time")
+		return nil, errNoBirth
 	}
 	p.t.writes(c.Path)
 	if err := p.t.check("place", c.Path); err != nil {

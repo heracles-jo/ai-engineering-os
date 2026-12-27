@@ -555,8 +555,12 @@ var (
 	errNoSwap = errors.New("configsync: the file system exchanges no files")
 	// errNoBirth: the file system does not say when a file was made. The
 	// Worker cannot tell its own from what somebody made anew under the
-	// same identity then, and the scope is refused as well (tree.probe).
-	errNoBirth = errors.New("configsync: the file system does not say when a file was made")
+	// same identity then: the scope is refused as well (tree.probe), and a
+	// revision that meets it later is, by the rule this is. Nothing
+	// without a time is recorded as what the Worker knows a thing by
+	// (tree.bind, tree.newObject, tree.emptyDirAt, placer.looked,
+	// placer.prepare).
+	errNoBirth = refuse("apply.no_birth_time")
 	// errUnsafePath: a directory on the way is a link or a file now.
 	errUnsafePath = errors.New("configsync: a directory on the way is no directory now")
 )
