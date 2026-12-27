@@ -349,3 +349,59 @@ func TestR13WhatWentAwayWhileItWasAskedIsGone(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// The file to be taken out goes away right before the move, and asking of
+// the directory it was in fails: for the move (0), or for the question
+// after it whether the file is gone (1). Either way what failed is the
+// asking. (The questions after those are of the directories the revision
+// emptied; one that fails there leaves the directory.)
+func TestR13WhereAskingFailsAfterAFileWentAway(t *testing.T) {
+	t.Parallel()
+	for n := range 2 {
+		e := newEnv(t)
+		e.plane.scopes = []*Scope{e.personal}
+		e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "d/c.md": "C\n", "d/k.md": "K\n"})
+		e.looks(2)
+		e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "d/k.md": "K\n"})
+		e.restart()
+		sink := &logSink{}
+		e.syncer.log = slog.New(sink)
+		away, asked := false, 0
+		e.unanswered("personal", func(string) bool {
+			if away {
+				asked++
+			}
+			return asked > n
+		})
+		e.syncer.fault = func(step, p string) error {
+			if step == "rename" && p == "d/c.md" && !away {
+				e.remove("personal/d/c.md")
+				away = true
+			}
+			return nil
+		}
+		_ = e.once()
+		if !away {
+			t.Fatal("the move was not come to: the test does not run what it names")
+		}
+		causes := map[string]bool{}
+		for _, r := range sink.recs {
+			r.Attrs(func(a slog.Attr) bool {
+				if a.Key == "cause" {
+					causes[a.Value.String()] = true
+				}
+				return true
+			})
+		}
+		if len(causes) != 1 || !causes[CauseBirthUnasked] {
+			t.Errorf("question %d failed; the log names the causes %v", n, causes)
+		}
+		bornOther.Delete(e.path("personal"))
+		e.syncer.fault = nil
+		e.someLooks(4)
+		if e.journalLeft(e.personal) || len(e.keptOf("personal")) != 0 {
+			t.Errorf("question %d failed: journal left %v, kept %v", n, e.journalLeft(e.personal), e.keptOf("personal"))
+		}
+		e.nothingPublished()
+	}
+}
