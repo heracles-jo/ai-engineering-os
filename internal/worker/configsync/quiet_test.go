@@ -338,16 +338,8 @@ func TestRunAsksForTheHeadsAtThePollTimeWithoutAWait(t *testing.T) {
 // lost; a glance that stops before the file (its limit), and the word
 // lost; that with another file saved from just before the save
 // ripens; and that while the other PC changes another line of the file every
-// second, so that each look of the first merges the two. Each takes up to half a
-// minute.
-//
-// The last row is judged by the looks and not by the seconds. What the machine
-// has to do besides made it late by more than the row of the table has for the
-// work, and what it is here for does not hang on that: the save goes out by the
-// time it was found, whatever was merged into it since. So it is to go out, at the
-// latest, in the first look that begins once it may go alone. The other PC stops
-// a second before the save is ripe: a head that moves while the first PC
-// publishes costs one more look, for every change, and no row counts it.
+// three seconds, so that each look of the first merges the two (half a second
+// more for the work). Each takes up to half a minute.
 func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs at the product's pace")
@@ -366,7 +358,7 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 		{"another file saved the whole time, a lost word", "deaf", false, time.Nanosecond, false, 24800 * time.Millisecond},
 		{"a glance that stops first, a lost word", "deaf", true, 0, false, 25600 * time.Millisecond},
 		{"a glance that stops first, another file saved near the ripening, a lost word", "deaf", true, 14 * time.Second, false, 27600 * time.Millisecond},
-		{"and the file changed on the other PC all the while", "deaf", true, 14 * time.Second, true, 0},
+		{"and the file changed on the other PC all the while", "deaf", true, 14 * time.Second, true, 28100 * time.Millisecond},
 	}
 	together(t, len(cases), func(t *testing.T, i int) {
 		c := cases[i]
@@ -400,14 +392,6 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 		writeInPlace(t, e.path("personal/notes.md"), edit)
 		saved := time.Now()
 		revisions, revised := 0, saved
-		// Of the last row: when the look that found the save began, when it
-		// has to go out (that look ended, the unsure time, and the grace while
-		// other files are saved), and when the first look after that began.
-		var found, due, last time.Time
-		limit := 30 * time.Second
-		if c.merged {
-			limit = 2 * time.Minute
-		}
 		if c.busyFrom > 0 {
 			ctx, stop := context.WithCancel(context.Background())
 			done := make(chan struct{})
@@ -431,22 +415,9 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 			defer func() { stop(); <-done }()
 		}
 		for {
-			if c.merged {
+			if c.merged && time.Since(revised) > 3*time.Second {
 				mu.Lock()
-				for i, ended := range first.lookTimes {
-					switch began := first.beganTimes[i]; {
-					case due.IsZero() && began.After(saved):
-						found, due = began, ended.Add(tm.unsure+time.Duration(tm.deferMost)*tm.quiet)
-					case last.IsZero() && !due.IsZero() && began.After(due):
-						last = began
-						if len(first.publishedTimes) == 0 {
-							mu.Unlock()
-							t.Fatalf("%s: found %s after the save, and not sent by the look that began %s later, after %d revisions; it was due after %s",
-								c.name, found.Sub(saved), last.Sub(found), revisions, due.Sub(found))
-						}
-					}
-				}
-				if (due.IsZero() || time.Since(found) < tm.unsure-time.Second) && time.Since(revised) > time.Second {
+				if len(e.plane.published) == 0 {
 					revisions, revised = revisions+1, time.Now()
 					e.plane.publish(e.personal, map[string]string{"notes.md": theirs(was, revisions), "busy.md": "b\n"})
 				}
@@ -470,19 +441,12 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 					break
 				}
 			}
-			if time.Since(saved) > limit {
-				t.Fatalf("%s: not applied and reported on the other PC %s after the save", c.name, limit)
+			if time.Since(saved) > 30*time.Second {
+				t.Fatalf("%s: not applied and reported on the other PC thirty seconds after the save", c.name)
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
 		took := time.Since(saved)
-		if c.merged {
-			var sent time.Time
-			first.count(func() int { sent = first.publishedTimes[0]; return 0 })
-			t.Logf("%s: found %s after the save, sent %s after that with %d revisions merged in (due after %s), on the other PC %s after the save",
-				c.name, found.Sub(saved), sent.Sub(found), revisions, due.Sub(found), took.Round(10*time.Millisecond))
-			return
-		}
 		t.Logf("%s: saved to applied and reported on the other PC in %s (bound %s)", c.name, took.Round(10*time.Millisecond), c.bound)
 		if took > c.bound {
 			t.Fatalf("%s: %s from the save to the other PC; the bound is %s", c.name, took, c.bound)

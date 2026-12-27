@@ -107,7 +107,7 @@ var defaultTiming = timing{quiet: 2 * time.Second, unsure: 12 * time.Second, pol
 // before found too and that are at least the quiet time old: a look for
 // a hint applies a new revision at once and leaves a change of this PC
 // to its time. A file that a merge made of such a change stands for it, also
-// in the look that made it (pathAge.took).
+// in the look that made it (pathAge.edit).
 //
 // What a look did itself is no change to look at again: where it wrote
 // (applied a revision, placed or undid files: by path in the owner's own
@@ -127,7 +127,6 @@ func (s *Syncer) Run(ctx context.Context) {
 		s.ages, s.last = ages, last
 	}
 	defer func() { s.o.Memory.give(s.o, s.ages, s.last) }()
-	defer s.askTaken(nil)
 	awaiter, _ := s.o.Source.(Awaiter)
 	var (
 		busy, unavailable bool

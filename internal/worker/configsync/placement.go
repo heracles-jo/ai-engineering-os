@@ -1141,16 +1141,12 @@ func (p *placer) replace(pr *prepared) error {
 	defer there.close()
 	defer x.close()
 	err = p.afterJudged(at, st, true, x, there)
-	if size := p.t.merged[at]; err == nil && size > 0 && edit.stamp.id != "" && !edit.other(x.o.Sum, x.file) && len(*p.t.taken) < takenMost {
+	if size := p.t.merged[at]; err == nil && size > 0 && edit.stamp.id != "" && !edit.other(x.o.Sum, x.file) {
 		// What came out is the edit as it was found: nobody wrote it since,
 		// and the file there now is the one the Worker put in its place. That
-		// one has waited as long (ADR-037 C 4), for as long as nobody writes
-		// into what came out, through a handle from before: it is held on,
-		// and asked (Syncer.askTaken).
-		p.t.ages[at] = pathAge{digest: there.o.Sum, since: edit.since, size: size, stamp: there.file, look: edit.look, took: edit.took + 1}
-		x.o.Name = at
-		*p.t.taken = append(*p.t.taken, &pin{f: x.f, o: x.o, file: x.file})
-		x.f = nil // it is not closed here
+		// one has waited as long (ADR-037 C 4), if the clean-up finds the edit
+		// untouched still (clean).
+		p.t.ages[at] = pathAge{digest: there.o.Sum, since: edit.since, size: size, stamp: there.file, look: edit.look, edit: &edit}
 	}
 	return err
 }
@@ -2549,6 +2545,10 @@ func (p *placer) clean() (int, error) {
 			err = p.unlinkHeld(h)
 			h.close()
 			if err == nil {
+				if a := p.t.ages[at]; a.edit != nil && !a.edit.other(h.o.Sum, h.file) {
+					a.edit = nil
+					p.t.ages[at] = a
+				}
 				continue
 			}
 			if !errors.Is(err, errNotHeld) {
@@ -2626,6 +2626,7 @@ func (p *placer) unlinkHeld(h *pin) error {
 		// kept.
 		return errNotHeld
 	}
+	h.file = g.file
 	return p.d.unlink(guardName)
 }
 
