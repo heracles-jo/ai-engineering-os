@@ -158,7 +158,7 @@
 
 ## 리뷰 14차의 수정 (`f56faae` 뒤의 commit, 2026-12-27)
 
-구현한 agent(Claude Code)의 자체 검증이다: **독립 리뷰가 아니다.** finding을 닫는 것은 그것을 낸 reviewer다. 리뷰 14차(`f56faae`, CI run 52038882027, 다섯 job 통과, macOS configsync 397.5 s): Codex FAIL, 새 문맥 Claude PASS와 낮은 것 둘. 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md) "리뷰 14차의 수정", "소유자가 정할 경계 셋", "승인을 기다리는 것" 11–19다. **"(proposed)"가 붙은 commit은 소유자가 승인하지 않은 것에 기댄다.**
+구현한 agent(Claude Code)의 자체 검증이다: **독립 리뷰가 아니다.** finding을 닫는 것은 그것을 낸 reviewer다. 리뷰 14차(`f56faae`, CI run 52038882027, 다섯 job 통과, macOS configsync 397.5 s): Codex FAIL, 새 문맥 Claude PASS와 낮은 것 둘. 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md) "리뷰 14차의 수정", "소유자가 정할 경계 셋", "승인을 기다리는 것" 11–20이다. **"(proposed)"가 붙은 commit은 소유자가 승인하지 않은 것에 기댄다.**
 
 ### finding마다: 고치기 전, commit, test
 
@@ -184,6 +184,8 @@
 **기대를 바꾼 기존 test 둘**(reviewer가 보아야 한다). `TestAFileWhoseSpellingIsNotKnownIsNoRename`: 사용자가 지운 파일이 다시 써지는 것을 고정하고 있었고, 이제 지움이 게시되는 것을 고정한다(ADR-016 한계 15의 마지막 문장: 소유자에게 묻는다). `TestR13TheLastLookBeforeAMove`: 마지막 보기가 시각을 묻지 않는 것을 고정하고 있었고, 이제 묻는 것을 고정한다(R14-M1).
 
 **고치지 않은 것 하나**(N3): 첫 look에 읽을 수 없던 directory 안의 파일이 나중에 새 파일로 게시된다. 새 저장 형식이 필요하다. ADR-037 "승인을 기다리는 것" 18.
+
+**고치지 않은 것 또 하나**(옮기기의 반쪽, sweep이 찾았다): 옮긴 파일의 새 자리가 기다리면 옛 경로의 삭제만 나가고, 그 충돌을 `--theirs`로 풀면 옮긴 내용이 sync directory에서 없어진다. sweep의 test 둘과, 게시되지 않은 고침을 옮긴 꼴과 빈 이름으로 다시 옮긴 뒤 푸는 꼴을 `946bf9d`에서 돌렸다. 마지막 꼴을 뺀 셋은 main `c199249`에서도 돌렸고 결과가 같았다. 저장소에 test를 더하지 않았다. ADR-037 같은 목록의 20.
 
 ### main의 build와 (journal version 5)
 
