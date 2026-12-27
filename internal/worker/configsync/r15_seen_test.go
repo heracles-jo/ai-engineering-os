@@ -387,3 +387,18 @@ func TestR15AFileRemovedThereIsHeldUnderEitherSpelling(t *testing.T) {
 		}
 	}
 }
+
+// The same where the renamed file is left out for the number of files a
+// revision may hold: its former name stays.
+func TestR15ARenameThatDoesNotFitRemovesNothing(t *testing.T) {
+	t.Parallel()
+	holds := map[string]bool{"z.MD": true}
+	for i := range configspec.MaxFiles {
+		holds[fmt.Sprintf("f%04d.md", i)] = true
+	}
+	changes := map[string]string{"z.md": absent, "z.MD": "1"}
+	got := fitting(holds, changes, map[string][]string{"z.md": {"z.MD"}}, func(p string) bool { return p == "z.MD" })
+	if got["z.md"] == "" || got["z.MD"] == "" || len(got) != 2 {
+		t.Errorf("left out %v", got)
+	}
+}
