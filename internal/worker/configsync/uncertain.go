@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // A path that waits for the user (ledger.Uncertain: ADR-037 A 2, owner
@@ -54,12 +56,34 @@ func (l ledger) waits(p string) bool {
 }
 
 // covers says whether the path p is the path at or is below it, under any
-// spelling that differs in case only: the comparison configspec makes
-// when it refuses two paths of a revision that a file system that ignores
-// case takes for one (configspec.CaseConflicts). The names of a revision
-// are ASCII (configspec.PathChar), so the two fold alike.
+// spelling that differs in case only (fold).
 func covers(at, p string) bool {
-	return len(p) >= len(at) && strings.EqualFold(p[:len(at)], at) && (len(p) == len(at) || p[len(at)] == '/')
+	for _, a := range at {
+		q, size := utf8.DecodeRuneInString(p)
+		if size == 0 || foldLetter(q) != foldLetter(a) {
+			return false
+		}
+		p = p[size:]
+	}
+	return p == "" || p[0] == '/'
+}
+
+// fold is name as every name that differs from it in case only folds: the
+// one comparison by case there is here. Names of a revision are ASCII
+// (configspec.PathChar), and for them it is the one configspec makes
+// (configspec.CaseConflicts); names here need not be, and the other case of
+// a letter of ASCII can lie outside it, in more bytes (U+212A of "k",
+// U+017F of "s").
+func fold(name string) string { return strings.Map(foldLetter, name) }
+
+// foldLetter is the first of the letters that r differs from in case only
+// (as strings.EqualFold has it), or r.
+func foldLetter(r rune) rune {
+	first := r
+	for o := unicode.SimpleFold(r); o != r; o = unicode.SimpleFold(o) {
+		first = min(first, o)
+	}
+	return first
 }
 
 // marks says whether the path p itself is marked in l: what a command

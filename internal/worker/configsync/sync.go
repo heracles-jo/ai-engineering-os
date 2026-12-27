@@ -1388,7 +1388,7 @@ func (s *Syncer) saw(t tree, scopeID, p, found string, stamp fileStamp) {
 			delete(ages, p)
 		}
 	}
-	for _, q := range s.folds(scopeID)[strings.ToLower(p)] {
+	for _, q := range s.folds(scopeID)[fold(p)] {
 		a, ok := ages[q]
 		if !ok || q == p || a.digest == absent {
 			continue
@@ -1414,8 +1414,8 @@ func (s *Syncer) saw(t tree, scopeID, p, found string, stamp fileStamp) {
 // name of the directory has it.
 const byID = "\x00"
 
-// folds are the paths of the ages of a scope by their name in lower case,
-// and by the file that was read there (byID).
+// folds are the paths of the ages of a scope by their name but for its case
+// (fold), and by the file that was read there (byID).
 // Built when a reading first asks after the ages were last set (aged); an
 // age that ended since is not in ages.
 func (s *Syncer) folds(scopeID string) map[string][]string {
@@ -1424,7 +1424,7 @@ func (s *Syncer) folds(scopeID string) map[string][]string {
 	}
 	by := make(map[string][]string, len(s.ages[scopeID]))
 	for q, a := range s.ages[scopeID] {
-		k := strings.ToLower(q)
+		k := fold(q)
 		by[k] = append(by[k], q)
 		if a.stamp.id != "" {
 			by[byID+a.stamp.id] = append(by[byID+a.stamp.id], q)

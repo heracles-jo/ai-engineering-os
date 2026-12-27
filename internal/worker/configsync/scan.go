@@ -364,11 +364,11 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// this directory all the while. (One that cannot be listed is listed as
 	// such by the walk, and says nothing.) A name of the revision, or one the
 	// user is to resolve, says that a directory stands there.
-	moved := map[string]bool{}       // names nobody asked to publish that what is there now has under others
-	respelled := map[string]string{} // what the other files hold that have a known name in another case
-	folded := make(map[string]bool, len(walked))
+	moved := map[string]bool{}                  // names nobody asked to publish that what is there now has under others
+	respelled := map[string]string{}            // what the other files hold that have a known name in another case
+	cased := make(map[string]bool, len(walked)) // the names the walk came by, but for their case
 	for q := range walked {
-		folded[strings.ToLower(q)] = true
+		cased[fold(q)] = true
 	}
 	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), l.waiting(), keys(l.RefusedFiles)} {
 		for p := range known {
@@ -401,7 +401,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 					return local{}, false, err
 				case how == spelled:
 					// It came to be since the walk.
-				case how == aliased && !l.Unplaced[p] && !l.marks(p) && folded[strings.ToLower(p)]:
+				case how == aliased && !l.Unplaced[p] && !l.marks(p) && cased[fold(p)]:
 					if l.Held[p] || conflicting && !platform {
 						moved[p] = true
 					} else {
@@ -623,12 +623,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	byCase := map[string][]string{}
 	for q := range found {
 		if _, platform := l.Files[q]; !platform {
-			byCase[strings.ToLower(q)] = append(byCase[strings.ToLower(q)], q)
+			byCase[fold(q)] = append(byCase[fold(q)], q)
 		}
 	}
 	lc.other = map[string][]string{}
 	for p, sum := range lc.changes {
-		if same := byCase[strings.ToLower(p)]; sum == absent && len(same) > 0 {
+		if same := byCase[fold(p)]; sum == absent && len(same) > 0 {
 			lc.other[p] = same
 		}
 	}
@@ -671,13 +671,13 @@ func fitting(holds map[string]bool, changes map[string]string, other map[string]
 	stay := map[string]string{}
 	for {
 		left := leftOut(holds, isNew)
-		spellings := map[string][]string{} // of the names files are left out for, by lower case
+		spellings := map[string][]string{} // of the names files are left out for, by what they fold to
 		for p, why := range left {
 			if why != whyCase {
 				continue
 			}
 			for _, name := range append(levels(p), p) {
-				if k := strings.ToLower(name); !slices.Contains(spellings[k], name) {
+				if k := fold(name); !slices.Contains(spellings[k], name) {
 					spellings[k] = append(spellings[k], name)
 				}
 			}
@@ -693,7 +693,7 @@ func fitting(holds map[string]bool, changes map[string]string, other map[string]
 				continue
 			}
 			for _, name := range append(levels(p), p) {
-				if slices.ContainsFunc(spellings[strings.ToLower(name)], func(s string) bool { return s != name }) {
+				if slices.ContainsFunc(spellings[fold(name)], func(s string) bool { return s != name }) {
 					stay[p], holds[p], more = whyCase, true, true
 					break
 				}
@@ -746,12 +746,12 @@ func collisions(names []string, isNew func(string) bool) []string {
 	}
 	groups := map[string]map[variant][]string{}
 	note := func(name string, dir bool, p string) {
-		lower := strings.ToLower(name)
-		if groups[lower] == nil {
-			groups[lower] = map[variant][]string{}
+		k := fold(name)
+		if groups[k] == nil {
+			groups[k] = map[variant][]string{}
 		}
 		v := variant{name, dir}
-		groups[lower][v] = append(groups[lower][v], p)
+		groups[k][v] = append(groups[k][v], p)
 	}
 	for _, p := range names {
 		for i := 0; i < len(p); i++ {
