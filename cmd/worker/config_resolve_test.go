@@ -120,15 +120,17 @@ func TestConfigResolveScopeFlags(t *testing.T) {
 	}
 }
 
-// Of a file that was moved to a name that waits the status says where it is,
-// and what publishes it (X20-1).
+// Of a file that is gone while one that waits looks like it the status says
+// which that is, and what ends the wait (X20-1). It does not say that the file
+// was moved: on a file system that gives the number of a deleted file to the
+// next one, a new file looks the same.
 func TestR21TheStatusSaysWhereAFileWasMoved(t *testing.T) {
 	var out bytes.Buffer
 	describeChanges(&out, []configsync.ScopeStatus{{Name: configsync.ScopePersonal, Unsynced: map[string]string{
 		"h/q.md": configsync.Held, "q.md": "file.moved:h/q.md",
 	}}})
 	want := "  not sent: h/q.md (held back; 'config add' publishes it)\n" +
-		"  not sent: q.md (moved to a name that waits: h/q.md; 'config add h/q.md' publishes both)\n"
+		"  not sent: q.md (gone here; h/q.md, which waits, looks like the same file, so this removal waits: 'config add h/q.md' publishes both, deleting h/q.md publishes the removal)\n"
 	if out.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
 	}

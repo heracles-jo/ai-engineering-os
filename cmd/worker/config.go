@@ -430,7 +430,9 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			if why == configsync.Held {
 				why = saidOfHeld
 			} else if at := configsync.MovedTo(why); at != "" {
-				why = fmt.Sprintf("moved to a name that waits: %s; 'config add %s' publishes both", at, at)
+				// What is known, and no more: that the user moved the file is
+				// what it looks like (ADR-037, limit 29).
+				why = fmt.Sprintf("gone here; %s, which waits, looks like the same file, so this removal waits: 'config add %s' publishes both, deleting %s publishes the removal", at, at, at)
 			}
 			fmt.Fprintf(out, "  not sent: %s (%s)\n", p, why)
 		}
