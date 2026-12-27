@@ -55,6 +55,9 @@ type object struct {
 	// a regular file. unread: it is one the Worker may not read, so that
 	// its Sum (unsafe) says nothing of what it holds (unopened; who).
 	plain, unread bool
+	// names is, of the reading too, how many names it has (hard links), 0
+	// where the system does not say.
+	names uint64
 }
 
 // unopened is o, which is there, where opening it failed with err. What is
@@ -410,6 +413,9 @@ type placer struct {
 	// why is what the time of making says against the way last proven, nil for
 	// none (level).
 	why error
+	// removedAt is the directory what this ending took away is kept in
+	// (removed), "" for none yet.
+	removedAt string
 }
 
 // told says whether the last record of the path at in the log says what
@@ -627,9 +633,13 @@ const stageBatch = 256
 // succeeded) and recorded with its identity before anything is written
 // into it. Every staged file is durable before any is placed (flushAll):
 // in a few calls, not one per file. Nothing of the revision is in place
-// yet.
+// yet. What an application that was undone had made for a path is taken
+// again where it still is what goes there (readopt).
 func (p *placer) stage(changes []change, content func(sha256 string) ([]byte, bool)) error {
 	if err := p.ensure(); err != nil {
+		return err
+	}
+	if err := p.readopt(changes); err != nil {
 		return err
 	}
 	var open []*os.File
@@ -652,12 +662,31 @@ func (p *placer) stage(changes []change, content func(sha256 string) ([]byte, bo
 			done()
 			return err
 		}
+		if st := p.j.Steps[c.Path]; st != nil && st.Staged != nil {
+			h, err := p.pin(st.Staged.Name)
+			if err != nil {
+				done()
+				return err
+			}
+			if h.who(st.Staged) != itself || h.o.names != 1 {
+				// Written, or given another name, since it was looked at.
+				h.close()
+				done()
+				return errStaging
+			}
+			if open = append(open, h.f); len(open) == stageBatch {
+				if err := done(); err != nil {
+					return err
+				}
+			}
+			continue
+		}
 		data, ok := content(c.After)
 		if !ok {
 			done()
 			return fmt.Errorf("configsync: no content for %s", c.Path)
 		}
-		f, err := p.d.create(strconv.Itoa(i))
+		f, err := p.d.create(strconv.Itoa(i), 0o644)
 		if err != nil {
 			done()
 			return fmt.Errorf("configsync: stage %s: %w", c.Path, err)
@@ -707,7 +736,9 @@ func (t tree) newObject(f *os.File) (object, error) {
 
 // make writes data, which is sum, as a new file of the staging directory
 // for the path of st, under a fresh name: made by the Worker alone and
-// recorded (Own) before anything is written into it. It is held.
+// recorded (Own) before anything is written into it. It is held. Nobody but
+// its owner may read it: the file it stands for is gone, and nothing says who
+// might (like gives it the bits of one that is there).
 func (p *placer) make(at string, st *step, data []byte, sum string) (*pin, error) {
 	if err := p.ensure(); err != nil {
 		return nil, err
@@ -717,7 +748,7 @@ func (p *placer) make(at string, st *step, data []byte, sum string) (*pin, error
 	var err error
 	for range freshTries {
 		name = st.fresh("undo")
-		if f, err = p.d.create(name); !errors.Is(err, fs.ErrExist) {
+		if f, err = p.d.create(name, 0o600); !errors.Is(err, fs.ErrExist) {
 			break
 		}
 	}
@@ -1033,12 +1064,39 @@ func (p *placer) finish(pr *prepared) error {
 	return p.replace(pr)
 }
 
+// like gives the file h, which is to take the place of old, the permission
+// bits of old, through its handle, before it is there: a file only its owner
+// may read stays one when another PC changes it. The Worker's user may read
+// it whatever old says, or the Worker could not tell it afterwards. The other
+// bits of the mode, the owner and the attributes are not taken over.
+func (h *pin) like(old *pin) error {
+	want := fs.FileMode(0o600)
+	if old.f != nil {
+		info, err := old.f.Stat()
+		if err != nil {
+			return err
+		}
+		want = info.Mode().Perm()
+	}
+	want |= 0o400
+	if info, err := h.f.Stat(); err != nil {
+		return err
+	} else if info.Mode().Perm() == want {
+		return nil
+	}
+	return h.f.Chmod(want)
+}
+
 // replace puts the staged file at its path by an exchange (ADR-037 A 1),
 // and reads at once what the path holds and what came out, each held.
 func (p *placer) replace(pr *prepared) error {
 	at, st := pr.c.Path, pr.st
 	via := p.via(at, st, false)
-	err := still(via, at, pr.now)
+	err := pr.cand.like(pr.now)
+	if err == nil {
+		// (A mode changed since then is a change of the file: errOther.)
+		err = still(via, at, pr.now)
+	}
 	if err == nil {
 		err = via.move(p.d, pr.cand.o.Name, at, exchange)
 	}
@@ -2204,7 +2262,10 @@ func (p *placer) unplace(c change, st *step) error {
 		if err := p.rec(c.Path, true); err != nil {
 			return err
 		}
-		if err = still(via, c.Path, now); err == nil {
+		if err = back.like(now); err == nil {
+			err = still(via, c.Path, now)
+		}
+		if err == nil {
 			err = via.move(p.d, back.o.Name, c.Path, exchange)
 		}
 		if err == nil {
@@ -2369,10 +2430,10 @@ func (p *placer) uncertainties() (map[string]conflict, error) {
 	return out, unread
 }
 
-// deletable are the objects of the staging directory the Worker may
-// delete: its own files, and the files it took out of their path with the
+// deletable are the objects of the staging directory that are known: the
+// Worker's own files, and the files it took out of their path with the
 // content that path held before, each by the identity and content
-// recorded.
+// recorded. They are deleted, but for those that are leaving.
 func (p *placer) deletable() []object {
 	var out []object
 	for at, st := range p.j.Steps {
@@ -2394,7 +2455,8 @@ func (p *placer) deletable() []object {
 // clean empties the staging directory (ADR-037 A 5): a file goes only if
 // it is, held while it is judged, an object deletable records (identity,
 // content and when it was made); it is first moved to a name of its own, and deleted only
-// if that name holds it. Anything else goes to the kept directory under
+// if that name holds it. One that left a path of the scope is not deleted
+// (leave). Anything else goes to the kept directory under
 // the name of its path (or its own name), and is counted. It returns how
 // many were kept.
 func (p *placer) clean() (int, error) {
@@ -2405,7 +2467,7 @@ func (p *placer) clean() (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("configsync: list the staging directory: %w", err)
 	}
-	gone := p.deletable()
+	gone, leaving := p.deletable(), p.leaving()
 	pathOf := map[string]string{}
 	for at, st := range p.j.Steps {
 		for _, list := range [][]object{st.Kept, st.Own} {
@@ -2437,6 +2499,13 @@ func (p *placer) clean() (int, error) {
 				mine = true
 				break
 			}
+		}
+		if from := leaving[h.o.ID]; mine && from != "" {
+			h.close()
+			if err := p.leave(name, at, from); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				first = errors.Join(first, err)
+			}
+			continue
 		}
 		if mine {
 			err = p.unlinkHeld(h)

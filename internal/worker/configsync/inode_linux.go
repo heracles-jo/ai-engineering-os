@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"syscall"
+	"time"
 )
 
 // inode says of a file what a write cannot leave as it was, and a read
@@ -24,4 +25,14 @@ func fileID(info fs.FileInfo) string {
 		return ""
 	}
 	return fmt.Sprintf("%d:%d", st.Dev, st.Ino)
+}
+
+// touched is when anything of the file info tells of was last changed, its
+// name included: the inode change time, which no program can set.
+func touched(info fs.FileInfo) time.Time {
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return time.Time{}
+	}
+	return time.Unix(st.Ctim.Unix())
 }

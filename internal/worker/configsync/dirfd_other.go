@@ -91,7 +91,7 @@ func (t tree) proven(p string) error {
 // name: intent before (with no identity: the directory is made at its
 // name here, and has none before), outcome after, with the identity read
 // by name after the making (W6).
-func (t tree) makeLevel(level string, intent func() error, outcome func(id, born string, made bool) error) error {
+func (t tree) makeLevel(level string, perm uint32, intent func() error, outcome func(id, born string, made bool) error) error {
 	if err := t.reach(path.Dir(level)); err != nil {
 		return err
 	}
@@ -100,7 +100,7 @@ func (t tree) makeLevel(level string, intent func() error, outcome func(id, born
 	}
 	err := t.check("mkdir", level)
 	if err == nil {
-		err = t.root.Mkdir(level, 0o755)
+		err = t.root.Mkdir(level, fs.FileMode(perm))
 	}
 	id := ""
 	if err == nil {
@@ -161,7 +161,7 @@ func (t tree) makeDirs(dir string) error {
 	if dir == "." || dir == "" {
 		return nil
 	}
-	return t.root.MkdirAll(dir, 0o755)
+	return t.root.MkdirAll(dir, 0o700)
 }
 
 func (t tree) identity(name string) (string, error) {
@@ -267,8 +267,8 @@ func (t tree) openStaging() (*staging, error) {
 
 func (d *staging) close() { d.r.Close() }
 
-func (d *staging) create(name string) (*os.File, error) {
-	return d.r.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o644)
+func (d *staging) create(name string, perm uint32) (*os.File, error) {
+	return d.r.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, fs.FileMode(perm))
 }
 
 func (d *staging) open(name string) (*os.File, error) { return d.r.Open(name) }

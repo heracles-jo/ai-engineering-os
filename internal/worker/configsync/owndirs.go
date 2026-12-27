@@ -466,8 +466,13 @@ const wayTries = 4
 // right after, both on the disk before makeWay returns (W5): nothing is
 // moved into a directory the journal does not durably tell as made. None
 // is made while the log cannot be written.
+//
+// One the Worker removed, and makes again to put back what was in it (back),
+// has the mode it had. After a stop nothing tells which that was: then only
+// the Worker's user may enter it, and what was closed to others is not opened
+// to them.
 func (p *placer) makeWay(at string, st *step, back bool) error {
-	via := p.via(at, st, back)
+	via, perm := p.via(at, st, back), uint32(0o755)
 	for _, level := range levels(at) {
 		for try := 0; ; try++ {
 			err := via.reach(level)
@@ -480,7 +485,12 @@ func (p *placer) makeWay(at string, st *step, back bool) error {
 			if p.broken != nil {
 				return p.broken
 			}
-			err = via.makeLevel(level,
+			if mode, known := p.t.modes[level]; back && known {
+				perm = mode
+			} else if back {
+				perm = 0o700
+			}
+			err = via.makeLevel(level, perm,
 				func() error {
 					return p.note(dirEvent{Path: level, State: dirMaking}, true)
 				},
@@ -558,7 +568,7 @@ func (p *placer) makeWays(ats []string) error {
 		}
 		for _, level := range missing {
 			told := false
-			err := p.via(level, nil, false).makeLevel(level,
+			err := p.via(level, nil, false).makeLevel(level, 0o755,
 				func() error { return p.broken },
 				func(id, born string, made bool) error {
 					told = true
@@ -724,8 +734,13 @@ func (p *placer) clearWays(paths []clearing, made bool) (unproven []clearing, er
 					// removal. Stopped here, nothing is removed, and the
 					// intent has no outcome: the next operation at the level
 					// concludes it (settle).
-					stop = p.t.check("rmdir", level)
-					return stop
+					if stop = p.t.check("rmdir", level); stop != nil {
+						return stop
+					}
+					if info, err := p.t.lstat(level); err == nil && p.t.modes != nil {
+						p.t.modes[level] = uint32(info.Mode().Perm()) | 0o700
+					}
+					return nil
 				},
 				func(id, born string, removed bool) error {
 					told = true

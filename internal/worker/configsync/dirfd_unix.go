@@ -98,8 +98,8 @@ func (t tree) reach(dir string) error {
 	return unix.Close(fd)
 }
 
-// makeLevel makes the directory level of the scope where nothing has the
-// name, under the directory above it as t proves it (ADR-037 W5, "한
+// makeLevel makes the directory level of the scope, with the permission bits
+// perm, where nothing has the name, under the directory above it as t proves it (ADR-037 W5, "한
 // 단계의 기록 규약"). The directory is made at its name, on the handle of
 // the proven directory above, by a call that replaces nothing and makes
 // it empty (mkdirat); intent has the making on the disk before; then the
@@ -129,7 +129,7 @@ func (t tree) reach(dir string) error {
 // is not empty or no directory, it is another's, put there in that
 // instant, and is judged as any found there (fs.ErrExist); an empty one
 // put there in that instant is taken for the one made.
-func (t tree) makeLevel(level string, intent func() error, outcome func(id, born string, made bool) error) error {
+func (t tree) makeLevel(level string, perm uint32, intent func() error, outcome func(id, born string, made bool) error) error {
 	parent, err := t.dirAt(path.Dir(level))
 	if err != nil {
 		return err
@@ -142,7 +142,7 @@ func (t tree) makeLevel(level string, intent func() error, outcome func(id, born
 	// The seam, between the intent and the making.
 	err = t.check("mkdir", level)
 	if err == nil {
-		if err = unix.Mkdirat(parent, base, 0o755); err != nil {
+		if err = unix.Mkdirat(parent, base, perm); err != nil {
 			err = pathErr(err)
 		}
 	}
@@ -309,7 +309,10 @@ func (t tree) removeDir(name string) error {
 }
 
 // makeDirs makes the directory dir of the scope and those on its way that
-// are not there. One that is there as a link or a file is errUnsafePath.
+// are not there (of the kept directory: setAside, keepAs). One that is there
+// as a link or a file is errUnsafePath. Nobody but the Worker's user may pass
+// them: what is kept there may come from a directory of which that is true. So
+// the kept directory itself is made so where it is found open to others.
 func (t tree) makeDirs(dir string) error {
 	if dir == "." || dir == "" {
 		return nil
@@ -319,7 +322,7 @@ func (t tree) makeDirs(dir string) error {
 		return err
 	}
 	for _, name := range strings.Split(dir, "/") {
-		err := unix.Mkdirat(fd, name, 0o755)
+		err := unix.Mkdirat(fd, name, 0o700)
 		if err != nil && !errors.Is(err, unix.EEXIST) {
 			unix.Close(fd)
 			return pathErr(err)
@@ -330,6 +333,16 @@ func (t tree) makeDirs(dir string) error {
 			return pathErr(err)
 		}
 		fd = next
+		var st unix.Stat_t
+		if name != asideDir {
+			continue
+		}
+		if err := unix.Fstat(fd, &st); err == nil && st.Mode&0o077 != 0 {
+			if err := unix.Fchmod(fd, uint32(st.Mode)&0o700); err != nil {
+				unix.Close(fd)
+				return fmt.Errorf("configsync: close %s to others: %w", asideDir, err)
+			}
+		}
 	}
 	unix.Close(fd)
 	return nil
@@ -361,7 +374,7 @@ func (t tree) object(name string, ask bool) (o object, err error) {
 		}
 		return object{}, pathErr(err)
 	}
-	o.ID, o.plain = idOf(&st), st.Mode&unix.S_IFMT == unix.S_IFREG
+	o.ID, o.plain, o.names = idOf(&st), st.Mode&unix.S_IFMT == unix.S_IFREG, uint64(st.Nlink)
 	if ask {
 		o.Born, err = t.told(bornOf(dir, path.Base(name), &st))
 	}
@@ -388,7 +401,7 @@ func (t tree) entryOf(d *staging, name string) (object, error) {
 		return object{}, err
 	}
 	born, err := t.told(bornOf(d.fd, name, &st))
-	return object{ID: idOf(&st), Born: born, plain: st.Mode&unix.S_IFMT == unix.S_IFREG}, gone(err)
+	return object{ID: idOf(&st), Born: born, plain: st.Mode&unix.S_IFMT == unix.S_IFREG, names: uint64(st.Nlink)}, gone(err)
 }
 
 // self is the identity of the scope's directory itself, from the handle
@@ -423,7 +436,7 @@ func (t tree) objectOf(f *os.File) (object, error) {
 		return object{}, err
 	}
 	born, err := t.born(int(f.Fd()), &st)
-	return object{ID: idOf(&st), Born: born, plain: st.Mode&unix.S_IFMT == unix.S_IFREG}, err
+	return object{ID: idOf(&st), Born: born, plain: st.Mode&unix.S_IFMT == unix.S_IFREG, names: uint64(st.Nlink)}, err
 }
 
 // openFile opens the file name of the scope to read, not following a
@@ -569,7 +582,7 @@ func (t tree) probe() (err error) {
 		}
 	}()
 	for i, at := range []string{a, b} {
-		if files[i], err = d.create(at); err != nil {
+		if files[i], err = d.create(at, 0o600); err != nil {
 			return err
 		}
 		if held[i], err = identityOf(files[i]); err != nil {
@@ -717,10 +730,10 @@ var identityAs sync.Map
 
 func (d *staging) close() { unix.Close(d.fd) }
 
-// create makes the file name, replacing nothing and following no link,
-// to read and write.
-func (d *staging) create(name string) (*os.File, error) {
-	fd, err := unix.Openat(d.fd, name, unix.O_RDWR|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o644)
+// create makes the file name with the permission bits perm, replacing
+// nothing and following no link, to read and write.
+func (d *staging) create(name string, perm uint32) (*os.File, error) {
+	fd, err := unix.Openat(d.fd, name, unix.O_RDWR|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, perm)
 	if err != nil {
 		return nil, &os.PathError{Op: "create", Path: name, Err: err}
 	}

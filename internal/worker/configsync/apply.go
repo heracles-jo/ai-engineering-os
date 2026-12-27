@@ -71,6 +71,10 @@ type tree struct {
 	// which. Tests make a look fail with it: a failed look is no answer, and
 	// what is done after one is told by it.
 	observe func(call, p string) error
+	// modes, where it is not nil, are the permission bits of the directories
+	// of the scope the Worker removed in this look: one that is made again,
+	// because the application is undone, has them again (makeWay).
+	modes map[string]uint32
 	// unsynced leaves out the flush to the disk of what is written into
 	// the staging directory: only for tests of the order of the steps,
 	// which do not stop the machine.

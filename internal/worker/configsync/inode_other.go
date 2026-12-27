@@ -2,7 +2,10 @@
 
 package configsync
 
-import "io/fs"
+import (
+	"io/fs"
+	"time"
+)
 
 // inode is nothing where the Worker is not built and tested to read it:
 // there a glance sees sizes, modes and modification times only, and a
@@ -12,3 +15,6 @@ func inode(fs.FileInfo) string { return "" }
 // fileID is nothing there too: every change is taken as one that may still
 // be being written (ADR-037 C).
 func fileID(fs.FileInfo) string { return "" }
+
+// touched is not known there.
+func touched(fs.FileInfo) time.Time { return time.Time{} }
