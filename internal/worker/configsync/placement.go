@@ -2430,6 +2430,10 @@ func (p *placer) clean() (int, error) {
 			first = errors.Join(first, err)
 			continue
 		}
+		at := name
+		if known, ok := pathOf[name]; ok {
+			at = known
+		}
 		mine := false
 		for k := range gone {
 			if h.who(&gone[k]) == itself {
@@ -2447,15 +2451,12 @@ func (p *placer) clean() (int, error) {
 				first = errors.Join(first, err)
 				continue
 			}
-			// Another object took the name meanwhile: it is kept below
-			// under the name the guard gave it.
+			// Another object took the name meanwhile, or this one was
+			// written: it is at the guard's name now, and is kept below
+			// as the path it is of.
 			name = guardName
 		} else {
 			h.close()
-		}
-		at := name
-		if known, ok := pathOf[name]; ok {
-			at = known
 		}
 		if err := p.t.setAside(p.d, name, at); err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
