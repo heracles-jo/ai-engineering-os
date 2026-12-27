@@ -433,3 +433,20 @@ func TestR14AMarkNobodyMayReadLosesNothing(t *testing.T) {
 		t.Errorf("%d publications", n)
 	}
 }
+
+// A removal that waits with a rename by case takes with it what can only
+// come in its place: with dir/sub/v.md still there no file dir/sub goes. (Where
+// names one case apart are two directories, both can be there at once.)
+func TestR14WhatWaitsWithARenameByCaseHoldsWhatNeedsItsPlace(t *testing.T) {
+	t.Parallel()
+	changes := map[string]string{
+		"dir/sub/v.md": absent, "gone.md": absent, // removed
+		"Dir/k.md": "1", "dir/sub": "2", "new.md": "3", // new
+	}
+	holds := map[string]bool{"dir/r.md": true, "Dir/k.md": true, "dir/sub": true, "new.md": true}
+	got := fitting(holds, changes, func(p string) bool { return changes[p] != absent && holds[p] && p != "dir/r.md" })
+	want := map[string]string{"Dir/k.md": whyCase, "dir/sub/v.md": whyCase, "dir/sub": whyCase}
+	if !maps.Equal(got, want) {
+		t.Errorf("left out %v, want %v", got, want)
+	}
+}
