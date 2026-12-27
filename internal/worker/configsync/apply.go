@@ -74,7 +74,8 @@ type tree struct {
 	// ids, in a survey, are the identities of the files it looked at, by name.
 	ids map[string]string
 	// last, when set, is what the surveys before remember of each file of the
-	// revision (heldAt), and what this one adds to it.
+	// revision (heldAt) and of each that is held (fresh), and what this one adds
+	// to it.
 	last map[string]sighting
 	// ages, of an application to the owner's scope, are the ages of its changes,
 	// and merged the size of each file a merge made, by path: a merged file

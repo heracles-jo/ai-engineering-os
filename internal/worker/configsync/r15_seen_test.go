@@ -506,7 +506,8 @@ func TestR15WhatIsHeldIsHeldInAnyCase(t *testing.T) {
 //
 //   - held is of the name: any file there is held, and so is the file under
 //     another case of it. It stays held behind a directory; and so is what is
-//     in that held: it may have been that directory all the while.
+//     in that held: it may have been that directory all the while. It is on the
+//     record also while nothing is there (TestAHeldFileComesBack).
 //   - a conflict is for the user to resolve, whatever stands there. One with a
 //     removal is over when the file is gone; under another case of its name
 //     the file is held, for nobody asked to publish it.
@@ -564,11 +565,11 @@ func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 	}
 	want := map[string][]string{
 		"held": {
-			"", "held w.md; w.md: held", "held w.md; w.md: held", "held w.md; w.md: file.unsafe", "held w.md; w.md: file.unsafe",
+			"held w.md", "held w.md; w.md: held", "held w.md; w.md: held", "held w.md; w.md: file.unsafe", "held w.md; w.md: file.unsafe",
 			"held w.md; held w.md/x.md; w.md/x.md: held; w.md: path.case_conflict", "held w.md; w.md: file.unsafe", "W.md: held; held W.md",
 		},
 		"held, never seen": {
-			"", "held w.md; w.md: held", "held w.md; w.md: held", "held w.md; w.md: file.unsafe", "held w.md; w.md: file.unsafe",
+			"held w.md", "held w.md; w.md: held", "held w.md; w.md: held", "held w.md; w.md: file.unsafe", "held w.md; w.md: file.unsafe",
 			"held w.md; held w.md/x.md; w.md/x.md: held; w.md: path.case_conflict", "held w.md; w.md: file.unsafe", "W.md: held; held W.md",
 		},
 		"conflict, removed there": {

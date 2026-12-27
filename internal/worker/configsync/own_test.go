@@ -227,8 +227,8 @@ func TestFilesThatWereThereBeforeAreHeld(t *testing.T) {
 	}
 }
 
-// A file is held as long as it is the file that was there. Removed, it is
-// held no more, and a file made at its path later is a new file like any
+// A file is held as long as it is the file that was there. Removed, nothing is
+// said of it any more, and a file made at its path later is a new file like any
 // other; a file a revision brings to its path is the platform's.
 func TestWhatIsHeldIsTheFileThatWasThere(t *testing.T) {
 	t.Parallel()
@@ -242,8 +242,8 @@ func TestWhatIsHeldIsTheFileThatWasThere(t *testing.T) {
 	}
 	e.remove("personal/old.md")
 	e.mustOnce()
-	if l := e.ledger(e.personal); l.Held["old.md"] {
-		t.Fatal("a file that is gone is still held")
+	if got := e.unsynced()["old.md"]; got != "" {
+		t.Fatalf("a file that is gone is still said to be %s", got)
 	}
 	e.write("personal/old.md", "made anew\n")
 	e.looks(2)

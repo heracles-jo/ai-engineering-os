@@ -146,7 +146,9 @@ func TestR19AFileRemovedElsewhereIsHeldWhateverHidesIt(t *testing.T) {
 					if got := fileHoldsOrNone(d, "w.md"); got != holds {
 						t.Errorf("it holds %q here, not %q", got, holds)
 					}
-					if l.Held[p] != stays || (l.Why[p] == whyHeld) != stays || !stays && l.Why[p] != "" {
+					// With nothing there the record keeps the name, for it may
+					// come back, and the status has nothing to say.
+					if !l.Held[p] || (l.Why[p] == whyHeld) != stays || !stays && l.Why[p] != "" {
 						t.Errorf("held %v, the status %q; it is there: %v", l.Held[p], l.Why[p], stays)
 					}
 				})

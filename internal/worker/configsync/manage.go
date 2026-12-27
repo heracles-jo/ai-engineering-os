@@ -363,6 +363,13 @@ func ownPath(name string) (string, error) {
 	return name, nil
 }
 
+// holds says that something waits at the held name p. (One whose file is gone
+// stays in the record, and nobody is told of it: survey.)
+func (d *desk) holds(p string) bool {
+	now, err := d.t.glimpse(p)
+	return d.l.Held[p] && (now != absent || err != nil)
+}
+
 // Add lets the files at paths, which were in the directory before the
 // Worker kept a record of it, or came back or were found under a name that
 // nobody asked to publish, be published: all of them when all is set. It
@@ -381,7 +388,9 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 	var added []string
 	if all {
 		for p := range d.l.Held {
-			added = append(added, p)
+			if d.holds(p) {
+				added = append(added, p)
+			}
 		}
 	}
 	for _, name := range paths {
@@ -389,12 +398,12 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 		if err != nil {
 			return nil, err
 		}
-		if !d.l.Held[p] {
+		if !d.holds(p) {
 			return nil, fmt.Errorf("configsync: %s is not a file that is held back", p)
 		}
 		added = append(added, p)
 		for q := range d.l.Held { // of a directory: what is in it
-			if strings.HasPrefix(q, p+"/") {
+			if strings.HasPrefix(q, p+"/") && d.holds(q) {
 				added = append(added, q)
 			}
 		}
@@ -606,7 +615,7 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 	}
 	if mine {
 		if !conflicting && !waits {
-			if d.l.Held[p] {
+			if d.holds(p) {
 				return fmt.Errorf("configsync: %s is not in conflict, it is held back: 'config add' publishes it", p)
 			}
 			return fmt.Errorf("configsync: %s is not in conflict, and nothing is changed: 'config status' says whether what is here is sent, and why not", p)

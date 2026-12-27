@@ -29,6 +29,7 @@ var mayFail = map[string]string{
 	"apply.go syncEach· f.Sync":                           "sent to the caller, which returns it",
 	"sync.go follow· s.send":                              "joined to the error the look returns",
 	"sync.go undo· s.contentOf":                           "kept, and returned by undo",
+	"manage.go holds d.t.glimpse":                         "what cannot be looked at waits, and is said to",
 	"sync.go askTaken· h.f.Stat":                          "the file is let go, and the age that rests on it begins anew",
 	"sync.go askTaken· h.sum":                             "no content is other content: the age begins anew",
 	"run.go await· a.Await":                               "sent to Run",
