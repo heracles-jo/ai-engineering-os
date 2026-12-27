@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -232,5 +233,59 @@ func TestR21ARemovedNameInAnotherCase(t *testing.T) {
 	}
 	if l := e.ledger(e.personal); !maps.Equal(l.Held, map[string]bool{"G.md": true}) {
 		t.Errorf("held %v", l.Held)
+	}
+}
+
+// Nor does the word end because another PC fills the former name in the same
+// look: it goes over before the name is filled, and what is under the new name
+// is not published when the other PC removes its file again. One volume finds
+// the renamed file in the way, the other writes the new one beside it.
+func TestR21AHeldNameThatIsFilledInTheLookOfItsRename(t *testing.T) {
+	t.Parallel()
+	base := map[string]string{"z.md": "z\n"}
+	for name, c := range map[string]struct {
+		first    map[string]string // of the first revision, besides base
+		wait     func(e *env)      // has was wait
+		was, now string
+		dir      string // was is in it, and it is renamed
+	}{
+		"held":                                 {was: "h.md", now: "H.md", wait: func(e *env) { e.write("personal/h.md", "mine\n") }},
+		"held, in a directory that is renamed": {was: "d/h.md", now: "D/h.md", dir: "d", wait: func(e *env) { e.write("personal/d/h.md", "mine\n") }},
+		"in conflict with its removal": {was: "h.md", now: "H.md", first: map[string]string{"h.md": "H\n"}, wait: func(e *env) {
+			e.looks(2)
+			e.write("personal/h.md", "mine\n")
+			e.plane.publish(e.personal, base)
+		}},
+	} {
+		for _, between := range []int{0, 1} {
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				e.plane.scopes = []*Scope{e.personal}
+				first := maps.Clone(base)
+				maps.Copy(first, c.first)
+				e.plane.publish(e.personal, first)
+				c.wait(e)
+				e.looks(2)
+				if c.dir != "" {
+					e.recase(c.dir, strings.ToUpper(c.dir))
+				} else {
+					e.recase(c.was, c.now)
+				}
+				e.looks(between)
+				e.plane.publish(e.personal, with(base, c.was, "theirs\n"))
+				e.looks(3)
+				if l := e.ledger(e.personal); !caseBlind(t) && (!l.Held[c.now] || fileHoldsOrNone(e.path("personal"), c.was) != "theirs\n") {
+					t.Errorf("held %v, want %s beside the revision's file", l.Held, c.now)
+				}
+				e.plane.publish(e.personal, base)
+				e.looks(4)
+				e.nothingPublished()
+				if l := e.ledger(e.personal); !maps.Equal(l.Held, map[string]bool{c.now: true}) {
+					t.Errorf("at the end held %v, want %s alone", l.Held, c.now)
+				}
+				e.holds("personal/"+c.now, "mine\n")
+			})
+		}
 	}
 }
