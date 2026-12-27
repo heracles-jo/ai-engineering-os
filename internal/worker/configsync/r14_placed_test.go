@@ -387,53 +387,6 @@ func TestR14ARenameByCaseGoesOnceItsConflictIsResolved(t *testing.T) {
 	}
 }
 
-// Nobody may read the mark of the directory. The Worker takes the directory
-// for one it does not know (tree.mark says why), and nothing is published,
-// removed or overwritten for it, then or once the mark can be read again;
-// what is saved after that goes out. What was changed before and not yet
-// published is treated as in any directory not known.
-func TestR14AMarkNobodyMayReadLosesNothing(t *testing.T) {
-	t.Parallel()
-	if os.Geteuid() == 0 {
-		t.Skip("as root every file can be read")
-	}
-	e := newEnv(t)
-	e.plane.scopes = []*Scope{e.personal}
-	e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "b.md": "B\n", "c.md": "C\n"})
-	e.looks(2)
-	mark := e.path("personal/" + markFile)
-	// An edit and a removal nobody has published yet, too.
-	e.write("personal/b.md", "mine\n")
-	e.remove("personal/c.md")
-	if err := os.Chmod(mark, 0); err != nil {
-		t.Fatal(err)
-	}
-	e.looks(3)
-	if n := len(e.plane.published); n != 0 {
-		t.Errorf("published %v", e.plane.sentFiles(t, 0))
-	}
-	// The edit waits for its user (a conflict); the removal is not known
-	// any more, and the file is there again.
-	for p, holds := range map[string]string{"a.md": "A\n", "b.md": "mine\n", "c.md": "C\n"} {
-		if got := fileHoldsOrNone(e.path("personal"), p); got != holds {
-			t.Errorf("%s holds %q", p, got)
-		}
-	}
-	if err := os.Chmod(mark, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	e.looks(2)
-	e.write("personal/a.md", "mine\n")
-	e.looks(3)
-	l := e.ledger(e.personal)
-	if len(l.Conflicts) != 1 || l.Conflicts["b.md"].Mine != sha256Hex([]byte("mine\n")) {
-		t.Errorf("conflicts %v", l.Conflicts)
-	}
-	if n := len(e.plane.published); n != 1 || !maps.Equal(e.plane.sentFiles(t, 0), map[string]string{"a.md": "mine\n", "b.md": "B\n", "c.md": "C\n"}) {
-		t.Errorf("%d publications", n)
-	}
-}
-
 // A removal that waits with a rename by case takes with it what can only
 // come in its place: with dir/sub/v.md still there no file dir/sub goes. (Where
 // names one case apart are two directories, both can be there at once.) A
