@@ -104,8 +104,12 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 
 	add := &cobra.Command{
 		Use:   "add (<path>... | --all)",
-		Short: "Publish files that were here before the Worker followed the directory",
-		Args:  cobra.ArbitraryArgs,
+		Short: "Publish files that are held back",
+		Long: "The Worker holds back, and 'config status' shows, what nobody asked to publish:\n" +
+			"files that were here before it followed the directory, and files of this PC that\n" +
+			"another PC removed. This asks for it. A directory is held back when the Worker\n" +
+			"could not list it: with it, everything that is in it goes.",
+		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := requireDir(); err != nil {
 				return err
@@ -121,10 +125,7 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 				fmt.Fprintln(cmd.OutOrStdout(), "No file is held back.")
 				return nil
 			}
-			for _, p := range added {
-				fmt.Fprintf(cmd.OutOrStdout(), "added %s\n", p)
-			}
-			fmt.Fprintln(cmd.OutOrStdout(), "They are published at the Worker's next look, if they pass the rules for configuration.")
+			describeAdded(cmd.OutOrStdout(), added)
 			return nil
 		},
 	}
@@ -318,6 +319,23 @@ func describeWaiting(out io.Writer, scopes []configsync.ScopeStatus) {
 	}
 }
 
+// describeAdded says what 'config add' asked for: of a directory (Add names it
+// with a "/") that everything in it goes.
+func describeAdded(out io.Writer, added []string) {
+	for _, p := range added {
+		if strings.HasSuffix(p, "/") {
+			p += " (a directory: everything that is in it is published)"
+		}
+		fmt.Fprintf(out, "added %s\n", p)
+	}
+	fmt.Fprintf(out, "The Worker publishes each file %s.\n", whenPublished)
+}
+
+// whenPublished says when a change of this PC goes out: not before the file
+// has been still for a while, and only if nothing else holds it up, which
+// 'config status' says.
+const whenPublished = "when it can be read, has not been changed for some seconds, and passes the rules for configuration; until then 'config status' says why not"
+
 // saidOfHeld is what 'config status' says of a file the Worker holds, and
 // what a message that sends a person there quotes.
 const saidOfHeld = "held back; 'config add' publishes it"
@@ -333,7 +351,7 @@ func resolved(scope, p string, mine bool) string {
 	case mine:
 		// A file the Worker holds is not published by --mine: its owner's
 		// consent to publish it is 'config add' (ADR-016 decision 2).
-		return fmt.Sprintf("%s: what this PC has stays, and is published at the Worker's next look (with no file here, as the removal of it) unless 'config status' says of it \"%s\": such a file is published only after 'config add %s'.", p, saidOfHeld, p)
+		return fmt.Sprintf("%s: what this PC has stays (with no file here, the removal of it). The Worker publishes it %s. One of which it says \"%s\" is published only after 'config add %s'.", p, whenPublished, saidOfHeld, p)
 	}
 	return fmt.Sprintf("%s: now as the configuration has it.", p)
 }
@@ -365,6 +383,8 @@ func side(sum, base string) string {
 	switch {
 	case sum == "" && base == "":
 		return "has no such file"
+	case sum == base:
+		return "has not changed it"
 	case sum == "":
 		return "removed it"
 	case base == "":

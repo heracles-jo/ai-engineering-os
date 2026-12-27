@@ -42,9 +42,11 @@ type Unsupported struct {
 	Dir string
 	// Journal and Staged say what an earlier run left there, which is
 	// left untouched: an application that did not end, and a staging
-	// directory.
-	Journal bool
-	Staged  bool
+	// directory. StagedUnseen says that whether there is one could not be
+	// looked at.
+	Journal      bool
+	Staged       bool
+	StagedUnseen bool
 	// Ended says, of the journal, that its application ended and only the
 	// journal is left: one of a Worker of before (loadJournal reads no
 	// other), which names no directory.
@@ -64,7 +66,7 @@ func refusalIn(code, scopeID, kind, dir, target string, t tree) Unsupported {
 	// One that cannot be looked at is there too: a look asks what it may do
 	// before it takes anything up (takesUp; Codex R15-H8).
 	if _, err := t.lstat(tmpDir); !errors.Is(err, fs.ErrNotExist) {
-		u.Staged = true
+		u.Staged, u.StagedUnseen = true, err != nil
 	}
 	return u
 }
@@ -368,7 +370,7 @@ func (u Unsupported) Error() string {
 		switch {
 		case u.Unread != "":
 			// No mark helps: the journal is not taken up under any.
-			todo = "rename that directory. The application that did not end does not go on by that: " + strings.TrimPrefix(u.Unread, "configsync: ") + "."
+			todo = "rename that directory. What is left of an application does not go on by that: " + strings.TrimPrefix(u.Unread, "configsync: ") + "."
 		case u.Journal && !u.Ended:
 			// Without its mark the journal is of another directory
 			// (ownJournal): the renaming alone ends nothing.
@@ -380,10 +382,15 @@ func (u Unsupported) Error() string {
 	switch {
 	case u.Ended:
 		left = append(left, "the journal of an application that ended")
+	case u.Unread != "":
+		left = append(left, "the journal of an application, which this Worker does not read")
 	case u.Journal:
 		left = append(left, "an application that did not end")
 	}
-	if u.Staged {
+	switch {
+	case u.StagedUnseen:
+		left = append(left, "what may be in "+tmpDir+", which could not be looked at")
+	case u.Staged:
 		left = append(left, "files in "+tmpDir)
 	}
 	if len(left) > 0 {
@@ -425,8 +432,9 @@ type ScopeStatus struct {
 	// Pending is how many changes of this PC wait to be published.
 	Pending int
 	// Unsynced are the files that are not sent, by path, with the rule
-	// each breaks; "held" is a file that was here before the Worker
-	// kept a record and was not added.
+	// each breaks; "held" is a file that nobody asked to publish and was
+	// not added: one that was here before the Worker kept a record, or that
+	// another PC removed.
 	Unsynced map[string]string
 	// ProposalRefused names the rule the changes as a whole were refused
 	// for by the Control Plane, "" when they were not.
@@ -465,8 +473,8 @@ type ScopeStatus struct {
 	Taken Taken
 }
 
-// Held is why a file that was in the directory before the Worker kept a
-// record of it is not sent.
+// Held is why a file that nobody asked to publish is not sent (ADR-016
+// decision 2, and what ADR-037 adds to it).
 const Held = whyHeld
 
 // ReadStatus reads the records under the Worker's state directory. It
@@ -538,8 +546,10 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 	}
 	defer unlock()
 	var w where
-	if found, err := readJSON(filepath.Join(root, whereFile), &w); err != nil || !found || !filepath.IsAbs(w.SyncDir) {
+	if found, err := readJSON(filepath.Join(root, whereFile), &w); err != nil || !found {
 		return scopes, err
+	} else if !filepath.IsAbs(w.SyncDir) {
+		return scopes, fmt.Errorf("configsync: %s names no directory that configuration is applied to; run the Worker, which writes it again", filepath.Join(root, whereFile))
 	}
 	out := append([]ScopeStatus(nil), scopes...)
 	for _, kind := range []string{"user", "tenant"} {

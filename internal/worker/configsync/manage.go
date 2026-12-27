@@ -259,10 +259,15 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 	if err != nil {
 		return nil, err
 	}
-	switch {
-	case !found && kind == "tenant":
-		return nil, ErrNoSharedScope
-	case !found:
+	if !found {
+		// Where the Worker refuses the directory it made no record, and
+		// makes none when it runs again: the refusal is the answer.
+		if _, err := refusedDir("", kind, "", filepath.Join(w.SyncDir, kindDirs[kind])); err != nil {
+			return nil, fmt.Errorf("configsync: %w", err)
+		}
+		if kind == "tenant" {
+			return nil, ErrNoSharedScope
+		}
 		return nil, ErrNoOwnScope
 	}
 	// A command changes nothing in a scope the Worker refuses (owner
@@ -310,7 +315,9 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 		// forward at its first look.
 		return nil, ErrNoOwnScope
 	}
-	if j != nil {
+	if j != nil && j.Version == 1 {
+		return nil, errors.New("configsync: a Worker of before left the journal of an application that ended; run the Worker, which removes it, then try again")
+	} else if j != nil {
 		return nil, errors.New("configsync: an application did not end; run the Worker so that it is undone, then try again")
 	}
 	if err := realDir(target); err != nil {
@@ -358,7 +365,8 @@ func ownPath(name string) (string, error) {
 // Add lets the files at paths, which were in the directory before the
 // Worker kept a record of it, or came back or were found under a name that
 // nobody asked to publish, be published: all of them when all is set. It
-// returns the paths it added.
+// returns the paths it added, a directory with a "/" after it: everything
+// that is in it goes.
 //
 // One that is another name of a file that still waits, or is in the kept
 // directory (sharing), is not added: the next look would hold it back again.
@@ -406,7 +414,15 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 	if len(added) == 0 {
 		return nil, nil
 	}
-	return added, d.l.save(d.dir)
+	if err := d.l.save(d.dir); err != nil {
+		return nil, err
+	}
+	for i, p := range added {
+		if info, err := d.t.lstat(p); err == nil && info.IsDir() {
+			added[i] = p + "/"
+		}
+	}
+	return added, nil
 }
 
 // Resolve is ResolveIn for a path given without its scope.

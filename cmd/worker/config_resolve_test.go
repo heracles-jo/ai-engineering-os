@@ -57,7 +57,7 @@ func TestResolveSaysWhichScopeItResolvedIn(t *testing.T) {
 	}{
 		// Codex round 6 §9: a file the Worker holds (there before it kept
 		// a record) is not published by --mine; the answer says so.
-		{configsync.ScopePersonal, true, "a.md: what this PC has stays, and is published at the Worker's next look (with no file here, as the removal of it) unless 'config status' says of it \"held back; 'config add' publishes it\": such a file is published only after 'config add a.md'."},
+		{configsync.ScopePersonal, true, "a.md: what this PC has stays (with no file here, the removal of it). The Worker publishes it when it can be read, has not been changed for some seconds, and passes the rules for configuration; until then 'config status' says why not. One of which it says \"held back; 'config add' publishes it\" is published only after 'config add a.md'."},
 		{configsync.ScopePersonal, false, "a.md: now as the configuration has it."},
 		{configsync.ScopeShared, true, "shared/a.md: this PC's file stays as it is. The shared configuration is only received: nothing is published."},
 		{configsync.ScopeShared, false, "shared/a.md: now as the shared configuration has it."},
@@ -65,6 +65,19 @@ func TestResolveSaysWhichScopeItResolvedIn(t *testing.T) {
 		if got := resolved(c.scope, "a.md", c.mine); got != c.want {
 			t.Errorf("%s, mine=%v: %q", c.scope, c.mine, got)
 		}
+	}
+}
+
+// What 'config add' answers: of a directory, that everything in it goes; and
+// no time at which it is published, for that hangs on more than the next look.
+func TestDescribeAdded(t *testing.T) {
+	var out bytes.Buffer
+	describeAdded(&out, []string{"a.md", "d/"})
+	want := "added a.md\n" +
+		"added d/ (a directory: everything that is in it is published)\n" +
+		"The Worker publishes each file when it can be read, has not been changed for some seconds, and passes the rules for configuration; until then 'config status' says why not.\n"
+	if out.String() != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
 	}
 }
 

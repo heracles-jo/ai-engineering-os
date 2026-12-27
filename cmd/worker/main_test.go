@@ -192,6 +192,7 @@ func TestDescribeConfig(t *testing.T) {
 				{Path: "a.md", Base: "b", Mine: "m", Theirs: "t"},
 				{Path: "gone.md", Base: "b", Mine: "m"},
 				{Path: "new.md", Mine: "m", Theirs: "t"},
+				{Path: "unchanged.md", Base: "b", Mine: "b", Theirs: "t"},
 				{Path: "unread.md", Base: "b", Theirs: "t"},
 			},
 			Unsynced: map[string]string{"old.md": configsync.Held, "big.bin": "file.binary", "unread.md": "file.unsafe"}},
@@ -201,7 +202,7 @@ func TestDescribeConfig(t *testing.T) {
 	describeConfig(&out, scopes)
 	// In the personal scope what differs is said as what becomes of it;
 	// in the shared scope it is left alone.
-	want := "Configuration, personal scope: revision 4 (12 files), 2 changes waiting to be published, 4 in conflict, 3 not sent; the changes were refused (publish.too_large)\n" +
+	want := "Configuration, personal scope: revision 4 (12 files), 2 changes waiting to be published, 5 in conflict, 3 not sent; the changes were refused (publish.too_large)\n" +
 		"Configuration, shared scope: revision 1 (3 files), 2 changed here and left alone; the newest revision was refused (signature.invalid)\n" +
 		"Configuration, shared scope: nothing applied; the newest revision was refused (manifest.missing)\n"
 	if out.String() != want {
@@ -212,6 +213,7 @@ func TestDescribeConfig(t *testing.T) {
 	want = "  conflict: a.md (this PC changed it, the configuration changed it)\n" +
 		"  conflict: gone.md (this PC changed it, the configuration removed it)\n" +
 		"  conflict: new.md (this PC added it, the configuration added it)\n" +
+		"  conflict: unchanged.md (this PC has not changed it, the configuration changed it)\n" +
 		"  conflict: unread.md (what stands here is no plain file or cannot be read, the configuration changed it)\n" +
 		"  not sent: big.bin (file.binary)\n" +
 		"  not sent: old.md (held back; 'config add' publishes it)\n" +
