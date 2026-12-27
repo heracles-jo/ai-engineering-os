@@ -66,13 +66,16 @@ func TestAMergedFileTakesOverTheAgeOfTheEdit(t *testing.T) {
 		at   string
 		do   func(t *testing.T, h *joinedEnv, old *os.File)
 		over bool // the age is taken over
+		// back sets the time of the edit back, after do and before the file is
+		// read for the last time.
+		back bool
 	}{
-		{"nobody writes", "", func(*testing.T, *joinedEnv, *os.File) {}, true},
+		{"nobody writes", "", func(*testing.T, *joinedEnv, *os.File) {}, true, false},
 		{"the mode of the merged file is changed", "later", func(t *testing.T, h *joinedEnv, _ *os.File) {
 			if err := os.Chmod(h.notes, 0o600); err != nil {
 				t.Error(err)
 			}
-		}, true},
+		}, true, false},
 		// What the rule for every file does not see either (ADR-037 C).
 		{"the merged file is written again, the same, its time set back", "later", func(t *testing.T, h *joinedEnv, _ *os.File) {
 			at, err := os.Stat(h.notes)
@@ -81,26 +84,31 @@ func TestAMergedFileTakesOverTheAgeOfTheEdit(t *testing.T) {
 				return
 			}
 			putBack(t, h.notes, fileHolds(t, h.notes), at)
-		}, true},
+		}, true, false},
 		{"the edit is written again after it was read for the merge", "merge", func(t *testing.T, h *joinedEnv, _ *os.File) {
 			rewrite(t, h.notes)
-		}, false},
+		}, false, false},
 		{"the edit is written again as it came out", "after", func(t *testing.T, _ *joinedEnv, old *os.File) {
 			if _, err := old.WriteAt([]byte("o"), 0); err != nil {
 				t.Error(err)
 			}
-		}, false},
+		}, false, false},
+		{"the edit is written again as it came out, its time set back after", "after", func(t *testing.T, _ *joinedEnv, old *os.File) {
+			if _, err := old.WriteAt([]byte("o"), 0); err != nil {
+				t.Error(err)
+			}
+		}, false, true},
 		{"the merged file is written again at once", "held", func(t *testing.T, h *joinedEnv, _ *os.File) {
 			rewrite(t, h.notes)
-		}, false},
+		}, false, false},
 		{"the merged file is written again after the look", "later", func(t *testing.T, h *joinedEnv, _ *os.File) {
 			rewrite(t, h.notes)
-		}, false},
+		}, false, false},
 		{"the file taken out is written again before it is deleted", "unlink", func(t *testing.T, _ *joinedEnv, old *os.File) {
 			if _, err := old.WriteAt([]byte("o"), 0); err != nil {
 				t.Error(err)
 			}
-		}, false},
+		}, false, false},
 		{"the file taken out is gone before it was read again", "record", func(t *testing.T, h *joinedEnv, _ *os.File) {
 			staged, err := filepath.Glob(h.path("personal/" + tmpDir + "/*"))
 			if err != nil || len(staged) != 1 {
@@ -110,13 +118,13 @@ func TestAMergedFileTakesOverTheAgeOfTheEdit(t *testing.T) {
 			if err := os.Remove(staged[0]); err != nil {
 				t.Error(err)
 			}
-		}, false},
+		}, false, false},
 		{"the file system tells no identity", "", func(_ *testing.T, h *joinedEnv, _ *os.File) {
 			ages := h.syncer.ages[h.personal.ID]
 			a := ages["notes.md"]
 			a.stamp.id = ""
 			ages["notes.md"] = a
-		}, false},
+		}, false, false},
 	} {
 		t.Run(c.how, func(t *testing.T) {
 			t.Parallel()
@@ -126,6 +134,10 @@ func TestAMergedFileTakesOverTheAgeOfTheEdit(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer old.Close()
+			found, err := old.Stat()
+			if err != nil {
+				t.Fatal(err)
+			}
 			did := false
 			do := func() { did = true; c.do(t, h, old) }
 			if c.at == "" {
@@ -135,6 +147,16 @@ func TestAMergedFileTakesOverTheAgeOfTheEdit(t *testing.T) {
 			h.syncer.fault = func(step, _ string) error {
 				if step == c.at && !did {
 					do()
+				}
+				if step == "record" && c.back {
+					staged, err := filepath.Glob(h.path("personal/" + tmpDir + "/*"))
+					if err != nil || len(staged) != 1 {
+						t.Errorf("the staging directory holds %v (%v), want the file taken out", staged, err)
+						return nil
+					}
+					if err := os.Chtimes(staged[0], found.ModTime(), found.ModTime()); err != nil {
+						t.Error(err)
+					}
 				}
 				return nil
 			}
