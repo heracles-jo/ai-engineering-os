@@ -588,6 +588,9 @@ func (t tree) probe() (err error) {
 		if held[i], err = identityOf(files[i]); err != nil {
 			return err
 		}
+		if err := t.probeStep("write"); err != nil {
+			return err
+		}
 		if _, err := files[i].WriteString(texts[i]); err != nil {
 			return err
 		}
@@ -597,6 +600,9 @@ func (t tree) probe() (err error) {
 	holds := func(names ...string) (out [3]int) {
 		for k, at := range names {
 			out[k] = -1
+			if t.probeStep("look "+at) != nil {
+				continue
+			}
 			if id, _, err := d.identity(at); err == nil {
 				for i := range held {
 					if id == held[i] {

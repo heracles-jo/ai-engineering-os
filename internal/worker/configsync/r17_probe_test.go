@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 )
 
@@ -45,57 +46,119 @@ func anew(p string) error {
 }
 
 // replaced leaves what FAT32 on macOS leaves of an exchange it says it made:
-// a rename that replaced (a is gone, b is the file a was), and another
-// identity of the file, for there it goes by where its entry lies.
-func replaced(a, b string) error { return errors.Join(os.Remove(a), anew(b)) }
+// a rename that replaced (a is gone, b is the file a was). The identity of a
+// file there is where its content lies, so it is another once the file is
+// written, and the handle held says the same one as the name (seen on an image
+// of it).
+func replaced(a, _ string) error { return os.Remove(a) }
 
-// A file system that says yes to the exchange and does something else (X17-2).
-// Only one finding proves that it replaced one file by the other: b holds what
-// the question wrote into a, and a is gone. That is "no". Anything else is
-// somebody's doing or not known, and no answer. The question takes away what
-// it made in either case, though the file system calls it by another identity,
-// and nothing else.
+// A file system that says yes to the exchange and does something else (X17-2),
+// or somebody who is at the files of the question meanwhile (Codex R16-M1).
+// Yes is said only where each name was seen to hold the file it is to hold,
+// as it was written; no, only where the names were seen as a rename that was
+// not made, or one that replaced, leaves them. Anything else is no answer: a
+// name that cannot be looked at, another object though it holds the same, the
+// file of the question with other content. The question takes away its own
+// files as it wrote them, and nothing else.
 func TestR17AFileSystemThatSaysYesAndReplacesIsRefused(t *testing.T) {
 	t.Parallel()
 	const theirs = "somebody's\n"
+	write := func(p string) error { return os.WriteFile(p, []byte(theirs), 0o644) }
 	for name, c := range map[string]struct {
 		do      func(a, b string) error
 		refused bool
-		stays   int // the files of somebody else that stay
+		theirs  int    // the files that hold what somebody wrote
+		stay    int    // the files that stay
+		unseen  string // the name that cannot be looked at from then on
 	}{
-		"replaced":                             {replaced, true, 0},
-		"replaced, the identity is the file's": {func(a, _ string) error { return os.Remove(a) }, true, 0},
-		"b holds something else":               {func(a, b string) error { return errors.Join(os.Remove(a), os.WriteFile(b, []byte(theirs), 0o644)) }, false, 1},
-		"b is gone":                            {func(_, b string) error { return os.Remove(b) }, false, 0},
-		"both are gone":                        {func(a, b string) error { return errors.Join(os.Remove(a), os.Remove(b)) }, false, 0},
-		"exchanged, and both have other identities": {func(a, b string) error { return errors.Join(anew(a), anew(b)) }, false, 0},
+		"replaced": {do: replaced, refused: true},
+		"not made": {do: func(a, b string) error {
+			return errors.Join(os.Rename(a, a+"0"), os.Rename(b, a), os.Rename(a+"0", b))
+		}, refused: true},
+		"b holds something else":           {do: func(a, b string) error { return errors.Join(os.Remove(a), write(b)) }, theirs: 1, stay: 1},
+		"b is gone":                        {do: func(_, b string) error { return os.Remove(b) }},
+		"both are gone":                    {do: func(a, b string) error { return errors.Join(os.Remove(a), os.Remove(b)) }},
+		"exchanged, and a written over":    {do: func(a, _ string) error { return write(a) }, theirs: 1, stay: 1},
+		"exchanged, and b written over":    {do: func(_, b string) error { return write(b) }, theirs: 1, stay: 1},
+		"exchanged, and both cut to none":  {do: func(a, b string) error { return errors.Join(os.Truncate(a, 0), os.Truncate(b, 0)) }, stay: 2},
+		"exchanged, and both made again":   {do: func(a, b string) error { return errors.Join(anew(a), anew(b)) }, stay: 2},
+		"replaced, and b made again":       {do: func(a, b string) error { return errors.Join(os.Remove(a), anew(b)) }, stay: 1},
+		"exchanged, a cannot be looked at": {do: func(string, string) error { return nil }, unseen: "look a", stay: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()
-			root, err := os.OpenRoot(dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer root.Close()
-			asked := after(t, dir, c.do)
-			err = tree{root: root}.probe()
-			if *asked != 1 {
-				t.Fatalf("the exchange was asked %d times", *asked)
+			asked, err := askedAfter(t, dir, c.do, c.unseen)
+			if asked != 1 {
+				t.Fatalf("the exchange was asked %d times", asked)
 			}
 			if err == nil || errors.Is(err, errNoSwap) != c.refused {
 				t.Errorf("the question answered %v; want a refusal: %v, and never yes", err, c.refused)
 			}
-			if got := holdsUnder(t, dir, theirs); len(got) != c.stays {
-				t.Errorf("somebody's files: %v, want %d", got, c.stays)
+			if got := holdsUnder(t, dir, theirs); len(got) != c.theirs {
+				t.Errorf("somebody's files: %v, want %d", got, c.theirs)
 			}
-			if left, _ := filepath.Glob(filepath.Join(dir, "*", "*")); len(left) != c.stays {
-				t.Errorf("left of the question: %v", left)
+			if left, _ := filepath.Glob(filepath.Join(dir, "*", "*")); len(left) != c.stay {
+				t.Errorf("left of the question: %v, want %d", left, c.stay)
 			}
-			if left, _ := os.ReadDir(dir); len(left) != c.stays {
+			if left, _ := os.ReadDir(dir); len(left) != min(c.stay, 1) {
 				t.Errorf("left in the directory: %v", left)
 			}
 		})
+	}
+}
+
+// askedAfter asks the question in dir, with do run on its two names once they
+// were exchanged; looking at the name of unseen ("look a", ...) fails from then
+// on, "" for none. It returns how often do was run, and the answer.
+func askedAfter(t *testing.T, dir string, do func(a, b string) error, unseen string) (int, error) {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	asked := after(t, dir, do)
+	inner, _ := probeSteps.Load(dir)
+	probeSteps.Store(dir, func(step string) error {
+		if step == unseen && *asked > 0 {
+			return syscall.EIO
+		}
+		return inner.(func(string) error)(step)
+	})
+	err = tree{root: root}.probe()
+	return *asked, err
+}
+
+// The rename to a free name left the file at the old name as well, and that
+// name cannot be looked at (R16-M1): that it is gone was not seen.
+func TestR20ANameThatCannotBeLookedAtIsNotGone(t *testing.T) {
+	t.Parallel()
+	for _, fails := range []bool{false, true} {
+		dir := t.TempDir()
+		root, err := os.OpenRoot(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer root.Close()
+		linked := false
+		probeSteps.Store(dir, func(step string) error {
+			moved, _ := filepath.Glob(filepath.Join(dir, probePrefix+"*", "c"))
+			if len(moved) == 1 && !linked {
+				linked = true
+				if err := os.Link(moved[0], filepath.Join(filepath.Dir(moved[0]), "a")); err != nil {
+					t.Error(err)
+				}
+			}
+			if linked && fails && step == "look a" {
+				return syscall.EIO
+			}
+			return nil
+		})
+		t.Cleanup(func() { probeSteps.Delete(dir) })
+		if err := (tree{root: root}).probe(); err == nil || errors.Is(err, errNoSwap) || !linked {
+			t.Errorf("the question answered %v (the looking fails: %v; the name was left: %v), want no answer", err, fails, linked)
+		}
 	}
 }
 
@@ -135,7 +198,7 @@ func TestR17AScopeOnSuchAFileSystemIsRefusedAsAnyOther(t *testing.T) {
 }
 
 // A file of the question that holds nothing yet (the disk was full when it was
-// to be written) is known by its identity, as before, and taken away.
+// to be written) is as the question wrote it, and is taken away.
 func TestR17AnEmptyFileOfTheQuestionIsTakenAway(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -144,9 +207,18 @@ func TestR17AnEmptyFileOfTheQuestionIsTakenAway(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	after(t, dir, func(a, b string) error { return errors.Join(os.Truncate(a, 0), os.Truncate(b, 0)) })
-	if err := (tree{root: root}).probe(); err != nil {
-		t.Errorf("the question: %v, want yes: the files were exchanged", err)
+	written := 0
+	probeSteps.Store(dir, func(step string) error {
+		if step == "write" {
+			if written++; written == 2 {
+				return syscall.ENOSPC
+			}
+		}
+		return nil
+	})
+	t.Cleanup(func() { probeSteps.Delete(dir) })
+	if err := (tree{root: root}).probe(); !errors.Is(err, syscall.ENOSPC) {
+		t.Errorf("the question: %v, want that the disk is full", err)
 	}
 	if left, _ := os.ReadDir(dir); len(left) != 0 {
 		t.Errorf("left in the directory: %v", left)

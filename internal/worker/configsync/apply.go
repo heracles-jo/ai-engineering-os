@@ -821,7 +821,10 @@ func (t tree) probeFault() error {
 
 // probeSteps, in tests, holds for a directory of a scope a func(step
 // string) error that is asked inside the question to its file system
-// (tree.probe), where probeFaults is asked before it: at "exchange",
+// (tree.probe), where probeFaults is asked before it: at "write", before a
+// file of the question is written (an error is what the writing answers), at
+// "look a", "look b" and "look c", before what is at that name is looked at
+// (an error is what the looking answers), at "exchange",
 // right before the two names are exchanged (an error returned there is
 // what the exchange answers), at "exchanged", right after the file system
 // said it did, and at "checked", after the last check of
