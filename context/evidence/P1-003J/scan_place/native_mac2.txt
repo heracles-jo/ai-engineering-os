@@ -1,0 +1,81 @@
+load averages: 2.17 2.23 2.58
+    zz_native_test.go:37: add: receive 0.95 s, promote 0.03 s
+    zz_native_test.go:37: modify: receive 0.98 s, promote 0.03 s
+    zz_native_test.go:37: add: receive 0.96 s, promote 0.03 s
+    zz_native_test.go:37: modify: receive 0.98 s, promote 0.03 s
+    zz_native_test.go:37: add: receive 0.99 s, promote 0.03 s
+    zz_native_test.go:37: modify: receive 0.97 s, promote 0.03 s
+    zz_native_test.go:37: add: receive 0.97 s, promote 0.03 s
+    zz_native_test.go:37: modify: receive 0.98 s, promote 0.03 s
+    zz_native_test.go:37: add: receive 0.97 s, promote 0.03 s
+    zz_native_test.go:37: modify: receive 0.98 s, promote 0.03 s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	23.191s
+== later, the first version (da235d4) and the version after the review (e2aa8fc) in turns, eight rounds each, no trace points
+da235d4
+add: receive 1.00 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 1.00 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.04 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 1.00 s, promote 0.03 s
+modify: receive 1.00 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.00 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.04 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.04 s
+e2aa8fc
+add: receive 1.00 s, promote 0.04 s
+modify: receive 1.02 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.00 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.00 s, promote 0.03 s
+add: receive 1.00 s, promote 0.03 s
+modify: receive 1.06 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 0.98 s, promote 0.03 s
+modify: receive 1.00 s, promote 0.03 s
+da235d4
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 0.98 s, promote 0.03 s
+modify: receive 1.00 s, promote 0.03 s
+add: receive 0.98 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 0.98 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 1.01 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.02 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.04 s
+add: receive 0.98 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+e2aa8fc
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.00 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.04 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.04 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 1.00 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.04 s, promote 0.04 s
+add: receive 0.99 s, promote 0.03 s
+modify: receive 1.01 s, promote 0.03 s

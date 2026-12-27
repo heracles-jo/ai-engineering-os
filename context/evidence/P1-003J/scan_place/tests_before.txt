@@ -1,0 +1,52 @@
+--- FAIL: TestTheScanIsLaidOutInAPrivateTemporaryDirectory (0.02s)
+    scanplace_test.go:79: scanned TMP/TestTheScanIsLaidOutInAPrivateTemporaryDirectory2212671711/002/scanner/selftest-3812353821/dirty, which is not in the temporary directory
+    scanplace_test.go:79: scanned TMP/TestTheScanIsLaidOutInAPrivateTemporaryDirectory2212671711/002/scanner/selftest-3812353821/clean, which is not in the temporary directory
+    scanplace_test.go:108: the self-test scanned in []
+--- FAIL: TestTheScanLeavesNothingOnEveryWayOut (1.45s)
+    --- FAIL: TestTheScanLeavesNothingOnEveryWayOut/accepted (0.19s)
+        scanplace_test.go:164: while a check runs the temporary directory holds []
+        scanplace_test.go:164: while a check runs the temporary directory holds []
+    --- FAIL: TestTheScanLeavesNothingOnEveryWayOut/a_secret (0.16s)
+        scanplace_test.go:164: while a check runs the temporary directory holds []
+        scanplace_test.go:164: while a check runs the temporary directory holds []
+    --- FAIL: TestTheScanLeavesNothingOnEveryWayOut/a_rule_of_the_content (0.17s)
+        scanplace_test.go:164: while a check runs the temporary directory holds []
+        scanplace_test.go:164: while a check runs the temporary directory holds []
+    --- FAIL: TestTheScanLeavesNothingOnEveryWayOut/a_manifest_that_says_other (0.18s)
+        scanplace_test.go:164: while a check runs the temporary directory holds []
+        scanplace_test.go:164: while a check runs the temporary directory holds []
+    --- FAIL: TestTheScanLeavesNothingOnEveryWayOut/the_scan_fails (0.21s)
+        scanplace_test.go:164: while a check runs the temporary directory holds []
+    --- FAIL: TestTheScanLeavesNothingOnEveryWayOut/the_request_is_cancelled (0.18s)
+        scanplace_test.go:164: while a check runs the temporary directory holds []
+    --- FAIL: TestTheScanLeavesNothingOnEveryWayOut/the_time_is_over (0.18s)
+        scanplace_test.go:164: while a check runs the temporary directory holds []
+    --- FAIL: TestTheScanLeavesNothingOnEveryWayOut/the_scanner_panics (0.17s)
+        scanplace_test.go:164: while a check runs the temporary directory holds []
+--- FAIL: TestAFullTemporarySpaceRefuses (0.22s)
+    scanplace_test.go:246: got <nil> (internal), want ErrScanner
+--- FAIL: TestAStartRemovesWhatAKilledServerLaidOut (0.21s)
+    scanplace_test.go:378: the killed server laid its files out in TMP/TestAStartRemovesWhatAKilledServerLaidOut2233880575/002/staging/01930000-0000-7000-8000-000000000001/01930000-0000-7000-8000-000000000002/incoming-32645446
+--- FAIL: TestAStartTouchesNothingElse (0.00s)
+    scanplace_test.go:446: a start removed what was not its own: lstat TMP/TestAStartTouchesNothingElse598364561/002/scanner/aeos-scan-3616328441: no such file or directory
+--- FAIL: TestTheSweepRemovesAnAbandonedLayout (0.20s)
+    scanplace_test.go:466: the killed server left []
+--- FAIL: TestOpenRefusesATemporaryDirectoryOthersCanChange (0.01s)
+    --- FAIL: TestOpenRefusesATemporaryDirectoryOthersCanChange/open_to_all (0.00s)
+        scanplace_test.go:509: open: <nil>
+    --- FAIL: TestOpenRefusesATemporaryDirectoryOthersCanChange/open_to_the_group (0.00s)
+        scanplace_test.go:509: open: <nil>
+    --- FAIL: TestOpenRefusesATemporaryDirectoryOthersCanChange/open_to_others_and_no_group (0.00s)
+        scanplace_test.go:509: open: <nil>
+    --- FAIL: TestOpenRefusesATemporaryDirectoryOthersCanChange/not_there (0.00s)
+        scanplace_test.go:520: the store opened without a temporary directory
+--- FAIL: TestTheTemporaryDirectoryIsDecidedAtTheStart (0.19s)
+    scanplace_test.go:536: scanned TMP/TestTheTemporaryDirectoryIsDecidedAtTheStart633203640/002/scanner/selftest-4252823433/dirty, <nil>
+    scanplace_test.go:536: scanned TMP/TestTheTemporaryDirectoryIsDecidedAtTheStart633203640/002/scanner/selftest-4252823433/clean, <nil>
+    scanplace_test.go:536: scanned TMP/TestTheTemporaryDirectoryIsDecidedAtTheStart633203640/002/staging/01930000-0000-7000-8000-000000000001/01930000-0000-7000-8000-000000000002/incoming-2473722692/scan-neutral, <nil>
+    scanplace_test.go:536: scanned TMP/TestTheTemporaryDirectoryIsDecidedAtTheStart633203640/002/staging/01930000-0000-7000-8000-000000000001/01930000-0000-7000-8000-000000000002/incoming-2473722692/scan-paths, <nil>
+--- FAIL: TestTheSelfTestSpeaksForThePlaceOfTheScan (0.64s)
+    scanplace_test.go:561: the store opened where gitleaks looks at nothing: <nil>
+FAIL
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	3.583s
+FAIL

@@ -1,0 +1,18 @@
+before B>A add total 124.6, revisions 1, load before 11.54 after 50.56
+   scan: write 48.6; scan: gitleaks 17.8; scan: delete 19.1; git in the check 0.6; git index-pack at receipt 4.3; receive: rest 0.3; promote 3.8; git for the fetch 0.3; upload: rest (transfer, database) 0.3; sender: make the bundle 1.2; sender: wait, look, settle 14.9; receiver: apply 12.8; receiver: rest 0.6; sum 124.6
+before B>A modify total 77.9, revisions 1, load before 52.09 after 40.45
+   scan: write 39.5; scan: gitleaks 16.9; scan: delete 1.1; git in the check 0.7; git index-pack at receipt 2.5; receive: rest 0.4; promote 0.2; upload: rest (transfer, database) 0.1; sender: make the bundle 1.2; sender: wait, look, settle 12.9; receiver: apply 1.8; receiver: rest 0.6; sum 77.9
+before, the 14 samples up to 30 s, median: scan: write 1.5; scan: gitleaks 1.5; scan: delete 0.7; git in the check 0.1; git index-pack at receipt 0.2; receive: rest 0.1; promote 0.2; git for the fetch 0.0; upload: rest (transfer, database) 0.0; sender: make the bundle 2.0; sender: wait, look, settle 14.1; receiver: apply 1.9; receiver: rest 0.4
+after A>B add total 32.2, revisions 1, load before 22.38 after 37.92
+   scan: write 0.1; scan: gitleaks 1.0; git in the check 0.2; git index-pack at receipt 2.8; receive: rest 0.2; promote 1.9; git for the fetch 0.2; upload: rest (transfer, database) 0.3; sender: make the bundle 7.2; sender: wait, look, settle 15.8; receiver: apply 1.9; receiver: rest 0.5; sum 32.2
+after A>B modify total 59.5, revisions 2, load before 40.57 after 61.47
+   scan: write 0.3; scan: gitleaks 3.1; git in the check 1.0; git index-pack at receipt 6.5; receive: rest 0.5; promote 4.8; git for the fetch 0.7; upload: rest (transfer, database) 1.1; sender: make the bundle 18.0; sender: wait, look, settle 22.4; receiver: apply 0.8; receiver: rest 0.2; sum 59.5
+after B>A add total 38.6, revisions 1, load before 75.01 after 76.39
+   scan: write 0.2; scan: gitleaks 1.3; git in the check 0.7; git index-pack at receipt 4.2; receive: rest 0.3; promote 4.5; git for the fetch 0.2; upload: rest (transfer, database) 0.5; sender: make the bundle 1.2; sender: wait, look, settle 13.6; receiver: apply 11.4; receiver: rest 0.6; sum 38.6
+after B>A modify total 38.4, revisions 1, load before 77.07 after 86.75
+   scan: write 0.3; scan: gitleaks 2.1; git in the check 1.0; git index-pack at receipt 5.1; receive: rest 0.5; promote 4.8; git for the fetch 0.4; upload: rest (transfer, database) 0.3; sender: make the bundle 1.2; sender: wait, look, settle 13.8; receiver: apply 7.1; receiver: rest 1.7; sum 38.4
+after A>B add total 52.9, revisions 2, load before 95.28 after 81.5
+   scan: write 0.2; scan: gitleaks 3.0; scan: delete 0.1; git in the check 1.1; git index-pack at receipt 8.0; receive: rest 0.5; promote 4.4; git for the fetch 0.5; upload: rest (transfer, database) 0.7; sender: make the bundle 11.7; sender: wait, look, settle 21.7; receiver: apply 0.6; receiver: rest 0.3; sum 52.9
+after A>B modify total 34.0, revisions 1, load before 72.41 after 62.32
+   scan: write 0.1; scan: gitleaks 1.6; git in the check 0.6; git index-pack at receipt 2.7; receive: rest 0.3; promote 1.8; git for the fetch 0.4; upload: rest (transfer, database) 0.4; sender: make the bundle 8.9; sender: wait, look, settle 15.9; receiver: apply 1.0; receiver: rest 0.3; sum 34.0
+after, the 10 samples up to 30 s, median: scan: write 0.1; scan: gitleaks 0.4; scan: delete 0.0; git in the check 0.1; git index-pack at receipt 0.2; receive: rest 0.1; promote 0.2; git for the fetch 0.1; upload: rest (transfer, database) 0.0; sender: make the bundle 1.2; sender: wait, look, settle 14.4; receiver: apply 1.9; receiver: rest 0.4

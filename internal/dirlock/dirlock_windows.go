@@ -42,6 +42,8 @@ func open(dir, file string) (*lock, error) {
 	return &lock{f}, nil
 }
 
+func of(d *os.File, file string) (*lock, error) { return open(d.Name(), file) }
+
 func (l *lock) try() (bool, error) {
 	var ol syscall.Overlapped
 	r, _, err := procLockFileEx.Call(l.f.Fd(), lockfileExclusiveLock|lockfileFailImmediately, 0, 1, 0, uintptr(unsafe.Pointer(&ol)))

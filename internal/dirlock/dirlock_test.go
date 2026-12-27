@@ -129,3 +129,38 @@ func TestLockRefusesAFile(t *testing.T) {
 		t.Fatalf("a file: %v", err)
 	}
 }
+
+// The lock of an open directory is that of the directory, and the directory
+// stays the caller's: held or not, it is open afterwards.
+func TestLockOpen(t *testing.T) {
+	dir := t.TempDir()
+	d, err := os.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = d.Close() }()
+	for range 2 {
+		unlock, err := Lock(context.Background(), dir, "x.lock")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		if _, err := LockOpen(ctx, d, "x.lock"); !errors.Is(err, ErrBusy) {
+			t.Fatalf("a second holder: %v", err)
+		}
+		cancel()
+		unlock()
+		if unlock, err = LockOpen(context.Background(), d, "x.lock"); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel = context.WithTimeout(context.Background(), 50*time.Millisecond)
+		if _, err := Lock(ctx, dir, "x.lock"); !errors.Is(err, ErrBusy) {
+			t.Fatalf("taken while the open directory is locked: %v", err)
+		}
+		cancel()
+		unlock()
+	}
+	if _, err := d.Stat(); err != nil {
+		t.Fatalf("the caller's directory was closed: %v", err)
+	}
+}
