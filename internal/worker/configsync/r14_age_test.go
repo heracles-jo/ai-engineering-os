@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"time"
 
@@ -27,6 +28,7 @@ func TestR14NoReadingIsForgotten(t *testing.T) {
 		"by a plan, under the name the file had",
 		"by the reading before a merge",
 		"its time alone, by a plan",
+		"by a plan, at another name of the same file",
 	} {
 		t.Run(how, func(t *testing.T) {
 			t.Parallel()
@@ -69,6 +71,14 @@ func TestR14NoReadingIsForgotten(t *testing.T) {
 				if err := os.Chtimes(notes, later, later); err != nil {
 					t.Fatal(err)
 				}
+			case "by a plan, at another name of the same file":
+				// (Codex R9-M3 in round 15.) A hard link, that the
+				// revision has a file for: it is read as any path of it.
+				if err := os.Link(notes, q.path("personal/a.md")); err != nil {
+					t.Fatal(err)
+				}
+				next["a.md"], p = "a\n", "a.md"
+				whole()
 			default:
 				whole()
 			}
@@ -119,6 +129,23 @@ func TestR14NoReadingIsForgotten(t *testing.T) {
 	}
 }
 
+// failing is read with a tree whose every look at a file it holds open
+// fails; that read does not say so is an error.
+func failing(tr tree, read func(tree) error) func() error {
+	tr.observe = func(call, _ string) error {
+		if call == "stat" {
+			return syscall.EIO
+		}
+		return nil
+	}
+	return func() error {
+		if err := read(tr); !errors.Is(err, syscall.EIO) {
+			return fmt.Errorf("read: %v", err)
+		}
+		return nil
+	}
+}
+
 // Each function that reads a file of the scope tells what it read, once
 // (tree.saw): what becomes of the reading afterwards has no part in it. One
 // that could not be read whole is told as what no change is.
@@ -158,6 +185,11 @@ func TestR14EveryReaderTellsWhatItRead(t *testing.T) {
 			}
 			return nil
 		}, "large " + unsafe},
+		// Codex R9-M3 in round 15: what was read is told though the last
+		// look at the file fails, as something no change is.
+		{"measure, and a look that fails after it", failing(tr, func(tr tree) error { _, _, err := tr.measure("a.md"); return err }), "a.md " + unsafe},
+		{"readStamped, and a look that fails after it", failing(tr, func(tr tree) error { _, _, _, err := tr.readStamped("a.md"); return err }), "a.md " + unsafe},
+		{"pin, and a look that fails after it", failing(tr, func(tr tree) error { _, err := tr.pin("a.md"); return err }), "a.md " + unsafe},
 	} {
 		told = nil
 		if err := c.read(); err != nil {

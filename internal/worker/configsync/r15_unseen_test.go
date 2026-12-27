@@ -1,0 +1,427 @@
+//go:build darwin || linux
+
+package configsync
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync/atomic"
+	"syscall"
+	"testing"
+)
+
+// A failed look at a name says nothing of what is there. In each history one
+// look of the Worker is run once for every time it asks the scope's directory
+// what a name is (tree.observe), and that one question fails, once, with an
+// error of the disk. Whatever the look makes of that, nothing is done on it:
+// the next look, and those after what the user does then, come to the files, the record and the revision they come
+// to where nothing failed.
+func TestR15AFailedLookIsNoAnswer(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
+	}
+	type asked struct {
+		call, p string
+		n       int
+	}
+	for _, c := range []struct {
+		name string
+		// before leaves the scope as the look finds it; after is what the
+		// user does once it ran.
+		before, after func(e *env, sc *Scope, dir string)
+	}{
+		{
+			// Codex R15-H3: taken for no file that cannot be read, a file
+			// the revision removed was published again.
+			"a file nobody may read goes with the revision",
+			func(e *env, sc *Scope, dir string) {
+				e.plane.publish(sc, map[string]string{"a.md": "A\n", "b.md": "B\n"})
+				e.looks(2)
+				_ = os.Chmod(e.path(dir+"/a.md"), 0)
+				e.plane.publish(sc, map[string]string{"b.md": "B\n"})
+			},
+			func(e *env, _ *Scope, dir string) { _ = os.Chmod(e.path(dir+"/a.md"), 0o644) },
+		},
+		{
+			// Taken for no directory at the mark's name, the scope was taken
+			// for a new one: the removed file came back.
+			"a directory at the name of the mark",
+			func(e *env, sc *Scope, dir string) {
+				e.plane.publish(sc, map[string]string{"a.md": "A\n", "b.md": "B\n"})
+				e.looks(2)
+				if sc.Kind == "user" {
+					_ = os.Rename(e.path(dir+"/"+markFile), e.path("mark"))
+				}
+				e.write(dir+"/"+markFile+"/u.md", "u\n")
+				e.remove(dir + "/a.md")
+				e.write(dir+"/b.md", "mine\n")
+			},
+			func(e *env, sc *Scope, dir string) {
+				_ = os.Rename(e.path(dir+"/"+markFile), e.path("aside"))
+				if sc.Kind == "user" {
+					_ = os.Rename(e.path("mark"), e.path(dir+"/"+markFile))
+				}
+			},
+		},
+		{
+			"a stopped application is undone",
+			func(e *env, sc *Scope, dir string) {
+				first := map[string]string{"d/k.md": "K\n", "e.md": "E\n"}
+				e.plane.publish(sc, first)
+				e.looks(2)
+				e.plane.publish(sc, map[string]string{"d/k.md": "K2\n", "d/a.md": "A\n"})
+				if !e.crashAt("record", "") {
+					e.t.Fatal("no stop before the revision was recorded")
+				}
+				e.plane.publish(sc, first)
+				e.restart()
+			},
+			func(*env, *Scope, string) {},
+		},
+	} {
+		for _, dir := range []string{"personal", "shared"} {
+			t.Run(c.name+", "+dir, func(t *testing.T) {
+				t.Parallel()
+				// run is the history, the question fail failing in its look;
+				// it returns the questions asked and the end.
+				run := func(fail *asked) ([]asked, map[string]string) {
+					e := newEnv(t)
+					sc := e.shared
+					if dir == "personal" {
+						sc = e.personal
+					}
+					e.plane.scopes = []*Scope{sc}
+					c.before(e, sc, dir)
+					e.syncer.fault = nil
+					var all []asked
+					seen := map[string]int{}
+					e.syncer.observe = func(call, p string) error {
+						a := asked{call, p, seen[call+" "+p]}
+						seen[call+" "+p]++
+						all = append(all, a)
+						if fail != nil && a == *fail {
+							return syscall.EIO
+						}
+						return nil
+					}
+					_ = e.once()
+					e.syncer.observe = nil
+					_ = e.once()
+					c.after(e, sc, dir)
+					e.someLooks(4)
+					l := e.ledger(sc)
+					end := map[string]string{
+						"the record": fmt.Sprint(l.Files, l.Held, l.Unplaced, l.Conflicts, l.Uncertain),
+						"published":  fmt.Sprint(len(e.plane.published) > 0),
+						"journal":    fmt.Sprint(e.journalLeft(sc)),
+						"kept":       fmt.Sprint(len(e.keptOf(dir))),
+					}
+					for _, p := range names(t, e.path(dir)) {
+						end["file "+p] = fileHolds(t, e.path(dir+"/"+p))
+					}
+					return all, end
+				}
+				all, want := run(nil)
+				if len(all) == 0 {
+					t.Fatal("nothing was asked: the test does not run what it names")
+				}
+				var ran atomic.Int32
+				t.Run("each", func(t *testing.T) {
+					for _, a := range all {
+						t.Run(fmt.Sprintf("%s %s %d", a.call, a.p, a.n), func(t *testing.T) {
+							t.Parallel()
+							ran.Add(1)
+							if _, got := run(&a); !maps.Equal(got, want) {
+								t.Errorf("ends as\n%v\nand without the failure as\n%v", got, want)
+							}
+						})
+					}
+				})
+				t.Logf("%d questions", ran.Load())
+			})
+		}
+	}
+}
+
+// Codex R14-H3 in round 15: the edit's only copy is the one the Worker wrote
+// down, and that cannot be read when the journal is to end. It is not gone:
+// the journal stays, and once it can be read the edit is kept.
+func TestR15TheOnlyCopyOfAnEditIsReadBeforeItIsDropped(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
+	}
+	text := func(first, last string) string { return first + "\n2\n3\n4\n5\n6\n" + last + "\n" }
+	mine := text("1", "SEVEN")
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"m.md": text("1", "7")})
+	e.looks(2)
+	e.write("personal/m.md", mine)
+	e.plane.publish(e.personal, map[string]string{"m.md": text("ONE", "7")})
+	copyOf := filepath.Join(e.recordsOf(e.personal), keptDir, sha256Hex([]byte(mine)))
+	if !e.stopAt(func(step, p string) error {
+		if step != "after" || p != "m.md" {
+			return nil
+		}
+		x := filepath.Join(t.TempDir(), "x")
+		if err := errors.Join(os.WriteFile(x, []byte("x"), 0o644), os.Rename(x, e.path("personal/"+tmpDir+"/0")), os.Chmod(copyOf, 0)); err != nil {
+			t.Fatal(err)
+		}
+		panic(crash{})
+	}) {
+		t.Fatal("the merge was not put in place")
+	}
+	e.restart()
+	e.someLooks(2)
+	if err := os.Chmod(copyOf, 0o600); err != nil {
+		t.Errorf("the copy nobody could read is gone: %v", err)
+	}
+	e.someLooks(3)
+	if !slices.ContainsFunc(e.keptOf("personal"), func(k kept) bool { return k.path == "m.md" && k.content == mine }) {
+		t.Errorf("the edit is kept nowhere: %v", e.keptOf("personal"))
+	}
+	if e.journalLeft(e.personal) {
+		t.Error("the journal is left")
+	}
+}
+
+// Codex R15-H1: the journal beside a record of a Worker of before cannot be
+// read when the look asks for it first, and can be a moment later. The look
+// goes on with no record of that version: what it leaves in one, that Worker
+// would read and not know (ledgerVersion).
+func TestR15ARecordOfBeforeIsNotGoneOnWith(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
+	}
+	for _, dir := range []string{"personal", "shared"} {
+		t.Run(dir, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			sc := e.shared
+			if dir == "personal" {
+				sc = e.personal
+			}
+			e.plane.scopes = []*Scope{sc}
+			e.plane.publish(sc, map[string]string{"a.md": "A\n"})
+			e.looks(2)
+			head := e.ledger(sc).GitCommit
+			e.editRecord(sc, func(m map[string]any) { m["version"] = 2 })
+			// An application that ended, its journal left behind.
+			journal := filepath.Join(e.recordsOf(sc), journalFile)
+			if err := os.WriteFile(journal, fmt.Appendf(nil, `{"version":1,"fromCommit":%q,"toCommit":%q,"changes":[]}`, head, head), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			e.plane.publish(sc, map[string]string{"a.md": "A2\n"})
+			e.restart()
+			if err := os.Chmod(journal, 0); err != nil {
+				t.Fatal(err)
+			}
+			read := false
+			e.syncer.observe = func(_, p string) error {
+				if p == tmpDir && !read {
+					read = true
+					return os.Chmod(journal, 0o600)
+				}
+				return nil
+			}
+			begun := 0
+			e.syncer.fault = func(string, string) error {
+				if begun++; e.versionOf(sc) != ledgerVersion {
+					t.Error("a revision is being applied beside a record of version 2")
+				}
+				return nil
+			}
+			e.someLooks(4)
+			if !read || begun == 0 {
+				t.Fatal("the test does not run what it names")
+			}
+			if v := e.versionOf(sc); v != ledgerVersion {
+				t.Errorf("the record is of version %d", v)
+			}
+			e.holds(dir+"/a.md", "A2\n")
+		})
+	}
+}
+
+// Codex R15-H8: whether an earlier run left a staging directory cannot be
+// told. The file system is asked before anything is taken up, and where it
+// refuses the scope nothing is moved and nothing stored of it goes.
+func TestR15WhatCannotBeLookedAtIsNotTakenUpUnasked(t *testing.T) {
+	t.Parallel()
+	for _, left := range []string{"the staging directory", "a copy written down"} {
+		for _, sc := range []string{"personal", "shared"} {
+			t.Run(left+", "+sc, func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				scope := e.shared
+				if sc == "personal" {
+					scope = e.personal
+				}
+				e.plane.scopes = []*Scope{scope}
+				e.plane.publish(scope, map[string]string{"a.md": "A\n"})
+				e.looks(2)
+				if left == "the staging directory" {
+					e.write(sc+"/"+tmpDir+"/extra", "x\n")
+				} else {
+					at := filepath.Join(e.recordsOf(scope), keptDir)
+					if err := errors.Join(os.MkdirAll(at, 0o700), os.WriteFile(filepath.Join(at, "c"), []byte("c\n"), 0o600)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				was, stored := everything(t, e.path(sc)), everything(t, e.recordsOf(scope))
+				noExchange(t, e.path(sc))
+				// (Not a new Worker: this one was told yes, and is not told
+				// of the refusal by its beginning.)
+				failed := false
+				e.syncer.observe = func(_, p string) error {
+					if p == tmpDir && !failed {
+						failed = true
+						return syscall.EIO
+					}
+					return nil
+				}
+				e.someLooks(2)
+				if diff := sameEverything(was, everything(t, e.path(sc))); diff != "" {
+					t.Errorf("the directory changed: %s", diff)
+				}
+				if diff := sameEverything(stored, everything(t, e.recordsOf(scope))); diff != "" {
+					t.Errorf("what is stored changed: %s", diff)
+				}
+			})
+		}
+	}
+}
+
+// The staging directory goes right before the file of an application that is
+// undone is to be moved into it. The move finds nothing there to move to,
+// which is not that the file is gone: it is taken back at the next look, and
+// never published.
+func TestR15TheStagingDirectoryGoneIsNotTheFileGone(t *testing.T) {
+	t.Parallel()
+	for _, dir := range []string{"personal", "shared"} {
+		t.Run(dir, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			sc := e.shared
+			if dir == "personal" {
+				sc = e.personal
+			}
+			e.plane.scopes = []*Scope{sc}
+			first := map[string]string{"d/k.md": "K\n"}
+			e.plane.publish(sc, first)
+			e.looks(2)
+			e.plane.publish(sc, map[string]string{"d/k.md": "K\n", "d/a.md": "A\n"})
+			if !e.crashAt("record", "") {
+				t.Fatal("no stop before the revision was recorded")
+			}
+			e.plane.publish(sc, first)
+			e.restart()
+			gone := false
+			e.syncer.fault = func(step, p string) error {
+				if step == "rename" && p == "d/a.md" && !gone {
+					gone = true
+					if err := os.Remove(e.path(dir + "/" + tmpDir)); err != nil {
+						t.Errorf("the staging directory is not empty: %v", err)
+					}
+				}
+				return nil
+			}
+			e.someLooks(4)
+			if !gone {
+				t.Fatal("the test does not run what it names")
+			}
+			if got := fileHoldsOrNone(e.path(dir), "d/a.md"); got != "" {
+				t.Errorf("the file of the unfinished revision is there: %q", got)
+			}
+			e.nothingPublished()
+			if e.journalLeft(sc) {
+				t.Error("the journal is left")
+			}
+		})
+	}
+}
+
+// Whether a file read under another spelling of its name is the file an age
+// is of cannot be told: the age ends, as where it is another.
+func TestR15AnAgeEndsWhereItsFileCannotBeLookedAt(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if err := os.WriteFile(filepath.Join(dir, "Notes.md"), []byte("half\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, fails := range []bool{false, true} {
+		s := &Syncer{ages: map[string]map[string]pathAge{"s": {"Notes.md": {digest: "half", stamp: fileStamp{written: "w", id: "1"}}}}}
+		tr := tree{root: root, observe: func(string, string) error {
+			if fails {
+				return syscall.EIO
+			}
+			return nil
+		}}
+		// Another file by its identity: it says nothing of Notes.md.
+		s.saw(tr, "s", "notes.md", "done", fileStamp{written: "v", id: "2"})
+		if _, stays := s.ages["s"]["Notes.md"]; stays == fails {
+			t.Errorf("the look fails %v: the age stays %v", fails, stays)
+		}
+	}
+}
+
+// Codex R15-M1: nothing says any more, right before the move, when the
+// directory above the path was made. The revision is refused for that, as
+// where it is found so before, and not for a change somebody made.
+func TestR15ADirectoryWithoutATimeOfMakingIsSaidToBeThat(t *testing.T) {
+	t.Parallel()
+	for _, dir := range []string{"personal", "shared"} {
+		for name, after := range map[string]string{"replaced": "b2\n", "removed": ""} {
+			t.Run(dir+", a file "+name, func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				sc := e.shared
+				if dir == "personal" {
+					sc = e.personal
+				}
+				e.plane.scopes = []*Scope{sc}
+				e.plane.publish(sc, map[string]string{"a.md": "A\n", "d/b.md": "b1\n", "d/c.md": "C\n"})
+				e.looks(2)
+				next := map[string]string{"a.md": "A\n", "d/c.md": "C\n"}
+				if after != "" {
+					next["d/b.md"] = after
+				}
+				e.plane.publish(sc, next)
+				was := everything(t, e.path(dir))
+				came := false
+				e.syncer.fault = func(step, p string) error {
+					if step == "rename" && p == "d/b.md" && !came {
+						came = true
+						e.untold(dir, e.path(dir+"/d"))
+					}
+					return nil
+				}
+				_ = e.once()
+				if !came {
+					t.Fatal("the test does not run what it names")
+				}
+				if r := e.last(sc); !r.Failed || r.Reason != "apply.no_birth_time" {
+					t.Errorf("the report: %+v; want failed, apply.no_birth_time", r)
+				}
+				if diff := sameEverything(was, everything(t, e.path(dir))); diff != "" {
+					t.Errorf("the directory changed: %s", diff)
+				}
+				if e.journalLeft(sc) || len(e.unsure(sc)) != 0 {
+					t.Errorf("a journal is left %v, marked %v", e.journalLeft(sc), e.unsure(sc))
+				}
+			})
+		}
+	}
+}

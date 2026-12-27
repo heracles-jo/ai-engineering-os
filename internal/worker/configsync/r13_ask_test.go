@@ -331,6 +331,25 @@ func TestR13TheLastLookBeforeAMove(t *testing.T) {
 	if err := still(tr, strings.Repeat("a", 300), read); err == nil || errors.Is(err, errOther) {
 		t.Errorf("a look that failed: %v", err)
 	}
+	// Codex R15-M1: so does one at the file held open (its stamp).
+	bornOther.Delete(dir)
+	held, err := tr.pin("a.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.close()
+	if err := still(tr, "a.md", held); err != nil {
+		t.Errorf("the file held: %v", err)
+	}
+	tr.observe = func(call, _ string) error {
+		if call == "stat" {
+			return syscall.EIO
+		}
+		return nil
+	}
+	if err := still(tr, "a.md", held); !errors.Is(err, syscall.EIO) {
+		t.Errorf("a look at the file held that failed: %v", err)
+	}
 }
 
 // A file that went away between the two system calls of one question is
