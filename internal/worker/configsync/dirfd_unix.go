@@ -384,8 +384,11 @@ func (t tree) object(name string, ask bool) (o object, err error) {
 	o.ID, o.plain, o.names = idOf(&st), st.Mode&unix.S_IFMT == unix.S_IFREG, uint64(st.Nlink)
 	if ask {
 		o.Born, err = t.told(bornOf(dir, path.Base(name), &st))
+		if err = gone(err); errors.Is(err, fs.ErrNotExist) {
+			t.sighted(name, sight{}, err) // Linux asks by the name again
+		}
 	}
-	return o, gone(err)
+	return o, err
 }
 
 // sightIn is sightOf of what st tells of.
