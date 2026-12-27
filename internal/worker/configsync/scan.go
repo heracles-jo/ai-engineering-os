@@ -49,7 +49,13 @@ func markOf(data []byte) (string, bool) {
 // mark returns what the mark of the directory says, "" when there is
 // none that the Worker wrote (markOf). A mark that could not be read for
 // a reason that may pass is an error: the look is given up, and the
-// record is not begun anew for it.
+// record is not begun anew for it. One nobody may read is no mark: to wait
+// for the permission would stop the scope without end, and what is done in
+// a directory not known loses nothing. It is marked anew (setMark keeps what
+// stands there), and nothing in it is published, removed or overwritten for
+// that; an edit not yet published waits as a conflict, and a file removed
+// without that being published is written again
+// (TestR14AMarkNobodyMayReadLosesNothing).
 func (t tree) mark() (string, error) {
 	info, err := t.root.Lstat(markFile)
 	switch {
