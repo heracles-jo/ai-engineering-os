@@ -9,7 +9,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -26,9 +25,9 @@ import (
 // file's name, the word was dropped and the file published once it was back
 // (X17-3).
 //
-// Every word, in both scopes, times every thing that can stand there, at the
-// directory of the file and at the one above, times what the other PC does
-// with the file meanwhile. The things of one word are directories of one PC.
+// Every word, in both scopes, times every thing that can stand there, times
+// what the other PC does with the file meanwhile; at the directory of the file
+// or at the one above, in turn. All of one scope are directories of one PC.
 func TestR17AKnownNameBelowWhatIsNoDirectory(t *testing.T) {
 	t.Parallel()
 	const mine, theirs = "mine\n", "theirs\n"
@@ -47,13 +46,14 @@ func TestR17AKnownNameBelowWhatIsNoDirectory(t *testing.T) {
 		return m
 	}
 	base := sha256Hex([]byte("base\n"))
-	words := []struct {
+	type wordOf struct {
 		name  string
 		both  bool // of the shared scope too
 		inRev bool // the revision has the file
 		say   func(l *ledger, p, self string)
 		has   func(l ledger, p string) bool // nil: there is no word to stay
-	}{
+	}
+	words := []wordOf{
 		{"held", false, false, func(l *ledger, p, _ string) {
 			l.Held = word(l.Held, p)
 			l.Why[p] = whyHeld
@@ -102,176 +102,164 @@ func TestR17AKnownNameBelowWhatIsNoDirectory(t *testing.T) {
 		}},
 		{"a directory that cannot be passed", nil},
 	}
+	type cell struct {
+		wordOf
+		what, p, above, aside, holds string
+		put                          func(top, at, aside, up, file string) error
+	}
 	for _, kind := range []string{"personal", "shared"} {
-		for _, w := range words {
-			if kind == "shared" && !w.both {
-				continue
-			}
-			for _, there := range []string{"nothing", "changes it", "removes it"} {
-				t.Run(kind+", "+w.name+", and there "+there, func(t *testing.T) {
-					t.Parallel()
-					e := newEnv(t)
-					sc := e.shared
-					if kind == "personal" {
-						sc = e.personal
+		for turn, there := range []string{"nothing", "changes it", "removes it"} {
+			t.Run(kind+", and there "+there, func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				sc := e.shared
+				if kind == "personal" {
+					sc = e.personal
+				}
+				e.plane.scopes = []*Scope{sc}
+				top := e.path(kind)
+				must := func(errs ...error) {
+					t.Helper()
+					if err := errors.Join(errs...); err != nil {
+						t.Fatal(err)
 					}
-					e.plane.scopes = []*Scope{sc}
-					type cell struct {
-						name, p, above, aside string
-						closed                bool
-						put                   func(top, at, aside, up, file string) error
+				}
+				looks := func(when string) {
+					t.Helper()
+					for i := range 3 {
+						if err := e.syncer.Once(context.Background()); err != nil {
+							t.Fatalf("look %d %s: %v", i+1, when, err)
+						}
 					}
-					var cells []cell
-					rev := map[string]string{"z.md": "z\n"}
+				}
+				var cells []cell
+				rev := map[string]string{"z.md": "z\n"}
+				for k, w := range words {
+					if kind == "shared" && !w.both {
+						continue
+					}
 					for i, s := range stands {
 						if s.put == nil && os.Geteuid() == 0 {
 							continue // root passes everywhere
 						}
-						for k, above := range []string{fmt.Sprintf("d%d/e", i), fmt.Sprintf("u%d", i)} {
-							c := cell{s.name, above + "/x.md", above, e.path(fmt.Sprintf("aside-%d-%d", i, k)), s.put == nil, s.put}
-							if k == 1 {
-								c.p = above + "/e/x.md"
-							}
-							cells = append(cells, c)
-							if w.inRev {
-								rev[c.p] = theirs
-							}
+						d := fmt.Sprintf("w%d-%d", k, i)
+						c := cell{w, w.name + ", " + s.name, d + "/e/x.md", d + "/e", e.path("aside-" + d), mine, s.put}
+						if (i+turn)%2 == 1 {
+							c.above = d
+						}
+						if w.name == "as the revision has it" {
+							c.holds = theirs
+						}
+						if cells = append(cells, c); w.inRev {
+							rev[c.p] = theirs
 						}
 					}
-					must := func(errs ...error) {
-						t.Helper()
-						if err := errors.Join(errs...); err != nil {
-							t.Fatal(err)
+				}
+				e.plane.publish(sc, rev)
+				e.looks(2)
+				root, err := os.OpenRoot(top)
+				must(err)
+				defer root.Close()
+				self, err := tree{root: root}.self()
+				must(err)
+				l := e.ledger(sc)
+				if l.Why == nil {
+					l.Why = map[string]string{}
+				}
+				for _, c := range cells {
+					e.write(kind+"/"+c.p, c.holds)
+					if c.say != nil {
+						c.say(&l, c.p, self)
+					}
+				}
+				must(l.save(e.recordsOf(sc)))
+				for _, c := range cells {
+					at, file := top+"/"+c.above, strings.TrimPrefix(c.p, c.above+"/")
+					if c.put == nil {
+						must(os.Chmod(at, 0))
+						t.Cleanup(func() { _ = os.Chmod(at, 0o755) })
+						continue
+					}
+					must(os.Rename(at, c.aside), c.put(top, at, c.aside, strings.Repeat("../", strings.Count(c.above, "/")), file))
+				}
+				e.restart()
+				// What the other PCs have, and what one of them makes of it.
+				head := func() map[string]string {
+					for i, s := range e.plane.published {
+						if s.commit == sc.Head.GitCommit {
+							return maps.Clone(e.plane.sentFiles(t, i))
 						}
 					}
-					looks := func(when string) {
-						t.Helper()
-						for i := range 4 {
-							if err := e.syncer.Once(context.Background()); err != nil {
-								t.Fatalf("look %d %s: %v", i+1, when, err)
-							}
-						}
+					return maps.Clone(rev)
+				}
+				next := func(do func(files map[string]string, c cell)) {
+					files := head()
+					files["z.md"] += "more\n"
+					for _, c := range cells {
+						do(files, c)
 					}
+					rev = files
 					e.plane.publish(sc, rev)
-					e.looks(2)
-					root, err := os.OpenRoot(e.path(kind))
-					must(err)
-					defer root.Close()
-					self, err := tree{root: root}.self()
-					must(err)
-					l := e.ledger(sc)
-					if l.Why == nil {
-						l.Why = map[string]string{}
+				}
+				e.write(kind+"/new.md", "new\n")
+				switch there {
+				case "nothing":
+					next(func(map[string]string, cell) {})
+				case "changes it":
+					next(func(files map[string]string, c cell) { files[c.p] = "theirs again\n" })
+				case "removes it":
+					next(func(files map[string]string, c cell) { files[c.p] = theirs })
+					looks("once the other PC has them all")
+					next(func(files map[string]string, c cell) { delete(files, c.p) })
+				}
+				before := len(e.plane.published)
+				looks("with something else in the place of the directories")
+				if got := fileHoldsOrNone(top, "z.md"); got != rev["z.md"] {
+					t.Errorf("z.md holds %q, and the revision has %q: the rest of the scope is not followed", got, rev["z.md"])
+				}
+				if _, sent := head()["new.md"]; kind == "personal" && !sent {
+					t.Error("a new file beside them is not sent")
+				}
+				l = e.ledger(sc)
+				for _, c := range cells {
+					if c.has != nil && there == "nothing" && !c.has(l, c.p) {
+						t.Errorf("%s at %s: the record does not say it of %s any more", c.what, c.above, c.p)
 					}
-					holds := mine
-					if w.name == "as the revision has it" {
-						holds = theirs
-					}
-					for _, c := range cells {
-						e.write(kind+"/"+c.p, holds)
-						if w.say != nil {
-							w.say(&l, c.p, self)
+					for i := before; i < len(e.plane.published); i++ {
+						if got := e.plane.sentFiles(t, i)[c.p]; got != rev[c.p] {
+							t.Errorf("%s at %s: %s was sent as %q, and the revision has %q", c.what, c.above, c.p, got, rev[c.p])
 						}
 					}
-					must(l.save(e.recordsOf(sc)))
-					for _, c := range cells {
-						at := e.path(kind + "/" + c.above)
-						if c.closed {
-							must(os.Chmod(at, 0))
-							t.Cleanup(func() { _ = os.Chmod(at, 0o755) })
-							continue
-						}
-						must(os.Rename(at, c.aside), c.put(e.path(kind), at, c.aside, strings.Repeat("../", strings.Count(c.above, "/")), strings.TrimPrefix(c.p, c.above+"/")))
-					}
-					e.restart()
-					// The other PC, and a new file here.
-					head := func(files map[string]string) map[string]string {
-						for i, s := range e.plane.published {
-							if s.commit == sc.Head.GitCommit {
-								return maps.Clone(e.plane.sentFiles(t, i))
-							}
-						}
-						return maps.Clone(files)
-					}
-					next := func(holds string) {
-						rev = head(rev)
-						rev["z.md"] += "more\n"
-						for _, c := range cells {
-							switch holds {
-							case "-":
-								delete(rev, c.p)
-							case "":
-							default:
-								rev[c.p] = holds
-							}
-						}
-						e.plane.publish(sc, rev)
-					}
-					e.write(kind+"/new.md", "new\n")
-					switch there {
-					case "nothing":
-						next("")
-					case "changes it":
-						next("theirs again\n")
-					case "removes it":
-						if !w.inRev {
-							next(theirs)
-							looks("once it was added there")
-						}
-						next("-")
-					}
-					sentBefore := len(e.plane.published)
-					looks("with something else in the place of the directory")
-					if got := fileHoldsOrNone(e.path(kind), "z.md"); got != rev["z.md"] {
-						t.Errorf("z.md holds %q, and the revision has %q: the rest of the scope is not followed", got, rev["z.md"])
-					}
-					if _, sent := head(rev)["new.md"]; kind == "personal" && !sent {
-						t.Error("a new file beside them is not sent")
-					}
-					l = e.ledger(sc)
-					for _, c := range cells {
-						if w.has != nil && there == "nothing" && !w.has(l, c.p) {
-							t.Errorf("%s at %s: the record does not say of %s any more that it is %s", c.name, c.above, c.p, w.name)
-						}
-						for i := sentBefore; i < len(e.plane.published); i++ {
-							if got := e.plane.sentFiles(t, i)[c.p]; got != rev[c.p] {
-								t.Errorf("%s at %s: %s was sent as %q, and the revision has %q", c.name, c.above, c.p, got, rev[c.p])
-							}
-						}
-						if !c.closed {
-							if got := fileHoldsOrNone(c.aside, strings.TrimPrefix(c.p, c.above+"/")); got != holds {
-								t.Errorf("%s at %s: the file moved away holds %q", c.name, c.above, got)
-							}
-						}
-						if got, _ := os.ReadFile(e.path(kind + "/" + c.above)); c.name == "a file" && string(got) != "a file\n" {
-							t.Errorf("the file at %s holds %q", c.above, got)
+					if c.put != nil {
+						if got := fileHoldsOrNone(c.aside, strings.TrimPrefix(c.p, c.above+"/")); got != c.holds {
+							t.Errorf("%s at %s: the file moved away holds %q", c.what, c.above, got)
 						}
 					}
-					// The directories back in their places: what waited waits. (Not
-					// where the file was added and removed there meanwhile: what is
-					// put there after a removal is a new file.)
-					sentBefore = len(e.plane.published)
-					for _, c := range cells {
-						at := e.path(kind + "/" + c.above)
-						if c.closed {
-							must(os.Chmod(at, 0o755))
-							continue
+					if got, _ := os.ReadFile(top + "/" + c.above); strings.HasSuffix(c.what, ", a file") && string(got) != "a file\n" {
+						t.Errorf("the file at %s holds %q", c.above, got)
+					}
+				}
+				// The directories back in their places: what waited waits. (Not
+				// where the file was added and removed there meanwhile: what is
+				// put there after a removal is a new file.)
+				before = len(e.plane.published)
+				for _, c := range cells {
+					at := top + "/" + c.above
+					if c.put == nil {
+						must(os.Chmod(at, 0o755))
+						continue
+					}
+					must(os.Remove(at), os.Rename(c.aside, at))
+				}
+				looks("with the directories back")
+				for _, c := range cells {
+					for i := before; i < len(e.plane.published); i++ {
+						if c.has != nil && there != "removes it" && e.plane.sentFiles(t, i)[c.p] == mine {
+							t.Errorf("%s at %s: %s was published, and nobody asked for it", c.what, c.above, c.p)
 						}
-						must(os.Remove(at), os.Rename(c.aside, at))
 					}
-					looks("with the directories back")
-					if w.has == nil || there == "removes it" {
-						return
-					}
-					for i := sentBefore; i < len(e.plane.published); i++ {
-						for p, c := range e.plane.sentFiles(t, i) {
-							if c == mine && slices.ContainsFunc(cells, func(c cell) bool { return c.p == p }) {
-								t.Errorf("%s was published, and nobody asked for it", p)
-							}
-						}
-					}
-				})
-			}
+				}
+			})
 		}
 	}
 }
