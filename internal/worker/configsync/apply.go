@@ -795,7 +795,8 @@ func (t tree) probeFault() error {
 // string) error that is asked inside the question to its file system
 // (tree.probe), where probeFaults is asked before it: at "exchange",
 // right before the two names are exchanged (an error returned there is
-// what the exchange answers), and at "checked", after the last check of
+// what the exchange answers), at "exchanged", right after the file system
+// said it did, and at "checked", after the last check of
 // the answer and before the question's own files are removed. In the
 // Worker it is empty.
 var probeSteps sync.Map

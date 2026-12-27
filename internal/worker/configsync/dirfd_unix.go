@@ -592,6 +592,9 @@ func (t tree) probe() (err error) {
 		err = renameAt(d.fd, a, d.fd, b, exchange)
 	}
 	if err == nil {
+		err = t.probeStep("exchanged")
+	}
+	if err == nil {
 		err = answer(holds(a, b), [3]int{1, 0}, [3]int{0, 1})
 	}
 	if err != nil {
