@@ -156,6 +156,82 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 리뷰 13차의 수정 (`be3d6b7` 뒤의 commit, 2026-12-27)
+
+구현한 agent(Claude Code)의 자체 검증이다: **독립 리뷰가 아니다.** finding을 닫는 것은 그것을 낸 reviewer다. 리뷰 13차(`be3d6b7`, CI run 52026575804, 다섯 job 통과, macOS configsync 371.6 s): Codex FAIL, 새 문맥 Claude PASS와 낮은 것 셋. 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md) "리뷰 13차의 수정", "소유자가 정할 경계 셋", "승인을 기다리는 것" 11–15다. **"(proposed)"가 붙은 commit은 소유자가 승인하지 않은 것에 기댄다.**
+
+### finding마다: 고치기 전, commit, test
+
+test의 commit이 고친 commit보다 앞이고, 그 test가 그 사이의 code에서 실패하는 것을 보았다(macOS, APFS).
+
+| finding | 고치기 전 | 제품 | test |
+|---|---|---|---|
+| R13-H1 거두다 멈춘 파일의 시각이 다르면 반쯤 적용된 것을 게시한다 | 게시되었다. 시각을 바꾼 판정의 표에서 그 줄만 틀렸다 | `39a09bf` (proposed) | `099f835`: `TestR13AFileToBeTakenBackThatMayBeAnotherIsMarked`, `TestR13JudgeTableWithOtherTimesOfMaking`(960칸) |
+| R13-H2 runbook의 옛 build로 끝내는 길 | main의 code로 돌려 보았다: `.aeos-tmp`에 둔 파일이 사라지고, 이름을 바꾸거나 link하거나 복사한 반쯤 적용된 파일이 게시된다 | 글 `fe05ecf`, `fd9d5bf` | 없다(글이다) |
+| R11-H1 열어 둔 파일에 쓴 것이 사라진다 | 바꿈, 지움, 거두기 모두 사라진다. main도 셋 다 잃는다 | 없음 | **열려 있다**: 경계 1a. `TestAWriteThroughADescriptorOpenedBeforeIsLost`는 잃는 것을 그대로 둔 test다 |
+| R9-H2 내용 있는 directory가 옮겨진다 | 재현됨 | 표식의 이름만 `6441d31` (proposed) | 표식: `2c8d58e`. 나머지는 **열려 있다**: 경계 2 |
+| R9-H3 증거가 모두 같은 것 | | 없음 | **열려 있다**: 경계 3 |
+| R9-M3 읽은 것을 버린다 | 두 훑기의 앞의 것, 계획이 읽은 것, 둘 다 실패 | `6c2fedd` | `567ed2b`: `TestR13WhateverALookReadCountsForTheAge`. 이름의 대소문자만 바뀐 파일과, revision이 look마다 오는 동안에도 20초 안에 게시되는 것: `cd39dab` |
+| R13-M1 수백 번 옮긴 뒤에 거절한다 | 256개를 옮겼다 되돌렸다 | `b5be25f` (proposed) | `cde5eec`: `TestR13TheWholePlanIsAskedBeforeAnythingIsMoved`, `TestR13WhatLosesItsTimeAfterThePlanWasAskedIsNotMoved` |
+| R13-M2 묻기의 실패가 영영 "없다"가 된다 | 다시 띄울 때까지 거절했다 | `308cb66` (proposed) | `356de09`, `r13_statx_linux_test.go`(Linux에서 돌았다) |
+| R13-M3 scope directory의 시각 없이 journal을 시작한다 | 시작했다 | `4c10ee6` (proposed) | `ec0925d` |
+| R10-M3 정체만 보는 변형이 살아남는다 | 살아남았다 | 없음 | `f43bc90`(번호만 같다, 시각만 같다, 번호가 같고 시각이 다르다) |
+| R12-M1 runbook의 약속 | 글을 읽었고, 표식의 것은 돌려 보았다 | `0471cdc`, 글 `fe05ecf`, `19088f1` | `TestR13WhatTheStatusSaysOfADirectoryAtTheMarkWithAnApplicationLeft` |
+| R10-H1(닫힘)의 돌리지 않았던 두 꼴 | | 없음 | `8e6194c`: 여덟 경우와 두 꼴, 지움의 게시 없음 |
+| Claude L13-1, L13-3 test의 빈 곳 | 두 변형이 살아남았다 | 없음 | `a6114b1`, `c37cb26` |
+| Claude L13-2 글 | 읽었다 | 글 `fd9d5bf` | 경계 1c |
+| R9-M4 큰 revision의 시간 | | | **열려 있다**: merge된 code로 두 Mac에서 잰다 |
+
+견주는 곳을 하나로 한 `0870795`(proposed)은 동작을 바꾸지 않는다: 그 앞과 뒤에 판정의 표와 matrix가 통과했다.
+
+### main의 build와 (journal version 5)
+
+[xbuild/run.sh](xbuild/run.sh)의 절 A, D, E, F, J다. main `7f88986`과 이 branch의 `8e6194c`를 각각 묶어 같은 directory에서 차례로 돌렸다(macOS, APFS).
+
+- A(멈추지 않은 upgrade): 장부 version 2에서 3으로, 파일은 main이 이어 간 것과 같고 잃은 것이 없다.
+- D, E, F(이 build가 쓴 것을 main이 만난다): 이 build가 적용의 단계 7–64에서 죽은 58가지에서 main은 아무것도 바꾸지 않고 게시하지 않으며, 다시 이 build가 그 적용을 끝낸다. 손으로 장부만 version 2로 되돌린 여섯에서도 main은 journal을 거절하고 아무것도 바꾸지 않는다. 장부를 지우고 main을 띄우면 `.aeos-tmp`에 둔 사용자의 파일을 잃는다(runbook이 적은 그대로다).
+- J(main이 적용의 단계 7–17에서 죽었다): 열한 가지 모두 이 build는 거절하고 파일을 바꾸지 않는다. 여기서는 아무도 그 사이에 directory를 건드리지 않았고, 그때 main은 제 적용을 끝낸다. 옆으로 옮기고 새로 받는 셋과, 끝난 적용의 journal이 남은 하나도 전과 같다. 모두 게시 0이다.
+- 절 B, C, G, H, I(전의 개발 build와, 멈춘 upgrade의 짝)는 version 5로 되풀이하지 않았다. B와 C는 이 build가 main의 journal을 이어받던 때의 것이고 J가 대신한다.
+
+### Mutation
+
+`go test -overlay`로 하나씩 넣었다(macOS). 새 결정마다 하나 이상, 모두 33개다. **처음 돌렸을 때 열이 살아남았다**(아래의 굵은 글). 둘은 test를 쓰던 때이고, 여덟은 그 뒤다. 그 자리마다 test를 더하거나 날카롭게 했고(여덟: `8e6194c`, `52e64c3`, `1ba2679`, `2936963`, `02f5666`, `426c155`) 이제 모두 잡힌다.
+
+| 자리 | 변형 | 결과 |
+|---|---|---|
+| 나이(`aged`) | 앞의 훑기를 견주지 않는다 / 읽기가 실패해도 나이를 잇는다 | 둘 다 잡힘 |
+| `judged`의 `draw` | 표시의 줄을 뺀다 | 잡힘 |
+| 견줌(`who`) | 시각이 없으면 같다고 본다 / **둘 다 없으면 같다고 본다** / 내용을 보지 않는다 | 둘째가 살아남았고, 이제 잡힘 |
+| 적기 | scope directory, 파일, directory의 "없다"를 거절하지 않는다 | 셋 다 잡힘 |
+| 묻기 | 실패를 "없다"로 / 원인을 말하지 않는다 / 실패를 여느 변경으로 / **마지막 보기가 실패해도 옮긴다** / **마지막 보기가 시각을 묻는다** / **없어진 파일을 묻다 실패한 것을 다른 말로** / status가 말하지 않는다 / **사라진 파일을 실패로** / log가 말하지 않는다 | 넷이 살아남았고, 이제 잡힘 |
+| 계획의 물음(`dated`) | 묻지 않는다 / 윗 directory를 뺀다 / 파일을 뺀다 / 제 차례에 다시 보지 않는다(둘) / **실패를 지나친다** | 하나가 살아남았고, 이제 잡힘 |
+| 표식(`setMark`) | directory를 돌려 놓지 않는다 / 앞의 보기를 뺀다 / **남은 것을 세지 않는다**(둘) | 둘이 살아남았고, 이제 잡힘 |
+| 그 밖 | L13-1의 기록을 내리지 않는다 / 계획이 읽은 것을 견주지 않는다 / **대소문자만 바뀐 것을 계획의 견줌에서 빼지 않는다** / 지울 directory의 번호를 보지 않는다 / **그 시각을 보지 않는다** | 둘이 살아남았고, 이제 잡힘 |
+
+돌리지 못한 변형 하나: Linux에만 있는 `ENOSYS`의 갈래.
+
+### 시간과 전체 실행
+
+test를 다 더한 code `426c155`이다(그 뒤의 commit은 글뿐이다).
+
+| 무엇 | `426c155` | `0870795`(제품의 마지막 큰 변경) |
+|---|---|---|
+| macOS 전체, 두 번째 Mac(10 core) | **통과, 276.0 s**(시작 때 load 17.9) | 통과, 248.0 s |
+| 같은 Mac, `GOMAXPROCS=3` | **통과, 355.1 s**(시작 때 load 19.0) | 통과, 295.7 s(load 11.7) |
+| Linux(arm64 container, ext4 volume) | **533 통과, 0 실패, 18 건너뜀, 60 s** | 526 통과, **1 실패**, 18 건너뜀, 62 s |
+| `-race`, 같은 Mac | 이 회차의 test와 판정의 표만: 통과 | 전체: 통과, 416.5 s |
+
+- `0870795`의 Linux 실패는 새 test `TestR13JudgeTableWithOtherTimesOfMaking`의 것이었다: ext4는 같은 tick에 만든 파일들에 같은 시각을 주어, 한 객체의 시각만 바꾸려던 seam이 둘을 바꾸었다. test를 고쳤고(`47f265a`) 제품은 그대로다. 고친 뒤 Linux에서 열 번 되풀이해 통과했다.
+- `0870795`과 `426c155` 사이에서 제품이 바뀐 것은 status의 문장 하나(`0471cdc`)다. `-race` 전체를 `426c155`에서 되풀이하지 않았다.
+- matrix는 34,710칸 가운데 25,200칸을 돌렸다. 리뷰 13차가 본 것과 같다.
+- CI의 macOS: `be3d6b7`은 371.6 s였다(한도 600 s). 앞의 세 head에서 CI와 `GOMAXPROCS=3`의 비율이 1.11, 1.19, 1.25였으므로 이번은 330–445 s쯤이다: **추정이다.** 넓은 까닭은 `GOMAXPROCS=3`의 두 값이 load에 따라 갈렸기 때문이다.
+- `internal/worker` 156.1 s, `cmd/worker` 0.6 s, `internal/telemetry` 0.9 s(`0870795`. 뒤의 둘은 `426c155`에서도 통과). gate의 smoke(`scripts/test-integration.sh -run TestP1GateSmoke`)는 `426c155`의 code로 첫 번째 Mac에서 통과했다(141.3 s). darwin, linux, windows, freebsd의 `go vet`, `gofmt`, `validate_bundle.py`, `git diff --check`는 깨끗하다. `adr_limits_check.py HEAD`는 전과 같다(같음 292, 고쳐짐 27).
+
+### 확인하지 않은 것
+
+- 시각을 말하지 않거나 묻기를 거절하는 실제 file system과 seccomp에서 돌리지 않았다: test의 seam과, Linux에서 닫힌 descriptor로 만든 `statx`의 오류로 했다.
+- `make check`는 이 회차에 돌리지 않았다.
+- 두 Mac 사이의 지연(R9-M4), 전원이 끊긴 뒤의 disk, Windows와 FreeBSD에서 돌리기, push 뒤의 CI.
 ## 리뷰 12차의 수정 (`8c88db3` 뒤의 commit, 2026-12-27)
 
 구현한 agent(Claude Code)의 자체 검증이다: **독립 리뷰가 아니다.** finding을 닫는 것은 그것을 낸 reviewer다. 리뷰 12차(`8c88db3`, CI run 52011669391, 다섯 job 통과, macOS configsync 405.3 s): Codex FAIL, 새 문맥 Claude PASS와 낮은 것 셋. 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md) "리뷰 12차의 수정", "제안: 소유자가 정할 경계 셋", "승인을 기다리는 것" 11–14다. **"(proposed)"가 붙은 commit은 소유자가 승인하지 않은 것에 기댄다.**
@@ -173,7 +249,7 @@
 | R12-M1 runbook의 약속 다섯 | 글을 읽었다 | 글 | `940e621` |
 | R12-H1 main이 끝내지 못한 적용을 끝내며 옮겨진 반을 게시한다 | main의 실제 build로 재현됨: 게시 하나에 `other/e.md` | `f6dab3c` (proposed) | 거절한다. `TestR12AnApplicationMainDidNotEndIsLeftToMain`과 아래 "main의 build와" |
 | R9-H3 시각이 없으면 남의 파일을 지운다 | Codex의 표: 없음/없음, 없음/있음, 있음/없음에서 다시 만든 파일이 사라졌다(`personal/`. `shared/`에서는 있음/없음에서 사라졌고 앞의 둘은 `.aeos-tmp`에 남아 기다렸다). 살아 있는 실행의 치움도 두 scope에서 지웠다 | `a7f0977` (proposed) | 기록에 시각이 없는 줄은 없어졌다(scope를 거절한다). 있음/없음: 두 scope에서 `.aeos-kept`에 있다. 치움: 그런 scope에서는 아무것도 꺼내지 않는다. `r12_born_test.go`의 넷 |
-| R10-H1 되돌려 놓은 Worker의 파일이 지움을 게시한다 | 멈춤이 있는 꼴(`TestR11LimitAPlaceholderPutBackReadsAsAPathNotComeTo`가 그대로 통과했다)과 살아 있는 꼴(게시 하나에 `a.md`가 없고 표시도 없었다) | `980dcd2` (proposed) | 살아 있는 꼴: `a.md`가 표시되고 게시에서 빠지지 않는다. 멈춘 꼴: 되돌려 놓을 파일이 없다(Codex의 다른 두 꼴, log를 다 지닌 것과 시각을 바꾼 것은 따로 돌리지 않았다). 그 이름을 비우거나 다른 것을 둔 넷은 `TestR12NothingInTheStagingDirectoryMakesTheWorkersRemovalTheUsers` |
+| R10-H1 되돌려 놓은 Worker의 파일이 지움을 게시한다 | 멈춤이 있는 꼴(`TestR11LimitAPlaceholderPutBackReadsAsAPathNotComeTo`가 그대로 통과했다)과 살아 있는 꼴(게시 하나에 `a.md`가 없고 표시도 없었다) | `980dcd2` (proposed) | 살아 있는 꼴: `a.md`가 표시되고 게시에서 빠지지 않는다. 멈춘 꼴: 되돌려 놓을 파일이 없다(Codex의 다른 두 꼴, log를 다 지닌 것과 시각을 바꾼 것은 그때 따로 돌리지 않았다. 2026-12-27에 test로 더해 돌렸다: "리뷰 13차의 수정"). 그 이름을 비우거나 다른 것을 둔 넷은 `TestR12NothingInTheStagingDirectoryMakesTheWorkersRemovalTheUsers` |
 | R11-H1 마지막 순간에 그 이름에 놓이거나 쓰인 것이 사라진다 | 지움과 거두기에서 바꿔 놓은 것과 제자리에 쓴 것 넷 모두 사라졌다(rename 바로 앞에 임시 hook) | `980dcd2` (proposed) | 같은 넷 모두 `.aeos-kept`에 있다. (2026-12-27 고침, Claude L13-2) 그것은 Worker의 옮기기 **앞에** 그 이름에 놓인 것의 이야기다. 옮긴 바로 뒤 그 이름 위로 rename한 파일은 사용자의 경로에 놓이고 표시되며, Worker가 옮긴 파일은 disk에 없다(경계 1c). 남은 것은 경계 1의 셋이다 |
 | R9-H2 내용 있는 directory가 옮겨진다 | 바꿈·되돌리기에서 재현됨 | 없음 | **열려 있다**: 경계 2. 이제 지움도 든다 |
 | Claude L12-1 `came := x.o`가 살아남는다 | 읽었다 | `a7f0977` (proposed) | 가르던 경우(한쪽 시각이 없다)가 없다 |
