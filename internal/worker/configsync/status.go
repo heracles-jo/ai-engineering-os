@@ -256,6 +256,11 @@ func (u Unsupported) Error() string {
 	case MarkIsDirectory:
 		why = "a directory stands there at the name " + markFile + ", which the Worker's mark of the directory needs. The Worker does not move a directory of yours"
 		todo = "rename that directory; the Worker goes on at its next look."
+		if u.Journal {
+			// Without its mark the journal is of another directory
+			// (ownJournal): the renaming alone ends nothing.
+			todo = "rename that directory and put the former mark back: the application that did not end goes on only under the mark it was begun under. If you do not have that mark: " + wayOut + "."
+		}
 	}
 	msg := fmt.Sprintf("%s is not synced (%s): %s, so it does nothing in this directory: nothing is applied, published or removed, and everything in it is left as it is.", u.Dir, u.Code, why)
 	if u.Journal || u.Staged {

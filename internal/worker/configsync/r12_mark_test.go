@@ -206,3 +206,54 @@ func TestR13ADirectoryPutAtTheNameOfTheMarkInTheInstantGoesBack(t *testing.T) {
 		})
 	}
 }
+
+// A directory took the name of the mark while an application waits to be
+// taken up (Codex R12-M1). The status does not promise that renaming it is
+// enough: the application goes on under the mark it was begun with, and
+// under no other. With that mark back it does.
+func TestR13WhatTheStatusSaysOfADirectoryAtTheMarkWithAnApplicationLeft(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "b.md": "B\n"})
+	e.looks(2)
+	e.plane.publish(e.personal, map[string]string{"a.md": "A2\n", "b.md": "B2\n"})
+	if !e.crashAt("record", "") {
+		t.Fatal("no stop before the revision was recorded")
+	}
+	mark := e.path("personal/" + markFile)
+	former, err := os.ReadFile(mark)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.remove("personal/" + markFile)
+	e.write("personal/"+markFile+"/user.md", "mine\n")
+	e.restart()
+	e.syncer.fault = nil
+	e.someLooks(2)
+	st := e.asked(e.personal)
+	if st.Unsupported == nil || !st.Unsupported.Journal {
+		t.Fatalf("the test does not run what it names: %+v", st.Unsupported)
+	}
+	if said := st.Unsupported.Error(); strings.Contains(said, "goes on at its next look") || !strings.Contains(said, "the mark it was begun under") || !strings.Contains(said, wayOut) {
+		t.Errorf("the status says: %s", said)
+	}
+	// The directory renamed, and nothing else.
+	if err := os.Rename(mark, e.path("personal/mine")); err != nil {
+		t.Fatal(err)
+	}
+	e.someLooks(2)
+	if !e.journalLeft(e.personal) {
+		t.Fatal("the application was taken up without its mark")
+	}
+	// The former mark back, as the journal names it.
+	if err := os.WriteFile(mark, former, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.restart()
+	e.someLooks(4)
+	e.holds("personal/a.md", "A2\n")
+	if e.journalLeft(e.personal) {
+		t.Error("the journal is left with its mark back")
+	}
+}
