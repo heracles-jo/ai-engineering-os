@@ -264,6 +264,8 @@ type Syncer struct {
 	maxBundle int
 	// fault is passed to the directory operations. Tests set it.
 	fault func(step, path string) error
+	// observe is passed to the directory's looks (tree.observe). Tests set it.
+	observe func(call, p string) error
 	// flushed is told each flush of a journal's log. Tests set it.
 	flushed func()
 	// now is the clock. Tests set it.
@@ -600,7 +602,7 @@ func unlessAllowed(err error) (out error, ok bool) {
 // begin is the question of this look, put now where this run has not
 // asked the directory the look holds (question).
 func (s *Syncer) begin(sc Scope, name, dir, target string, root *os.Root) (*question, error) {
-	q := &question{s: s, sc: sc, name: name, dir: dir, target: target, t: tree{root: root, fault: s.fault}}
+	q := &question{s: s, sc: sc, name: name, dir: dir, target: target, t: tree{root: root, fault: s.fault, observe: s.observe}}
 	at, err := q.t.self()
 	if err != nil {
 		return nil, err
@@ -610,7 +612,7 @@ func (s *Syncer) begin(sc Scope, name, dir, target string, root *os.Root) (*ques
 	if q.t.markTaken(sc.Kind) {
 		// Asked at every look: it ends when the user renames it.
 		if !ok || was.dir != at || !was.taken {
-			left := refusalIn(MarkIsDirectory, sc.ID, sc.Kind, dir, target, root)
+			left := refusalIn(MarkIsDirectory, sc.ID, sc.Kind, dir, target, q.t)
 			journalLeft, stagingLeft := left.Journal, left.Staged
 			s.probed[sc.ID] = probedDir{dir: at, taken: true}
 			s.log.Warn("a scope is not synced: a directory stands at the name of the Worker's mark (.aeos-dir), and the Worker does not move it; nothing is applied, published or removed there (see 'config status')",
@@ -646,7 +648,7 @@ func (q *question) act() error {
 		// is given none (ADR-024): the fixed code and what was left there,
 		// read out of it here. Its text is what the status says.
 		code := refusalCode(err)
-		left := refusalIn(code, q.sc.ID, q.sc.Kind, q.dir, q.target, q.t.root)
+		left := refusalIn(code, q.sc.ID, q.sc.Kind, q.dir, q.target, q.t)
 		journalLeft, stagingLeft := left.Journal, left.Staged
 		s.probed[q.sc.ID] = probedDir{dir: q.at, refused: true}
 		s.log.Warn("a scope is not synced: the file system of its directory does not do what the Worker rests on (code says which); nothing is applied, published or removed there (see 'config status')",
@@ -783,7 +785,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		err = l.save(dir)
 		return err != nil, err
 	}
-	if _, unread := (tree{root: root}).ownJournal(dir); unread == nil && l.forward() {
+	if _, unread := (tree{root: root, observe: s.observe}).ownJournal(dir); unread == nil && l.forward() {
 		// (Where a journal is left that this Worker does not act on, the
 		// look ends at it below, in recover, and nothing stored is
 		// written: the build that wrote both can go on.)
@@ -822,7 +824,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 		return true
 	}
-	t := tree{root: root, fault: s.fault, flushed: s.flushed, wrote: wrote, kept: func(n int) {
+	t := tree{root: root, fault: s.fault, observe: s.observe, flushed: s.flushed, wrote: wrote, kept: func(n int) {
 		s.log.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", sc.ID, "files", n)
 	}}
 	t.saw = func(t tree, p, found string, stamp fileStamp) { s.saw(t, sc.ID, p, found, stamp) }
@@ -845,7 +847,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if j, err := t.ownJournal(dir); err != nil || (j != nil && j.ToCommit != l.GitCommit) {
 			return errors.Join(errUnfinished, err)
 		}
-	} else if stop, err := takesUp(refusalIn("", sc.ID, sc.Kind, dir, target, root), allowed); stop {
+	} else if stop, err := takesUp(refusalIn("", sc.ID, sc.Kind, dir, target, t), allowed); stop {
 		return err
 	} else if err := s.recover(ctx, dir, t, r, &l); err != nil {
 		var notUndone *errNotUndone
@@ -1377,7 +1379,7 @@ func (s *Syncer) saw(t tree, scopeID, p, found string, stamp fileStamp) {
 		if !ok || q == p || a.digest == absent {
 			continue
 		}
-		info, err := t.root.Lstat(q)
+		info, err := t.lstat(q)
 		if errors.Is(err, fs.ErrNotExist) || err == nil && stamp.id != "" && fileID(info) == stamp.id && other(a) {
 			delete(ages, q)
 		}
@@ -2786,7 +2788,7 @@ func (j *journal) ended(l ledger) bool { return j.ToCommit == l.GitCommit || j.K
 // R5-M1 in the eighth review). Nothing is written where no staging
 // directory is left.
 func (t tree) keepLeft(a application) error {
-	if _, err := t.root.Lstat(tmpDir); errors.Is(err, fs.ErrNotExist) {
+	if _, err := t.lstat(tmpDir); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
 		return err

@@ -63,6 +63,11 @@ type tree struct {
 	// (Syncer.saw), so what the reader makes of the reading, or that it
 	// fails after it, makes no difference to them (Codex R9-M3).
 	saw func(t tree, p, found string, stamp fileStamp)
+	// observe, when set, is asked before the tree looks at the name p of the
+	// scope (lstat) or once more at a file it holds open (stat), call saying
+	// which. Tests make a look fail with it: a failed look is no answer, and
+	// what is done after one is told by it.
+	observe func(call, p string) error
 	// unsynced leaves out the flush to the disk of what is written into
 	// the staging directory: only for tests of the order of the steps,
 	// which do not stop the machine.
@@ -213,6 +218,27 @@ func (t tree) check(step, path string) error {
 	return t.fault(step, path)
 }
 
+// lstat is what stands at the name p of the scope, a link not followed. It
+// is the one way the tree looks at a name without opening it.
+func (t tree) lstat(p string) (fs.FileInfo, error) {
+	if t.observe != nil {
+		if err := t.observe("lstat", p); err != nil {
+			return nil, err
+		}
+	}
+	return t.root.Lstat(p)
+}
+
+// stat is what the file f, open, of the path p is now.
+func (t tree) stat(p string, f *os.File) (fs.FileInfo, error) {
+	if t.observe != nil {
+		if err := t.observe("stat", p); err != nil {
+			return nil, err
+		}
+	}
+	return f.Stat()
+}
+
 // look returns what is at path: absent, unsafe, or the SHA-256 of a
 // regular file. A link anywhere on the way is unsafe, whether or not it
 // stays inside the directory: the Worker writes plain files in plain
@@ -247,7 +273,7 @@ func (t tree) measured(name string) (string, int64, fileStamp, error) {
 		if name[i] != '/' {
 			continue
 		}
-		info, err := t.root.Lstat(name[:i])
+		info, err := t.lstat(name[:i])
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			return absent, 0, fileStamp{}, nil
@@ -259,7 +285,7 @@ func (t tree) measured(name string) (string, int64, fileStamp, error) {
 			return unsafe, 0, fileStamp{}, nil
 		}
 	}
-	info, err := t.root.Lstat(name)
+	info, err := t.lstat(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return absent, 0, fileStamp{}, nil
@@ -283,7 +309,7 @@ func (t tree) measured(name string) (string, int64, fileStamp, error) {
 	if err != nil {
 		return "", 0, fileStamp{}, err
 	}
-	after, err := f.Stat()
+	after, err := t.stat(name, f)
 	if err != nil {
 		return "", 0, fileStamp{}, err
 	}
@@ -340,7 +366,7 @@ func (s *spelling) way(name string) (int, error) {
 			return unlisted, nil
 		case !names[seg]:
 			// Not there, or there under another name.
-			_, err := s.t.root.Lstat(path.Join(dir, seg))
+			_, err := s.t.lstat(path.Join(dir, seg))
 			switch {
 			case err == nil:
 				return aliased, nil
@@ -386,7 +412,7 @@ func (s *spelling) fit(name, now string) (string, error) {
 // Worker may not read (or one larger than it reads), or whether it may not
 // even see what is there; not a link or a directory.
 func (t tree) unreadable(name string) bool {
-	info, err := t.root.Lstat(name)
+	info, err := t.lstat(name)
 	return errors.Is(err, fs.ErrPermission) || err == nil && info.Mode().IsRegular()
 }
 

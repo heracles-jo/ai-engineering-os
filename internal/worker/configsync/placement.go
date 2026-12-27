@@ -1514,7 +1514,7 @@ func still(via tree, at string, read *pin) error {
 		return errOther
 	}
 	if read.f != nil && read.o.Sum != unsafe {
-		if info, err := read.f.Stat(); err == nil && stampOf(info).all != read.stamp {
+		if info, err := via.stat(at, read.f); err == nil && stampOf(info).all != read.stamp {
 			return errOther
 		}
 	}
@@ -2531,7 +2531,7 @@ func (p *placer) unlinkHeld(h *pin) error {
 // (a placer's tree: keeping), also where a staging directory is found
 // with no application to take up (tree.keepLeft).
 func (t tree) sweep() error {
-	if _, err := t.root.Lstat(tmpDir); errors.Is(err, fs.ErrNotExist) {
+	if _, err := t.lstat(tmpDir); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
 		return err

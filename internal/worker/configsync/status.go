@@ -51,10 +51,10 @@ type Unsupported struct {
 	Unread string
 }
 
-// refusalIn is the refusal of the scope whose directory is root (target,
+// refusalIn is the refusal of the scope whose directory t holds (target,
 // as the Worker was given it) for code, with what an earlier run left
 // there: dir is the directory of the scope's records, "" where it has none.
-func refusalIn(code, scopeID, kind, dir, target string, root *os.Root) Unsupported {
+func refusalIn(code, scopeID, kind, dir, target string, t tree) Unsupported {
 	u := Unsupported{Code: code, ScopeID: scopeID, Kind: kind, Dir: target}
 	if dir != "" {
 		if j, err := loadJournal(dir); j != nil || err != nil {
@@ -65,7 +65,7 @@ func refusalIn(code, scopeID, kind, dir, target string, root *os.Root) Unsupport
 			}
 		}
 	}
-	if _, err := root.Lstat(tmpDir); err == nil {
+	if _, err := t.lstat(tmpDir); err == nil {
 		u.Staged = true
 	}
 	return u
@@ -180,7 +180,7 @@ var ErrUnasked = errors.New("configsync: the file system of the directory could 
 func refusedRoot(scopeID, kind, dir, target string, root *os.Root) error {
 	t := tree{root: root}
 	if t.markTaken(kind) {
-		return refusalIn(MarkIsDirectory, scopeID, kind, dir, target, root)
+		return refusalIn(MarkIsDirectory, scopeID, kind, dir, target, t)
 	}
 	if kind == "user" {
 		if _, err := t.mark(); err != nil {
@@ -191,7 +191,7 @@ func refusedRoot(scopeID, kind, dir, target string, root *os.Root) error {
 	case err == nil:
 		return nil
 	case refusalCode(err) != "":
-		return refusalIn(refusalCode(err), scopeID, kind, dir, target, root)
+		return refusalIn(refusalCode(err), scopeID, kind, dir, target, t)
 	default:
 		return fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
 	}

@@ -56,7 +56,7 @@ var errMarkUnread = errors.New("the Worker's mark of the directory (" + markFile
 // another form. One that could not be read, for whatever reason, is
 // errMarkUnread and never no mark.
 func (t tree) mark() (string, error) {
-	info, err := t.root.Lstat(markFile)
+	info, err := t.lstat(markFile)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return "", nil
@@ -84,7 +84,7 @@ func (t tree) markTaken(kind string) bool {
 	if kind != "user" {
 		return false
 	}
-	info, err := t.root.Lstat(markFile)
+	info, err := t.lstat(markFile)
 	return err == nil && info.IsDir()
 }
 
@@ -105,14 +105,14 @@ func (t tree) markTaken(kind string) bool {
 // and the log counts it; no path is marked for it, since there is none
 // (Codex R9-H2; ADR-037).
 func (t tree) setMark(id string) error {
-	info, err := t.root.Lstat(markFile)
+	info, err := t.lstat(markFile)
 	if err == nil && info.IsDir() {
 		return errors.New("configsync: a directory stands at the name of the mark of the directory")
 	}
 	if err == nil {
 		var to string
 		if to, err = t.setAsidePath(markFile, markFile); err == nil {
-			if info, err := t.root.Lstat(to); err != nil || info.IsDir() {
+			if info, err := t.lstat(to); err != nil || info.IsDir() {
 				if back := t.renameOS(to, markFile, noReplace); back != nil {
 					t.keptOne()
 				}
@@ -229,7 +229,7 @@ func (t tree) readStamped(name string) ([]byte, string, fileStamp, error) {
 	if err != nil {
 		return nil, "", fileStamp{}, err
 	}
-	after, err := f.Stat()
+	after, err := t.stat(name, f)
 	if err != nil {
 		return nil, "", fileStamp{}, err
 	}
