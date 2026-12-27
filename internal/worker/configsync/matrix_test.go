@@ -1165,7 +1165,14 @@ func judgeMatrix(t *testing.T, cells []matrixCellSpec) []matrixJudged {
 	out := make([]matrixJudged, len(cells))
 	var wg sync.WaitGroup
 	next := make(chan int)
-	for range max(runtime.GOMAXPROCS(0), 2) {
+	// On APFS the cells wait for each other in the kernel: on a Mac of ten
+	// cores ten at a time took 91 s, six 60 s, four 40 s, two 49 s, with
+	// 747, 342, 149 and 90 s of the system's time.
+	workers := max(runtime.GOMAXPROCS(0), 2)
+	if runtime.GOOS == "darwin" {
+		workers = min(workers, 4)
+	}
+	for range workers {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()

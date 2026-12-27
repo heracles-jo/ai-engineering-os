@@ -368,6 +368,14 @@ func TestR15AFileRemovedThereIsHeldUnderEitherSpelling(t *testing.T) {
 					}
 					other.looks(2)
 					k := dir + "/k.md"
+					if !added && !restored {
+						// It holds nothing else of the renaming up.
+						if n := len(e.plane.published); n == 0 {
+							t.Error("the rest of the renaming was not published")
+						} else if got := e.plane.sentFiles(t, n-1); !maps.Equal(got, map[string]string{"Dir/v.md": "V\n"}) {
+							t.Errorf("sent %v", got)
+						}
+					}
 					for i := range e.plane.published {
 						for p := range e.plane.sentFiles(t, i) {
 							if p == "dir/k.md" || p == "Dir/k.md" {
