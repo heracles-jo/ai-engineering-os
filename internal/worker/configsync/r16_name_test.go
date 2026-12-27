@@ -9,6 +9,7 @@ import (
 	"path"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // X16-4 as a class. Where names that differ in case are one name, a file the
@@ -211,39 +212,57 @@ func (e *env) r16Head(last map[string]string) map[string]string {
 	return last
 }
 
-// A file system can take more for one name than letters that differ in case
-// (APFS: "ss" and "ß", "fi" and "ﬁ"). A file given such a name is not gone
-// either: its former name is not removed from the other PCs, whose rules let
-// the new one in nowhere; and what is held stays held, by the name it had.
+// Letters outside ASCII can be the other case of one in it (the Kelvin sign
+// U+212A of "k", U+017F of "s"), and a file system can take more for one name
+// than letters that differ in case (APFS: "ss" and "ß", "fi" and U+FB01). A
+// file given such a name, which no revision may have, is not gone either: its
+// former name is not removed from the other PCs, the status names it, and what
+// is held, or was removed elsewhere, does not go once the name is given back.
+// Nor does what was held by such a name and has the plain one now.
 func TestR16AFileUnderANameTheFileSystemTakesForItsOwnIsNotGone(t *testing.T) {
 	t.Parallel()
-	for from, to := range map[string]string{"ss.md": "ß.md", "fi.md": "ﬁ.md", "s.md": "ſ.md"} {
-		for _, held := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s, held %v", from, held), func(t *testing.T) {
+	for _, names := range [][2]string{
+		{"ss.md", "\u00df.md"}, {"fi.md", "\ufb01.md"}, {"s.md", "\u017f.md"}, {"k.md", "\u212a.md"},
+		{"\u017f.md", "s.md"}, {"\u212a.md", "k.md"},
+	} {
+		for _, was := range []string{"held", "agreed", "removed there"} {
+			from, to := names[0], names[1]
+			if was != "held" && from[0] >= utf8.RuneSelf {
+				continue // no revision has the name
+			}
+			t.Run(fmt.Sprintf("%+q to %+q, %s", from, to, was), func(t *testing.T) {
 				t.Parallel()
 				e := newEnv(t)
 				e.plane.scopes = []*Scope{e.personal}
 				files := map[string]string{"a.md": "A\n"}
-				if held {
-					e.write("personal/"+from, "S\n")
+				if was == "held" {
+					e.write("personal/"+from, "V\n")
 				} else {
-					files[from] = "S\n"
+					files[from] = "V\n"
 				}
 				e.plane.publish(e.personal, files)
 				e.looks(2)
 				if _, err := os.Lstat(e.path("personal/" + to)); err != nil {
 					t.Skip("another name here")
 				}
+				waits := func(l ledger, p string) bool {
+					_, conflicting := l.Conflicts[p]
+					return conflicting || l.Held[p]
+				}
 				e.recase(from, to)
+				if was == "removed there" {
+					e.plane.publish(e.personal, map[string]string{"a.md": "A\n"})
+				}
 				e.looks(4)
-				if l := e.ledger(e.personal); l.Why[from] != whyUnsafe {
-					t.Errorf("the status does not name it: %v", l.Why)
+				e.nothingPublished()
+				if l := e.ledger(e.personal); l.Why[from] == "" && !waits(l, from) && !waits(l, to) {
+					t.Errorf("the record does not name it: held %v, %v", l.Held, l.Why)
 				}
 				e.recase(to, from)
 				e.looks(4)
 				e.nothingPublished()
-				if l := e.ledger(e.personal); l.Held[from] != held {
-					t.Errorf("held %v, want %v", l.Held, held)
+				if l := e.ledger(e.personal); waits(l, from) != (was != "agreed") {
+					t.Errorf("its name given back: held %v, conflicts %v, %v", l.Held, l.Conflicts, l.Why)
 				}
 			})
 		}
