@@ -942,6 +942,13 @@ func TestWithoutAConfigurationStore(t *testing.T) {
 // becomes a path.
 func TestScopesThatAreNotFollowed(t *testing.T) {
 	e := newEnv(t)
+	// Without the repositories the tests give a scope: here the Worker makes
+	// what there is of a scope, and makes it for the one it follows.
+	for _, records := range e.recordDirs()[1:] {
+		if err := os.RemoveAll(records); err != nil {
+			t.Fatal(err)
+		}
+	}
 	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	unknown := &Scope{ID: spectest.ID('s', 3), Kind: "project"}
 	e.plane.publish(unknown, map[string]string{"x.md": "x\n"})
