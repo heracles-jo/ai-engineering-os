@@ -2497,10 +2497,14 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 			}
 			next.goesOver(c.Path, here)
 		}
-		// One that both sides changed again is judged below. The look that
-		// follows makes the other side of the rest what the revision has now,
-		// and ends one that is over (survey).
-		maps.Copy(next.Conflicts, l.Conflicts)
+		// One that both sides changed again is judged below. Of the rest the
+		// other side is what the revision has now, in the same record: the
+		// look that follows, which ends one that is over (survey), may fail,
+		// and a person decides by what the record says (Codex R16-H1).
+		for p, c := range l.Conflicts {
+			c.Theirs = next.Files[p]
+			next.Conflicts[p] = c
+		}
 		for _, b := range found.both {
 			before, conflicting := l.Conflicts[b.path]
 			mergeable := !conflicting && !b.respelled && !l.Held[b.path] && b.now != absent && b.was != absent && b.want != absent
