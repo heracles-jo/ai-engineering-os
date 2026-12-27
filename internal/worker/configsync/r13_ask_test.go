@@ -261,3 +261,31 @@ func TestR13WhereAskingWhenThingsWereMadeFailsTheNextLookAsksAgain(t *testing.T)
 		}
 	}
 }
+
+// What two readings say of one another (who).
+func TestR13WhoAnswersOneOfThree(t *testing.T) {
+	t.Parallel()
+	was := object{ID: "1:2", Sum: "aa", Born: "5.000000000"}
+	for _, c := range []struct {
+		name     string
+		was, now object
+		want     whose
+	}{
+		{"the one recorded", was, object{ID: "1:2", Sum: "aa", Born: "5.000000000", Name: "elsewhere"}, itself},
+		{"another identity", was, object{ID: "1:3", Sum: "aa", Born: "5.000000000"}, another},
+		{"other content", was, object{ID: "1:2", Sum: "bb", Born: "5.000000000"}, another},
+		{"another time", was, object{ID: "1:2", Sum: "aa", Born: "5.000000001"}, unsure},
+		{"no time now", was, object{ID: "1:2", Sum: "aa"}, unsure},
+		{"no time recorded", object{ID: "1:2", Sum: "aa"}, was, unsure},
+		{"no time at all", object{ID: "1:2", Sum: "aa"}, object{ID: "1:2", Sum: "aa"}, unsure},
+		{"nothing there", was, object{}, another},
+		{"nothing recorded, nothing there", object{}, object{}, another},
+	} {
+		if got := who(c.was, c.now); got != c.want {
+			t.Errorf("%s: %d, want %d", c.name, got, c.want)
+		}
+	}
+	if got := (&pin{o: was}).who(nil); got != another {
+		t.Errorf("beside no record: %d", got)
+	}
+}

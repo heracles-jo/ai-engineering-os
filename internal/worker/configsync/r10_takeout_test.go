@@ -264,16 +264,21 @@ func TestR10AStopAroundTheMoveOfARemoval(t *testing.T) {
 }
 
 // The Worker takes a file out and the machine stops, with the end of the
-// log lost; the name the file was moved to is then emptied, or holds
-// something else. None of it reads as a removal by the user: nothing is
+// log lost, or with all of it; the name the file was moved to is then
+// emptied, or holds something else, or the file with another time. None of it reads as a removal by the user: nothing is
 // published without b.md, and what was taken out is under the scope's
 // directory (Codex R10-H1. The Worker makes no file of its own at that name
 // any more: put back there, that file read as the evidence that the move
 // had not been made).
 func TestR12NothingInTheStagingDirectoryMakesTheWorkersRemovalTheUsers(t *testing.T) {
 	t.Parallel()
-	for _, what := range []string{"emptied", "a file", "an empty file", "a directory"} {
-		t.Run(what, func(t *testing.T) {
+	names := []string{"emptied", "a file", "an empty file", "a directory", "itself, with another time of making"}
+	for n, what := range append(names, names...) {
+		whole, name := n >= len(names), what
+		if whole {
+			name += ", the log whole"
+		}
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			three := map[string]string{"a.md": "A\n", "b.md": "B\n", "c.md": "C\n"}
 			e, _, _ := atFirstOwn(t, three, map[string]string{"c.md": "C\n"})
@@ -287,7 +292,7 @@ func TestR12NothingInTheStagingDirectoryMakesTheWorkersRemovalTheUsers(t *testin
 			}) {
 				t.Fatal("the Worker did not stop after its move of b.md: the test does not run what it names")
 			}
-			if lose() == 0 {
+			if !whole && lose() == 0 {
 				t.Fatal("the log was all on the disk: the test does not run what it names")
 			}
 			names, _ := filepath.Glob(filepath.Join(staging, "held-1-*"))
@@ -305,6 +310,9 @@ func TestR12NothingInTheStagingDirectoryMakesTheWorkersRemovalTheUsers(t *testin
 				err = os.WriteFile(names[0], nil, 0o644)
 			case "a directory":
 				err = os.Mkdir(names[0], 0o755)
+			case "itself, with another time of making":
+				err = os.Rename(filepath.Join(staging, "other"), names[0])
+				e.madeAt("personal", names[0], bornText(1, 5))
 			}
 			if err != nil {
 				t.Fatal(err)
