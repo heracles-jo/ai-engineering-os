@@ -34,9 +34,6 @@ import (
 // at by one rule; AEOS_R16_N and AEOS_R16_SEED (1) run as many others as asked.
 func TestR16HistoriesOfNamesAndCases(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) {
-		t.Skip("names one case apart are two files here")
-	}
 	seeds := []uint64{43, 94, 131, 157, 201, 447, 493, 663, 722, 742, 1141, 1340}
 	if n, err := strconv.Atoi(os.Getenv("AEOS_R16_N")); err == nil {
 		first, err := strconv.ParseUint(os.Getenv("AEOS_R16_SEED"), 10, 64)

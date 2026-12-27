@@ -3568,9 +3568,6 @@ func names(t *testing.T, dir string) []string {
 // the Worker starts again.
 func TestARenameByCaseIsNotLeftBehind(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) {
-		t.Skip("the file system of the test takes names one case apart for two: the case it is about does not arise")
-	}
 	e := newEnv(t)
 	e.plane.publish(e.personal, map[string]string{"a.md": "a0\n", "b.md": "b0\n", "Foo.md": "foo\n", "Bar.md": "bar\n"})
 	e.looks(2)
@@ -3641,9 +3638,6 @@ func TestARenameByCaseIsNotLeftBehind(t *testing.T) {
 // file for one never put here; the rename is published after it.
 func TestARenameByCaseOutlivesARevisionOfAnotherPC(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) {
-		t.Skip("the file system of the test takes names one case apart for two: the case it is about does not arise")
-	}
 	e := newEnv(t)
 	e.plane.publish(e.personal, map[string]string{"a.md": "a0\n", "Foo.md": "foo\n"})
 	e.looks(2)

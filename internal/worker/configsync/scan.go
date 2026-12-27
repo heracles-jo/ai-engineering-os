@@ -386,10 +386,11 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			}
 			_, platform := l.Files[p]
 			_, conflicting := l.Conflicts[p]
-			if now == absent && l.Held[p] {
+			if now == absent && (l.Held[p] || conflicting && !platform) {
 				// Nothing is here in any case the file system takes for this
 				// name: where it takes none, what the walk came by under
-				// another case is what was held (ADR-016 decision 6).
+				// another case is what was held (ADR-016 decision 6), or was
+				// in conflict with its removal (ADR-037 item 17).
 				moved[p] = true
 			}
 			switch {

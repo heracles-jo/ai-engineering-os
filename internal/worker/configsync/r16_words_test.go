@@ -22,10 +22,7 @@ import (
 // scope are files of one directory.
 func TestR16NoWordLetsARenamedFileGoUnasked(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) {
-		t.Skip("names one case apart are two files here")
-	}
-	mine := sha256Hex([]byte("mine\n"))
+	mine, blind := sha256Hex([]byte("mine\n")), caseBlind(t)
 	words := []struct {
 		name, theirs string
 		say          func(l *ledger, p, self string)
@@ -134,8 +131,10 @@ func TestR16NoWordLetsARenamedFileGoUnasked(t *testing.T) {
 					if scope == "shared" {
 						return
 					}
+					// (Where the two names are of two files, nothing is at the
+					// one in conflict, and the user is still to say so.)
 					if c.act == "leaves" && (c.word == "agreed" || c.word == "refused") ||
-						c.act == "as here" && c.word == "conflict, changed there" && c.holds == "mine\n" {
+						c.act == "as here" && c.word == "conflict, changed there" && c.holds == "mine\n" && blind {
 						if sent[c.up] != c.holds || sent[c.p] != "" {
 							t.Errorf("published %q as %q and %q as %q, want it by its new name alone", c.up, sent[c.up], c.p, sent[c.p])
 						}
@@ -149,7 +148,11 @@ func TestR16NoWordLetsARenamedFileGoUnasked(t *testing.T) {
 					if !conflicting && !waits && !l.Held[c.up] && l.Why[c.up] == "" {
 						t.Errorf("the status does not name it: %q", l.Why[c.p])
 					}
-					if conflicting && !l.Unplaced[c.p] && said.Mine != sha256Hex([]byte(c.holds)) {
+					here := sha256Hex([]byte(c.holds))
+					if !blind {
+						here = absent
+					}
+					if conflicting && !l.Unplaced[c.p] && said.Mine != here {
 						t.Errorf("the conflict says %+v, and %q is here", said, c.holds)
 					}
 				})

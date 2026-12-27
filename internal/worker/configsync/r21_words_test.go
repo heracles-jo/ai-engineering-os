@@ -191,3 +191,46 @@ func TestR21AHeldNameInAnotherCase(t *testing.T) {
 		})
 	}
 }
+
+// So does the word of a file that was removed there, under a name that differs
+// in case only: a file nobody could read when the removal came is held under
+// its new name once it can be read. And a name whose removal went out from here
+// is free: what is made under its other case later is new.
+func TestR21ARemovedNameInAnotherCase(t *testing.T) {
+	t.Parallel()
+	base := map[string]string{"z.md": "z\n"}
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, with(base, "g.md", "G\n", "n.md", "N\n"))
+	e.looks(2)
+	e.remove("personal/n.md")
+	e.looks(2)
+	e.write("personal/N.md", "new\n")
+	e.looks(2)
+	if n := len(e.plane.published); n != 2 {
+		t.Fatalf("published %d times", n)
+	} else if got := e.plane.sentFiles(t, 1); !maps.Equal(got, with(base, "g.md", "G\n", "N.md", "new\n")) {
+		t.Errorf("published %v", got)
+	}
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
+	}
+	at := e.path("personal/g.md")
+	if err := os.Chmod(at, 0); err != nil {
+		t.Fatal(err)
+	}
+	e.plane.publish(e.personal, with(base, "N.md", "new\n"))
+	e.looks(2)
+	e.recase("g.md", "G.md")
+	e.looks(1)
+	if err := os.Chmod(e.path("personal/G.md"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.looks(4)
+	if n := len(e.plane.published); n != 2 {
+		t.Errorf("published again: %v", e.plane.sentFiles(t, n-1))
+	}
+	if l := e.ledger(e.personal); !maps.Equal(l.Held, map[string]bool{"G.md": true}) {
+		t.Errorf("held %v", l.Held)
+	}
+}

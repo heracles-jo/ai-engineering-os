@@ -179,19 +179,14 @@ func under(files map[string]string, from, to string) map[string]string {
 // before, with no file under the new name). A file the revision removes was
 // here before that, whatever its name is now: it is held, and not published
 // again (this table expected it to be, until Codex R15-H7). With no file left
-// here there is nothing to keep apart, and the removals go. Where the file
-// system tells the two names apart, the new one is any other name, and the
-// file goes out under it as one renamed to a wholly different name does.
+// here there is nothing to keep apart, and the removals go. It is so whether
+// the file system takes the two names for one or not.
 func TestR14ADirectoryRenamedByCaseWhileARevisionComesIn(t *testing.T) {
 	t.Parallel()
-	blind := caseBlind(t)
 	for _, act := range []string{"nothing", "removes v", "adds n", "renames v", "changes v", "renames v by case", "removes all"} {
 		for _, in := range []string{"nothing", "z", "changes k", "changes v", "removes v", "adds r", "removes all"} {
 			t.Run(act+", and there "+in, func(t *testing.T) {
 				t.Parallel()
-				if act == "renames v by case" && !blind {
-					t.Skip("an ordinary other name here")
-				}
 				e := newEnv(t)
 				e.plane.scopes = []*Scope{e.personal}
 				e.plane.publish(e.personal, caseBase)
@@ -251,7 +246,7 @@ func TestR14ADirectoryRenamedByCaseWhileARevisionComesIn(t *testing.T) {
 				want, held := next, map[string]bool{}
 				for p := range caseBase {
 					for q := range here {
-						if _, stays := next[p]; !stays && blind && strings.EqualFold(p, q) {
+						if _, stays := next[p]; !stays && strings.EqualFold(p, q) {
 							held[q] = true
 						}
 					}
@@ -314,9 +309,6 @@ func TestR14ADirectoryRenamedByCaseWhileARevisionComesIn(t *testing.T) {
 // new name. At no time does the other PC lose a file nobody removed.
 func TestR14ARenameByCaseHeldBackEndsWithEveryFileOnBothPCs(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) {
-		t.Skip("names one case apart are two directories here")
-	}
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.plane.publish(e.personal, caseBase)
@@ -326,7 +318,16 @@ func TestR14ARenameByCaseHeldBackEndsWithEveryFileOnBothPCs(t *testing.T) {
 	c := e.clocked(defaultTiming.quiet)
 	rename := func(from, to string) {
 		t.Helper()
-		for _, move := range [][2]string{{from, "between"}, {"between", to}} {
+		// (Where both names are there, the files of the one are moved to the other.)
+		moves := [][2]string{{from, "between"}, {"between", to}}
+		if !caseBlind(t) && slices.Contains(names(t, e.path("personal")), to+"/r.md") {
+			moves = nil
+			for _, p := range names(t, e.path("personal/"+from)) {
+				moves = append(moves, [2]string{from + "/" + p, to + "/" + p})
+			}
+			defer func() { _ = os.Remove(e.path("personal/" + from)) }()
+		}
+		for _, move := range moves {
 			if err := os.Rename(e.path("personal/"+move[0]), e.path("personal/"+move[1])); err != nil {
 				t.Fatal(err)
 			}
@@ -355,6 +356,9 @@ func TestR14ARenameByCaseHeldBackEndsWithEveryFileOnBothPCs(t *testing.T) {
 	look()
 	has("while the names differ", all)
 	why := map[string]string{"Dir/k.md": "path.case_conflict", "Dir/v.md": "path.case_conflict", "dir/k.md": "path.case_conflict", "dir/v.md": "path.case_conflict", "dir/r.md": whyUnsafe}
+	if !caseBlind(t) {
+		delete(why, "dir/r.md") // written: dir is another directory than Dir
+	}
 	if l := e.ledger(e.personal); !maps.Equal(l.Why, why) {
 		t.Fatalf("the status says %v, want %v", l.Why, why)
 	}
@@ -381,9 +385,6 @@ func TestR14ARenameByCaseHeldBackEndsWithEveryFileOnBothPCs(t *testing.T) {
 // the conflict is resolved for this PC, and the whole rename goes.
 func TestR14ARenameByCaseGoesOnceItsConflictIsResolved(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) {
-		t.Skip("names one case apart are two directories here")
-	}
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.plane.publish(e.personal, caseBase)

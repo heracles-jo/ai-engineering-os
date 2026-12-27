@@ -713,6 +713,12 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 		}
 		switch {
 		case own && now == want:
+			if now == absent && applied[p] != absent {
+				// Removed there, and gone from its name here: it may be here
+				// under another case, where the file system tells the two
+				// apart. The look that follows finds out (survey).
+				out.stray[p] = true
+			}
 		case own && now == unsafe:
 			// Not a file the Worker reads or replaces.
 			out.drift++

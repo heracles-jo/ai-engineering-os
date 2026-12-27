@@ -2366,20 +2366,10 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 				next.Held[p] = true
 			}
 		}
-		for p, c := range l.Conflicts {
-			_, visited := l.Files[p]
-			if _, also := next.Files[p]; also {
-				visited = true
-			}
-			// One that the new revision says nothing new about stays as
-			// it is. One it does is judged below, and one that is over
-			// (the file is what the revision has now) is dropped.
-			if !visited || found.kept[p] {
-				// The look that follows makes its other side what the
-				// revision has now (survey).
-				next.Conflicts[p] = c
-			}
-		}
+		// One that both sides changed again is judged below. The look that
+		// follows makes the other side of the rest what the revision has now,
+		// and ends one that is over (survey).
+		maps.Copy(next.Conflicts, l.Conflicts)
 		for _, b := range found.both {
 			before, conflicting := l.Conflicts[b.path]
 			mergeable := !conflicting && !b.respelled && !l.Held[b.path] && b.now != absent && b.was != absent && b.want != absent

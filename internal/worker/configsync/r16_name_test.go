@@ -12,10 +12,10 @@ import (
 	"unicode/utf8"
 )
 
-// X16-4 as a class. Where names that differ in case are one name, a file the
-// user gave another case, by its own name or that of the directory above it,
-// is here: the record says so of every word it has of the name, and what
-// another PC does to it meets a file that is here. So, whatever two revisions
+// X16-4 as a class. A file the user gave another case, by its own name or
+// that of the directory above it, is here, whether names that differ in case
+// are one name or two: the record says so of every word it has of the name, and
+// what another PC does to it meets a file that is here. So, whatever two revisions
 // of another PC do to it one after the other, whenever the renaming comes and
 // however often the Worker looks between:
 //
@@ -30,9 +30,6 @@ import (
 // package minutes.
 func TestR16AFileUnderAnotherCaseIsHere(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) {
-		t.Skip("names one case apart are two files here")
-	}
 	for _, when := range []string{"before both", "after the first came out", "after the first was applied"} {
 		for _, between := range []int{0, 1, 3} {
 			t.Run(fmt.Sprintf("renamed %s, %d looks", when, between), func(t *testing.T) {
@@ -77,7 +74,7 @@ func r16Cells(between int) []*r16Cell {
 }
 
 func r16Renamed(t *testing.T, when string, between int) {
-	e, cells := newEnv(t), r16Cells(between)
+	e, cells, blind := newEnv(t), r16Cells(between), caseBlind(t)
 	e.plane.scopes = []*Scope{e.personal}
 	files := map[string]string{"z.md": "z 0\n"}
 	for _, c := range cells {
@@ -178,7 +175,11 @@ func r16Renamed(t *testing.T, when string, between int) {
 				return
 			}
 			said, conflicting := l.Conflicts[c.was]
-			if conflicting && (said.Mine != sha256Hex([]byte(c.here)) || said.Base == absent) {
+			mine := sha256Hex([]byte(c.here))
+			if !blind {
+				mine = absent // the former name is another, and holds nothing
+			}
+			if conflicting && (said.Mine != mine || said.Base == absent) {
 				t.Errorf("the conflict says %+v, and %q is here", said, c.here)
 			}
 			if held := l.Held[at]; held != c.removed {
@@ -273,9 +274,6 @@ func TestR16AFileUnderANameTheFileSystemTakesForItsOwnIsNotGone(t *testing.T) {
 // a file under another case of its name is no file of that name.
 func TestR16AMarkedPathUnderAnotherCase(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) {
-		t.Skip("names one case apart are two files here")
-	}
 	for _, sc := range []string{"personal", "shared"} {
 		t.Run(sc, func(t *testing.T) {
 			t.Parallel()
@@ -291,7 +289,8 @@ func TestR16AMarkedPathUnderAnotherCase(t *testing.T) {
 			e.recase2(sc, "w.md", "W.md")
 			e.looks(2)
 			_, waiting := e.ledger(scope).shown()
-			if len(waiting) != 1 || !waiting[0].NoFile {
+			// (Where the two are names of two files, nothing is at the first.)
+			if len(waiting) != 1 || waiting[0].NoFile != caseBlind(t) {
 				t.Errorf("the status says %+v, and W.md stands there", waiting)
 			}
 			e.nothingPublished()

@@ -219,9 +219,6 @@ func TestR15AHeldDirectoryIsWhatIsInIt(t *testing.T) {
 // revision never had, and cannot be sent, holds nothing up.
 func TestR15ARenameByCaseRemovesNothingItDoesNotSend(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) {
-		t.Skip("names one case apart are two directories here")
-	}
 	for name, hinder := range map[string]func(at string) error{
 		"not text": func(at string) error { return os.WriteFile(at, []byte("\x00\xff"), 0o644) },
 		"not read": func(at string) error { return os.Chmod(at, 0) },
@@ -300,9 +297,6 @@ func (e *env) recase(from, to string) {
 // from the other PC before it is there under the new name.
 func TestR15ARenameByCaseWaitsForAFileStillBeingSaved(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) {
-		t.Skip("names one case apart are two directories here")
-	}
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.plane.publish(e.personal, caseBase)
@@ -335,9 +329,6 @@ func TestR15ARenameByCaseWaitsForAFileStillBeingSaved(t *testing.T) {
 // user asks for it.
 func TestR15AFileRemovedThereIsHeldUnderEitherSpelling(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) {
-		t.Skip("names one case apart are two directories here")
-	}
 	for _, edited := range []bool{false, true} {
 		for _, added := range []bool{false, true} {
 			for _, restored := range []bool{false, true} {
@@ -418,8 +409,8 @@ func TestR15ARenameThatDoesNotFitRemovesNothing(t *testing.T) {
 // with its removal: renamed by case it is no new file nobody asked about.
 func TestR15WhatIsHeldIsHeldInAnyCase(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) || os.Geteuid() == 0 {
-		t.Skip("names one case apart are two files here, or every file can be read")
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
 	}
 	local := map[string]string{"x/dir/local.md": "L\n", "x/dir/sub/m.md": "M\n"}
 	for word, before := range map[string]func(e *env) (after func()){
@@ -520,8 +511,8 @@ func TestR15WhatIsHeldIsHeldInAnyCase(t *testing.T) {
 //   - waiting is for the user alone to end.
 func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 	t.Parallel()
-	if !caseBlind(t) || os.Geteuid() == 0 {
-		t.Skip("names one case apart are two files here, or every file can be read")
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
 	}
 	const p, up = "w.md", "W.md"
 	mine := sha256Hex([]byte("mine\n"))
