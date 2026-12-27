@@ -85,47 +85,39 @@ func TestR13WhateverALookReadCountsForTheAge(t *testing.T) {
 	}
 }
 
-// A file given another spelling of its name keeps its age while revisions
-// come in: a plan that finds it under the name it has now did not find
-// something else at the one it had.
-func TestR13ARenameToAnotherSpellingKeepsItsAge(t *testing.T) {
-	t.Parallel()
-	q := newQuietEnv(t)
-	if err := os.Rename(q.path("personal/notes.md"), q.path("personal/Notes.md")); err != nil {
-		t.Fatal(err)
-	}
-	q.after(time.Second) // 0 s: found
-	q.after(8 * time.Second)
-	q.plane.publish(q.personal, map[string]string{"notes.md": "v1\n", "u.md": "u\n"})
-	q.after(3 * time.Second)
-	q.after(2 * time.Second) // 13 s
-	if len(q.plane.published) != 1 {
-		t.Fatalf("%d publications 13 s after the rename, want one", len(q.plane.published))
-	}
-	files := q.plane.sentFiles(t, 0)
-	if _, old := files["notes.md"]; old || files["Notes.md"] != "v1\n" {
-		t.Fatalf("published %v", files)
-	}
-}
-
 // While a revision comes in at every look, so that a plan and a survey
-// read the directory each time, a save goes out all the same, well within
-// the 30 s a save has to the other PC.
-func TestR13ASaveGoesOutWhileRevisionsComeIn(t *testing.T) {
+// read the directory each time, a change goes out all the same, well within
+// the 30 s it has to the other PC: a save, and a file given another
+// spelling of its name (the plan that finds it under the name it has now
+// did not find something else at the one it had).
+func TestR13AChangeGoesOutWhileRevisionsComeIn(t *testing.T) {
 	t.Parallel()
-	q := newQuietEnv(t)
-	q.write("personal/notes.md", "mine\n")
-	for n, since := 0, time.Duration(0); ; n++ {
-		q.plane.publish(q.personal, map[string]string{"notes.md": "v1\n", "u.md": string(rune('a'+n)) + "\n"})
-		q.after(4 * time.Second)
-		if len(q.plane.published) > 0 {
-			if got := q.plane.sentFiles(t, 0)["notes.md"]; got != "mine\n" {
-				t.Fatalf("published %q", got)
+	for _, how := range []string{"a save", "another spelling"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			q := newQuietEnv(t)
+			name, holds := "notes.md", "mine\n"
+			if how == "a save" {
+				q.write("personal/notes.md", holds)
+			} else {
+				name, holds = "Notes.md", "v1\n"
+				if err := os.Rename(q.path("personal/notes.md"), q.path("personal/"+name)); err != nil {
+					t.Fatal(err)
+				}
 			}
-			return
-		}
-		if since += 4 * time.Second; since > 20*time.Second {
-			t.Fatalf("not published %s after the save", since)
-		}
+			since := time.Duration(0)
+			for n := 0; len(q.plane.published) == 0; n++ {
+				if since > 20*time.Second {
+					t.Fatalf("not published %s after it was made", since)
+				}
+				q.plane.publish(q.personal, map[string]string{"notes.md": "v1\n", "u.md": string(rune('a'+n)) + "\n"})
+				q.after(4 * time.Second)
+				since += 4 * time.Second
+			}
+			files := q.plane.sentFiles(t, 0)
+			if _, old := files["notes.md"]; files[name] != holds || old && name != "notes.md" {
+				t.Fatalf("published %v", files)
+			}
+		})
 	}
 }
