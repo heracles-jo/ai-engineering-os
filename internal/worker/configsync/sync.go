@@ -938,12 +938,17 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// What is in it and is not the platform's was there before, and
 		// is held: nothing says it is to be published (ADR-016,
 		// decision 2). So is what cannot be read at a name of the
-		// revision: it may be a directory of the user's (Codex R15-H4).
-		found, err := t.scan()
+		// revision: it may be a directory of the user's (Codex R15-H4). And
+		// so is a name that was listed and was gone when its turn came: the
+		// survey of this same look does not end that hold (tree.unseen).
+		found, _, _, unseen, err := t.walk()
 		if err != nil {
 			return err
 		}
-		l.Held = map[string]bool{}
+		t.unseen, l.Held = unseen, map[string]bool{}
+		for p := range unseen {
+			l.Held[p] = true
+		}
 		for p, now := range found {
 			if _, platform := l.Files[p]; !platform || now == unsafe {
 				l.Held[p] = true

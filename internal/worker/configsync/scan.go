@@ -147,17 +147,24 @@ func newMark() (string, error) {
 
 // scan returns what look finds of everything under the directory, by
 // path. Directories are walked and a link is not followed: it is listed
-// as unsafe, and so is a directory deeper than a path may be. The staging
-// directory is the platform's and is left out.
+// as unsafe, and so are a directory deeper than a path may be and a name that
+// was listed and then could not be seen (walk). The staging directory is the
+// platform's and is left out.
 func (t tree) scan() (map[string]string, error) {
-	found, _, _, err := t.walk()
+	found, _, _, unseen, err := t.walk()
+	for name := range unseen {
+		found[name] = unsafe
+	}
 	return found, err
 }
 
 // walk is scan, with the size of each file it read, and the directories it
-// listed: every name in one of those was come by.
-func (t tree) walk() (found map[string]string, sizes map[string]int64, dirs map[string]bool, err error) {
-	found, sizes, dirs = map[string]string{}, map[string]int64{}, map[string]bool{}
+// listed: every name in one of those was come by. Of unseen it knows no more
+// than the name, which was listed: a directory that could not be listed, and
+// what was gone when its turn came. Nothing is said of what is there, or below
+// it: it is no answer to "is that file gone" (Codex R15-H4, R17-H2).
+func (t tree) walk() (found map[string]string, sizes map[string]int64, dirs, unseen map[string]bool, err error) {
+	found, sizes, dirs, unseen = map[string]string{}, map[string]int64{}, map[string]bool{}, map[string]bool{}
 	var walk func(dir string, depth int) error
 	walk = func(dir string, depth int) error {
 		entries, err := fs.ReadDir(t.root.FS(), dir)
@@ -167,16 +174,16 @@ func (t tree) walk() (found map[string]string, sizes map[string]int64, dirs map[
 		if errors.Is(err, fs.ErrPermission) && dir != "." {
 			// (Of the scope's directory itself it is an error: not to
 			// see its files is not to see that they are gone.)
-			found[dir] = unsafe
+			found[dir], unseen[dir] = unsafe, true
 			return nil
 		}
 		if errors.Is(err, fs.ErrNotExist) && dir != "." {
 			// Gone since the directory above was listed, as a program's
 			// own directory of a moment is: nothing of it is found, and
 			// nothing follows from that. What the record knows at its name
-			// and below is looked at by itself after this (survey): that
-			// look says whether it is gone, as of any name the walk did
-			// not come by, and a removal waits for a second one.
+			// and below keeps its word until a look that lists no such name
+			// (survey).
+			unseen[dir] = true
 			return nil
 		}
 		if err != nil {
@@ -211,15 +218,17 @@ func (t tree) walk() (found map[string]string, sizes map[string]int64, dirs map[
 				}
 				if sum != absent {
 					found[name], sizes[name] = sum, size
+				} else {
+					unseen[name] = true
 				}
 			}
 		}
 		return nil
 	}
 	if err := walk(".", 1); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
-	return found, sizes, dirs, nil
+	return found, sizes, dirs, unseen, nil
 }
 
 // read returns the content of the file at name and its SHA-256. The
@@ -352,10 +361,11 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	t.sp = t.spelling() // the names of a directory are listed once, for the ages too (saw)
 	t.ids = map[string]string{}
 	before := maps.Clone(l.Held)
-	found, sizes, dirs, err := t.walk()
+	found, sizes, dirs, unseen, err := t.walk()
 	if err != nil {
 		return local{}, false, err
 	}
+	maps.Copy(unseen, t.unseen)
 	walked := maps.Clone(found)
 	lc = local{changes: map[string]string{}, content: map[string][]byte{}, stamps: map[string]fileStamp{}, unsynced: map[string]string{}}
 	// A path the walk did not come by is looked at by itself: "not
@@ -400,6 +410,14 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			now, err := t.look(p)
 			if err != nil {
 				return local{}, false, fmt.Errorf("configsync: look at %s: %w", p, err)
+			}
+			if now == absent && hiddenBy(unseen, p) {
+				// Its directory, or the file itself, may be what the walk
+				// listed and could not see, renamed by case: this look does
+				// not know (Codex R17-H2).
+				now = unsafe
+				found[p] = now
+				continue
 			}
 			_, platform := l.Files[p]
 			_, conflicting := l.Conflicts[p]
@@ -747,6 +765,17 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		changed = true
 	}
 	return lc, changed, nil
+}
+
+// hiddenBy says whether p, for all that is known, is or is below one of the
+// names of unseen (walk), in any case.
+func hiddenBy(unseen map[string]bool, p string) bool {
+	for name := range unseen {
+		if covers(name, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // goesOver has what a walk found under the name p in any case, or below it,

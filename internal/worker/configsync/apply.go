@@ -73,6 +73,9 @@ type tree struct {
 	listed func(t tree, dir string, entries []fs.DirEntry, err error)
 	// ids, in a survey, are the identities of the files it looked at, by name.
 	ids map[string]string
+	// unseen is what the first walk of the scope listed and could not see
+	// (walk), for the survey of the same look.
+	unseen map[string]bool
 	// last, when set, is what the surveys before remember of each file of the
 	// revision (heldAt), and what this one adds to it.
 	last map[string]sighting
