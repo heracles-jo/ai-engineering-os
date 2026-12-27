@@ -2461,6 +2461,25 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 				next.Held[p] = true
 			}
 		}
+		// Where nothing is at a name that is held, or in conflict with its
+		// removal, and the revision has a file for it now, its word goes over
+		// before the name is filled: no look finds it empty after that (Codex
+		// R16-M3).
+		var here map[string]string
+		for _, c := range changes {
+			_, platform := l.Files[c.Path]
+			_, conflicting := l.Conflicts[c.Path]
+			if c.Before != absent || !l.Held[c.Path] && (platform || !conflicting) {
+				continue
+			}
+			if here == nil {
+				if here, err = t.scan(); err != nil {
+					return ledger{}, err
+				}
+				maps.DeleteFunc(here, func(p, _ string) bool { return l.Files[p] != absent })
+			}
+			next.goesOver(c.Path, here)
+		}
 		// One that both sides changed again is judged below. The look that
 		// follows makes the other side of the rest what the revision has now,
 		// and ends one that is over (survey).

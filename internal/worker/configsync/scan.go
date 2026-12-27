@@ -457,14 +457,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// there, in any case, is held (Codex round 14, R15-H4), and the name says
 	// nothing more.
 	for p := range moved {
-		for q := range walked {
-			if _, platform := l.Files[q]; !platform && covers(p, q) {
-				if l.Held == nil {
-					l.Held = map[string]bool{}
-				}
-				l.Held[q] = true
-			}
-		}
+		l.goesOver(p, walked)
 		if l.Held[p] {
 			delete(l.Held, p)
 			changed = true
@@ -700,6 +693,20 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		changed = true
 	}
 	return lc, changed, nil
+}
+
+// goesOver has what a walk found under the name p in any case, or below it,
+// held, but for the files of the revision: a word of the record on a name
+// nothing is at any more (ADR-016 decision 6).
+func (l *ledger) goesOver(p string, walked map[string]string) {
+	for q := range walked {
+		if _, platform := l.Files[q]; !platform && covers(p, q) {
+			if l.Held == nil {
+				l.Held = map[string]bool{}
+			}
+			l.Held[q] = true
+		}
+	}
 }
 
 // fitting returns the changes a revision that is to hold the paths of holds
