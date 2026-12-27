@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strconv"
 	"time"
 
@@ -1611,6 +1612,9 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 	if p.unfinished() {
 		return &errJournalStays{errLeftToDo}
 	}
+	if err := p.keepUnsent(dir, u); err != nil {
+		return &errJournalStays{err}
+	}
 	// Each name something is kept as is recorded before it is used
 	// (newPlacer).
 	if _, err := p.clean(); err != nil {
@@ -1631,6 +1635,39 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 		}
 	}
 	return removeJournal(dir)
+}
+
+// keepUnsent has what the user wrote at a path and never published kept,
+// where the path ended marked (u) and does not hold it: a merge wrote it
+// down under dir before the application (keep), to undo the merge with, and
+// that copy goes with the journal (dropKept). The file it was read from may
+// be gone by then (Codex R14-H3). It is made in the staging directory as any
+// file of the Worker's is, and recorded as one to keep: clean moves it.
+// Twice is possible, where the file itself was kept too.
+func (p *placer) keepUnsent(dir string, u map[string]conflict) error {
+	for _, c := range p.j.Changes {
+		st, now := p.j.Steps[c.Path], u[c.Path].Mine
+		if _, marked := u[c.Path]; !marked || now == c.Before {
+			continue
+		}
+		if slices.ContainsFunc(st.Kept, func(o object) bool { return o.Sum == c.Before }) {
+			continue
+		}
+		data, unsent := keptContent(dir, c.Before)
+		if !unsent {
+			continue
+		}
+		h, err := p.make(c.Path, st, data, c.Before)
+		if err != nil {
+			return err
+		}
+		h.close()
+		st.Kept, st.Own = append(st.Kept, h.o), st.Own[:len(st.Own)-1]
+		if err := p.rec(c.Path, true); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // retire takes out of l's files never placed here (Unplaced) those the
