@@ -21,7 +21,9 @@ func TestR21WhatGoesWhileItIsListedEndsNoLook(t *testing.T) {
 		h.write("personal/t/x.md", "x\n")
 		h.syncer.observe = func(_, p string) error {
 			if p == "n.md" {
-				return os.RemoveAll(h.path("personal/t"))
+				if err := os.RemoveAll(h.path("personal/t")); err != nil {
+					t.Error(err) // and not returned: the walk would take it for its own
+				}
 			}
 			return nil
 		}
@@ -88,15 +90,36 @@ func TestR21WhatIsAwayWhileItIsListedKeepsItsWord(t *testing.T) {
 			// the first look at a name of d or in it. z.md it comes to after d.
 			at, away := e.path("personal/d"), e.path("personal/.away")
 			walked := 0
-			e.syncer.observe = func(_, p string) (err error) {
-				_, err = os.Lstat(away)
+			closed := what == "held, and cannot be listed"
+			move := func(from, to string) {
+				t.Helper()
+				// Not every system renames a directory that is closed to its
+				// owner: it is open for the moment. And what goes wrong here
+				// is the test's: returned to the walk, "permission denied" is
+				// a file that cannot be read, and the look goes on.
+				if closed {
+					if err := os.Chmod(from, 0o755); err != nil {
+						t.Error(err)
+					}
+				}
+				if err := os.Rename(from, to); err != nil {
+					t.Error(err)
+				}
+				if closed {
+					if err := os.Chmod(to, 0); err != nil {
+						t.Error(err)
+					}
+				}
+			}
+			e.syncer.observe = func(_, p string) error {
+				_, err := os.Lstat(away)
 				switch gone := err == nil; {
 				case p == "a.md" && !gone:
-					return os.Rename(at, away)
+					move(at, away)
 				case p == "z.md" && gone:
 					walked++
 				case (p == "d" || strings.HasPrefix(p, "d/")) && gone:
-					return os.Rename(away, at)
+					move(away, at)
 				}
 				return nil
 			}
@@ -108,9 +131,7 @@ func TestR21WhatIsAwayWhileItIsListedKeepsItsWord(t *testing.T) {
 			}
 			e.syncer.observe = nil
 			if _, err := os.Lstat(away); err == nil {
-				if err := os.Rename(away, at); err != nil {
-					t.Fatal(err)
-				}
+				move(away, at)
 			}
 			for range 2 {
 				var now []string
