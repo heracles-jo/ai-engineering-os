@@ -100,3 +100,27 @@ func TestR14TheOnlyCopyOfAnEditIsNotDropped(t *testing.T) {
 		})
 	}
 }
+
+// A write into the file that is about to be deleted is kept, as the path the
+// file is of: under the name the Worker gives it for the deletion nobody
+// would find it.
+func TestR14WhatWasWrittenIntoAFileToBeDeletedIsKeptAsItsPath(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"d/a.md": "A\n"})
+	e.looks(2)
+	e.plane.publish(e.personal, map[string]string{"d/a.md": "B\n"})
+	wrote := false
+	e.syncer.fault = func(step, p string) error {
+		if step == "unlink" && !wrote {
+			wrote = true
+			return os.WriteFile(e.path("personal/"+tmpDir+"/"+p), []byte("late\n"), 0o644)
+		}
+		return nil
+	}
+	e.mustOnce()
+	if got := e.keptOf("personal"); !wrote || len(got) != 1 || got[0].path != "d/a.md" || got[0].content != "late\n" {
+		t.Errorf("wrote %v, kept %v", wrote, got)
+	}
+}
