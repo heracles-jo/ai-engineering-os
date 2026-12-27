@@ -1237,8 +1237,10 @@ func inertKind(what string) string {
 	return head + ": " + how
 }
 
+// It is not parallel: beside the other tests its cells and theirs wait for
+// each other in the file system. On a Mac of ten cores the package took 279 s
+// so, and 177 s without it, which alone takes 40 s.
 func TestPlacementInterleavings(t *testing.T) {
-	t.Parallel()
 	var (
 		failed []string
 		// ran counts the cells that were run; inertRan, those of them one
