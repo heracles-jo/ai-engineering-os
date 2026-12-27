@@ -136,7 +136,7 @@ func TestR10EveryCauseOfTheLogIsInTheRunbook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, cause := range []string{CauseUnasked, CauseBirthUnasked, CauseOlderBuild, CauseOtherDirectory, CauseRootMadeAnew, CausePathMadeAnew, CausePathUnproven, CauseUnfinished, CauseOther} {
+	for _, cause := range []string{CauseUnasked, CauseBirthUnasked, CauseOlderBuild, CauseOtherDirectory, CauseRootMadeAnew, CausePathMadeAnew, CausePathUnproven, CauseUnfinished, CauseMarkUnread, CauseOther} {
 		if !strings.Contains(string(text), "`"+cause+"`") {
 			t.Errorf("docs/runbooks/RECOVERY.md does not name the cause %s", cause)
 		}

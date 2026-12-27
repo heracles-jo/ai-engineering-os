@@ -42,6 +42,17 @@ func TestDescribeConfigSaysAScopeThatCouldNotBeAsked(t *testing.T) {
 	}
 }
 
+// A scope whose mark could not be read waits, and the status says so.
+func TestDescribeConfigSaysThatAMarkCouldNotBeRead(t *testing.T) {
+	var out bytes.Buffer
+	describeConfig(&out, []configsync.ScopeStatus{{Name: "personal", Seq: 2, Files: 3, MarkUnread: "configsync: the mark could not be read"}})
+	want := "Configuration, personal scope: revision 2 (3 files)\n" +
+		"Configuration, personal scope: WAITS. the mark could not be read\n"
+	if out.String() != want {
+		t.Fatalf("the status says:\n%s\nwant:\n%s", out.String(), want)
+	}
+}
+
 // A scope in which an application that did not end waits for a person is
 // said after the scope's own line, with what the Worker gave as the
 // reason and the place of the way out.

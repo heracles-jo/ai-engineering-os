@@ -3,6 +3,7 @@
 package configsync
 
 import (
+	"errors"
 	"log/slog"
 	"maps"
 	"os"
@@ -82,6 +83,14 @@ func TestR14AScopeWaitsForWhatNobodyMayRead(t *testing.T) {
 					}
 				}
 			}
+			if c.at == markFile {
+				if st := e.asked(e.personal); !strings.Contains(st.MarkUnread, markFile) || st.Unasked || st.Waiting != "" || st.Unsupported != nil {
+					t.Errorf("the status says %+v", st)
+				}
+				if _, err := Add(t.Context(), e.stateDir, nil, true); !errors.Is(err, errMarkUnread) {
+					t.Errorf("a command: %v", err)
+				}
+			}
 			if after := state(); !maps.Equal(after, before) {
 				t.Errorf("the directory and the record were\n%q, and are\n%q", before, after)
 			}
@@ -120,6 +129,9 @@ func TestR14AFirstStartWaitsForAMarkNobodyMayRead(t *testing.T) {
 		if err := e.once(); err == nil {
 			t.Fatal("a look had nothing to say")
 		}
+	}
+	if st := e.asked(e.personal); st.MarkUnread == "" {
+		t.Errorf("the status says %+v", st)
 	}
 	if got := names(t, e.path("personal")); len(got) != 2 { // u.md, and x in the staging directory
 		t.Errorf("the directory holds %v", got)
