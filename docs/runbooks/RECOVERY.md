@@ -199,7 +199,7 @@ Worker는 `aeos-worker run --sync-dir <dir>`로 띄웠을 때만 설정을 따�
   - **새 이름의 파일을 올릴 수 없다**(text가 아니다, 1 MiB를 넘는다, 읽을 수 없다, link다, 아직 저장되고 있다): 옛 이름의 삭제도 기다린다(`path.case_conflict`). 그 파일을 고치거나, 지우려던 것이면 지운다. revision에 없던 파일(`.DS_Store`, 그림)은 이름 바꾸기를 막지 않는다.
   - **`shared/`에서 이름을 바꿨다**: 올라가는 것은 없다. 이름을 돌리면 다른 PC가 더한 파일이 놓인다. 다른 PC가 고친 파일은 앞의 내용인 채 "다름"(`changed here and left alone`)으로 남을 수 있고, 지운 파일은 **세지 않은 채** 남을 수 있다: 그 파일을 지우면 다음 look이 revision대로 맞춘다.
   - 그 안에 있던 보류 파일은 그대로 보류다. 다른 PC가 지운 파일과 충돌하던 파일은, 그 파일이나 윗 directory의 대소문자를 바꾸면 충돌이 아니라 **새 이름의 보류**로 나온다: 올리려면 `config add <새 이름>`이다.
-- **보류되었거나 다른 PC의 지움과 충돌하던 파일 자리에 directory를 만들었는데 그 안의 파일이 올라가지 않는다** (2026-12-27 추가): 그 directory를 Worker가 처음 본 때 안에 있던 파일은 `held`다(전부터 있던 것과 가를 수 없다). `config status`가 하나씩 말한다. `aeos-worker config add <path>`로 올린다. 그 뒤에 만든 파일은 저절로 올라간다.
+- **Worker가 한 번도 읽지 못한 보류된 이름(`config status`에 `file.unsafe`)을 읽을 수 있게 했더니 그 안의 파일이 모두 `held`다** (2026-12-27 추가): 처음부터 읽을 수 없던 directory였을 수 있어, 그 안에 있던 파일을 묻지 않고 올리지 않는다. 올릴 것을 `aeos-worker config add <path>`로 올린다. 그 뒤에 만든 파일은 저절로 올라간다. 읽은 적이 있는 보류된 파일이나 충돌하던 파일의 자리에 directory를 만들었으면 그 안의 파일은 여느 새 파일로 올라간다(충돌은 풀 때까지 남는다).
 
    `path.case_conflict`는 이 PC에서 새로 만든 파일이 revision의 다른 파일과 한 revision에 들어갈 수 없다는 뜻이다(대소문자만 다른 이름, 파일과 같은 이름의 directory): 이름을 바꾼다. 파일을 같은 이름의 directory로 바꾸려면 먼저 파일을 지우고, 삭제가 게시된 뒤에 directory를 만든다.
 - **`config status`에 `tree.too_large`인 파일이나 `the changes were refused (publish.too_large | publish.forbidden | tree.too_large)`가 있다**: revision 하나는 전체 16 MiB까지다. 큰 파일을 줄이거나 지운다. `publish.forbidden`은 주인이 그 scope에 게시할 권한이 없다는 답이다(역할·정책을 본다). 변경이 달라지거나 1시간이 지나면 다시 시도한다.
