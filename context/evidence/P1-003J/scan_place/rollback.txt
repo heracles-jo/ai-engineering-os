@@ -1,0 +1,31 @@
+the new build started, checked an upload and stopped
+== before going back: the new build once more, then the earlier one
+the new build was killed in a scan
+  copies: 1, records: 1
+the new build started, checked an upload and stopped
+  copies: 0, records: 0
+the old build started, checked an upload and stopped
+  copies: 0, records: 0
+== the earlier build runs already
+the new build was killed in a scan
+  copies: 1, records: 1
+the old build started, checked an upload and stopped
+  copies: 1, records: 1
+record: aeos-scan-00000000000000000000000000000000
+<work>/tmp/aeos-scan-00000000000000000000000000000000
+<work>/tmp/aeos-scan-other
+  copies: 2, records: 1
+== a temporary directory that cannot be looked into
+record: aeos-scan-00000000000000000000000000000000
+cannot look in: <work>/tmp
+  copies: 1, records: 1
+== and once it can: the record goes, the copy no record tells of is named
+<work>/tmp/aeos-scan-other
+  copies: 1, records: 0
+nothing is left
+  copies: 0, records: 0
+== not in the directory of the store, and with records that cannot be read
+cannot look in: scanner/ of this directory
+cannot look in: scanner/ of this directory
+the old build started, checked an upload and stopped
+done

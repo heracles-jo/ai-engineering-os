@@ -1,0 +1,39 @@
+TestOpenAsksForNoNameOthersCanTake
+== the code of dd2175c, macOS
+    scanplace_long_test.go:156: the store does not open: configrepo: the longest path a revision may have cannot be used in the temporary directory (TMPDIR): not a directory
+    scanplace_long_test.go:156: the store does not open: configrepo: the longest path a revision may have cannot be used in the temporary directory (TMPDIR): permission denied
+    scanplace_long_test.go:156: the store does not open: configrepo: the longest path a revision may have cannot be used in the temporary directory (TMPDIR): too many levels of symbolic links
+    scanplace_long_test.go:156: the store does not open: configrepo: the longest path a revision may have cannot be used in the temporary directory (TMPDIR): file name too long
+--- FAIL: TestOpenAsksForNoNameOthersCanTake (0.05s)
+    --- FAIL: TestOpenAsksForNoNameOthersCanTake/a_file (0.01s)
+    --- FAIL: TestOpenAsksForNoNameOthersCanTake/a_directory_nobody_may_look_into (0.01s)
+    --- FAIL: TestOpenAsksForNoNameOthersCanTake/a_link_to_itself (0.01s)
+    --- FAIL: TestOpenAsksForNoNameOthersCanTake/a_link_to_a_deep_directory (0.01s)
+== the code of dd2175c, Linux container
+    scanplace_long_test.go:156: the store does not open: configrepo: the longest path a revision may have cannot be used in the temporary directory (TMPDIR): not a directory
+    scanplace_long_test.go:156: the store does not open: configrepo: the longest path a revision may have cannot be used in the temporary directory (TMPDIR): permission denied
+    scanplace_long_test.go:156: the store does not open: configrepo: the longest path a revision may have cannot be used in the temporary directory (TMPDIR): too many levels of symbolic links
+--- FAIL: TestOpenAsksForNoNameOthersCanTake (0.38s)
+    --- FAIL: TestOpenAsksForNoNameOthersCanTake/a_file (0.01s)
+    --- FAIL: TestOpenAsksForNoNameOthersCanTake/a_directory_nobody_may_look_into (0.00s)
+    --- FAIL: TestOpenAsksForNoNameOthersCanTake/a_link_to_itself (0.00s)
+    --- PASS: TestOpenAsksForNoNameOthersCanTake/a_link_to_a_deep_directory (0.29s)
+== the code of this change, macOS
+--- PASS: TestOpenAsksForNoNameOthersCanTake (2.75s)
+    --- PASS: TestOpenAsksForNoNameOthersCanTake/a_link_to_itself (0.75s)
+    --- PASS: TestOpenAsksForNoNameOthersCanTake/a_link_to_a_deep_directory (0.66s)
+    --- PASS: TestOpenAsksForNoNameOthersCanTake/a_file (0.65s)
+    --- PASS: TestOpenAsksForNoNameOthersCanTake/a_directory_nobody_may_look_into (0.67s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	3.336s
+== the code of this change, Linux container
+--- PASS: TestOpenAsksForNoNameOthersCanTake (0.43s)
+    --- PASS: TestOpenAsksForNoNameOthersCanTake/a_link_to_itself (0.13s)
+    --- PASS: TestOpenAsksForNoNameOthersCanTake/a_link_to_a_deep_directory (0.09s)
+    --- PASS: TestOpenAsksForNoNameOthersCanTake/a_file (0.09s)
+    --- PASS: TestOpenAsksForNoNameOthersCanTake/a_directory_nobody_may_look_into (0.08s)
+== mutants (python3 context/evidence/P1-003J/scan_place/mutations.py with these labels)
+control: pass
+the name is known before: detected TestOpenAsksForNoNameOthersCanTake
+a start does not look whether the longest path fits: detected TestAFileGitleaksCannotOpenIsNotAccepted
+a start asks for a name that is known before: detected TestOpenAsksForNoNameOthersCanTake
+3/3 detected

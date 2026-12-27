@@ -7,6 +7,7 @@ package dirlock
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"time"
 )
@@ -43,6 +44,24 @@ func Lock(ctx context.Context, dir, file string) (unlock func(), err error) {
 	if err != nil {
 		return nil, err
 	}
+	return l.take(ctx)
+}
+
+// LockOpen is Lock for a directory the caller has open. The lock is that of
+// d itself: no name is opened again, and what has d's name by now does not
+// matter. d stays open and the caller's, and is closed after unlock. On
+// Windows the lock is that of the file file in the directory that has d's
+// name, and whether that still is d is for the caller to see.
+func LockOpen(ctx context.Context, d *os.File, file string) (unlock func(), err error) {
+	l, err := of(d, file)
+	if err != nil {
+		return nil, err
+	}
+	return l.take(ctx)
+}
+
+// take waits for the lock as Lock says.
+func (l *lock) take(ctx context.Context) (unlock func(), err error) {
 	for {
 		ok, err := l.try()
 		if err != nil {

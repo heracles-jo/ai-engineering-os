@@ -1,0 +1,14 @@
+control: pass
+the lock is free before the removal: detected TestALayoutIsHeldUntilItIsGone
+the directory stays open: detected TestNoDescriptorStaysOpen
+the lock is never released: detected TestARemovalThatFailedIsNotRepeatedWithoutTheLock
+the record goes though the layout stays: detected TestARemovalThatFailedIsNotRepeatedWithoutTheLock
+no sweep before the self-test: detected TestAStartSweepsOnce
+a start sweeps twice: detected TestAStartSweepsOnce
+a running server does not sweep: detected TestTheSweepRemovesAnAbandonedLayout
+an upload waits for the sweep: detected TestTheSweepRemovesAnAbandonedLayout
+a start's sweep goes on after its cancellation: detected TestWaitingForTheRecordsEndsWithACancellation
+a sweep waits for each record: detected TestWaitingForTheRecordsEndsWithACancellation
+a removal is repeated without the lock: detected TestAStartSweepsOnce
+the self-test does not look at its place again: detected TestTheSelfTestLooksAtItsPlaceAgain
+12/12 detected
