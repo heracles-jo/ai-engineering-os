@@ -184,6 +184,7 @@ test의 commit이 고친 commit보다 앞이고 고치기 전의 code에서 실�
 | R9-M4 두 Mac의 시간 | | 없음 | **열려 있다** |
 | sweep의 추가 확인 X16-1: 보류된 이름이 철자가 바뀌며 버려진다. 그 둘째 구멍: 다른 PC의 지움과 충돌하던 파일이 새 이름으로 게시된다 | 재현 | `2f24daf` | `8b095d3`: `TestR15WhatIsHeldIsHeldInAnyCase` |
 | X16-2: 거부된 파일의 자리에 directory를 만들면 `file.unsafe`가 남는다 | 재현 | `a45dd6b` | `d6bf515`: `TestR15WhatStandsAtANameTheRecordKnows` |
+| X16-4: 다른 PC가 `dir/v.md`를 고친 뒤 여기서 `dir`를 `Dir`로 바꾸고, 그 뒤 다른 PC가 그 파일을 지우면 `Dir/v.md`가 앞의 내용으로 게시된다. `9c755cb`와 main도 같다 | sweep이 재현했다(구현자는 돌리지 않았다) | 없음 | **열려 있다**: 다른 철자의 이름에 대한 규칙 하나를 따로 설계한다 |
 | 이 회차의 고침(`0c9d27e`, `2f24daf`)이 여느 새 파일을 기다리게 했다 | 재현 | `34809d8` | `915a42a`: 같은 표의 두 칸 |
 
 **내가 낸 실수 하나**: `1c68620`은 지워진 파일의 자리에 link가 있으면 그 경로를 보류로 적었다. `358acff`가 고쳤다(`TestR15WhatIsNoFileIsNotHeldForOneRemovedThere`, 고치기 전에 실패).
