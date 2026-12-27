@@ -2842,7 +2842,7 @@ func (t tree) keepLeft(a application) error {
 // directory than the one the scope has now; it is left for that one.
 var errOtherDirectory = errors.New("configsync: an application that did not end was made in another directory than the one given for this scope: nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut)
 
-// started writes the head of the journal j under dir, starts its log, and
+// started starts the log of the journal j under dir, writes its head, and
 // begins placing (tree.begin); marked says whether the Worker marks the
 // directory (tree.bind). Where it cannot begin, nothing of the
 // journal stays, unless the beginning already kept something aside under
@@ -2857,11 +2857,12 @@ func (t tree) started(dir string, j *journal, marked bool) (*placer, *fileLog, e
 	if err := t.bind(j, marked); err != nil {
 		return nil, nil, err
 	}
-	if err := j.save(dir); err != nil {
-		return nil, nil, err
-	}
 	log, err := createLog(dir, gen)
 	if err != nil {
+		return nil, nil, errors.Join(err, removeJournal(dir))
+	}
+	if err := j.save(dir); err != nil {
+		log.close()
 		return nil, nil, errors.Join(err, removeJournal(dir))
 	}
 	log.nosync = log.nosync || t.unsynced

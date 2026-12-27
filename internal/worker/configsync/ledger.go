@@ -407,9 +407,11 @@ type fileLog struct {
 }
 
 // createLog starts the log of the journal whose mark is gen, empty, and
-// makes that durable: its head is written already. A log left by a
-// journal before (its head went first) is emptied here, and whatever of
-// it a stop leaves is not this journal's by its mark (replay).
+// makes that durable: before its head is written (started), so that a head
+// without a log is damage (loadJournal), and is not read as one of which
+// nothing was done. A log left by a journal before (its head went first) is
+// emptied here, and whatever of it a stop leaves is not this journal's by its
+// mark (replay).
 func createLog(dir, gen string) (*fileLog, error) {
 	f, err := os.OpenFile(filepath.Join(dir, logFile), os.O_WRONLY|os.O_CREATE|os.O_TRUNC|os.O_APPEND, 0o600)
 	if err != nil {
@@ -532,8 +534,9 @@ func syncDir(dir string) error {
 }
 
 // errDamaged: the log of a journal has a line that is no record of it
-// with records of it after: it was not cut short by a stop.
-var errDamaged = errors.New("configsync: the journal's log is damaged: it is not read, and nothing is added to it: " + wayOut)
+// with records of it after, so it was not cut short by a stop; or there is no
+// log beside its head, and a stop leaves none so (createLog, removeJournal).
+var errDamaged = errors.New("configsync: the journal's log is damaged or gone: it is not read, and nothing is added to it: " + wayOut)
 
 // replay reads the records of a log into j, and returns how much of raw
 // they are. A record is of j only with its mark (Gen): a log none of whose
@@ -770,7 +773,9 @@ func loadJournal(dir string) (*journal, error) {
 	// read, they were cut off by the next recovery, and with them what
 	// that one owed (Codex R5-M1 in the eighth review).
 	raw, err := os.ReadFile(filepath.Join(dir, logFile))
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if gone := errors.Is(err, fs.ErrNotExist); gone && j.Version != 1 {
+		return nil, errDamaged
+	} else if err != nil && !gone {
 		return nil, err
 	}
 	n, err := j.replay(raw)
@@ -782,7 +787,7 @@ func loadJournal(dir string) (*journal, error) {
 }
 
 // save writes the head of the journal (what is planned), durably. What is
-// done is written to the log (createLog).
+// done is written to the log, which is there before the head is (createLog).
 func (j *journal) save(dir string) error {
 	return writeJSON(filepath.Join(dir, journalFile), j)
 }

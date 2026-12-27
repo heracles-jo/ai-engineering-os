@@ -443,6 +443,11 @@ func TestAJournalOfAFinishedApplicationIsDropped(t *testing.T) {
 	dir := filepath.Join(e.stateDir, ledgerDir, e.shared.ID)
 	j := journal{Version: journalVersion, FromCommit: "0000000000000000000000000000000000000000", ToCommit: l.GitCommit,
 		Changes: []change{{Path: "a.md", Before: sha256Hex([]byte("a1\n")), After: sha256Hex([]byte("a2\n"))}}}
+	log, err := createLog(dir, j.Gen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log.close()
 	if err := j.save(dir); err != nil {
 		t.Fatal(err)
 	}

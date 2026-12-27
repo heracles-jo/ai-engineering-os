@@ -102,7 +102,8 @@ func TestR4CodexH10ARecordAfterATornLineIsRead(t *testing.T) {
 
 // Codex R4-H10, second observation (Claude R4-L3). The head of a journal
 // was removed and a stop left its log; the next application wrote its
-// head and stopped before it started its log anew. The log is of another
+// head and stopped before it started its log anew (the order of before; the
+// log is started first now). The log is of another
 // journal: nothing of it is read under the new head.
 func TestR4CodexH10TheLogOfAnotherJournalIsNotRead(t *testing.T) {
 	t.Parallel()
@@ -168,10 +169,27 @@ func TestR4CodexH10ALogDamagedInTheMiddleIsRefused(t *testing.T) {
 // journal can be cut (ADR-037 A 10).
 func TestR4WhatAStartReadsOfAJournalCutAnywhere(t *testing.T) {
 	t.Parallel()
-	t.Run("the head written, no log yet", func(t *testing.T) {
+	t.Run("the log started, no head yet", func(t *testing.T) {
 		t.Parallel()
 		_, _, state := r4Tree(t, nil)
-		head := journal{Version: journalVersion, FromCommit: "from", ToCommit: "to", Changes: []change{{Path: "a.md"}}}
+		log, err := createLog(state, "0123456789abcdef")
+		if err != nil {
+			t.Fatal(err)
+		}
+		log.close()
+		if j, err := loadJournal(state); err != nil || j != nil {
+			t.Fatalf("a log without its head is read as a journal: %+v, %v", j, err)
+		}
+	})
+	t.Run("the head written, nothing in the log", func(t *testing.T) {
+		t.Parallel()
+		_, _, state := r4Tree(t, nil)
+		log, err := createLog(state, "0123456789abcdef")
+		if err != nil {
+			t.Fatal(err)
+		}
+		log.close()
+		head := journal{Version: journalVersion, Gen: "0123456789abcdef", FromCommit: "from", ToCommit: "to", Changes: []change{{Path: "a.md"}}}
 		if err := head.save(state); err != nil {
 			t.Fatal(err)
 		}
