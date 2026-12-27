@@ -136,6 +136,7 @@ func TestR12ARevisionThatWouldMoveWhatNothingSaysTheTimeOfIsRefused(t *testing.T
 					sc = e.personal
 				}
 				e.plane.scopes = []*Scope{sc}
+				e.apart()
 				e.plane.publish(sc, map[string]string{"a.md": "A\n", "d/b.md": "b1\n"})
 				e.looks(2)
 				e.untold(kind, e.path(kind+"/"+c.at))
@@ -198,6 +199,7 @@ func TestR12TheQuestionAsksWhenThingsAreMade(t *testing.T) {
 			if err != nil || of == "" {
 				t.Fatalf("the birth time of the directory: %q, %v", of, err)
 			}
+			pastTime(t, of)
 			bornOther.Store(dir, func(b string) string {
 				if b == of {
 					return c.itself(b)

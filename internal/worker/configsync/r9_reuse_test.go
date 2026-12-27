@@ -363,6 +363,7 @@ func (e *env) madeAt(kind, name, at string) {
 	if err != nil || was == "" {
 		e.t.Fatalf("the birth time of %s: %q, %v", name, was, err)
 	}
+	pastTime(e.t, was)
 	scope := e.path(kind)
 	bornOther.Store(scope, func(born string) string {
 		if born == was {
@@ -371,6 +372,50 @@ func (e *env) madeAt(kind, name, at string) {
 		return born
 	})
 	e.t.Cleanup(func() { bornOther.Delete(scope) })
+}
+
+// apart has the Worker make each file and directory of an application at a time
+// of its own, until the test sets another fault: what madeAt then has the file
+// system say of one of them is not said of the next (pastTime).
+func (e *env) apart() {
+	e.syncer.fault = func(step, _ string) error {
+		if step == "stage" || step == "mkdir" {
+			p := filepath.Join(e.t.TempDir(), "now")
+			if err := os.WriteFile(p, nil, 0o600); err != nil {
+				return err
+			}
+			now, err := bornNamed(p)
+			if err != nil {
+				return err
+			}
+			pastTime(e.t, now)
+		}
+		return nil
+	}
+}
+
+// pastTime returns once a file made now is made at another time than born.
+// Linux gives the time of a clock that goes on in steps (ext4, tmpfs and
+// overlayfs: 1 to 10 ms, by the kernel), so files made one after the other
+// have one time. What a test has the file system say of an object goes by its
+// time: said of the files of the question to the file system too, made right
+// after it, it had the scope refused.
+func pastTime(t *testing.T, born string) {
+	t.Helper()
+	dir := t.TempDir()
+	for n := range 1000 {
+		p := filepath.Join(dir, fmt.Sprint(n))
+		if err := os.WriteFile(p, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if now, err := bornNamed(p); err != nil {
+			t.Fatal(err)
+		} else if now != born {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatalf("the clock of the file system does not go on from %s", born)
 }
 
 // untold is madeAt of an object nothing says the time of.

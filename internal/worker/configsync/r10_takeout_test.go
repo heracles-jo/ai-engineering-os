@@ -281,7 +281,12 @@ func TestR12NothingInTheStagingDirectoryMakesTheWorkersRemovalTheUsers(t *testin
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			three := map[string]string{"a.md": "A\n", "b.md": "B\n", "c.md": "C\n"}
-			e, _, _ := atFirstOwn(t, three, map[string]string{"c.md": "C\n"})
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.apart()
+			e.plane.publish(e.personal, three)
+			e.looks(2)
+			e.plane.publish(e.personal, map[string]string{"c.md": "C\n"})
 			staging := e.path("personal/" + tmpDir)
 			lose := e.flushedLog(e.personal)
 			if !e.stopAt(func(step, p string) error {
