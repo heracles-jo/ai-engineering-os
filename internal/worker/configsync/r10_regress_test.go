@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -21,10 +22,24 @@ import (
 // where it knows none (a step that never went through them), the identity
 // told is all there is, with when the directory was made: the directory
 // somebody made at the name while the removal was being told stays, with
-// the one moved aside or removed (Codex R10-M3 in the eleventh review).
+// the one moved aside or removed (Codex R10-M3 in the eleventh review). Each
+// of the two is enough: a directory made in the same tick of the file
+// system's clock has the time of the one told, and another identity (R10-M3
+// in the thirteenth: with two times, nothing asked for the identity).
 func TestR10ARemovalIsOfTheDirectoryThatWasTold(t *testing.T) {
 	t.Parallel()
+	t.Run("another number, made at another time", func(t *testing.T) { removalOfTheDirectoryTold(t, false, false) })
+	t.Run("another number, made at the same time", func(t *testing.T) { removalOfTheDirectoryTold(t, false, true) })
+	t.Run("the same number, made at another time", func(t *testing.T) { removalOfTheDirectoryTold(t, true, false) })
+}
+
+func removalOfTheDirectoryTold(t *testing.T, sameNumber, sameTime bool) {
+	t.Parallel()
 	dir := t.TempDir()
+	if sameTime {
+		bornOther.Store(dir, func(string) string { return bornText(5, 0) })
+		t.Cleanup(func() { bornOther.Delete(dir) })
+	}
 	d := filepath.Join(dir, "d")
 	if err := os.Mkdir(d, 0o755); err != nil {
 		t.Fatal(err)
@@ -35,15 +50,21 @@ func TestR10ARemovalIsOfTheDirectoryThatWasTold(t *testing.T) {
 	}
 	defer root.Close()
 	var there uint64
+	id := trueID(t, d)
 	tr := tree{root: root, unsynced: true, fault: func(step, p string) error {
 		if step != "note" || p != "d" || there != 0 {
 			return nil
 		}
+		// A tick of the clock of a file system that counts in ticks.
+		time.Sleep(20 * time.Millisecond)
 		// The first stays, aside: another number on every system.
 		if err := errors.Join(os.Rename(d, filepath.Join(dir, "aside")), os.Mkdir(d, 0o755)); err != nil {
 			t.Error(err)
 		}
 		there = dirIno(t, d)
+		if sameNumber {
+			readAs(t, d, id)
+		}
 		return nil
 	}}
 	st := &step{}
