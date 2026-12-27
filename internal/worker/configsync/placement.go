@@ -1752,8 +1752,15 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		case x.o.ID == "" && !live && there.o.ID != "":
 			// Nothing came out that is there, and the path holds what the
 			// user put there: before the move, which was not made then, or
-			// after it. An ordinary change either way.
-			if kind == moveDraw {
+			// after it. An ordinary change either way. But the file the
+			// Worker is to take back may still be there, where only its
+			// time of making is not the one recorded: whose it is nobody
+			// can tell, and it is not the user's by default (Codex R13-H1).
+			switch {
+			case kind != moveDraw:
+			case there.uncertainly(&from):
+				st.Uncertain, st.Mine = true, there.o.Sum
+			default:
 				st.User, st.Placed = &there.o, nil
 			}
 		case x.o.ID == "" || there.is(&from):
