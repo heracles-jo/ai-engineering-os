@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -113,6 +114,14 @@ func TestR21AFailedLookTellsWhatItListed(t *testing.T) {
 		"its directory cannot be listed": {path: "d/n.md", ended: true,
 			meanwhile: func(at string) error { return os.Chmod(filepath.Dir(at), 0) },
 			back:      func(at string) error { return os.Chmod(filepath.Dir(at), 0o755) }},
+		"the directory of a removed file cannot be listed": {path: "d/r.md", ended: true,
+			first: func(h *quietEnv) {
+				h.plane.publish(h.personal, map[string]string{"notes.md": "v1\n", "d/r.md": "r\n", "d/s.md": "s\n"})
+				h.mustOnce()
+				h.remove("personal/d/r.md")
+			},
+			meanwhile: func(at string) error { return os.Chmod(filepath.Dir(at), 0) },
+			back:      func(at string) error { return os.Chmod(filepath.Dir(at), 0o755) }},
 		"a removed file is there again": {path: "notes.md", ended: true,
 			first:     func(h *quietEnv) { h.remove("personal/notes.md") },
 			meanwhile: func(at string) error { return os.WriteFile(at, []byte("v1\n"), 0o644) },
@@ -124,7 +133,8 @@ func TestR21AFailedLookTellsWhatItListed(t *testing.T) {
 	} {
 		t.Run(what, func(t *testing.T) {
 			t.Parallel()
-			if what == "its directory cannot be listed" && os.Geteuid() == 0 {
+			unlisted := strings.HasSuffix(what, "cannot be listed")
+			if unlisted && os.Geteuid() == 0 {
 				t.Skip("as root every directory can be listed")
 			}
 			h := newQuietEnv(t)
@@ -151,12 +161,12 @@ func TestR21AFailedLookTellsWhatItListed(t *testing.T) {
 			// nothing else. What is in d it says only where d itself is not
 			// what it was.
 			h.syncer.observe = func(_, p string) error {
-				if p == "a.md" && what != "its directory cannot be listed" || p == "z.md" {
+				if p == "a.md" && !unlisted || p == "z.md" {
 					return errors.New("input/output error")
 				}
 				return nil
 			}
-			if what == "its directory cannot be listed" {
+			if unlisted {
 				h.write("personal/z.md", "after d\n")
 			}
 			h.c.pass(4 * time.Second)

@@ -487,7 +487,7 @@ func TestR21WhatARemovalWaitsForOverAStart(t *testing.T) {
 				e.restart()
 				return err
 			}, waits: map[string]string{"q.md": "h.md"}},
-		"M2: two moved into a held directory, waited, one edited, started": {root: true,
+		"M3: two moved into a held directory, waited, one edited, started": {root: true,
 			files: map[string]string{"p.md": "P\n", "q.md": "Q\n"}, held: map[string]string{"d/i.md": "i\n"},
 			first: func(e *env) error { return hidden(e, "d", 0) },
 			do: func(e *env) error {
@@ -497,7 +497,7 @@ func TestR21WhatARemovalWaitsForOverAStart(t *testing.T) {
 				e.restart()
 				return err
 			}, waits: map[string]string{"p.md": "d/p.md", "q.md": "d/q.md"}},
-		"M3: moved, waited, not to be read, started": {root: true,
+		"M2: moved, waited, not to be read, started": {root: true,
 			files: map[string]string{"q.md": "Q\n"}, held: map[string]string{"h.md": "held\n"},
 			do: func(e *env) error {
 				err := onto(e, "q.md", "h.md")
