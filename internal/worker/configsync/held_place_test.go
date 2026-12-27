@@ -266,3 +266,143 @@ func TestARevisionWhileADirectoryIsAtAHeldName(t *testing.T) {
 		})
 	}
 }
+
+// The limit of that (ADR-037, as ADR-016 decision 2 says, and as on main): with
+// nothing at the name for a look the file is held no more. Put back it goes out,
+// and nobody asked for it. A name that stays held would take more: an agreed
+// file that is given the name later, and edited, would wait there while the
+// removal of its old name goes out, and the other PCs would lose it. Here the
+// two go together, however it is done.
+func TestAHeldFileThatWasAwayIsANewFile(t *testing.T) {
+	t.Parallel()
+	base := map[string]string{"q.md": "agreed\n", "z.md": "z\n"}
+	edited := with(base, "q.md", "", "w.md", "agreed, edited\n")
+	for name, c := range map[string]struct {
+		put  func(e *env, at, away string) error
+		sent map[string]string
+	}{
+		"put back": {func(_ *env, at, away string) error {
+			return os.Rename(away, at)
+		}, with(base, "w.md", "mine\n")},
+		"an agreed file renamed to it and edited, the Worker being off": {func(e *env, at, _ string) error {
+			e.restart()
+			return errors.Join(os.Rename(e.path("personal/q.md"), at), os.WriteFile(at, []byte("agreed, edited\n"), 0o644))
+		}, edited},
+		"an agreed file saved under it, and removed some looks later": {func(e *env, at, _ string) error {
+			err := os.WriteFile(at, []byte("agreed, edited\n"), 0o644)
+			e.looks(3)
+			return errors.Join(err, os.Remove(e.path("personal/q.md")))
+		}, edited},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			at, away := e.path("personal/w.md"), e.path("away")
+			e.write("personal/w.md", "mine\n")
+			e.plane.publish(e.personal, base)
+			e.looks(2)
+			if err := os.Rename(at, away); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(1)
+			if held, why := e.heldNow(), e.unsynced(); len(held)+len(why) != 0 {
+				t.Errorf("with nothing there held %v, the status says %v", held, why)
+			}
+			if err := c.put(e, at, away); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(4)
+			if got := e.sentOf(); !maps.Equal(got, c.sent) || len(e.unsynced()) != 0 {
+				t.Errorf("published %v, want %v; the status says %v", got, c.sent, e.unsynced())
+			}
+		})
+	}
+}
+
+// And so it does where another PC has filled the name meanwhile: the file put
+// back over that is an edit of it, also where that was removed again first, here
+// or there. On main it is the same.
+func TestAHeldFilePutBackWhereTheRevisionHadOne(t *testing.T) {
+	t.Parallel()
+	base := map[string]string{"z.md": "z\n"}
+	for name, first := range map[string]func(e *env){
+		"over it":                   func(*env) {},
+		"it was removed here first": func(e *env) { e.remove("personal/w.md") },
+		"it was removed there first": func(e *env) {
+			e.plane.publish(e.personal, base)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			at, away := e.path("personal/w.md"), e.path("away")
+			e.write("personal/w.md", "mine\n")
+			e.plane.publish(e.personal, base)
+			e.looks(2)
+			if err := os.Rename(at, away); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(1)
+			e.plane.publish(e.personal, with(base, "w.md", "theirs\n"))
+			e.looks(2)
+			if got := fileHoldsOrNone(e.path("personal"), "w.md"); got != "theirs\n" {
+				t.Fatalf("w.md holds %q", got)
+			}
+			first(e)
+			e.looks(3)
+			if err := os.Rename(away, at); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(4)
+			if got := e.sentOf()["w.md"]; got != "mine\n" {
+				t.Errorf("published %q, held %v", got, e.heldNow())
+			}
+		})
+	}
+}
+
+// The same limit where the file system has room for a name in two cases. The
+// file that waited is away while W.md is there, and is back after that or beside
+// it: it goes out. (On main too after a W.md of a revision. Beside a W.md that
+// was made here main sends that one, and what waited stays for its name; here it
+// is the other way round, for W.md may be what waited, in another case.)
+func TestAHeldFileThatWasAwayWhileAnotherCaseOfItWasThere(t *testing.T) {
+	t.Parallel()
+	if caseBlind(t) {
+		t.Skip("this file system takes the two names for one")
+	}
+	base := map[string]string{"z.md": "z\n"}
+	for _, revision := range []bool{true, false} {
+		t.Run(fmt.Sprintf("a revision's %v", revision), func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			at, away := e.path("personal/w.md"), e.path("away")
+			e.write("personal/w.md", "mine\n")
+			e.plane.publish(e.personal, base)
+			e.looks(2)
+			if err := os.Rename(at, away); err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]string{}
+			if revision {
+				e.plane.publish(e.personal, with(base, "W.md", "theirs\n"))
+				e.looks(2)
+				e.plane.publish(e.personal, base)
+			} else {
+				e.write("personal/W.md", "new\n")
+				want["W.md"] = whyHeld
+			}
+			e.looks(2)
+			if err := os.Rename(away, at); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(4)
+			if got := e.sentOf(); !maps.Equal(got, with(base, "w.md", "mine\n")) || !maps.Equal(e.unsynced(), want) {
+				t.Errorf("published %v, the status says %v, want %v", got, e.unsynced(), want)
+			}
+		})
+	}
+}
