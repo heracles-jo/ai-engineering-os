@@ -246,6 +246,24 @@ func TestR21ALinkOfWhatWasRemovedIsAFileAsAnyOther(t *testing.T) {
 	}
 }
 
+// 'config add' of a directory and of a file in it, in one command: each is named
+// once in the answer.
+func TestADirectoryAndAFileInItAreAddedOnce(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.write("personal/w.md", "mine\n")
+	e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+	e.looks(2)
+	e.remove("personal/w.md")
+	e.write("personal/w.md/first.md", "1\n")
+	e.looks(2)
+	added, err := Add(context.Background(), e.stateDir, []string{"w.md", "w.md/first.md"}, false)
+	if want := []string{"w.md/", "w.md/first.md"}; err != nil || !slices.Equal(added, want) {
+		t.Errorf("added %v, %v; want %v", added, err, want)
+	}
+}
+
 // 'config add' of two names of one file that wait: both, named together or with
 // --all. One alone is refused, and the text says that both can be named. With
 // --all what cannot be added is said, and is not passed over (X20-1).
