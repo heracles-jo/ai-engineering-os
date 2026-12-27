@@ -70,8 +70,7 @@ var mayFail = map[string]string{
 	// The Worker's own copies of what the Control Plane or git has.
 	"sync.go keptBundle keyfile.Read":        "no: the proposal is built again",
 	"sync.go sentBundle keyfile.Read":        "no: the proposal is built again",
-	"sync.go dropSent os.Lstat":              "a bundle that stays is replaced by the next",
-	"sync.go dropSent os.Remove":             "a bundle that stays is replaced by the next",
+	"sync.go sentLeft os.Lstat":              "a bundle that stays is replaced by the next",
 	"propose.go dropKept os.RemoveAll":       "a copy that stays is read by its digest, and goes with the next journal",
 	"propose.go dropCrashReports os.ReadDir": "a report that stays is found by the next look",
 	"propose.go dropCrashReports os.Remove":  "a report that stays is found by the next look",

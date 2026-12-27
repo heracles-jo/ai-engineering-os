@@ -844,8 +844,17 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	}}
 	t.saw = func(t tree, p, found string, stamp fileStamp) { s.saw(t, sc.ID, p, found, stamp) }
 	r := repo{git: s.git, dir: filepath.Join(dir, repoDir)}
-	if err := r.ensure(ctx); err != nil {
+	if made, err := r.there(); err != nil {
 		return err
+	} else if !made {
+		// Asked for as anything a look does, though it is the Worker's own
+		// (Codex R16-M2).
+		if stop, err := allowed(); stop {
+			return err
+		}
+		if err := r.create(ctx); err != nil {
+			return err
+		}
 	}
 	// An application that did not end is undone before anything else:
 	// once per retry time, as every write here (stalled). While a failure
@@ -1162,8 +1171,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// The bundle kept of a proposal is what is sent again while its
 		// answer is not known. Once no proposal waits for one it has no
 		// use, and does not stay (Codex §7 of the fourth review).
-		if len(l.proposals()) == 0 {
-			dropSent(dir)
+		if len(l.proposals()) == 0 && sentLeft(dir) {
+			if stop, err := allowed(); stop {
+				return err
+			}
+			_ = os.Remove(filepath.Join(dir, sentFile))
 		}
 		report.Drift, report.Pending, report.Unsynced = lc.drift, len(lc.changes), len(lc.unsynced)
 		report.Conflicts = l.conflicts()
@@ -2133,13 +2145,11 @@ func keepSent(dir string, bundle []byte) error {
 	return keyfile.Replace(at, bundle)
 }
 
-// dropSent removes the bundle kept of a proposal (sentFile), when it is a
-// file.
-func dropSent(dir string) {
-	at := filepath.Join(dir, sentFile)
-	if info, err := os.Lstat(at); err == nil && info.Mode().IsRegular() {
-		_ = os.Remove(at)
-	}
+// sentLeft says whether a bundle kept of a proposal (sentFile) is there, as a
+// file. One that cannot be looked at is not removed.
+func sentLeft(dir string) bool {
+	info, err := os.Lstat(filepath.Join(dir, sentFile))
+	return err == nil && info.Mode().IsRegular()
 }
 
 // keptBundle says whether a bundle of a proposal is kept (sentFile) and

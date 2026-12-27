@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -70,11 +71,21 @@ func saidNo(ctx context.Context, err error) bool {
 	return ctx.Err() == nil && errors.As(err, &failed) && errors.As(failed.Err, &exit) && exit.ExitCode() > 0
 }
 
-// ensure creates the repository when it is not there.
-func (r repo) ensure(ctx context.Context) error {
-	if _, err := os.Stat(filepath.Join(r.dir, "HEAD")); err == nil {
-		return nil
+// there says whether there is a repository. One that cannot be looked at is an
+// error, and never none.
+func (r repo) there() (bool, error) {
+	switch _, err := os.Stat(filepath.Join(r.dir, "HEAD")); {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return false, nil
+	default:
+		return false, fmt.Errorf("configsync: look at the repository: %w", err)
 	}
+}
+
+// create makes the repository, which is not there.
+func (r repo) create(ctx context.Context) error {
 	tmp, err := os.MkdirTemp(filepath.Dir(r.dir), ".new-")
 	if err != nil {
 		return fmt.Errorf("configsync: create the repository: %w", err)
