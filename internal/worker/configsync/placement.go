@@ -760,6 +760,35 @@ func (pr *prepared) close() {
 	pr.cand.close()
 }
 
+// dated is errNoBirth where nothing says when a file at the path of a
+// change, or a directory on the way to one, was made: asked of the whole
+// plan before anything of it is begun, so that no journal is written and
+// nothing is moved, and moved back, for a revision that is refused (Codex
+// R13-M1). What loses its time between that and its turn is found where the
+// change is judged (looked, prepare): it is not moved, and the changes made
+// before it are undone.
+func (t tree) dated(changes []change) error {
+	asked := map[string]bool{}
+	for _, c := range changes {
+		for _, at := range append(levels(c.Path), c.Path) {
+			if asked[at] {
+				continue
+			}
+			asked[at] = true
+			o, err := t.entry(at)
+			switch {
+			case errors.Is(err, fs.ErrNotExist), errors.Is(err, errUnsafePath):
+				// Judged where the change is.
+			case err != nil:
+				return err
+			case o.Born == "":
+				return errNoBirth
+			}
+		}
+	}
+	return nil
+}
+
 // commit makes the changes. The paths are judged and their moves recorded
 // a batch at a time, with one durable write of the journal for the batch,
 // then each is made. Where any change cannot be made the application

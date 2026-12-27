@@ -2619,7 +2619,13 @@ func (t tree) apply(a application, j *journal) error {
 // comes back with a journal it left for somebody else without a word, or
 // goes on with what it held of the record (the invariant of stopped; the
 // application did so, files written again and the command did not).
+//
+// Nothing of the run is begun where the plan would move what nothing says
+// the time of (dated).
 func (t tree) begun(a application, j *journal) (*placer, *fileLog, error) {
+	if err := t.dated(j.Changes); err != nil {
+		return nil, nil, err
+	}
 	p, log, err := t.started(a.dir, j, a.l.marked())
 	var stays *errJournalStays
 	if errors.As(err, &stays) {
