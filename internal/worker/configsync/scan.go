@@ -779,12 +779,14 @@ func (t tree) goesOver(l *ledger, p string, walked map[string]string) {
 
 // fresh says that what is found at q now, at the held name p or below it, is
 // not what waits at p, but a new file: a look saw since that p had no file, and
-// this has neither its content nor its identity. What waits may be anything where
-// it could not be read, or was gone already when the process began; and so may
-// what cannot be read now.
+// this has neither its content nor its identity. Where the system names no
+// identity (fileID) the content alone tells. What waits may be anything where it
+// could not be read, or was gone already when the process began; and so may what
+// cannot be read now.
 func (t tree) fresh(p, q, now string) bool {
 	was := t.last[p]
-	return was.gone && was.sum != "" && now != was.sum && now != unsafe && t.ids[q] != was.id
+	same := now == was.sum || was.id != "" && t.ids[q] == was.id
+	return was.gone && was.sum != "" && now != unsafe && !same
 }
 
 // sighting is what the surveys remember of a file of the revision: its identity
