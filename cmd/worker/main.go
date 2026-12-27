@@ -166,16 +166,26 @@ func transportFlag(cmd *cobra.Command, value *string) {
 }
 
 // askFileSystems adds to scopes which of them the Worker refuses for the
-// file system of their directory. Where that could not be asked (a Worker
-// held the lock of the state directory all the while) the status says so
-// and goes on with what it read.
+// file system of their directory. Where that could not be asked the status
+// says why (notAsked) and goes on with what it read.
 func askFileSystems(cmd *cobra.Command, stateDir string, scopes []configsync.ScopeStatus) []configsync.ScopeStatus {
 	asked, err := configsync.AskFileSystems(cmd.Context(), stateDir, scopes)
 	if err != nil {
-		fmt.Fprintln(cmd.OutOrStdout(), "Configuration: whether the file system of the sync directory can be synced was not asked this time (the Worker is at work); run the command again")
+		fmt.Fprint(cmd.OutOrStdout(), notAsked(err))
 		return scopes
 	}
 	return asked
+}
+
+// notAsked says that the file systems were not asked, for err: a Worker held
+// the lock of the state directory all the while, or what the Worker stored
+// there could not be read.
+func notAsked(err error) string {
+	why := "the Worker is at work"
+	if !errors.Is(err, configsync.ErrBusy) {
+		why = "what the Worker stored could not be read: " + err.Error()
+	}
+	return "Configuration: whether the file system of the sync directory can be synced was not asked this time (" + why + "); run the command again\n"
 }
 
 func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {

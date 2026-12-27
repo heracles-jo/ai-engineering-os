@@ -56,21 +56,28 @@ type Unsupported struct {
 // there: dir is the directory of the scope's records, "" where it has none.
 func refusalIn(code, scopeID, kind, dir, target string, t tree) Unsupported {
 	u := Unsupported{Code: code, ScopeID: scopeID, Kind: kind, Dir: target}
-	if dir != "" {
-		if j, err := loadJournal(dir); j != nil || err != nil {
-			// One that cannot be read is there too.
-			u.Journal = true
-			if err != nil {
-				u.Unread = withWayOut(err)
-			}
-		}
-	}
+	u.Journal, u.Unread = journalIn(dir)
 	// One that cannot be looked at is there too: a look asks what it may do
 	// before it takes anything up (takesUp; Codex R15-H8).
 	if _, err := t.lstat(tmpDir); !errors.Is(err, fs.ErrNotExist) {
 		u.Staged = true
 	}
 	return u
+}
+
+// journalIn says whether the journal of an application that did not end is
+// left in the directory dir of a scope's records ("" for none), and why the
+// Worker takes it up in no case, "" where it may. One that cannot be read is
+// there too. It is asked where nothing is done with the journal.
+func journalIn(dir string) (left bool, unread string) {
+	if dir == "" {
+		return false, ""
+	}
+	j, err := loadJournal(dir)
+	if err != nil {
+		return true, withWayOut(err)
+	}
+	return j != nil, ""
 }
 
 // The causes the Worker's log names, in the field "cause", where a scope
@@ -214,7 +221,9 @@ func refusalCode(err error) string {
 }
 
 // refusedDir is refusedRoot of the directory target, for the status. A
-// directory that is not there, or is none, is not asked and not refused.
+// directory that is not there, or is none, is not asked and not refused; but
+// an application that did not end waits for it, and waiting says so (Codex
+// R12-M1 in round 15).
 // One that cannot be looked at (a directory on the way that may not be
 // passed, an error of the disk) was not asked: ErrUnasked, as the Worker
 // does nothing there either (Codex round 10, R10-M2: it was taken for a
@@ -225,11 +234,11 @@ func refusalCode(err error) string {
 func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 	switch info, err := os.Lstat(target); {
 	case errors.Is(err, fs.ErrNotExist):
-		return "", nil
+		return waitingFor(dir, target, "is not there"), nil
 	case err != nil:
 		return "", fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
 	case !info.IsDir():
-		return "", nil
+		return waitingFor(dir, target, "is no directory (a link or a file stands there)"), nil
 	}
 	opened, err := os.OpenRoot(target)
 	if err != nil {
@@ -240,6 +249,18 @@ func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 		return "", err
 	}
 	return waitingIn(dir, target, opened)
+}
+
+// waitingFor says, for the status, that the journal left under dir waits for
+// the directory target, which how says is missing; "" where none is left.
+func waitingFor(dir, target, how string) string {
+	switch left, unread := journalIn(dir); {
+	case unread != "":
+		return unread
+	case !left:
+		return ""
+	}
+	return fmt.Sprintf("configsync: an application that did not end is left, and the directory of the scope %s: %s. Nothing is done in this scope until that directory is back, or a person starts the scope anew: %s", how, target, wayOut)
 }
 
 // waitingIn says, for the status, whether the journal left under dir

@@ -141,16 +141,7 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// Where this PC stands, from what the Worker recorded.
-			applied := int64(0)
-			if scopes, err := configsync.ReadStatus(*stateDir); err == nil {
-				for _, sc := range scopes {
-					if (sc.Name == "shared") == shared {
-						applied = sc.Seq
-					}
-				}
-			}
-			describeHistory(cmd.OutOrStdout(), h, applied)
+			describeHistory(cmd.OutOrStdout(), h, appliedHere(cmd.OutOrStdout(), *stateDir, shared))
 			return nil
 		},
 	}
@@ -261,6 +252,22 @@ func describeHistory(out io.Writer, h worker.ConfigHistory, applied int64) {
 	}
 }
 
+// appliedHere is the revision this PC follows, from what the Worker recorded:
+// 0 for none, and where the record cannot be read, which is said.
+func appliedHere(out io.Writer, stateDir string, shared bool) int64 {
+	scopes, err := configsync.ReadStatus(stateDir)
+	if err != nil {
+		fmt.Fprintf(out, "Which revision this PC follows could not be read: %v\n", err)
+		return 0
+	}
+	for _, sc := range scopes {
+		if (sc.Name == "shared") == shared {
+			return sc.Seq
+		}
+	}
+	return 0
+}
+
 // describeRollback says what a rollback to revision to came to. A rollback
 // that made nothing because the head moved, or because the rules of now
 // refuse what the revision holds, is an error of the command.
@@ -272,9 +279,12 @@ func describeRollback(out io.Writer, stateDir string, to int64, res worker.Confi
 		// What this PC has of its own is read from its record. A record
 		// that cannot be read keeps nothing of the rollback from being
 		// said: it was made.
-		if scopes, err := configsync.ReadStatus(stateDir); err == nil {
-			describeWaiting(out, scopes)
+		scopes, err := configsync.ReadStatus(stateDir)
+		if err != nil {
+			fmt.Fprintf(out, "What waits on this PC, and is not undone by it, could not be read: %v\n", err)
+			return nil
 		}
+		describeWaiting(out, scopes)
 		return nil
 	case res.NothingToRestore:
 		fmt.Fprintf(out, "Nothing to do: the configuration already holds what revision %d holds.\n", to)

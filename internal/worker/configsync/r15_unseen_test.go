@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -422,6 +423,58 @@ func TestR15ADirectoryWithoutATimeOfMakingIsSaidToBeThat(t *testing.T) {
 					t.Errorf("a journal is left %v, marked %v", e.journalLeft(sc), e.unsure(sc))
 				}
 			})
+		}
+	}
+}
+
+// Codex R12-M1 in round 15: the directory of a scope is gone, or something
+// else stands there, and an application that did not end is left. The status
+// says that it waits, for what, and the way out. Without such a journal there
+// is nothing to say.
+func TestR15TheStatusOfAScopeWithoutItsDirectory(t *testing.T) {
+	t.Parallel()
+	for _, dir := range []string{"personal", "shared"} {
+		for _, stands := range []string{"nothing", "a file"} {
+			for _, waits := range []bool{true, false} {
+				t.Run(fmt.Sprintf("%s, %s there, a journal left %v", dir, stands, waits), func(t *testing.T) {
+					t.Parallel()
+					e := newEnv(t)
+					sc := e.shared
+					if dir == "personal" {
+						sc = e.personal
+					}
+					e.plane.scopes = []*Scope{sc}
+					e.plane.publish(sc, map[string]string{"a.md": "A\n"})
+					e.looks(2)
+					if waits {
+						e.plane.publish(sc, map[string]string{"a.md": "A2\n"})
+						if !e.crashAt("record", "") {
+							t.Fatal("no stop before the revision was recorded")
+						}
+					}
+					if err := os.Rename(e.path(dir), e.path("aside")); err != nil {
+						t.Fatal(err)
+					}
+					if stands == "a file" {
+						e.write(dir, "x\n")
+					}
+					got := e.asked(sc)
+					if got.Unasked || got.Unsupported != nil {
+						t.Errorf("the status: %+v", got)
+					}
+					if !waits {
+						if got.Waiting != "" {
+							t.Errorf("the status says %q", got.Waiting)
+						}
+						return
+					}
+					for _, want := range []string{e.path(dir), wayOut, map[string]string{"nothing": "is not there", "a file": "is no directory"}[stands]} {
+						if strings.Count(got.Waiting, want) != 1 {
+							t.Errorf("the status says %q, without %q or not once", got.Waiting, want)
+						}
+					}
+				})
+			}
 		}
 	}
 }
