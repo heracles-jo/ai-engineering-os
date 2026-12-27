@@ -410,3 +410,95 @@ func TestR15ARenameThatDoesNotFitRemovesNothing(t *testing.T) {
 		t.Errorf("left out %v", got)
 	}
 }
+
+// What was held is held under another case of its name, or of the name of a
+// directory above it, whether it is a file or the directory of files that
+// could not be listed at first, and whether the renaming comes before it can
+// be listed or after (sweep of round 15, X16-1). So is a file in conflict
+// with its removal: renamed by case it is no new file nobody asked about.
+func TestR15WhatIsHeldIsHeldInAnyCase(t *testing.T) {
+	t.Parallel()
+	if !caseBlind(t) || os.Geteuid() == 0 {
+		t.Skip("names one case apart are two files here, or every file can be read")
+	}
+	local := map[string]string{"x/dir/local.md": "L\n", "x/dir/sub/m.md": "M\n"}
+	for word, before := range map[string]func(e *env) (after func()){
+		"files held": func(e *env) func() {
+			e.looks(3)
+			return func() {}
+		},
+		"a directory held": func(e *env) func() {
+			at := e.path("personal/x/dir")
+			_ = os.Chmod(at, 0)
+			e.looks(3)
+			_ = os.Chmod(at, 0o755)
+			return func() {}
+		},
+		"a directory held, renamed before it can be listed": func(e *env) func() {
+			at := e.path("personal/x/dir")
+			_ = os.Chmod(at, 0)
+			e.looks(3)
+			return func() {
+				e.looks(2)
+				_ = os.Chmod(at, 0o755) // whatever its case
+			}
+		},
+		"files in conflict with their removal": func(e *env) func() {
+			theirs := map[string]string{"z.md": "z\n"}
+			e.plane.publish(e.personal, map[string]string{"z.md": "z\n", "x/dir/local.md": "1\n", "x/dir/sub/m.md": "1\n"})
+			e.looks(1)
+			for p, holds := range local {
+				e.write("personal/"+p, holds)
+			}
+			e.plane.publish(e.personal, theirs)
+			e.looks(1)
+			if n := len(e.ledger(e.personal).Conflicts); n != len(local) {
+				e.t.Fatalf("%d conflicts: the test does not run what it names", n)
+			}
+			return func() {}
+		},
+	} {
+		for from, to := range map[string]string{"x/dir": "x/Dir", "x": "X", "x/dir/sub": "x/dir/SUB"} {
+			t.Run(word+", "+from+" to "+to, func(t *testing.T) {
+				t.Parallel()
+				if from != "x" && strings.HasSuffix(word, "listed") {
+					t.Skip("what nobody may enter cannot be renamed, nor what is in it")
+				}
+				e := newEnv(t)
+				e.plane.scopes = []*Scope{e.personal}
+				e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+				if !strings.Contains(word, "conflict") {
+					for p, holds := range local {
+						e.write("personal/"+p, holds)
+					}
+				}
+				after := before(e)
+				e.recase(from, to)
+				after()
+				e.looks(4)
+				e.nothingPublished()
+				want := map[string]bool{}
+				for p := range local {
+					if strings.HasPrefix(p, from+"/") {
+						p = to + strings.TrimPrefix(p, from)
+					}
+					want[p] = true
+				}
+				l := e.ledger(e.personal)
+				got := maps.Clone(l.Held)
+				if got == nil {
+					got = map[string]bool{}
+				}
+				for p := range l.Conflicts {
+					got[p] = true
+				}
+				if !maps.Equal(got, want) {
+					t.Errorf("held or in conflict %v, want %v", got, want)
+				}
+				if len(l.Why)+len(l.Conflicts) != len(want) {
+					t.Errorf("the status says %v and %v", l.Why, l.Conflicts)
+				}
+			})
+		}
+	}
+}
