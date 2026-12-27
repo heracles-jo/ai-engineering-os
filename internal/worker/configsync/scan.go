@@ -150,13 +150,14 @@ func newMark() (string, error) {
 // as unsafe, and so is a directory deeper than a path may be. The staging
 // directory is the platform's and is left out.
 func (t tree) scan() (map[string]string, error) {
-	found, _, err := t.walk()
+	found, _, _, err := t.walk()
 	return found, err
 }
 
-// walk is scan, with the size of each file it read.
-func (t tree) walk() (map[string]string, map[string]int64, error) {
-	found, sizes := map[string]string{}, map[string]int64{}
+// walk is scan, with the size of each file it read, and the directories it
+// listed: every name in one of those was come by.
+func (t tree) walk() (found map[string]string, sizes map[string]int64, dirs map[string]bool, err error) {
+	found, sizes, dirs = map[string]string{}, map[string]int64{}, map[string]bool{}
 	var walk func(dir string, depth int) error
 	walk = func(dir string, depth int) error {
 		entries, err := fs.ReadDir(t.root.FS(), dir)
@@ -169,6 +170,7 @@ func (t tree) walk() (map[string]string, map[string]int64, error) {
 		if err != nil {
 			return fmt.Errorf("configsync: list %s: %w", dir, err)
 		}
+		dirs[dir] = true
 		for _, e := range entries {
 			name := e.Name()
 			if dir != "." {
@@ -203,9 +205,9 @@ func (t tree) walk() (map[string]string, map[string]int64, error) {
 		return nil
 	}
 	if err := walk(".", 1); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return found, sizes, nil
+	return found, sizes, dirs, nil
 }
 
 // read returns the content of the file at name and its SHA-256. The
@@ -335,7 +337,7 @@ func (lc local) only(paths map[string]bool) local {
 // reports whether l is another than before.
 func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	t.sp = t.spelling() // the names of a directory are listed once, for the ages too (saw)
-	found, sizes, err := t.walk()
+	found, sizes, dirs, err := t.walk()
 	if err != nil {
 		return local{}, false, err
 	}
@@ -358,17 +360,20 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// and "ß"), and then nothing can be said of it.
 	sp := t.sp
 	//
-	// So is one with a directory in its place, which was walked: the file is
+	// So is one with a directory in its place, which was listed: the file is
 	// gone, and the files in the directory are new ones. Unless the name was
-	// held and no file was read there at the last look: then it may have been
-	// this directory all the while. (One that cannot be listed is listed as
-	// such by the walk, and says nothing.) A name of the revision, or one the
-	// user is to resolve, says that a directory stands there.
-	moved := map[string]bool{}                  // names nobody asked to publish that what is there now has under others
-	respelled := map[string]string{}            // what the other files hold that have a known name in another case
-	cased := make(map[string]bool, len(walked)) // the names the walk came by, but for their case
-	for q := range walked {
-		cased[fold(q)] = true
+	// held: then it may have been this directory all the while, and what is in
+	// it is held in its place. (One that cannot be listed is listed as such by
+	// the walk, and says nothing: the name stays held, whatever a revision has
+	// there; Codex R15-H4 in round 16.) A name of the revision, or one the user
+	// is to resolve, says that a directory stands there.
+	moved := map[string]bool{}                            // names nobody asked to publish that what is there now has under others
+	respelled := map[string]string{}                      // what the other files hold that have a known name in another case
+	cased := make(map[string]bool, len(walked)+len(dirs)) // the names the walk came by, but for their case
+	for _, names := range []map[string]bool{keys(walked), dirs} {
+		for q := range names {
+			cased[fold(q)] = true
+		}
 	}
 	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), l.waiting(), keys(l.RefusedFiles)} {
 		for p := range known {
@@ -382,25 +387,23 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			_, platform := l.Files[p]
 			_, conflicting := l.Conflicts[p]
 			switch {
-			case now == unsafe && !platform && !conflicting && !l.marks(p):
-				// Of the name itself: below a file or a link nothing can be
-				// said of it, and its word stays.
-				if way, err := t.onTheWay(p); err != nil {
-					return local{}, false, fmt.Errorf("configsync: look at %s: %w", p, err)
-				} else if way != there {
-					break
-				}
-				switch info, err := t.lstat(p); {
-				case errors.Is(err, fs.ErrPermission), errors.Is(err, fs.ErrNotExist):
-				case err != nil:
-					return local{}, false, fmt.Errorf("configsync: look at %s: %w", p, err)
-				case info.IsDir():
-					now = absent
-					if l.Held[p] && l.Why[p] != whyHeld {
-						moved[p] = true
-					}
-				}
 			case now == unsafe:
+				// The walk came by it: a directory it listed, or what this
+				// name leads to and has another case.
+				seen := dirs[p]
+				if !seen && cased[fold(p)] {
+					how, err := sp.of(p)
+					if err != nil {
+						return local{}, false, err
+					}
+					seen = how == aliased
+				}
+				if seen && l.Held[p] {
+					moved[p] = true
+				}
+				if seen && !platform && !conflicting && !l.marks(p) {
+					now = absent
+				}
 			case now != absent:
 				how, err := sp.of(p)
 				switch {
@@ -437,7 +440,8 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 
 	// What was held, or in conflict with its removal from the scope, is not
 	// published by the name it has now: nobody asked for that. All that is
-	// there, in any case, is held (Codex round 14, R15-H4).
+	// there, in any case, is held (Codex round 14, R15-H4), and the name says
+	// nothing more.
 	for p := range moved {
 		for q := range walked {
 			if _, platform := l.Files[q]; !platform && covers(p, q) {
@@ -446,6 +450,10 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				}
 				l.Held[q] = true
 			}
+		}
+		if l.Held[p] {
+			delete(l.Held, p)
+			changed = true
 		}
 	}
 
@@ -477,10 +485,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	sort.Strings(lc.missing)
 
-	// A held file that is gone is no longer held; a conflict is over when
-	// the file is what the revision has for it.
+	// A held file that is gone is no longer held, nor is one that is read at a
+	// name the revision has a file for: it is in place, or in conflict. This is
+	// where a hold ends, by what was seen; else the user ends it (Add). A
+	// conflict is over when the file is what the revision has for it.
 	for p := range l.Held {
-		if found[p] == absent {
+		if _, platform := l.Files[p]; found[p] == absent || platform && found[p] != unsafe {
 			delete(l.Held, p)
 			changed = true
 		}

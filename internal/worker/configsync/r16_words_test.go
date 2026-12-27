@@ -158,18 +158,19 @@ func TestR16NoWordLetsARenamedFileGoUnasked(t *testing.T) {
 	}
 }
 
-// What the last look read of a held name is known when a revision comes too: a
-// file that was read there gave way to a directory the user made since, whose
-// files are new ones and go. Where no file was ever read, what is in the
-// directory may have been here from the start, and is held (Codex R15-H4).
-func TestR16WhatTheLastLookReadOutlastsARevision(t *testing.T) {
+// A held file gives way to a directory of its name. Within one look that may be
+// the directory that was here from the start, and what is in it is held,
+// whether a file was read at the name before or not, and whether a revision
+// comes or not (Codex R15-H4 in round 16). Once a look saw nothing at the name,
+// a directory made there is new, and its files go.
+func TestR16ADirectoryAtAHeldName(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("as root every file can be read")
 	}
 	for _, read := range []bool{true, false} {
-		for _, comes := range []bool{true, false} {
-			t.Run(fmt.Sprintf("read %v, a revision comes %v", read, comes), func(t *testing.T) {
+		for _, meanwhile := range []string{"nothing", "a revision", "a look"} {
+			t.Run(fmt.Sprintf("read %v, meanwhile %s", read, meanwhile), func(t *testing.T) {
 				t.Parallel()
 				e := newEnv(t)
 				e.plane.scopes = []*Scope{e.personal}
@@ -180,8 +181,11 @@ func TestR16WhatTheLastLookReadOutlastsARevision(t *testing.T) {
 				e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
 				e.looks(2)
 				e.remove("personal/w.md")
+				if meanwhile == "a look" {
+					e.looks(1)
+				}
 				e.write("personal/w.md/x.md", "new\n")
-				if comes {
+				if meanwhile == "a revision" {
 					e.plane.publish(e.personal, map[string]string{"z.md": "z2\n"})
 				}
 				e.looks(4)
@@ -190,7 +194,7 @@ func TestR16WhatTheLastLookReadOutlastsARevision(t *testing.T) {
 					sent = e.plane.sentFiles(t, 0)
 				}
 				l := e.ledger(e.personal)
-				if (sent["w.md/x.md"] == "new\n") != read || l.Held["w.md/x.md"] == read {
+				if goes := meanwhile == "a look"; (sent["w.md/x.md"] == "new\n") != goes || l.Held["w.md/x.md"] == goes {
 					t.Errorf("published %q, held %v, the status says %v", sent, l.Held, l.Why)
 				}
 			})

@@ -929,14 +929,15 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// The first look at this directory with a record of this form.
 		// What is in it and is not the platform's was there before, and
 		// is held: nothing says it is to be published (ADR-016,
-		// decision 2).
+		// decision 2). So is what cannot be read at a name of the
+		// revision: it may be a directory of the user's (Codex R15-H4).
 		found, err := t.scan()
 		if err != nil {
 			return err
 		}
 		l.Held = map[string]bool{}
-		for p := range found {
-			if _, platform := l.Files[p]; !platform {
+		for p, now := range found {
+			if _, platform := l.Files[p]; !platform || now == unsafe {
 				l.Held[p] = true
 			}
 		}
@@ -2346,20 +2347,16 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 	next.Proposed, next.Unanswered = nil, nil
 	if own {
 		// What was changed here and there (ADR-016, decisions 6 and 7).
+		// What is held stays held: a revision does not say what is here.
+		// The look that follows ends it where it read the file (survey).
 		next.Held, next.Conflicts, next.Unplaced = map[string]bool{}, map[string]conflict{}, map[string]bool{}
+		maps.Copy(next.Held, l.Held)
 		// A file that cannot be put in place is not in the directory:
 		// the next look at it says what became of it. (One that was
 		// not placed before is written now, conflicts, or is blocked
 		// again.)
 		for p := range found.blocked {
 			next.Unplaced[p] = true
-		}
-		for p := range l.Held {
-			// A held file the revision now has a file for is no longer
-			// held: it is the platform's, or it conflicts.
-			if _, has := next.Files[p]; !has {
-				next.Held[p] = true
-			}
 		}
 		for p := range found.stray {
 			// A file that was here where the platform never put its

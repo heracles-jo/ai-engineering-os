@@ -167,8 +167,8 @@ func TestR15AConflictIsNotOverWhileItsFileIsNotSeen(t *testing.T) {
 // Codex R15-H4: a directory that was here before the Worker kept a record,
 // and could not be listed at the first look, is held by its name. What is in
 // it was here before too: once it can be listed its files are held, and its
-// name says nothing more. So where a held file nobody could read gives way to
-// a directory of its name: the two cannot be told apart.
+// name says nothing more. So where a held file gives way to a directory of its
+// name within one look: the two cannot be told apart.
 func TestR15AHeldDirectoryIsWhatIsInIt(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
@@ -510,9 +510,8 @@ func TestR15WhatIsHeldIsHeldInAnyCase(t *testing.T) {
 // differ, for each is of something else:
 //
 //   - held is of the name: any file there is held, and so is the file under
-//     another case of it. Files in a directory the user puts there are new
-//     files; but where no file was read at the name before, it may have been
-//     that directory all the while, and what is in it is held.
+//     another case of it. So is what is in a directory there: it may have
+//     been that directory all the while.
 //   - a conflict is for the user to resolve, whatever stands there. One with a
 //     removal is over when the file is gone; under another case of its name
 //     the file is held, for nobody asked to publish it.
@@ -571,7 +570,7 @@ func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 	want := map[string][]string{
 		"held": {
 			"", "held w.md; w.md: held", "held w.md; w.md: held", "held w.md; w.md: file.unsafe", "held w.md; w.md: file.unsafe",
-			"sent w.md/x.md", "held w.md; w.md: file.unsafe", "W.md: held; held W.md",
+			"held w.md/x.md; w.md/x.md: held", "held w.md; w.md: file.unsafe", "W.md: held; held W.md",
 		},
 		"held, never seen": {
 			"", "held w.md; w.md: held", "held w.md; w.md: held", "held w.md; w.md: file.unsafe", "held w.md; w.md: file.unsafe",
