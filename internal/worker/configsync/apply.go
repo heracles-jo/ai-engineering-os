@@ -330,6 +330,8 @@ func (t tree) measure(name string) (string, int64, error) {
 	switch {
 	case errors.Is(err, fs.ErrPermission):
 		return unsafe, 0, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return absent, 0, nil // since it was looked at
 	case err != nil:
 		return "", 0, err
 	}

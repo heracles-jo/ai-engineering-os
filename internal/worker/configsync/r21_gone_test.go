@@ -34,9 +34,6 @@ func TestR21WhatGoesWhileItIsListedEndsNoLook(t *testing.T) {
 			t.Fatal("the test does not run what it names")
 		}
 	}
-	if got := h.r16Head(nil)["n.md"]; got != "new\n" {
-		t.Errorf("another file did not go out in 20 s: %q", got)
-	}
 
 	// A file, between the look at its name and the opening.
 	root, err := os.OpenRoot(h.path("personal"))
@@ -49,6 +46,8 @@ func TestR21WhatGoesWhileItIsListedEndsNoLook(t *testing.T) {
 	if now, err := tr.look("t.md"); now != absent || err != nil {
 		t.Errorf("a file that goes before it is opened is %q, %v", now, err)
 	}
+
+	h.wantSent("n.md", "new\n") // in 20 s
 }
 
 // What the walk did not find is not gone by that: a word of the record ends,

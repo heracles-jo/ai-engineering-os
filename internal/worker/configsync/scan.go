@@ -167,6 +167,15 @@ func (t tree) walk() (found map[string]string, sizes map[string]int64, dirs map[
 			found[dir] = unsafe
 			return nil
 		}
+		if errors.Is(err, fs.ErrNotExist) && dir != "." {
+			// Gone since the directory above was listed, as a program's
+			// own directory of a moment is: nothing of it is found, and
+			// nothing follows from that. What the record knows at its name
+			// and below is looked at by itself after this (survey): that
+			// look says whether it is gone, as of any name the walk did
+			// not come by, and a removal waits for a second one.
+			return nil
+		}
 		if err != nil {
 			return fmt.Errorf("configsync: list %s: %w", dir, err)
 		}
