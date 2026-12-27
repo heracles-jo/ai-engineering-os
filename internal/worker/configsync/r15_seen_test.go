@@ -502,3 +502,147 @@ func TestR15WhatIsHeldIsHeldInAnyCase(t *testing.T) {
 		}
 	}
 }
+
+// Every word the record has of a name times what stands there at the next
+// looks. What stands there is said in one place (survey): the file, nothing
+// (it is gone, it has another case, a directory that can be listed is there),
+// or that it cannot be seen. While it cannot, every word stays. Else they
+// differ, for each is of something else:
+//
+//   - held is of the name: any file there is held, and what has its place (a
+//     file of another case, the files of a directory) is held too.
+//   - a conflict with a removal is of the file: gone, both sides agree, and
+//     what has its place was not asked about and is held.
+//   - a conflict with a change stands while the two sides differ, whatever
+//     this one is, for the revision has the file.
+//   - refused is of the content: another content is sent.
+//   - not put here is of the revision: it ends when a file is there.
+//   - waiting is for the user alone to end.
+func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
+	t.Parallel()
+	if !caseBlind(t) || os.Geteuid() == 0 {
+		t.Skip("names one case apart are two files here, or every file can be read")
+	}
+	const p, up = "w.md", "W.md"
+	mine := sha256Hex([]byte("mine\n"))
+	words := []struct {
+		name   string
+		theirs string // the revision's content at p, "" for none
+		say    func(l *ledger, self string)
+	}{
+		{"held", "", func(l *ledger, _ string) { l.Held = map[string]bool{p: true} }},
+		{"conflict, removed there", "", func(l *ledger, _ string) {
+			l.Conflicts = map[string]conflict{p: {Base: sha256Hex([]byte("b")), Mine: mine}}
+		}},
+		{"conflict, changed there", "theirs\n", func(l *ledger, _ string) {
+			l.Conflicts = map[string]conflict{p: {Base: sha256Hex([]byte("b")), Mine: mine, Theirs: l.Files[p]}}
+		}},
+		{"refused", "", func(l *ledger, _ string) {
+			l.RefusedFiles = map[string]refusedFile{p: {SHA256: mine, Rule: "content.secret"}}
+		}},
+		{"unplaced", "theirs\n", func(l *ledger, _ string) { l.Unplaced = map[string]bool{p: true} }},
+		{"waiting", "theirs\n", func(l *ledger, self string) {
+			l.Uncertain = map[string]conflict{p: {Mine: mine, Theirs: l.Files[p], In: self}}
+		}},
+	}
+	stands := []struct {
+		name string
+		put  func(at string) error
+	}{
+		{"gone", os.Remove},
+		{"the same file", func(string) error { return nil }},
+		{"another file", func(at string) error { return os.WriteFile(at, []byte("other\n"), 0o644) }},
+		{"cannot be read", func(at string) error { return os.Chmod(at, 0) }},
+		{"a link", func(at string) error { return errors.Join(os.Remove(at), os.Symlink("elsewhere", at)) }},
+		{"a directory", func(at string) error {
+			return errors.Join(os.Remove(at), os.Mkdir(at, 0o755), os.WriteFile(at+"/x.md", []byte("x\n"), 0o644))
+		}},
+		{"a directory not listed", func(at string) error { return errors.Join(os.Remove(at), os.Mkdir(at, 0)) }},
+		{"another case", func(at string) error {
+			return os.Rename(at, strings.TrimSuffix(at, p)+up)
+		}},
+	}
+	want := map[string][]string{
+		"held": {
+			"", "held w.md; w.md: held", "held w.md; w.md: held", "held w.md; w.md: file.unsafe", "held w.md; w.md: file.unsafe",
+			"held w.md/x.md; w.md/x.md: held", "held w.md; w.md: file.unsafe", "W.md: held; held W.md",
+		},
+		"conflict, removed there": {
+			"", "conflict w.md", "conflict w.md", "conflict w.md", "conflict w.md",
+			"held w.md/x.md; w.md/x.md: held", "conflict w.md", "W.md: held; held W.md",
+		},
+		"conflict, changed there": {
+			"conflict w.md", "conflict w.md", "conflict w.md", "conflict w.md", "conflict w.md",
+			"conflict w.md; w.md/x.md: path.case_conflict", "conflict w.md", "W.md: path.case_conflict; conflict w.md",
+		},
+		"refused": {
+			"", "refused w.md; w.md: content.secret", "sent w.md", "refused w.md; w.md: file.unsafe", "refused w.md; w.md: file.unsafe",
+			"sent w.md/x.md", "refused w.md; w.md: file.unsafe", "sent W.md",
+		},
+		"unplaced": {
+			"", "conflict w.md", "conflict w.md", "unplaced w.md; w.md: file.unsafe", "unplaced w.md; w.md: file.unsafe",
+			"unplaced w.md; w.md/x.md: path.case_conflict; w.md: file.unsafe", "unplaced w.md; w.md: file.unsafe", "W.md: path.case_conflict; unplaced w.md; w.md: file.unsafe",
+		},
+		"waiting": {
+			"waiting w.md", "waiting w.md", "waiting w.md", "waiting w.md", "waiting w.md", "waiting w.md", "waiting w.md", "waiting w.md",
+		},
+	}
+	for _, w := range words {
+		for i, s := range stands {
+			t.Run(w.name+", "+s.name, func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				e.plane.scopes = []*Scope{e.personal}
+				files := map[string]string{"z.md": "z\n"}
+				if w.theirs != "" {
+					files[p] = w.theirs
+				}
+				e.plane.publish(e.personal, files)
+				e.looks(2)
+				at := e.path("personal/" + p)
+				e.write("personal/"+p, "mine\n")
+				root, err := os.OpenRoot(e.path("personal"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer root.Close()
+				self, err := tree{root: root}.self()
+				if err != nil {
+					t.Fatal(err)
+				}
+				l := e.ledger(e.personal)
+				w.say(&l, self)
+				if err := errors.Join(l.save(e.recordsOf(e.personal)), s.put(at)); err != nil {
+					t.Fatal(err)
+				}
+				e.restart()
+				e.looks(4)
+				l = e.ledger(e.personal)
+				var got []string
+				for word, of := range map[string]map[string]bool{"held": l.Held, "conflict": keys(l.Conflicts), "refused": keys(l.RefusedFiles), "unplaced": l.Unplaced, "waiting": keys(l.Uncertain)} {
+					for q := range of {
+						got = append(got, word+" "+q)
+					}
+				}
+				for i := range e.plane.published {
+					sent := e.plane.sentFiles(t, i)
+					for q, holds := range sent {
+						if files[q] != holds {
+							got = append(got, "sent "+q)
+						}
+					}
+					if _, has := sent[p]; w.theirs != "" && !has {
+						got = append(got, "sent the removal")
+					}
+				}
+				for q, why := range l.Why {
+					got = append(got, q+": "+why)
+				}
+				slices.Sort(got)
+				if got := strings.Join(got, "; "); got != want[w.name][i] {
+					t.Errorf("%q,\nwant %q", got, want[w.name][i])
+				}
+			})
+		}
+	}
+}
