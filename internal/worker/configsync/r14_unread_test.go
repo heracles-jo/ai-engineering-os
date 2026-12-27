@@ -147,3 +147,77 @@ func TestR14AJournalDoesNotEndOnAMarkedPathItCouldNotLookAt(t *testing.T) {
 		t.Errorf("the mark says %q", got)
 	}
 }
+
+// The Worker's file at the path becomes one nobody may read right after the
+// Worker looked at it: while an application is undone, and while a save that
+// came out goes back. It is not the user's file for it: the path is marked,
+// and nothing of the revision is published.
+func TestR14AFileNobodyMayReadSinceTheLookIsNotTheUsers(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("as root every file can be read")
+	}
+	for _, while := range []string{"it is undone", "a save goes back"} {
+		t.Run(while, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			first := map[string]string{"a.md": "A\n"}
+			e.plane.publish(e.personal, first)
+			e.looks(2)
+			e.plane.publish(e.personal, map[string]string{"a.md": "B\n"})
+			a := e.path("personal/a.md")
+			from := "undo"
+			if while == "it is undone" {
+				if !e.crashAt("record", "") {
+					t.Fatal("no stop before the revision was recorded")
+				}
+				e.plane.publish(e.personal, first)
+				e.restart()
+			} else {
+				from = "after"
+			}
+			begun, saved, shut := false, false, false
+			e.syncer.fault = func(step, p string) error {
+				switch {
+				case step == "rename" && while == "a save goes back" && !saved:
+					saved = true
+					x := filepath.Join(t.TempDir(), "x")
+					if err := errors.Join(os.WriteFile(x, []byte("mine\n"), 0o644), os.Rename(x, a)); err != nil {
+						t.Fatal(err)
+					}
+				case step == from && p == "a.md":
+					begun = true
+				case step == "journal" && p == "a.md" && begun && !shut:
+					shut = true
+					if got := fileHoldsOrNone(e.path("personal"), "a.md"); got != "B\n" {
+						t.Fatalf("the path holds %q: the test does not run what it names", got)
+					}
+					if err := os.Chmod(a, 0); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return nil
+			}
+			_ = e.once()
+			if !shut {
+				t.Fatal("nothing was recorded: the test does not run what it names")
+			}
+			e.syncer.fault = nil
+			e.someLooks(2)
+			if err := os.Chmod(a, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			e.someLooks(3)
+			e.nothingPublished()
+			if u := e.unsure(e.personal); len(u) != 1 {
+				t.Errorf("marked %v; the path holds %q", u, fileHoldsOrNone(e.path("personal"), "a.md"))
+			}
+			if saved {
+				if got := holdsUnder(t, e.path("personal"), "mine\n"); len(got) != 1 {
+					t.Errorf("the save is at %v", got)
+				}
+			}
+		})
+	}
+}
