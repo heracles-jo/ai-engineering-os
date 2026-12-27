@@ -1266,10 +1266,6 @@ type pathAge struct {
 	// more after it published a part (follow) is still that look, and
 	// its own first reading of a change is not a look before it.
 	look uint64
-	// edit, of a merged file, is the age it took over (placer.replace), until
-	// the file the edit was in is read for the last time and deleted. Where
-	// that did not come, or found it written, the age does not count (aged).
-	edit *pathAge
 }
 
 // looks counts the looks of the process: ages are kept from one Syncer
@@ -1376,7 +1372,7 @@ func (s *Syncer) aged(scopeID string, lc local) map[string]pathAge {
 		a, known := was[p]
 		stamp := lc.stamps[p]
 		switch {
-		case !known || a.digest != digest || a.edit != nil:
+		case !known || a.digest != digest:
 			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, look: s.look}
 			continue
 		case a.stamp.written == stamp.written:
@@ -2452,7 +2448,6 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		return ledger{}, err
 	}
 	changes, merged := found.changes, map[string][]byte{}
-	t.ages, t.merged = s.ages[l.ScopeID], map[string]int64{}
 	// A commit that was sent is of no use once the scope has moved: it is
 	// in the line of head (took), or it can no longer be published (the
 	// Control Plane takes a commit only on the head it was made on).
@@ -2525,7 +2520,6 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 					changes = append(changes, change{Path: b.path, Before: b.now, After: into})
 					if into != b.want {
 						merged[into] = content
-						t.merged[b.path] = int64(len(content))
 					}
 				}
 			}

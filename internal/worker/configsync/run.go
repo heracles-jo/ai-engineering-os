@@ -106,8 +106,7 @@ var defaultTiming = timing{quiet: 2 * time.Second, unsure: 12 * time.Second, pol
 // Whatever the look is for, Once publishes only changes that the look
 // before found too and that are at least the quiet time old: a look for
 // a hint applies a new revision at once and leaves a change of this PC
-// to its time. A file that a merge made of such a change stands for it, also
-// in the look that made it (pathAge.edit).
+// to its time.
 //
 // What a look did itself is no change to look at again: where it wrote
 // (applied a revision, placed or undid files: by path in the owner's own
