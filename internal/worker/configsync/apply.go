@@ -476,20 +476,25 @@ func (s *spelling) fit(name, now string) (string, error) {
 	return now, nil
 }
 
-// unreadable says whether what look calls unsafe at name is a file the
-// Worker may not read (or one larger than it reads), or whether it may not
-// even see what is there; not a link or a directory, nor a name below one.
-func (t tree) unreadable(name string) (bool, error) {
+// hides says whether what look calls unsafe at name may hide a file: one the
+// Worker may not read or that is larger than it reads, or whatever else keeps
+// it from seeing what is there, a link or a file, at the name or above it.
+// Where nothing is, or a directory at the name itself, there is no file.
+func (t tree) hides(name string) (bool, error) {
+	way, err := t.onTheWay(name)
+	if err != nil {
+		return false, fmt.Errorf("configsync: look at %s: %w", name, err)
+	}
+	if way != there {
+		return way == unsafe, nil
+	}
 	info, err := t.lstat(name)
 	switch {
 	case err == nil:
-		return info.Mode().IsRegular(), nil
+		return !info.IsDir(), nil
 	case errors.Is(err, fs.ErrPermission):
 		return true, nil
 	case errors.Is(err, fs.ErrNotExist):
-		return false, nil
-	}
-	if way, werr := t.onTheWay(name); werr == nil && way != there {
 		return false, nil
 	}
 	return false, fmt.Errorf("configsync: look at %s: %w", name, err)
@@ -560,7 +565,7 @@ type outcome struct {
 	// a file, and target has none: not the platform's any more, and not
 	// made from anything of it as far as the Worker can tell, because
 	// applied never put its file there, or because what is there could not
-	// be read. They are held.
+	// be seen. They are held.
 	stray map[string]bool
 }
 
@@ -693,14 +698,14 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 			case puts:
 				out.blocked[p] = true
 			case want == absent && was != absent:
-				// The revision removes a file. Where nobody can say what it
-				// holds here, it is not new when it can be read again
-				// (stray).
-				unread, err := t.unreadable(p)
+				// The revision removes a file, and nobody can say what is
+				// here. What comes to light later may be that file: it is
+				// not new then (stray).
+				hidden, err := t.hides(p)
 				if err != nil {
 					return outcome{}, err
 				}
-				if unread {
+				if hidden {
 					out.stray[p] = true
 				}
 			}
