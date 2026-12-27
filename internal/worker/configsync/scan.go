@@ -355,11 +355,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	sp := t.sp
 	//
 	// So is one with a directory in its place, which was walked: the file is
-	// gone, and what is in the directory is judged by its own names. Unless
-	// the revision has the file: a directory is in its way then. (One that
-	// cannot be listed is listed as such by the walk, and says nothing.)
-	// A name that waits for the user says what stands there, whatever it is.
-	moved := map[string]bool{} // names that are no file here now, and something else has their place
+	// gone, and the files in the directory are new ones. Unless the name was
+	// held and no file was read there at the last look: then it may have been
+	// this directory all the while. (One that cannot be listed is listed as
+	// such by the walk, and says nothing.) A name of the revision, or one the
+	// user is to resolve, says that a directory stands there.
+	moved := map[string]bool{} // names nobody asked to publish that what is there now has under others
 	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), l.waiting(), keys(l.RefusedFiles)} {
 		for p := range known {
 			if _, listed := found[p]; listed {
@@ -370,14 +371,18 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				return local{}, false, fmt.Errorf("configsync: look at %s: %w", p, err)
 			}
 			_, platform := l.Files[p]
+			_, conflicting := l.Conflicts[p]
 			switch {
-			case now == unsafe && !platform && !l.marks(p):
+			case now == unsafe && !platform && !conflicting && !l.marks(p):
 				switch info, err := t.lstat(p); {
 				case errors.Is(err, fs.ErrPermission), errors.Is(err, fs.ErrNotExist):
 				case err != nil:
 					return local{}, false, fmt.Errorf("configsync: look at %s: %w", p, err)
 				case info.IsDir():
-					now, moved[p] = absent, true
+					now = absent
+					if l.Held[p] && l.Why[p] != whyHeld {
+						moved[p] = true
+					}
 				}
 			case now == unsafe:
 			case now != absent:
@@ -388,7 +393,10 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				case how == spelled:
 					// It came to be since the walk.
 				case how == aliased && !l.Unplaced[p]:
-					now, moved[p] = absent, true
+					now = absent
+					if l.Held[p] || conflicting && !platform {
+						moved[p] = true
+					}
 				default:
 					now = unsafe
 				}
@@ -409,14 +417,10 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 	}
 
-	// What nobody asked to publish, a held file or one in conflict with its
-	// removal from the scope, is not published by another name in its place:
-	// all that is there now, in any case, is held (Codex round 14, R15-H4).
+	// What was held, or in conflict with its removal from the scope, is not
+	// published by the name it has now: nobody asked for that. All that is
+	// there, in any case, is held (Codex round 14, R15-H4).
 	for p := range moved {
-		_, platform := l.Files[p]
-		if _, conflicting := l.Conflicts[p]; !l.Held[p] && (platform || !conflicting) {
-			continue
-		}
 		for q := range walked {
 			if _, platform := l.Files[q]; !platform && covers(p, q) {
 				if l.Held == nil {
