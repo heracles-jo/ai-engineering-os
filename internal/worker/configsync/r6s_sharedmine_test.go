@@ -18,6 +18,7 @@ import (
 // (At d6e3586 it was accepted, and two looks later shared/a.md held "A\n".)
 // --theirs is the answer for it, and writes the configuration's file.
 func TestR6S5SharedMineOfAPathWithNoFileIsRefused(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.shared}
 	e.plane.publish(e.shared, map[string]string{"a.md": "A\n", "b.md": "b\n"})
@@ -52,6 +53,7 @@ func TestR6S5SharedMineOfAPathWithNoFileIsRefused(t *testing.T) {
 // --mine of a shared path that holds a file still leaves it as it is, at
 // the next looks as well (ADR-037 A 2).
 func TestR6S5SharedMineOfAFileLeavesIt(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.shared}
 	e.plane.publish(e.shared, map[string]string{"a.md": "A\n"})

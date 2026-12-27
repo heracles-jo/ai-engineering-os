@@ -166,6 +166,7 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 // put in its place, to a directory of the scope, is not followed: what
 // that directory holds is the user's.
 func TestUndoingDoesNotGoThroughALinkedStagingDirectory(t *testing.T) {
+	t.Parallel()
 	e, first, _ := atFirst(t)
 	if !e.crashAt("record", "") {
 		t.Fatal("the application did not stop where the test stops it")
@@ -190,6 +191,7 @@ func TestUndoingDoesNotGoThroughALinkedStagingDirectory(t *testing.T) {
 // A file the Worker may not read is somebody's own: it is left, counted,
 // and the rest of the revision is applied.
 func TestAFileThatCannotBeReadIsLeft(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root reads what it is not allowed to")
 	}
@@ -220,6 +222,7 @@ func TestAFileThatCannotBeReadIsLeft(t *testing.T) {
 }
 
 func TestADirectoryWhereAFileGoes(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.write("personal/notes.md/inner.md", "mine\n")
 	e.write("personal/dir", "a file where a directory goes\n")

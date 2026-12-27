@@ -525,6 +525,7 @@ func TestANewFileInTheWayOfAFileOfTheRevision(t *testing.T) {
 }
 
 func TestCollisions(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name  string
 		names []string

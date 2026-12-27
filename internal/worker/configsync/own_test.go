@@ -100,6 +100,7 @@ func TestPublishesWhatWasChangedHere(t *testing.T) {
 
 // A scope that has no revision yet gets its first from a PC.
 func TestPublishesTheFirstRevision(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.mustOnce()
@@ -316,6 +317,7 @@ func TestALostRecordNeitherRemovesNorBringsBack(t *testing.T) {
 // there before, and is held; what was changed there conflicts; what is
 // missing is written. Nothing is published unasked.
 func TestARecordOfTheVersionBefore(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	head := e.plane.publish(e.personal, map[string]string{"a.md": "a\n", "b.md": "b\n", "c.md": "c\n"})

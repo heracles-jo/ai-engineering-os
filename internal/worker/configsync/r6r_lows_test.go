@@ -20,6 +20,7 @@ import (
 // it byte for byte as it was. The Worker brings it forward at its first
 // look (forward), and commands work from then on.
 func TestR6RACommandDoesNotWriteARecordOfBefore(t *testing.T) {
+	t.Parallel()
 	e := r5Both(t)
 	e.write("personal/a.md", "mine\n")
 	for _, sc := range []*Scope{e.personal, e.shared} {
@@ -98,6 +99,7 @@ func (e *env) records() []byte {
 // proposals before the last are never sent again and are dropped when a
 // revision is applied (ledger.Unanswered). This pins the distinction.
 func TestR6RAKeptBundleNeedNotBeOfAProposalThatWaits(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	waiting := "1111111111111111111111111111111111111111"
 	refused := "2222222222222222222222222222222222222222"

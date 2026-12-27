@@ -144,6 +144,7 @@ func TestAFailedApplicationRestoresThePreviousRevision(t *testing.T) {
 // holds what the Worker wrote is not removed either: it is kept, by the
 // name of its path (ADR-037 A 5).
 func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
+	t.Parallel()
 	for name, tt := range map[string]struct {
 		step   string
 		spoil  func(e *env)
@@ -204,6 +205,7 @@ func TestAFileThatIsNotWhatWasSentIsTakenBack(t *testing.T) {
 // it stops: the directory is not left between two revisions until the
 // next start.
 func TestStoppingInTheMiddleUndoesTheApplication(t *testing.T) {
+	t.Parallel()
 	e, first, _ := atFirst(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -231,6 +233,7 @@ func TestStoppingInTheMiddleUndoesTheApplication(t *testing.T) {
 // the application took out of the place is put back from the staging
 // directory, whatever it held: here that is gone too.)
 func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
+	t.Parallel()
 	e, _, second := atFirst(t)
 	// The record says a.md held something the first revision does not
 	// have, and the directory agrees with the record.
@@ -280,6 +283,7 @@ func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 // apply.not_undone, "mostly the permissions or the disk of the PC". The
 // line says which, by its class.
 func TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root writes where the mode says no")
 	}
@@ -316,6 +320,7 @@ func TestAnUndoingStoppedByTheDirectoryIsLoggedByItsClass(t *testing.T) {
 // Undoing reads the Worker's own repository to the end, whoever gave up;
 // it does not wait for the Control Plane on behalf of one who did.
 func TestUndoingDoesNotWaitForAFetchNobodyWaitsFor(t *testing.T) {
+	t.Parallel()
 	e, first, _ := atFirst(t)
 	if !e.crashAt("record", "") {
 		t.Fatal("the application did not stop where the test stops it")
@@ -414,6 +419,7 @@ func TestAnApplicationThatWasCutOffIsUndone(t *testing.T) {
 
 // What a person did to a file between the stop and the restart is theirs.
 func TestUndoingLeavesWhatWasChangedSince(t *testing.T) {
+	t.Parallel()
 	e, first, second := atFirst(t)
 	if !e.crashAt("record", "") {
 		t.Fatal("the application was not stopped")
@@ -436,6 +442,7 @@ func TestUndoingLeavesWhatWasChangedSince(t *testing.T) {
 // A journal next to a record that already names the new revision means
 // only the last step was missed: nothing is undone.
 func TestAJournalOfAFinishedApplicationIsDropped(t *testing.T) {
+	t.Parallel()
 	e, _, second := atFirst(t)
 	e.mustOnce()
 	e.wantFiles(withSecond)
@@ -463,6 +470,7 @@ func TestAJournalOfAFinishedApplicationIsDropped(t *testing.T) {
 // A file that changes between the look at the directory and its
 // replacement is not replaced.
 func TestAFileChangedDuringTheApplicationIsLeft(t *testing.T) {
+	t.Parallel()
 	e, first, second := atFirst(t)
 	changed := false
 	e.syncer.fault = func(step, path string) error {
@@ -505,6 +513,7 @@ func TestAFileChangedDuringTheApplicationIsLeft(t *testing.T) {
 // write a file again that went missing. A repository that was lost is
 // filled again from the Control Plane.
 func TestTheWorkersRepository(t *testing.T) {
+	t.Parallel()
 	e, _, second := atFirst(t)
 	e.mustOnce()
 	if n := e.packs(e.shared); n != 1 {
@@ -549,6 +558,7 @@ func TestTheWorkersRepository(t *testing.T) {
 
 // A refused revision leaves nothing in the Worker's repository.
 func TestTheRefusedRevisionIsNotKept(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	commit := e.plane.author.CommitEntries("", []spectest.Entry{{Path: "notes.md", Content: "no manifest\n"}})
 	e.plane.head(e.shared, commit, sha256Sum(""))

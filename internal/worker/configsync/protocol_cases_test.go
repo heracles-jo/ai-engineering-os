@@ -403,6 +403,7 @@ func TestTheSyncerDoesNotWaitAfterItsOwnInterruptionInADirectoryMadeAgain(t *tes
 // ends the journal. (Before, nothing proved the way again for a journal
 // of a command: it waited for ever.)
 func TestAPathLeftWaitingByACommandEndsWhenItsWayIsBack(t *testing.T) {
+	t.Parallel()
 	for _, change := range wayChanges[:2] {
 		t.Run(change.name, func(t *testing.T) {
 			e := newEnv(t)

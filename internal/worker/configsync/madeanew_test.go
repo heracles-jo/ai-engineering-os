@@ -28,6 +28,7 @@ import (
 // it gave: on Linux, run by themselves, it is the same one.
 
 func TestADirectoryMadeAnewIsANewOneWhateverItsIdentity(t *testing.T) {
+	t.Parallel()
 	e := r5Both(t)
 	e.uncertainAt(e.personal, "a.md", "mine\n")
 	before := e.onDisk(e.personal)
@@ -98,6 +99,7 @@ func TestADirectoryMadeAnewIsANewOneWhateverItsIdentity(t *testing.T) {
 // with the identity of the one removed or another, no command writes or
 // ends anything before the Worker looked.
 func TestASharedDirectoryMadeAnewIsNotActedOnBeforeALook(t *testing.T) {
+	t.Parallel()
 	e := r5Both(t)
 	e.uncertainAt(e.shared, "a.md", "same\n")
 	e.mustOnce()
@@ -154,6 +156,7 @@ func TestASharedDirectoryMadeAnewIsNotActedOnBeforeALook(t *testing.T) {
 // a file that holds what the status showed. Either way nothing else in
 // the directory changes and nothing is published.
 func TestASharedDirectoryMadeAnewWithTheSameFileIsToldApartOnlyByItsIdentity(t *testing.T) {
+	t.Parallel()
 	for _, mine := range []bool{false, true} {
 		e := r5Both(t)
 		e.uncertainAt(e.shared, "a.md", "same\n")
