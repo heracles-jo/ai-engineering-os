@@ -314,6 +314,10 @@ func describeWaiting(out io.Writer, scopes []configsync.ScopeStatus) {
 	}
 }
 
+// saidOfHeld is what 'config status' says of a file the Worker holds, and
+// what a message that sends a person there quotes.
+const saidOfHeld = "was here before; 'config add' publishes it"
+
 // resolved says what 'config resolve' did at the path p of the scope it
 // was resolved in.
 func resolved(scope, p string, mine bool) string {
@@ -325,7 +329,7 @@ func resolved(scope, p string, mine bool) string {
 	case mine:
 		// A file the Worker holds is not published by --mine: its owner's
 		// consent to publish it is 'config add' (ADR-016 decision 2).
-		return fmt.Sprintf("%s: this PC's file stays, and is published at the Worker's next look unless it is held ('held' in 'config status': a file that was there before the Worker kept a record is published only after 'config add %s').", p, p)
+		return fmt.Sprintf("%s: this PC's file stays, and is published at the Worker's next look unless 'config status' says of it \"%s\": such a file is published only after 'config add %s'.", p, saidOfHeld, p)
 	}
 	return fmt.Sprintf("%s: now as the configuration has it.", p)
 }
@@ -391,7 +395,7 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 		for _, p := range paths {
 			why := sc.Unsynced[p]
 			if why == configsync.Held {
-				why = "was here before; 'config add' publishes it"
+				why = saidOfHeld
 			}
 			fmt.Fprintf(out, "  not sent: %s (%s)\n", p, why)
 		}
