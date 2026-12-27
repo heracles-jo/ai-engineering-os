@@ -519,3 +519,66 @@ func TestR15WhatIsNoFileIsNotHeldForOneRemovedThere(t *testing.T) {
 		})
 	}
 }
+
+// What opening a file says when it fails (unopened): of a regular file that
+// may not be read, that it is there, unread; of what is no regular file,
+// unsafe; and any other error is one, of the reading and of nothing at the
+// path.
+func TestR15OnlyAFileThatMayNotBeReadIsUnread(t *testing.T) {
+	t.Parallel()
+	asked := fmt.Errorf("%w: %w", errBirthUnasked, syscall.EACCES)
+	for _, c := range []struct {
+		plain  bool
+		err    error
+		unread bool
+		fails  bool
+	}{
+		{true, syscall.EACCES, true, false},
+		{true, syscall.EIO, false, true},
+		{true, syscall.EMFILE, false, true},
+		{true, asked, false, true},
+		{false, syscall.EIO, false, false},
+		{false, syscall.EACCES, false, false},
+	} {
+		o, err := unopened(object{ID: "1", plain: c.plain}, c.err)
+		if (err != nil) != c.fails || o.unread != c.unread || !c.fails && (o.ID != "1" || o.Sum != unsafe) {
+			t.Errorf("plain %v, %v: %+v, %v", c.plain, c.err, o, err)
+		}
+	}
+}
+
+// A path that waits, whose file the revision does not change, was put here:
+// it is not told to be one that never was (blocked, which the record keeps as
+// Unplaced), in the owner's scope or the shared one, marked or in conflict.
+func TestR15APathThatWaitsIsNotTakenForOneNeverPutHere(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.md"), []byte("mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	yes, no := func(string) bool { return true }, func(string) bool { return false }
+	was := map[string]string{"a.md": "1"}
+	for _, c := range []struct {
+		name     string
+		target   map[string]string
+		unplaced map[string]bool
+		marks    func(string) bool
+		want     bool
+	}{
+		{"as it was", was, nil, no, false},
+		{"changed", map[string]string{"a.md": "2"}, nil, no, true},
+		{"changed, and marked", map[string]string{"a.md": "2"}, nil, yes, false},
+		{"as it was, never put here", was, map[string]bool{"a.md": true}, no, true},
+		{"removed", nil, nil, no, false},
+	} {
+		out, err := tree{root: root}.plan(was, c.target, true, c.unplaced, yes, c.marks)
+		if err != nil || out.blocked["a.md"] != c.want || !out.kept["a.md"] || len(out.changes) != 0 {
+			t.Errorf("%s: %+v, %v; want blocked %v", c.name, out, err, c.want)
+		}
+	}
+}
