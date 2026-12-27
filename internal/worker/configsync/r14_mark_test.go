@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The mark of the directory, or the directory itself, is there and nobody
@@ -125,10 +126,18 @@ func TestR14AFirstStartWaitsForAMarkNobodyMayRead(t *testing.T) {
 	if err := os.Chmod(mark, 0); err != nil {
 		t.Fatal(err)
 	}
+	then := time.Unix(1000, 0)
+	if err := os.Chtimes(e.path("personal"), then, then); err != nil {
+		t.Fatal(err)
+	}
 	for range 2 {
 		if err := e.once(); err == nil {
 			t.Fatal("a look had nothing to say")
 		}
+	}
+	// Not even the question to the file system was written there.
+	if info, err := os.Stat(e.path("personal")); err != nil || !info.ModTime().Equal(then) {
+		t.Errorf("something was written in the directory: %v, %v", info, err)
 	}
 	if st := e.asked(e.personal); st.MarkUnread == "" {
 		t.Errorf("the status says %+v", st)
