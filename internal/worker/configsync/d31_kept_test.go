@@ -99,7 +99,7 @@ func TestD31ALateWriteIsFound(t *testing.T) {
 	t.Parallel()
 	base := map[string]string{"z.md": "z\n", "d/k.md": "K\n", "zz/a.md": "a\n"}
 	for _, kind := range []string{"personal", "shared"} {
-		for _, what := range []string{"removed", "taken back", "a new content taken back", "a removal undone beside a new file"} {
+		for _, what := range []string{"removed", "taken back", "a new content taken back", "a removal undone beside a new file", "a save of the instant put back"} {
 			t.Run(kind+"/"+what, func(t *testing.T) {
 				t.Parallel()
 				e := newEnv(t)
@@ -145,6 +145,20 @@ func TestD31ALateWriteIsFound(t *testing.T) {
 						return nil
 					}
 					e.plane.publish(sc, with(base, "d/k.md", "", "zz/new.md", "n\n"))
+				}
+				if what == "a save of the instant put back" {
+					// The Worker's file is at the path from the exchange until
+					// the save that came out goes back.
+					saved := false
+					opened := open(at)
+					e.syncer.fault = func(step, p string) error {
+						if step == "rename" && p == at && !saved {
+							saved = true
+							e.saved("rename", kind+"/"+at, "mine\n")
+						}
+						return opened(step, p)
+					}
+					e.plane.publish(sc, with(base, at, "K2\n"))
 				}
 				_ = e.once()
 				if f == nil {
@@ -358,12 +372,15 @@ func TestD31ALastingFailureDoesNotFillTheDisk(t *testing.T) {
 // something else on the disk than a stop at the call before it did: in the
 // directory dir of a scope, or in the scope's records. stop is told at each
 // call; it ends the run where the cell is to end. The first run of cell, which
-// is not stopped, gives the calls. It returns how many were stopped.
+// is not stopped, gives the calls. It returns how many were stopped. Where
+// that run skips itself (as root) the test does, and is not one that stops
+// nowhere.
 func eachStop(t *testing.T, dir string, cell func(t *testing.T, stop func(e *env))) int {
 	t.Helper()
 	var at []int
-	n, last := 0, ""
+	n, last, skipped := 0, "", false
 	t.Run("not stopped", func(t *testing.T) {
+		defer func() { skipped = t.Skipped() }()
 		cell(t, func(e *env) {
 			now := fmt.Sprint(everything(t, e.path(dir)), everything(t, e.recordsOf(e.scopeOf(dir))))
 			if now != last {
@@ -372,6 +389,9 @@ func eachStop(t *testing.T, dir string, cell func(t *testing.T, stop func(e *env
 			n++
 		})
 	})
+	if skipped {
+		t.Skip("the cell skips itself here")
+	}
 	for _, stop := range at {
 		t.Run(fmt.Sprint("stop ", stop), func(t *testing.T) {
 			t.Parallel()
