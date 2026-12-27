@@ -3,8 +3,10 @@
 package configsync
 
 import (
+	"errors"
 	"maps"
 	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -110,5 +112,38 @@ func TestR14AFileThatCannotBeReadIsNobodysForIt(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// A path that ends marked is looked at once more, for what it holds. Where
+// that look fails for a reason that may pass the journal does not end: the
+// mark would say of the path that it holds nothing the Worker can read.
+func TestR14AJournalDoesNotEndOnAMarkedPathItCouldNotLookAt(t *testing.T) {
+	t.Parallel()
+	dir, records := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.md"), []byte("mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	tr := tree{root: root, unsynced: true}
+	p := &placer{t: tr, j: &journal{Changes: []change{{Path: "a.md", After: "b"}}, Steps: map[string]*step{"a.md": {Doubt: true}}}, log: &memLog{}, last: map[string]string{}}
+	defer p.close()
+	bornOther.Store(dir, func(string) (string, error) { return "", errors.New("no answer") })
+	t.Cleanup(func() { bornOther.Delete(dir) })
+	l := &ledger{Version: ledgerVersion, Kind: "user"}
+	var stays *errJournalStays
+	if err := tr.conclude(p, records, l, nil, false); !errors.As(err, &stays) || !errors.Is(err, errBirthUnasked) {
+		t.Fatalf("the look that failed: %v", err)
+	}
+	bornOther.Delete(dir)
+	if err := tr.conclude(p, records, l, nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := l.Uncertain["a.md"].Mine; got != sha256Hex([]byte("mine\n")) {
+		t.Errorf("the mark says %q", got)
 	}
 }
