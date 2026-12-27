@@ -2442,7 +2442,11 @@ func (t tree) sweep() error {
 	}
 	// Always a placer's: the name is recorded in its journal (keeping),
 	// and flushed by its ending.
-	return t.setAsidePath(tmpDir, tmpDir)
+	_, err := t.setAsidePath(tmpDir, tmpDir)
+	if err == nil {
+		t.keptOne()
+	}
+	return err
 }
 
 // keptTries bounds the names tried for one kept file: a name is taken only
@@ -2485,29 +2489,31 @@ func (t tree) setAside(d *staging, name, at string) error {
 
 // setAsidePath moves the entry from of the scope to the kept directory, as
 // the path at (the staging directory, or what is in its place), replacing
-// nothing.
-func (t tree) setAsidePath(from, at string) error {
+// nothing, and says which name it has there.
+func (t tree) setAsidePath(from, at string) (string, error) {
 	for n := 0; n < keptTries; n++ {
 		to := keptPath(at, n)
 		if err := t.makeDirs(path.Dir(to)); err != nil {
-			return err
+			return "", err
 		}
 		if t.keeping != nil {
 			if err := t.keeping(to + "/x"); err != nil {
-				return err
+				return "", err
 			}
 		}
-		err := t.renameOS(from, to, noReplace)
-		switch {
-		case errors.Is(err, fs.ErrExist):
+		if err := t.renameOS(from, to, noReplace); errors.Is(err, fs.ErrExist) {
 			continue
-		case err != nil:
-			return err
+		} else if err != nil {
+			return "", err
 		}
-		if t.kept != nil {
-			t.kept(1)
-		}
-		return nil
+		return to, nil
 	}
-	return errors.New("configsync: keep what is where the staging directory goes: no name is free")
+	return "", errors.New("configsync: keep what is where the staging directory goes: no name is free")
+}
+
+// keptOne has the look's log say that one thing more was kept.
+func (t tree) keptOne() {
+	if t.kept != nil {
+		t.kept(1)
+	}
 }

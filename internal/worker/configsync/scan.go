@@ -90,13 +90,29 @@ func (t tree) markTaken(kind string) bool {
 // whole, in the kept directory, replacing nothing, and nothing is removed
 // for its form (Codex R9-H6, R10-H3). Where nothing stands there no kept
 // directory is made.
+//
+// A directory put there between that look and the move comes out by the
+// move. It goes back to its name, once, replacing nothing, and the mark is
+// not set: the next look finds it there (markTaken). Where the name is
+// taken again by then the directory stays in the kept directory, whole,
+// and the log counts it; no path is marked for it, since there is none
+// (Codex R9-H2; ADR-037).
 func (t tree) setMark(id string) error {
 	info, err := t.root.Lstat(markFile)
 	if err == nil && info.IsDir() {
 		return errors.New("configsync: a directory stands at the name of the mark of the directory")
 	}
 	if err == nil {
-		err = t.setAsidePath(markFile, markFile)
+		var to string
+		if to, err = t.setAsidePath(markFile, markFile); err == nil {
+			if info, err := t.root.Lstat(to); err != nil || info.IsDir() {
+				if back := t.renameOS(to, markFile, noReplace); back != nil {
+					t.keptOne()
+				}
+				return errors.New("configsync: a directory was put at the name of the mark of the directory")
+			}
+			t.keptOne()
+		}
 	}
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("configsync: keep what stands at the name of the mark of the directory: %w", err)
