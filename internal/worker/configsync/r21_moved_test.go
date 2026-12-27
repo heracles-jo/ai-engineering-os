@@ -22,8 +22,11 @@ var movedToWhatWaits = map[string]struct {
 	// with is the file to is another name of, which has to be added too.
 	with string
 	root bool // as root nothing is hidden, and the row is none
+	// known says that the name to was held already: what was moved there
+	// while the Worker did not run cannot be told from what was there before.
+	known bool
 }{
-	"onto a held name": {
+	"onto a held name": {known: true,
 		first: func(e *env) error { e.write("personal/h.md", "held\n"); return nil },
 		move:  func(e *env) error { return os.Rename(e.path("personal/q.md"), e.path("personal/h.md")) }, to: "h.md"},
 	"onto the other case of a held name": {
@@ -89,6 +92,16 @@ func TestR21ARemovalWaitsForWhereTheFileIsHeld(t *testing.T) {
 			return errors.Join(os.WriteFile(e.path("saved"), []byte("saved\n"), 0o644), os.Rename(e.path("saved"), at))
 		},
 		"moved in the first look after a start": func(e *env, _ string) error { e.restart(); return nil },
+		"edited after the look, before a start": func(e *env, at string) error {
+			e.looks(3)
+			f, err := os.OpenFile(at, os.O_APPEND|os.O_WRONLY, 0)
+			if err != nil {
+				return err
+			}
+			_, err = f.WriteString("more\n")
+			defer e.restart()
+			return errors.Join(err, f.Close())
+		},
 	}
 	for where, c := range movedToWhatWaits {
 		for how, then := range since {
@@ -110,6 +123,12 @@ func TestR21ARemovalWaitsForWhereTheFileIsHeld(t *testing.T) {
 						t.Fatal(err)
 					}
 					e.looks(4)
+					if c.known && how == "moved in the first look after a start" { // a limit (ADR-037, limit 28)
+						if n, why := len(e.plane.published), e.unsynced(); n != 1 || why["q.md"] != "" || why[c.to] != Held {
+							t.Errorf("%d revisions, the status says %v", n, why)
+						}
+						return
+					}
 					e.nothingPublished()
 					if why := e.unsynced(); why["q.md"] != "file.moved:"+c.to || why[c.to] != Held {
 						t.Fatalf("the status says %v", why)
@@ -330,5 +349,260 @@ func TestR21ARemovalWaitsOverAConnection(t *testing.T) {
 	e.nothingPublished()
 	if why := e.unsynced(); why["q.md"] != "file.moved:h.md" {
 		t.Errorf("the status says %v", why)
+	}
+}
+
+// Where the file is held cannot be seen for a while: the removal waits on, over
+// a start as well.
+func TestR21ARemovalWaitsWhileTheHeldFileIsHidden(t *testing.T) {
+	t.Parallel()
+	for how, c := range map[string]struct {
+		hide, back func(dir, aside string) error
+		root       bool // as root nothing is hidden
+	}{
+		"its directory is not listed": {root: true,
+			hide: func(dir, _ string) error { return os.Chmod(dir, 0) },
+			back: func(dir, _ string) error { return os.Chmod(dir, 0o755) }},
+		"a link stands for its directory": {
+			hide: func(dir, aside string) error { return errors.Join(os.Rename(dir, aside), os.Symlink(aside, dir)) },
+			back: func(dir, aside string) error { return errors.Join(os.Remove(dir), os.Rename(aside, dir)) }},
+	} {
+		for _, started := range []bool{false, true} {
+			t.Run(how, func(t *testing.T) {
+				t.Parallel()
+				if c.root && os.Geteuid() == 0 {
+					t.Skip("as root every directory can be listed")
+				}
+				e := newEnv(t)
+				e.plane.scopes = []*Scope{e.personal}
+				e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
+				e.write("personal/h", "held\n")
+				e.looks(3)
+				dir, aside := e.path("personal/h"), e.path("aside")
+				if err := errors.Join(os.Remove(dir), os.Mkdir(dir, 0o755), os.Rename(e.path("personal/q.md"), filepath.Join(dir, "q.md"))); err != nil {
+					t.Fatal(err)
+				}
+				e.looks(3)
+				if err := c.hide(dir, aside); err != nil {
+					t.Fatal(err)
+				}
+				if started {
+					e.restart()
+				}
+				e.looks(4)
+				if err := c.back(dir, aside); err != nil {
+					t.Fatal(err)
+				}
+				e.looks(4)
+				e.nothingPublished()
+				if why := e.unsynced(); why["q.md"] != "file.moved:h/q.md" || why["h/q.md"] != Held {
+					t.Errorf("the status says %v", why)
+				}
+			})
+		}
+	}
+}
+
+// The file is followed as it is now: saved by a rename under its held name, and
+// then moved on to another one, it is still what was at q.md.
+func TestR21ARemovalWaitsForAFileThatIsMovedOn(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
+	e.write("personal/h.md", "held\n")
+	e.write("personal/k.md", "held as well\n")
+	e.looks(3)
+	h, k := e.path("personal/h.md"), e.path("personal/k.md")
+	if err := os.Rename(e.path("personal/q.md"), h); err != nil {
+		t.Fatal(err)
+	}
+	e.looks(1)
+	if err := errors.Join(os.WriteFile(e.path("saved"), []byte("saved\n"), 0o644), os.Rename(e.path("saved"), h)); err != nil {
+		t.Fatal(err)
+	}
+	e.looks(3)
+	if err := os.Rename(h, k); err != nil {
+		t.Fatal(err)
+	}
+	e.looks(4)
+	e.nothingPublished()
+	if why := e.unsynced(); why["q.md"] != "file.moved:k.md" {
+		t.Errorf("the status says %v", why)
+	}
+}
+
+// Where a file was seen is remembered as long as the revision has it: what is
+// remembered does not grow with what comes and goes.
+func TestR21WhereAFileWasSeenIsForgottenWithIt(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
+	e.looks(3)
+	e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+	e.looks(3)
+	for _, last := range e.syncer.last {
+		if got := slices.Sorted(maps.Keys(last)); !slices.Equal(got, []string{"z.md"}) {
+			t.Errorf("remembered: %v", got)
+		}
+	}
+	if len(e.syncer.last) == 0 {
+		t.Error("nothing is remembered")
+	}
+}
+
+// What a removal waits for over a start, and what it does not wait for. The last
+// look said that it waits, and for which name: it waits as long as that name is
+// held and something is there, whatever it holds by then. Else the content tells,
+// and only of a name that is held since this look: a held copy that was there all
+// along keeps back no removal its user meant. (The finder's x33: M1 to M3, M6, W2,
+// W3 and W7.)
+func TestR21WhatARemovalWaitsForOverAStart(t *testing.T) {
+	t.Parallel()
+	hidden := func(e *env, at string, perm os.FileMode) error { return os.Chmod(e.path("personal/"+at), perm) }
+	onto := func(e *env, q, h string) error {
+		return os.Rename(e.path("personal/"+q), e.path("personal/"+h))
+	}
+	more := func(e *env, at string) error {
+		f, err := os.OpenFile(e.path("personal/"+at), os.O_APPEND|os.O_WRONLY, 0)
+		if err != nil {
+			return err
+		}
+		_, err = f.WriteString("more\n")
+		return errors.Join(err, f.Close())
+	}
+	for what, c := range map[string]struct {
+		files, held map[string]string
+		first, do   func(e *env) error
+		waits       map[string]string // by the path that is gone, the name
+		root        bool
+	}{
+		"M1: moved, waited, edited, started": {
+			files: map[string]string{"q.md": "Q\n"}, held: map[string]string{"h.md": "held\n"},
+			do: func(e *env) error {
+				err := onto(e, "q.md", "h.md")
+				e.looks(3)
+				err = errors.Join(err, more(e, "h.md"))
+				e.restart()
+				return err
+			}, waits: map[string]string{"q.md": "h.md"}},
+		"M2: two moved into a held directory, waited, one edited, started": {root: true,
+			files: map[string]string{"p.md": "P\n", "q.md": "Q\n"}, held: map[string]string{"d/i.md": "i\n"},
+			first: func(e *env) error { return hidden(e, "d", 0) },
+			do: func(e *env) error {
+				err := errors.Join(hidden(e, "d", 0o755), onto(e, "p.md", "d/p.md"), onto(e, "q.md", "d/q.md"))
+				e.looks(3)
+				err = errors.Join(err, more(e, "d/q.md"))
+				e.restart()
+				return err
+			}, waits: map[string]string{"p.md": "d/p.md", "q.md": "d/q.md"}},
+		"M3: moved, waited, not to be read, started": {root: true,
+			files: map[string]string{"q.md": "Q\n"}, held: map[string]string{"h.md": "held\n"},
+			do: func(e *env) error {
+				err := onto(e, "q.md", "h.md")
+				e.looks(3)
+				err = errors.Join(err, hidden(e, "h.md", 0))
+				e.looks(2)
+				e.restart()
+				e.looks(4)
+				return errors.Join(err, hidden(e, "h.md", 0o644))
+			}, waits: map[string]string{"q.md": "h.md"}},
+		"M6: its directory could not be listed before it was moved": {root: true,
+			files: map[string]string{"e/q.md": "Q\n", "e/v.md": "V\n"}, held: map[string]string{"h.md": "held\n"},
+			do: func(e *env) error {
+				err := hidden(e, "e", 0)
+				e.looks(3)
+				return errors.Join(err, hidden(e, "e", 0o755), onto(e, "e/q.md", "h.md"))
+			}, waits: map[string]string{"e/q.md": "h.md"}},
+		"a link stood at its name before it was moved back and on": {
+			files: map[string]string{"q.md": "Q\n"}, held: map[string]string{"h.md": "held\n"},
+			do: func(e *env) error {
+				err := errors.Join(os.Rename(e.path("personal/q.md"), e.path("aside")), os.Symlink("z.md", e.path("personal/q.md")))
+				e.looks(3)
+				return errors.Join(err, os.Remove(e.path("personal/q.md")), os.Rename(e.path("aside"), e.path("personal/h.md")))
+			}, waits: map[string]string{"q.md": "h.md"}},
+		"W2: a held copy was there, deleted while the Worker did not run": {
+			files: map[string]string{"q.md": "Q\n"}, held: map[string]string{"d/i.md": "i\n", "d/q.md": "Q\n"},
+			do: func(e *env) error { err := os.Remove(e.path("personal/q.md")); e.restart(); return err }},
+		"W3: a held copy was there, deleted, one look, started": {
+			files: map[string]string{"q.md": "Q\n"}, held: map[string]string{"d/i.md": "i\n", "d/q.md": "Q\n"},
+			do: func(e *env) error {
+				err := os.Remove(e.path("personal/q.md"))
+				e.looks(1)
+				e.restart()
+				return err
+			}},
+		"W7: both are empty, deleted while the Worker did not run": {
+			files: map[string]string{"q.md": ""}, held: map[string]string{"h.md": ""},
+			do: func(e *env) error { err := os.Remove(e.path("personal/q.md")); e.restart(); return err }},
+	} {
+		t.Run(what, func(t *testing.T) {
+			t.Parallel()
+			if c.root && os.Geteuid() == 0 {
+				t.Skip("as root everything can be read")
+			}
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			files := map[string]string{"z.md": "z\n"}
+			maps.Copy(files, c.files)
+			e.plane.publish(e.personal, files)
+			for p, holds := range c.held {
+				e.write("personal/"+p, holds)
+			}
+			if c.first != nil {
+				if err := c.first(e); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.looks(3)
+			if err := c.do(e); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(4)
+			why := e.unsynced()
+			if len(c.waits) == 0 {
+				if n := len(e.plane.published); n != 1 || e.plane.sentFiles(t, 0)["q.md"] != "" || why["q.md"] != "" {
+					t.Errorf("%d revisions, the status says %v", n, why)
+				}
+				return
+			}
+			e.nothingPublished()
+			for p, at := range c.waits {
+				if why[p] != "file.moved:"+at || why[at] != Held {
+					t.Errorf("%s: the status says %v", p, why)
+				}
+			}
+		})
+	}
+}
+
+// What the record says a removal waits for can only make it wait, and only for a
+// name that is held and where something is: any other value is none.
+func TestR21WhatTheRecordSaysARemovalWaitsFor(t *testing.T) {
+	t.Parallel()
+	for value, waits := range map[string]bool{
+		"file.moved:h.md": true, "file.moved:gone.md": false, "file.moved:z.md": false, "file.moved:q.md": false,
+		"file.moved:": false, "file.moved:../personal/h.md": false, "file.moved:H.md\x00": false, "file.moved": false, "h.md": false, "": false,
+	} {
+		t.Run(strings.ReplaceAll(value, "/", "|"), func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
+			e.write("personal/h.md", "held\n")
+			e.looks(3)
+			l := e.ledger(e.personal)
+			l.Held["gone.md"], l.Why = true, map[string]string{"q.md": value, "h.md": Held}
+			if err := l.save(e.recordsOf(e.personal)); err != nil {
+				t.Fatal(err)
+			}
+			e.remove("personal/q.md")
+			e.restart()
+			e.looks(4)
+			if n, why := len(e.plane.published), e.unsynced(); (n == 0) != waits || (why["q.md"] == "file.moved:h.md") != waits {
+				t.Errorf("%d revisions, the status says %v", n, why)
+			}
+		})
 	}
 }
