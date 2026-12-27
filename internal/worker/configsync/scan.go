@@ -353,7 +353,18 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// never put the file of this name here: then something is in its
 	// way.
 	sp := t.sp
-	respelled := map[string]bool{} // held files that have another spelling now
+	respelled := map[string]bool{} // names that are here under another spelling now
+	// unasked are the names whose files nobody asked to publish: the held
+	// ones, and those in conflict with their removal from the scope.
+	unasked := maps.Clone(l.Held)
+	for p := range l.Conflicts {
+		if _, platform := l.Files[p]; !platform {
+			if unasked == nil {
+				unasked = map[string]bool{}
+			}
+			unasked[p] = true
+		}
+	}
 	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), l.waiting(), keys(l.RefusedFiles)} {
 		for p := range known {
 			if _, listed := found[p]; listed {
@@ -373,10 +384,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				case how == spelled:
 					// It came to be since the walk.
 				case how == aliased && !l.Unplaced[p]:
-					now = absent
-					if l.Held[p] {
-						respelled[p] = true
-					}
+					now, respelled[p] = absent, true
 				default:
 					now = unsafe
 				}
@@ -397,37 +405,32 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 	}
 
-	// A held file under another spelling of its name is the file that was
-	// held: nobody asked for it to be published since. (Its owner may
-	// have given a directory the spelling a revision has for it.)
-	for p := range respelled {
-		for q := range found {
-			if _, platform := l.Files[q]; !platform && !l.Held[q] && strings.EqualFold(p, q) {
-				l.Held[q] = true
-				changed = true
+	// What was held stays held at every name it has now: nobody asked for it
+	// to be published since. A held name that is no longer listed as such
+	// hands over to the files at it or below it, in any case: it has another
+	// spelling, or a directory above it has (Codex round 14), or it is a
+	// directory, one that could not be listed when it was held or that took
+	// the place of a held file (Codex R15-H4). One that still cannot be
+	// listed is listed as such by the walk.
+	for p := range unasked {
+		if _, listed := walked[p]; listed || found[p] != unsafe && !respelled[p] {
+			continue
+		}
+		if !respelled[p] {
+			switch info, err := t.lstat(p); {
+			case errors.Is(err, fs.ErrPermission), errors.Is(err, fs.ErrNotExist):
+				continue
+			case err != nil:
+				return local{}, false, fmt.Errorf("configsync: look at %s: %w", p, err)
+			case !info.IsDir():
+				continue
 			}
 		}
-	}
-
-	// A held name that is a directory: one that could not be listed when it
-	// was held, or that took the place of a held file. What is in it was not
-	// asked to be published either: it is held, and the name itself says
-	// nothing more (Codex R15-H4). (One that cannot be listed yet is listed
-	// as such by the walk.)
-	for p := range l.Held {
-		if _, listed := walked[p]; listed || found[p] != unsafe {
-			continue
-		}
-		switch info, err := t.lstat(p); {
-		case errors.Is(err, fs.ErrPermission), errors.Is(err, fs.ErrNotExist):
-			continue
-		case err != nil:
-			return local{}, false, fmt.Errorf("configsync: look at %s: %w", p, err)
-		case !info.IsDir():
-			continue
-		}
 		for q := range walked {
-			if _, platform := l.Files[q]; !platform && strings.HasPrefix(q, p+"/") {
+			if _, platform := l.Files[q]; !platform && covers(p, q) {
+				if l.Held == nil {
+					l.Held = map[string]bool{}
+				}
 				l.Held[q] = true
 			}
 		}
