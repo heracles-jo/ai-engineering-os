@@ -360,7 +360,7 @@ func (t tree) object(name string, ask bool) (o object, err error) {
 		}
 		return object{}, pathErr(err)
 	}
-	o.ID = idOf(&st)
+	o.ID, o.plain = idOf(&st), st.Mode&unix.S_IFMT == unix.S_IFREG
 	if ask {
 		o.Born, err = t.told(bornOf(dir, path.Base(name), &st))
 	}
@@ -387,7 +387,7 @@ func (t tree) entryOf(d *staging, name string) (object, error) {
 		return object{}, err
 	}
 	born, err := t.told(bornOf(d.fd, name, &st))
-	return object{ID: idOf(&st), Born: born}, gone(err)
+	return object{ID: idOf(&st), Born: born, plain: st.Mode&unix.S_IFMT == unix.S_IFREG}, gone(err)
 }
 
 // self is the identity of the scope's directory itself, from the handle
@@ -422,7 +422,7 @@ func (t tree) objectOf(f *os.File) (object, error) {
 		return object{}, err
 	}
 	born, err := t.born(int(f.Fd()), &st)
-	return object{ID: idOf(&st), Born: born}, err
+	return object{ID: idOf(&st), Born: born, plain: st.Mode&unix.S_IFMT == unix.S_IFREG}, err
 }
 
 // openFile opens the file name of the scope to read, not following a

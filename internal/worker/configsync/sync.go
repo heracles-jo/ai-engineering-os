@@ -2963,7 +2963,8 @@ func (t tree) recover(a application, j *journal, ended bool) error {
 	defer p.close()
 	left := p.settleAll()
 	if p.broken != nil {
-		return errors.Join(left, t.markUncertain(p.uncertainties(), a.l, a.dir))
+		u, unread := p.uncertainties()
+		return errors.Join(left, unread, t.markUncertain(u, a.l, a.dir))
 	}
 	switch {
 	case ended:

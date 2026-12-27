@@ -91,8 +91,8 @@ const (
 	// another object: another identity, or other content. At a path it is
 	// the user's; in the staging directory it is kept.
 	another whose = iota
-	// unsure: the identity and the content recorded, and another time of
-	// making, or none. The system gives an identity again, so it may be
+	// unsure: the identity recorded, and nobody may read what it holds; or
+	// the identity and the content, and another time of making, or none. The system gives an identity again, so it may be
 	// one made anew; and a program can set the time of the Worker's own
 	// (on macOS, touch with an earlier time does). It is nobody's: a file
 	// stays at its path, which is marked, or is kept; a directory, and
@@ -108,7 +108,11 @@ const (
 // recorded one; every caller says what it does in each of the three cases.
 func who(was, now object) whose {
 	switch {
-	case now.ID == "" || now.ID != was.ID || now.Sum != was.Sum:
+	case now.ID == "" || now.ID != was.ID:
+		return another
+	case now.unread || was.unread:
+		return unsure
+	case now.Sum != was.Sum:
 		return another
 	case was.Born == "" || was.Born != now.Born:
 		return unsure

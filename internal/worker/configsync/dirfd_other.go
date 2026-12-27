@@ -188,13 +188,17 @@ func (t tree) openFile(name string) (*os.File, error) {
 // entry is which object is at name of the scope, as identity says it.
 func (t tree) entry(name string) (object, error) {
 	id, err := t.identity(name)
-	return object{ID: id}, err
+	if err != nil {
+		return object{ID: id}, err
+	}
+	info, err := t.root.Lstat(name)
+	return object{ID: id, plain: err == nil && info.Mode().IsRegular()}, err
 }
 
 // entryOf is entry of a name of the staging directory d.
 func (t tree) entryOf(d *staging, name string) (object, error) {
-	id, _, err := d.identity(name)
-	return object{ID: id}, err
+	id, plain, err := d.identity(name)
+	return object{ID: id, plain: plain}, err
 }
 
 // selfBorn: no birth time is read on this system.

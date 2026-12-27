@@ -50,6 +50,28 @@ type object struct {
 	ID   string `json:"id,omitempty"`
 	Sum  string `json:"sum,omitempty"`
 	Born string `json:"born,omitempty"`
+	// plain and unread are of the reading, not of the record. plain: it is
+	// a regular file. unread: it is one the Worker may not read, so that
+	// its Sum (unsafe) says nothing of what it holds (unopened; who).
+	plain, unread bool
+}
+
+// unopened is o, which is there, where opening it failed with err. What is
+// no regular file is unsafe, as the Worker reads none. A regular file it may
+// not read is unread: which object it is is known, and what it holds is not
+// (who). Any other error may pass, says nothing of the object, and is
+// returned: nothing is concluded from it (Codex R14-H1: each of the three
+// was a file with other content, which is the user's).
+func unopened(o object, err error) (object, error) {
+	switch {
+	case !o.plain:
+	case errors.Is(err, errBirthUnasked), !errors.Is(err, fs.ErrPermission):
+		return object{}, err
+	default:
+		o.unread = true
+	}
+	o.Sum = unsafe
+	return o, nil
 }
 
 // The moves the journal records before they are made (step.Moving, Kind).
@@ -299,8 +321,9 @@ func readHeld(f *os.File) (sum, stamp string, err error) {
 
 // pin holds what is at the path at of the scope, not following a link:
 // nothing (absent) where nothing is; unsafe, held by nothing, where it is
-// a link or a directory on the way is not one. Where t proves the way
-// (through) and it is not proven, errUnproven.
+// a link or a directory on the way is not one, or a file the Worker may not
+// read (unopened). Where t proves the way (through) and it is not proven,
+// errUnproven.
 func (t tree) pin(at string) (*pin, error) {
 	f, err := t.openFile(at)
 	if err == nil {
@@ -319,7 +342,9 @@ func (t tree) pin(at string) (*pin, error) {
 	case serr != nil:
 		return nil, serr
 	}
-	o.Sum = unsafe
+	if o, err = unopened(o, err); err != nil {
+		return nil, fmt.Errorf("configsync: open %s: %w", at, err)
+	}
 	return &pin{o: o}, nil
 }
 
@@ -339,8 +364,10 @@ func (p *placer) pin(name string) (*pin, error) {
 	case serr != nil:
 		return nil, serr
 	}
-	// A link, or something the Worker may not read.
-	o.Name, o.Sum = name, unsafe
+	if o, err = unopened(o, err); err != nil {
+		return nil, fmt.Errorf("configsync: open %s: %w", name, err)
+	}
+	o.Name = name
 	return &pin{o: o}, nil
 }
 
@@ -1040,11 +1067,13 @@ func (p *placer) replace(pr *prepared) error {
 		case errors.Is(err, fs.ErrNotExist):
 			// The file or the staged file is gone: which, the next look
 			// says; nothing was moved.
-			if gone, _ := p.pin(pr.cand.o.Name); gone != nil {
-				defer gone.close()
-				if !same(gone, pr.cand) {
-					return errStaging
-				}
+			gone, perr := p.pin(pr.cand.o.Name)
+			if perr != nil {
+				return perr
+			}
+			defer gone.close()
+			if !same(gone, pr.cand) {
+				return errStaging
 			}
 			return refuse("apply.changed_meanwhile")
 		}
@@ -1163,9 +1192,10 @@ func (p *placer) give(at string, st *step, save, over *pin) error {
 		return err
 	}
 	defer now.close()
-	if over == nil && now.who(st.Over) == unsure {
+	if (over == nil || now.o.unread) && now.who(st.Over) == unsure {
 		// After a stop: what the Worker left there, or what the user
-		// made again. The save is kept, and the path waits.
+		// made again. Or what it left there, which nobody may read now.
+		// The save is kept, and the path waits.
 		st.Kept = append(st.Kept, save.o)
 		st.Save, st.Over, st.OverOwn = nil, nil, false
 		return p.uncertain(at, st, now.o)
@@ -1218,7 +1248,7 @@ func (p *placer) give(at string, st *step, save, over *pin) error {
 			defer again.close()
 			st.Kept = append(st.Kept, save.o)
 			st.Save, st.Over, st.OverOwn = nil, nil, false
-			if overIs(&now.o, again, now) {
+			if overIs(&now.o, again, now) || again.who(&now.o) == unsure {
 				return p.uncertain(at, st, again.o)
 			}
 			st.User, st.Placed = &again.o, nil
@@ -1540,7 +1570,8 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 	if err := p.sync(); err != nil {
 		return &errJournalStays{errors.Join(left, err)}
 	}
-	u := p.uncertainties()
+	u, unread := p.uncertainties()
+	left = errors.Join(left, unread)
 	if len(u) > 0 && l == nil {
 		// The caller holds no record that is the disk's: the journal is
 		// taken up from the disk, and marked there.
@@ -2137,6 +2168,9 @@ func (p *placer) unplace(c change, st *step) error {
 			return perr
 		}
 		defer again.close()
+		if again.o.unread && again.who(&now.o) == unsure {
+			return p.uncertain(c.Path, st, again.o)
+		}
 		if !same(again, now) || again.o.Sum != now.o.Sum {
 			st.User, st.Placed = &again.o, nil
 			return p.rec(c.Path, false)
@@ -2244,8 +2278,11 @@ func (p *placer) unmade(at string, st *step) error {
 
 // uncertainties are the paths that ended uncertain (owner decision 28, or
 // not established after a stop), and those that wait for their way to be
-// proven, with what they hold.
-func (p *placer) uncertainties() map[string]conflict {
+// proven, with what they hold. The error is of a path that could not be
+// looked at, for a reason that may pass: it is among them, and the journal
+// is not to end on that (conclude).
+func (p *placer) uncertainties() (map[string]conflict, error) {
+	var unread error
 	out := map[string]conflict{}
 	for _, c := range p.j.Changes {
 		st := p.j.Steps[c.Path]
@@ -2259,13 +2296,16 @@ func (p *placer) uncertainties() map[string]conflict {
 			// (W4): marked while it waits. Mine is what the path holds
 			// now.
 			mine := unsafe
-			if now, err := p.t.at(c.Path); err == nil {
+			switch now, err := p.t.at(c.Path); {
+			case err == nil:
 				mine = now.Sum
+			case errors.Is(err, errBirthUnasked), !errors.Is(err, fs.ErrPermission):
+				unread = errors.Join(unread, fmt.Errorf("configsync: look at %s: %w", c.Path, err))
 			}
 			out[c.Path] = conflict{Base: c.Before, Mine: mine, Theirs: c.After}
 		}
 	}
-	return out
+	return out, unread
 }
 
 // deletable are the objects of the staging directory the Worker may
