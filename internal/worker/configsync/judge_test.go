@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -53,8 +54,10 @@ var judgeOps = []struct{ name, kind, moving, from string }{
 	{"put-back", moveBack, "F", "∅"},
 }
 
-// judgeCell runs judge once: op, the path holding p, the name holding s.
-func judgeCell(t *testing.T, opIndex int, p, s string, live bool) string {
+// judgeCell runs judge once: op, the path holding p, the name holding s. The
+// object who ("": none) is told to have been made at the time as, which is
+// not the one recorded ("": nothing says when).
+func judgeCell(t *testing.T, opIndex int, p, s string, live bool, who, as string) string {
 	t.Helper()
 	op := judgeOps[opIndex]
 	dir := t.TempDir()
@@ -130,6 +133,15 @@ func judgeCell(t *testing.T, opIndex int, p, s string, live bool) string {
 		st.Out, st.Taken = named("F"), true
 	}
 	pl.j.Steps["a.md"] = st
+	if who != "" {
+		bornOther.Store(dir, func(born string) string {
+			if born == obj[who].Born {
+				return as
+			}
+			return born
+		})
+		defer bornOther.Delete(dir)
+	}
 	if err := pl.judge("a.md", st, live); err != nil {
 		t.Fatalf("%s p=%s s=%s live=%v: %v", op.name, p, s, live, err)
 	}
@@ -294,7 +306,7 @@ func TestJudgeTable(t *testing.T) {
 			for r, p := range judgeObjects {
 				var cells []string
 				for _, s := range judgeNames {
-					cells = append(cells, judgeCell(t, i, p, s, live))
+					cells = append(cells, judgeCell(t, i, p, s, live, "", ""))
 				}
 				row := strings.Join(cells, " ")
 				fmt.Fprintf(&got, "\t\t%q, // p %s\n", row, p)
@@ -309,5 +321,50 @@ func TestJudgeTable(t *testing.T) {
 	}
 	if bad > 0 {
 		t.Logf("the table as judged:\n%s", got.String())
+	}
+}
+
+// The table with one object told to have been made at another time than the
+// one recorded, or at a time nothing says, in every cell that holds it. What
+// has the identity and the content recorded is not shown to be the object
+// recorded then: the cell is that of another object. But for one, which would
+// take it for the user's without a word: the file the Worker is to take back
+// still at its path, with nothing at the name, waits (Codex R13-H1).
+func TestR13JudgeTableWithOtherTimesOfMaking(t *testing.T) {
+	t.Parallel()
+	cells := 0
+	for i, op := range judgeOps {
+		for m, live := range []bool{false, true} {
+			key := op.name + []string{" stop", " live"}[m]
+			for _, p := range judgeObjects {
+				for _, s := range judgeNames {
+					for _, who := range []string{"W", "F", "U"} {
+						if p != who && s != who {
+							continue
+						}
+						other := func(what string) string {
+							if what == who {
+								return "o"
+							}
+							return what
+						}
+						r, c := slices.Index(judgeObjects, other(p)), slices.Index(judgeNames, other(s))
+						want := strings.Fields(judgeTable[key][r])[c]
+						if key == "draw stop" && p == "W" && s == "∅" {
+							want = "W-"
+						}
+						for _, as := range []string{"", bornText(1234, 0)} {
+							cells++
+							if got := judgeCell(t, i, p, s, live, who, as); got != want {
+								t.Errorf("%s, the path holding %s, the name %s, %s made at %q: %s; want %s", key, p, s, who, as, got, want)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if cells != 960 {
+		t.Errorf("%d cells, want 960", cells)
 	}
 }
