@@ -3,6 +3,8 @@
 package configsync
 
 import (
+	"errors"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -88,5 +90,36 @@ func TestR12ADirectoryAtTheNameOfTheMarkRefusesTheScope(t *testing.T) {
 				t.Fatal("the scope is not followed after the directory was renamed")
 			}
 		})
+	}
+}
+
+// A directory put at the name of the mark after the look asked for one: the
+// Worker looks once more right before it would move what stands there, and
+// moves no directory it sees (Claude L13-3).
+func TestR13TheMarkIsNotSetOverADirectory(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	ino := putDirAt(t, filepath.Join(dir, markFile), "the user's\n")
+	moved := false
+	tr := tree{root: root, unsynced: true, fault: func(step, _ string) error {
+		moved = moved || step == "rename"
+		return nil
+	}}
+	if err := tr.setMark("00000000000000000000000000000000"); err == nil {
+		t.Error("the mark was set")
+	}
+	if moved {
+		t.Error("the directory was moved")
+	}
+	if got := dirIno(t, filepath.Join(dir, markFile)); got != ino {
+		t.Errorf("another directory is at the name (inode %d, was %d)", got, ino)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, asideDir)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a kept directory was made: %v", err)
 	}
 }
