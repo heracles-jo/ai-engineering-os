@@ -546,9 +546,9 @@ func scopeOf(root, p string) (string, error) {
 	return "user", nil
 }
 
-// asFound is nil when the path p, which is in conflict or uncertain (waits),
-// holds now what the Worker's last look found there: the user chose by what
-// the status showed. Else nothing is resolved, in either scope and for either
+// asFound is what the path p, which is in conflict or uncertain (waits), holds
+// now, where that is what the Worker's last look found there: the user chose by
+// what the status showed. Else nothing is resolved, in either scope and for either
 // side, and the error says what to do. --theirs would put the configuration's
 // file over a save nobody but its user has seen. --mine would publish what the
 // status never showed, or the removal of a file that is only out of the way.
@@ -558,25 +558,24 @@ func scopeOf(root, p string) (string, error) {
 //
 // For --mine of a conflict the file may be there under another case, as the
 // survey takes it for the one of the conflict.
-func (d *desk) asFound(p string, mine, waits bool) error {
+func (d *desk) asFound(p string, mine, waits bool) (now string, err error) {
 	look := d.t.here
 	if mine && !waits {
 		look = d.t.look
 	}
-	now, err := look(p)
-	if err != nil {
-		return err
+	if now, err = look(p); err != nil {
+		return "", err
 	}
 	said := d.l.lastFound(p)
 	if now == said && now != unsafe {
-		return nil
+		return now, nil
 	}
 	if mine && now == unsafe && (said == unsafe || said == absent) {
 		// A directory that can be listed is no file of this PC, and what is
 		// in it is not what was asked about.
 		if info, err := d.t.lstat(p); err == nil && info.IsDir() {
 			if names, err := d.t.spelling().list(p); err != nil || names != nil {
-				return err
+				return now, err
 			}
 		}
 	}
@@ -590,7 +589,7 @@ func (d *desk) asFound(p string, mine, waits bool) error {
 		// Whoever moves the file away is at a removal with --mine.
 		hint = ". While nothing is here, --mine removes the file for the other PCs too, and --theirs writes what the configuration has"
 	}
-	return fmt.Errorf("configsync: %s %s: nothing is changed; %s, see 'config status', then try again%s", p, why, do, hint)
+	return "", fmt.Errorf("configsync: %s %s: nothing is changed; %s, see 'config status', then try again%s", p, why, do, hint)
 }
 
 // resolve is Resolve at the desk d, of the path p, which is in conflict
@@ -599,10 +598,17 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 	if err := d.t.foundHere(d.l, p, waits); err != nil {
 		return err
 	}
+	// What the path holds is read once, and that is what is decided on: the
+	// writing below finds it there, or changes nothing (Codex R17-H1).
+	var now string
+	var err error
 	if conflicting || waits {
-		if err := d.asFound(p, mine, waits); err != nil {
-			return err
-		}
+		now, err = d.asFound(p, mine, waits)
+	} else {
+		now, err = d.t.here(p)
+	}
+	if err != nil {
+		return err
 	}
 	if mine {
 		if !conflicting && !waits {
@@ -617,10 +623,6 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 			// next look (settle). With no file here there is nothing to
 			// leave as it is, and the mark is not ended on a promise the
 			// next look breaks (pre-review S5-shared-mine-absent).
-			now, err := d.t.here(p)
-			if err != nil {
-				return err
-			}
 			if now == absent {
 				return fmt.Errorf("configsync: %s in the shared directory holds no file here, and the shared configuration has one: a shared file that is not there is written again, so there is no file of this PC to keep; it is left as it is (still uncertain); use --theirs to have the shared configuration's file written", p)
 			}
@@ -629,10 +631,6 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		return d.l.save(d.dir)
 	}
 	want, known := d.l.Files[p]
-	now, err := d.t.here(p)
-	if err != nil {
-		return err
-	}
 	switch {
 	case !known && !conflicting && !waits:
 		return fmt.Errorf("configsync: the scope has no file at %s, and none is in conflict there", p)

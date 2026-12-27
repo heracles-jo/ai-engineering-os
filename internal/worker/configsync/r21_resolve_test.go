@@ -196,3 +196,61 @@ func TestR21TheWayOutThatResolveNames(t *testing.T) {
 		})
 	}
 }
+
+// A save made while 'config resolve --theirs' runs, before any of the looks the
+// command takes at the file, is somewhere in the end: at its path, where the
+// command says that it changed nothing, or in the kept directory. The command
+// decides on what it checked, and no later reading takes the place of that
+// (Codex R17-H1: a save between the check and the second reading was replaced
+// as if the user had decided on it).
+func TestR22ASaveDuringResolveIsNotReplaced(t *testing.T) {
+	t.Parallel()
+	for _, word := range []string{"conflict", "uncertain", "uncertain, shared"} {
+		for _, how := range saveHows {
+			t.Run(word+", "+how, func(t *testing.T) {
+				t.Parallel()
+				reached := true
+				for nth := 1; reached; nth++ {
+					e, scope, dir := newEnv(t), (*Scope)(nil), ScopePersonal
+					if scope = e.personal; word == "uncertain, shared" {
+						scope, dir = e.shared, ScopeShared
+					}
+					e.plane.scopes = []*Scope{scope}
+					e.plane.publish(scope, map[string]string{"a.md": "A\n", "z.md": "z\n"})
+					e.looks(2)
+					if word == "conflict" {
+						e.write("personal/a.md", "mine\n")
+						e.plane.publish(scope, map[string]string{"a.md": "B\n", "z.md": "z\n"})
+						e.looks(1)
+					} else {
+						e.uncertainAt(scope, "a.md", "mine\n")
+					}
+					d, n := e.deskOf(scope.Kind), 0
+					d.t.observe = func(_, p string) error {
+						if p == "a.md" {
+							if n++; n == nth {
+								e.saved(how, dir+"/a.md", "saved now\n")
+							}
+						}
+						return nil
+					}
+					_, conflicting := d.l.Conflicts["a.md"]
+					err := d.resolve(context.Background(), "a.md", false, conflicting, d.l.marks("a.md"))
+					d.close()
+					if reached = n >= nth; !reached {
+						if err != nil || nth < 5 {
+							t.Errorf("%d looks, and without a save the command says %v", n, err)
+						}
+						break
+					}
+					e.syncer = e.newSyncer()
+					e.someLooks(2)
+					at, _ := os.ReadFile(e.path(dir + "/a.md"))
+					if string(at) != "saved now\n" && len(asideWith(t, e.path(dir), "saved now\n")) == 0 {
+						t.Errorf("saved at look %d of the command: %q is there, and the save is nowhere; it said %v", nth, at, err)
+					}
+				}
+			})
+		}
+	}
+}
