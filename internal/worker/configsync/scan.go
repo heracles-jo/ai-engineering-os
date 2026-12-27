@@ -383,6 +383,13 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			_, conflicting := l.Conflicts[p]
 			switch {
 			case now == unsafe && !platform && !conflicting && !l.marks(p):
+				// Of the name itself: below a file or a link nothing can be
+				// said of it, and its word stays.
+				if way, err := t.onTheWay(p); err != nil {
+					return local{}, false, fmt.Errorf("configsync: look at %s: %w", p, err)
+				} else if way != there {
+					break
+				}
 				switch info, err := t.lstat(p); {
 				case errors.Is(err, fs.ErrPermission), errors.Is(err, fs.ErrNotExist):
 				case err != nil:
