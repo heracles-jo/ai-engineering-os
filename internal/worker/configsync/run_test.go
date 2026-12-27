@@ -3681,9 +3681,11 @@ func TestARenameByCaseOutlivesARevisionOfAnotherPC(t *testing.T) {
 
 // N18: a file whose spelling cannot be known (its directory cannot be
 // listed when the application asks) is not taken for a file renamed here.
-// A revision of another PC applied then leaves it as one not put in place,
-// as before; when the directory can be listed again and the file is not
-// there, it is written again, and no removal is published. (Through
+// A revision of another PC applied then, that leaves it as it was, says
+// nothing of it (round 14; until then it was taken for one not put in
+// place, and written again after its owner had removed it): when the
+// directory can be listed again and the file is not there, its removal is
+// published. (Through
 // os.Root a file in a directory that cannot be listed cannot be read
 // either: the directory is made so between the read and the listing.)
 func TestAFileWhoseSpellingIsNotKnownIsNoRename(t *testing.T) {
@@ -3711,19 +3713,20 @@ func TestAFileWhoseSpellingIsNotKnownIsNoRename(t *testing.T) {
 	if raw, err := os.ReadFile(e.path("personal/a.md")); err != nil || string(raw) != "a1\n" {
 		t.Fatalf("a.md: %q, %v", raw, err)
 	}
-	if l := e.ledger(e.personal); !l.Unplaced["dir/x.md"] {
+	if l := e.ledger(e.personal); len(l.Unplaced) != 0 {
 		t.Fatalf("not placed: %v", l.Unplaced)
 	}
+	sent := len(e.plane.published)
 	if err := os.Chmod(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	e.remove("personal/dir/x.md")
 	e.looks(3)
-	if n := len(e.plane.published); n != 0 {
-		t.Fatalf("%d publications: %v", n, e.plane.sentFiles(t, 0))
+	if n := len(e.plane.published); n != sent+1 {
+		t.Fatalf("%d publications, want one more than %d", n, sent)
 	}
-	if raw, err := os.ReadFile(e.path("personal/dir/x.md")); err != nil || string(raw) != "x\n" {
-		t.Fatalf("dir/x.md: %q, %v", raw, err)
+	if got := e.plane.sentFiles(t, sent); !maps.Equal(got, map[string]string{"a.md": "a1\n"}) {
+		t.Fatalf("published %v", got)
 	}
 }
 
