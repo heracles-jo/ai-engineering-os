@@ -1,0 +1,212 @@
+package configsync
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"go/ast"
+	"go/importer"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"io"
+	"maps"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// mayFail are the calls that can fail in a function that has no error to
+// return, by file, function ("·" for a function in it) and call, each with
+// why its answer without the error loses nothing.
+var mayFail = map[string]string{
+	// The error is not lost: the function hands it on another way.
+	"apply.go syncEach· f.Sync":                           "sent to the caller, which returns it",
+	"sync.go follow· s.send":                              "joined to the error the look returns",
+	"sync.go undo· s.contentOf":                           "kept, and returned by undo",
+	"run.go await· a.Await":                               "sent to Run",
+	"run.go Run s.Once":                                   "decides when Run looks again; Once logged it",
+	"run.go Run s.headsMoved":                             "a look follows either way",
+	"status.go journalIn loadJournal":                     "is the answer: the journal is there, and why it is not read",
+	"cmd/worker main newRootCmd().ExecuteContext":         "ends the program",
+	"cmd/worker askFileSystems configsync.AskFileSystems": "said to the person (notAsked)",
+	"cmd/worker appliedHere configsync.ReadStatus":        "said to the person",
+	// A failure is the answer that does nothing, or does it later.
+	"status.go refusalIn t.lstat":                 "only 'not there' is nothing left; anything else asks first",
+	"sync.go saw t.lstat":                         "any failure ends the age",
+	"sync.go saw t.spelling().of":                 "any failure ends the age",
+	"sync.go holds openReal":                      "no: the look is made, not spared",
+	"sync.go holds tree{…}.measure":               "no: the look is made, not spared",
+	"sync.go holds s.fault":                       "of the tests",
+	"sync.go stamp root.Lstat":                    "\"\", which equals nothing (holds)",
+	"run.go glance openReal":                      "a glance only says when to look",
+	"run.go glanceScope openReal":                 "a glance only says when to look",
+	"run.go glanceScope· fs.ReadDir":              "a glance only says when to look",
+	"run.go glanceScope· e.Info":                  "a glance only says when to look",
+	"dirfd_unix.go removeLevel· unix.Fstatat":     "no: the directory is not removed",
+	"dirfd_unix.go probe· d.identity":             "no: the file of the question stays",
+	"dirfd_unix.go probe· f.Stat":                 "no: the file of the question stays",
+	"dirfd_unix.go probe· unix.Fstatat":           "no: the directory of the question stays",
+	"dirfd_unix.go probe· unix.Unlinkat":          "what stays of the question is found by the next",
+	"dirfd_unix.go probe· d.unlink":               "what stays of the question is found by the next",
+	"ledger.go replay· json.Unmarshal":            "no record: the log ends there, or is damaged (replay returns it)",
+	"placement.go told json.Marshal":              "no: it is written once more",
+	"placement.go newPlacer json.Marshal":         "no: it is written once more",
+	"sync.go unfinished loadJournal":              "names the revision of a failure that is returned already",
+	"sync.go within filepath.Rel":                 "no: refused",
+	"lock_unix.go lockDir· syscall.Flock":         "closing the file, which follows, ends the lock",
+	"cmd/worker defaultStateDir os.UserConfigDir": "no default: the flag is asked for",
+	// The Worker's own copies of what the Control Plane or git has.
+	"sync.go keptBundle keyfile.Read":        "no: the proposal is built again",
+	"sync.go sentBundle keyfile.Read":        "no: the proposal is built again",
+	"sync.go dropSent os.Lstat":              "a bundle that stays is replaced by the next",
+	"sync.go dropSent os.Remove":             "a bundle that stays is replaced by the next",
+	"propose.go dropKept os.RemoveAll":       "a copy that stays is read by its digest, and goes with the next journal",
+	"propose.go dropCrashReports os.ReadDir": "a report that stays is found by the next look",
+	"propose.go dropCrashReports os.Remove":  "a report that stays is found by the next look",
+	"repo.go keepOnly os.ReadDir":            "a pack that stays is found by the next",
+	"repo.go keepOnly os.Remove":             "a pack that stays is found by the next",
+}
+
+// neverAsked are calls whose error is no answer about anything: closing what
+// was read, printing to the person, a context that ended, and what makes an
+// error instead of meeting one.
+func neverAsked(call string) bool {
+	name := call[strings.LastIndex(call, ".")+1:]
+	return name == "Close" || call == "ctx.Err" || strings.HasPrefix(call, "fmt.Fprint") ||
+		slices.Contains([]string{"fmt.Errorf", "errors.New", "errors.Join", "refuse"}, call)
+}
+
+// The class of Codex round 15 (R14-H3, H3, H8 and what the sweep found
+// beside them): a function that answers a look at the file system with a
+// yes, a no or a value, and has no error to return, turns a look that failed
+// into one of these. In the package and in the command, a function without
+// an error result holds no call that can fail, but for mayFail. (Only by the
+// functions' results: an "err == nil" written inline, whose other branch says
+// nothing, is not seen. About fifty places have that form, and nearly all of
+// them return the error a line below.)
+func TestR15AFunctionThatCannotFailAsksNothingThatCan(t *testing.T) {
+	t.Parallel()
+	list := exec.Command("go", "list", "-export", "-deps", "-json=ImportPath,Dir,GoFiles,Export", ".", "../../../cmd/worker")
+	raw, err := list.Output()
+	if err != nil {
+		t.Fatalf("go list: %v", err)
+	}
+	type listed struct {
+		ImportPath, Dir, Export string
+		GoFiles                 []string
+	}
+	exports, own := map[string]string{}, []listed{}
+	for dec := json.NewDecoder(bytes.NewReader(raw)); ; {
+		var p listed
+		if err := dec.Decode(&p); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		exports[p.ImportPath] = p.Export
+		if strings.HasSuffix(p.ImportPath, "/internal/worker/configsync") || strings.HasSuffix(p.ImportPath, "/cmd/worker") {
+			own = append(own, p)
+		}
+	}
+	if len(own) != 2 {
+		t.Fatalf("%d packages, want this one and the command", len(own))
+	}
+	fset := token.NewFileSet()
+	imports := importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
+		if exports[path] == "" {
+			return nil, fmt.Errorf("no export data for %s", path)
+		}
+		return os.Open(exports[path])
+	})
+	found := map[string]bool{}
+	for _, p := range own {
+		var files []*ast.File
+		for _, name := range p.GoFiles {
+			f, err := parser.ParseFile(fset, filepath.Join(p.Dir, name), nil, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files = append(files, f)
+		}
+		if strings.HasSuffix(p.ImportPath, "/configsync") {
+			// The form it is to find.
+			f, err := parser.ParseFile(fset, "sample.go", "package configsync\nfunc (t tree) zz(p string) bool { _, err := t.lstat(p); return err == nil }", 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files = append(files, f)
+		}
+		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{}}
+		if _, err := (&types.Config{Importer: imports}).Check(p.ImportPath, fset, files, info); err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			at := filepath.Base(fset.Position(f.Pos()).Filename)
+			if strings.HasSuffix(p.ImportPath, "/cmd/worker") {
+				at = "cmd/worker"
+			}
+			for _, d := range f.Decls {
+				if fn, ok := d.(*ast.FuncDecl); ok && fn.Body != nil {
+					for _, call := range askedInVain(info, fn.Body, fn.Name.Name, info.Defs[fn.Name].Type()) {
+						found[at+" "+call] = true
+					}
+				}
+			}
+		}
+	}
+	if !found["sample.go zz t.lstat"] {
+		t.Error("the form it is to find is not found")
+	}
+	delete(found, "sample.go zz t.lstat")
+	for _, at := range slices.Sorted(maps.Keys(found)) {
+		if mayFail[at] == "" {
+			t.Errorf("%s: it can fail, and the function has no error to return: return it, or say in mayFail why nothing is lost", at)
+		}
+	}
+	for at := range mayFail {
+		if !found[at] && !strings.Contains(at, "_unix.go") {
+			t.Errorf("mayFail names %q, which is not there", at)
+		}
+	}
+}
+
+// askedInVain are the calls that can fail in the function name with the body
+// and the type given, where it has no error to return, and in the functions
+// within it by the same rule, as "name call" ("name· call").
+func askedInVain(info *types.Info, body *ast.BlockStmt, name string, of types.Type) []string {
+	var out []string
+	returns := fails(of.(*types.Signature).Results())
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			out = append(out, askedInVain(info, n.Body, strings.TrimSuffix(name, "·")+"·", info.Types[n].Type)...)
+			return false
+		case *ast.CallExpr:
+			if call := types.ExprString(n.Fun); !returns && !neverAsked(call) && fails(info.Types[n].Type) {
+				out = append(out, name+" "+call)
+			}
+		}
+		return true
+	})
+	return out
+}
+
+// fails says whether an error is among the results of.
+func fails(of types.Type) bool {
+	isErr := func(t types.Type) bool { return t != nil && types.Identical(t, types.Universe.Lookup("error").Type()) }
+	tuple, ok := of.(*types.Tuple)
+	if !ok {
+		return isErr(of)
+	}
+	for v := range tuple.Variables() {
+		if isErr(v.Type()) {
+			return true
+		}
+	}
+	return false
+}
