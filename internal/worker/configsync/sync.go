@@ -1408,10 +1408,10 @@ func (s *Syncer) folds(scopeID string) map[string][]string {
 //   - otherwise, once one ripe change has waited groupWait for the rest, a
 //     part: the ripe changes, but for the additions the revision of the
 //     part would leave out by the rules about a revision as a whole, by
-//     the rule survey holds the revision of all of them to (leftOut; the
-//     rest may be what keeps it within them: a removal, a rename). A
-//     change of a file the revision holds is never left out. A part that
-//     is empty is none;
+//     the rule survey holds the revision of all of them to (fitting; the
+//     rest may be what keeps it within them: a removal, a rename), and the
+//     removals that would go without them. Another content of a file the
+//     revision holds is never left out. A part that is empty is none;
 //   - otherwise nothing.
 //
 // The alone time of a change left is when it has waited groupWait; a
@@ -1448,7 +1448,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		}
 	}
 	var out map[string]bool
-	// waiting are ripe additions that did not fit with the rest: they go
+	// waiting are ripe changes that did not fit without the rest: they go
 	// with the rest, not alone, and no look is made for them alone.
 	waiting := map[string]bool{}
 	// alone are the ripe changes that have waited for the rest as long
@@ -1490,7 +1490,11 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 				holds[p] = true
 			}
 		}
-		left := leftOut(holds, func(p string) bool {
+		part := make(map[string]string, len(alone))
+		for p := range alone {
+			part[p] = lc.changes[p]
+		}
+		left := fitting(holds, part, func(p string) bool {
 			_, held := l.Files[p]
 			return alone[p] && !held
 		})

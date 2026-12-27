@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 
@@ -278,6 +280,9 @@ const (
 	// whyUnsafe: a link, something that cannot be read, a file larger
 	// than one of a revision may be.
 	whyUnsafe = "file.unsafe"
+	// whyCase: its name, or one above it, is in the revision in another
+	// case, or as a file where this path has a directory.
+	whyCase = "path.case_conflict"
 	// whyMoving: it changed while it was read. The next look reads it
 	// again.
 	whyMoving = "file.changing"
@@ -570,7 +575,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 
 	// The rules about a revision as a whole.
-	for p, why := range leftOut(holds, func(p string) bool {
+	for p, why := range fitting(holds, lc.changes, func(p string) bool {
 		_, added := lc.changes[p]
 		return added && l.Files[p] == ""
 	}) {
@@ -586,16 +591,63 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	return lc, changed, nil
 }
 
+// fitting returns the changes a revision that is to hold the paths of holds
+// leaves out, each with the rule: the new files it cannot hold (leftOut),
+// and the removals that would go without them. A directory renamed by case
+// here, whose files are left out because the revision has other files in it
+// under its former name, is not sent as the removal of what was in it: the
+// other PCs would lose files nobody deleted (sweep of round 14, N1). So no
+// removal goes of a path that a file left out for its spelling has a name
+// on the way of, or all of it, in another case: what was removed in that
+// directory, moved in it, or renamed with it cannot be told apart. All of it
+// goes once the names agree. The paths of the removals that stay are put
+// into holds. changes are what was
+// changed, by path: "" for a removal.
+//
+// It is the one rule for a revision of every change (survey) and for one of
+// a part of them (Syncer.settled).
+func fitting(holds map[string]bool, changes map[string]string, isNew func(string) bool) map[string]string {
+	stay := map[string]string{}
+	for {
+		left := leftOut(holds, isNew)
+		spellings := map[string][]string{} // of the names files are left out for, by lower case
+		for p, why := range left {
+			if why != whyCase {
+				continue
+			}
+			for _, name := range append(levels(p), p) {
+				if k := strings.ToLower(name); !slices.Contains(spellings[k], name) {
+					spellings[k] = append(spellings[k], name)
+				}
+			}
+		}
+		more := false
+		for p, sum := range changes {
+			if sum != absent || stay[p] != "" || holds[p] {
+				continue
+			}
+			for _, name := range append(levels(p), p) {
+				if slices.ContainsFunc(spellings[strings.ToLower(name)], func(s string) bool { return s != name }) {
+					stay[p], holds[p], more = whyCase, true, true
+					break
+				}
+			}
+		}
+		if !more {
+			maps.Copy(stay, left)
+			return stay
+		}
+	}
+}
+
 // leftOut returns the new files a revision that holds the paths of holds
 // leaves out, each with the rule it would break, so that the rest is
 // within the rules about a revision as a whole (the files that are not new
 // stay): two names that differ only in case, or a file where another path
 // has a directory (collisions: the Control Plane names the later of the
 // two, which may be the revision's; the new one is left out), and more
-// files than one may hold (the new ones last in order of their paths). It
-// is the one rule for a revision of every change (survey) and for one of
-// a part of them (Syncer.settled). The size of a revision is not judged
-// here: see survey.
+// files than one may hold (the new ones last in order of their paths). The
+// size of a revision is not judged here: see survey.
 func leftOut(holds map[string]bool, isNew func(string) bool) map[string]string {
 	names := make([]string, 0, len(holds))
 	for p := range holds {
@@ -604,7 +656,7 @@ func leftOut(holds map[string]bool, isNew func(string) bool) map[string]string {
 	sort.Strings(names)
 	out := map[string]string{}
 	for _, p := range collisions(names, isNew) {
-		out[p] = "path.case_conflict"
+		out[p] = whyCase
 	}
 	over := len(holds) - len(out) - configspec.MaxFiles
 	for i := len(names) - 1; i >= 0 && over > 0; i-- {
