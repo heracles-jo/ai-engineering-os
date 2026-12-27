@@ -45,6 +45,10 @@ type Unsupported struct {
 	// directory.
 	Journal bool
 	Staged  bool
+	// Unread says why the Worker takes the application up in no case, ""
+	// where it may: its journal is one it does not read (errOlderBuild, one
+	// of another version, one that is damaged).
+	Unread string
 }
 
 // refusalIn is the refusal of the scope whose directory is root (target,
@@ -56,6 +60,9 @@ func refusalIn(code, scopeID, kind, dir, target string, root *os.Root) Unsupport
 		if j, err := loadJournal(dir); j != nil || err != nil {
 			// One that cannot be read is there too.
 			u.Journal = true
+			if err != nil {
+				u.Unread = withWayOut(err)
+			}
 		}
 	}
 	if _, err := root.Lstat(tmpDir); err == nil {
@@ -102,6 +109,15 @@ const (
 // scope anew, and the person copies back what they want. Nothing of the
 // journal has to be read or judged for it.
 const wayOut = "docs/runbooks/RECOVERY.md 'scope를 옆으로 옮기고 새로 받는다'"
+
+// withWayOut is what err says, with the way out after it where it does not
+// name it: for a person, who has to end what waits if it stays so.
+func withWayOut(err error) string {
+	if s := err.Error(); strings.Contains(s, wayOut) {
+		return s
+	}
+	return err.Error() + "; if it stays so: " + wayOut
+}
 
 // seeOf is what the log says beside cause of where to read on: the way
 // out, where a person has to end what waits. (Which path waits is no
@@ -208,7 +224,7 @@ func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 	if err := refusedRoot(scopeID, kind, dir, target, opened); err != nil || dir == "" {
 		return "", err
 	}
-	return waitingIn(dir, opened), nil
+	return waitingIn(dir, target, opened)
 }
 
 // waitingIn says, for the status, whether the journal left under dir
@@ -218,18 +234,21 @@ func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 // replaced or made anew). "" where no
 // journal is left, or the Worker takes it up by itself at its next look.
 // So does the journal of an application main's build did not end
-// (errOlderBuild). Nothing is done with the journal here, and one that
-// cannot be read says nothing here (the commands say that).
-func waitingIn(dir string, root *os.Root) string {
+// (errOlderBuild), and one that cannot be read or judged, with what failed.
+// Where that is asking when the directory was made, the file system gave no
+// answer: ErrUnasked, as the Worker does nothing before it does (Codex
+// R14-M2: the status said nothing). Nothing is done with the journal here.
+func waitingIn(dir, target string, root *os.Root) (string, error) {
 	j, err := (tree{root: root}).ownJournal(dir)
-	if errors.Is(err, errOtherDirectory) {
-		return fmt.Sprintf("%s (the directory given is %s)", err, root.Name())
-	}
-	if errors.Is(err, errOlderBuild) {
-		return err.Error()
-	}
-	if err != nil || j == nil {
-		return ""
+	switch {
+	case errors.Is(err, errOtherDirectory):
+		return fmt.Sprintf("%s (the directory given is %s)", err, root.Name()), nil
+	case errors.Is(err, errBirthUnasked):
+		return "", fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
+	case err != nil:
+		return withWayOut(err), nil
+	case j == nil:
+		return "", nil
 	}
 	var paths []string
 	for p, st := range j.Steps {
@@ -238,10 +257,10 @@ func waitingIn(dir string, root *os.Root) string {
 		}
 	}
 	if len(paths) == 0 {
-		return ""
+		return "", nil
 	}
 	sort.Strings(paths)
-	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew). Nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut
+	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew). Nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut, nil
 }
 
 // Error is what a person is told: the directory, the reason, and what to
@@ -256,7 +275,11 @@ func (u Unsupported) Error() string {
 	case MarkIsDirectory:
 		why = "a directory stands there at the name " + markFile + ", which the Worker's mark of the directory needs. The Worker does not move a directory of yours"
 		todo = "rename that directory; the Worker goes on at its next look."
-		if u.Journal {
+		switch {
+		case u.Unread != "":
+			// No mark helps: the journal is not taken up under any.
+			todo = "rename that directory. The application that did not end does not go on by that: " + strings.TrimPrefix(u.Unread, "configsync: ") + "."
+		case u.Journal:
 			// Without its mark the journal is of another directory
 			// (ownJournal): the renaming alone ends nothing.
 			todo = "rename that directory and put the former mark back: the application that did not end goes on only under the mark it was begun under. If you do not have that mark: " + wayOut + "."
