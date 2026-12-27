@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The table of judge (ADR-037, "판정의 표"): every operation × what the
@@ -75,15 +76,32 @@ func judgeCell(t *testing.T, opIndex int, p, s string, live bool, who, as string
 	defer pl.close()
 	obj := map[string]object{"∅": {}}
 	for _, name := range []string{"W", "F", "U"} {
-		if err := os.WriteFile(filepath.Join(dir, tmpDir, "obj-"+name), []byte(strings.ToLower(name)+"\n"), 0o644); err != nil {
-			t.Fatal(err)
+		for {
+			at := filepath.Join(dir, tmpDir, "obj-"+name)
+			if err := os.WriteFile(at, []byte(strings.ToLower(name)+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			h, err := pl.pin("obj-" + name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			h.close()
+			alone := true
+			for _, o := range obj {
+				alone = alone && o.Born != h.o.Born
+			}
+			if who == "" || alone {
+				obj[name] = h.o
+				break
+			}
+			// The seam below knows who by its time: no other object has
+			// it. (A file system that tells times by the tick of the
+			// clock, as ext4, gives several files one.)
+			if err := os.Remove(at); err != nil {
+				t.Fatal(err)
+			}
+			time.Sleep(time.Millisecond)
 		}
-		h, err := pl.pin("obj-" + name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		h.close()
-		obj[name] = h.o
 	}
 	put := func(what, at string) {
 		switch what {
