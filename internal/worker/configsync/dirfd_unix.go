@@ -474,6 +474,10 @@ type staging struct {
 	id string
 }
 
+// errDisturbed: something other than the question to the file system changed
+// what the question made, while it was asked.
+var errDisturbed = errors.New("configsync: the directory of the question to the file system was changed while it was asked")
+
 // probe asks the file system of the scope whether it does what every
 // move of the Worker rests on: exchange two names in one step, and rename
 // replacing nothing (ADR-037 A 1, 3); and whether it says when a file was
@@ -493,19 +497,19 @@ type staging struct {
 // staging directory, and touches none: whatever stands at that name, a
 // link or a file too, is as it was. (Only where the top takes no new
 // name for lack of permission is the question's directory made inside a
-// staging directory that is there, beside whatever that holds.) Each of the three checks says "it
-// does not" only where the two files are found as a rename that was not
-// made leaves them, or as one that replaced does: FAT32 on macOS says yes
-// to an exchange and replaces the one file by the other, and gives the file
-// that is left another identity, so that is told by what the files hold.
-// Any other finding is somebody else's doing in that directory, and no
-// answer.
+// staging directory that is there, beside whatever that holds.)
 //
-// When it is done the question removes what it made and can still tell
-// to be that: a file while it holds what the question wrote, whatever its
-// identity is, or, where nothing was written yet, while its name holds the
-// object made, read from the handle held, and that object is empty; the
-// directory when it is the one
+// Each check looks at all three names. It says yes only where each was seen
+// to hold the file it is to hold, as the question wrote it, or to hold
+// nothing; and "it does not" only where they were seen as a rename that was
+// not made leaves them, or as one that replaced does: FAT32 on macOS says yes
+// to an exchange and replaces the one file by the other. Anything else is no
+// answer: somebody else's doing in that directory, or a name that could not
+// be looked at (Codex R16-M1).
+//
+// When it is done the question removes what it made and can still tell to be
+// that: a file while the name holds the very object held, with what the
+// question wrote into it and nothing else; the directory when it is the one
 // made, and empty (rmdir removes no other). Anything else stays where it
 // is (owner decision 29, items 1 and 2; Codex R9-H5): a directory with
 // that prefix is no part of the scope for any look (ownName).
@@ -547,32 +551,55 @@ func (t tree) probe() (err error) {
 	d := &staging{fd: fd, id: idOf(&st)}
 	const a, b, c = "a", "b", "c"
 	var files [2]*os.File
-	var held [2]string
 	texts := [2]string{rand.Text(), rand.Text()}
-	// wrote says whether the file at the name holds what was written into
-	// the one or the other of the two.
-	wrote := func(at string, i int) bool {
-		f, err := d.open(at)
-		if err != nil {
-			return false
+	// at says which of the two files name holds: gone where nothing is there.
+	// It is one of them only as the object held, by the identity its handle
+	// has now, and only with what was written into it. Anything else is an
+	// error, and so is a name that cannot be looked at: neither is an answer
+	// (Codex R16-M1). (On FAT32 a file has another identity once something is
+	// written into it, and the handle has it too.)
+	const gone = -1
+	at := func(name string) (int, error) {
+		if err := t.probeStep("look " + name); err != nil {
+			return 0, err
+		}
+		f, err := d.open(name)
+		if errors.Is(err, fs.ErrNotExist) {
+			return gone, nil
+		} else if err != nil {
+			return 0, err
 		}
 		defer f.Close()
+		id, err := identityOf(f)
+		if err != nil {
+			return 0, err
+		}
 		r, err := t.readOpen("", f, io.Discard)
-		return err == nil && r.sum == sha256Hex([]byte(texts[i]))
-	}
-	defer func() {
-		for i, f := range files {
-			if f == nil {
+		if err != nil {
+			return 0, err
+		}
+		for i, h := range files {
+			if h == nil {
 				continue
 			}
-			for _, at := range []string{a, b, c} {
-				id, _, ierr := d.identity(at)
-				info, serr := f.Stat()
-				if wrote(at, i) || ierr == nil && serr == nil && id == held[i] && info.Size() == 0 {
-					_ = d.unlink(at)
-				}
+			if held, err := identityOf(h); err != nil {
+				return 0, err
+			} else if held == id && r.sum == sha256Hex([]byte(texts[i])) {
+				return i, nil
 			}
-			f.Close()
+		}
+		return 0, errDisturbed
+	}
+	defer func() {
+		for _, name := range []string{a, b, c} {
+			if i, err := at(name); err == nil && i != gone {
+				_ = d.unlink(name)
+			}
+		}
+		for _, f := range files {
+			if f != nil {
+				f.Close()
+			}
 		}
 		d.close()
 		var now unix.Stat_t
@@ -581,49 +608,39 @@ func (t tree) probe() (err error) {
 			_ = unix.Unlinkat(top, name, unix.AT_REMOVEDIR)
 		}
 	}()
-	for i, at := range []string{a, b} {
-		if files[i], err = d.create(at, 0o600); err != nil {
-			return err
-		}
-		if held[i], err = identityOf(files[i]); err != nil {
+	for i, name := range []string{a, b} {
+		text := texts[i]
+		texts[i] = "" // what it holds so far
+		if files[i], err = d.create(name, 0o644); err != nil {
 			return err
 		}
 		if err := t.probeStep("write"); err != nil {
 			return err
 		}
-		if _, err := files[i].WriteString(texts[i]); err != nil {
+		n, err := files[i].WriteString(text)
+		texts[i] = text[:n]
+		if err != nil {
 			return err
 		}
 	}
-	// holds says which of the two files each name holds: 0, 1, or -1 for
-	// anything else, nothing included.
-	holds := func(names ...string) (out [3]int) {
-		for k, at := range names {
-			out[k] = -1
-			if t.probeStep("look "+at) != nil {
-				continue
-			}
-			if id, _, err := d.identity(at); err == nil {
-				for i := range held {
-					if id == held[i] {
-						out[k] = i
-					}
-				}
+	// answer says what a rename left at the names a, b and c, each of them
+	// seen: yes where that is made, no where it is one of not (what a rename
+	// leaves that was not made, or that replaced); else no answer.
+	answer := func(made [3]int, not ...[3]int) error {
+		var now [3]int
+		for k, name := range []string{a, b, c} {
+			var err error
+			if now[k], err = at(name); err != nil {
+				return fmt.Errorf("configsync: look at the question to the file system: %w", err)
 			}
 		}
-		return out
-	}
-	// answer says what a rename left: made, as it was (the file system
-	// said yes and did nothing), one file replaced by the other (b holds
-	// what a held, and a is gone), or none of these.
-	answer := func(now, made, asBefore [3]int) error {
-		switch _, _, gone := d.identity(a); {
+		switch {
 		case now == made:
 			return nil
-		case now == asBefore, errors.Is(gone, fs.ErrNotExist) && wrote(b, 0):
+		case slices.Contains(not, now):
 			return errNoSwap
 		}
-		return errors.New("configsync: the directory of the question to the file system was changed while it was asked")
+		return errDisturbed
 	}
 	// An exchange: each name holds the other file after it.
 	err = t.probeStep("exchange")
@@ -634,7 +651,7 @@ func (t tree) probe() (err error) {
 		err = t.probeStep("exchanged")
 	}
 	if err == nil {
-		err = answer(holds(a, b), [3]int{1, 0}, [3]int{0, 1})
+		err = answer([3]int{1, 0, gone}, [3]int{0, 1, gone}, [3]int{gone, 0, gone})
 	}
 	if err != nil {
 		return err
@@ -644,15 +661,16 @@ func (t tree) probe() (err error) {
 	switch err := renameAt(d.fd, a, d.fd, b, noReplace); {
 	case errors.Is(err, fs.ErrExist):
 	case err == nil:
-		// It replaced: b's file is gone from its name.
-		return errNoSwap
+		// It is no yes, whatever it did: replaced the file at b, or nothing.
+		const never = -2
+		return answer([3]int{never, never, never}, [3]int{gone, 1, gone}, [3]int{1, 0, gone})
 	default:
 		return err
 	}
 	if err := renameAt(d.fd, a, d.fd, c, noReplace); err != nil {
 		return err
 	}
-	if err := answer(holds(c, b, a), [3]int{1, 0, -1}, [3]int{-1, 0, 1}); err != nil {
+	if err := answer([3]int{gone, 0, 1}, [3]int{1, 0, gone}); err != nil {
 		return err
 	}
 	// When things are made: asked of the files made here, of which zero
