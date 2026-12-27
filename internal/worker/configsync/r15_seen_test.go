@@ -167,8 +167,8 @@ func TestR15AConflictIsNotOverWhileItsFileIsNotSeen(t *testing.T) {
 // Codex R15-H4: a directory that was here before the Worker kept a record,
 // and could not be listed at the first look, is held by its name. What is in
 // it was here before too: once it can be listed its files are held, and its
-// name says nothing more. So where a held file gives way to a directory of
-// its name.
+// name says nothing more. So where a held file nobody could read gives way to
+// a directory of its name: the two cannot be told apart.
 func TestR15AHeldDirectoryIsWhatIsInIt(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
@@ -509,12 +509,13 @@ func TestR15WhatIsHeldIsHeldInAnyCase(t *testing.T) {
 // or that it cannot be seen. While it cannot, every word stays. Else they
 // differ, for each is of something else:
 //
-//   - held is of the name: any file there is held, and what has its place (a
-//     file of another case, the files of a directory) is held too.
-//   - a conflict with a removal is of the file: gone, both sides agree, and
-//     what has its place was not asked about and is held.
-//   - a conflict with a change stands while the two sides differ, whatever
-//     this one is, for the revision has the file.
+//   - held is of the name: any file there is held, and so is the file under
+//     another case of it. Files in a directory the user puts there are new
+//     files; but where no file was read at the name before, it may have been
+//     that directory all the while, and what is in it is held.
+//   - a conflict is for the user to resolve, whatever stands there. One with a
+//     removal is over when the file is gone; under another case of its name
+//     the file is held, for nobody asked to publish it.
 //   - refused is of the content: another content is sent.
 //   - not put here is of the revision: it ends when a file is there.
 //   - waiting is for the user alone to end.
@@ -530,7 +531,12 @@ func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 		theirs string // the revision's content at p, "" for none
 		say    func(l *ledger, self string)
 	}{
-		{"held", "", func(l *ledger, _ string) { l.Held = map[string]bool{p: true} }},
+		{"held", "", func(l *ledger, _ string) {
+			l.Held, l.Why = map[string]bool{p: true}, map[string]string{p: whyHeld}
+		}},
+		{"held, never seen", "", func(l *ledger, _ string) {
+			l.Held, l.Why = map[string]bool{p: true}, map[string]string{p: whyUnsafe}
+		}},
 		{"conflict, removed there", "", func(l *ledger, _ string) {
 			l.Conflicts = map[string]conflict{p: {Base: sha256Hex([]byte("b")), Mine: mine}}
 		}},
@@ -565,11 +571,15 @@ func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 	want := map[string][]string{
 		"held": {
 			"", "held w.md; w.md: held", "held w.md; w.md: held", "held w.md; w.md: file.unsafe", "held w.md; w.md: file.unsafe",
+			"sent w.md/x.md", "held w.md; w.md: file.unsafe", "W.md: held; held W.md",
+		},
+		"held, never seen": {
+			"", "held w.md; w.md: held", "held w.md; w.md: held", "held w.md; w.md: file.unsafe", "held w.md; w.md: file.unsafe",
 			"held w.md/x.md; w.md/x.md: held", "held w.md; w.md: file.unsafe", "W.md: held; held W.md",
 		},
 		"conflict, removed there": {
 			"", "conflict w.md", "conflict w.md", "conflict w.md", "conflict w.md",
-			"held w.md/x.md; w.md/x.md: held", "conflict w.md", "W.md: held; held W.md",
+			"conflict w.md; sent w.md/x.md", "conflict w.md", "W.md: held; held W.md",
 		},
 		"conflict, changed there": {
 			"conflict w.md", "conflict w.md", "conflict w.md", "conflict w.md", "conflict w.md",
