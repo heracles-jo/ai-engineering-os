@@ -514,18 +514,61 @@ func scopeOf(root, p string) (string, error) {
 	return "user", nil
 }
 
+// asFound is nil when the path p, which is in conflict or uncertain (waits),
+// holds now what the Worker's last look found there: the user chose by what
+// the status showed. Else nothing is resolved, in either scope and for either
+// side, and the error says what to do. --theirs would put the configuration's
+// file over a save nobody but its user has seen. --mine would publish what the
+// status never showed, or the removal of a file that is only out of the way.
+// (In the shared directory, which carries no mark of its own, it is also what
+// ties the record to the file: another --sync-dir may hold another, Codex
+// R5-H7B.)
+//
+// For --mine of a conflict the file may be there under another case, as the
+// survey takes it for the one of the conflict.
+func (d *desk) asFound(p string, mine, waits bool) error {
+	look := d.t.here
+	if mine && !waits {
+		look = d.t.look
+	}
+	now, err := look(p)
+	if err != nil {
+		return err
+	}
+	said := d.l.lastFound(p)
+	if now == said && now != unsafe {
+		return nil
+	}
+	why, do := "is not what the Worker found there at its last look (it was saved, made or removed since, or the directory is another than the one the Worker looked at)", "let the Worker look at it"
+	if now == unsafe {
+		why = "is a link, a directory, a file that is too large, something that cannot be read, or there under another spelling of its name"
+		do = "make it a file that can be read, under this name, or move it out of the directory, and " + do
+	}
+	hint := ""
+	if d.l.Kind == "user" && d.l.Files[p] != absent && (now == unsafe || now == absent) {
+		// Whoever moves the file away is at a removal with --mine.
+		hint = ". While nothing is here, --mine removes the file for the other PCs too, and --theirs writes what the configuration has"
+	}
+	return fmt.Errorf("configsync: %s %s: nothing is changed; %s, see 'config status', then try again%s", p, why, do, hint)
+}
+
 // resolve is Resolve at the desk d, of the path p, which is in conflict
 // (conflicting) or uncertain (waits) there, or neither.
 func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits bool) error {
 	if err := d.t.foundHere(d.l, p, waits); err != nil {
 		return err
 	}
+	if conflicting || waits {
+		if err := d.asFound(p, mine, waits); err != nil {
+			return err
+		}
+	}
 	if mine {
 		if !conflicting && !waits {
 			if d.l.Held[p] {
 				return fmt.Errorf("configsync: %s is not in conflict, it is held back: 'config add' publishes it", p)
 			}
-			return fmt.Errorf("configsync: %s is not in conflict: what was changed here is published as it is", p)
+			return fmt.Errorf("configsync: %s is not in conflict, and nothing is changed: 'config status' says whether what is here is sent, and why not", p)
 		}
 		if d.l.Kind == "tenant" && d.l.Files[p] != absent {
 			// The shared directory is only received: a file of the
@@ -554,14 +597,6 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		return fmt.Errorf("configsync: the scope has no file at %s, and none is in conflict there", p)
 	case now == unsafe:
 		return fmt.Errorf("configsync: %s is a link, a directory, something that cannot be read, or there under another spelling of its name: it is left as it is", p)
-	case d.l.Kind == "tenant" && waits && !d.l.lastFound(p, now):
-		// The shared directory carries no mark of its own (the owner's
-		// does: openLocked), so this is what ties the record to the
-		// file: what the Worker found there at its last look, and the
-		// status showed. Another file there (a save since, or the
-		// directory of another --sync-dir the Worker has not looked at
-		// yet: Codex R5-H7B) is not put over.
-		return fmt.Errorf("configsync: %s in the shared directory is not what the Worker found there at its last look (it was saved since, or the directory is another than the one the Worker looked at): it is left as it is; run the Worker so that it looks at it, see 'config status', then try again", p)
 	}
 	if now != want {
 		c := []change{{Path: p, Before: now, After: want}}

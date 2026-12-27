@@ -48,6 +48,11 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"configuration has. With --theirs the file on this PC is REPLACED by what the\n" +
 			"configuration has, or removed if it has none; what was written here is gone.\n" +
 			"--theirs also takes back a change of this PC that conflicts with nothing.\n" +
+			"With no file here, --mine REMOVES the file for the other PCs too.\n\n" +
+			"A conflict, or what is uncertain, is resolved only while the path holds what the\n" +
+			"Worker found at its last look (what status shows): when it was saved, made or\n" +
+			"removed since, or cannot be read, nothing is changed until the Worker has looked\n" +
+			"again.\n\n" +
 			"<path> is under <sync-dir>/personal, like claude/settings.json.\n\n" +
 			"A path that 'config status' lists as uncertain (the Worker could not establish\n" +
 			"what stands there, and neither publishes it nor writes there) is ended the same\n" +
@@ -56,9 +61,7 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"--mine leaves the file as it is here and publishes nothing, and only a path\n" +
 			"that is uncertain can be resolved. A shared file that is not there is written\n" +
 			"again, so --mine of a path that holds no file here is refused; --theirs writes\n" +
-			"the configuration's file there. --theirs replaces a shared file only while\n" +
-			"it holds what the Worker found at its last look (what status shows): a file\n" +
-			"saved since is left as it is until the Worker has looked again. An uncertain\n" +
+			"the configuration's file there. An uncertain\n" +
 			"path is resolved only in the directory the Worker found it in: in another\n" +
 			"(another --sync-dir, the directory made anew or remounted), even one holding\n" +
 			"the same bytes, neither --mine nor --theirs changes anything, and the mark\n" +
@@ -330,7 +333,7 @@ func resolved(scope, p string, mine bool) string {
 	case mine:
 		// A file the Worker holds is not published by --mine: its owner's
 		// consent to publish it is 'config add' (ADR-016 decision 2).
-		return fmt.Sprintf("%s: this PC's file stays, and is published at the Worker's next look unless 'config status' says of it \"%s\": such a file is published only after 'config add %s'.", p, saidOfHeld, p)
+		return fmt.Sprintf("%s: what this PC has stays, and is published at the Worker's next look (with no file here, as the removal of it) unless 'config status' says of it \"%s\": such a file is published only after 'config add %s'.", p, saidOfHeld, p)
 	}
 	return fmt.Sprintf("%s: now as the configuration has it.", p)
 }

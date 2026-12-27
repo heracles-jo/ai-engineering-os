@@ -93,12 +93,19 @@ func (l ledger) marks(p string) bool {
 	return marked
 }
 
-// lastFound says whether the path p, which waits for the user in l, holds
-// now what the Worker's last look found there (sees, seesWaiting): what
-// the status showed of it.
-func (l ledger) lastFound(p, now string) bool {
-	c, waits := l.Uncertain[p]
-	return waits && c.Mine == now
+// lastFound is what the Worker's last look found at the path p, which waits
+// for the user in l or is in conflict there: what the status shows of it, and
+// the user decides by (sees, seesWaiting, survey). It is unsafe where the
+// look could not read the file: a conflict then still has what was read
+// before, and the status does not show that as what is there.
+func (l ledger) lastFound(p string) string {
+	if c, waits := l.Uncertain[p]; waits {
+		return c.Mine
+	}
+	if l.Why[p] == whyUnsafe {
+		return unsafe
+	}
+	return l.Conflicts[p].Mine
 }
 
 // settled ends what l holds of the path p as waiting for a decision, once
@@ -240,7 +247,7 @@ func (t tree) seesWaiting(l *ledger) (changed bool, err error) {
 // was found in the directory of t: what the record says p holds is of
 // this directory, and resolve may act on it (binding invariant 4); else
 // why it does not. Where the system gives no identity (self ""), the
-// content check of resolve (lastFound) is the only one.
+// content check of resolve (asFound) is the only one.
 func (t tree) foundHere(l ledger, p string, waits bool) error {
 	if !waits {
 		return nil

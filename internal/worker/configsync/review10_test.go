@@ -125,7 +125,7 @@ func TestR10AMarkCoversItsPathUnderAnotherSpelling(t *testing.T) {
 // below a.md, and the scope is no failure. (Before, the file below the
 // marked path made the whole application fail, look after look: top.md
 // stayed, and local.md was never published.) After the user's word
-// (--mine) the revision's file is put there.
+// (--mine, with the directory out of the way) the revision's file is put there.
 func TestR10WhatIsBelowAMarkedPathDoesNotHoldUpTheRest(t *testing.T) {
 	t.Parallel()
 	e, _, _ := atFirstOwn(t, map[string]string{"top.md": "t\n"}, map[string]string{"top.md": "t\n", "a.md": "A\n"})
@@ -155,9 +155,7 @@ func TestR10WhatIsBelowAMarkedPathDoesNotHoldUpTheRest(t *testing.T) {
 		t.Errorf("the user's file beside the marked path was not published: %d publications", len(e.plane.published))
 	}
 	e.neverPublished("a.md/child.md", "foreign\n")
-	if err := Resolve(context.Background(), e.stateDir, "a.md", true); err != nil {
-		t.Fatal(err)
-	}
+	e.resolvedAway("a.md")
 	e.someLooks(6)
 	e.holds("personal/a.md/next.md", "n\n")
 	e.holds("personal/a.md/child.md", "foreign\n")

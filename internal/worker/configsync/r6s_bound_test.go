@@ -59,7 +59,12 @@ func TestR6S4TheirsReplacesOnlyWhatTheLastLookFound(t *testing.T) {
 		t.Fatal("the revision's file was put over a save made after the last look")
 	}
 	e.holds("shared/a.md", "saved since\n")
-	// --mine changes no file: it is not refused.
+	// Nor does --mine end the mark on what the status did not show.
+	if _, err := ResolveIn(context.Background(), e.stateDir, ScopeShared, "a.md", true); err == nil {
+		t.Fatal("--mine was taken for a file saved after the last look")
+	}
+	e.waits(e.shared, "a.md")
+	e.mustOnce()
 	if _, err := ResolveIn(context.Background(), e.stateDir, ScopeShared, "a.md", true); err != nil {
 		t.Fatal(err)
 	}

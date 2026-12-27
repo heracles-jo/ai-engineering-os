@@ -57,7 +57,7 @@ func TestResolveSaysWhichScopeItResolvedIn(t *testing.T) {
 	}{
 		// Codex round 6 §9: a file the Worker holds (there before it kept
 		// a record) is not published by --mine; the answer says so.
-		{configsync.ScopePersonal, true, "a.md: this PC's file stays, and is published at the Worker's next look unless 'config status' says of it \"held back; 'config add' publishes it\": such a file is published only after 'config add a.md'."},
+		{configsync.ScopePersonal, true, "a.md: what this PC has stays, and is published at the Worker's next look (with no file here, as the removal of it) unless 'config status' says of it \"held back; 'config add' publishes it\": such a file is published only after 'config add a.md'."},
 		{configsync.ScopePersonal, false, "a.md: now as the configuration has it."},
 		{configsync.ScopeShared, true, "shared/a.md: this PC's file stays as it is. The shared configuration is only received: nothing is published."},
 		{configsync.ScopeShared, false, "shared/a.md: now as the shared configuration has it."},

@@ -114,8 +114,9 @@ func TestR9TheLastLookIsMadeBeforeEveryAttemptOfARemoval(t *testing.T) {
 // second path of Codex R9-H1). Nothing below it is published, no revision
 // puts a file below it, and the commands leave the directory as it is:
 // --theirs does not remove it, a path below it is not resolved by itself.
-// Once the user says the directory is theirs (--mine), what is in it is
-// an ordinary change, and is published.
+// Neither is --mine taken for a directory. Moved away, the path is resolved
+// after the next look; moved back, what is in it is an ordinary change, and is
+// published.
 func TestR9AMarkCoversWhatIsBelowThePath(t *testing.T) {
 	t.Parallel()
 	e, _, _ := atFirstOwn(t, map[string]string{"top.md": "t\n"}, map[string]string{"top.md": "t\n", "a.md": "A\n"})
@@ -166,9 +167,7 @@ func TestR9AMarkCoversWhatIsBelowThePath(t *testing.T) {
 	e.holds("personal/a.md/child.md", "foreign\n")
 	e.waits(e.personal, "a.md")
 	// The user's word.
-	if err := Resolve(ctx, e.stateDir, "a.md", true); err != nil {
-		t.Fatal(err)
-	}
+	e.resolvedAway("a.md")
 	e.someLooks(6)
 	if u := e.unsure(e.personal); len(u) != 0 {
 		t.Fatalf("after --mine: marked %v", u)
