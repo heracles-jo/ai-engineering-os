@@ -2456,6 +2456,10 @@ func (s *Syncer) merge(ctx context.Context, dir string, t tree, r repo, l ledger
 	if err != nil {
 		return "", nil, fmt.Errorf("configsync: read %s: %w", b.path, err)
 	}
+	// The seam: the file was read.
+	if err := t.check("merge", b.path); err != nil {
+		return "", nil, err
+	}
 	if sum != b.now {
 		return "", nil, refuse("apply.changed_meanwhile")
 	}
