@@ -609,7 +609,11 @@ func (s *Syncer) begin(sc Scope, name, dir, target string, root *os.Root) (*ques
 	}
 	q.at = at
 	was, ok := s.probed[sc.ID]
-	if q.t.markTaken(sc.Kind) {
+	taken, err := q.t.markTaken(sc.Kind)
+	if err != nil {
+		return nil, err
+	}
+	if taken {
 		// Asked at every look: it ends when the user renames it.
 		if !ok || was.dir != at || !was.taken {
 			left := refusalIn(MarkIsDirectory, sc.ID, sc.Kind, dir, target, q.t)
@@ -701,6 +705,15 @@ func (s *Syncer) verify(head Revision, l ledger, keys map[string]ed25519.PublicK
 	return hash, nil
 }
 
+// takenUp is recover, not begun where the journal could not be judged
+// (judged; tree.ownJournal).
+func takenUp(judged error, recover func() error) error {
+	if judged != nil {
+		return judged
+	}
+	return recover()
+}
+
 // follow brings the directory of one scope to its head and reports where
 // it stands.
 //
@@ -785,11 +798,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		err = l.save(dir)
 		return err != nil, err
 	}
-	if _, unread := (tree{root: root, observe: s.observe}).ownJournal(dir); unread == nil && l.forward() {
-		// (Where a journal is left that this Worker does not act on, the
-		// look ends at it below, in recover, and nothing stored is
-		// written: the build that wrote both can go on.)
-		//
+	// The journal is judged once for all this look does before it takes it
+	// up: one that this Worker does not act on, or that could not be read,
+	// ends the look below, before anything stored is written (Codex R15-H1:
+	// it was read again there, and could be read then: the look went on
+	// with the record of before).
+	j, judged := (tree{root: root, observe: s.observe}).ownJournal(dir)
+	if judged == nil && l.forward() {
 		// A record a Worker of before wrote is written as this one's
 		// before anything is done in the scope: whatever this Worker
 		// leaves here from now on (a path that waits for the user, a
@@ -841,15 +856,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		delete(s.stalled, sc.ID)
 	}
 	if _, waits := s.stalled[sc.ID]; waits {
-		// The journal is judged here as in takeUp (ownJournal): one of
-		// another directory stops the look before anything is written in
-		// the scope or its record (Codex R7-H1).
-		if j, err := t.ownJournal(dir); err != nil || (j != nil && j.ToCommit != l.GitCommit) {
-			return errors.Join(errUnfinished, err)
+		// (Codex R7-H1: also one of another directory.)
+		if judged != nil || (j != nil && j.ToCommit != l.GitCommit) {
+			return errors.Join(errUnfinished, judged)
 		}
 	} else if stop, err := takesUp(refusalIn("", sc.ID, sc.Kind, dir, target, t), allowed); stop {
 		return err
-	} else if err := s.recover(ctx, dir, t, r, &l); err != nil {
+	} else if err := takenUp(judged, func() error { return s.recover(ctx, dir, t, r, &l) }); err != nil {
 		var notUndone *errNotUndone
 		if errors.As(err, &notUndone) && !notUndone.reread {
 			// The record was not read back: nothing is reported from l

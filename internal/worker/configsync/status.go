@@ -181,7 +181,9 @@ var ErrUnasked = errors.New("configsync: the file system of the directory could 
 // makes and removes a directory of its own there.
 func refusedRoot(scopeID, kind, dir, target string, root *os.Root) error {
 	t := tree{root: root}
-	if t.markTaken(kind) {
+	if taken, err := t.markTaken(kind); err != nil {
+		return err
+	} else if taken {
 		return refusalIn(MarkIsDirectory, scopeID, kind, dir, target, t)
 	}
 	if kind == "user" {

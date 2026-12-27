@@ -80,12 +80,19 @@ func (t tree) mark() (string, error) {
 // own scope (kind), the only one the Worker marks. It is the user's, or it
 // is not known whose; the Worker does not move it, and does nothing in the
 // scope while it is there (Codex R12-H2; owner decision 30, item 1).
-func (t tree) markTaken(kind string) bool {
+// errMarkUnread where what stands there cannot be looked at.
+func (t tree) markTaken(kind string) (bool, error) {
 	if kind != "user" {
-		return false
+		return false, nil
 	}
 	info, err := t.lstat(markFile)
-	return err == nil && info.IsDir()
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("configsync: %w: %w", errMarkUnread, err)
+	}
+	return info.IsDir(), nil
 }
 
 // setMark marks the directory with the new id. It is called where the mark

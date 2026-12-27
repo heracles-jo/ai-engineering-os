@@ -463,10 +463,21 @@ func (s *spelling) fit(name, now string) (string, error) {
 
 // unreadable says whether what look calls unsafe at name is a file the
 // Worker may not read (or one larger than it reads), or whether it may not
-// even see what is there; not a link or a directory.
-func (t tree) unreadable(name string) bool {
+// even see what is there; not a link or a directory, nor a name below one.
+func (t tree) unreadable(name string) (bool, error) {
 	info, err := t.lstat(name)
-	return errors.Is(err, fs.ErrPermission) || err == nil && info.Mode().IsRegular()
+	switch {
+	case err == nil:
+		return info.Mode().IsRegular(), nil
+	case errors.Is(err, fs.ErrPermission):
+		return true, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return false, nil
+	}
+	if way, werr := t.onTheWay(name); werr == nil && way != there {
+		return false, nil
+	}
+	return false, fmt.Errorf("configsync: look at %s: %w", name, err)
 }
 
 // here is look for a path that is to be read as, or written at, name
@@ -661,11 +672,13 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 			switch {
 			case puts:
 				out.blocked[p] = true
-			case want == absent && was != absent && t.unreadable(p):
-				// The revision removes a file, and nobody can say what it
-				// holds here. It is not new when it can be read again
+			case want == absent && was != absent:
+				// The revision removes a file. Where nobody can say what it
+				// holds here, it is not new when it can be read again
 				// (stray).
-				out.stray[p] = true
+				if out.stray[p], err = t.unreadable(p); err != nil {
+					return outcome{}, err
+				}
 			}
 		case own && now == was:
 			out.changes = append(out.changes, change{Path: p, Before: now, After: want})
