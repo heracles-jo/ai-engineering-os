@@ -556,20 +556,45 @@ func TestWhatIsFreshAtAHeldName(t *testing.T) {
 	}
 }
 
-// A directory that stood at the name says that the file was not there, and what
-// comes after it is told in the same way.
-func TestAHeldFileComesBackAfterADirectory(t *testing.T) {
+// What stood at the name in between. A directory says that the file was not
+// there, and what comes after it is told in the same way. After a link, or a
+// file that came where nobody knew what waited, that is not known: all waits.
+func TestWhatStoodAtAHeldNameInBetween(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		name string
-		put  func(at, away string) error
-		goes bool
+	for name, c := range map[string]struct {
+		stood func(e *env, at string) error
+		known bool
 	}{
-		{"moved back", func(at, away string) error { return os.Rename(away, at) }, false},
-		{"another file", func(at, _ string) error { return os.WriteFile(at, []byte("new\n"), 0o644) }, true},
+		"a directory": {func(e *env, at string) error {
+			err := os.Mkdir(at, 0o755)
+			e.looks(2)
+			return errors.Join(err, os.Remove(at))
+		}, true},
+		"a directory, then nothing": {func(e *env, at string) error {
+			err := os.Mkdir(at, 0o755)
+			e.looks(2)
+			err = errors.Join(err, os.Remove(at))
+			e.looks(2)
+			return err
+		}, true},
+		"nothing, then a link": {func(e *env, at string) error {
+			e.looks(2)
+			err := os.Symlink("elsewhere", at)
+			e.looks(2)
+			return errors.Join(err, os.Remove(at))
+		}, false},
+		"nothing at a start, a file, nothing": {func(e *env, at string) error {
+			e.restart()
+			e.looks(2)
+			err := os.WriteFile(at, []byte("one\n"), 0o644)
+			e.looks(2)
+			err = errors.Join(err, os.Remove(at))
+			e.looks(2)
+			return err
+		}, false},
 	} {
-		for _, between := range []int{0, 2} {
-			t.Run(fmt.Sprintf("%s, nothing there for %d looks", c.name, between), func(t *testing.T) {
+		for _, back := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s; moved back %v", name, back), func(t *testing.T) {
 				t.Parallel()
 				e := newEnv(t)
 				e.plane.scopes = []*Scope{e.personal}
@@ -577,26 +602,46 @@ func TestAHeldFileComesBackAfterADirectory(t *testing.T) {
 				e.write("personal/w.md", "mine\n")
 				e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
 				e.looks(2)
-				if err := errors.Join(os.Rename(at, away), os.Mkdir(at, 0o755)); err != nil {
+				if err := errors.Join(os.Rename(at, away), c.stood(e, at)); err != nil {
 					t.Fatal(err)
 				}
-				e.looks(2)
-				if err := os.Remove(at); err != nil {
-					t.Fatal(err)
+				put := func() error { return os.WriteFile(at, []byte("new\n"), 0o644) }
+				if back {
+					put = func() error { return os.Rename(away, at) }
 				}
-				e.looks(between)
-				if err := c.put(at, away); err != nil {
+				if err := put(); err != nil {
 					t.Fatal(err)
 				}
 				e.looks(4)
-				want := map[string]string{"w.md": whyHeld}
-				if c.goes {
+				goes, want := c.known && !back, map[string]string{"w.md": whyHeld}
+				if goes {
 					want = map[string]string{}
 				}
-				if _, sent := e.sentOf()["w.md"]; sent != c.goes || !maps.Equal(e.unsynced(), want) {
+				if _, sent := e.sentOf()["w.md"]; sent != goes || !maps.Equal(e.unsynced(), want) {
 					t.Errorf("published %v, the status says %v", e.sentOf(), e.unsynced())
 				}
 			})
 		}
+	}
+}
+
+// 'config add' of a directory at a held name names what is in it, and not what
+// waited there and is gone.
+func TestADirectoryIsAddedWithWhatIsInIt(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.write("personal/w.md", "mine\n")
+	e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+	e.looks(2)
+	e.remove("personal/w.md")
+	e.write("personal/w.md/first.md", "1\n")
+	e.write("personal/w.md/gone.md", "2\n")
+	e.looks(2)
+	e.remove("personal/w.md/gone.md")
+	e.looks(2)
+	added, err := Add(context.Background(), e.stateDir, []string{"w.md"}, false)
+	if want := []string{"w.md/", "w.md/first.md"}; err != nil || !slices.Equal(added, want) {
+		t.Errorf("added %v, %v; want %v", added, err, want)
 	}
 }
