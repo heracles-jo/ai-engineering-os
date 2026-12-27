@@ -163,7 +163,7 @@ func (p *placer) knows(st *step, k int, level string) (id, born string, gone, ok
 	}
 	for _, e := range p.wayOf(level).acts {
 		switch {
-		case e.kind() == dirRemoved && !gone && e.ID == id && !remade(born, e.Born):
+		case e.kind() == dirRemoved && !gone && who(object{ID: id, Born: born}, object{ID: e.ID, Born: e.Born}) == itself:
 			gone = true
 		case e.kind() == dirMade && gone:
 			id, born, gone = e.ID, e.Born, false
@@ -181,7 +181,7 @@ func (p *placer) madeHere(level, id, born string) bool {
 		return false
 	}
 	last := w.acts[len(w.acts)-1]
-	return last.kind() == dirMade && last.ID == id && !remade(last.Born, born)
+	return last.kind() == dirMade && who(object{ID: last.ID, Born: last.Born}, object{ID: id, Born: born}) == itself
 }
 
 // settle concludes an intent of level that has no outcome in the journal
@@ -219,7 +219,7 @@ func (p *placer) settle(level, id string, there bool, born string) error {
 		// used as any directory found there, and the Worker does not
 		// remove it.
 		return p.note(dirEvent{Path: level, ID: e.ID, State: dirNot}, false)
-	case there && id == e.ID && !remade(e.Born, born):
+	case there && who(object{ID: e.ID, Born: e.Born}, object{ID: id, Born: born}) == itself:
 		return p.note(dirEvent{Path: level, ID: e.ID, Born: e.Born, State: dirNot}, true)
 	}
 	return p.note(dirEvent{Path: level, ID: e.ID, Born: e.Born, State: dirRemoved}, false)
@@ -269,9 +269,11 @@ func (p *placer) level(st *step, k int, level, id, born string, there, back bool
 	case !there:
 		// Moved away, or removed, by somebody else.
 		return errUnproven
-	case id != known:
+	}
+	switch who(object{ID: known, Born: was}, object{ID: id, Born: born}) {
+	case another:
 		return errUnproven
-	case remade(was, born):
+	case unsure:
 		p.why = fmt.Errorf("%w: %s: %w", errUnproven, level, errReborn)
 		return p.why
 	}

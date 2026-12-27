@@ -354,23 +354,14 @@ func (t tree) at(p string) (object, error) {
 	return h.o, nil
 }
 
-// like says whether h has the identity and the content o was recorded
-// with. Another object may have both: the system gives an identity again.
-func (h *pin) like(o *object) bool {
-	return o != nil && h.o.ID != "" && h.o.ID == o.ID && h.o.Sum == o.Sum
+// who is who for what h holds beside the object recorded as o: another
+// where nothing was recorded.
+func (h *pin) who(o *object) whose {
+	if o == nil {
+		return another
+	}
+	return who(*o, h.o)
 }
-
-// is says whether h is the object o recorded: the same identity and
-// content (like), made at the same time.
-func (h *pin) is(o *object) bool { return h.like(o) && !remade(o.Born, h.o.Born) }
-
-// uncertainly says of an object with the identity and content of o (like)
-// that it may be another all the same, made anew: it was made at another
-// time than o, or nothing says when. (A program can set that time of the
-// Worker's own file: on macOS, touch with an earlier time does.) It is
-// asked where what is not the Worker's would be taken for the user's: such
-// an object is neither known to be, and the path is marked.
-func (h *pin) uncertainly(o *object) bool { return h.like(o) && !h.is(o) }
 
 // placer places the changes of one application, keeping its journal.
 type placer struct {
@@ -997,7 +988,7 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 			return nil, err
 		}
 		pr.cand = cand
-		if !cand.is(st.Staged) {
+		if cand.who(st.Staged) != itself {
 			pr.close()
 			return nil, errStaging
 		}
@@ -1094,7 +1085,7 @@ func (p *placer) afterJudged(at string, st *step, forward bool, x, there *pin) e
 	if st.Save == nil {
 		return nil
 	}
-	if !x.is(st.Save) {
+	if x.who(st.Save) != itself {
 		// Not the object held here: the save is taken at the name the
 		// step recorded for it (give).
 		x, there = nil, nil
@@ -1156,7 +1147,7 @@ func (p *placer) give(at string, st *step, save, over *pin) error {
 			return err
 		}
 		defer s.close()
-		if !s.is(st.Save) {
+		if s.who(st.Save) != itself {
 			// Not the save that came out: what is there is kept, and
 			// the path stays as it is.
 			if s.o.ID != "" {
@@ -1172,7 +1163,7 @@ func (p *placer) give(at string, st *step, save, over *pin) error {
 		return err
 	}
 	defer now.close()
-	if over == nil && now.uncertainly(st.Over) {
+	if over == nil && now.who(st.Over) == unsure {
 		// After a stop: what the Worker left there, or what the user
 		// made again. The save is kept, and the path waits.
 		st.Kept = append(st.Kept, save.o)
@@ -1266,7 +1257,7 @@ func overIs(o *object, now, over *pin) bool {
 	case over != nil && sameLink(now, over):
 		return true
 	}
-	return now.is(o)
+	return now.who(o) == itself
 }
 
 // putNew puts the staged file at its path, where nothing is, replacing
@@ -1766,7 +1757,7 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 	st.moved()
 	// came is what the path held, by the record of the reading before the
 	// move, at the name it came out at. Where what is there now is that
-	// (x.is), this is what the step keeps of it, never what was found: the
+	// (x.who), this is what the step keeps of it, never what was found: the
 	// journal says what the Worker may delete, and what a recovery finds is
 	// compared with that and does not take its place. (The time of making
 	// of the file found was written down, and the cleaning that compares
@@ -1776,14 +1767,14 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 	switch kind {
 	case moveTake, moveDraw:
 		switch {
-		case x.is(&from):
+		case x.who(&from) == itself:
 			// Made.
 			if kind == moveTake {
 				st.Out, st.Taken = &came, true
 			} else {
 				st.Own, st.Back = append(st.Own, came), true
 			}
-		case there.is(&from) && !live:
+		case there.who(&from) == itself && !live:
 			// Not made: anything at the name is not the Worker's.
 			if x.o.ID != "" {
 				st.Kept = append(st.Kept, x.o)
@@ -1801,12 +1792,12 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 			// can tell, and it is not the user's by default (Codex R13-H1).
 			switch {
 			case kind != moveDraw:
-			case there.uncertainly(&from):
+			case there.who(&from) == unsure:
 				st.Uncertain, st.Mine = true, there.o.Sum
 			default:
 				st.User, st.Placed = &there.o, nil
 			}
-		case x.o.ID == "" || there.is(&from):
+		case x.o.ID == "" || there.who(&from) == itself:
 			// Nothing at either end after a stop: the Worker took the file
 			// away and it is gone from there, or the user removed it before
 			// the Worker came to it. Nobody can tell, and it is never read
@@ -1850,7 +1841,7 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 			}
 		}
 		switch {
-		case there.is(&m):
+		case there.who(&m) == itself:
 			// Made: the path holds what was moved there.
 			switch kind {
 			case movePlace:
@@ -1871,7 +1862,7 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 				if x.o.ID != "" {
 					st.Kept = append(st.Kept, x.o)
 				}
-			case x.is(&from):
+			case x.who(&from) == itself:
 				out()
 			case x.o.ID == "" && live:
 				// Nothing came out that is there to judge.
@@ -1893,12 +1884,12 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 				st.Save, st.Over, st.OverOwn, st.Doubt = &x.o, &m, true, true
 				st.Back = false
 			}
-		case x.is(&m) && !live:
+		case x.who(&m) == itself && !live:
 			// Not made.
 		default:
 			// Neither here nor there (owner decision 28).
 			switch {
-			case live && from.ID != "" && x.is(&from):
+			case live && from.ID != "" && x.who(&from) == itself:
 				// What the path held came out as it was read, by a move
 				// the Worker saw return (after a stop it is kept, as it
 				// was before this function judged the live moves too).
@@ -2057,7 +2048,7 @@ func (p *placer) before(c change, st *step) (*pin, error) {
 		if err != nil {
 			return nil, err
 		}
-		if o.is(st.Out) {
+		if o.who(st.Out) == itself {
 			return o, nil
 		}
 		o.close()
@@ -2104,10 +2095,10 @@ func (p *placer) unplace(c change, st *step) error {
 		return err
 	}
 	defer now.close()
-	if now.uncertainly(st.Placed) {
+	switch now.who(st.Placed) {
+	case unsure:
 		return p.uncertain(c.Path, st, now.o)
-	}
-	if !now.is(st.Placed) {
+	case another:
 		st.User, st.Placed = &now.o, nil
 		return p.rec(c.Path, false)
 	}
@@ -2179,10 +2170,10 @@ func (p *placer) withdraw(c change, st *step) error {
 		return err
 	}
 	defer now.close()
-	if now.uncertainly(st.Placed) {
+	switch now.who(st.Placed) {
+	case unsure:
 		return p.uncertain(c.Path, st, now.o)
-	}
-	if !now.is(st.Placed) {
+	case another:
 		// What the user did since the Worker found its file there, read
 		// through the proven way: an ordinary change (unplace).
 		st.User, st.Placed = &now.o, nil
@@ -2210,7 +2201,7 @@ func (p *placer) withdraw(c change, st *step) error {
 				return perr
 			}
 			defer again.close()
-			if again.like(st.Placed) {
+			if again.who(st.Placed) != another {
 				return errors.New("configsync: the path changed while the file put there was taken back")
 			}
 			st.User, st.Placed = &again.o, nil
@@ -2337,7 +2328,7 @@ func (p *placer) clean() (int, error) {
 		}
 		mine := false
 		for k := range gone {
-			if h.is(&gone[k]) {
+			if h.who(&gone[k]) == itself {
 				mine = true
 				break
 			}

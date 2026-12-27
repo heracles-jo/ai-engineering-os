@@ -79,8 +79,10 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Of two with one identity, or one inode, whether they are one.
+	root := who(object{ID: here, Born: j.RootBorn}, object{ID: here, Born: born})
 	err = owns(j.Root, j.Dir, here, mark)
-	if errors.Is(err, errRemounted) && !remade(j.RootBorn, born) {
+	if errors.Is(err, errRemounted) && root == itself {
 		// The same inode, made at the same time to the nanosecond: the
 		// same directory, on a volume that has another device number now.
 		// Its mark must hold as ever.
@@ -96,7 +98,7 @@ func (t tree) ownJournal(dir string) (*journal, error) {
 	}
 	// The identity is the one the journal names. When it was made says
 	// whether the directory is (errReborn in apply.go).
-	if remade(j.RootBorn, born) {
+	if root != itself {
 		return nil, fmt.Errorf("%w; %w", errOtherDirectory, errRootReborn)
 	}
 	return j, nil
