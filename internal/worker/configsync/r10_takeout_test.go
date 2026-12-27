@@ -330,7 +330,9 @@ func TestR12NothingInTheStagingDirectoryMakesTheWorkersRemovalTheUsers(t *testin
 
 // Something is at the name the Worker chose: the move replaces nothing. The
 // Worker takes the file to another name, which is on the disk's record
-// before the move is made: a stop right after it finds what was taken out.
+// before the move is made: a stop of the machine right after it, which loses
+// what the log held and was not flushed, finds what was taken out (Claude
+// L13-1: nothing failed where that record was not flushed).
 // What somebody put at the first name stays, whole, and is no save.
 func TestR10NothingAtTheNameIsReplaced(t *testing.T) {
 	t.Parallel()
@@ -340,6 +342,7 @@ func TestR10NothingAtTheNameIsReplaced(t *testing.T) {
 			t.Parallel()
 			e, _, _ := atFirstOwn(t, map[string]string{"a.md": "A\n", "b.md": "b1\n"}, map[string]string{"b.md": "b1\n"})
 			hit := false
+			lose := e.flushedLog(e.personal)
 			stopped := e.stopAt(func(step, p string) error {
 				if step == justMoved && p == "a.md" && how == "a file, and a stop after the move" {
 					panic(crash{})
@@ -362,6 +365,7 @@ func TestR10NothingAtTheNameIsReplaced(t *testing.T) {
 				t.Fatalf("something put at the name %v, stopped %v: the test does not run what it names", hit, stopped)
 			}
 			if stopped {
+				lose()
 				e.restart()
 				e.mustOnce()
 			}
