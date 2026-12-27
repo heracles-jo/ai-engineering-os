@@ -209,6 +209,7 @@ Worker는 `aeos-worker run --sync-dir <dir>`로 띄웠을 때만 설정을 따�
   - **link를 치우고 같은 이름으로 새로 만든 파일도, 그동안 다른 PC가 그 이름을 지웠으면 보류된다.** 지워진 파일이 돌아온 것과 구별할 수 없어서다. `config add <파일>`로 올린다. 그 이름의 파일이 이 PC에 있었던 적이 없어도(link는 사용자가 둔 것이고 다른 PC가 그 이름을 더했다가 지웠다) 같다.
   - **link를 그대로 두면 `config status`에 그 파일의 이름이 `file.unsafe`로 남는다**: 다른 PC가 지운 파일이 link 뒤에서 돌아올 수 있다는 뜻이다. link가 없어지고 그 자리에 파일이 없으면, directory가 그 파일 없이 돌아오면, 또는 `aeos-worker config add <파일>`을 하면 끝난다(볼 수 없는 파일이라 아무것도 게시되지 않는다).
   - 파일 하나의 자리에 link를 두었을 때도 모두 같다.
+- **다른 PC가 고친 파일의 실행 권한이나 확장 속성이 없어졌다** (2026-12-27 추가): Worker는 파일의 **내용**만 맞춘다. 다른 PC의 고침이 놓이면 그 파일에 있던 실행 권한과 확장 속성(extended attributes)은 없어진다. 필요하면 이 PC에서 다시 준다.
 
    `path.case_conflict`는 이 PC에서 새로 만든 파일이 revision의 다른 파일과 한 revision에 들어갈 수 없다는 뜻이다(대소문자만 다른 이름, 파일과 같은 이름의 directory): 이름을 바꾼다. 파일을 같은 이름의 directory로 바꾸려면 먼저 파일을 지우고, 삭제가 게시된 뒤에 directory를 만든다.
 - **`config status`에 `tree.too_large`인 파일이나 `the changes were refused (publish.too_large | publish.forbidden | tree.too_large)`가 있다**: revision 하나는 전체 16 MiB까지다. 큰 파일을 줄이거나 지운다. `publish.forbidden`은 주인이 그 scope에 게시할 권한이 없다는 답이다(역할·정책을 본다). 변경이 달라지거나 1시간이 지나면 다시 시도한다.
