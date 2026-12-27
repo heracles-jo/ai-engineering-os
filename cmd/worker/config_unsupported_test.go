@@ -23,7 +23,7 @@ func TestDescribeConfigSaysARefusedScope(t *testing.T) {
 	var out bytes.Buffer
 	describeConfig(&out, []configsync.ScopeStatus{
 		{Name: "personal", Seq: 4, Files: 12, Unsupported: &configsync.Unsupported{
-			Code: configsync.UnsupportedFileSystem, Kind: "user", Dir: "/mnt/share/sync/personal", Journal: true,
+			Code: configsync.UnsupportedFileSystem, Kind: "user", Dir: "/mnt/share/sync/personal", Journal: true, Staged: true,
 		}},
 		{Name: "shared", Seq: 1, Files: 3},
 	})

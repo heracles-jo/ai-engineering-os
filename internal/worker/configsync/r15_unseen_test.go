@@ -582,3 +582,58 @@ func TestR15APathThatWaitsIsNotTakenForOneNeverPutHere(t *testing.T) {
 		}
 	}
 }
+
+// Codex R12-M1 in round 15, what a person reads of a refused scope where an
+// earlier run left something: a staging directory alone is no application
+// that did not end; and the journal of an application of the Worker of before
+// that ended is taken up under any mark, so that nobody is told to look for a
+// former one: renaming the directory is enough, and the Worker goes on.
+func TestR15WhatIsSaidOfWhatWasLeft(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		staged, journal, ended bool
+		want                   string
+	}{
+		{true, false, false, "(files in .aeos-tmp)"},
+		{false, true, false, "(an application that did not end)"},
+		{true, true, false, "(an application that did not end, files in .aeos-tmp)"},
+		{true, true, true, "(the journal of an application that ended, files in .aeos-tmp)"},
+	} {
+		for _, code := range []string{UnsupportedFileSystem, NoBirthTime, MarkIsDirectory} {
+			got := Unsupported{Code: code, Dir: "d", Journal: c.journal, Staged: c.staged, Ended: c.ended}.Error()
+			if !strings.Contains(got, "What an earlier run left there "+c.want+" is left") {
+				t.Errorf("%s, %+v: %s", code, c, got)
+			}
+			if needs := strings.Contains(got, "former mark"); needs != (code == MarkIsDirectory && c.journal && !c.ended) {
+				t.Errorf("%s, %+v: the former mark is asked for %v: %s", code, c, needs, got)
+			}
+		}
+	}
+
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"a.md": "A\n"})
+	e.looks(2)
+	head := e.ledger(e.personal).GitCommit
+	e.editRecord(e.personal, func(m map[string]any) { m["version"] = 2 })
+	if err := os.WriteFile(filepath.Join(e.recordsOf(e.personal), journalFile), fmt.Appendf(nil, `{"version":1,"fromCommit":%q,"toCommit":%q,"changes":[]}`, head, head), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e.remove("personal/" + markFile)
+	e.write("personal/"+markFile+"/u.md", "the user's\n")
+	e.restart()
+	e.someLooks(1)
+	st := e.asked(e.personal)
+	if st.Unsupported == nil || strings.Contains(st.Unsupported.Error(), "former mark") {
+		t.Fatalf("the status says %+v", st.Unsupported)
+	}
+	if err := os.Rename(e.path("personal/"+markFile), e.path("personal/mine")); err != nil {
+		t.Fatal(err)
+	}
+	e.plane.publish(e.personal, map[string]string{"a.md": "A2\n"})
+	e.someLooks(3)
+	e.holds("personal/a.md", "A2\n")
+	if e.journalLeft(e.personal) {
+		t.Error("the journal is left")
+	}
+}

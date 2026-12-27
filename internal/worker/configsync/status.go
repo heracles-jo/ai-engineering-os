@@ -45,6 +45,10 @@ type Unsupported struct {
 	// directory.
 	Journal bool
 	Staged  bool
+	// Ended says, of the journal, that its application ended and only the
+	// journal is left: one of a Worker of before (loadJournal reads no
+	// other), which names no directory.
+	Ended bool
 	// Unread says why the Worker takes the application up in no case, ""
 	// where it may: its journal is one it does not read (errOlderBuild, one
 	// of another version, one that is damaged).
@@ -56,7 +60,7 @@ type Unsupported struct {
 // there: dir is the directory of the scope's records, "" where it has none.
 func refusalIn(code, scopeID, kind, dir, target string, t tree) Unsupported {
 	u := Unsupported{Code: code, ScopeID: scopeID, Kind: kind, Dir: target}
-	u.Journal, u.Unread = journalIn(dir)
+	u.Journal, u.Ended, u.Unread = journalIn(dir)
 	// One that cannot be looked at is there too: a look asks what it may do
 	// before it takes anything up (takesUp; Codex R15-H8).
 	if _, err := t.lstat(tmpDir); !errors.Is(err, fs.ErrNotExist) {
@@ -67,17 +71,18 @@ func refusalIn(code, scopeID, kind, dir, target string, t tree) Unsupported {
 
 // journalIn says whether the journal of an application that did not end is
 // left in the directory dir of a scope's records ("" for none), and why the
-// Worker takes it up in no case, "" where it may. One that cannot be read is
-// there too. It is asked where nothing is done with the journal.
-func journalIn(dir string) (left bool, unread string) {
+// Worker takes it up in no case, "" where it may; ended as Unsupported.Ended.
+// One that cannot be read is there too. It is asked where nothing is done
+// with the journal.
+func journalIn(dir string) (left, ended bool, unread string) {
 	if dir == "" {
-		return false, ""
+		return false, false, ""
 	}
 	j, err := loadJournal(dir)
 	if err != nil {
-		return true, withWayOut(err)
+		return true, false, withWayOut(err)
 	}
-	return j != nil, ""
+	return j != nil, j != nil && j.Version == 1, ""
 }
 
 // The causes the Worker's log names, in the field "cause", where a scope
@@ -254,10 +259,10 @@ func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 // waitingFor says, for the status, that the journal left under dir waits for
 // the directory target, which how says is missing; "" where none is left.
 func waitingFor(dir, target, how string) string {
-	switch left, unread := journalIn(dir); {
+	switch left, ended, unread := journalIn(dir); {
 	case unread != "":
 		return unread
-	case !left:
+	case !left || ended:
 		return ""
 	}
 	return fmt.Sprintf("configsync: an application that did not end is left, and the directory of the scope %s: %s. Nothing is done in this scope until that directory is back, or a person starts the scope anew: %s", how, target, wayOut)
@@ -315,15 +320,25 @@ func (u Unsupported) Error() string {
 		case u.Unread != "":
 			// No mark helps: the journal is not taken up under any.
 			todo = "rename that directory. The application that did not end does not go on by that: " + strings.TrimPrefix(u.Unread, "configsync: ") + "."
-		case u.Journal:
+		case u.Journal && !u.Ended:
 			// Without its mark the journal is of another directory
 			// (ownJournal): the renaming alone ends nothing.
 			todo = "rename that directory and put the former mark back: the application that did not end goes on only under the mark it was begun under. If you do not have that mark: " + wayOut + "."
 		}
 	}
 	msg := fmt.Sprintf("%s is not synced (%s): %s, so it does nothing in this directory: nothing is applied, published or removed, and everything in it is left as it is.", u.Dir, u.Code, why)
-	if u.Journal || u.Staged {
-		msg += " What an earlier run left there (an application that did not end, files in " + tmpDir + ") is left untouched as well."
+	var left []string
+	switch {
+	case u.Ended:
+		left = append(left, "the journal of an application that ended")
+	case u.Journal:
+		left = append(left, "an application that did not end")
+	}
+	if u.Staged {
+		left = append(left, "files in "+tmpDir)
+	}
+	if len(left) > 0 {
+		msg += " What an earlier run left there (" + strings.Join(left, ", ") + ") is left untouched as well."
 	}
 	return msg + " To sync it, " + todo
 }
