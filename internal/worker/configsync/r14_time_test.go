@@ -112,3 +112,69 @@ func TestR14AFileReadWhileItChangedIsNotMoved(t *testing.T) {
 		t.Errorf("changed while it was read: %v", err)
 	}
 }
+
+// L14-1: the file the Worker put is taken back, and between its look and its
+// move something is there with the same identity and the same content, made
+// at another time. Whether that is the Worker's file nobody can say; it is
+// not the user's for it: nothing of the unfinished revision is published,
+// and the path is marked. Another file, saved there by a rename in that
+// time, is the user's.
+func TestR14WhatIsAtThePathOfAFileTakenBackIsJudgedAgain(t *testing.T) {
+	t.Parallel()
+	for _, how := range []string{"another time", "another file"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			first := map[string]string{"a.md": "A\n"}
+			e.plane.publish(e.personal, first)
+			e.looks(2)
+			e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "n.md": "N\n"})
+			if !e.crashAt("record", "") {
+				t.Fatal("no stop before the revision was recorded")
+			}
+			e.plane.publish(e.personal, first)
+			e.restart()
+			undoing, recorded := false, 0
+			e.syncer.fault = func(step, p string) error {
+				switch {
+				case step == "undo" && p == "n.md":
+					undoing = true
+				case step == "journal" && p == "n.md" && undoing:
+					if recorded++; recorded > 1 {
+						return nil
+					}
+					if how == "another time" {
+						e.madeAt("personal", e.path("personal/n.md"), bornText(5, 0))
+						return nil
+					}
+					x := filepath.Join(t.TempDir(), "x")
+					if err := os.WriteFile(x, []byte("mine\n"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					return os.Rename(x, e.path("personal/n.md"))
+				}
+				return nil
+			}
+			err := e.once()
+			if recorded == 0 {
+				t.Fatal("nothing was recorded: the test does not run what it names")
+			}
+			if (err != nil) != (how == "another time") {
+				t.Errorf("the look: %v", err)
+			}
+			e.syncer.fault = nil
+			e.someLooks(3)
+			if how == "another file" {
+				if n := len(e.plane.published); n != 1 || e.plane.sentFiles(t, 0)["n.md"] != "mine\n" {
+					t.Errorf("%d publications", n)
+				}
+				return
+			}
+			e.nothingPublished()
+			if u := e.unsure(e.personal); len(u) != 1 {
+				t.Errorf("marked: %v", u)
+			}
+		})
+	}
+}
