@@ -293,9 +293,9 @@ func TestR13WhoAnswersOneOfThree(t *testing.T) {
 }
 
 // The last look at a path before a move (still) asks which file is there
-// and not when it was made, so that no failure to ask the time stands
-// between the Worker's reading and its move; and where the look itself
-// fails, nothing is moved.
+// and when it was made. Where the look fails, or the time cannot be asked
+// for, nothing is moved. (Until round 14 it did not ask the time: Codex
+// R14-M1.)
 func TestR13TheLastLookBeforeAMove(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -308,18 +308,21 @@ func TestR13TheLastLookBeforeAMove(t *testing.T) {
 	}
 	defer root.Close()
 	tr := tree{root: root, unsynced: true}
-	id, err := tr.identity("a.md")
-	if err != nil || id == "" {
-		t.Fatal(id, err)
+	o, err := tr.entry("a.md")
+	if err != nil || o.ID == "" || o.Born == "" {
+		t.Fatal(o, err)
 	}
-	read := &pin{o: object{ID: id}}
+	read := &pin{o: o}
+	if err := still(tr, "a.md", read); err != nil {
+		t.Errorf("the file that was read: %v", err)
+	}
 	bornOther.Store(dir, func(string) (string, error) { return "", errors.New("the time was not told") })
 	t.Cleanup(func() { bornOther.Delete(dir) })
 	if _, err := tr.entry("a.md"); !errors.Is(err, errBirthUnasked) {
 		t.Fatalf("the test does not run what it names: %v", err)
 	}
-	if err := still(tr, "a.md", read); err != nil {
-		t.Errorf("the file that was read: %v", err)
+	if err := still(tr, "a.md", read); !errors.Is(err, errBirthUnasked) {
+		t.Errorf("the time not told: %v", err)
 	}
 	if err := still(tr, "gone.md", read); err != nil {
 		t.Errorf("nothing there: %v", err)

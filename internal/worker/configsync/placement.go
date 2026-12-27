@@ -1483,7 +1483,12 @@ var errOther = errors.New("configsync: the path holds another object than the on
 // untouched, and is a change made meanwhile like one made before the
 // Worker read the path. So is a write in place made in that time: the
 // object held has another stamp than it had while its content was read
-// (its size, its times, its inode change time, which no program sets).
+// (its size, its times, its inode change time, which no program sets), or
+// had none because it changed while it was read. So is another object under
+// the same identity, told by when it was made; and where nothing says that
+// any more, or asking fails, that is the error (errNoBirth,
+// errBirthUnasked): what is moved without it could not be told from
+// another afterwards (Codex R14-M1).
 // What is left is the instant between this look and the move, a few
 // system calls with no write between them: what is put at the path, or
 // written into its file, in it comes out by the move, is not proven a
@@ -1496,15 +1501,19 @@ func still(via tree, at string, read *pin) error {
 	if read.o.ID == "" {
 		return nil
 	}
-	switch id, err := via.identity(at); {
+	now, err := via.entry(at)
+	now.Sum = read.o.Sum // read below, by its stamp
+	switch {
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, errUnsafePath):
 		return nil
 	case err != nil:
 		return err
-	case id != read.o.ID:
+	case now.ID == read.o.ID && now.Born == "":
+		return errNoBirth
+	case who(read.o, now) != itself:
 		return errOther
 	}
-	if read.f != nil && read.stamp != "" {
+	if read.f != nil && read.o.Sum != unsafe {
 		if info, err := read.f.Stat(); err == nil && stampOf(info).all != read.stamp {
 			return errOther
 		}
