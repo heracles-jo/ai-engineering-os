@@ -73,7 +73,11 @@ func (t tree) dirAt(dir string) (int, error) {
 				unix.Close(next)
 				return -1, err
 			}
-			if err := w.at(k, level, idOf(&st), true, t.born(next, &st)); err != nil {
+			born, err := t.born(next, &st)
+			if err == nil {
+				err = w.at(k, level, idOf(&st), true, born)
+			}
+			if err != nil {
 				unix.Close(next)
 				return -1, err
 			}
@@ -173,7 +177,9 @@ func (t tree) emptyDirAt(dir int, base string) (id, born string, err error) {
 	} else if err != nil && !errors.Is(err, io.EOF) {
 		return "", "", err
 	}
-	if born = t.born(fd, &st); born == "" {
+	if born, err = t.born(fd, &st); err != nil {
+		return "", "", err
+	} else if born == "" {
 		return "", "", errNoBirth
 	}
 	return idOf(&st), born, nil
@@ -217,7 +223,11 @@ func (t tree) removeLevel(level string, intent func(id, born string) error, outc
 	if err := unix.Fstat(fd, &st); err != nil {
 		return false, err
 	}
-	id, born := idOf(&st), t.born(fd, &st)
+	id := idOf(&st)
+	born, err := t.born(fd, &st)
+	if err != nil {
+		return false, err
+	}
 	if names, err := dir.Readdirnames(1); len(names) > 0 {
 		return false, nil
 	} else if err != nil && !errors.Is(err, io.EOF) {
@@ -327,13 +337,17 @@ func (t tree) makeDirs(dir string) error {
 // identity says which file is at name of the scope (its device and inode),
 // not following a link: "" and fs.ErrNotExist where nothing is.
 func (t tree) identity(name string) (string, error) {
-	o, err := t.entry(name)
+	o, err := t.object(name, false)
 	return o.ID, err
 }
 
 // entry is which object is at name of the scope, as identity says it, and
 // when it was made.
-func (t tree) entry(name string) (object, error) {
+func (t tree) entry(name string) (object, error) { return t.object(name, true) }
+
+// object is entry, or identity where it is not asked when what is at name
+// was made.
+func (t tree) object(name string, ask bool) (o object, err error) {
 	dir, err := t.dirAt(path.Dir(name))
 	if err != nil {
 		return object{}, err
@@ -346,7 +360,20 @@ func (t tree) entry(name string) (object, error) {
 		}
 		return object{}, pathErr(err)
 	}
-	return object{ID: idOf(&st), Born: t.told(bornOf(dir, path.Base(name), &st))}, nil
+	o.ID = idOf(&st)
+	if ask {
+		o.Born, err = t.told(bornOf(dir, path.Base(name), &st))
+	}
+	return o, gone(err)
+}
+
+// gone is err, and fs.ErrNotExist where it is that the name asked had
+// nothing any more.
+func gone(err error) error {
+	if errors.Is(err, unix.ENOENT) {
+		return fs.ErrNotExist
+	}
+	return err
 }
 
 // entryOf is which object is at name of the staging directory d, as its
@@ -359,7 +386,8 @@ func (t tree) entryOf(d *staging, name string) (object, error) {
 		}
 		return object{}, err
 	}
-	return object{ID: idOf(&st), Born: t.told(bornOf(d.fd, name, &st))}, nil
+	born, err := t.told(bornOf(d.fd, name, &st))
+	return object{ID: idOf(&st), Born: born}, gone(err)
 }
 
 // self is the identity of the scope's directory itself, from the handle
@@ -369,7 +397,7 @@ func (t tree) self() (string, error) { return t.identity(".") }
 
 // born is when the object held open as fd, of which st was read, was made
 // (bornOf), "" where the file system does not say.
-func (t tree) born(fd int, st *unix.Stat_t) string { return t.told(bornOf(fd, "", st)) }
+func (t tree) born(fd int, st *unix.Stat_t) (string, error) { return t.told(bornOf(fd, "", st)) }
 
 // selfBorn is when the scope's directory itself was made, read from the
 // handle the tree holds.
@@ -383,7 +411,7 @@ func (t tree) selfBorn() (string, error) {
 	if err := unix.Fstat(fd, &st); err != nil {
 		return "", err
 	}
-	return t.born(fd, &st), nil
+	return t.born(fd, &st)
 }
 
 // objectOf says which file f is: its identity (identityOf), and when it was
@@ -393,7 +421,8 @@ func (t tree) objectOf(f *os.File) (object, error) {
 	if err := unix.Fstat(int(f.Fd()), &st); err != nil {
 		return object{}, err
 	}
-	return object{ID: idOf(&st), Born: t.born(int(f.Fd()), &st)}, nil
+	born, err := t.born(int(f.Fd()), &st)
+	return object{ID: idOf(&st), Born: born}, err
 }
 
 // openFile opens the file name of the scope to read, not following a

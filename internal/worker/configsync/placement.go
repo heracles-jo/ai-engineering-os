@@ -915,11 +915,11 @@ func (p *placer) prepare(i int, c change) (*prepared, error) {
 	// them or is not made (W2). Nothing is at stake at the path yet: a
 	// way that changed since is a change made meanwhile.
 	ways, borns, err := p.looked(c.Path)
-	if errors.Is(err, errNoBirth) {
-		return nil, err
-	}
-	if err != nil {
+	switch {
+	case errors.Is(err, errUnsafePath), errors.Is(err, fs.ErrNotExist):
 		return nil, refuse("apply.changed_meanwhile")
+	case err != nil:
+		return nil, err
 	}
 	st.Ways, st.WaysBorn = ways, borns
 	now, err := p.via(c.Path, st, false).pin(c.Path)
@@ -1328,6 +1328,8 @@ func (p *placer) takeOut(pr *prepared) error {
 			// Worker knows (the move went through its proven way).
 			if _, ierr := via.identity(at); errors.Is(ierr, errUnproven) {
 				return p.unproven(at, st)
+			} else if errors.Is(ierr, errBirthUnasked) {
+				return ierr
 			} else if !errors.Is(ierr, fs.ErrNotExist) {
 				return fmt.Errorf("configsync: take %s away: the staging directory is gone", at)
 			}
@@ -1422,15 +1424,17 @@ var errOther = errors.New("configsync: the path holds another object than the on
 // save, and is put back and marked (judged; owner decision 29, items 1
 // and 3).
 //
-// Where the look itself says nothing (the path is gone, or its way is
-// not proven) the move is made and says it.
+// Where the path is gone, or its way is not proven, the move is made and
+// says it. Where the look failed nothing is moved.
 func still(via tree, at string, read *pin) error {
 	if read.o.ID == "" {
 		return nil
 	}
 	switch id, err := via.identity(at); {
-	case err != nil:
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, errUnsafePath):
 		return nil
+	case err != nil:
+		return err
 	case id != read.o.ID:
 		return errOther
 	}

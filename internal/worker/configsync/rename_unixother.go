@@ -18,4 +18,4 @@ func (t tree) flushAll(files []*os.File) error { return syncEach(files, 1) }
 
 // bornOf: no birth time is read on this system. Every scope is refused
 // here (tree.probe), so nothing rests on one.
-func bornOf(int, string, *unix.Stat_t) string { return "" }
+func bornOf(int, string, *unix.Stat_t) (string, error) { return "", nil }

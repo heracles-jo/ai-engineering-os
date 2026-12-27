@@ -32,9 +32,11 @@ func TestDescribeConfigSaysARefusedScope(t *testing.T) {
 // no permission, and the status does not pass it over in silence.
 func TestDescribeConfigSaysAScopeThatCouldNotBeAsked(t *testing.T) {
 	var out bytes.Buffer
-	describeConfig(&out, []configsync.ScopeStatus{{Name: "shared", Seq: 1, Files: 3, Unasked: true}})
+	describeConfig(&out, []configsync.ScopeStatus{{Name: "shared", Seq: 1, Files: 3, Unasked: true}, {Name: "personal", Seq: 2, Files: 1, Unasked: true, UnaskedTime: true}})
 	want := "Configuration, shared scope: revision 1 (3 files)\n" +
-		"Configuration, shared scope: the file system of its directory could not be asked whether it can be synced. Until it answers, the Worker and the commands do nothing there: nothing is applied, published or removed. Run the command again; if it stays so, see the Worker's log (the directory may not be writable, or the disk fails).\n"
+		"Configuration, shared scope: the file system of its directory could not be asked whether it can be synced. Until it answers, the Worker and the commands do nothing there: nothing is applied, published or removed. Run the command again; if it stays so, see the Worker's log (the directory may not be writable, or the disk fails).\n" +
+		"Configuration, personal scope: revision 2 (1 files)\n" +
+		"Configuration, personal scope: the file system of its directory could not be asked whether it can be synced. What failed is asking when a file was made (its birth time); that is not a file system that has none. Until it answers, the Worker and the commands do nothing there: nothing is applied, published or removed. Run the command again; if it stays so, see the Worker's log (the directory may not be writable, or the disk fails).\n"
 	if out.String() != want {
 		t.Fatalf("the status says:\n%s\nwant:\n%s", out.String(), want)
 	}

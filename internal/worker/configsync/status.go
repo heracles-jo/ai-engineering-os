@@ -74,6 +74,9 @@ const (
 	// The file system of the scope's directory gave no answer when it
 	// was asked whether the Worker can sync there.
 	CauseUnasked = "filesystem.unasked"
+	// Asking when a file or a directory of the scope was made failed
+	// (errBirthUnasked), in that question or later in the look.
+	CauseBirthUnasked = "filesystem.birth_time_unasked"
 	// A journal is left that was written in another directory than the
 	// one given for the scope.
 	CauseOtherDirectory = "journal.other_directory"
@@ -120,6 +123,8 @@ func causeOf(err error) string {
 	}
 	var no *notAllowed
 	switch {
+	case errors.Is(err, errBirthUnasked):
+		return CauseBirthUnasked
 	case errors.As(err, &no):
 		return CauseUnasked
 	case errors.Is(err, errRootReborn):
@@ -309,6 +314,9 @@ type ScopeStatus struct {
 	// directory of the question while it was asked): the Worker and the
 	// commands do nothing there until it answers.
 	Unasked bool
+	// UnaskedTime says, with Unasked, that what could not be asked is
+	// when a file was made (errBirthUnasked).
+	UnaskedTime bool
 	// Waiting says, where it is not empty, that an application that did
 	// not end waits in this scope for a person, why, and where the way
 	// out is written: the Worker does nothing in the scope until then.
@@ -419,7 +427,7 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 		case refused:
 			out[at].Unsupported = &u
 		case err != nil:
-			out[at].Unasked = true
+			out[at].Unasked, out[at].UnaskedTime = true, errors.Is(err, errBirthUnasked)
 		default:
 			out[at].Waiting = waiting
 		}

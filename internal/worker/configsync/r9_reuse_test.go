@@ -35,7 +35,11 @@ func bornAt(t *testing.T, p string) string {
 	if err := unix.Fstat(int(f.Fd()), &st); err != nil {
 		t.Fatal(err)
 	}
-	return bornOf(int(f.Fd()), "", &st)
+	born, err := bornOf(int(f.Fd()), "", &st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return born
 }
 
 // trueID is the identity of what is at p as the system gives it, not as a

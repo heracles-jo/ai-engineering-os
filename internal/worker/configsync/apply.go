@@ -94,16 +94,20 @@ func remade(was, now string) bool { return was == "" || was != now }
 var bornOther sync.Map
 
 // told is the time of making born as the scope's file system tells it (in
-// tests, as the test says it does).
-func (t tree) told(born string) string {
-	if as, other := bornOther.Load(t.root.Name()); other {
+// tests, as the test says it does): "" where it has none, errBirthUnasked
+// where asking failed (err).
+func (t tree) told(born string, err error) (string, error) {
+	if as, other := bornOther.Load(t.root.Name()); other && err == nil {
 		if asks, ok := as.(func(string) (string, error)); ok {
-			born, _ = asks(born)
-			return born
+			born, err = asks(born)
+		} else {
+			born = as.(func(string) string)(born)
 		}
-		return as.(func(string) string)(born)
 	}
-	return born
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", errBirthUnasked, err)
+	}
+	return born, nil
 }
 
 // way is how the directories on the way to the paths of one directory of
@@ -566,6 +570,11 @@ var (
 	// (tree.bind, tree.newObject, tree.emptyDirAt, placer.looked,
 	// placer.prepare).
 	errNoBirth = refuse("apply.no_birth_time")
+	// errBirthUnasked: asking when a file was made failed. That is no
+	// answer, not that there is none: the operation fails, nothing is
+	// concluded or remembered of it, and the next look asks again (Codex
+	// R13-M2).
+	errBirthUnasked = errors.New("configsync: when a file was made could not be asked of the file system")
 	// errUnsafePath: a directory on the way is a link or a file now.
 	errUnsafePath = errors.New("configsync: a directory on the way is no directory now")
 )

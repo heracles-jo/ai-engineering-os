@@ -1035,7 +1035,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				if ctx.Err() != nil {
 					return err
 				}
-				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
+				cause := causeOf(err)
+				s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err), "cause", cause)
 				s.writeFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
 				current = false
 				if halfLeft(err) {
@@ -1182,7 +1183,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return err
 		} else {
 			failed = true
-			s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err))
+			cause := causeOf(err)
+			s.log.Warn("files of the revision could not be written", "scope", sc.ID, "errorClass", telemetry.Class(err), "cause", cause)
 			s.writeFailed(&report, sc.ID, Revision{ID: l.RevisionID, Seq: l.Seq}, err)
 			if halfLeft(err) {
 				return leave()
@@ -1638,11 +1640,11 @@ func appliedRule(err error) string {
 // and this is a failure to write it here, tried again at its time. The
 // rule, or the class of the error, is in the log.
 func (s *Syncer) writeFailed(report *Report, scopeID string, rev Revision, err error) {
-	cause := ruleOf(err)
-	if cause == "" {
-		cause = telemetry.Class(err)
+	class := ruleOf(err)
+	if class == "" {
+		class = telemetry.Class(err)
 	}
-	s.failAs(report, scopeID, rev, "apply.failed", cause)
+	s.failAs(report, scopeID, rev, "apply.failed", class, causeOf(err))
 	s.stall(scopeID, rev.ID, "apply.failed")
 }
 
@@ -1764,8 +1766,8 @@ type failedProposal struct {
 
 // failure is what the log said of a revision that was not applied: which
 // revision, by which rule, and for a failure that is no judgement of the
-// revision, of which class.
-type failure struct{ revision, rule, cause string }
+// revision, of which class and which cause (causeOf).
+type failure struct{ revision, rule, class, cause string }
 
 // fail makes report say that head was not applied, and why, unless the
 // report already says something of this scope failed in this look: the
@@ -1777,28 +1779,29 @@ type failure struct{ revision, rule, cause string }
 // arrived: with the network down the report does not arrive, and the line
 // would be written at every look.
 func (s *Syncer) fail(report *Report, scopeID string, head Revision, err error) {
-	rule, cause := ruleOf(err), ""
+	rule, class := ruleOf(err), ""
 	if rule == "" {
 		// Not a judgement of the revision: the disk, git. It is
 		// remembered (stalled) and tried again at its time.
-		rule, cause = "apply.failed", telemetry.Class(err)
+		rule, class = "apply.failed", telemetry.Class(err)
 	}
-	s.failAs(report, scopeID, head, rule, cause)
+	s.failAs(report, scopeID, head, rule, class, causeOf(err))
 }
 
-// failAs is fail with the rule the report names and the cause the log
-// names ("" for a refusal, which the log names by its rule).
-func (s *Syncer) failAs(report *Report, scopeID string, head Revision, rule, cause string) {
+// failAs is fail with the rule the report names, and the class and the
+// cause the log names (class "" for a refusal, which the log names by its
+// rule).
+func (s *Syncer) failAs(report *Report, scopeID string, head Revision, rule, class, cause string) {
 	if !report.failed(head.ID, rule) {
 		return
 	}
-	now := failure{revision: head.ID, rule: rule, cause: cause}
+	now := failure{revision: head.ID, rule: rule, class: class, cause: cause}
 	if s.logged[scopeID] == now {
 		return
 	}
 	s.logged[scopeID] = now
-	if cause != "" {
-		s.log.Warn("a revision was not applied", "scope", scopeID, "seq", head.Seq, "errorClass", cause)
+	if class != "" {
+		s.log.Warn("a revision was not applied", "scope", scopeID, "seq", head.Seq, "errorClass", class, "cause", cause)
 	} else {
 		s.log.Warn("a revision was refused", "scope", scopeID, "seq", head.Seq, "rule", rule)
 	}
@@ -2142,7 +2145,8 @@ func (s *Syncer) advance(ctx context.Context, dir string, t tree, r repo, l *led
 		// that record says (an error that came after the record was
 		// written does not undo it: Codex R5-H4).
 		if ruleOf(err) != "apply.not_undone" && l.RevisionID == head.ID && l.GitCommit == head.GitCommit {
-			s.log.Warn("a revision was applied, and an error followed its record", "scope", l.ScopeID, "seq", head.Seq, "errorClass", telemetry.Class(err))
+			cause := causeOf(err)
+			s.log.Warn("a revision was applied, and an error followed its record", "scope", l.ScopeID, "seq", head.Seq, "errorClass", telemetry.Class(err), "cause", cause)
 			r.keepOnly(l.Pack)
 			return nil
 		}

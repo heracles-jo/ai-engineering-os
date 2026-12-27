@@ -203,25 +203,29 @@ func TestR13WhereAskingWhenThingsWereMadeFailsTheNextLookAsksAgain(t *testing.T)
 				if asked == 0 {
 					t.Fatal("nothing was asked: the test does not run what it names")
 				}
-				if err == nil {
+				if c.from == "" && err == nil {
 					t.Error("the look did not fail")
 				}
 				if got := sink.refusals(); len(got) != 0 {
 					t.Errorf("said as a refusal: %q", got)
 				}
-				if got := sink.said("a scope was not followed this time", "cause"); len(got) != 1 || got[0] != "filesystem.birth_time_unasked" {
-					t.Errorf("the log names the cause %q, want filesystem.birth_time_unasked", got)
-				}
+				causes := map[string]bool{}
 				for _, r := range sink.recs {
 					r.Attrs(func(a slog.Attr) bool {
+						if a.Key == "cause" {
+							causes[a.Value.String()] = true
+						}
 						if strings.Contains(a.Value.String(), e.path(kind)) {
 							t.Errorf("a path is in the log: %s", a)
 						}
 						return true
 					})
 				}
+				if len(causes) != 1 || !causes[CauseBirthUnasked] {
+					t.Errorf("the log names the causes %v, want %s", causes, CauseBirthUnasked)
+				}
 				fails = true
-				if st := e.asked(sc); !st.Unasked || st.Unsupported != nil {
+				if st := e.asked(sc); !st.Unasked || !st.UnaskedTime || st.Unsupported != nil {
 					t.Errorf("the status: unasked %v, refused %+v", st.Unasked, st.Unsupported)
 				}
 				_, derr := ResolveIn(t.Context(), e.stateDir, kind, "a.md", true)
