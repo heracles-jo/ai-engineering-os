@@ -89,13 +89,18 @@ func remade(was, now string) bool { return was == "" || was != now }
 
 // bornOther, in tests, names the directories of scopes whose file system
 // is taken to tell other times of making than it does (a func(string)
-// string: none, as ext4 with inodes of 128 bytes). Empty outside tests.
+// string: none, as ext4 with inodes of 128 bytes; a func(string) (string,
+// error) where asking may fail). Empty outside tests.
 var bornOther sync.Map
 
 // told is the time of making born as the scope's file system tells it (in
 // tests, as the test says it does).
 func (t tree) told(born string) string {
 	if as, other := bornOther.Load(t.root.Name()); other {
+		if asks, ok := as.(func(string) (string, error)); ok {
+			born, _ = asks(born)
+			return born
+		}
 		return as.(func(string) string)(born)
 	}
 	return born

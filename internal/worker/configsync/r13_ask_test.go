@@ -6,7 +6,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io/fs"
+	"log/slog"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -126,6 +129,131 @@ func TestR13WhatIsMadeWithNoTimeIsNotRecordedAsTheWorkers(t *testing.T) {
 	for _, e := range pl.j.Dirs {
 		if e.kind() == dirMade {
 			t.Errorf("recorded as made: %+v", e)
+		}
+	}
+}
+
+// unanswered has the file system of the scope's directory give an error
+// when it is asked when a thing was made, while on says so.
+func (e *env) unanswered(kind string, on func(born string) bool) {
+	e.t.Helper()
+	dir := e.path(kind)
+	bornOther.Store(dir, func(born string) (string, error) {
+		if on(born) {
+			return "", &fs.PathError{Op: "statx", Path: dir, Err: errors.New("operation not permitted")}
+		}
+		return born, nil
+	})
+	e.t.Cleanup(func() { bornOther.Delete(dir) })
+}
+
+// Asking when a thing was made fails (Codex R13-M2): that is no answer, and
+// not that the file system has none. The look fails and says so; nothing is
+// concluded, nothing is remembered, and the next look asks again. Before,
+// the scope was refused as on a file system without times, until the Worker
+// was started again, and the status said nothing of it.
+func TestR13WhereAskingWhenThingsWereMadeFailsTheNextLookAsksAgain(t *testing.T) {
+	t.Parallel()
+	first := map[string]string{"a.md": "A\n", "b.md": "B\n", "d/c.md": "C\n", "g/h.md": "H\n"}
+	next := map[string]string{"a.md": "A2\n", "d/c.md": "C2\n", "e/n.md": "N\n"}
+	for _, kind := range []string{"personal", "shared"} {
+		// from, at: the step from which on it fails, to the end of the
+		// look. "": from the question of the look on.
+		for _, c := range []struct{ name, from, at string }{
+			{"the question", "", ""},
+			{"the journal", "checked", ""},
+			{"the first file staged", "stage", "a.md"},
+			{"the first change judged", "commit", "a.md"},
+			{"a change in a directory judged", "commit", "d/c.md"},
+			{"after a move", "after", "a.md"},
+			{"after the last move", "record", ""},
+			{"after the revision was recorded", "recorded", ""},
+		} {
+			t.Run(kind+", "+c.name, func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				sc := e.shared
+				if kind == "personal" {
+					sc = e.personal
+				}
+				e.plane.scopes = []*Scope{sc}
+				e.plane.publish(sc, first)
+				e.looks(2)
+				e.plane.publish(sc, next)
+				e.restart()
+				sink := &logSink{}
+				e.syncer.log = slog.New(sink)
+				fails, asked := c.from == "", 0
+				e.unanswered(kind, func(string) bool {
+					if fails {
+						asked++
+					}
+					return fails
+				})
+				probeSteps.Store(e.path(kind), func(step string) error {
+					fails = fails || c.from == step
+					return nil
+				})
+				t.Cleanup(func() { probeSteps.Delete(e.path(kind)) })
+				e.syncer.fault = func(step, p string) error {
+					fails = fails || c.from == step && p == c.at
+					return nil
+				}
+				err := e.once()
+				if asked == 0 {
+					t.Fatal("nothing was asked: the test does not run what it names")
+				}
+				if err == nil {
+					t.Error("the look did not fail")
+				}
+				if got := sink.refusals(); len(got) != 0 {
+					t.Errorf("said as a refusal: %q", got)
+				}
+				if got := sink.said("a scope was not followed this time", "cause"); len(got) != 1 || got[0] != "filesystem.birth_time_unasked" {
+					t.Errorf("the log names the cause %q, want filesystem.birth_time_unasked", got)
+				}
+				for _, r := range sink.recs {
+					r.Attrs(func(a slog.Attr) bool {
+						if strings.Contains(a.Value.String(), e.path(kind)) {
+							t.Errorf("a path is in the log: %s", a)
+						}
+						return true
+					})
+				}
+				fails = true
+				if st := e.asked(sc); !st.Unasked || st.Unsupported != nil {
+					t.Errorf("the status: unasked %v, refused %+v", st.Unasked, st.Unsupported)
+				}
+				_, derr := ResolveIn(t.Context(), e.stateDir, kind, "a.md", true)
+				if derr == nil || !strings.Contains(derr.Error(), "when a file was made could not be asked") {
+					t.Errorf("a command says: %v", derr)
+				}
+
+				// It answers again: the revision goes in, without a start.
+				bornOther.Delete(e.path(kind))
+				e.syncer.fault = nil
+				e.someLooks(4)
+				for p, want := range next {
+					e.holds(kind+"/"+p, want)
+				}
+				for _, p := range []string{"b.md", "g/h.md"} {
+					if got := fileHoldsOrNone(e.path(kind), p); got != "" {
+						t.Errorf("%s is still there: %q", p, got)
+					}
+				}
+				if e.journalLeft(sc) || len(e.unsure(sc)) != 0 || len(e.plane.published) != 0 {
+					t.Errorf("journal left %v, marked %v, %d publications", e.journalLeft(sc), e.unsure(sc), len(e.plane.published))
+				}
+				// (A file made for the staging, empty, of which it could not
+				// be asked what it is, is kept as anything not known is.)
+				got := e.keptOf(kind)
+				if c.from == "stage" && len(got) == 1 && got[0].content == "" {
+					got = nil
+				}
+				if len(got) != 0 {
+					t.Errorf("kept %+v", got)
+				}
+			})
 		}
 	}
 }
