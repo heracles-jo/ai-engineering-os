@@ -281,6 +281,8 @@ type Syncer struct {
 	// then seen to change, is not the same content when a look finds it
 	// again.
 	ages map[string]map[string]pathAge
+	// folded is folds, by scope.
+	folded map[string]map[string][]string
 	// unsureAge is the age a change must have that puts a file at its
 	// path: New and Run make it the unsure time of Run; tests that call
 	// Once themselves set it to zero with confirmAge (ADR-037 C).
@@ -816,6 +818,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	t := tree{root: root, fault: s.fault, flushed: s.flushed, wrote: wrote, kept: func(n int) {
 		s.log.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", sc.ID, "files", n)
 	}}
+	t.saw = func(t tree, p, found string, stamp fileStamp) { s.saw(t, sc.ID, p, found, stamp) }
 	r := repo{git: s.git, dir: filepath.Join(dir, repoDir)}
 	if err := r.ensure(ctx); err != nil {
 		return err
@@ -1001,15 +1004,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// follows the head and the changes are what the look before
 		// found: a file that is being written is not sent half way.
 		//
-		// Every survey is held against what was found before, when it was
-		// made: another may follow in the same look, and what this one read
-		// is no less known for that (aged; Codex R9-M3 in round 13). One
-		// that failed read files it says nothing of: the ages begin anew.
+		// Every survey begins the ages of what it is the first to find
+		// (aged): another may follow in the same look.
 		survey := func() (local, bool, error) {
 			lc, changed, err := t.survey(&l)
-			if err != nil {
-				delete(s.ages, sc.ID)
-			} else {
+			if err == nil {
 				s.aged(sc.ID, lc)
 			}
 			return lc, changed, err
@@ -1304,7 +1303,8 @@ func (a pathAge) against(g glimpse, p string) verdict {
 }
 
 // aged brings the ages of the changes of a scope up to what a survey read
-// (lc), and returns them. The same survey told twice changes nothing.
+// (lc), and returns them. The same survey told twice changes nothing. (What
+// contradicts an age ended it when it was read, saw.)
 func (s *Syncer) aged(scopeID string, lc local) map[string]pathAge {
 	now := s.now()
 	was := s.ages[scopeID]
@@ -1335,21 +1335,65 @@ func (s *Syncer) aged(scopeID string, lc local) map[string]pathAge {
 	} else {
 		s.ages[scopeID] = ages
 	}
+	delete(s.folded, scopeID)
 	return ages
 }
 
-// planned is told what the plan of an application found at the paths it
-// looked at (outcome.now): a change that was found to hold something else
-// there did not stay, whatever a survey reads in it later in the look
-// (Codex R9-M3 in round 13). The plan reads no times: a file written again
-// with the same content is for the survey to tell (pathAge.stamp).
-func (s *Syncer) planned(scopeID string, found map[string]string) {
+// saw is told every reading of a path of a scope that succeeded, whoever
+// read it and whatever became of what it was read for (tree.saw): found is
+// what was at the path p, stamp the file's. A change that was found to be
+// something else did not stay, and its age ends: a file with other content,
+// or with the same in a file that is another or was written again
+// (pathAge.stamp); a removal where something is.
+//
+// A file can be read under another spelling of its name than the one its
+// change has (a file system that takes the two for one, and a revision that
+// has the former name). That is a reading of the file all the same, where
+// the two names lead to the one file; and it is none of the path it was
+// read at, where the directory has no such name: a removal of the former
+// name stays one.
+func (s *Syncer) saw(t tree, scopeID, p, found string, stamp fileStamp) {
 	ages := s.ages[scopeID]
-	for p, a := range ages {
-		if now, looked := found[p]; looked && now != a.digest {
+	if len(ages) == 0 {
+		return
+	}
+	other := func(a pathAge) bool { return found != a.digest || found != absent && stamp.written != a.stamp.written }
+	if a, ok := ages[p]; ok && other(a) {
+		if a.digest != absent {
+			delete(ages, p)
+		} else if how, err := t.spelling().of(p); err != nil || how != aliased {
 			delete(ages, p)
 		}
 	}
+	for _, q := range s.folds(scopeID)[strings.ToLower(p)] {
+		a, ok := ages[q]
+		if !ok || q == p || a.digest == absent {
+			continue
+		}
+		info, err := t.root.Lstat(q)
+		if errors.Is(err, fs.ErrNotExist) || err == nil && stamp.id != "" && fileID(info) == stamp.id && other(a) {
+			delete(ages, q)
+		}
+	}
+}
+
+// folds are the paths of the ages of a scope by their name in lower case.
+// Built when a reading first asks after the ages were last set (aged); an
+// age that ended since is not in ages.
+func (s *Syncer) folds(scopeID string) map[string][]string {
+	if by := s.folded[scopeID]; by != nil {
+		return by
+	}
+	by := make(map[string][]string, len(s.ages[scopeID]))
+	for q := range s.ages[scopeID] {
+		k := strings.ToLower(q)
+		by[k] = append(by[k], q)
+	}
+	if s.folded == nil {
+		s.folded = map[string]map[string][]string{}
+	}
+	s.folded[scopeID] = by
+	return by
 }
 
 // settled records what a look found of the changes of a scope and
@@ -2246,7 +2290,6 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 	// Control Plane takes a commit only on the head it was made on).
 	next.Proposed, next.Unanswered = nil, nil
 	if own {
-		s.planned(l.ScopeID, found.now)
 		// What was changed here and there (ADR-016, decisions 6 and 7).
 		next.Held, next.Conflicts, next.Unplaced = map[string]bool{}, map[string]conflict{}, map[string]bool{}
 		// A file that cannot be put in place is not in the directory:

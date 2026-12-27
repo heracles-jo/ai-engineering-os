@@ -230,6 +230,8 @@ type pin struct {
 	// where it changed while it was read or is no regular file. What it
 	// was is not stored: it says something only of the object held.
 	stamp string
+	// read is the stamp of a regular file after its content was read.
+	read fileStamp
 }
 
 func (p *pin) close() {
@@ -293,30 +295,34 @@ func (t tree) pinOf(f *os.File, name string) (*pin, error) {
 		o.Sum = unsafe
 		return &pin{f: f, o: o}, nil
 	}
-	sum, stamp, err := readHeld(f)
+	sum, stamp, read, err := readHeld(f)
 	if err != nil {
 		f.Close()
 		return nil, err
 	}
 	o.Sum = sum
-	return &pin{f: f, o: o, stamp: stamp}, nil
+	return &pin{f: f, o: o, stamp: stamp, read: read}, nil
 }
 
-// readHeld reads the regular file f: what it holds (sumOf), and the stamp
-// it had from before the reading to after it (stampOf), "" where it
-// changed in between.
-func readHeld(f *os.File) (sum, stamp string, err error) {
+// readHeld reads the regular file f: what it holds (sumOf), the stamp it
+// had from before the reading to after it (stampOf), "" where it changed in
+// between, and the stamp after it.
+func readHeld(f *os.File) (sum, stamp string, read fileStamp, err error) {
 	before, err := f.Stat()
 	if err != nil {
-		return "", "", err
+		return "", "", fileStamp{}, err
 	}
 	if sum, err = sumOf(f); err != nil {
-		return "", "", err
+		return "", "", fileStamp{}, err
 	}
-	if after, err := f.Stat(); err == nil && stampOf(after) == stampOf(before) {
-		stamp = stampOf(after).all
+	after, err := f.Stat()
+	if err != nil {
+		return "", "", fileStamp{}, err
 	}
-	return sum, stamp, nil
+	if read = stampOf(after); read == stampOf(before) {
+		stamp = read.all
+	}
+	return sum, stamp, read.since(stampOf(before)), nil
 }
 
 // pin holds what is at the path at of the scope, not following a link:
@@ -325,6 +331,15 @@ func readHeld(f *os.File) (sum, stamp string, err error) {
 // read (unopened). Where t proves the way (through) and it is not proven,
 // errUnproven.
 func (t tree) pin(at string) (*pin, error) {
+	h, err := t.pinned(at)
+	if err == nil {
+		t.reads(at, h.o.Sum, h.read)
+	}
+	return h, err
+}
+
+// pinned is pin, and tells nobody.
+func (t tree) pinned(at string) (*pin, error) {
 	f, err := t.openFile(at)
 	if err == nil {
 		return t.pinOf(f, "")

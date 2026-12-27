@@ -228,10 +228,13 @@ func (t tree) readStamped(name string) ([]byte, string, fileStamp, error) {
 	}
 	stamp := stampOf(after)
 	if stampOf(before) != stamp || after.Size() != int64(len(data)) {
+		t.reads(name, unsafe, stamp)
 		return nil, "", fileStamp{}, errChanging
 	}
-	sum := sha256.Sum256(data)
-	return data, hex.EncodeToString(sum[:]), stamp, nil
+	raw := sha256.Sum256(data)
+	sum := hex.EncodeToString(raw[:])
+	t.reads(name, sum, stamp)
+	return data, sum, stamp, nil
 }
 
 // fileStamp is what a look knows of a file besides its content (stampOf).
@@ -245,12 +248,25 @@ type fileStamp struct {
 	// the times back: without the inode change time, which a change of the
 	// mode, the owner, the links or an extended attribute changes too.
 	written string
+	// id is the part of both that says which file it is (fileID).
+	id string
+}
+
+// since is the stamp of a file after it was read, before being the one it
+// had before: written is "" where the file was written, or another took its
+// place, in between. Nothing has that, so no age rests on such a reading.
+func (s fileStamp) since(before fileStamp) fileStamp {
+	if s.written != before.written {
+		s.written = ""
+	}
+	return s
 }
 
 // stampOf is the stamp of the file info tells of.
 func stampOf(info fs.FileInfo) fileStamp {
-	written := fmt.Sprintf("%s %d %d", fileID(info), info.Size(), info.ModTime().UnixNano())
-	return fileStamp{all: written + inode(info), written: written}
+	id := fileID(info)
+	written := fmt.Sprintf("%s %d %d", id, info.Size(), info.ModTime().UnixNano())
+	return fileStamp{all: written + inode(info), written: written, id: id}
 }
 
 // Why a file of the directory is not sent, where no rule of a revision

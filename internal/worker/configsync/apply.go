@@ -56,6 +56,13 @@ type tree struct {
 	// records it, and flushes those names before the journal goes
 	// (conclude).
 	keeping func(p string) error
+	// saw, when set, is told every reading of a path of the scope that
+	// succeeded, by every function that reads one (measure, readStamped,
+	// pin): what was found there (the SHA-256 of a file, absent, unsafe),
+	// and the stamp of the file read. The ages of changes rest on it
+	// (Syncer.saw), so what the reader makes of the reading, or that it
+	// fails after it, makes no difference to them (Codex R9-M3).
+	saw func(t tree, p, found string, stamp fileStamp)
 	// unsynced leaves out the flush to the disk of what is written into
 	// the staging directory: only for tests of the order of the steps,
 	// which do not stop the machine.
@@ -219,6 +226,23 @@ func (t tree) look(name string) (string, error) {
 
 // measure is look, with the size of what was read when it is a file.
 func (t tree) measure(name string) (string, int64, error) {
+	sum, size, stamp, err := t.measured(name)
+	if err == nil {
+		t.reads(name, sum, stamp)
+	}
+	return sum, size, err
+}
+
+// reads tells who asked for it (saw) what was found at the path p.
+func (t tree) reads(p, found string, stamp fileStamp) {
+	if t.saw != nil {
+		t.saw(t, p, found, stamp)
+	}
+}
+
+// measured is measure, with the stamp of the file as it was after it was
+// read, and tells nobody.
+func (t tree) measured(name string) (string, int64, fileStamp, error) {
 	for i := 0; i < len(name); i++ {
 		if name[i] != '/' {
 			continue
@@ -226,40 +250,44 @@ func (t tree) measure(name string) (string, int64, error) {
 		info, err := t.root.Lstat(name[:i])
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			return absent, 0, nil
+			return absent, 0, fileStamp{}, nil
 		case errors.Is(err, fs.ErrPermission):
-			return unsafe, 0, nil
+			return unsafe, 0, fileStamp{}, nil
 		case err != nil:
-			return "", 0, err
+			return "", 0, fileStamp{}, err
 		case !info.IsDir():
-			return unsafe, 0, nil
+			return unsafe, 0, fileStamp{}, nil
 		}
 	}
 	info, err := t.root.Lstat(name)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return absent, 0, nil
+		return absent, 0, fileStamp{}, nil
 	case errors.Is(err, fs.ErrPermission):
-		return unsafe, 0, nil
+		return unsafe, 0, fileStamp{}, nil
 	case err != nil:
-		return "", 0, err
+		return "", 0, fileStamp{}, err
 	case !info.Mode().IsRegular() || info.Size() > configspec.MaxFileBytes:
-		return unsafe, 0, nil
+		return unsafe, 0, fileStamp{}, nil
 	}
 	f, err := t.root.Open(name)
 	if errors.Is(err, fs.ErrPermission) {
-		return unsafe, 0, nil
+		return unsafe, 0, fileStamp{}, nil
 	}
 	if err != nil {
-		return "", 0, err
+		return "", 0, fileStamp{}, err
 	}
 	defer f.Close()
 	h := sha256.New()
 	size, err := io.Copy(h, io.LimitReader(f, configspec.MaxFileBytes+1))
 	if err != nil {
-		return "", 0, err
+		return "", 0, fileStamp{}, err
 	}
-	return hex.EncodeToString(h.Sum(nil)), size, nil
+	after, err := f.Stat()
+	if err != nil {
+		return "", 0, fileStamp{}, err
+	}
+	return hex.EncodeToString(h.Sum(nil)), size, stampOf(after).since(stampOf(info)), nil
 }
 
 // spelling tells whether a path is in the directory under the very name
@@ -394,10 +422,6 @@ type both struct{ path, now, was, want string }
 
 // outcome is what comparing the directory with two revisions finds.
 type outcome struct {
-	// now is what each path was found to hold, but for a file that is
-	// here under another spelling of its name: nothing is said of its
-	// path then.
-	now map[string]string
 	// changes are what to do to the directory.
 	changes []change
 	// drift is how many files are left alone though the revision has
@@ -466,7 +490,7 @@ type outcome struct {
 // where something else is (ledger.Unplaced). Without that it would be
 // taken for a file the user removed.
 func (t tree) plan(applied, target map[string]string, own bool, unplaced map[string]bool, waits, marks func(p string) bool) (outcome, error) {
-	out := outcome{now: map[string]string{}, kept: map[string]bool{}, blocked: map[string]bool{}, stray: map[string]bool{}}
+	out := outcome{kept: map[string]bool{}, blocked: map[string]bool{}, stray: map[string]bool{}}
 	paths := make([]string, 0, len(target)+len(applied))
 	for p := range target {
 		paths = append(paths, p)
@@ -515,9 +539,6 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 				}
 				respelled = how == aliased
 			}
-		}
-		if !respelled {
-			out.now[p] = now
 		}
 		if unplaced[p] && now != unsafe && now != was {
 			// What is here is not what applied had, changed or
