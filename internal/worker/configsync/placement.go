@@ -1662,7 +1662,10 @@ func (p *placer) keepUnsent(dir string, u map[string]conflict) error {
 		if slices.ContainsFunc(st.Kept, func(o object) bool { return o.Sum == c.Before }) {
 			continue
 		}
-		data, unsent := keptContent(dir, c.Before)
+		data, unsent, err := keptContent(dir, c.Before)
+		if err != nil {
+			return err
+		}
 		if !unsent {
 			continue
 		}

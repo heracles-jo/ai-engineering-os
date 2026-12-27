@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -87,16 +88,22 @@ func keep(dir, sum string, data []byte) error {
 	return keyfile.Replace(filepath.Join(dir, keptDir, sum), data)
 }
 
-// keptContent returns content keep wrote down, if it still is that.
-func keptContent(dir, sum string) ([]byte, bool) {
+// keptContent returns content keep wrote down, if it still is that: false
+// where none is written down. That it could not be read is an error, and not
+// that there is none: it may be the only copy (Codex R14-H3).
+func keptContent(dir, sum string) ([]byte, bool, error) {
 	if len(sum) != 64 || strings.ContainsAny(sum, "/.\\") {
-		return nil, false
+		return nil, false, nil
 	}
-	data, err := keyfile.Read(filepath.Join(dir, keptDir, sum))
-	if err != nil || sha256Hex(data) != sum {
-		return nil, false
+	at := filepath.Join(dir, keptDir, sum)
+	if _, err := os.Lstat(at); errors.Is(err, fs.ErrNotExist) {
+		return nil, false, nil
 	}
-	return data, true
+	data, err := keyfile.Read(at)
+	if err != nil {
+		return nil, false, fmt.Errorf("configsync: read what was written down of a file changed here: %w", err)
+	}
+	return data, sha256Hex(data) == sum, nil
 }
 
 func dropKept(dir string) { _ = os.RemoveAll(filepath.Join(dir, keptDir)) }

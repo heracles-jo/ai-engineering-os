@@ -2767,9 +2767,10 @@ func (t tree) takeUp(a application) error {
 		return err
 	}
 	if j == nil {
-		// What a merge wrote down is of an application, and there is
-		// none; a staging directory left is of none either.
-		dropKept(a.dir)
+		// A staging directory left is of no application. (What a merge
+		// wrote down and a stop left goes with the next journal's ending:
+		// nothing is removed here that the look did not ask about first,
+		// takesUp.)
 		return t.keepLeft(a)
 	}
 	return t.recover(a, j, j.ended(l))
@@ -2888,7 +2889,11 @@ func (s *Syncer) contentOf(ctx, net context.Context, dir string, r repo, l ledge
 		if c.Before == absent {
 			continue
 		}
-		if data, ok := keptContent(dir, c.Before); ok {
+		data, ok, err := keptContent(dir, c.Before)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			contents[c.Before] = data
 			continue
 		}
