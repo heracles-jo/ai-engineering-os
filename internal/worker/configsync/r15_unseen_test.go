@@ -3,6 +3,7 @@
 package configsync
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -480,9 +481,15 @@ func TestR15TheStatusOfAScopeWithoutItsDirectory(t *testing.T) {
 }
 
 // A revision removes a file where a link stands now, or whose directory gave
-// way to a file or a link. That is seen, and is no file nobody can read:
-// nothing is held for it, and a file the user makes there later is new.
-func TestR15WhatIsNoFileIsNotHeldForOneRemovedThere(t *testing.T) {
+// way to a file or a link. Nobody can say what comes to light there: it may be
+// the file that was removed (TestR19AFileRemovedElsewhereIsHeldWhateverHidesIt).
+// So a file the user makes there later waits for a word of theirs too, and
+// config add publishes it.
+//
+// This test asked for the opposite until X18-2: that a file made there is new
+// and goes out at once. The Worker cannot tell that file from the removed one,
+// and the removed one went out as well.
+func TestR15WhatIsMadeWhereAnUnseenFileWasRemovedWaits(t *testing.T) {
 	t.Parallel()
 	for _, now := range []string{"a link", "a file above it", "a link above it"} {
 		t.Run(now, func(t *testing.T) {
@@ -505,13 +512,25 @@ func TestR15WhatIsNoFileIsNotHeldForOneRemovedThere(t *testing.T) {
 			}
 			e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
 			e.mustOnce()
-			if l := e.ledger(e.personal); len(l.Held) != 0 {
+			if l := e.ledger(e.personal); len(l.Held) != 1 || !l.Held["d/a.md"] {
 				t.Errorf("held %v", l.Held)
 			}
 			if err := os.Remove(at); err != nil {
 				t.Fatal(err)
 			}
 			e.write("personal/d/a.md", "new\n")
+			e.looks(4)
+			if l := e.ledger(e.personal); !l.Held["d/a.md"] || l.Why["d/a.md"] != whyHeld {
+				t.Errorf("held %v, the status %v", l.Held, l.Why)
+			}
+			for i := range e.plane.published {
+				if got, has := e.plane.sentFiles(t, i)["d/a.md"]; has {
+					t.Errorf("sent as %q before anybody asked for it", got)
+				}
+			}
+			if _, err := Add(context.Background(), e.stateDir, []string{"d/a.md"}, false); err != nil {
+				t.Fatal(err)
+			}
 			e.looks(4)
 			if got := e.plane.sentFiles(t, len(e.plane.published)-1); got["d/a.md"] != "new\n" {
 				t.Errorf("sent %v", got)

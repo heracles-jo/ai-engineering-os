@@ -108,8 +108,11 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 		head := e.plane.publish(e.personal, map[string]string{"claude/settings.json": "v2\n"})
 		e.mustOnce()
 		wantOutside(t, dir, map[string]string{"settings.json": "v1\n", "gone.md": "v1\n"})
-		// Neither read as changed nor as removed: nothing is published.
-		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 1, Unsynced: 2})
+		// Neither read as changed nor as removed: nothing is published. Not
+		// sent, and said so: the link, the file of the revision behind it, and
+		// the one the revision removed, which may come back from behind the
+		// link and is held (X18-2; until then it was not counted: 2).
+		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 1, Unsynced: 3})
 		if len(e.plane.published) != 0 {
 			t.Fatal("what is behind a link was published")
 		}

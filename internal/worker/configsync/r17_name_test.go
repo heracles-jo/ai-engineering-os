@@ -239,9 +239,9 @@ func TestR17AKnownNameBelowWhatIsNoDirectory(t *testing.T) {
 						t.Errorf("the file at %s holds %q", c.above, got)
 					}
 				}
-				// The directories back in their places: what waited waits. (Not
-				// where the file was added and removed there meanwhile: what is
-				// put there after a removal is a new file.)
+				// The directories back in their places: what waited waits, and
+				// what was removed there meanwhile is not published again
+				// (X18-2, X17-1).
 				before = len(e.plane.published)
 				for _, c := range cells {
 					at := top + "/" + c.above
@@ -252,7 +252,18 @@ func TestR17AKnownNameBelowWhatIsNoDirectory(t *testing.T) {
 					must(os.Remove(at), os.Rename(c.aside, at))
 				}
 				looks("with the directories back")
+				l = e.ledger(sc)
 				for _, c := range cells {
+					if there == "removes it" && kind == "personal" {
+						for i := before; i < len(e.plane.published); i++ {
+							if got, has := e.plane.sentFiles(t, i)[c.p]; has {
+								t.Errorf("%s at %s: %s was removed there, and published again as %q", c.what, c.above, c.p, got)
+							}
+						}
+						if !l.Held[c.p] && l.Conflicts[c.p] == (conflict{}) && l.Uncertain[c.p] == (conflict{}) {
+							t.Errorf("%s at %s: %s is here and not in the revision, and nothing says so", c.what, c.above, c.p)
+						}
+					}
 					for i := before; i < len(e.plane.published); i++ {
 						if c.has != nil && there != "removes it" && e.plane.sentFiles(t, i)[c.p] == mine {
 							t.Errorf("%s at %s: %s was published, and nobody asked for it", c.what, c.above, c.p)
