@@ -339,7 +339,9 @@ func TestRunAsksForTheHeadsAtThePollTimeWithoutAWait(t *testing.T) {
 // lost; that with another file saved from just before the save
 // ripens; and that while the other PC changes another line of the file every
 // three seconds, so that each look of the first merges the two (half a second
-// more for the work). Each takes up to half a minute.
+// more for the work). It does so until the save is nearly ripe, and not while
+// the first PC publishes: a head that moves in that very moment costs one more
+// look, for every change, and no row counts it. Each takes up to half a minute.
 func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs at the product's pace")
@@ -415,12 +417,10 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 			defer func() { stop(); <-done }()
 		}
 		for {
-			if c.merged && time.Since(revised) > 3*time.Second {
+			if c.merged && time.Since(revised) > 3*time.Second && time.Since(saved) < 16*time.Second {
 				mu.Lock()
-				if len(e.plane.published) == 0 {
-					revisions, revised = revisions+1, time.Now()
-					e.plane.publish(e.personal, map[string]string{"notes.md": theirs(was, revisions), "busy.md": "b\n"})
-				}
+				revisions, revised = revisions+1, time.Now()
+				e.plane.publish(e.personal, map[string]string{"notes.md": theirs(was, revisions), "busy.md": "b\n"})
 				mu.Unlock()
 			}
 			got, err := os.ReadFile(other.path("personal/notes.md"))
