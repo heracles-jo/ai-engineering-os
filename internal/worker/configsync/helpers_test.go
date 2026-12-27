@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -30,6 +31,9 @@ type plane struct {
 	scopes []*Scope
 	keys   map[string]ed25519.PublicKey
 	packs  map[string][]byte
+	// unpacked are the commits a Worker sent whose pack nobody has asked
+	// for yet: most are never fetched.
+	unpacked map[string]bool
 	// What the Worker asked for and said.
 	fetched []string
 	reports []Report
@@ -139,7 +143,8 @@ func (p *plane) Publish(_ context.Context, scopeID, parentID string, bundle []by
 	p.author.Git(nil, "fsck", "--strict", "--no-dangling", commit)
 	manifest := p.author.Git(nil, "cat-file", "blob", commit+":"+configspec.ManifestPath)
 	// What git printed lost its last newline; a manifest ends with one.
-	rev := p.head(sc, commit, sha256Sum(manifest+"\n"))
+	p.unpacked[commit] = true
+	rev := p.signed(sc, commit, sha256Sum(manifest+"\n"))
 	if p.loseAnswer {
 		return Published{}, errors.New("the connection broke before the answer")
 	}
@@ -165,6 +170,9 @@ func (p *plane) Fetch(ctx context.Context, scopeID, commit string, limit int) ([
 	}
 	if p.fetchErr != nil {
 		return nil, p.fetchErr
+	}
+	if p.unpacked[commit] && p.packs[commit] == nil {
+		p.packs[commit] = p.author.Pack(commit)
 	}
 	pack, ok := p.packs[commit]
 	if !ok {
@@ -243,8 +251,15 @@ func validReport(r Report) error {
 	return nil
 }
 
-// head makes commit the next revision of sc, signed.
+// head makes commit, of the author's repository, the next revision of sc.
 func (p *plane) head(sc *Scope, commit string, manifestHash [32]byte) *Revision {
+	p.t.Helper()
+	p.packs[commit] = p.author.Pack(commit)
+	return p.signed(sc, commit, manifestHash)
+}
+
+// signed makes commit the next revision of sc, signed.
+func (p *plane) signed(sc *Scope, commit string, manifestHash [32]byte) *Revision {
 	p.t.Helper()
 	first := p
 	if p.origin != nil {
@@ -259,7 +274,6 @@ func (p *plane) head(sc *Scope, commit string, manifestHash [32]byte) *Revision 
 		rev.Seq, rev.ParentID = sc.Head.Seq+1, sc.Head.ID
 	}
 	rev.Signature = p.author.Sign(p.record(sc, *rev))
-	p.packs[commit] = p.author.Pack(commit)
 	sc.Head = rev
 	return rev
 }
@@ -281,25 +295,49 @@ func (p *plane) publish(sc *Scope, files map[string]string) *Revision {
 	if sc.Head != nil {
 		parent = sc.Head.GitCommit
 	}
-	commit, hash := p.commit(parent, files)
-	return p.head(sc, commit, hash)
+	commit, pack, hash := p.commit(parent, files)
+	p.packs[commit] = pack
+	return p.signed(sc, commit, hash)
 }
 
-// commit makes the commit that the author's Commit makes of files on
+// revisions are the commits the planes of this process made, by what each is
+// made of: its parent, and the hash of its manifest, which names every file
+// with the hash of its content. The cells of a test publish the same few
+// revisions, each on a Control Plane of its own; making one starts three git
+// processes, and starting processes is what this package waits for most.
+var revisions sync.Map // string to *revision
+
+type revision struct {
+	making sync.Mutex
+	commit string // "" as long as it is not made
+	pack   []byte
+}
+
+// commit returns the commit that the author's Commit makes of files on
 // parent (the files and the manifest that describes them: the same tree),
-// and returns it with the hash of its manifest. One git command writes
+// with its pack and the hash of its manifest. It is made once for the whole
+// process (revisions); the author's repository gets the pack of one made
+// before, when it is next used (Owe). One git command writes
 // the files, the trees and the commit (git fast-import), where Commit
 // starts one for each file and each directory: a revision of as many
 // files as one may hold then took twenty seconds to make, in which the
 // test asked nothing of the Worker, and starting a process is what the
 // tests of this package wait for most (they start them one at a time).
-func (p *plane) commit(parent string, files map[string]string) (string, [32]byte) {
+func (p *plane) commit(parent string, files map[string]string) (string, []byte, [32]byte) {
 	p.t.Helper()
 	contents := make(map[string][]byte, len(files)+1)
 	for name, content := range files {
 		contents[name] = []byte(content)
 	}
 	raw, hash := configspec.BuildManifest(contents)
+	known, _ := revisions.LoadOrStore(parent+" "+hex.EncodeToString(hash[:]), &revision{})
+	rev := known.(*revision)
+	rev.making.Lock()
+	defer rev.making.Unlock()
+	if rev.commit != "" {
+		p.author.Owe(rev.pack)
+		return rev.commit, rev.pack, hash
+	}
 	contents[configspec.ManifestPath] = raw
 	names := make([]string, 0, len(contents))
 	for name := range contents {
@@ -333,7 +371,8 @@ func (p *plane) commit(parent string, files map[string]string) (string, [32]byte
 	if err != nil || !found {
 		p.t.Fatalf("git fast-import told no commit: %q, %v", made, err)
 	}
-	return commit, hash
+	rev.commit, rev.pack = commit, p.author.Pack(commit)
+	return rev.commit, rev.pack, hash
 }
 
 // resign signs the head of sc again after a test changed it.
@@ -357,7 +396,7 @@ func newEnv(t *testing.T) *env {
 	p := &plane{
 		t: t, author: author, tenant: spectest.ID('t', 1),
 		keys:  map[string]ed25519.PublicKey{author.KeyID: author.Public()},
-		packs: map[string][]byte{},
+		packs: map[string][]byte{}, unpacked: map[string]bool{},
 	}
 	e := &env{
 		t: t, plane: p, stateDir: t.TempDir(), syncDir: filepath.Join(t.TempDir(), "sync"),
@@ -421,7 +460,7 @@ func (e *env) peer() *env {
 	e.t.Helper()
 	p := &plane{
 		t: e.t, author: e.plane.author, tenant: e.plane.tenant, scopes: e.plane.scopes,
-		keys: e.plane.keys, packs: e.plane.packs, origin: e.plane,
+		keys: e.plane.keys, packs: e.plane.packs, unpacked: e.plane.unpacked, origin: e.plane,
 	}
 	other := &env{
 		t: e.t, plane: p, stateDir: e.t.TempDir(), syncDir: filepath.Join(e.t.TempDir(), "sync"),
