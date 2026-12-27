@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -326,5 +327,25 @@ func TestR13TheLastLookBeforeAMove(t *testing.T) {
 	// A name no file system takes: the look fails.
 	if err := still(tr, strings.Repeat("a", 300), read); err == nil || errors.Is(err, errOther) {
 		t.Errorf("a look that failed: %v", err)
+	}
+}
+
+// A file that went away between the two system calls of one question is
+// gone. That is no failure to ask when it was made.
+func TestR13WhatWentAwayWhileItWasAskedIsGone(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.md"), []byte("A\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	bornOther.Store(dir, func(string) (string, error) { return "", syscall.ENOENT })
+	t.Cleanup(func() { bornOther.Delete(dir) })
+	if _, err := (tree{root: root, unsynced: true}).entry("a.md"); !errors.Is(err, fs.ErrNotExist) || errors.Is(err, errBirthUnasked) {
+		t.Errorf("%v", err)
 	}
 }
