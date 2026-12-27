@@ -234,6 +234,8 @@ type pin struct {
 	// where it changed while it was read or is no regular file. What it
 	// was is not stored: it says something only of the object held.
 	stamp string
+	// file is the whole of that stamp.
+	file fileStamp
 }
 
 func (p *pin) close() {
@@ -296,7 +298,7 @@ func (t tree) pinOf(f *os.File, at, name string) (*pin, error) {
 	o.Name, o.Sum = name, r.sum
 	h := &pin{f: f, o: o}
 	if r.before == r.after {
-		h.stamp = r.after.all
+		h.stamp, h.file = r.after.all, r.after
 	}
 	return h, nil
 }
@@ -1096,6 +1098,7 @@ func (p *placer) replace(pr *prepared) error {
 		// (A mode changed since then is a change of the file: errOther.)
 		err = still(via, at, pr.now)
 	}
+	edit := p.t.ages[at] // by all that was seen of the file until now
 	if err == nil {
 		err = via.move(p.d, pr.cand.o.Name, at, exchange)
 	}
@@ -1137,7 +1140,15 @@ func (p *placer) replace(pr *prepared) error {
 	}
 	defer there.close()
 	defer x.close()
-	return p.afterJudged(at, st, true, x, there)
+	err = p.afterJudged(at, st, true, x, there)
+	if size := p.t.merged[at]; err == nil && size > 0 && edit.stamp.id != "" && !edit.other(x.o.Sum, x.file) {
+		// What came out is the edit as it was found: nobody wrote it since,
+		// and the file there now is the one the Worker put in its place. That
+		// one has waited as long (ADR-037 C 4), if the clean-up finds the edit
+		// untouched still (clean).
+		p.t.ages[at] = pathAge{digest: there.o.Sum, since: edit.since, size: size, stamp: there.file, look: edit.look, edit: &edit}
+	}
+	return err
 }
 
 // afterJudged goes on after a move judged live. A path that ended
@@ -2534,6 +2545,10 @@ func (p *placer) clean() (int, error) {
 			err = p.unlinkHeld(h)
 			h.close()
 			if err == nil {
+				if a := p.t.ages[at]; a.edit != nil && !a.edit.other(h.o.Sum, h.file) {
+					a.edit = nil
+					p.t.ages[at] = a
+				}
 				continue
 			}
 			if !errors.Is(err, errNotHeld) {
@@ -2611,6 +2626,7 @@ func (p *placer) unlinkHeld(h *pin) error {
 		// kept.
 		return errNotHeld
 	}
+	h.file = g.file
 	return p.d.unlink(guardName)
 }
 

@@ -76,6 +76,11 @@ type tree struct {
 	// last, when set, is what the surveys before remember of each file of the
 	// revision (heldAt), and what this one adds to it.
 	last map[string]sighting
+	// ages, of an application to the owner's scope, are the ages of its changes,
+	// and merged the size of each file a merge made, by path: a merged file
+	// takes over the age of the edit whose place it takes (placer.replace).
+	ages   map[string]pathAge
+	merged map[string]int64
 	// observe, when set, is asked before the tree looks at the name p of the
 	// scope (lstat) or once more at a file it holds open (stat), call saying
 	// which. Tests make a look fail with it: a failed look is no answer, and
