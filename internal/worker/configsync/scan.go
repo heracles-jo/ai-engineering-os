@@ -386,6 +386,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			}
 			_, platform := l.Files[p]
 			_, conflicting := l.Conflicts[p]
+			if now == absent && l.Held[p] {
+				// Nothing is here in any case the file system takes for this
+				// name: where it takes none, what the walk came by under
+				// another case is what was held (ADR-016 decision 6).
+				moved[p] = true
+			}
 			switch {
 			case now == unsafe:
 				// The walk came by it: a directory it listed, or what this
