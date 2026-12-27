@@ -167,7 +167,9 @@ func TestR9AMarkCoversWhatIsBelowThePath(t *testing.T) {
 	e.holds("personal/a.md/child.md", "foreign\n")
 	e.waits(e.personal, "a.md")
 	// The user's word.
-	e.resolvedAway("a.md")
+	if err := Resolve(ctx, e.stateDir, "a.md", true); err != nil {
+		t.Fatal(err)
+	}
 	e.someLooks(6)
 	if u := e.unsure(e.personal); len(u) != 0 {
 		t.Fatalf("after --mine: marked %v", u)

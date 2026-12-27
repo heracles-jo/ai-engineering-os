@@ -71,6 +71,11 @@ type tree struct {
 	// lists it, before it comes to any of the names: what the list says of a
 	// path is told like that even where the walk ends before it (Syncer.listed).
 	listed func(t tree, dir string, entries []fs.DirEntry, err error)
+	// ids, in a survey, are the identities of the files it looked at, by name.
+	ids map[string]string
+	// last, when set, is what the surveys before remember of each file of the
+	// revision (heldAt), and what this one adds to it.
+	last map[string]sighting
 	// observe, when set, is asked before the tree looks at the name p of the
 	// scope (lstat) or once more at a file it holds open (stat), call saying
 	// which. Tests make a look fail with it: a failed look is no answer, and
@@ -302,6 +307,9 @@ func sightOf(info fs.FileInfo) sight {
 // to look at a path (TestR21WhatIsLookedAtIsTold): so nobody who looks can
 // forget to say that the file was another, or gone.
 func (t tree) sighted(p string, s sight, err error) {
+	if t.ids != nil && err == nil && s.stamp.id != "" {
+		t.ids[p] = s.stamp.id
+	}
 	switch {
 	case t.saw == nil:
 	case errors.Is(err, fs.ErrNotExist):

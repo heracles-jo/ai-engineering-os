@@ -122,10 +122,10 @@ func (s *Syncer) Run(ctx context.Context) {
 	tm := s.timing
 	s.confirmAge, s.unsureAge, s.groupWait = tm.quiet, tm.unsure, time.Duration(tm.deferMost)*tm.quiet
 	// What the Syncer before this one, in this process, found (N4).
-	if kept := s.o.Memory.take(s.o); kept != nil {
-		s.ages = kept
+	if ages, last := s.o.Memory.take(s.o); ages != nil {
+		s.ages, s.last = ages, last
 	}
-	defer func() { s.o.Memory.give(s.o, s.ages) }()
+	defer func() { s.o.Memory.give(s.o, s.ages, s.last) }()
 	awaiter, _ := s.o.Source.(Awaiter)
 	var (
 		busy, unavailable bool

@@ -169,7 +169,8 @@ func (p *placer) holdElsewhere(l *ledger, u map[string]conflict) (bool, error) {
 
 // sharing says what of the scope that waits for the user is the very file at
 // the path p too, under another name: a path that is held, in conflict or
-// uncertain, or something in the kept directory; "" for nothing. A hard link to
+// uncertain, or something in the kept directory, but for what a revision
+// removed; "" for nothing. A hard link to
 // one of those is no new file: published, what waits would be sent without
 // anybody having decided it, under another name. The paths of but are not
 // asked. The number of names is asked first, so that a file with one costs no
@@ -207,6 +208,9 @@ func (t tree) sharing(l *ledger, p string, but map[string]bool) (string, error) 
 	err = fs.WalkDir(t.root.FS(), asideDir, func(name string, d fs.DirEntry, err error) error {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
+		}
+		if err == nil && name == removedDir {
+			return fs.SkipDir // what a revision removed had been agreed
 		}
 		if err != nil || !d.Type().IsRegular() {
 			return err

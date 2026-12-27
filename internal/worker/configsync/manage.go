@@ -2,6 +2,7 @@ package configsync
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -370,7 +371,7 @@ func ownPath(name string) (string, error) {
 //
 // One that is another name of a file that still waits, or is in the kept
 // directory (sharing), is not added: the next look would hold it back again.
-// all leaves it out.
+// With all the others are, and the error says which are not.
 func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]string, error) {
 	d, err := openDesk(ctx, stateDir)
 	if err != nil {
@@ -397,22 +398,31 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 	for _, p := range added {
 		along[p] = true
 	}
-	for p := range along {
-		switch with, err := d.t.sharing(&d.l, p, along); {
-		case err != nil:
-			return nil, err
-		case with != "" && !all:
-			return nil, fmt.Errorf("configsync: %s is the same file as %s, which is not to be published yet, under another name (a hard link). Give it a file of its own first: copy it to a place outside the directory, remove %s there, move the copy to its name, and then add it", p, with, p)
-		case with != "":
-			added = slices.DeleteFunc(added, func(q string) bool { return q == p })
-		}
-	}
 	sort.Strings(added)
+	var left error
+	for _, p := range slices.Clone(added) {
+		with, err := d.t.sharing(&d.l, p, along)
+		if err != nil {
+			return nil, err
+		}
+		if with == "" {
+			continue
+		}
+		both := ""
+		if d.l.Held[with] {
+			both = "Name both in one command to add both, or give"
+		}
+		left = errors.Join(left, fmt.Errorf("configsync: %s is the same file as %s, which is not to be published yet, under another name (a hard link), and is not added. %s it a file of its own first: copy it to a place outside the directory, move the copy over it, and then add it", p, with, cmp.Or(both, "Give")))
+		added = slices.DeleteFunc(added, func(q string) bool { return q == p })
+	}
+	if left != nil && !all {
+		return nil, left
+	}
 	for _, p := range added {
 		delete(d.l.Held, p)
 	}
 	if len(added) == 0 {
-		return nil, nil
+		return nil, left
 	}
 	if err := d.l.save(d.dir); err != nil {
 		return nil, err
@@ -422,7 +432,7 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 			added[i] = p + "/"
 		}
 	}
-	return added, nil
+	return added, left
 }
 
 // Resolve is ResolveIn for a path given without its scope.
@@ -555,7 +565,16 @@ func (d *desk) asFound(p string, mine, waits bool) error {
 	if now == said && now != unsafe {
 		return nil
 	}
-	why, do := "is not what the Worker found there at its last look (it was saved, made or removed since, or the directory is another than the one the Worker looked at)", "let the Worker look at it"
+	if mine && now == unsafe && (said == unsafe || said == absent) {
+		// A directory that can be listed is no file of this PC, and what is
+		// in it is not what was asked about.
+		if info, err := d.t.lstat(p); err == nil && info.IsDir() {
+			if names, err := d.t.spelling().list(p); err != nil || names != nil {
+				return err
+			}
+		}
+	}
+	why, do := "is not what the Worker found there at its last look (it was saved, made or removed since, or the directory is another than the one the Worker looked at)", "if a program keeps saving it, stop that first; let the Worker look at it"
 	if now == unsafe {
 		why = "is a link, a directory, a file that is too large, something that cannot be read, or there under another spelling of its name"
 		do = "make it a file that can be read, under this name, or move it out of the directory, and " + do

@@ -11,24 +11,6 @@ import (
 	"testing"
 )
 
-// resolvedAway follows what 'config resolve' says where something stands at
-// p, in the owner's own scope, that is no file: it is moved out of the
-// directory, the Worker looks, --mine is taken, and it is moved back.
-func (e *env) resolvedAway(p string) {
-	e.t.Helper()
-	at, away := e.path("personal/"+p), e.path("away")
-	if err := Resolve(context.Background(), e.stateDir, p, true); err == nil || !strings.Contains(err.Error(), "move it out of the directory") {
-		e.t.Fatalf("--mine of what is no file: %v", err)
-	}
-	if err := os.Rename(at, away); err != nil {
-		e.t.Fatal(err)
-	}
-	e.someLooks(1)
-	if err := errors.Join(Resolve(context.Background(), e.stateDir, p, true), os.Rename(away, at)); err != nil {
-		e.t.Fatal(err)
-	}
-}
-
 // Codex R16-H1 and R16-M2: the user chooses a side by what the status shows,
 // which is what the Worker's last look found. Where the path holds something
 // else by then, or what is there cannot be read, neither side is taken: the

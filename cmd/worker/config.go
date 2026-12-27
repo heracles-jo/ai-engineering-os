@@ -117,16 +117,14 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			if all == (len(args) > 0) {
 				return errors.New("name the files to add, or use --all")
 			}
+			// With --all some may be added and others not, which err says.
 			added, err := configsync.Add(cmd.Context(), *stateDir, args, all)
-			if err != nil {
-				return err
-			}
-			if len(added) == 0 {
+			if len(added) > 0 {
+				describeAdded(cmd.OutOrStdout(), added)
+			} else if err == nil {
 				fmt.Fprintln(cmd.OutOrStdout(), "No file is held back.")
-				return nil
 			}
-			describeAdded(cmd.OutOrStdout(), added)
-			return nil
+			return err
 		},
 	}
 	add.Flags().BoolVar(&all, "all", false, "add every file that is held back")
@@ -431,6 +429,8 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			why := sc.Unsynced[p]
 			if why == configsync.Held {
 				why = saidOfHeld
+			} else if at := configsync.MovedTo(why); at != "" {
+				why = fmt.Sprintf("moved to a name that waits: %s; 'config add %s' publishes both", at, at)
 			}
 			fmt.Fprintf(out, "  not sent: %s (%s)\n", p, why)
 		}

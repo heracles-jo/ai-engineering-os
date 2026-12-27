@@ -205,7 +205,8 @@ type Options struct {
 }
 
 // Memory is what the looks of a Syncer found of the changes of its
-// directory, and since when (Syncer.ages), kept for the next Syncer of the
+// directory, and since when (Syncer.ages), and where they last saw each file of
+// the revision (Syncer.last), kept for the next Syncer of the
 // same process: one made for another connection does not begin the quiet
 // time of every change again (N4). It is not written to the disk: a
 // process that starts begins it again (ADR-037 C). Where a look's stamp
@@ -214,6 +215,7 @@ type Memory struct {
 	mu   sync.Mutex
 	dirs string
 	ages map[string]map[string]pathAge
+	last map[string]map[string]sighting
 }
 
 // NewMemory returns an empty Memory.
@@ -221,28 +223,29 @@ func NewMemory() *Memory { return &Memory{} }
 
 // take hands what m keeps of the directories of o to a Syncer that runs,
 // and keeps nothing meanwhile.
-func (m *Memory) take(o Options) map[string]map[string]pathAge {
+func (m *Memory) take(o Options) (ages map[string]map[string]pathAge, last map[string]map[string]sighting) {
 	if m == nil || !stampsTell() {
-		return nil
+		return nil, nil
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	ages := m.ages
-	m.ages = nil
+	ages, last = m.ages, m.last
+	m.ages, m.last = nil, nil
 	if m.dirs != o.StateDir+"\x00"+o.SyncDir {
-		return nil
+		return nil, nil
 	}
-	return ages
+	return ages, last
 }
 
-// give keeps ages, of the directories of o, when a Syncer stops running.
-func (m *Memory) give(o Options, ages map[string]map[string]pathAge) {
+// give keeps ages and last, of the directories of o, when a Syncer stops
+// running.
+func (m *Memory) give(o Options, ages map[string]map[string]pathAge, last map[string]map[string]sighting) {
 	if m == nil || !stampsTell() {
 		return
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.dirs, m.ages = o.StateDir+"\x00"+o.SyncDir, ages
+	m.dirs, m.ages, m.last = o.StateDir+"\x00"+o.SyncDir, ages, last
 }
 
 // stampsTell says whether a look's stamp (stampOf) tells a file written
@@ -286,6 +289,9 @@ type Syncer struct {
 	ages map[string]map[string]pathAge
 	// folded is folds, by scope.
 	folded map[string]map[string][]string
+	// last is, by scope, what the surveys remember of the files of its
+	// revision (tree.heldAt).
+	last map[string]map[string]sighting
 	// unsureAge is the age a change must have that puts a file at its
 	// path: New and Run make it the unsure time of Run; tests that call
 	// Once themselves set it to zero with confirmAge (ADR-037 C).
@@ -1395,7 +1401,13 @@ func (s *Syncer) aged(scopeID string, lc local) map[string]pathAge {
 // tree is the directory root of a scope, as every look of the Worker takes it:
 // what is seen there is told (saw).
 func (s *Syncer) tree(scopeID string, root *os.Root) tree {
-	return tree{root: root, fault: s.fault, observe: s.observe,
+	if s.last[scopeID] == nil {
+		if s.last == nil {
+			s.last = map[string]map[string]sighting{}
+		}
+		s.last[scopeID] = map[string]sighting{}
+	}
+	return tree{root: root, fault: s.fault, observe: s.observe, last: s.last[scopeID],
 		saw:    func(t tree, p, found string, stamp fileStamp) { s.saw(t, scopeID, p, found, stamp) },
 		listed: func(t tree, dir string, entries []fs.DirEntry, err error) { s.listed(t, scopeID, dir, entries, err) }}
 }

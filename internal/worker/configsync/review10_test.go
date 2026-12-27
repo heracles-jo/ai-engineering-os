@@ -155,7 +155,9 @@ func TestR10WhatIsBelowAMarkedPathDoesNotHoldUpTheRest(t *testing.T) {
 		t.Errorf("the user's file beside the marked path was not published: %d publications", len(e.plane.published))
 	}
 	e.neverPublished("a.md/child.md", "foreign\n")
-	e.resolvedAway("a.md")
+	if err := Resolve(context.Background(), e.stateDir, "a.md", true); err != nil {
+		t.Fatal(err)
+	}
 	e.someLooks(6)
 	e.holds("personal/a.md/next.md", "n\n")
 	e.holds("personal/a.md/child.md", "foreign\n")

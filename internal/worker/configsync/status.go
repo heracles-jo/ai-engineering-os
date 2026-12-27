@@ -477,6 +477,16 @@ type ScopeStatus struct {
 // decision 2, and what ADR-037 adds to it).
 const Held = whyHeld
 
+// MovedTo is the held name a file was moved to whose removal waits for that
+// reason why (tree.heldAt), "" where why is another.
+func MovedTo(why string) string {
+	at, moved := strings.CutPrefix(why, whyMoved)
+	if !moved {
+		return ""
+	}
+	return at
+}
+
 // ReadStatus reads the records under the Worker's state directory. It
 // asks nothing of the Control Plane and looks at no file of the directory
 // configuration is applied to.

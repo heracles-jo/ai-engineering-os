@@ -295,6 +295,9 @@ const (
 	// whyMoving: it changed while it was read. The next look reads it
 	// again.
 	whyMoving = "file.changing"
+	// whyMoved, with the name after it: the file is gone from its path, and
+	// is held at that name (heldAt).
+	whyMoved = "file.moved:"
 )
 
 // local is what the directory of the owner's own scope holds that the
@@ -344,6 +347,8 @@ func (lc local) only(paths map[string]bool) local {
 // reports whether l is another than before.
 func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	t.sp = t.spelling() // the names of a directory are listed once, for the ages too (saw)
+	t.ids = map[string]string{}
+	before := maps.Clone(l.Held)
 	found, sizes, dirs, err := t.walk()
 	if err != nil {
 		return local{}, false, err
@@ -575,6 +580,27 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	sort.Strings(paths)
 
+	// The held files by what tells them (heldAt): their content, where no new
+	// file that is not held has it too, and their identity (byID). Those that
+	// are held since this look come first.
+	held := map[string][]string{}
+	for _, was := range []bool{false, true} {
+		for _, p := range slices.Sorted(maps.Keys(l.Held)) {
+			if before[p] != was || found[p] == absent {
+				continue
+			}
+			held[found[p]] = append(held[found[p]], p)
+			if id := t.ids[p]; id != "" {
+				held[byID+id] = append(held[byID+id], p)
+			}
+		}
+	}
+	for p, sum := range found {
+		if l.Files[p] == absent && !l.Held[p] {
+			delete(held, sum)
+		}
+	}
+
 	// What a revision of these changes would hold, to check the rules
 	// about a revision as a whole.
 	holds := make(map[string]bool, len(l.Files))
@@ -617,6 +643,10 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			// Never here, so not removed: it is written (missing).
 			continue
 		case now == absent:
+			if at := t.heldAt(p, l, held, found); at != "" {
+				lc.unsynced[p] = whyMoved + at
+				continue
+			}
 			lc.changes[p] = ""
 			delete(holds, p)
 			continue
@@ -688,6 +718,15 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		lc.unsynced[p] = why
 	}
 
+	if t.last != nil {
+		for p := range l.Files {
+			if found[p] != absent {
+				t.last[p] = sighting{id: t.ids[p], ids: t.ids}
+			}
+		}
+		maps.DeleteFunc(t.last, func(p string, _ sighting) bool { return l.Files[p] == absent })
+	}
+
 	if l.Drift != lc.drift || l.Pending != len(lc.changes) || l.Unsynced != len(lc.unsynced) || !sameText(l.Why, lc.unsynced) {
 		l.Drift, l.Pending, l.Unsynced, l.Why = lc.drift, len(lc.changes), len(lc.unsynced), lc.unsynced
 		changed = true
@@ -707,6 +746,52 @@ func (l *ledger) goesOver(p string, walked map[string]string) {
 			l.Held[q] = true
 		}
 	}
+}
+
+// sighting is what the surveys remember of a file of the revision: its identity
+// in the last one that found it, those of all files there were then, by name
+// (one map for all), and, once it was gone from its path, the held name it was
+// found at.
+type sighting struct {
+	id  string
+	ids map[string]string
+	at  string
+}
+
+// heldAt is the held name at which the file is now that the revision has at p
+// and that is gone from there, "" for none. The removal of p waits as long:
+// nobody asked to publish the file under that name, whatever it is held for (it
+// was moved onto a held name or into a held directory, or it is another name of
+// something that waits), and the other PCs would lose it. Added, both go out
+// together; deleted there, or moved on, the removal goes.
+//
+// It is the file with the identity that was last seen at p, unless it had the
+// other name already then (a hard link, and p was deleted); it stays that file
+// however it is saved. Where nothing is remembered, in the first look after a
+// start, it is one with the content that the revision has at p, if no other new
+// file has that: a file that was deleted while the Worker did not run waits for
+// a held one with its content, then, as if it had been moved there.
+func (t tree) heldAt(p string, l *ledger, held map[string][]string, found map[string]string) string {
+	was, seen := t.last[p]
+	near, at := held[byID+was.id], ""
+	if !seen {
+		near = held[l.Files[p]]
+	}
+	if l.Held[was.at] && found[was.at] != absent {
+		at = was.at
+	}
+	for _, q := range near {
+		if at == "" && (!seen || was.ids[q] != was.id) {
+			at = q
+		}
+	}
+	if at != "" {
+		was = sighting{id: t.ids[at], ids: t.ids, at: at}
+	}
+	if t.last != nil {
+		t.last[p] = was
+	}
+	return at
 }
 
 // fitting returns the changes a revision that is to hold the paths of holds
