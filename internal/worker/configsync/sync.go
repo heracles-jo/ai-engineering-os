@@ -746,6 +746,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return fmt.Errorf("configsync: open %s: %w", target, err)
 	}
 	defer root.Close()
+	if sc.Kind == "user" {
+		// Before anything is done here, the question to the file system
+		// included: it writes.
+		if _, err := (tree{root: root}).mark(); err != nil {
+			return err
+		}
+	}
 	// A scope whose file system does not do what every move rests on is
 	// refused before anything is written, in the directory or in its
 	// record (owner decision 29, item 4): this look, and every one after

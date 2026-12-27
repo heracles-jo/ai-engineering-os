@@ -99,6 +99,9 @@ const (
 	CauseOlderBuild = "journal.older_build"
 	// An application that did not end is left, and is not taken up now.
 	CauseUnfinished = "application.unfinished"
+	// The mark of the owner's own directory could not be read
+	// (errMarkUnread).
+	CauseMarkUnread = "mark.unreadable"
 	// None of these.
 	CauseOther = "other"
 )
@@ -139,6 +142,8 @@ func causeOf(err error) string {
 	}
 	var no *notAllowed
 	switch {
+	case errors.Is(err, errMarkUnread):
+		return CauseMarkUnread
 	case errors.Is(err, errBirthUnasked):
 		return CauseBirthUnasked
 	case errors.As(err, &no):
@@ -167,14 +172,20 @@ var ErrUnasked = errors.New("configsync: the file system of the directory could 
 // refusedRoot asks the file system of the directory of a scope, opened
 // as root (target, as the Worker was given it), whether the Worker can
 // sync there (tree.probe): the refusal where it cannot, or where the
-// name of the mark is taken (markTaken), ErrUnasked where it gave no
-// answer. dir is the directory of the scope's records, "" for
+// name of the mark is taken (markTaken), errMarkUnread where the mark
+// could not be read, which is looked at first, ErrUnasked where the file
+// system gave no answer. dir is the directory of the scope's records, "" for
 // none. The caller holds the lock of the state directory: the question
 // makes and removes a directory of its own there.
 func refusedRoot(scopeID, kind, dir, target string, root *os.Root) error {
 	t := tree{root: root}
 	if t.markTaken(kind) {
 		return refusalIn(MarkIsDirectory, scopeID, kind, dir, target, root)
+	}
+	if kind == "user" {
+		if _, err := t.mark(); err != nil {
+			return err
+		}
 	}
 	switch err := t.probe(); {
 	case err == nil:
@@ -345,6 +356,10 @@ type ScopeStatus struct {
 	// UnaskedTime says, with Unasked, that what could not be asked is
 	// when a file was made (errBirthUnasked).
 	UnaskedTime bool
+	// MarkUnread says, where it is not empty, that the mark of the
+	// directory could not be read, and what to do (errMarkUnread): the
+	// Worker and the commands do nothing in the scope until it can be.
+	MarkUnread string
 	// Waiting says, where it is not empty, that an application that did
 	// not end waits in this scope for a person, why, and where the way
 	// out is written: the Worker does nothing in the scope until then.
@@ -454,6 +469,8 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 		switch {
 		case refused:
 			out[at].Unsupported = &u
+		case errors.Is(err, errMarkUnread):
+			out[at].MarkUnread = err.Error()
 		case err != nil:
 			out[at].Unasked, out[at].UnaskedTime = true, errors.Is(err, errBirthUnasked)
 		default:

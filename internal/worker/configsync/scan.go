@@ -46,32 +46,31 @@ func markOf(data []byte) (string, bool) {
 	return string(data[:32]), true
 }
 
+// errMarkUnread: something stands at the name of the mark, or may, and it
+// could not be read. That says nothing of whose directory it is: the scope
+// waits, and nothing is bound anew, concluded, published or written.
+var errMarkUnread = errors.New("the Worker's mark of the directory (" + markFile + ") could not be read, so it is not known whether this is the directory the record is of. Nothing is applied, published or removed there. Let the Worker's user read that file; the Worker goes on by itself")
+
 // mark returns what the mark of the directory says, "" when there is
-// none that the Worker wrote (markOf). A mark that could not be read for
-// a reason that may pass is an error: the look is given up, and the
-// record is not begun anew for it. One nobody may read is no mark: to wait
-// for the permission would stop the scope without end, and what is done in
-// a directory not known loses nothing. It is marked anew (setMark keeps what
-// stands there), and nothing in it is published, removed or overwritten for
-// that; an edit not yet published waits as a conflict, and a file removed
-// without that being published is written again
-// (TestR14AMarkNobodyMayReadLosesNothing).
+// none that the Worker wrote (markOf): nothing is there, or something of
+// another form. One that could not be read, for whatever reason, is
+// errMarkUnread and never no mark.
 func (t tree) mark() (string, error) {
 	info, err := t.root.Lstat(markFile)
 	switch {
-	case errors.Is(err, fs.ErrNotExist), errors.Is(err, fs.ErrPermission):
+	case errors.Is(err, fs.ErrNotExist):
 		return "", nil
 	case err != nil:
-		return "", fmt.Errorf("configsync: read the mark of the directory: %w", err)
+		return "", fmt.Errorf("configsync: %w: %w", errMarkUnread, err)
 	case !info.Mode().IsRegular() || info.Size() != 33:
 		return "", nil
 	}
 	data, _, err := t.read(markFile)
 	switch {
-	case errors.Is(err, fs.ErrNotExist), errors.Is(err, fs.ErrPermission):
+	case errors.Is(err, fs.ErrNotExist):
 		return "", nil
 	case err != nil:
-		return "", fmt.Errorf("configsync: read the mark of the directory: %w", err)
+		return "", fmt.Errorf("configsync: %w: %w", errMarkUnread, err)
 	}
 	id, _ := markOf(data)
 	return id, nil
@@ -154,10 +153,10 @@ func (t tree) walk() (map[string]string, map[string]int64, error) {
 	var walk func(dir string, depth int) error
 	walk = func(dir string, depth int) error {
 		entries, err := fs.ReadDir(t.root.FS(), dir)
-		if errors.Is(err, fs.ErrPermission) {
-			if dir != "." {
-				found[dir] = unsafe
-			}
+		if errors.Is(err, fs.ErrPermission) && dir != "." {
+			// (Of the scope's directory itself it is an error: not to
+			// see its files is not to see that they are gone.)
+			found[dir] = unsafe
 			return nil
 		}
 		if err != nil {

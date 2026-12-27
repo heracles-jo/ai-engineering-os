@@ -216,6 +216,9 @@ func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {
 			// says is of before it found that out.
 			fmt.Fprintf(out, "Configuration, %s scope: NOT SYNCED. %s\n", sc.Name, sc.Unsupported.Error())
 		}
+		if sc.MarkUnread != "" {
+			fmt.Fprintf(out, "Configuration, %s scope: WAITS. %s\n", sc.Name, strings.TrimPrefix(sc.MarkUnread, "configsync: "))
+		}
 		if sc.Waiting != "" {
 			// The Worker does nothing in this scope until a person ends
 			// what waits: why, and where the way out is written.
