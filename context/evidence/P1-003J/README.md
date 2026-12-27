@@ -156,13 +156,84 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 리뷰 14차의 수정 (`f56faae` 뒤의 commit, 2026-12-27)
+
+구현한 agent(Claude Code)의 자체 검증이다: **독립 리뷰가 아니다.** finding을 닫는 것은 그것을 낸 reviewer다. 리뷰 14차(`f56faae`, CI run 52038882027, 다섯 job 통과, macOS configsync 397.5 s): Codex FAIL, 새 문맥 Claude PASS와 낮은 것 둘. 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md) "리뷰 14차의 수정", "소유자가 정할 경계 셋", "승인을 기다리는 것" 11–19다. **"(proposed)"가 붙은 commit은 소유자가 승인하지 않은 것에 기댄다.**
+
+### finding마다: 고치기 전, commit, test
+
+따로 적지 않은 것은 test의 commit이 고친 commit보다 앞이고, 그 test가 그 사이의 code에서 실패하는 것을 보았다(macOS, 대소문자를 가리지 않는 APFS).
+
+| finding | 고치기 전 | 제품 | test |
+|---|---|---|---|
+| R14-H1 한 번 읽지 못한 파일이 사용자의 것이 된다 | 두 꼴(시각을 묻다 실패, mode 000) 다 두 scope에서 재현 | `6a3da36` | `47da4b0`: `TestR14AFileThatCannotBeReadIsNobodysForIt`(24칸). 고친 뒤에 더한 것: `8c0591e`, `f216ea3` |
+| R14-H2 두 이름, 한 객체 | 거두기에서 재현. 여느 지움에서는 재현되지 않았다 | `00bcda4` | `0761620`: `TestR14TwoNamesOfOneFileAreNoProofThatThePathWasEmptied`. 판정의 표 네 칸 |
+| R14-H3 하나뿐인 사본 | 재현: 경로에는 남의 파일, 고침은 어디에도 없다 | `dd34959` | `6183cc8`: `TestR14TheOnlyCopyOfAnEditIsNotDropped` |
+| R14-H4 대소문자, sweep이 찾은 것, N2 | 재현. 조합 49칸 가운데 여느 이름으로 한 것과 같은 것은 24칸뿐이었다 | `8be35c2` (proposed) | `a409bdd` (proposed): `TestR14ARevisionThatDoesNotTouchAFileSaysNothingOfIt`, `TestR14AFileRemovedElsewhereWhileItCannotBeReadIsHeld`, `TestR14ADirectoryRenamedByCaseWhileARevisionComesIn`(49칸) |
+| N1 이름 바꾸기의 반쪽이 나간다(구현자가 찾았다) | 재현. main `7f88986`의 code에서도 재현: 다른 PC가 파일을 잃는다 | `02fa2bb` (proposed) | `a409bdd`, `3ac523f`, `6818a7d`, `66f7647` (proposed): `TestR14ARenameByCaseHeldBackEndsWithEveryFileOnBothPCs`(두 PC), `TestR14ARenameByCaseGoesOnceItsConflictIsResolved`, `TestR14WhatWaitsWithARenameByCaseHoldsWhatNeedsItsPlace` |
+| R9-M3 읽은 것을 버린다 | 역사 넷 모두 재현(합치기의 것은 `af85f65`가 더한 이음매로) | `da868f3` | `af85f65`: `TestR14NoReadingIsForgotten`. 고친 뒤에 더한 것: `6360e46`(`TestR14EveryReaderTellsWhatItRead`) |
+| R14-M1 시각을 잃은 파일을 옮긴다 | 두 scope에서 재현 | `1a12bd5` | `a8d91bd`, `cef4227`: `TestR14AFileIsNotMovedOnceNothingSaysWhenItWasMade`, `TestR14AFileReadWhileItChangedIsNotMoved` |
+| R14-M2, R12-M1 status | 둘 다 재현 | `ef41b92` | `b5ba7db`: `TestR14TheStatusSaysWhyItCannotTellWhatAnApplicationWaitsFor`, `TestR14ADirectoryAtTheMarkWithAnApplicationOfAnOlderWorkerLeft` |
+| L14-1 test의 빈 곳 | 변형이 살아남았다 | 없음(code가 맞았다) | `d569d46`: `TestR14WhatIsAtThePathOfAFileTakenBackIsJudgedAgain` |
+| R11-H1 `gone`에 쓰는 둘째 프로그램, 표시 없는 앞의 쓰기 | 둘 다 재현 | 보관하는 이름만 `a8f9643` | `a8e4286`: `TestR14WhatWasWrittenIntoAFileToBeDeletedIsKeptAsItsPath`. 나머지는 **열려 있다**: 경계 1 |
+| R9-H2 멈춘 표식, 바로잡는 옮기기 | 멈춘 표식은 재현(`.aeos-kept`에 남고 아무것도 말하지 않는다). 바로잡는 옮기기는 Codex의 재현을 따랐고 돌리지 않았다 | 없음 | **열려 있다**: 경계 2 |
+| R9-H3 합친 내용 | 재현(어느 revision에도 없다. 앞의 고침이 돌아온다) | 없음 | **열려 있다**: 경계 3 |
+| sweep: 읽을 수 없는 표식 | 재현: 지운 파일이 다시 써지고, 고침은 충돌이 되고, 새 파일은 보류된다. 구현자는 이것을 결함이 아니라고 보고 `7e76d7d`에서 test로 고정했다: 틀렸고, 그 test는 없앴다 | `19ac11e` | `5d825a2`, `182dd44`, `0282418`: `TestR14AScopeWaitsForWhatNobodyMayRead`, `TestR14AFirstStartWaitsForAMarkNobodyMayRead`, `TestR14AnApplicationLeftWaitsForAMarkNobodyMayRead`(고치기 전에도 통과), `TestR14ADirectoryThatCannotBeListedIsNotEmpty`. status와 명령을 묻는 줄은 고친 뒤에 더했다 |
+| R9-M4 큰 revision의 시간 | | | **열려 있다**: merge된 code로 두 Mac에서 잰다 |
+
+**기대를 바꾼 기존 test 둘**(reviewer가 보아야 한다). `TestAFileWhoseSpellingIsNotKnownIsNoRename`: 사용자가 지운 파일이 다시 써지는 것을 고정하고 있었고, 이제 지움이 게시되는 것을 고정한다(ADR-016 한계 15의 마지막 문장: 소유자에게 묻는다). `TestR13TheLastLookBeforeAMove`: 마지막 보기가 시각을 묻지 않는 것을 고정하고 있었고, 이제 묻는 것을 고정한다(R14-M1).
+
+**고치지 않은 것 하나**(N3): 첫 look에 읽을 수 없던 directory 안의 파일이 나중에 새 파일로 게시된다. 새 저장 형식이 필요하다. ADR-037 "승인을 기다리는 것" 18.
+
+### main의 build와 (journal version 5)
+
+[xbuild/run.sh](xbuild/run.sh)의 절 A, D, E, F, J다. main `7f88986`과 이 branch의 `0282418`을 각각 묶어 같은 directory에서 차례로 돌렸다(macOS, APFS). 280줄 모두 PASS다(표식을 읽는 것을 고치기 전의 `7e76d7d`로도 한 번 돌렸고 같았다).
+
+- A: 장부 version 2에서 3으로, 파일은 main이 이어 간 것과 같고 잃은 것이 없다.
+- E: 이 build가 적용의 단계에서 죽은 58가지에서 main은 아무것도 바꾸지 않고 게시하지 않으며, 다시 이 build가 그 적용을 끝낸다. F: 여섯 가지에서 main은 journal을 거절하고 아무것도 바꾸지 않는다.
+- J(main이 단계 7–17에서 죽었다): 열한 가지 모두 이 build는 거절하고 파일을 바꾸지 않으며, 그 뒤의 main은 혼자 한 것과 같은 파일로 끝난다. 옆으로 옮기고 새로 받는 셋과 끝난 적용의 journal이 남은 하나도 전과 같다. 모두 게시 0이다.
+- 절 B, C, G, H, I는 이번에도 되풀이하지 않았다(까닭은 13차의 같은 절).
+
+### Mutation
+
+`go test -overlay`로 하나씩 넣었다(macOS). 새 결정마다 하나 이상, 모두 41개다. **처음 돌렸을 때 열둘이 살아남았다.** 아홉은 그 자리에 test를 더해(`3ac523f`, `6818a7d`, `cef4227`, `6e13195`, `8c0591e`, `f216ea3`, `6360e46`, `0282418`) 이제 잡힌다. 그 가운데 하나는 실제 해를 드러냈다: 되돌리는 중에 Worker의 파일이 읽을 수 없게 되었을 때 그 확인이 없으면 revision의 파일이 이 PC의 변경으로 게시된다(code에는 확인이 있었고 test가 없었다). 남은 셋:
+
+| 변형 | 왜 살아남는가 |
+|---|---|
+| `settled`에서 `fitting`을 `leftOut`으로 | 그 자리에서 둘이 달라지는 닿을 수 있는 경우를 찾지 못했다. 규칙을 하나로 두려고 남긴다 |
+| `recover`가 log를 쓰지 못한 때 읽지 못한 경로의 오류를 버린다 | 그 자리에는 이미 log의 오류가 있다: 글만 달라진다 |
+| `give`가 살아 있는 동안 읽을 수 없게 된 파일을 묻지 않는다 | 그 경로는 저장이 나온 것만으로 이미 표시된다(`Doubt`) |
+
+### 시간과 전체 실행
+
+제품 code의 마지막 commit은 `19ac11e`다. 전체는 `5c5f206`에서 돌렸고, 그 뒤의 `0282418`은 test 하나에 확인을 더했다(그 test는 따로 돌렸다).
+
+| 무엇 | 결과 |
+|---|---|
+| macOS, configsync 전체(Mac 2) | 통과, 573개, 433초. 부하 44에서 24(다른 agent의 일이 곁에서 돌았다) |
+| 같은 것, `-race` | 통과, 573개, 650초, race 0 |
+| Linux container(root, ext4 volume), 전체 | 통과, 548개, 건너뜀 26, 112초 |
+| Linux container(root가 아닌 사용자), `TestR10`–`TestR14` | 통과, 95개. root로는 건너뛰는 권한의 test를 위한 것이다 |
+| `cmd/worker`, `internal/telemetry` | 통과 |
+| gate smoke `TestP1GateSmoke`(Mac 1, `0282418`) | 통과, 133.7초 |
+| `go vet`(darwin, linux, windows, freebsd), gofmt | 깨끗하다 |
+
+**CI의 시간**: 이 회차의 test는 이 package의 test 시간의 11%다(잎 3,045개의 합 3,567초 가운데 396초, 가장 큰 것은 조합 49칸의 206초). 앞의 CI(397.5초)에 견주면 447초쯤으로 **어림한다**. CI에서 잰 값이 아니다. 제한은 600초다. 앞의 실행 하나(`7e76d7d`)는 부하 22–44에서 677초 걸렸다: 같은 test 3,008개가 1.8배 걸린 것이어서 기계의 부하로 본다.
+
+### 확인하지 않은 것
+
+- 시각을 말하지 않거나 묻기를 거절하는 실제 file system: test의 seam으로 했다.
+- `make check`는 이 회차에 돌리지 않았다.
+- 두 Mac 사이의 지연(R9-M4), 전원이 끊긴 뒤의 disk, Windows와 FreeBSD에서 돌리기, push 뒤의 CI.
+- N2와 N3은 main의 code를 읽기만 했고 main으로 돌려 보지 않았다.
+
 ## 리뷰 13차의 수정 (`be3d6b7` 뒤의 commit, 2026-12-27)
 
 구현한 agent(Claude Code)의 자체 검증이다: **독립 리뷰가 아니다.** finding을 닫는 것은 그것을 낸 reviewer다. 리뷰 13차(`be3d6b7`, CI run 52026575804, 다섯 job 통과, macOS configsync 371.6 s): Codex FAIL, 새 문맥 Claude PASS와 낮은 것 셋. 결정과 한계는 [ADR-037](../../../docs/adr/ADR-037.md) "리뷰 13차의 수정", "소유자가 정할 경계 셋", "승인을 기다리는 것" 11–15다. **"(proposed)"가 붙은 commit은 소유자가 승인하지 않은 것에 기댄다.**
 
 ### finding마다: 고치기 전, commit, test
 
-test의 commit이 고친 commit보다 앞이고, 그 test가 그 사이의 code에서 실패하는 것을 보았다(macOS, APFS).
+test의 commit이 고친 commit보다 앞이고, 그 test가 그 사이의 code에서 실패하는 것을 보았다(macOS, APFS). (2026-12-27 고침, Codex 리뷰 14차) 예외 하나: R12-M1의 status의 글은 test와 고침이 한 commit(`0471cdc`)이다.
 
 | finding | 고치기 전 | 제품 | test |
 |---|---|---|---|
@@ -175,7 +246,7 @@ test의 commit이 고친 commit보다 앞이고, 그 test가 그 사이의 code�
 | R13-M1 수백 번 옮긴 뒤에 거절한다 | 256개를 옮겼다 되돌렸다 | `b5be25f` (proposed) | `cde5eec`: `TestR13TheWholePlanIsAskedBeforeAnythingIsMoved`, `TestR13WhatLosesItsTimeAfterThePlanWasAskedIsNotMoved` |
 | R13-M2 묻기의 실패가 영영 "없다"가 된다 | 다시 띄울 때까지 거절했다 | `308cb66` (proposed) | `356de09`, `r13_statx_linux_test.go`(Linux에서 돌았다) |
 | R13-M3 scope directory의 시각 없이 journal을 시작한다 | 시작했다 | `4c10ee6` (proposed) | `ec0925d` |
-| R10-M3 정체만 보는 변형이 살아남는다 | 살아남았다 | 없음 | `f43bc90`(번호만 같다, 시각만 같다, 번호가 같고 시각이 다르다) |
+| R10-M3 정체만 보는 변형이 살아남는다 | 살아남았다 | 없음 | `f43bc90`(2026-12-27 고침. 앞서 있던 것과 견주어 세 경우다: 번호도 시각도 다르다, 번호는 다르고 시각이 같다, 번호는 같고 시각이 다르다) |
 | R12-M1 runbook의 약속 | 글을 읽었고, 표식의 것은 돌려 보았다 | `0471cdc`, 글 `fe05ecf`, `19088f1` | `TestR13WhatTheStatusSaysOfADirectoryAtTheMarkWithAnApplicationLeft` |
 | R10-H1(닫힘)의 돌리지 않았던 두 꼴 | | 없음 | `8e6194c`: 여덟 경우와 두 꼴, 지움의 게시 없음 |
 | Claude L13-1, L13-3 test의 빈 곳 | 두 변형이 살아남았다 | 없음 | `a6114b1`, `c37cb26` |
