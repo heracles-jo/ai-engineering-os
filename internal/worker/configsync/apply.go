@@ -67,6 +67,10 @@ type tree struct {
 	// it (Syncer.saw), so what is made of the look, or that something fails
 	// after it, makes no difference to them (Codex R9-M3).
 	saw func(t tree, p, found string, stamp fileStamp)
+	// listed, when set, is told what a walk found in the directory dir as it
+	// lists it, before it comes to any of the names: what the list says of a
+	// path is told like that even where the walk ends before it (Syncer.listed).
+	listed func(t tree, dir string, entries []fs.DirEntry, err error)
 	// observe, when set, is asked before the tree looks at the name p of the
 	// scope (lstat) or once more at a file it holds open (stat), call saying
 	// which. Tests make a look fail with it: a failed look is no answer, and

@@ -35,6 +35,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
@@ -1043,12 +1044,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			lc, changed, err := t.survey(&l)
 			if err == nil {
 				s.aged(sc.ID, lc)
-			} else {
-				// What a directory it listed did not have is told by nobody
-				// (walk): nothing is known to have stayed.
-				delete(s.ages, sc.ID)
-				delete(s.folded, sc.ID)
 			}
+			// (One that failed told what it saw, saw and listed: it counts
+			// neither for nor against the rest.)
 			return lc, changed, err
 		}
 		lc, changed, err := survey()
@@ -1398,7 +1396,51 @@ func (s *Syncer) aged(scopeID string, lc local) map[string]pathAge {
 // what is seen there is told (saw).
 func (s *Syncer) tree(scopeID string, root *os.Root) tree {
 	return tree{root: root, fault: s.fault, observe: s.observe,
-		saw: func(t tree, p, found string, stamp fileStamp) { s.saw(t, scopeID, p, found, stamp) }}
+		saw:    func(t tree, p, found string, stamp fileStamp) { s.saw(t, scopeID, p, found, stamp) },
+		listed: func(t tree, dir string, entries []fs.DirEntry, err error) { s.listed(t, scopeID, dir, entries, err) }}
+}
+
+// listed is told what a walk found in the directory dir of a scope as it lists
+// it (tree.listed), and tells for every path in it with an age what that says of
+// the path (saw): that nothing is there, or something else than a file, or, where
+// a file was removed, that one is there again. The rest the walk tells as it
+// comes to each name. So a look that fails, wherever it does, ends the ages of
+// what it saw otherwise, or saw gone, and of nothing else: what it did not come
+// to nobody saw, and the look that follows compares it with what the last one
+// read. (Before, a look that failed ended every age of the scope: with one file
+// that cannot be looked at every other time, nothing went out.)
+func (s *Syncer) listed(t tree, scopeID, dir string, entries []fs.DirEntry, err error) {
+	gone := errors.Is(err, fs.ErrNotExist)
+	hidden := errors.Is(err, syscall.ENOTDIR) || errors.Is(err, fs.ErrPermission) && dir != "."
+	if len(s.ages[scopeID]) == 0 || err != nil && !gone && !hidden {
+		return
+	}
+	in, above := slices.Collect(maps.Keys(s.ages[scopeID])), ""
+	if dir != "." {
+		in, above = s.folds(scopeID)[below+dir], dir+"/"
+	}
+	kinds := make(map[string]fs.FileMode, len(entries))
+	for _, e := range entries {
+		kinds[e.Name()] = e.Type()
+	}
+	for _, p := range in {
+		a, ok := s.ages[scopeID][p]
+		if !ok {
+			continue // it ended since
+		}
+		name, _, deeper := strings.Cut(strings.TrimPrefix(p, above), "/")
+		kind, has := kinds[name]
+		switch {
+		case hidden, has && kind&fs.ModeSymlink != 0, has && deeper && !kind.IsDir():
+			s.saw(t, scopeID, p, unsafe, fileStamp{})
+		case !has:
+			s.saw(t, scopeID, p, absent, fileStamp{})
+		case !deeper && kind.IsDir():
+			s.saw(t, scopeID, p, directory, fileStamp{})
+		case !deeper && a.digest == absent:
+			s.saw(t, scopeID, p, there, fileStamp{})
+		}
+	}
 }
 
 // saw is told all that is seen at a path of a scope, whoever looked or read

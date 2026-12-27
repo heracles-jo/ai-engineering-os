@@ -41,7 +41,7 @@ var looksThatTell = func() map[string]string {
 		"what was looked at is given to it": {"inode_darwin.go fileID", "inode_darwin.go inode", "inode_darwin.go touched",
 			"inode_linux.go fileID", "inode_linux.go inode", "inode_linux.go touched"},
 		"the glance: all of it is held against the ages (observed, unwatched)":              {"run.go glanceScope"},
-		"a survey that fails ends every age; one that does not gives what it found to aged": {"scan.go walk"},
+		"what it lists it tells before it comes to a name (Syncer.listed), and what it found aged is given": {"scan.go walk"},
 		"a listing: what is made of a name follows a look at it":                            {"apply.go list", "elsewhere.go elsewhere", "elsewhere.go sharing"},
 		"a file open already, which readOpen read and told of":                              {"dirfd_unix.go objectOf", "dirfd_unix.go identityOf", "placement.go like"},
 		"a directory, or the way to one": {"dirfd_unix.go dirAt", "dirfd_unix.go emptyDirAt", "dirfd_unix.go identity", "dirfd_unix.go makeDirs",

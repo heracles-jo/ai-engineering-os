@@ -10,8 +10,7 @@ import (
 
 // What is gone since the directory above it was listed ends no look. A
 // program that makes and removes files and directories of its own in the
-// scope would else have the look fail again and again, and with it the ages of
-// every other file end (follow).
+// scope would else have the look fail again and again.
 func TestR21WhatGoesWhileItIsListedEndsNoLook(t *testing.T) {
 	t.Parallel()
 	h := newQuietEnv(t)

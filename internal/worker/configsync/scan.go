@@ -161,6 +161,9 @@ func (t tree) walk() (found map[string]string, sizes map[string]int64, dirs map[
 	var walk func(dir string, depth int) error
 	walk = func(dir string, depth int) error {
 		entries, err := fs.ReadDir(t.root.FS(), dir)
+		if t.listed != nil {
+			t.listed(t, dir, entries, err)
+		}
 		if errors.Is(err, fs.ErrPermission) && dir != "." {
 			// (Of the scope's directory itself it is an error: not to
 			// see its files is not to see that they are gone.)
