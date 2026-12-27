@@ -1001,17 +1001,20 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// follows the head and the changes are what the look before
 		// found: a file that is being written is not sent half way.
 		//
-		// A look that reads the directory and ends before it compared
-		// what it read with what was found before (settled) knows of no
-		// file that it stayed: it may have read another content in it.
-		// The ages begin anew (Codex R9-M3 in round 12).
-		judged := false
-		defer func() {
-			if !judged {
+		// Every survey is held against what was found before, when it was
+		// made: another may follow in the same look, and what this one read
+		// is no less known for that (aged; Codex R9-M3 in round 13). One
+		// that failed read files it says nothing of: the ages begin anew.
+		survey := func() (local, bool, error) {
+			lc, changed, err := t.survey(&l)
+			if err != nil {
 				delete(s.ages, sc.ID)
+			} else {
+				s.aged(sc.ID, lc)
 			}
-		}()
-		lc, changed, err := t.survey(&l)
+			return lc, changed, err
+		}
+		lc, changed, err := survey()
 		if err != nil {
 			return err
 		}
@@ -1039,7 +1042,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 					return leave()
 				}
 			}
-			if lc, _, err = t.survey(&l); err != nil {
+			if lc, _, err = survey(); err != nil {
 				return err
 			}
 			changed = true
@@ -1061,7 +1064,6 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			// What may be published: the ripe changes, all of them or,
 			// when the rest keeps changing, those alone (settled).
 			sub := lc.only(s.settled(sc.ID, l, lc, current))
-			judged = true
 			said := statementOf(l.GitCommit, sub.changes)
 			// Forgotten at its time, or when something else may be sent:
 			// not when nothing may be, for a moment.
@@ -1110,8 +1112,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				s.log.Warn("changes were not published this time", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			}
 			sent := err == nil && became.ID != ""
-			judged = false
-			if lc, _, err = t.survey(&l); err != nil {
+			if lc, _, err = survey(); err != nil {
 				return err
 			}
 			changed = true
@@ -1129,7 +1130,6 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			// confirmed). What was left when these were sent was left to
 			// be confirmed then, at the first time some of it may go.
 			s.settled(sc.ID, l, lc, current)
-			judged = true
 			break
 		}
 		if changed {
@@ -1301,6 +1301,55 @@ func (a pathAge) against(g glimpse, p string) verdict {
 	return contradicts
 }
 
+// aged brings the ages of the changes of a scope up to what a survey read
+// (lc), and returns them. The same survey told twice changes nothing.
+func (s *Syncer) aged(scopeID string, lc local) map[string]pathAge {
+	now := s.now()
+	was := s.ages[scopeID]
+	ages := make(map[string]pathAge, len(lc.changes))
+	for p, digest := range lc.changes {
+		a, known := was[p]
+		stamp := lc.stamps[p]
+		switch {
+		case !known || a.digest != digest:
+			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, look: s.look}
+			continue
+		case a.stamp.written == stamp.written:
+			// The very file the look before read, with the same size and
+			// modification time: nobody wrote it since, or somebody set
+			// the time back, and then it holds the same content all the
+			// same, read again (pathAge.stamp).
+			a.stamp = stamp
+		default:
+			// Written again since the look before, or its times changed:
+			// the same content found again is not known to be content that
+			// stayed. Its age begins again.
+			a.since, a.stamp, a.look = now, stamp, s.look
+		}
+		ages[p] = a
+	}
+	if len(ages) == 0 {
+		delete(s.ages, scopeID)
+	} else {
+		s.ages[scopeID] = ages
+	}
+	return ages
+}
+
+// planned is told what the plan of an application found at the paths it
+// looked at (outcome.now): a change that was found to hold something else
+// there did not stay, whatever a survey reads in it later in the look
+// (Codex R9-M3 in round 13). The plan reads no times: a file written again
+// with the same content is for the survey to tell (pathAge.stamp).
+func (s *Syncer) planned(scopeID string, found map[string]string) {
+	ages := s.ages[scopeID]
+	for p, a := range ages {
+		if now, looked := found[p]; looked && now != a.digest {
+			delete(ages, p)
+		}
+	}
+}
+
 // settled records what a look found of the changes of a scope and
 // returns the paths that may be published now (ADR-034, decision 2):
 //   - a change is ripe when the look before found the same at its path,
@@ -1332,37 +1381,12 @@ func (a pathAge) against(g glimpse, p string) verdict {
 // not a prompt one that would only fail again.
 func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[string]bool {
 	now := s.now()
-	was := s.ages[scopeID]
-	ages := make(map[string]pathAge, len(lc.changes))
+	ages := s.aged(scopeID, lc)
 	ripe := map[string]bool{}
-	for p, digest := range lc.changes {
-		a, known := was[p]
-		stamp := lc.stamps[p]
-		switch {
-		case !known || a.digest != digest:
-			ages[p] = pathAge{digest: digest, since: now, size: int64(len(lc.content[p])), stamp: stamp, look: s.look}
-			continue
-		case a.stamp.written == stamp.written:
-			// The very file the look before read, with the same size and
-			// modification time: nobody wrote it since, or somebody set
-			// the time back, and then it holds the same content all the
-			// same, read again (pathAge.stamp).
-			a.stamp = stamp
-		default:
-			// Written again since the look before, or its times changed:
-			// the same content found again is not known to be content that
-			// stayed. Its age begins again.
-			a.since, a.stamp, a.look = now, stamp, s.look
-		}
-		ages[p] = a
+	for p, a := range ages {
 		if a.look != s.look && !now.Before(s.ripeAt(a)) {
 			ripe[p] = true
 		}
-	}
-	if len(ages) == 0 {
-		delete(s.ages, scopeID)
-	} else {
-		s.ages[scopeID] = ages
 	}
 	if s.found == nil {
 		s.found = map[string]bool{}
@@ -2218,6 +2242,7 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 	// Control Plane takes a commit only on the head it was made on).
 	next.Proposed, next.Unanswered = nil, nil
 	if own {
+		s.planned(l.ScopeID, found.now)
 		// What was changed here and there (ADR-016, decisions 6 and 7).
 		next.Held, next.Conflicts, next.Unplaced = map[string]bool{}, map[string]conflict{}, map[string]bool{}
 		// A file that cannot be put in place is not in the directory:

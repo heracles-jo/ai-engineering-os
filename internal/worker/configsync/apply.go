@@ -352,6 +352,10 @@ type both struct{ path, now, was, want string }
 
 // outcome is what comparing the directory with two revisions finds.
 type outcome struct {
+	// now is what each path was found to hold, but for a file that is
+	// here under another spelling of its name: nothing is said of its
+	// path then.
+	now map[string]string
 	// changes are what to do to the directory.
 	changes []change
 	// drift is how many files are left alone though the revision has
@@ -420,7 +424,7 @@ type outcome struct {
 // where something else is (ledger.Unplaced). Without that it would be
 // taken for a file the user removed.
 func (t tree) plan(applied, target map[string]string, own bool, unplaced map[string]bool, waits, marks func(p string) bool) (outcome, error) {
-	out := outcome{kept: map[string]bool{}, blocked: map[string]bool{}, stray: map[string]bool{}}
+	out := outcome{now: map[string]string{}, kept: map[string]bool{}, blocked: map[string]bool{}, stray: map[string]bool{}}
 	paths := make([]string, 0, len(target)+len(applied))
 	for p := range target {
 		paths = append(paths, p)
@@ -469,6 +473,9 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 				}
 				respelled = how == aliased
 			}
+		}
+		if !respelled {
+			out.now[p] = now
 		}
 		if unplaced[p] && now != unsafe && now != was {
 			// What is here is not what applied had, changed or
