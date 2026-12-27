@@ -282,15 +282,9 @@ func TestR15ARenameByCaseRemovesNothingItDoesNotSend(t *testing.T) {
 }
 
 // recase gives a name of the owner's own scope another spelling, by way of a
-// third.
-func (e *env) recase(from, to string) {
-	e.t.Helper()
-	for _, m := range [][2]string{{from, "between"}, {"between", to}} {
-		if err := os.Rename(e.path("personal/"+m[0]), e.path("personal/"+m[1])); err != nil {
-			e.t.Fatal(err)
-		}
-	}
-}
+// third. Where a directory of the other spelling is there besides, which only
+// a file system that tells the two apart has, what is in this one goes to it.
+func (e *env) recase(from, to string) { e.t.Helper(); e.recase2("personal", from, to) }
 
 // A file of the renamed directory that is saved again and again holds the
 // whole rename up, and not the other files alone: what it was is not removed
@@ -431,7 +425,7 @@ func TestR15WhatIsHeldIsHeldInAnyCase(t *testing.T) {
 			e.looks(3)
 			return func() {
 				e.looks(2)
-				_ = os.Chmod(at, 0o755) // whatever its case
+				_ = os.Chmod(e.path("personal/X/dir"), 0o755)
 			}
 		},
 		"files in conflict with their removal": func(e *env) func() {
@@ -586,6 +580,10 @@ func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 		"waiting": {
 			"waiting w.md", "waiting w.md", "waiting w.md", "waiting w.md", "waiting w.md", "waiting w.md", "waiting w.md", "waiting w.md",
 		},
+	}
+	if !caseBlind(t) {
+		// The revision's file has a place of its own there, and is written.
+		want["unplaced"][len(stands)-1] = "W.md: path.case_conflict"
 	}
 	for _, w := range words {
 		for i, s := range stands {

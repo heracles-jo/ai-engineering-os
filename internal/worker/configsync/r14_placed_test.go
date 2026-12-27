@@ -316,23 +316,7 @@ func TestR14ARenameByCaseHeldBackEndsWithEveryFileOnBothPCs(t *testing.T) {
 	other := e.peer()
 	other.looks(2)
 	c := e.clocked(defaultTiming.quiet)
-	rename := func(from, to string) {
-		t.Helper()
-		// (Where both names are there, the files of the one are moved to the other.)
-		moves := [][2]string{{from, "between"}, {"between", to}}
-		if !caseBlind(t) && slices.Contains(names(t, e.path("personal")), to+"/r.md") {
-			moves = nil
-			for _, p := range names(t, e.path("personal/"+from)) {
-				moves = append(moves, [2]string{from + "/" + p, to + "/" + p})
-			}
-			defer func() { _ = os.Remove(e.path("personal/" + from)) }()
-		}
-		for _, move := range moves {
-			if err := os.Rename(e.path("personal/"+move[0]), e.path("personal/"+move[1])); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
+	rename := e.recase
 	look := func() {
 		t.Helper()
 		for range 5 {

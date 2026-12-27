@@ -3,10 +3,12 @@
 package configsync
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -300,9 +302,17 @@ func TestR16AMarkedPathUnderAnotherCase(t *testing.T) {
 
 func (e *env) recase2(dir, from, to string) {
 	e.t.Helper()
-	for _, m := range [][2]string{{from, "between"}, {"between", to}} {
-		if err := os.Rename(e.path(dir+"/"+m[0]), e.path(dir+"/"+m[1])); err != nil {
-			e.t.Fatal(err)
+	between, at := e.path(dir+"/between"), e.path(dir+"/"+to)
+	err := os.Rename(e.path(dir+"/"+from), between)
+	if info, lerr := os.Lstat(at); lerr != nil || !info.IsDir() {
+		err = errors.Join(err, os.Rename(between, at))
+	} else {
+		for _, p := range names(e.t, between) {
+			err = errors.Join(err, os.Rename(filepath.Join(between, p), filepath.Join(at, p)))
 		}
+		err = errors.Join(err, os.Remove(between))
+	}
+	if err != nil {
+		e.t.Fatal(err)
 	}
 }
