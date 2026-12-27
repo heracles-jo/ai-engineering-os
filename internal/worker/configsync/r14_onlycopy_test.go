@@ -15,7 +15,7 @@ import (
 // and the user's edit was nowhere any more: the copy the Worker had written
 // down to undo the merge with went with the journal. It is kept now, once,
 // also over a stop. Where the application is undone and the edit stands at
-// its path again, nothing is kept.
+// its path again, or its user saved it there again, nothing is kept.
 func TestR14TheOnlyCopyOfAnEditIsNotDropped(t *testing.T) {
 	t.Parallel()
 	text := func(first, last string) string { return first + "\n2\n3\n4\n5\n6\n" + last + "\n" }
@@ -24,12 +24,14 @@ func TestR14TheOnlyCopyOfAnEditIsNotDropped(t *testing.T) {
 		name          string
 		foreign, stop bool
 		again         string // a second stop, at this step of the ending
+		saved         bool   // while it is stopped the user saves the edit at its path again
 	}{
-		{"another file over the name", true, false, ""},
-		{"and a stop right after it", true, true, ""},
-		{"and a stop while that is ended", true, true, "note"},
-		{"and a stop once the path is marked", true, true, "marked"},
-		{"undone, nothing in the way", false, true, ""},
+		{"another file over the name", true, false, "", false},
+		{"and a stop right after it", true, true, "", false},
+		{"and a stop while that is ended", true, true, "note", false},
+		{"and a stop once the path is marked", true, true, "marked", false},
+		{"and the edit saved again", true, true, "", true},
+		{"undone, nothing in the way", false, true, "", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -62,6 +64,9 @@ func TestR14TheOnlyCopyOfAnEditIsNotDropped(t *testing.T) {
 			if !came || stopped != c.stop {
 				t.Fatalf("the merge was not put in place (%v) or not stopped (%v)", came, stopped)
 			}
+			if c.saved {
+				e.write("personal/m.md", mine)
+			}
 			if c.stop {
 				e.restart()
 			}
@@ -88,14 +93,17 @@ func TestR14TheOnlyCopyOfAnEditIsNotDropped(t *testing.T) {
 				}
 			}
 			marked := len(e.unsure(e.personal)) == 1
+			if got := fileHoldsOrNone(e.path("personal"), "m.md"); c.saved && got != mine {
+				t.Errorf("the path holds %q", got)
+			}
 			if marked != c.foreign {
 				t.Errorf("marked: %v", e.unsure(e.personal))
 			}
-			if c.foreign && copies != 1 {
+			if c.foreign && !c.saved && copies != 1 {
 				t.Errorf("the edit is kept %d times: %v; the path holds %q", copies, e.keptOf("personal"), fileHoldsOrNone(e.path("personal"), "m.md"))
 			}
-			if !c.foreign && copies != 0 {
-				t.Errorf("kept though it went back: %v", e.keptOf("personal"))
+			if (!c.foreign || c.saved) && copies != 0 {
+				t.Errorf("kept though it is at its path: %v", e.keptOf("personal"))
 			}
 		})
 	}
