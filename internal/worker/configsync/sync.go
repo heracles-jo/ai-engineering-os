@@ -2898,16 +2898,21 @@ func (s *Syncer) undo(ctx context.Context, dir string, p *placer, r repo, from l
 	// not: that waits for another, and the journal keeps the undoing
 	// for the next look. The content is read only where it is needed.
 	var old func(string) ([]byte, bool)
+	var unread error
 	p.old = func(sum string) ([]byte, bool) {
 		if old == nil {
-			var err error
-			if old, err = s.contentOf(context.WithoutCancel(ctx), ctx, dir, r, from, p.j.Changes); err != nil {
+			if old, unread = s.contentOf(context.WithoutCancel(ctx), ctx, dir, r, from, p.j.Changes); unread != nil {
 				old = func(string) ([]byte, bool) { return nil, false }
 			}
 		}
 		return old(sum)
 	}
-	return p.undo()
+	err := p.undo()
+	if err != nil && unread != nil {
+		// Why the content was not there to put back.
+		return fmt.Errorf("%w (%w)", err, unread)
+	}
+	return err
 }
 
 // contentOf returns the content of what the changes replaced, by
