@@ -318,37 +318,51 @@ func TestR21AddOfTwoNamesOfOneFile(t *testing.T) {
 
 // Another connection of the same process has a Syncer of its own, which takes
 // over where the one before last saw each file (Memory): the wait does not end
-// by that, though the content alone tells nothing.
+// by that, and a file that is moved between the two, and edited, is still
+// followed, though neither its content nor the record tells anything of it.
 func TestR21ARemovalWaitsOverAConnection(t *testing.T) {
 	t.Parallel()
 	if !stampsTell() {
 		t.Skip("nothing is kept from one Syncer to the next here")
 	}
-	e := newEnv(t)
-	e.plane.scopes = []*Scope{e.personal}
-	e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
-	e.write("personal/h.md", "held\n")
-	e.looks(3)
-	if err := os.Rename(e.path("personal/q.md"), e.path("personal/h.md")); err != nil {
-		t.Fatal(err)
-	}
-	e.write("personal/h.md", "and edited\n")
-	e.looks(3)
-	over, stop := context.WithCancel(context.Background())
-	stop() // Run takes over, gives back, and does nothing between
-	mem := NewMemory()
-	e.syncer.o.Memory = mem
-	e.syncer.Run(over)
-	e.restart()
-	next := e.syncer
-	quiet, unsure, group := next.confirmAge, next.unsureAge, next.groupWait
-	next.o.Memory = mem
-	next.Run(over)
-	next.confirmAge, next.unsureAge, next.groupWait = quiet, unsure, group
-	e.looks(3)
-	e.nothingPublished()
-	if why := e.unsynced(); why["q.md"] != "file.moved:h.md" {
-		t.Errorf("the status says %v", why)
+	for _, between := range []bool{false, true} {
+		t.Run(map[bool]string{false: "moved before", true: "moved between"}[between], func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
+			e.write("personal/h.md", "held\n")
+			e.looks(3)
+			move := func() {
+				if err := os.Rename(e.path("personal/q.md"), e.path("personal/h.md")); err != nil {
+					t.Fatal(err)
+				}
+				e.write("personal/h.md", "and edited\n")
+			}
+			if !between {
+				move()
+				e.looks(3)
+			}
+			over, stop := context.WithCancel(context.Background())
+			stop() // Run takes over, gives back, and does nothing between
+			mem := NewMemory()
+			e.syncer.o.Memory = mem
+			e.syncer.Run(over)
+			if between {
+				move()
+			}
+			e.restart()
+			next := e.syncer
+			quiet, unsure, group := next.confirmAge, next.unsureAge, next.groupWait
+			next.o.Memory = mem
+			next.Run(over)
+			next.confirmAge, next.unsureAge, next.groupWait = quiet, unsure, group
+			e.looks(3)
+			e.nothingPublished()
+			if why := e.unsynced(); why["q.md"] != "file.moved:h.md" {
+				t.Errorf("the status says %v", why)
+			}
+		})
 	}
 }
 

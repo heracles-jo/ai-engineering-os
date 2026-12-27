@@ -201,6 +201,14 @@ func TestR14EveryReaderTellsWhatItRead(t *testing.T) {
 		{"entry below nothing", entry("none/a.md"), []string{"none/a.md " + absent}},
 		{"entry of a directory", entry("d"), []string{"d directory"}},
 		{"entry of a link", entry("link"), []string{"link " + unsafe}},
+		{"entry, and it is gone when its time is asked", func() error {
+			bornOther.Store(dir, func(string) (string, error) { return "", syscall.ENOENT })
+			defer bornOther.Delete(dir)
+			if _, err := tr.entry("a.md"); !errors.Is(err, os.ErrNotExist) {
+				return fmt.Errorf("entry: %v", err)
+			}
+			return nil
+		}, []string{seen, "a.md " + absent}},
 		{"open of nothing", func() error { _, err := tr.open("none"); return none(err) }, []string{"none " + absent}},
 		{"pin of nothing", func() error { _, err := tr.pin("none"); return err }, []string{"none " + absent, "none " + absent}},
 		{"measure", func() error { _, _, err := tr.measure("a.md"); return err }, []string{seen, seen, seen, a}},

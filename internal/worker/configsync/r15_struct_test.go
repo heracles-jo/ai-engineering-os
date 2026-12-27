@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -119,14 +120,14 @@ func TestR15AFunctionThatCannotFailAsksNothingThatCan(t *testing.T) {
 		}
 	}
 	for at := range mayFail {
-		if !found[at] && !strings.Contains(at, "_unix.go") {
+		if !found[at] {
 			t.Errorf("mayFail names %q, which is not there", at)
 		}
 	}
 }
 
-// typedPackage is this package or the command, type-checked with what it
-// imports, as it is built on the system the test runs on.
+// typedPackage is this package or the command as it is built on one system,
+// type-checked with what it imports.
 type typedPackage struct {
 	command bool
 	fset    *token.FileSet
@@ -147,33 +148,52 @@ func (p typedPackage) each(visit func(file string, fn *ast.FuncDecl)) {
 }
 
 // typed is this package, with sample in it as a file of its own (sample.go),
-// and the command.
+// and the command, as they are built here and on the other system the Worker
+// runs on: what is wrong in a file of that one is found here as well. Its files
+// are checked with what this system's packages export, for what they import is
+// not built for it here: what they name of another system's is not known then
+// (notHere), and is told by its name.
 func typed(t *testing.T, sample string) (out []typedPackage) {
 	t.Helper()
-	list := exec.Command("go", "list", "-export", "-deps", "-json=ImportPath,Dir,GoFiles,Export", ".", "../../../cmd/worker")
-	raw, err := list.Output()
-	if err != nil {
-		t.Fatalf("go list: %v", err)
-	}
 	type listed struct {
 		ImportPath, Dir, Export string
 		GoFiles                 []string
 	}
-	exports, own := map[string]string{}, []listed{}
-	for dec := json.NewDecoder(bytes.NewReader(raw)); ; {
-		var p listed
-		if err := dec.Decode(&p); errors.Is(err, io.EOF) {
-			break
-		} else if err != nil {
-			t.Fatal(err)
+	exports := map[string]string{}
+	list := func(system string, args ...string) (own []listed) {
+		list := exec.Command("go", append(append([]string{"list"}, args...), ".", "../../../cmd/worker")...)
+		if list.Env = os.Environ(); system != runtime.GOOS {
+			list.Env = append(list.Env, "GOOS="+system, "CGO_ENABLED=0")
 		}
-		exports[p.ImportPath] = p.Export
-		if strings.HasSuffix(p.ImportPath, "/internal/worker/configsync") || strings.HasSuffix(p.ImportPath, "/cmd/worker") {
-			own = append(own, p)
+		raw, err := list.Output()
+		if err != nil {
+			t.Fatalf("go list, for %s: %v", system, err)
 		}
+		for dec := json.NewDecoder(bytes.NewReader(raw)); ; {
+			var p listed
+			if err := dec.Decode(&p); errors.Is(err, io.EOF) {
+				break
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if p.Export != "" {
+				exports[p.ImportPath] = p.Export
+			}
+			if strings.HasSuffix(p.ImportPath, "/internal/worker/configsync") || strings.HasSuffix(p.ImportPath, "/cmd/worker") {
+				own = append(own, p)
+			}
+		}
+		if len(own) != 2 {
+			t.Fatalf("%d packages, want this one and the command", len(own))
+		}
+		return own
 	}
-	if len(own) != 2 {
-		t.Fatalf("%d packages, want this one and the command", len(own))
+	own := list(runtime.GOOS, "-export", "-deps", "-json=ImportPath,Dir,GoFiles,Export")
+	here := len(own)
+	for _, system := range []string{"darwin", "linux"} {
+		if system != runtime.GOOS {
+			own = append(own, list(system, "-json=ImportPath,Dir,GoFiles")...)
+		}
 	}
 	fset := token.NewFileSet()
 	imports := importer.ForCompiler(fset, "gc", func(path string) (io.ReadCloser, error) {
@@ -182,7 +202,7 @@ func typed(t *testing.T, sample string) (out []typedPackage) {
 		}
 		return os.Open(exports[path])
 	})
-	for _, p := range own {
+	for i, p := range own {
 		var files []*ast.File
 		for _, name := range p.GoFiles {
 			f, err := parser.ParseFile(fset, filepath.Join(p.Dir, name), nil, 0)
@@ -199,7 +219,11 @@ func typed(t *testing.T, sample string) (out []typedPackage) {
 			files = append(files, f)
 		}
 		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}}
-		if _, err := (&types.Config{Importer: imports}).Check(p.ImportPath, fset, files, info); err != nil {
+		check := &types.Config{Importer: imports}
+		if i >= here {
+			check.Error = func(error) {} // it goes on after what is not known here
+		}
+		if _, err := check.Check(p.ImportPath, fset, files, info); err != nil && i < here {
 			t.Fatal(err)
 		}
 		out = append(out, typedPackage{strings.HasSuffix(p.ImportPath, "/cmd/worker"), fset, files, info})
@@ -219,13 +243,28 @@ func askedInVain(info *types.Info, body *ast.BlockStmt, name string, of types.Ty
 			out = append(out, askedInVain(info, n.Body, strings.TrimSuffix(name, "·")+"·", info.Types[n].Type)...)
 			return false
 		case *ast.CallExpr:
-			if call := types.ExprString(n.Fun); !returns && !neverAsked(call) && fails(info.Types[n].Type) {
+			if call := types.ExprString(n.Fun); !returns && !neverAsked(call) && (fails(info.Types[n].Type) || notHere(info, n.Fun)) {
 				out = append(out, name+" "+call)
 			}
 		}
 		return true
 	})
 	return out
+}
+
+// notHere says of what is called that it is of a package, and that the package
+// has no such name on this system (typed): whether it can fail is not known.
+func notHere(info *types.Info, call ast.Expr) bool {
+	f, ok := call.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	x, ok := f.X.(*ast.Ident)
+	if !ok {
+		return false
+	}
+	_, of := info.Uses[x].(*types.PkgName)
+	return of && info.Uses[f.Sel] == nil
 }
 
 // fails says whether an error is among the results of.

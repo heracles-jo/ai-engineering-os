@@ -40,10 +40,11 @@ var looksThatTell = func() map[string]string {
 		"it tells, or is what is told": {"sync.go tree tree", "sync.go saw saw", "sync.go holds tree"},
 		"what was looked at is given to it": {"inode_darwin.go fileID", "inode_darwin.go inode", "inode_darwin.go touched",
 			"inode_linux.go fileID", "inode_linux.go inode", "inode_linux.go touched"},
-		"the glance: all of it is held against the ages (observed, unwatched)":                              {"run.go glanceScope"},
-		"what it lists it tells before it comes to a name (Syncer.listed), and what it found aged is given": {"scan.go walk"},
-		"a listing: what is made of a name follows a look at it":                                            {"apply.go list", "elsewhere.go elsewhere", "elsewhere.go sharing"},
-		"a file open already, which readOpen read and told of":                                              {"dirfd_unix.go objectOf", "dirfd_unix.go identityOf", "placement.go like"},
+		"it is asked of what was just looked at, and object tells what is gone by then; else of a handle, or of the staging directory": {"birth_linux.go bornOf"},
+		"the glance: all of it is held against the ages (observed, unwatched)":                                                         {"run.go glanceScope"},
+		"what it lists it tells before it comes to a name (Syncer.listed), and what it found aged is given":                            {"scan.go walk"},
+		"a listing: what is made of a name follows a look at it":                                                                       {"apply.go list", "elsewhere.go elsewhere", "elsewhere.go sharing"},
+		"a file open already, which readOpen read and told of":                                                                         {"dirfd_unix.go objectOf", "dirfd_unix.go identityOf", "placement.go like"},
 		"a directory, or the way to one": {"dirfd_unix.go dirAt", "dirfd_unix.go emptyDirAt", "dirfd_unix.go identity", "dirfd_unix.go makeDirs",
 			"dirfd_unix.go names", "dirfd_unix.go removeLevel", "dirfd_unix.go selfBorn", "run.go openReal", "sync.go realDir", "sync.go follow"},
 		"the staging directory, or a new file": {"dirfd_unix.go create", "dirfd_unix.go entryOf", "dirfd_unix.go open", "dirfd_unix.go probe",
@@ -92,6 +93,12 @@ func (s *Syncer) zzQuiet(t tree) (string, error) { t.saw = nil; return t.look("a
 					if f, ok := p.info.Uses[n].(*types.Func); ok && rawLooks[f.FullName()] {
 						found[at] = true
 					}
+				case *ast.SelectorExpr: // a call that this system does not have
+					if x, ok := n.X.(*ast.Ident); ok {
+						if of, ok := p.info.Uses[x].(*types.PkgName); ok && rawLooks[of.Imported().Path()+"."+n.Sel.Name] {
+							found[at] = true
+						}
+					}
 				case *ast.CompositeLit:
 					if x, ok := n.Type.(*ast.Ident); ok && x.Name == "tree" {
 						found[at+" tree"] = true
@@ -119,7 +126,7 @@ func (s *Syncer) zzQuiet(t tree) (string, error) { t.saw = nil; return t.look("a
 		}
 	}
 	for at := range looksThatTell {
-		if !found[at] && !strings.HasPrefix(at, "inode_") {
+		if !found[at] {
 			t.Errorf("looksThatTell names %q, which is not there", at)
 		}
 	}
