@@ -1700,10 +1700,13 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 // keepUnsent has what the user wrote at a path and never published kept,
 // where the path ended marked (u) and does not hold it: a merge wrote it
 // down under dir before the application (keep), to undo the merge with, and
-// that copy goes with the journal (dropKept). The file it was read from may
-// be gone by then (Codex R14-H3). It is made in the staging directory as any
-// file of the Worker's is, and recorded as one to keep: clean moves it.
-// Twice is possible, where the file itself was kept too.
+// that copy goes with the journal (dropKept). What is kept is the file itself
+// where it is as it was taken out of the path (clean moves it, and deletes
+// it no more: deletable), whatever the copy is; else the copy, made in the
+// staging directory as any file of the Worker's is, and recorded as one to
+// keep. Where there is neither, because the copy is there and cannot be read
+// or is not what was written, the journal stays, and with it the copy (Codex
+// R14-H3). That no copy is there says that the content is a revision's.
 func (p *placer) keepUnsent(dir string, u map[string]conflict) error {
 	for _, c := range p.j.Changes {
 		st, now := p.j.Steps[c.Path], u[c.Path].Mine
@@ -1713,19 +1716,25 @@ func (p *placer) keepUnsent(dir string, u map[string]conflict) error {
 		if slices.ContainsFunc(st.Kept, func(o object) bool { return o.Sum == c.Before }) {
 			continue
 		}
-		data, unsent, err := keptContent(dir, c.Before)
-		if err != nil {
-			return err
-		}
-		if !unsent {
+		data, unsent, unread := keptContent(dir, c.Before)
+		if !unsent && unread == nil {
 			continue
 		}
-		h, err := p.make(c.Path, st, data, c.Before)
-		if err != nil {
-			return err
+		h, err := p.taken(c, st)
+		switch {
+		case err != nil:
+			return errors.Join(err, unread)
+		case h != nil:
+			st.Kept = append(st.Kept, *st.Out)
+		case unread != nil:
+			return unread
+		default:
+			if h, err = p.make(c.Path, st, data, c.Before); err != nil {
+				return err
+			}
+			st.Kept, st.Own = append(st.Kept, h.o), st.Own[:len(st.Own)-1]
 		}
 		h.close()
-		st.Kept, st.Own = append(st.Kept, h.o), st.Own[:len(st.Own)-1]
 		if err := p.rec(c.Path, true); err != nil {
 			return err
 		}
@@ -2192,15 +2201,8 @@ func (p *placer) untake(c change, st *step) error {
 // file of the Worker's with the content the path held before, from the
 // revision before. nil where neither is.
 func (p *placer) before(c change, st *step) (*pin, error) {
-	if st.Out != nil && st.Out.Sum == c.Before {
-		o, err := p.pin(st.Out.Name)
-		if err != nil {
-			return nil, err
-		}
-		if o.who(st.Out) == itself {
-			return o, nil
-		}
-		o.close()
+	if o, err := p.taken(c, st); err != nil || o != nil {
+		return o, err
 	}
 	if p.old == nil {
 		return nil, nil
@@ -2210,6 +2212,24 @@ func (p *placer) before(c change, st *step) (*pin, error) {
 		return nil, nil
 	}
 	return p.make(c.Path, st, data, c.Before)
+}
+
+// taken holds what the Worker took out of the path of c, where that is
+// still the object and content recorded, and what the path held before; nil
+// where it is not.
+func (p *placer) taken(c change, st *step) (*pin, error) {
+	if st.Out == nil || st.Out.Sum != c.Before {
+		return nil, nil
+	}
+	o, err := p.pin(st.Out.Name)
+	if err != nil {
+		return nil, err
+	}
+	if o.who(st.Out) != itself {
+		o.close()
+		return nil, nil
+	}
+	return o, nil
 }
 
 // undoTries bounds how often an undoing makes again, from the revision
@@ -2436,7 +2456,8 @@ func (p *placer) uncertainties() (map[string]conflict, error) {
 // deletable are the objects of the staging directory that are known: the
 // Worker's own files, and the files it took out of their path with the
 // content that path held before, each by the identity and content
-// recorded. They are deleted, but for those that are leaving.
+// recorded. They are deleted, but for those that are leaving. What is to be
+// kept is none of them (keepUnsent).
 func (p *placer) deletable() []object {
 	var out []object
 	for at, st := range p.j.Steps {
@@ -2444,7 +2465,7 @@ func (p *placer) deletable() []object {
 		if st.Staged != nil {
 			out = append(out, *st.Staged)
 		}
-		if st.Out != nil {
+		if st.Out != nil && !slices.Contains(st.Kept, *st.Out) {
 			for _, c := range p.j.Changes {
 				if c.Path == at && st.Out.Sum == c.Before && c.Before != absent {
 					out = append(out, *st.Out)

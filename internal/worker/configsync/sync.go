@@ -2902,9 +2902,7 @@ func (s *Syncer) undo(ctx context.Context, dir string, p *placer, r repo, from l
 	var unread error
 	p.old = func(sum string) ([]byte, bool) {
 		if old == nil {
-			if old, unread = s.contentOf(context.WithoutCancel(ctx), ctx, dir, r, from, p.j.Changes); unread != nil {
-				old = func(string) ([]byte, bool) { return nil, false }
-			}
+			old, unread = s.contentOf(context.WithoutCancel(ctx), ctx, dir, r, from, p.j.Changes)
 		}
 		return old(sum)
 	}
@@ -2918,29 +2916,29 @@ func (s *Syncer) undo(ctx context.Context, dir string, p *placer, r repo, from l
 
 // contentOf returns the content of what the changes replaced, by
 // SHA-256: a file of the revision of l, or a file of the user's that a
-// merge replaced and that was written down under dir before.
+// merge replaced and that was written down under dir before. The error says
+// why some of it could not be had; what could be is returned beside it.
 func (s *Syncer) contentOf(ctx, net context.Context, dir string, r repo, l ledger, changes []change) (func(string) ([]byte, bool), error) {
 	need := map[string]bool{}
 	contents := map[string][]byte{}
+	var unread error
 	for _, c := range changes {
 		if c.Before == absent {
 			continue
 		}
 		data, ok, err := keptContent(dir, c.Before)
-		if err != nil {
-			return nil, err
-		}
-		if ok {
+		switch {
+		case err != nil:
+			unread = errors.Join(unread, err)
+		case ok:
 			contents[c.Before] = data
-			continue
+		default:
+			need[c.Before] = true
 		}
-		need[c.Before] = true
 	}
 	if len(need) > 0 {
 		of, err := s.contents(ctx, net, r, l, need)
-		if err != nil {
-			return nil, err
-		}
+		unread = errors.Join(unread, err)
 		for sum, data := range of {
 			contents[sum] = data
 		}
@@ -2948,7 +2946,7 @@ func (s *Syncer) contentOf(ctx, net context.Context, dir string, r repo, l ledge
 	return func(sum string) ([]byte, bool) {
 		data, ok := contents[sum]
 		return data, ok
-	}, nil
+	}, unread
 }
 
 // ensureApplied makes sure the repository holds the revision of l, whole.

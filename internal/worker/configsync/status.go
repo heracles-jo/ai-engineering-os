@@ -116,6 +116,10 @@ const (
 	// The mark of the owner's own directory could not be read
 	// (errMarkUnread).
 	CauseMarkUnread = "mark.unreadable"
+	// The copy written down of an edit made here cannot be read or is not
+	// what was written, and the edit is not found elsewhere
+	// (errCopyUnread).
+	CauseCopyUnread = "kept.unreadable"
 	// None of these.
 	CauseOther = "other"
 )
@@ -141,7 +145,7 @@ func withWayOut(err error) string {
 // matter of the log, ADR-024: 'config status' names it.)
 func seeOf(cause string) string {
 	switch cause {
-	case CauseOlderBuild, CauseOtherDirectory, CauseRootMadeAnew, CausePathMadeAnew, CausePathUnproven:
+	case CauseOlderBuild, CauseOtherDirectory, CauseRootMadeAnew, CausePathMadeAnew, CausePathUnproven, CauseCopyUnread:
 		return "'config status', which names the path; " + wayOut
 	}
 	return "docs/runbooks/RECOVERY.md"
@@ -158,6 +162,8 @@ func causeOf(err error) string {
 	switch {
 	case errors.Is(err, errMarkUnread):
 		return CauseMarkUnread
+	case errors.Is(err, errCopyUnread):
+		return CauseCopyUnread
 	case errors.Is(err, errBirthUnasked):
 		return CauseBirthUnasked
 	case errors.As(err, &no):
@@ -293,7 +299,8 @@ func waitingFor(dir, target, how string) string {
 // journal is left, or the Worker takes it up by itself at its next look.
 // So does the journal of an application main's build did not end
 // (errOlderBuild), and one that cannot be read or judged, with what failed;
-// and one the Worker cannot end as the directory is (hindered).
+// one that waits for a copy (waitingCopy), and one the Worker cannot end as
+// the directory is (hindered).
 // Where that is asking when the directory was made, the file system gave no
 // answer: ErrUnasked, as the Worker does nothing before it does (Codex
 // R14-M2: the status said nothing). Nothing is done with the journal here.
@@ -317,6 +324,9 @@ func waitingIn(scopeID, kind, dir, target string, root *os.Root) (string, error)
 		}
 	}
 	if len(paths) == 0 {
+		if said := waitingCopy(dir, j); said != "" {
+			return said, nil
+		}
 		l, err := loadLedger(dir, scopeID, kind)
 		why := t.hindered(kind == "user" && err == nil && !j.ended(l))
 		if why == "" {
@@ -326,6 +336,21 @@ func waitingIn(scopeID, kind, dir, target string, root *os.Root) (string, error)
 	}
 	sort.Strings(paths)
 	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew). Nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut, nil
+}
+
+// waitingCopy says, for the status, of the journal j left under dir which
+// copy of an edit made here cannot be read or is not what was written
+// (errCopyUnread): what the application waits for; "" for none. (Where the
+// file itself is still there it is used at the next look, and this is said
+// no more.)
+func waitingCopy(dir string, j *journal) string {
+	for _, c := range j.Changes {
+		if _, _, err := keptContent(dir, c.Before); err != nil {
+			return fmt.Sprintf("configsync: an application that did not end waits at %s: the Worker wrote down what was changed there and not yet published, in %s, and %s. Nothing is done in this scope, and nothing left of the application is removed, until that copy is right again; if it stays so: %s",
+				c.Path, copyAt(dir, c.Before), strings.TrimPrefix(err.Error(), "configsync: "), wayOut)
+		}
+	}
+	return ""
 }
 
 // Error is what a person is told: the directory, the reason, and what to

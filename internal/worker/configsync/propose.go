@@ -85,26 +85,37 @@ func keep(dir, sum string, data []byte) error {
 	if err := keyfile.MakeDir(filepath.Join(dir, keptDir)); err != nil {
 		return err
 	}
-	return keyfile.Replace(filepath.Join(dir, keptDir, sum), data)
+	return keyfile.Replace(copyAt(dir, sum), data)
 }
 
-// keptContent returns content keep wrote down, if it still is that: false
-// where none is written down. That it could not be read is an error, and not
-// that there is none: it may be the only copy (Codex R14-H3).
+// errCopyUnread: a copy keep wrote down is there, and cannot be read or is
+// not what was written.
+var errCopyUnread = errors.New("configsync: the copy written down of a file changed here cannot be read, or is not what was written")
+
+// keptContent returns content keep wrote down. It has three answers: the
+// content; false, that none is written down, and only where nothing is there;
+// and errCopyUnread, which is neither, for the copy may be the only one there
+// is of an edit (Codex R14-H3).
 func keptContent(dir, sum string) ([]byte, bool, error) {
 	if len(sum) != 64 || strings.ContainsAny(sum, "/.\\") {
 		return nil, false, nil
 	}
-	at := filepath.Join(dir, keptDir, sum)
+	at := copyAt(dir, sum)
 	if _, err := os.Lstat(at); errors.Is(err, fs.ErrNotExist) {
 		return nil, false, nil
 	}
 	data, err := keyfile.Read(at)
 	if err != nil {
-		return nil, false, fmt.Errorf("configsync: read what was written down of a file changed here: %w", err)
+		return nil, false, fmt.Errorf("%w: %w", errCopyUnread, err)
 	}
-	return data, sha256Hex(data) == sum, nil
+	if sha256Hex(data) != sum {
+		return nil, false, fmt.Errorf("%w: its checksum is another", errCopyUnread)
+	}
+	return data, true, nil
 }
+
+// copyAt is where keep writes the content sum down.
+func copyAt(dir, sum string) string { return filepath.Join(dir, keptDir, sum) }
 
 func dropKept(dir string) { _ = os.RemoveAll(filepath.Join(dir, keptDir)) }
 
