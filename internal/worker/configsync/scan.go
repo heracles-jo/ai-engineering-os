@@ -403,7 +403,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			}
 			_, platform := l.Files[p]
 			_, conflicting := l.Conflicts[p]
-			if now == absent && cased[fold(p)] && (l.Held[p] || conflicting && !platform) {
+			if now == absent && (l.Held[p] || conflicting && !platform) {
 				// Nothing is here in any case the file system takes for this
 				// name: where it takes none, what the walk came by under
 				// another case is what was held (ADR-016 decision 6), or was
@@ -465,10 +465,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// What was held, or in conflict with its removal from the scope, is not
 	// published by the name it has now: nobody asked for that. All that is
 	// there, in any case, is held (Codex round 14, R15-H4), and the name says
-	// nothing more, but for a directory in its place: that is of the name. A
-	// held name nothing is at in any case stays: what waits may come back.
+	// nothing more, but for a directory in its place: that is of the name.
 	for p := range moved {
-		t.goesOver(l, p, walked)
+		l.goesOver(p, walked)
 		for q := range dirs {
 			if l.Held[p] && covers(p, q) && covers(q, p) {
 				l.Held[q], found[q] = true, unsafe
@@ -508,13 +507,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	sort.Strings(lc.missing)
 
-	// A file is no longer held where another is read at its name since it was
-	// gone (fresh), or one at a name the revision has a file for: it is in place,
-	// or in conflict. This is where a hold ends, by what was seen; else the user
-	// ends it (Add). A conflict is over when the file is what the revision has
-	// for it.
+	// A held file that is gone is no longer held, nor is one that is read at a
+	// name the revision has a file for: it is in place, or in conflict. This is
+	// where a hold ends, by what was seen; else the user ends it (Add). A
+	// conflict is over when the file is what the revision has for it.
 	for p := range l.Held {
-		if _, platform := l.Files[p]; found[p] != absent && found[p] != unsafe && (platform || t.fresh(p, p, found[p])) {
+		if _, platform := l.Files[p]; found[p] == absent || platform && found[p] != unsafe {
 			delete(l.Held, p)
 			changed = true
 		}
@@ -741,19 +739,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				t.last[p] = sighting{id: id, ids: t.ids}
 			}
 		}
-		for p := range l.Held {
-			was, seen := t.last[p]
-			switch now := found[p]; {
-			case now == absent || dirs[p]:
-				was.gone = true
-			case now == unsafe:
-				was = sighting{} // and so from now on: what waits is not known
-			case !seen || was.sum != "":
-				was = sighting{id: t.ids[p], sum: now}
-			}
-			t.last[p] = was
-		}
-		maps.DeleteFunc(t.last, func(p string, _ sighting) bool { return l.Files[p] == absent && !l.Held[p] })
+		maps.DeleteFunc(t.last, func(p string, _ sighting) bool { return l.Files[p] == absent })
 	}
 
 	if l.Drift != lc.drift || l.Pending != len(lc.changes) || l.Unsynced != len(lc.unsynced) || !sameText(l.Why, lc.unsynced) {
@@ -764,11 +750,11 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 }
 
 // goesOver has what a walk found under the name p in any case, or below it,
-// held in l, but for the files of the revision, and for what is fresh: a word of
-// the record on a name nothing is at any more (ADR-016 decision 6).
-func (t tree) goesOver(l *ledger, p string, walked map[string]string) {
-	for q, now := range walked {
-		if _, platform := l.Files[q]; !platform && covers(p, q) && !t.fresh(p, q, now) {
+// held, but for the files of the revision: a word of the record on a name
+// nothing is at any more (ADR-016 decision 6).
+func (l *ledger) goesOver(p string, walked map[string]string) {
+	for q := range walked {
+		if _, platform := l.Files[q]; !platform && covers(p, q) {
 			if l.Held == nil {
 				l.Held = map[string]bool{}
 			}
@@ -777,27 +763,14 @@ func (t tree) goesOver(l *ledger, p string, walked map[string]string) {
 	}
 }
 
-// fresh says that what is found at q now, at the held name p or below it, is
-// not what waits at p, but a new file: a look saw since that p had no file, and
-// this has neither its content nor its identity. What waits may be anything where
-// it could not be read, or was gone already when the process began; and so may
-// what cannot be read now.
-func (t tree) fresh(p, q, now string) bool {
-	was := t.last[p]
-	return was.gone && was.sum != "" && now != was.sum && now != unsafe && t.ids[q] != was.id
-}
-
 // sighting is what the surveys remember of a file of the revision: its identity
 // in the last one that found it, those of all files there were then, by name
 // (one map for all), and, once it was gone from its path, the held name it was
-// found at. Of a held name: the identity and the content of the file that waits
-// (no content where that is not known), and whether it is gone since.
+// found at.
 type sighting struct {
-	id   string
-	ids  map[string]string
-	at   string
-	sum  string
-	gone bool
+	id  string
+	ids map[string]string
+	at  string
 }
 
 // heldAt is the held name at which the file is now that the revision has at p

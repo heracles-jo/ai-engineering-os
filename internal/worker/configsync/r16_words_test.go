@@ -165,8 +165,7 @@ func TestR16NoWordLetsARenamedFileGoUnasked(t *testing.T) {
 // the directory that was here from the start, and what is in it is held,
 // whether a file was read at the name before or not, and whether a revision
 // comes or not (Codex R15-H4 in round 16). Once a look saw nothing at the name,
-// a directory made there is new, and its files go, if it was a file that was read
-// there before: else it may be that directory, moved away and back.
+// a directory made there is new, and its files go.
 func TestR16ADirectoryAtAHeldName(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
@@ -198,7 +197,7 @@ func TestR16ADirectoryAtAHeldName(t *testing.T) {
 					sent = e.plane.sentFiles(t, 0)
 				}
 				l := e.ledger(e.personal)
-				if goes := meanwhile == "a look" && read; (sent["w.md/x.md"] == "new\n") != goes || l.Held["w.md/x.md"] == goes {
+				if goes := meanwhile == "a look"; (sent["w.md/x.md"] == "new\n") != goes || l.Held["w.md/x.md"] == goes {
 					t.Errorf("published %q, held %v, the status says %v", sent, l.Held, l.Why)
 				}
 			})

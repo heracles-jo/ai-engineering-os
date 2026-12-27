@@ -206,8 +206,8 @@ type Options struct {
 
 // Memory is what the looks of a Syncer found of the changes of its
 // directory, and since when (Syncer.ages), and where they last saw each file of
-// the revision, and each that waits (Syncer.last), kept for the next Syncer of
-// the same process: one made for another connection does not begin the quiet
+// the revision (Syncer.last), kept for the next Syncer of the
+// same process: one made for another connection does not begin the quiet
 // time of every change again (N4). It is not written to the disk: a
 // process that starts begins it again (ADR-037 C). Where a look's stamp
 // cannot tell a file written again (stampsTell), it is not kept.
@@ -294,7 +294,7 @@ type Syncer struct {
 	// folded is folds, by scope.
 	folded map[string]map[string][]string
 	// last is, by scope, what the surveys remember of the files of its
-	// revision (tree.heldAt) and of those that are held (tree.fresh).
+	// revision (tree.heldAt).
 	last map[string]map[string]sighting
 	// unsureAge is the age a change must have that puts a file at its
 	// path: New and Run make it the unsure time of Run; tests that call
@@ -2535,7 +2535,7 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 				}
 				maps.DeleteFunc(here, func(p, _ string) bool { return l.Files[p] != absent })
 			}
-			t.goesOver(&next, c.Path, here)
+			next.goesOver(c.Path, here)
 		}
 		// One that both sides changed again is judged below. The look that
 		// follows makes the other side of the rest what the revision has now,

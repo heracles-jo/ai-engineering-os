@@ -284,9 +284,6 @@ func TestR14ADirectoryRenamedByCaseWhileARevisionComesIn(t *testing.T) {
 					}
 				}
 				l := e.ledger(e.personal)
-				// (A name nothing is at stays on the record, and waits for
-				// what may come back to it: TestAHeldFileComesBack.)
-				maps.DeleteFunc(l.Held, func(p string, _ bool) bool { return fileHoldsOrNone(e.path("personal"), p) == "" })
 				if !maps.Equal(l.Held, held) {
 					t.Errorf("held %v, want %v", l.Held, held)
 				}
