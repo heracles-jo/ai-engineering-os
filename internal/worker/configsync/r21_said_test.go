@@ -115,7 +115,7 @@ func TestR21WhatIsNotKnownOfWhatWasLeft(t *testing.T) {
 	t.Parallel()
 	for _, code := range []string{UnsupportedFileSystem, NoBirthTime, MarkIsDirectory} {
 		got := Unsupported{Code: code, Dir: "d", Journal: true, Unread: "configsync: why", Staged: true, StagedUnseen: true}.Error()
-		if strings.Contains(got, "did not end") || strings.Contains(got, "files in "+tmpDir) || !strings.Contains(got, "which this Worker does not read") || !strings.Contains(got, "could not be looked at") {
+		if strings.Contains(got, "did not end") || strings.Contains(got, "files in "+tmpDir) || !strings.Contains(got, "which this Worker does not take up") || !strings.Contains(got, "could not be looked at") {
 			t.Errorf("%s: %s", code, got)
 		}
 	}

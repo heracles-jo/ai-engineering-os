@@ -175,10 +175,10 @@ func TestD29TheQuestionIsNotAskedThroughALink(t *testing.T) {
 
 // refusedText is what a person reads of a refused scope, word for word
 // (config status and the commands; RECOVERY.md quotes it).
-func refusedText(dir string, left bool) string {
+func refusedText(dir string, left ...string) string {
 	s := dir + " is not synced (scope.unsupported_filesystem): the file system there cannot exchange two files in one step or rename a file without replacing another, or part of the directory is on another volume. Without that the Worker cannot keep a file that is saved at the moment it puts another in its place, so it does nothing in this directory: nothing is applied, published or removed, and everything in it is left as it is."
-	if left {
-		s += " What an earlier run left there (an application that did not end, files in .aeos-tmp) is left untouched as well."
+	if len(left) > 0 {
+		s += " What an earlier run left there (" + strings.Join(left, ", ") + ") is left untouched as well."
 	}
 	return s + " To sync it, put the Worker's sync directory (--sync-dir) on a local volume whose file system does both (for example APFS on macOS, ext4 on Linux) and start the Worker again."
 }
@@ -248,7 +248,7 @@ func TestD29AScopeWithoutAnExchangeIsRefused(t *testing.T) {
 	if st.Unsupported == nil {
 		t.Fatalf("config status does not say the scope is refused: %+v", st)
 	}
-	if got, want := st.Unsupported.Error(), refusedText(e.path("personal"), false); got != want {
+	if got, want := st.Unsupported.Error(), refusedText(e.path("personal")); got != want {
 		t.Fatalf("the status says:\n%s\nwant:\n%s", got, want)
 	}
 	if st.Unsupported.Code != UnsupportedFileSystem || st.Unsupported.Kind != "user" || st.Unsupported.ScopeID != e.personal.ID {
@@ -359,7 +359,7 @@ func TestD29WhatAnEarlierRunLeftInARefusedScopeIsUntouched(t *testing.T) {
 	if st.Unsupported == nil || !st.Unsupported.Journal || !st.Unsupported.Staged {
 		t.Fatalf("the status does not say what is left there: %+v", st.Unsupported)
 	}
-	if got, want := st.Unsupported.Error(), refusedText(e.path("personal"), true); got != want {
+	if got, want := st.Unsupported.Error(), refusedText(e.path("personal"), "an application that did not end", "files in .aeos-tmp"); got != want {
 		t.Fatalf("the status says:\n%s\nwant:\n%s", got, want)
 	}
 	if got := sink.refusals(); len(got) != 1 || !strings.HasSuffix(got[0], "journalLeft=true stagingLeft=true") {
@@ -439,7 +439,7 @@ func TestD29ACommandChangesNothingInARefusedScope(t *testing.T) {
 	if err := Resolve(ctx, e.stateDir, "a.md", false); !errors.As(err, &refused) {
 		t.Fatalf("config resolve: %v, want the refusal", err)
 	}
-	if got, want := refused.Error(), refusedText(target, false); got != want {
+	if got, want := refused.Error(), refusedText(target); got != want {
 		t.Fatalf("the command says:\n%s\nwant:\n%s", got, want)
 	}
 	if _, err := Add(ctx, e.stateDir, []string{"a.md"}, false); !errors.As(err, &refused) {

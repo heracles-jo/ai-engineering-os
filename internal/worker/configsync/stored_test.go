@@ -625,13 +625,17 @@ func TestStoredWhatAnEarlierBuildLeftInARefusedScopeIsLeft(t *testing.T) {
 					if st.Unsupported == nil || !st.Unsupported.Journal || !st.Unsupported.Staged {
 						t.Fatalf("the status does not say what is left there: %+v", st.Unsupported)
 					}
-					if got, want := st.Unsupported.Error(), refusedText(target, true); got != want {
+					// No journal of these builds is taken up, whatever it
+					// tells of: 2 to 4 are not read, and one of version 1 does
+					// not say what was done (loadJournal).
+					want := refusedText(target, "the journal of an application, which this Worker does not take up", "files in "+tmpDir)
+					if got := st.Unsupported.Error(); got != want {
 						t.Fatalf("the status says:\n%s\nwant:\n%s", got, want)
 					}
 					ctx := context.Background()
 					var refused Unsupported
 					for _, mine := range []bool{false, true} {
-						if _, err := ResolveIn(ctx, e.stateDir, in, "a.md", mine); !errors.As(err, &refused) || refused.Error() != refusedText(target, true) {
+						if _, err := ResolveIn(ctx, e.stateDir, in, "a.md", mine); !errors.As(err, &refused) || refused.Error() != want {
 							t.Fatalf("resolve, mine %v: %v, want the refusal", mine, err)
 						}
 					}

@@ -383,7 +383,7 @@ func (u Unsupported) Error() string {
 	case u.Ended:
 		left = append(left, "the journal of an application that ended")
 	case u.Unread != "":
-		left = append(left, "the journal of an application, which this Worker does not read")
+		left = append(left, "the journal of an application, which this Worker does not take up")
 	case u.Journal:
 		left = append(left, "an application that did not end")
 	}
