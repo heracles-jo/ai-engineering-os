@@ -478,3 +478,44 @@ func TestR15TheStatusOfAScopeWithoutItsDirectory(t *testing.T) {
 		}
 	}
 }
+
+// A revision removes a file where a link stands now, or whose directory gave
+// way to a file or a link. That is seen, and is no file nobody can read:
+// nothing is held for it, and a file the user makes there later is new.
+func TestR15WhatIsNoFileIsNotHeldForOneRemovedThere(t *testing.T) {
+	t.Parallel()
+	for _, now := range []string{"a link", "a file above it", "a link above it"} {
+		t.Run(now, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, map[string]string{"d/a.md": "A\n", "z.md": "z\n"})
+			e.looks(2)
+			at := e.path("personal/d")
+			if now == "a link" {
+				at += "/a.md"
+			}
+			if err := os.RemoveAll(at); err != nil {
+				t.Fatal(err)
+			}
+			if now == "a file above it" {
+				e.write("personal/d", "D\n")
+			} else if err := os.Symlink(t.TempDir(), at); err != nil {
+				t.Fatal(err)
+			}
+			e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+			e.mustOnce()
+			if l := e.ledger(e.personal); len(l.Held) != 0 {
+				t.Errorf("held %v", l.Held)
+			}
+			if err := os.Remove(at); err != nil {
+				t.Fatal(err)
+			}
+			e.write("personal/d/a.md", "new\n")
+			e.looks(4)
+			if got := e.plane.sentFiles(t, len(e.plane.published)-1); got["d/a.md"] != "new\n" {
+				t.Errorf("sent %v", got)
+			}
+		})
+	}
+}

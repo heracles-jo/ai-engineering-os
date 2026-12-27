@@ -56,10 +56,10 @@ type tree struct {
 	// records it, and flushes those names before the journal goes
 	// (conclude).
 	keeping func(p string) error
-	// saw, when set, is told every reading of a path of the scope that
-	// succeeded, by every function that reads one (measure, readStamped,
-	// pin): what was found there (the SHA-256 of a file, absent, unsafe),
-	// and the stamp of the file read. The ages of changes rest on it
+	// saw, when set, is told every reading of a path of the scope, by every
+	// function that reads one (measure, readStamped, pin): what was found
+	// there (the SHA-256 of a file, absent, unsafe, which is also said of a
+	// file whose reading did not end), and the stamp of the file read. The ages of changes rest on it
 	// (Syncer.saw), so what the reader makes of the reading, or that it
 	// fails after it, makes no difference to them (Codex R9-M3).
 	saw func(t tree, p, found string, stamp fileStamp)
@@ -679,8 +679,12 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 				// The revision removes a file. Where nobody can say what it
 				// holds here, it is not new when it can be read again
 				// (stray).
-				if out.stray[p], err = t.unreadable(p); err != nil {
+				unread, err := t.unreadable(p)
+				if err != nil {
 					return outcome{}, err
+				}
+				if unread {
+					out.stray[p] = true
 				}
 			}
 		case own && now == was:

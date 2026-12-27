@@ -1361,9 +1361,10 @@ func (s *Syncer) aged(scopeID string, lc local) map[string]pathAge {
 	return ages
 }
 
-// saw is told every reading of a path of a scope that succeeded, whoever
-// read it and whatever became of what it was read for (tree.saw): found is
-// what was at the path p, stamp the file's. A change that was found to be
+// saw is told every reading of a path of a scope, whoever read it and
+// whatever became of what it was read for (tree.saw): found is what was at
+// the path p, stamp the file's; unsafe, which no change is, where the
+// reading did not end. A change that was found to be
 // something else did not stay, and its age ends: a file with other content,
 // or with the same in a file that is another or was written again
 // (pathAge.stamp); a removal where something is.
