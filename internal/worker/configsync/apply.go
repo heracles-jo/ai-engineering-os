@@ -450,22 +450,23 @@ func (s *spelling) way(name string) (int, error) {
 	return spelled, nil
 }
 
+// at tells how the name is spelled that look found now at: a file (of), or
+// nothing (way).
+func (s *spelling) at(name, now string) (int, error) {
+	if now == absent {
+		return s.way(name)
+	}
+	return s.of(name)
+}
+
 // fit takes what look found at name, a file or nothing, for unsafe when
 // it is not at name itself: a file under another spelling of name, or
 // nothing at all under a directory of another spelling.
 func (s *spelling) fit(name, now string) (string, error) {
-	var (
-		how int
-		err error
-	)
-	switch now {
-	case unsafe:
+	if now == unsafe {
 		return unsafe, nil
-	case absent:
-		how, err = s.way(name)
-	default:
-		how, err = s.of(name)
 	}
+	how, err := s.at(name, now)
 	if err != nil {
 		return "", err
 	}
@@ -529,8 +530,12 @@ func (s *spelling) list(dir string) (map[string]bool, error) {
 
 // both is a file that was changed in the directory and in the revision to
 // follow, in different ways: now is what the directory holds, was what
-// the applied revision has, want what the new one has.
-type both struct{ path, now, was, want string }
+// the applied revision has, want what the new one has. respelled says its
+// name is spelled otherwise here: nothing is written at path (see plan).
+type both struct {
+	path, now, was, want string
+	respelled            bool
+}
 
 // outcome is what comparing the directory with two revisions finds.
 type outcome struct {
@@ -582,13 +587,21 @@ type outcome struct {
 // unplaced are the files of applied that were never put in the directory
 // (see ledger.Unplaced): nothing there was made from what applied has.
 //
-// A file that is in the directory under another spelling of its name is
-// not the file of this path: something else is in its place, as a link
-// would be. So it is with a path that a file of applied lies on the way
-// of, when a revision makes a file a directory, a directory a file, or
-// renames a file to another spelling: the old file goes with this
-// application, the new one is blocked, and the look that follows writes
-// it (ledger.Unplaced). A file is not written under a directory of
+// Where the file system takes names that differ in case for one, a file
+// that was put here and has another case now, by its own name or that of a
+// directory above it, is here: it was renamed, which is a change made here
+// (respelled). It holds what it holds; it is never "as applied left it", and
+// nothing is written, or removed, through another spelling of its name. So
+// a revision that changes or removes it meets a change of this PC, and one
+// that leaves it as it was, or has what it holds, does not. Nothing is here
+// only where the name leads to nothing, in any case.
+//
+// A file no revision put here is not the file of the path: something else is
+// in its place, as a link would be. So it is with a path that a file of
+// applied lies on the way of, when a revision makes a file a directory, a
+// directory a file, or renames a file to another spelling: the old file goes
+// with this application, the new one is blocked, and the look that follows
+// writes it (ledger.Unplaced). A file is not written under a directory of
 // another spelling either: it would be found under that name, and be
 // missing under its own.
 //
@@ -640,40 +653,26 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 			out.kept[p] = true
 			continue
 		}
+		respelled := false
 		if now != absent || want != absent {
-			// A file under another spelling is another file, and a
-			// file to write is not written under another directory.
-			read := now
 			if err := t.check("spell", p); err != nil {
 				return outcome{}, err
 			}
-			if now, err = sp.fit(p, now); err != nil {
-				return outcome{}, err
-			}
-			if own && now == unsafe && read != unsafe && was != absent && !unplaced[p] {
-				// A file that was put here, whose name or a directory
-				// above it is spelled otherwise now: under this name it is
-				// gone, as the survey says too, whether the file is there
-				// under the other or not. (Not where a directory cannot be
-				// listed: the spelling is not known then.)
-				named := sp.of
-				if read == absent {
-					named = sp.way
-				}
-				how, err := named(p)
-				if err != nil {
+			how := spelled
+			if now != unsafe {
+				if how, err = sp.at(p, now); err != nil {
 					return outcome{}, err
 				}
-				if how == aliased {
-					now = absent
-					if want == absent {
-						// The revision removes it, and the file, if it is
-						// here, was here before: it is not new under the
-						// name it has, nor under this one once the names
-						// agree (stray; Codex R15-H7).
-						out.stray[p] = true
-					}
-				}
+			}
+			switch {
+			case how == spelled:
+			case how == aliased && own && was != absent && !unplaced[p]:
+				respelled = now != absent
+			default:
+				// Another file is here, or a file to write would lie in
+				// another directory; or the spelling is not known, where a
+				// directory cannot be listed.
+				now = unsafe
 			}
 		}
 		if unplaced[p] && now != unsafe && now != was {
@@ -705,12 +704,12 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 					out.stray[p] = true
 				}
 			}
-		case own && now == was:
+		case own && now == was && !respelled:
 			out.changes = append(out.changes, change{Path: p, Before: now, After: want})
 		case own && want == was:
 			out.kept[p] = true
 		case own:
-			out.both = append(out.both, both{path: p, now: now, was: was, want: want})
+			out.both = append(out.both, both{path: p, now: now, was: was, want: want, respelled: respelled})
 		case want == "":
 			// No longer in the revision. It goes if it is as the
 			// platform left it; otherwise it is the user's now.

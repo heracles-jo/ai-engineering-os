@@ -2375,7 +2375,7 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		}
 		for _, b := range found.both {
 			before, conflicting := l.Conflicts[b.path]
-			mergeable := !conflicting && !l.Held[b.path] && b.now != absent && b.was != absent && b.want != absent
+			mergeable := !conflicting && !b.respelled && !l.Held[b.path] && b.now != absent && b.was != absent && b.want != absent
 			if _, sent := took.changes()[b.path]; sent {
 				// What both started from is what this PC sent, which
 				// the Worker does not hold as a revision's file: the

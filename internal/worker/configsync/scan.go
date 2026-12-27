@@ -348,10 +348,14 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	//
 	// A file that is found though it is not listed is there under
 	// another spelling ("Foo" for "foo", where the file system takes
-	// one for the other): it was renamed, the walk came by it under the
-	// name it has now, and under this one it is gone. Unless the Worker
-	// never put the file of this name here: then something is in its
-	// way.
+	// one for the other): it was renamed, and the walk came by it under the
+	// name it has now. A revision of what is here has it under that name,
+	// and not under this one; but it is here, and what the record says of
+	// this name goes by what it holds (respelled). Unless the Worker never
+	// put the file of this name here: then something is in its way. Or
+	// unless no name the walk came by is this one but for case: the file
+	// system takes more for one name than the rules of a revision do ("ss"
+	// and "ß"), and then nothing can be said of it.
 	sp := t.sp
 	//
 	// So is one with a directory in its place, which was walked: the file is
@@ -360,7 +364,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// this directory all the while. (One that cannot be listed is listed as
 	// such by the walk, and says nothing.) A name of the revision, or one the
 	// user is to resolve, says that a directory stands there.
-	moved := map[string]bool{} // names nobody asked to publish that what is there now has under others
+	moved := map[string]bool{}       // names nobody asked to publish that what is there now has under others
+	respelled := map[string]string{} // what the other files hold that have a known name in another case
+	folded := make(map[string]bool, len(walked))
+	for q := range walked {
+		folded[strings.ToLower(q)] = true
+	}
 	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), l.waiting(), keys(l.RefusedFiles)} {
 		for p := range known {
 			if _, listed := found[p]; listed {
@@ -392,11 +401,13 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 					return local{}, false, err
 				case how == spelled:
 					// It came to be since the walk.
-				case how == aliased && !l.Unplaced[p]:
-					now = absent
+				case how == aliased && !l.Unplaced[p] && !l.marks(p) && folded[strings.ToLower(p)]:
 					if l.Held[p] || conflicting && !platform {
 						moved[p] = true
+					} else {
+						respelled[p] = now
 					}
+					now = absent
 				default:
 					now = unsafe
 				}
@@ -475,6 +486,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		// of what it is (Codex R15-H2); the conflict stays as it stands.
 		mine, theirs := c.Mine, l.Files[p]
 		now := found[p]
+		if holds := respelled[p]; holds != "" {
+			now = holds
+		}
 		if now != unsafe {
 			mine = now
 		}
