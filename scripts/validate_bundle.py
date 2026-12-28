@@ -53,7 +53,7 @@ assert len({v['operationId'] for path in spec['paths'].values() for v in path.va
 # - the lines at the left edge are the keys in TOP, and jobs: is the last;
 # - a job is its id, then name:, then runs-on:, one line each. The name says
 #   the platform and the runner must be the one for it, so the macOS job
-#   cannot be moved to Linux. The two names in NAMED must exist. runs-on is
+#   cannot be moved to Linux. The names in NAMED must exist. runs-on is
 #   written nowhere else;
 # - uses is written in the line of a step alone, with an action of another
 #   repository by a full commit id and the release of that id after it;
@@ -67,7 +67,7 @@ assert len({v['operationId'] for path in spec['paths'].values() for v in path.va
 # failure is swallowed, a step that was taken out, a key that is spelled with
 # an escape, or whether the commit id is the release the comment names.
 RUNNERS={'linux amd64 (':'ubuntu-24.04','macos arm64 (':'macos-15'}
-NAMED=('linux amd64 (go, web, docs)','macos arm64 (go)')
+NAMED=('linux amd64 (go, web, docs)','macos arm64 (go)','macos arm64 (configsync)')
 TOP=('name','on','permissions','concurrency','defaults','env','jobs')
 PIN=r' [A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+'
 REFUSED=(('continue-on-error','lets a failed check pass'),
