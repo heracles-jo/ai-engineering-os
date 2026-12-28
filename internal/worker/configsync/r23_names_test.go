@@ -166,3 +166,38 @@ func TestR23AFileThatWasAgreedIsEditedAsAny(t *testing.T) {
 		}
 	}
 }
+
+// The same where the application failed more than once: its next file has the
+// name in withdrawn, and the name of the one the user has is in a directory of
+// its own in the kept one, where it holds back as much.
+func TestR23AFileTakenBackBeforeTheLastIsLetGoOfToo(t *testing.T) {
+	t.Parallel()
+	base := map[string]string{"z.md": "z\n", "zz/a.md": "a\n"}
+	e, done := newEnv(t), false
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, base)
+	e.looks(2)
+	end := e.failing("personal")
+	e.syncer.fault = func(step, p string) error {
+		if step == "after" && p == "n.md" && !done {
+			done = true
+			return linked("n.md", "mine.md")(e)
+		}
+		return nil
+	}
+	e.plane.publish(e.personal, with(base, "n.md", "taken back\n", "zz/new.md", "n\n"))
+	e.someLooks(3)
+	e.syncer.fault = nil
+	end()
+	if at := asideWith(t, e.path("personal"), "taken back\n"); !slices.ContainsFunc(at, func(p string) bool { return !strings.HasPrefix(p, "withdrawn/") }) {
+		t.Fatalf("it is kept at %v: the test does not run what it names", at)
+	}
+	e.plane.publish(e.personal, with(base, "mine.md", "taken back\n"))
+	e.looks(2)
+	e.nothingPublished()
+	e.write("personal/mine.md", "taken back\nand an edit\n")
+	e.looks(3)
+	if got := e.sentOf()["mine.md"]; got != "taken back\nand an edit\n" {
+		t.Errorf("published %v, uncertain %v", e.sentOf(), e.ledger(e.personal).Uncertain)
+	}
+}

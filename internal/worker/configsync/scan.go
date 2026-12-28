@@ -619,9 +619,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	for p, has := range l.Files {
 		agreed[t.ids[p]] = agreed[t.ids[p]] || found[p] == has && !l.waits(p)
 	}
-	_ = fs.WalkDir(t.root.FS(), withdrawnDir, func(name string, d fs.DirEntry, err error) error {
-		if err == nil && d.Type().IsRegular() {
-			if file, err := t.entry(name); err == nil && file.ID != "" && agreed[file.ID] {
+	_ = fs.WalkDir(t.root.FS(), asideDir, func(name string, d fs.DirEntry, err error) error {
+		switch {
+		case err == nil && name == removedDir:
+			return fs.SkipDir // what is there holds nothing back (sharing)
+		case err == nil && d.Type().IsRegular():
+			if file, err := t.entry(name); err == nil && file.names > 1 && agreed[file.ID] {
 				_, _ = t.release(name)
 			}
 		}
