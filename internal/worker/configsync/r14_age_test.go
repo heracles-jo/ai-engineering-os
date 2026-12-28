@@ -119,6 +119,18 @@ func TestR14NoReadingIsForgotten(t *testing.T) {
 			if sent() != 0 {
 				t.Fatal("the half was published 4 s after it was written again")
 			}
+			if how == "by a plan, at another name of the same file" {
+				// The other name is in conflict now, so nothing of the file goes out
+				// before its user says so of both (besides).
+				if !q.ledger(q.personal).marks(name) {
+					t.Fatalf("%s does not wait with its other name: %v", name, q.unsynced())
+				}
+				for p, mine := range map[string]bool{"a.md": false, name: true} {
+					if err := Resolve(t.Context(), q.stateDir, p, mine); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
 			for range 3 {
 				q.c.pass(defaultTiming.unsure)
 				q.glance()

@@ -417,10 +417,11 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 		for _, u := range sc.Uncertain {
 			uncertain[u.Path] = u
 		}
-		conflicts, said := 0, map[string]bool{}
+		conflicts, said, gone := 0, map[string]bool{}, false
 		for _, c := range sc.Conflicts {
 			if u, waits := uncertain[c.Path]; waits {
 				fmt.Fprintf(out, "  uncertain, in %s: %s (%s)\n", sc.Name, c.Path, holds(c, u))
+				gone = gone || sc.Name == configsync.ScopePersonal && !u.NoFile && c.Mine == "" && c.Theirs != ""
 				continue
 			}
 			conflicts++
@@ -446,8 +447,8 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 				why = saidOfHeld
 			} else if at := configsync.MovedTo(why); at != "" {
 				// What is known, and no more: that the user moved the file is
-				// what it looks like (ADR-037, limit 29).
-				why = fmt.Sprintf("gone here; %s, which waits, may be that file, so this removal waits: after 'config add %s' both can be published (where that says that it is the same file as another one, do what it says), and once %s is deleted, or moved out of the directory, the removal", at, at, at)
+				// what it looks like (ADR-037).
+				why = fmt.Sprintf("gone here, and %s, which waits, looks like that file: if it is still gone at the Worker's next look, it is uncertain, and nothing is removed on the other PCs before you say so", at)
 			}
 			fmt.Fprintf(out, "  not sent: %s (%s)\n", p, why)
 		}
@@ -456,6 +457,9 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 		}
 		if len(uncertain) > 0 {
 			fmt.Fprintf(out, "  What is uncertain is neither published nor written over. Say which stays with 'config resolve --%s --mine|--theirs <path>'.\n", sc.Name)
+			if gone {
+				fmt.Fprintln(out, "  Of one that is not here, --mine removes it on the other PCs too, and --theirs writes it here again. If you moved it to a name that is held back, that name is published only by 'config add'.")
+			}
 		}
 		describeKept(out, sc)
 	}

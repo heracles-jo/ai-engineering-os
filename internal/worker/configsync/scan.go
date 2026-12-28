@@ -308,7 +308,7 @@ const (
 	whyMoving = "file.changing"
 	// whyMoved, with the name after it: the file is gone from its path, and
 	// is held at that name. The first look after a start goes by it, and only
-	// so that the removal waits on (heldAt).
+	// so that the removal waits on (wentTo).
 	whyMoved = "file.moved:"
 )
 
@@ -360,7 +360,11 @@ func (lc local) only(paths map[string]bool) local {
 func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	t.sp = t.spelling() // the names of a directory are listed once, for the ages too (saw)
 	t.ids = map[string]string{}
-	before := maps.Clone(l.Held)
+	before := maps.Clone(l.Held) // and what is marked: the names that waited
+	if before == nil {
+		before = map[string]bool{}
+	}
+	maps.Copy(before, l.waiting())
 	found, sizes, dirs, unseen, err := t.walk()
 	if err != nil {
 		return local{}, false, err
@@ -578,31 +582,40 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		changed = true
 	}
 
-	// A new path that is another name of a file that waits, waits with it
-	// (sharing). Where that cannot be told now it is not sent now.
-	//
-	// So does a path of the revision with other content than it has there,
-	// where that is a file the Worker took back or keeps (Codex R15-H5): it is
-	// marked, as where the taking back finds it there (holdElsewhere). What is
-	// held is not asked for it: a held file that was here before the Worker may
-	// be a link of an agreed one.
-	untold := map[string]bool{}
-	for p, now := range found {
-		has, platform := l.Files[p]
+	// What a look marks itself (below) is a path of which something would have gone
+	// out that is not to, and it says so by the revision's own content on both sides.
+	// Where the path holds that again there is nothing to send, and nobody has
+	// anything to decide: the mark ends. (One an application left, between two
+	// contents, waits for its user whatever the path holds: owner decision 28.)
+	for p, c := range l.Uncertain {
+		if c.Base != absent && c.Base == c.Theirs && c.Base == l.Files[p] && c.Base == found[p] {
+			delete(l.Uncertain, p)
+			changed = true
+		}
+	}
+
+	// Nothing of a file goes out while another name of it waits (besides): a new
+	// path waits with it, held; a path of the revision with other content than it
+	// has there is marked; and where nobody can tell, neither is sent now. cleared
+	// is which file was found free at each path: what is read below is that one.
+	cleared, untold := map[string]string{}, map[string]bool{}
+	who := t.whoWaits(l)
+	for _, p := range slices.Sorted(maps.Keys(found)) {
+		now, has := found[p], l.Files[p]
+		_, platform := l.Files[p]
 		_, conflicting := l.Conflicts[p]
 		if now == has || conflicting || now == absent || now == unsafe || l.Held[p] || l.waits(p) {
 			continue
 		}
-		among := l
-		if platform {
-			among = &ledger{}
-		}
-		if with, err := t.sharing(among, p, nil); err != nil {
+		id, name, err := t.besides(p, nil, who)
+		switch cleared[p] = id; {
+		case err != nil:
 			untold[p] = true
-		} else if with != "" && platform {
+		case name == "":
+		case platform:
 			l.mark(map[string]conflict{p: {Base: has, Mine: now, Theirs: has}}, in)
 			changed = true
-		} else if with != "" {
+		default:
 			if l.Held == nil {
 				l.Held = map[string]bool{}
 			}
@@ -621,26 +634,22 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	sort.Strings(paths)
 
-	// The held files by what tells them (heldAt): their identity (byID), those
-	// that are held since this look first, and of these the content, where no new
-	// file that is not held has it too.
-	held := map[string][]string{}
-	for _, was := range []bool{false, true} {
-		for _, p := range slices.Sorted(maps.Keys(l.Held)) {
-			if before[p] != was || found[p] == absent {
-				continue
-			}
-			if !was {
-				held[found[p]] = append(held[found[p]], p)
-			}
-			if id := t.ids[p]; id != "" {
-				held[byID+id] = append(held[byID+id], p)
-			}
+	// The names that wait and hold something, for the removals (wentTo); and of
+	// those that wait since this look the content, where no new file that goes out
+	// has it too.
+	var wait []string
+	since := map[string]string{}
+	for _, p := range slices.Sorted(maps.Keys(found)) {
+		if found[p] == absent || !l.Held[p] && !l.marks(p) {
+			continue
+		}
+		if wait = append(wait, p); !before[p] && since[found[p]] == "" {
+			since[found[p]] = p
 		}
 	}
 	for p, sum := range found {
 		if l.Files[p] == absent && !l.Held[p] {
-			delete(held, sum)
+			delete(since, sum)
 		}
 	}
 
@@ -689,7 +698,17 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			// Never here, so not removed: it is written (missing).
 			continue
 		case now == absent:
-			if at := t.heldAt(p, l, held, found, before); at != "" {
+			// The other PCs would lose a file its user only moved to where it
+			// waits. Seen so in two looks running (a program that saves by
+			// moving the file aside is done by then), whatever became of it
+			// since: the path waits for its user.
+			if MovedTo(t.why[p]) != "" {
+				l.mark(map[string]conflict{p: {Base: was, Mine: absent, Theirs: was}}, in)
+				delete(t.last, p) // the user's word is the last on it
+				changed = true
+				continue
+			}
+			if at := t.wentTo(p, wait, since[was]); at != "" {
 				lc.unsynced[p] = whyMoved + at
 				continue
 			}
@@ -719,7 +738,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			return local{}, false, err
 		}
 		data, sum, stamp, err := t.readStamped(p)
-		if err != nil || sum != now {
+		if err != nil || sum != now || stamp.id != cleared[p] {
 			lc.unsynced[p] = whyMoving
 			lc.moving = true
 			continue
@@ -806,66 +825,30 @@ func (l *ledger) goesOver(p string, walked map[string]string) {
 }
 
 // sighting is what the surveys remember of a file of the revision: its identity
-// in the last one that found it (where it is held once it was gone from its path,
-// in that one), those of all files there were when it was last at its path, by
-// name (one map for all), and the held name it was found at.
+// in the last one that found it at its path, and those of all files there were
+// then, by name (one map for all).
 type sighting struct {
 	id  string
 	ids map[string]string
-	at  string
 }
 
-// heldAt is the held name at which the file is now that the revision has at p
-// and that is gone from there, "" for none. The removal of p waits as long:
-// nobody asked to publish the file under that name, whatever it is held for (it
-// was moved onto a held name or into a held directory, or it is another name of
-// something that waits), and the other PCs would lose it. Added, both go out
-// together; deleted there, or moved on, the removal goes.
-//
-// It is the file with the identity that was last seen at p, unless it had the
-// other name already then (a hard link, and p was deleted); it stays that file
-// however it is saved. Where the name it was found at is gone, and no other has
-// that identity, it may be whatever is held since this look (not in before): it
-// was saved as it was moved on, or moved on before anybody saw which file it
-// was. Nobody can tell, so the removal waits, and the status names that file
-// (Codex R17-H4; ADR-037). Where nothing is remembered, in the first look after a
-// start, it is what the last look said it is (whyMoved), as long as that name is
-// held and something is there: a record that says anything else says nothing.
-// Else it is one that is held since this look and has the content that the
-// revision has at p, if no other new file has that. (A held copy that was there
-// before keeps nothing back: p was deleted. What was moved onto a held name
-// while the Worker did not run cannot be told from that, and is not.)
-func (t tree) heldAt(p string, l *ledger, held map[string][]string, found map[string]string, before map[string]bool) string {
+// wentTo is a name that waits (of wait: held or uncertain, and something is there)
+// at which the file is now that the revision has at p and that is gone from there,
+// "" for none: one with its identity, which it had not when the file was at p (that
+// is a hard link, and p was deleted). In the first look after a start nothing is
+// remembered: then it is one that waits since this look and has the content the
+// revision has at p (alike).
+func (t tree) wentTo(p string, wait []string, alike string) string {
 	was, seen := t.last[p]
-	near, at := held[byID+was.id], ""
 	if !seen {
-		was.at, near = MovedTo(l.Why[p]), held[l.Files[p]]
+		return alike
 	}
-	if l.Held[was.at] && found[was.at] != absent {
-		at = was.at
-	}
-	for _, q := range near {
-		if at == "" && (!seen || was.ids[q] != was.id) {
-			at = q
+	for _, q := range wait {
+		if id := t.ids[q]; id != "" && id == was.id && was.ids[q] != id {
+			return q
 		}
 	}
-	for _, q := range slices.Sorted(maps.Keys(l.Held)) {
-		if at == "" && was.at != "" && !before[q] && found[q] != absent {
-			at = q
-		}
-	}
-	if at != "" {
-		// Not the names of this look: one that was made of it since p was seen
-		// is a name of it, and not one it had. (After a start the names of the
-		// first look are all there is to go by.)
-		if was.id, was.at = t.ids[at], at; was.ids == nil {
-			was.ids = t.ids
-		}
-	}
-	if t.last != nil {
-		t.last[p] = was
-	}
-	return at
+	return ""
 }
 
 // fitting returns the changes a revision that is to hold the paths of holds

@@ -206,10 +206,11 @@ func (t tree) planFor(l ledger, applied, target map[string]string, own bool, unp
 // sees records what each path that waits for the user holds at this look,
 // and where: found is what the look found by path (the SHA-256 of a file,
 // absent, unsafe), in the directory in (tree.self of the tree it read
-// through). The mark stays whatever that is; what it says the path holds,
-// and in which directory, is what the status, the report and resolve go
-// by (shown, reportable, foundHere), so that they say what is there now
-// and not what was there when the path was marked (binding invariant 3).
+// through). The mark stays whatever that is (but for one of a look's own: survey);
+// what it says the path holds, and in which directory, is what the status, the
+// report and resolve go by (shown, reportable, foundHere), so that they say what
+// is there now and not what was there when the path was marked (binding
+// invariant 3).
 // It says whether l is another than before.
 func (l *ledger) sees(found map[string]string, in string) (changed bool) {
 	for p, c := range l.Uncertain {

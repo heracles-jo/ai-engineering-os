@@ -495,7 +495,7 @@ type ScopeStatus struct {
 const Held = whyHeld
 
 // MovedTo is the held name of what looks like the file whose removal waits for
-// that reason why (tree.heldAt), "" where why is another.
+// that reason why (tree.wentTo), "" where why is another.
 func MovedTo(why string) string {
 	at, moved := strings.CutPrefix(why, whyMoved)
 	if !moved {

@@ -16,8 +16,9 @@ import (
 //
 // What waits is a path that is held, in conflict or uncertain, and everything in
 // the kept directory but what a revision removed (removedDir). This is the one
-// place that says of a file whether it has such a name. The commands ask it. A
-// question that fails is no "no": the file waits.
+// place that says of a file whether it has such a name. The survey asks it of all
+// it is to send, and merge of what it is to join, each of the very object it
+// then reads. A question that fails is no "no": the file waits.
 
 // waiting are the files that have a name that waits, by identity, each with those
 // names. The error is that one of them could not be looked at: what is not found
@@ -85,264 +86,158 @@ func (t tree) besides(p string, but map[string]bool, who waiting) (id, name stri
 	return file.ID, "", err
 }
 
-// away is a file the undone application of a placer had made, of which not
-// every name is known yet (elsewhere).
-type away struct {
-	o object
-	// at is the path it was made for.
-	at string
-	// seen are the names found, of the names it has: 0 while it was not
-	// found at all.
-	seen, names uint64
-	// kept says that one of them is in the kept directory, or in the staging
-	// directory, from where it goes there.
-	kept bool
+// takenAlias is a file an undone application had made that the Worker has no name
+// of, and the user has: its identity, the path it was made for, and its names in
+// the scope but that one.
+type takenAlias struct {
+	id, at string
+	names  []string
 }
 
-// elsewhere are the paths of the scope that hold a file the undone
-// application of p had made, under another name than the one it was made for:
-// a hard link the user gave it while it was in place, or the new name of the
-// file, or of a directory above it. The file came from a revision that was not
-// applied, so it is no new file of the user's, and is not published as one
-// (owner decision 31, boundary 5). An independent copy is; it is not seen here.
+// nameless are the files that the application j, which is undone, had made, and
+// that are neither in its staging directory d nor kept, and stand under another
+// name than the one they were made for: the user renamed one, or a directory
+// above it, or made a hard link of it. In the ordinary undoing nothing is read but
+// the staging directory. Else the scope is searched; where a directory cannot be
+// listed and one of the files is not found, nobody can tell: that is an error.
 //
-// A file that is in the staging directory, was kept, or stands at its own path,
-// and has no other name, is not looked for: in the ordinary undoing nothing is
-// read but that. Else the scope is searched. Where a directory cannot be
-// listed and a name is still missing after it, nobody can tell: that is an
-// error and no answer, and the journal stays (conclude).
-func (p *placer) elsewhere() ([]string, error) {
-	files := map[string]*away{}
-	for _, c := range p.j.Changes {
-		if st := p.j.Steps[c.Path]; st != nil && c.After != absent {
+// A file is told by its identity alone. When it was made says no more: a program
+// can set that (Codex R15-H5), and a file system that gives an identity again only
+// has another file wait, which is said.
+func (t tree) nameless(j *journal, d *staging) ([]takenAlias, error) {
+	files := map[string]*takenAlias{}
+	for _, c := range j.Changes {
+		if st := j.Steps[c.Path]; st != nil && c.After != absent {
 			for _, o := range st.Own {
 				if o.Sum == c.After {
-					files[o.ID] = &away{o: o, at: c.Path}
+					files[o.ID] = &takenAlias{id: o.ID, at: c.Path}
 				}
 			}
 		}
 	}
-	// found counts a name of the object now, and says whether it is one of
-	// files.
-	found := func(now object) *away {
-		f := files[now.ID]
-		if f == nil || now.Born != "" && f.o.Born != now.Born {
-			return nil // (nothing says when it was made: it may be the one)
-		}
-		f.seen, f.names = f.seen+1, now.names
-		return f
-	}
-	known := func(now object, err error) error {
+	known := func(id string, err error) error {
 		if err == nil {
-			found(now)
-		} else if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errUnsafePath) {
+			delete(files, id)
+		} else if nothingThere(err) {
 			return nil
 		}
 		return err
 	}
-	if p.d != nil {
-		names, err := p.d.names()
+	if d != nil {
+		names, err := d.names()
 		if err != nil {
 			return nil, err
 		}
 		for _, name := range names {
-			if err := known(p.t.entryOf(p.d, name)); err != nil {
+			id, _, err := d.identity(name)
+			if err := known(id, err); err != nil {
 				return nil, err
 			}
 		}
 	}
-	for _, at := range p.j.Kept {
-		if err := known(p.t.entry(at)); err != nil {
+	for _, at := range j.Kept {
+		if err := known(t.identity(at)); err != nil {
 			return nil, err
 		}
 	}
-	for _, f := range files {
-		f.kept = f.seen > 0
-		if err := known(p.t.entry(f.at)); err != nil {
-			return nil, err
+	for id, f := range files {
+		if o, err := t.object(f.at, false); err == nil && o.ID == id && o.names == 1 {
+			delete(files, id) // at its own path, and nowhere else
 		}
 	}
-	missing := func() *away {
-		for id, f := range files {
-			if f.names == 0 || f.seen < f.names {
-				return f
-			}
-			delete(files, id)
-		}
-		return nil
-	}
-	if missing() == nil {
+	if len(files) == 0 {
 		return nil, nil
 	}
-	var out []string
-	var unlisted error
-	err := fs.WalkDir(p.t.root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			return nil
-		case err != nil:
-			if unlisted == nil {
-				unlisted = err
-			}
-			return nil
-		case d.IsDir() && name != "." && ownName(name):
+	var shut error
+	at := ""
+	err := fs.WalkDir(t.root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() && name != "." && ownName(name) {
 			return fs.SkipDir
-		case !d.Type().IsRegular():
-			return nil
 		}
-		now, err := p.t.entry(name)
+		if err == nil && d.Type().IsRegular() {
+			var id string
+			if id, err = t.identity(name); err == nil {
+				if f := files[id]; f != nil && name != f.at {
+					f.names = append(f.names, name)
+				}
+			}
+		}
 		switch {
-		case errors.Is(err, fs.ErrNotExist), errors.Is(err, errUnsafePath):
+		case err == nil, nothingThere(err):
 			return nil
-		case errors.Is(err, fs.ErrPermission):
-			if unlisted == nil {
-				unlisted = err
-			}
-			return nil
-		case err != nil:
+		case !errors.Is(err, fs.ErrPermission):
 			return err
-		}
-		if f := files[now.ID]; f != nil && name != f.at && found(now) != nil {
-			out = append(out, name)
-			if !f.kept {
-				f.kept, f.seen = true, f.seen+1
-				return p.keepName(f, name)
-			}
+		case shut == nil:
+			shut, at = err, name
 		}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	if f := missing(); f != nil && unlisted != nil {
-		return nil, fmt.Errorf("configsync: %s was taken back, and whether the file has another name in the directory cannot be told: %w", f.at, unlisted)
+	var out []takenAlias
+	for _, f := range files {
+		if len(f.names) > 0 {
+			out = append(out, *f)
+		} else if shut != nil {
+			return nil, fmt.Errorf("configsync: %s was taken back, and nobody can tell whether the file has another name here: %s cannot be listed: %w", f.at, at, shut)
+		}
 	}
+	slices.SortFunc(out, func(a, b takenAlias) int { return slices.Compare([]string{a.at, a.id}, []string{b.at, b.id}) })
 	return out, nil
 }
 
-// keepName gives the file f, which the user has at name, a name in the kept
-// directory too, a hard link: by it the Worker knows the file wherever the user
-// moves it, also after a start (sharing; Codex R15-H5). It is no copy: what is
-// written under one name is in both. Where it cannot be made (a file system
-// without hard links, a directory of another volume mounted there), the file
-// would be a new one after the next renaming, so nothing is concluded.
-func (p *placer) keepName(f *away, name string) error {
-	to := withdrawnDir + "/" + f.at
-	err := p.vacate(to)
-	if err == nil {
-		err = p.keepAs(to, func() error {
-			if err := p.t.check("link", name); err != nil {
-				return err
-			}
-			return p.t.root.Link(name, to)
-		})
+// takenElsewhere is nameless for the application of p, where it is undone in the
+// owner's scope: the shared one publishes nothing. Where such a file had taken the
+// place of one of the revision, and that path is empty now, the user moved it from
+// there: the path is marked in u, or its removal would go out alone.
+func (p *placer) takenElsewhere(l *ledger, u map[string]conflict) ([]takenAlias, error) {
+	if l == nil || l.Kind != "user" || p.j.ended(*l) {
+		return nil, nil
 	}
-	if err == nil {
-		var now object
-		if now, err = p.t.entry(to); err == nil && now.ID != f.o.ID {
-			err = errOther // moved on in that instant: the next look finds it
+	files, err := p.t.nameless(p.j, p.d)
+	for _, f := range files {
+		was := l.Files[f.at]
+		if _, marked := u[f.at]; marked || l.marks(f.at) || was == absent {
+			continue
+		}
+		now, err := p.t.look(f.at)
+		if err != nil {
+			return nil, err
+		}
+		if now == absent {
+			u[f.at] = conflict{Base: was, Mine: absent, Theirs: was}
 		}
 	}
-	if err != nil {
-		return fmt.Errorf("configsync: %s was taken back, and is at %s now, where the Worker can give it no name of its own; move it out of the directory: %w", f.at, name, err)
+	return files, err
+}
+
+// nameTaken gives each of files (takenElsewhere) a name in the kept directory too, a
+// hard link: by it the Worker knows the file wherever the user moves it, also after a
+// start (whoWaits). It is no copy: what is written under one name is in both. The
+// Worker never gives that name up. Where it cannot be made (a file system without
+// hard links, a directory of another volume mounted there) nothing is concluded.
+func (p *placer) nameTaken(files []takenAlias) error {
+	for _, f := range files {
+		name, to := f.names[0], withdrawnDir+"/"+f.at
+		err := p.vacate(to)
+		if err == nil {
+			err = p.keepAs(to, func() error {
+				if err := p.t.check("link", name); err != nil {
+					return err
+				}
+				return p.t.root.Link(name, to)
+			})
+		}
+		if err == nil {
+			var id string
+			if id, err = p.t.identity(to); err == nil && id != f.id {
+				err = errOther // moved on in that instant: the next look finds it
+			}
+		}
+		if err != nil {
+			return fmt.Errorf("configsync: %s was taken back, and is at %s now, where the Worker can give it no name of its own; move it out of the directory: %w", f.at, name, err)
+		}
 	}
 	return nil
-}
-
-// holdElsewhere has what elsewhere finds wait for the user, in the record l of
-// the owner's scope: held, or, at the path of a file of the configuration,
-// marked in u as a path the Worker says nothing of. It says whether l changed.
-// The shared scope publishes nothing.
-func (p *placer) holdElsewhere(l *ledger, u map[string]conflict) (bool, error) {
-	if l == nil || l.Kind != "user" || p.j.ended(*l) {
-		return false, nil
-	}
-	at, err := p.elsewhere()
-	if err != nil {
-		return false, err
-	}
-	changed := false
-	for _, name := range at {
-		_, marked := u[name]
-		has, platform := l.Files[name]
-		switch {
-		case marked || l.waits(name) || l.Held[name]:
-		case platform:
-			now, err := p.t.at(name)
-			if err != nil {
-				return changed, err
-			}
-			u[name] = conflict{Base: has, Mine: now.Sum, Theirs: has}
-		default:
-			if l.Held == nil {
-				l.Held = map[string]bool{}
-			}
-			l.Held[name], changed = true, true
-		}
-	}
-	return changed, nil
-}
-
-// sharing says what of the scope that waits for the user is the very file at
-// the path p too, under another name: a path that is held, in conflict or
-// uncertain, or something in the kept directory, but for what a revision
-// removed; "" for nothing. A hard link to
-// one of those is no new file: published, what waits would be sent without
-// anybody having decided it, under another name. The paths of but are not
-// asked. The number of names is asked first, so that a file with one costs no
-// more than that.
-//
-// A hard link to any other file is an ordinary one, and so is one to a file
-// outside the scope. That is so on purpose: a backup made of hard links gives
-// every file a second name, and where such files waited, a file renamed after it
-// would be sent as removed, and not as what it is now.
-func (t tree) sharing(l *ledger, p string, but map[string]bool) (string, error) {
-	file, err := t.entry(p)
-	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errUnsafePath) || errors.Is(err, fs.ErrPermission) || err == nil && (!file.plain || file.names < 2) {
-		// Nothing is seen there: the look that sees it asks again.
-		return "", nil
-	}
-	if err != nil {
-		return "", fmt.Errorf("configsync: look at %s: %w", p, err)
-	}
-	for _, waiting := range []map[string]bool{l.Held, keys(l.Conflicts), l.waiting()} {
-		for q := range waiting {
-			if q == p || but[q] {
-				continue
-			}
-			now, err := t.entry(q)
-			switch {
-			case err == nil && now.ID == file.ID:
-				return q, nil
-			case err == nil, errors.Is(err, fs.ErrNotExist), errors.Is(err, errUnsafePath):
-			default:
-				return "", fmt.Errorf("configsync: look at %s: %w", q, err)
-			}
-		}
-	}
-	at := ""
-	err = fs.WalkDir(t.root.FS(), asideDir, func(name string, d fs.DirEntry, err error) error {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil
-		}
-		if err == nil && name == removedDir {
-			return fs.SkipDir // what a revision removed had been agreed
-		}
-		if err != nil || !d.Type().IsRegular() {
-			return err
-		}
-		switch now, err := t.entry(name); {
-		case errors.Is(err, fs.ErrNotExist), errors.Is(err, errUnsafePath):
-		case err != nil:
-			return err
-		case now.ID == file.ID:
-			at = name
-			return fs.SkipAll
-		}
-		return nil
-	})
-	if err != nil {
-		return "", fmt.Errorf("configsync: %s has another name, and whether that is in %s cannot be told: %w", p, asideDir, err)
-	}
-	return at, nil
 }

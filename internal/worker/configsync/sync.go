@@ -290,7 +290,7 @@ type Syncer struct {
 	// folded is folds, by scope.
 	folded map[string]map[string][]string
 	// last is, by scope, what the surveys remember of the files of its
-	// revision (tree.heldAt).
+	// revision (tree.wentTo).
 	last map[string]map[string]sighting
 	// unsureAge is the age a change must have that puts a file at its
 	// path: New and Run make it the unsure time of Run; tests that call
@@ -847,7 +847,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return true
 	}
 	t := s.tree(sc.ID, root)
-	t.modes, t.flushed, t.wrote = map[string]uint32{}, s.flushed, wrote
+	t.modes, t.flushed, t.wrote, t.why = map[string]uint32{}, s.flushed, wrote, l.Why
 	t.kept = func(n int) {
 		s.log.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", sc.ID, "files", n)
 	}
@@ -2505,6 +2505,7 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 			c.Theirs = next.Files[p]
 			next.Conflicts[p] = c
 		}
+		who := t.whoWaits(l)
 		for _, b := range found.both {
 			before, conflicting := l.Conflicts[b.path]
 			mergeable := !conflicting && !b.respelled && !l.Held[b.path] && b.now != absent && b.was != absent && b.want != absent
@@ -2516,7 +2517,7 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 				mergeable = false
 			}
 			if mergeable {
-				into, content, err := s.merge(ctx, dir, t, r, *l, b, blobOf[b.want])
+				into, content, err := s.merge(ctx, dir, t, r, *l, b, blobOf[b.want], who)
 				if err != nil {
 					return ledger{}, err
 				}
@@ -2671,8 +2672,8 @@ func (s *Syncer) parentOf(ctx context.Context, r repo, scopeID, commit string) (
 // had. It returns the SHA-256 of the merged content and the content, or ""
 // when the two do not merge. What the directory holds is written down
 // first, so that the application can be undone.
-func (s *Syncer) merge(ctx context.Context, dir string, t tree, r repo, l ledger, b both, theirs string) (string, []byte, error) {
-	mine, sum, err := t.read(b.path)
+func (s *Syncer) merge(ctx context.Context, dir string, t tree, r repo, l ledger, b both, theirs string, who waiting) (string, []byte, error) {
+	mine, sum, stamp, err := t.readStamped(b.path)
 	if err != nil {
 		return "", nil, fmt.Errorf("configsync: read %s: %w", b.path, err)
 	}
@@ -2680,8 +2681,14 @@ func (s *Syncer) merge(ctx context.Context, dir string, t tree, r repo, l ledger
 	if err := t.check("merge", b.path); err != nil {
 		return "", nil, err
 	}
-	if sum != b.now {
+	// What is joined goes out with what comes: not where another name of the
+	// file waits, or nobody can tell (besides). The two sides are kept then.
+	id, name, unasked := t.besides(b.path, nil, who)
+	if sum != b.now || unasked == nil && id != stamp.id {
 		return "", nil, refuse("apply.changed_meanwhile")
+	}
+	if name != "" || unasked != nil {
+		return "", nil, nil
 	}
 	if !configspec.IsText(mine) {
 		// Lines of something that is no text are not joined.

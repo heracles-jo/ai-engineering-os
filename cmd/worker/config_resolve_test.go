@@ -121,17 +121,25 @@ func TestConfigResolveScopeFlags(t *testing.T) {
 	}
 }
 
-// Of a file that is gone while one that waits looks like it the status says
-// which that is, and what ends the wait (X20-1). It does not say that the file
-// was moved: on a file system that gives the number of a deleted file to the
-// next one, a new file looks the same.
-func TestR21TheStatusSaysWhereAFileWasMoved(t *testing.T) {
+// Of a file that is gone while one that waits looks like it the status says which
+// that is, for the one look it takes; and of one that is marked and not here, what
+// each command does with it. It does not say that the file was moved: on a file system
+// that gives the number of a deleted file to the next one, a new file looks the same.
+func TestTheStatusOfAFileThatIsGone(t *testing.T) {
 	var out bytes.Buffer
+	const q = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+	gone := configsync.Conflict{Path: "q.md", Base: q, Theirs: q}
 	describeChanges(&out, []configsync.ScopeStatus{{Name: configsync.ScopePersonal, Unsynced: map[string]string{
-		"h/q.md": configsync.Held, "q.md": "file.moved:h/q.md",
-	}}})
-	want := "  not sent: h/q.md (held back; 'config add' publishes it)\n" +
-		"  not sent: q.md (gone here; h/q.md, which waits, may be that file, so this removal waits: after 'config add h/q.md' both can be published (where that says that it is the same file as another one, do what it says), and once h/q.md is deleted, or moved out of the directory, the removal)\n"
+		"h/q.md": configsync.Held, "p.md": "file.moved:h/q.md",
+	}, Conflicts: []configsync.Conflict{gone}, Uncertain: []configsync.UncertainPath{{Path: "q.md"}}},
+		{Name: configsync.ScopeShared, Conflicts: []configsync.Conflict{gone}, Uncertain: []configsync.UncertainPath{{Path: "q.md"}}}})
+	want := "  uncertain, in personal: q.md (no file here, the configuration has one)\n" +
+		"  not sent: h/q.md (held back; 'config add' publishes it)\n" +
+		"  not sent: p.md (gone here, and h/q.md, which waits, looks like that file: if it is still gone at the Worker's next look, it is uncertain, and nothing is removed on the other PCs before you say so)\n" +
+		"  What is uncertain is neither published nor written over. Say which stays with 'config resolve --personal --mine|--theirs <path>'.\n" +
+		"  Of one that is not here, --mine removes it on the other PCs too, and --theirs writes it here again. If you moved it to a name that is held back, that name is published only by 'config add'.\n" +
+		"  uncertain, in shared: q.md (no file here, the configuration has one)\n" +
+		"  What is uncertain is neither published nor written over. Say which stays with 'config resolve --shared --mine|--theirs <path>'.\n"
 	if out.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
 	}

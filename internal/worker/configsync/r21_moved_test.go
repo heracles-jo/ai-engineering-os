@@ -131,8 +131,14 @@ func TestR21ARemovalWaitsForWhereTheFileIsHeld(t *testing.T) {
 						return
 					}
 					e.nothingPublished()
-					if why := e.unsynced(); why["q.md"] != "file.moved:"+c.to || why[c.to] != Held {
+					if why := e.unsynced(); !e.ledger(e.personal).marks("q.md") || why[c.to] != Held {
 						t.Fatalf("the status says %v", why)
+					}
+					mine := func() {
+						if err := Resolve(context.Background(), e.stateDir, "q.md", true); err != nil {
+							t.Fatal(err)
+						}
+						e.looks(4)
 					}
 					holds := fileHoldsOrNone(e.path("personal"), c.to)
 					switch end {
@@ -145,10 +151,8 @@ func TestR21ARemovalWaitsForWhereTheFileIsHeld(t *testing.T) {
 							t.Fatal(err)
 						}
 						e.looks(4)
-						if n := len(e.plane.published); n != 1 {
-							t.Fatalf("%d revisions", n)
-						}
-						if got := e.plane.sentFiles(t, 0); got["q.md"] != "" || got[c.to] != holds {
+						mine()
+						if got := e.sentOf(); got["q.md"] != "" || got[c.to] != holds {
 							t.Errorf("published %v", got)
 						}
 					case "moved back":
@@ -156,6 +160,7 @@ func TestR21ARemovalWaitsForWhereTheFileIsHeld(t *testing.T) {
 							t.Fatal(err)
 						}
 						e.looks(4)
+						mine()
 						for i := range e.plane.published { // an edit goes out as one
 							if got := e.plane.sentFiles(t, i); got["q.md"] != holds {
 								t.Errorf("published %v", got)
@@ -169,6 +174,8 @@ func TestR21ARemovalWaitsForWhereTheFileIsHeld(t *testing.T) {
 							t.Fatal(err)
 						}
 						e.looks(4)
+						e.nothingPublished()
+						mine()
 						if n := len(e.plane.published); n != 1 || e.plane.sentFiles(t, 0)["q.md"] != "" {
 							t.Errorf("the removal did not go, after %d revisions", n)
 						}
@@ -474,11 +481,23 @@ func TestR21ARemovalWaitsOverAConnection(t *testing.T) {
 			next.Run(over)
 			next.confirmAge, next.unsureAge, next.groupWait = quiet, unsure, group
 			e.looks(3)
-			e.nothingPublished()
-			if why := e.unsynced(); why["q.md"] != "file.moved:h.md" {
-				t.Errorf("the status says %v", why)
-			}
+			e.waitsForItsUser("q.md", "h.md")
 		})
+	}
+}
+
+// waitsForItsUser says that nothing was published, that p, which is gone, is marked,
+// and that what is at the name at is held: what the look says of a file that was
+// moved to where it waits.
+func (e *env) waitsForItsUser(p, at string) {
+	e.t.Helper()
+	e.nothingPublished()
+	l := e.ledger(e.personal)
+	if c, marked := l.Uncertain[p]; !marked || c.Mine != absent || c.Theirs != l.Files[p] {
+		e.t.Errorf("%s is marked %v, as %+v; not sent %v", p, marked, c, l.Why)
+	}
+	if at != "" && l.Why[at] != Held {
+		e.t.Errorf("%s is not held: %v", at, l.Why)
 	}
 }
 
@@ -524,41 +543,9 @@ func TestR21ARemovalWaitsWhileTheHeldFileIsHidden(t *testing.T) {
 					t.Fatal(err)
 				}
 				e.looks(4)
-				e.nothingPublished()
-				if why := e.unsynced(); why["q.md"] != "file.moved:h/q.md" || why["h/q.md"] != Held {
-					t.Errorf("the status says %v", why)
-				}
+				e.waitsForItsUser("q.md", "h/q.md")
 			})
 		}
-	}
-}
-
-// The file is followed as it is now: saved by a rename under its held name, and
-// then moved on to another one, it is still what was at q.md.
-func TestR21ARemovalWaitsForAFileThatIsMovedOn(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	e.plane.scopes = []*Scope{e.personal}
-	e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
-	e.write("personal/h.md", "held\n")
-	e.write("personal/k.md", "held as well\n")
-	e.looks(3)
-	h, k := e.path("personal/h.md"), e.path("personal/k.md")
-	if err := os.Rename(e.path("personal/q.md"), h); err != nil {
-		t.Fatal(err)
-	}
-	e.looks(1)
-	if err := errors.Join(os.WriteFile(e.path("saved"), []byte("saved\n"), 0o644), os.Rename(e.path("saved"), h)); err != nil {
-		t.Fatal(err)
-	}
-	e.looks(3)
-	if err := os.Rename(h, k); err != nil {
-		t.Fatal(err)
-	}
-	e.looks(4)
-	e.nothingPublished()
-	if why := e.unsynced(); why["q.md"] != "file.moved:k.md" {
-		t.Errorf("the status says %v", why)
 	}
 }
 
@@ -583,10 +570,10 @@ func TestR21WhereAFileWasSeenIsForgottenWithIt(t *testing.T) {
 }
 
 // What a removal waits for over a start, and what it does not wait for. The last
-// look said that it waits, and for which name: it waits as long as that name is
-// held and something is there, whatever it holds by then. Else the content tells,
-// and only of a name that is held since this look: a held copy that was there all
-// along keeps back no removal its user meant. (The finder's x33: M1 to M3, M6, W2,
+// look said that the file is at a name that waits, or marked the path: that stands,
+// whatever that name holds by then. Else the content tells, and only of a name that
+// is held since this look: a held copy that was there all along keeps back no
+// removal its user meant. (The finder's x33: M1 to M3, M6, W2,
 // W3 and W7.)
 func TestR21WhatARemovalWaitsForOverAStart(t *testing.T) {
 	t.Parallel()
@@ -697,23 +684,22 @@ func TestR21WhatARemovalWaitsForOverAStart(t *testing.T) {
 				}
 				return
 			}
-			e.nothingPublished()
 			for p, at := range c.waits {
-				if why[p] != "file.moved:"+at || why[at] != Held {
-					t.Errorf("%s: the status says %v", p, why)
-				}
+				e.waitsForItsUser(p, at)
 			}
 		})
 	}
 }
 
-// What the record says a removal waits for can only make it wait, and only for a
-// name that is held and where something is: any other value is none.
+// What the record says a removal waits for can only make it wait: whatever name it
+// has, of a file that is there, of none, or of nothing that is a path, the path is
+// marked, and nothing is done with the name. Any other value is no such word.
 func TestR21WhatTheRecordSaysARemovalWaitsFor(t *testing.T) {
 	t.Parallel()
 	for value, waits := range map[string]bool{
-		"file.moved:h.md": true, "file.moved:gone.md": false, "file.moved:z.md": false, "file.moved:q.md": false,
-		"file.moved:": false, "file.moved:../personal/h.md": false, "file.moved:H.md\x00": false, "file.moved": false, "h.md": false, "": false,
+		"file.moved:h.md": true, "file.moved:gone.md": true, "file.moved:z.md": true, "file.moved:q.md": true,
+		"file.moved:../personal/h.md": true, "file.moved:H.md\x00": true,
+		"file.moved:": false, "file.moved": false, "h.md": false, "": false,
 	} {
 		t.Run(strings.ReplaceAll(value, "/", "|"), func(t *testing.T) {
 			t.Parallel()
@@ -730,152 +716,126 @@ func TestR21WhatTheRecordSaysARemovalWaitsFor(t *testing.T) {
 			e.remove("personal/q.md")
 			e.restart()
 			e.looks(4)
-			if n, why := len(e.plane.published), e.unsynced(); (n == 0) != waits || (why["q.md"] == "file.moved:h.md") != waits {
-				t.Errorf("%d revisions, the status says %v", n, why)
+			if waits {
+				e.waitsForItsUser("q.md", "h.md")
+			} else if n := len(e.plane.published); n != 1 || len(e.unsure(e.personal)) != 0 {
+				t.Errorf("%d revisions, marked %v", n, e.unsure(e.personal))
 			}
 		})
 	}
 }
 
-// What a removal waits for is followed also where its held name is gone and
-// the look finds what is held in its place: the removal alone would be the loss
-// of the file on the other PCs (Codex R17-H4). In doubt it waits, and the status
-// names the file; without that file, it goes. (Not over a start between the
-// link and the removal: which names the file had before is not stored. ADR-037.)
-func TestR22ARemovalWaitsForWhatMayBeTheFile(t *testing.T) {
+// A file of the revision that a look saw at a name that waits is not removed on the
+// other PCs before its user says so, whatever becomes of it afterwards: it has more
+// names, is saved, moved on, copied over what is held, and the name it was seen at is
+// gone (Codex R17-H4; ADR-037). Nothing follows it: its own path is marked, and that
+// is where the user ends it, either way. A new file goes out as any, meanwhile.
+func TestR22ARemovalWaitsForItsUserWhateverBecomesOfTheFile(t *testing.T) {
 	t.Parallel()
-	mv := func(from, to string) func(e *env) error {
-		return func(e *env) error { return os.Rename(e.path("personal/"+from), e.path("personal/"+to)) }
+	rm := func(p string) func(e *env) error {
+		return func(e *env) error { return os.Remove(e.path("personal/" + p)) }
 	}
-	ln := func(e *env) error { return os.Link(e.path("personal/h.md"), e.path("personal/m.md")) }
-	rm := func(e *env) error { return os.Remove(e.path("personal/h.md")) }
 	look := func(e *env) error { e.looks(1); return nil }
-	saved := func(at string) func(e *env) error {
-		return func(e *env) error { saveByRename(e.t, e.path("personal/"+at), "saved\n"); return nil }
-	}
-	for name, c := range map[string]struct {
-		steps []func(e *env) error
-		at    string // "" where both go: a file with one name was renamed
-	}{
-		"moved, no more": {nil, "h.md"},
-		"a hard link, two looks, the name removed": {[]func(e *env) error{ln, look, look, rm}, "m.md"},
-		"a hard link and the name removed":         {[]func(e *env) error{ln, rm}, ""},
-		"renamed on":                               {[]func(e *env) error{mv("h.md", "m.md")}, ""},
-		"another case, a look, saved":              {[]func(e *env) error{mv("h.md", "H.md"), look, saved("H.md")}, "H.md"},
-		"another case and saved":                   {[]func(e *env) error{mv("h.md", "H.md"), saved("H.md")}, "H.md"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			e := newEnv(t)
-			e.plane.scopes = []*Scope{e.personal}
-			e.write("personal/h.md", "held\n")
-			e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
-			e.looks(2)
-			peer := e.peer()
-			peer.looks(2)
-			if err := mv("q.md", "h.md")(e); err != nil {
-				t.Fatal(err)
-			}
-			e.looks(2)
-			for _, do := range c.steps {
-				if err := do(e); err != nil {
-					t.Fatal(err)
-				}
-			}
-			e.looks(5)
-			peer.looks(3)
-			if c.at == "" {
-				e.publishedLast("m.md", "Q\n")
-				peer.wantFiles(map[string]string{"personal/m.md": "Q\n", "personal/z.md": "z\n"})
-				return
-			}
-			e.nothingPublished()
-			peer.wantFiles(map[string]string{"personal/q.md": "Q\n", "personal/z.md": "z\n"})
-			if why := e.unsynced(); why["q.md"] != whyMoved+c.at || why[c.at] != Held {
-				t.Errorf("the status says %v", why)
-			}
-			// Deleted, the removal is what is left of it.
-			e.remove("personal/" + c.at)
-			e.looks(4)
-			if n := len(e.plane.published); n != 1 || !maps.Equal(e.plane.sentFiles(t, 0), map[string]string{"z.md": "z\n"}) {
-				t.Errorf("%d revisions were sent once it was deleted, want the removal", n)
-			}
-		})
-	}
-}
-
-// It waits also for what was another file already when q.md was at its path: a new
-// hard link of a held file, a held file renamed by case. That it is that file
-// still, by its identity, does not say that it holds what it held: the moved file
-// may have been copied over it, edited before that, and be nowhere else (ADR-037,
-// limit 29). The status names it, and each way out that it names ends it.
-func TestR24ARemovalWaitsForWhatWasAnotherFile(t *testing.T) {
-	t.Parallel()
+	start := func(e *env) error { e.restart(); return nil }
 	copied := func(text, over string) func(e *env) error {
 		return func(e *env) error { e.write("personal/"+over, text); return nil }
 	}
+	saved := func(at, text string) func(e *env) error {
+		return func(e *env) error { saveByRename(e.t, e.path("personal/"+at), text); return nil }
+	}
+	const q2 = "Q2\n"
 	for name, c := range map[string]struct {
-		do    []func(e *env) error
-		waits string
-		add   []string // what 'config add' takes for it: both names of one file
+		steps []func(e *env) error
+		sent  map[string]string // new files that go out meanwhile
 	}{
-		"nothing else":                                        {},
-		"a link of a held file":                               {[]func(e *env) error{linked("w.md", "v.md")}, "v.md", []string{"v.md", "w.md"}},
-		"a held file, in another case":                        {[]func(e *env) error{renamed("w.md", "W.md")}, "W.md", []string{"W.md"}},
-		"copied over a link of a held file":                   {[]func(e *env) error{linked("w.md", "v.md"), copied("Q\n", "v.md")}, "v.md", []string{"v.md", "w.md"}},
-		"edited, and copied over a link of a held file":       {[]func(e *env) error{linked("w.md", "v.md"), copied("Q2\n", "v.md")}, "v.md", []string{"v.md", "w.md"}},
-		"copied over a held file in another case":             {[]func(e *env) error{renamed("w.md", "W.md"), copied("Q\n", "W.md")}, "W.md", []string{"W.md"}},
-		"edited, and copied over a held file in another case": {[]func(e *env) error{renamed("w.md", "W.md"), copied("Q2\n", "W.md")}, "W.md", []string{"W.md"}},
-		"a held file, moved to where all is held": {[]func(e *env) error{func(e *env) error {
-			e.remove("personal/x")
-			return errors.Join(os.Mkdir(e.path("personal/x"), 0o755), renamed("w.md", "x/w.md")(e))
-		}}, "x/w.md", []string{"x/w.md"}},
+		"no more": {},
+		"deleted": {steps: []func(e *env) error{rm("h.md")}},
+		"a hard link, two looks, the name removed":        {steps: []func(e *env) error{linked("h.md", "m.md"), look, look, rm("h.md")}},
+		"a hard link, two looks, saved, the name removed": {steps: []func(e *env) error{linked("h.md", "m.md"), look, look, saved("m.md", q2), rm("h.md")}},
+		"a hard link, a start, saved, the name removed":   {steps: []func(e *env) error{linked("h.md", "m.md"), look, start, saved("m.md", q2), rm("h.md")}},
+		"a hard link and the name removed":                {steps: []func(e *env) error{linked("h.md", "m.md"), rm("h.md")}, sent: map[string]string{"m.md": "Q\n"}},
+		"renamed on":                                      {steps: []func(e *env) error{renamed("h.md", "m.md")}, sent: map[string]string{"m.md": "Q\n"}},
+		"renamed on to another held name":                 {steps: []func(e *env) error{renamed("h.md", "w.md")}},
+		"saved, and renamed on to another held name":      {steps: []func(e *env) error{saved("h.md", q2), look, renamed("h.md", "w.md")}},
+		"another case, a look, saved":                     {steps: []func(e *env) error{renamed("h.md", "H.md"), look, saved("H.md", q2)}},
+		"another case and saved":                          {steps: []func(e *env) error{renamed("h.md", "H.md"), saved("H.md", q2)}},
+		"copied over a held file, and deleted":            {steps: []func(e *env) error{copied("Q\n", "w.md"), look, rm("h.md")}},
+		"edited, copied over a held file, and deleted":    {steps: []func(e *env) error{copied(q2, "h.md"), look, copied(q2, "w.md"), rm("h.md")}},
+		"copied over a held file, a start, and deleted":   {steps: []func(e *env) error{copied("Q\n", "w.md"), start, rm("h.md"), look}},
+		"copied over a link of a held file, and deleted":  {steps: []func(e *env) error{linked("w.md", "v.md"), copied(q2, "v.md"), rm("h.md")}},
+		"copied over a held file in another case":         {steps: []func(e *env) error{renamed("w.md", "W.md"), copied(q2, "W.md"), rm("h.md")}},
 	} {
-		for _, way := range []string{"added", "deleted", "moved out"} {
-			t.Run(name+", "+way, func(t *testing.T) {
+		for _, mine := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, --mine %v", name, mine), func(t *testing.T) {
 				t.Parallel()
 				e := newEnv(t)
 				e.plane.scopes = []*Scope{e.personal}
 				e.write("personal/h.md", "held\n")
 				e.write("personal/w.md", "another\n")
-				e.write("personal/x", "a directory comes here\n")
-				e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
+				base := map[string]string{"q.md": "Q\n", "z.md": "z\n"}
+				e.plane.publish(e.personal, base)
 				e.looks(2)
+				peer := e.peer()
+				peer.looks(2)
 				e.does(renamed("q.md", "h.md"))
 				e.looks(2)
-				e.nothingPublished()
-				if strings.HasPrefix(name, "edited") {
-					e.write("personal/h.md", "Q2\n")
-					e.looks(1)
-				}
-				e.does(func(e *env) error { e.remove("personal/h.md"); return nil })
-				e.does(c.do...)
+				e.waitsForItsUser("q.md", "h.md")
+				e.does(c.steps...)
 				e.looks(5)
-				want := map[string]string{"z.md": "z\n"}
-				if c.waits != "" {
-					e.nothingPublished()
-					if why := e.unsynced(); why["q.md"] != whyMoved+c.waits {
-						t.Fatalf("the status says %v", why)
-					}
-					switch way {
-					case "added":
-						for _, p := range c.add {
-							want[p] = fileHolds(t, e.path("personal/"+p))
-						}
-						if _, err := Add(context.Background(), e.stateDir, c.add, false); err != nil {
-							t.Fatal(err)
-						}
-					case "deleted":
-						e.remove("personal/" + c.waits)
-					default:
-						e.does(func(e *env) error { return os.Rename(e.path("personal/"+c.waits), e.path("out")) })
-					}
-					e.looks(5)
+				peer.looks(3)
+				want := with(base)
+				maps.Copy(want, c.sent)
+				in := map[string]string{}
+				for p, text := range want {
+					in["personal/"+p] = text
 				}
-				if got := e.sentOf(); !maps.Equal(got, want) {
-					t.Errorf("published %q, want %q; the status says %v", got, want, e.unsynced())
+				peer.wantFiles(in)
+				if !e.ledger(e.personal).marks("q.md") {
+					t.Errorf("q.md is not marked; not sent %v", e.unsynced())
+				}
+				if err := Resolve(context.Background(), e.stateDir, "q.md", mine); err != nil {
+					t.Fatal(err)
+				}
+				e.looks(4)
+				peer.looks(2)
+				if mine {
+					delete(in, "personal/q.md")
+				} else {
+					e.holds("personal/q.md", "Q\n")
+				}
+				peer.wantFiles(in)
+				if len(e.unsure(e.personal)) != 0 {
+					t.Errorf("marked %v", e.unsure(e.personal))
 				}
 			})
+		}
+	}
+}
+
+// A program that saves a file by moving the old one aside, to a name that was here
+// before the Worker (a backup of its own), and is seen between the two steps: the
+// file is there at the next look, and its save goes out as any (owner decision 29,
+// third text, 3).
+func TestR22ASaveThatMovesTheFileAsideWaitsForNobody(t *testing.T) {
+	t.Parallel()
+	for _, start := range []bool{false, true} {
+		e := newEnv(t)
+		e.plane.scopes = []*Scope{e.personal}
+		e.write("personal/q.md~", "an old backup\n")
+		e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
+		e.looks(3)
+		e.does(renamed("q.md", "q.md~"))
+		e.looks(1)
+		if start {
+			e.restart()
+		}
+		if at := MovedTo(e.unsynced()["q.md"]); at != "q.md~" {
+			t.Fatalf("not seen between: %v", e.unsynced())
+		}
+		e.write("personal/q.md", "Q, saved\n")
+		e.looks(3)
+		if got := e.sentOf(); !maps.Equal(got, map[string]string{"q.md": "Q, saved\n", "z.md": "z\n"}) || len(e.unsure(e.personal)) != 0 {
+			t.Errorf("published %q, marked %v", got, e.unsure(e.personal))
 		}
 	}
 }

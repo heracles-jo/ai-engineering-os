@@ -16,16 +16,17 @@ import (
 // journal ends the file is moved whole into the kept directory, and the Worker
 // never deletes it there. The user may, at any time.
 //
-// The two names say to a person, and to 'config status', why a file is there.
-// Nothing the Worker does rests on them, and a build that does not know them
-// leaves them alone: they are no stored form.
+// The two names say to a person, and to 'config status', why a file is there. One
+// thing rests on them: another name of a file in the kept directory waits, but for
+// what a revision removed (whoWaits). A build that does not know them leaves them
+// alone (ADR-037, item 24).
 const (
 	// removedDir is where the files go that a revision removed, each ending
 	// in a directory of its own: removedDir/<time>/<path>.
 	removedDir = asideDir + "/removed"
 	// withdrawnDir is where the files go that the Worker had put and took back
 	// (an application that was undone): withdrawnDir/<path>. Such a file may
-	// be one the user has too, under another name (keepName); it is no copy
+	// be one the user has too, under another name (nameTaken); it is no copy
 	// then. A path has one place, and staging takes
 	// the file from there again (readopt): an application that fails at every
 	// look leaves one file for a path, not one for a look.
@@ -119,7 +120,7 @@ func (p *placer) keepAs(to string, move func() error) error {
 // again: the revision has other content now, or a file where it had a
 // directory; or it has a second name, or somebody wrote into it, and then it is
 // kept as what a person has to look at (setAsidePath), and as what tells the
-// file under the other name (sharing). So what is moved from there is as much as
+// file under the other name (whoWaits). So what is moved from there is as much as
 // somebody did, and never one for a look.
 func (p *placer) vacate(to string) error {
 	for _, from := range append(levels(to)[1:], to) {

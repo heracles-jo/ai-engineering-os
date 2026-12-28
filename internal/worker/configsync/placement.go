@@ -1670,12 +1670,13 @@ func (e *errJournalStays) Unwrap() error { return e.err }
 // conclude is the one way a journal ends, whoever kept it: an application
 // that was made or undone, a command, files written again, the recovery
 // after a stop. In this order: what the journal says is on the disk; what
-// ended uncertain is marked in the record l of dir (ADR-037 A 2), and what
-// an undone application left under another name is held (holdElsewhere), so
-// that nothing below can leave such a path unmarked; then, only where nothing
-// is left to do (left is what the caller could not do, unfinished what
-// the journal still tells of), the staging directory is emptied and the
-// journal goes. Where anything is left, both stay (*errJournalStays).
+// ended uncertain is marked in the record l of dir (ADR-037 A 2), and what an
+// undone application left under another name has one of the Worker's too
+// (nameTaken), so that nothing below can leave such a path unmarked or such a
+// file unknown; then, only where nothing is left to do (left is what the caller
+// could not do, unfinished what the journal still tells of), the staging
+// directory is emptied and the journal goes. Where anything is left, both stay
+// (*errJournalStays).
 // seam says the test seam is asked after the mark.
 func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) error {
 	if err := p.sync(); err != nil {
@@ -1688,16 +1689,17 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 		// taken up from the disk, and marked there.
 		return &errJournalStays{errors.Join(left, errors.New("configsync: a path ended uncertain in a run that holds no record"))}
 	}
-	held, untold := p.holdElsewhere(l, u)
+	taken, untold := p.takenElsewhere(l, u)
 	left = errors.Join(left, untold)
 	retired := p.retire(l)
 	if err := p.t.markUncertain(u, l, dir); err != nil {
 		return errors.Join(left, err)
-	} else if (retired || held) && len(u) == 0 {
+	} else if retired && len(u) == 0 {
 		if err := l.save(dir); err != nil {
 			return errors.Join(left, err)
 		}
 	}
+	left = errors.Join(left, p.nameTaken(taken))
 	if seam {
 		if err := t.check("marked", ""); err != nil {
 			return err

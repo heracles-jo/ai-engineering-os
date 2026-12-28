@@ -299,9 +299,10 @@ func TestD31AStopAfterTheLinkWasMade(t *testing.T) {
 	}
 }
 
-// A directory nobody may list says nothing of a name in it. It stops no
-// application that is undone: only one of which a file has a name that was not
-// found, for as long as it cannot be listed.
+// A directory nobody may list says nothing of a name in it. It stops no application
+// that is undone, but one of which a file is nowhere, for as long as it cannot be
+// listed: the file may be in there. Where the Worker has the file, a name of it in
+// there is held once it is seen.
 func TestD31ADirectoryThatCannotBeListed(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
@@ -320,6 +321,10 @@ func TestD31ADirectoryThatCannotBeListed(t *testing.T) {
 		{"a name in it", func(e *env) error {
 			return errors.Join(os.Chmod(e.path("personal/shut"), 0o755),
 				os.Link(e.path("personal/n.md"), e.path("personal/shut/mine.md")),
+				os.Chmod(e.path("personal/shut"), 0))
+		}, false},
+		{"the file is in it", func(e *env) error {
+			return errors.Join(os.Chmod(e.path("personal/shut"), 0o755), renamed("n.md", "shut/mine.md")(e),
 				os.Chmod(e.path("personal/shut"), 0))
 		}, true},
 	} {
@@ -362,7 +367,7 @@ func TestD31ADirectoryThatCannotBeListed(t *testing.T) {
 				t.Error("it can be listed, and the journal is left")
 			}
 			held := e.ledger(e.personal).Held
-			want := map[string]string{"a name that is found": "mine.md", "a name in it": "shut/mine.md"}[c.what]
+			want := map[string]string{"a name that is found": "mine.md", "a name in it": "shut/mine.md", "the file is in it": "shut/mine.md"}[c.what]
 			if len(held) != 0 && want == "" || want != "" && (len(held) != 1 || !held[want]) {
 				t.Errorf("held: %v, want %q", held, want)
 			}
@@ -397,7 +402,7 @@ func TestD31ANewNameOfWhatWaits(t *testing.T) {
 		}, true},
 		{"uncertain", func(e *env) string {
 			l := e.ledger(e.personal)
-			l.Uncertain = map[string]conflict{"k.md": {Base: l.Files["k.md"], Mine: l.Files["k.md"], Theirs: l.Files["k.md"]}}
+			l.Uncertain = map[string]conflict{"k.md": {Base: l.Files["k.md"], Mine: l.Files["k.md"], Theirs: sha256Hex([]byte("K2\n"))}}
 			if err := l.save(e.recordDirs()[1]); err != nil {
 				e.t.Fatal(err)
 			}

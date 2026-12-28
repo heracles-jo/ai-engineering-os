@@ -45,20 +45,13 @@ func TestR20WhatIsKeptAndCannotBeLookedAtIsSaid(t *testing.T) {
 		if err := errors.Join(os.WriteFile(kept, []byte("M\n"), 0o600), os.Link(kept, filepath.Join(dir, "n.md"))); err != nil {
 			t.Fatal(err)
 		}
-		if with, err := tr.sharing(&ledger{}, "n.md", nil); err != nil || with != asideDir+"/1-0/m.md" {
+		if with, err := besidesOf(tr); err != nil || with != asideDir+"/1-0/m.md" {
 			t.Fatalf("shares %q, %v", with, err)
 		}
 		// The new file can be looked at, and then the kept one cannot.
-		n := 0
-		bornOther.Store(dir, func(born string) (string, error) {
-			if n++; n > 1 {
-				return "", errors.New("no answer")
-			}
-			return born, nil
-		})
-		defer bornOther.Delete(dir)
-		if with, err := tr.sharing(&ledger{}, "n.md", nil); err == nil || n < 2 {
-			t.Errorf("shares %q and no error, after %d questions: the new file would be published", with, n)
+		shut(t, filepath.Join(dir, asideDir, "1-0"))
+		if with, err := besidesOf(tr); err == nil {
+			t.Errorf("shares %q and no error: the new file would be published", with)
 		}
 	})
 	t.Run("what was taken away", func(t *testing.T) {
@@ -84,4 +77,9 @@ func TestR20WhatIsKeptAndCannotBeLookedAtIsSaid(t *testing.T) {
 			t.Errorf("the status says %v; want the file that cannot be looked at", items)
 		}
 	})
+}
+
+func besidesOf(tr tree) (string, error) {
+	_, with, err := tr.besides("n.md", nil, tr.whoWaits(&ledger{}))
+	return with, err
 }

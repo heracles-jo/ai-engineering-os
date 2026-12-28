@@ -2,10 +2,12 @@ package configsync
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -66,6 +68,10 @@ func (q *quietEnv) wantSent(path string, want ...string) {
 		}
 	}
 }
+
+// linesR25 is a file of which two PCs change one line each, far enough apart to be
+// joined.
+const linesR25 = "1\n2\n3\n4\n5\n6\n7\n"
 
 func appendTo(t *testing.T, path, content string) {
 	t.Helper()
@@ -324,8 +330,11 @@ func TestRunAsksForTheHeadsAtThePollTimeWithoutAWait(t *testing.T) {
 // answers (a lost word: it looks at the interval); its Control Plane does
 // not wait; another file of the scope saved the whole time, and the word
 // lost; a glance that stops before the file (its limit), and the word
-// lost; and that with another file saved from just before the save
-// ripens. Each takes up to half a minute.
+// lost; that with another file saved from just before the save ripens; and the
+// first with the other PC changing another line of the file every second for a
+// while. That one is measured from the other PC's last change: until then the two
+// are joined again and again, and it takes as long as they do (owner decision 32).
+// Each takes up to half a minute.
 func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs at the product's pace")
@@ -336,18 +345,25 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 		name, how string
 		truncated bool
 		busyFrom  time.Duration // when another file is saved from, after the save; 0 for never
+		revisions int           // how often the other PC changes the file as well, a second apart
 		bound     time.Duration // the row of ADR-037's table, with the work
 	}{
-		{"a lost word", "deaf", false, 0, 22800 * time.Millisecond},
-		{"a Control Plane that does not wait", "none", false, 0, 22800 * time.Millisecond},
-		{"another file saved the whole time, a lost word", "deaf", false, time.Nanosecond, 24800 * time.Millisecond},
-		{"a glance that stops first, a lost word", "deaf", true, 0, 25600 * time.Millisecond},
-		{"a glance that stops first, another file saved near the ripening, a lost word", "deaf", true, 14 * time.Second, 27600 * time.Millisecond},
+		{"a lost word", "deaf", false, 0, 0, 22800 * time.Millisecond},
+		{"a Control Plane that does not wait", "none", false, 0, 0, 22800 * time.Millisecond},
+		{"another file saved the whole time, a lost word", "deaf", false, time.Nanosecond, 0, 24800 * time.Millisecond},
+		{"a glance that stops first, a lost word", "deaf", true, 0, 0, 25600 * time.Millisecond},
+		{"a glance that stops first, another file saved near the ripening, a lost word", "deaf", true, 14 * time.Second, 0, 27600 * time.Millisecond},
+		// The last change has to be here first: one look more.
+		{"the file changed on the other PC too, a lost word", "deaf", false, 0, 6, 30 * time.Second},
 	}
 	together(t, len(cases), func(t *testing.T, i int) {
 		c := cases[i]
 		e := newEnv(t)
-		e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n", "busy.md": "b\n"})
+		was, edit := "v1\n", "v2\n"
+		if c.revisions > 0 {
+			was, edit = linesR25, "ONE\n"+strings.TrimPrefix(linesR25, "1\n")
+		}
+		e.plane.publish(e.personal, map[string]string{"notes.md": was, "busy.md": "b\n"})
 		other := e.peer()
 		tm := defaultTiming
 		// The two PCs' Control Plane is one: what they ask of it is
@@ -369,8 +385,19 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 		// finds it, where no glance does, is the latest one.
 		looks := first.looked()
 		waitFor(t, "a look of the first PC", func() bool { return first.looked() > looks })
-		writeInPlace(t, e.path("personal/notes.md"), "v2\n")
+		writeInPlace(t, e.path("personal/notes.md"), edit)
 		saved := time.Now()
+		for i := range c.revisions {
+			time.Sleep(time.Second)
+			theirs := fmt.Sprintf("their %d\n", i)
+			second.count(func() int {
+				e.plane.publish(e.personal, map[string]string{"notes.md": was + theirs, "busy.md": "b\n"})
+				return 0
+			})
+			if saved = time.Now(); i == c.revisions-1 {
+				edit += theirs
+			}
+		}
 		if c.busyFrom > 0 {
 			ctx, stop := context.WithCancel(context.Background())
 			done := make(chan struct{})
@@ -393,10 +420,10 @@ func TestTheProductsPaceAcrossTwoPCs(t *testing.T) {
 			}()
 			defer func() { stop(); <-done }()
 		}
-		want := sha256Hex([]byte("v2\n"))
+		want := sha256Hex([]byte(edit))
 		for {
 			got, err := os.ReadFile(other.path("personal/notes.md"))
-			if err == nil && string(got) == "v2\n" {
+			if err == nil && string(got) == edit {
 				l := other.ledger(other.personal)
 				said := second.count(func() int {
 					for i := len(other.plane.reports) - 1; i >= 0; i-- {

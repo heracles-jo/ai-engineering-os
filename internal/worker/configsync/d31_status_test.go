@@ -293,7 +293,7 @@ func TestD31WhatKeepsAnApplicationFromEndingIsSaid(t *testing.T) {
 		{what: "a directory that cannot be listed", want: "shut cannot be listed", undone: true,
 			before: func(e *env) error { return os.Mkdir(e.path("personal/shut"), 0o755) },
 			at: func(e *env) error {
-				return errors.Join(os.Link(e.path("personal/n.md"), e.path("personal/shut/mine.md")), os.Chmod(e.path("personal/shut"), 0))
+				return errors.Join(renamed("n.md", "shut/mine.md")(e), os.Chmod(e.path("personal/shut"), 0))
 			},
 			undo: func(e *env) error { return os.Chmod(e.path("personal/shut"), 0o755) }},
 	} {
