@@ -56,10 +56,14 @@ func keptIn(target string) ([]KeptItem, Taken) {
 		_ = filepath.WalkDir(dir, func(at string, d fs.DirEntry, err error) error {
 			rel, _ := filepath.Rel(dir, at)
 			if rel == "." {
-				rel = d.Name()
+				rel = filepath.Base(at)
+			}
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil // cleared in that instant
 			}
 			if err != nil {
-				add(rel, at, true, false)
+				// (d is nil where nothing could be asked of it: Codex R17-M1.)
+				add(rel, at, d != nil && d.IsDir(), false)
 				return nil
 			}
 			if d.IsDir() {

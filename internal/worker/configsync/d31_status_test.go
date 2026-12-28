@@ -336,3 +336,43 @@ func TestD31WhatKeepsAnApplicationFromEndingIsSaid(t *testing.T) {
 		})
 	}
 }
+
+// Where the files a revision removed cannot be looked at, or the user clears
+// them away in that instant, the status says the first and nothing of the second
+// (Codex R17-M1: it ended with a panic).
+func TestR22WhatWasRemovedCannotBeLookedAt(t *testing.T) {
+	t.Parallel()
+	t.Run("not to be entered", func(t *testing.T) {
+		t.Parallel()
+		if os.Geteuid() == 0 {
+			t.Skip("root enters every directory")
+		}
+		dir := t.TempDir()
+		at := filepath.Join(dir, removedDir)
+		if err := errors.Join(os.MkdirAll(filepath.Join(at, "1798000000000000000"), 0o755), os.Chmod(at, 0o600)); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = os.Chmod(at, 0o755) })
+		items, taken := keptIn(dir)
+		if want := filepath.Join(at, "1798000000000000000"); len(items) != 1 || items[0].At != want || taken.Files != 0 {
+			t.Errorf("the status says %+v, %+v; want %s", items, taken, want)
+		}
+	})
+	t.Run("cleared away meanwhile", func(t *testing.T) {
+		t.Parallel()
+		for range 5 {
+			dir := t.TempDir()
+			for i := range 400 {
+				if err := os.MkdirAll(filepath.Join(dir, removedDir, fmt.Sprint(1798000000000000000+i)), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			done := make(chan error)
+			go func() { done <- os.RemoveAll(filepath.Join(dir, removedDir)) }()
+			items, _ := keptIn(dir)
+			if err := <-done; err != nil || len(items) != 0 {
+				t.Errorf("the status says %+v (%v)", items, err)
+			}
+		}
+	})
+}
