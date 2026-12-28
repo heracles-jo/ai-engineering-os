@@ -373,7 +373,7 @@ func ownPath(name string) (string, error) {
 // One that is another name of a file that still waits (sharing) is not added:
 // the next look would hold it back again. With all the others are, and the error
 // says which are not. One that is in the kept directory too is let go of there
-// (letGo).
+// (letGo); where that fails nothing is added.
 func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]string, error) {
 	d, err := openDesk(ctx, stateDir)
 	if err != nil {
@@ -431,9 +431,6 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 		return nil, left
 	}
 	for _, p := range added {
-		if err := d.t.letGo(p); err != nil {
-			return nil, err
-		}
 		delete(d.l.Held, p)
 	}
 	if len(added) == 0 {
@@ -441,6 +438,12 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 	}
 	if err := d.l.save(d.dir); err != nil {
 		return nil, err
+	}
+	if err := d.t.letGo(added...); err != nil {
+		for _, p := range added {
+			d.l.Held[p] = true
+		}
+		return nil, errors.Join(err, d.l.save(d.dir))
 	}
 	for i, p := range added {
 		if info, err := d.t.lstat(p); err == nil && info.IsDir() {
@@ -636,11 +639,11 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 				return fmt.Errorf("configsync: %s in the shared directory holds no file here, and the shared configuration has one: a shared file that is not there is written again, so there is no file of this PC to keep; it is left as it is (still uncertain); use --theirs to have the shared configuration's file written", p)
 			}
 		}
-		if err := d.t.letGo(p); err != nil {
+		d.l.settled(p)
+		if err := d.l.save(d.dir); err != nil {
 			return err
 		}
-		d.l.settled(p)
-		return d.l.save(d.dir)
+		return d.t.letGo(p)
 	}
 	want, known := d.l.Files[p]
 	switch {
@@ -704,24 +707,41 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 	return nil
 }
 
-// letGo has the file at p be the user's alone, who said that it is to be
-// published: each name it has in the kept directory goes to what a revision
-// removed, where it holds nothing back (sharing).
-func (t tree) letGo(p string) error {
-	for {
-		with, err := t.sharing(&ledger{}, p, nil)
-		if err != nil || with == "" {
-			return err
+// letGo has the files at paths be the user's alone, who said that they are to
+// be published: each name one has in the kept directory goes to what a revision
+// removed, where it holds nothing back (sharing). It is called once the record
+// says so: a file whose name is still there, after an error or a stop, waits
+// again from the next look on. Where one cannot be let go of, none is.
+func (t tree) letGo(paths ...string) (err error) {
+	var moved [][2]string
+	defer func() {
+		for _, m := range slices.Backward(moved) {
+			if err != nil {
+				err = errors.Join(err, t.renameOS(m[1], m[0], noReplace))
+			}
 		}
-		_, at, _ := strings.Cut(strings.TrimPrefix(with, asideDir+"/"), "/")
-		to := removedDir + "/" + strconv.FormatInt(time.Now().UnixNano(), 10) + "/" + at
-		if err := t.makeDirs(path.Dir(to)); err != nil {
-			return err
-		}
-		if err := t.renameOS(with, to, noReplace); err != nil {
-			return err
+	}()
+	for _, p := range paths {
+		for {
+			with, err := t.sharing(&ledger{}, p, nil)
+			if err == nil && with == "" {
+				break
+			}
+			_, at, _ := strings.Cut(strings.TrimPrefix(with, asideDir+"/"), "/")
+			to := removedDir + "/" + strconv.FormatInt(time.Now().UnixNano(), 10) + "/" + at
+			if err == nil {
+				err = t.makeDirs(path.Dir(to))
+			}
+			if err == nil {
+				err = t.renameOS(with, to, noReplace)
+			}
+			if err != nil {
+				return fmt.Errorf("configsync: %s is not to be published yet, and waits again from the Worker's next look on, for the Worker could not take away its own name for that file in %s: look at that directory, then try again: %w", p, asideDir, err)
+			}
+			moved = append(moved, [2]string{with, to})
 		}
 	}
+	return nil
 }
 
 // unresolved is what the command says when its writing at p failed (err):
