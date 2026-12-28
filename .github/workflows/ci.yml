@@ -264,9 +264,9 @@ jobs:
     runs-on: macos-15
     # Runs on pull requests only and skips the web build, as before.
     if: github.event_name == 'pull_request'
-    # Took 3m25s without a cache at first (2026-12-22); 7m41s to 8m21s
-    # with the tests main has gained since (2026-12-24, four runs). More
-    # than twice the longest run, in steps of five (ADR-032 decision 5).
+    # Took 7m41s to 8m21s on 2026-12-24 (four runs), and 3m30s since the
+    # next job has the tests of one package (2026-12-28, one run). The
+    # limit of ADR-032 decision 5 stays.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -277,4 +277,24 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
-      - run: make go-check
+      # `make go-check` but for one package, which the next job tests.
+      - run: make fmt-check vet test-others build build-linux
+
+  # The tests of internal/worker/configsync, on a runner of their own: beside
+  # the other packages they came to 578 s of the ten minutes Go gives a
+  # package (pull request #50, 2026-12-28).
+  macos-configsync:
+    name: macos arm64 (configsync)
+    runs-on: macos-15
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci-preflight.sh
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.12
+          cache: false # no run of this job could save one
+      - run: make test-configsync
