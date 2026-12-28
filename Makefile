@@ -32,15 +32,17 @@ fmt-check:
 vet:
 	$(GO) vet $(GO_PKGS)
 
+test:
+	$(GO) test $(GO_PKGS)
+
+# The two parts of `test` that run on a runner each in CI on macOS (ADR-032).
 # Go gives the tests of a package ten minutes by the clock, whatever else runs
-# beside them. internal/worker/configsync takes longer than all the others
-# together, so it runs apart. The others are every package go lists but that.
+# beside them, and internal/worker/configsync takes about as long as all the
+# others together. The others are every package go lists but that one.
 CONFIGSYNC := internal/worker/configsync
 
-test: test-others test-configsync
-
 test-others:
-	pkgs="$$($(GO) list $(GO_PKGS))" && $(GO) test $$(echo "$$pkgs" | grep -vxF '$(MODULE)/$(CONFIGSYNC)')
+	pkgs="$$($(GO) list -json=false $(GO_PKGS))" && $(GO) test $$(echo "$$pkgs" | grep -vxF '$(MODULE)/$(CONFIGSYNC)')
 
 test-configsync:
 	$(GO) test ./$(CONFIGSYNC)
