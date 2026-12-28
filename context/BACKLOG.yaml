@@ -239,32 +239,32 @@
   {
    "rule": "R01",
    "record": "BL-310",
-   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다",
-   "tracked_by": "번호 286–309를 main에 들여오는 merge(PR #50과 agent/P1-003J-4의 PR). 뒤에 오는 쪽이 지운다"
+   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 두 merge(PR #50과 agent/P1-003J-4의 PR) 가운데 뒤의 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-311",
-   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다",
-   "tracked_by": "번호 286–309를 main에 들여오는 merge(PR #50과 agent/P1-003J-4의 PR). 뒤에 오는 쪽이 지운다"
+   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 두 merge(PR #50과 agent/P1-003J-4의 PR) 가운데 뒤의 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-312",
-   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다",
-   "tracked_by": "번호 286–309를 main에 들여오는 merge(PR #50과 agent/P1-003J-4의 PR). 뒤에 오는 쪽이 지운다"
+   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 두 merge(PR #50과 agent/P1-003J-4의 PR) 가운데 뒤의 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-313",
-   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다",
-   "tracked_by": "번호 286–309를 main에 들여오는 merge(PR #50과 agent/P1-003J-4의 PR). 뒤에 오는 쪽이 지운다"
+   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 두 merge(PR #50과 agent/P1-003J-4의 PR) 가운데 뒤의 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-314",
-   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다",
-   "tracked_by": "번호 286–309를 main에 들여오는 merge(PR #50과 agent/P1-003J-4의 PR). 뒤에 오는 쪽이 지운다"
+   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 두 merge(PR #50과 agent/P1-003J-4의 PR) 가운데 뒤의 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "tracked_by": "BL-069"
   },
   {
    "rule": "R20",
@@ -12664,7 +12664,7 @@
    "target_phase": "P1",
    "target_milestone": "P1 gate 보고 전",
    "activation_condition": "소유자의 답. 지금 답할 수 있다",
-   "acceptance_criteria": "소유자가 ADR-018의 reviewer를 첫째 Mac에서 지금의 방식(요금제 로그인의 `codex exec`)으로 계속 쓸지를 정한 기록이 있다. 쓰지 않기로 하면 무엇이 그 reviewer를 대신하는지도 정해져 있고 ADR-018이 그 답대로 고쳐져 있다. 답이 오기 전에는 닫지 않는다.",
+   "acceptance_criteria": "소유자가 ADR-018의 reviewer를 첫째 Mac에서 지금의 방식(요금제 로그인의 `codex exec`)으로 계속 쓸지를 정한 기록이 있다. `exec`만 그만두고 같은 CLI의 대화형 리뷰를 쓰기로 하면 그 방식이 적혀 있다. 그 reviewer 자체를 쓰지 않기로 하면 무엇이 대신하는지도 정해져 있고 ADR-018이 그 답대로 고쳐져 있다. 답이 오기 전에는 닫지 않는다.",
    "approval_required": "decision",
    "approval_status": "pending",
    "approval_reason": "ADR-018은 사용자의 결정이고 독립 리뷰는 merge 조건이다(gate 자체). 계속할지와 대신할 것은 소유자만 정한다",
@@ -12677,7 +12677,7 @@
    "updated_at": "2026-12-28",
    "deferral_reason": "소유자에게 보고했고 답을 기다린다",
    "related_requirements": ["POL-016", "REQ-016", "AT-016", "POL-021", "REQ-021", "AT-021"],
-   "note": "권장: provider의 답이나 명시적인 공식 글이 나올 때까지 ADR-018을 그대로 둔다. 소유자가 그 방식을 이름으로 지시했기 때문이다(\"사용자가 기존에 로그인한 Codex CLI 환경을 활용한다.\": context/audits/2026-12-22_OWNER_INSTRUCTION_7.md 133행). 권장은 agent의 의견이다. \"P1 gate 보고 전\"은 묻는 때의 목표이고 gate의 조건이라는 뜻이 아니다(registry의 values). 2026-12-28: 등록했다. 둘째 Mac의 실행은 BL-165가 잡는다.",
+   "note": "권장: provider의 답이나 명시적인 공식 글이 나올 때까지 ADR-018을 그대로 둔다. 소유자가 로그인한 Codex CLI의 활용을 지시했고 ADR-018이 그것을 reviewer로 정했기 때문이다. `codex exec`라는 실행 방식은 그 글이 이름으로 들지 않는다: agent가 고른 것이다(\"사용자가 기존에 로그인한 Codex CLI 환경을 활용한다.\": context/audits/2026-12-22_OWNER_INSTRUCTION_7.md 133행). 권장은 agent의 의견이다. \"P1 gate 보고 전\"은 묻는 때의 목표이고 gate의 조건이라는 뜻이 아니다(registry의 values). 2026-12-28: 등록했다. 둘째 Mac의 실행은 BL-165가 잡는다.",
    "members": [],
    "audit_candidates": []
   }
