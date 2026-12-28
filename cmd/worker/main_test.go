@@ -354,12 +354,13 @@ func TestDescribeKept(t *testing.T) {
 			{Path: "a.md", At: "/s/personal/.aeos-tmp/held-0-1", Dir: true, Waits: true},
 			{Path: "d/k.md", At: "/s/personal/.aeos-kept/7-0/d/k.md", Dir: true},
 			{Path: "n.md", At: "/s/personal/.aeos-kept/removed/8/n.md", Late: true},
+			{Path: "s.md", At: "/s/personal/.aeos-kept/9-0/s.md", Same: true},
 		}, Taken: configsync.Taken{Files: 2, Bytes: 70, Dirs: []string{"/s/personal/.aeos-kept/removed", "/s/personal/.aeos-kept/withdrawn"}}},
 		{Name: "shared", Seq: 1, Files: 1, Kept: many},
 	}
 	var out bytes.Buffer
 	describeConfig(&out, scopes)
-	want := "Configuration, personal scope: revision 2 (3 files), 3 kept aside ('config status' says where)\n" +
+	want := "Configuration, personal scope: revision 2 (3 files), 4 kept aside ('config status' says where)\n" +
 		"Configuration, shared scope: revision 1 (1 files), 23 kept aside ('config status' says where)\n"
 	if out.String() != want {
 		t.Errorf("status:\n%s\nwant:\n%s", out.String(), want)
@@ -369,15 +370,23 @@ func TestDescribeKept(t *testing.T) {
 	want = "  not put back yet, of personal: a.md is at /s/personal/.aeos-tmp/held-0-1 (a directory)\n" +
 		"  kept aside, of personal: d/k.md is at /s/personal/.aeos-kept/7-0/d/k.md (a directory)\n" +
 		"  written after it was taken away, of personal: n.md is at /s/personal/.aeos-kept/removed/8/n.md\n" +
+		"  kept aside, but no copy (the same file has another name, and what is written there is here too), of personal: s.md is at /s/personal/.aeos-kept/9-0/s.md\n" +
 		"  An application did not end. When the Worker looks next it puts back what is not put back yet, or keeps it aside.\n" +
+		"  Where a path kept aside has a directory in it, that directory may be what was moved, with only this in it.\n" +
 		"  What is kept aside is yours: the Worker neither puts it back nor deletes it. Copy back what you want, then delete it there.\n" +
 		"  2 file(s) (70 bytes) that were removed or taken back are still in /s/personal/.aeos-kept/removed and /s/personal/.aeos-kept/withdrawn. The Worker does not delete them; delete them when you do not need them.\n"
 	if out.String() != want {
 		t.Errorf("config status:\n%s\nwant:\n%s", out.String(), want)
 	}
+	// Nothing in it to copy back, or that may be a directory above.
+	out.Reset()
+	describeKept(&out, configsync.ScopeStatus{Name: "personal", Kept: []configsync.KeptItem{{Path: "d/s.md", At: "/s", Same: true}}})
+	if n := strings.Count(out.String(), "\n"); n != 1 {
+		t.Errorf("of a file with another name:\n%s", out.String())
+	}
 	out.Reset()
 	describeChanges(&out, scopes[1:])
-	if n := strings.Count(out.String(), "kept aside, of shared"); n != 20 || !strings.Contains(out.String(), "\n  and 3 more\n") {
+	if n := strings.Count(out.String(), "kept aside, of shared"); n != 20 || !strings.Contains(out.String(), "\n  and 3 more, in .aeos-kept of that directory\n") {
 		t.Errorf("%d of 23 are listed:\n%s", n, out.String())
 	}
 }

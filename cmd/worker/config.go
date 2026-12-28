@@ -453,10 +453,13 @@ const keptShown = 20
 // its path, each with the path it was at and where it is, and says in one line
 // what the Worker took away and did not delete.
 func describeKept(out io.Writer, sc configsync.ScopeStatus) {
-	waits := 0
+	waits, copies, nested := 0, 0, false
 	for i, k := range sc.Kept {
 		if k.Waits {
 			waits++
+		} else if !k.Same {
+			copies++
+			nested = nested || !k.Late && strings.Contains(k.Path, "/")
 		}
 		if i >= keptShown {
 			continue
@@ -477,12 +480,16 @@ func describeKept(out io.Writer, sc configsync.ScopeStatus) {
 		fmt.Fprintf(out, "  %s, of %s: %s is at %s%s\n", what, sc.Name, k.Path, k.At, dir)
 	}
 	if n := len(sc.Kept) - keptShown; n > 0 {
-		fmt.Fprintf(out, "  and %d more\n", n)
+		fmt.Fprintf(out, "  and %d more, in .aeos-kept of that directory\n", n)
 	}
 	if waits > 0 {
 		fmt.Fprintln(out, "  An application did not end. When the Worker looks next it puts back what is not put back yet, or keeps it aside.")
 	}
-	if len(sc.Kept) > waits {
+	if nested {
+		// Nothing says which of the levels was moved (keptIn).
+		fmt.Fprintln(out, "  Where a path kept aside has a directory in it, that directory may be what was moved, with only this in it.")
+	}
+	if copies > 0 {
 		fmt.Fprintln(out, "  What is kept aside is yours: the Worker neither puts it back nor deletes it. Copy back what you want, then delete it there.")
 	}
 	if sc.Taken.Files > 0 {
