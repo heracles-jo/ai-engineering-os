@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
 
 // secretR25 is what a file that waits holds, in lines another PC's edit joins with.
@@ -266,6 +268,134 @@ func TestR25WhatCannotBeAskedWaits(t *testing.T) {
 			e.looks(3)
 			if sent := e.sentOf(); sent["k.md"] != sent["new.md"] || sent["k.md"] != "written, with a backup outside\n" {
 				t.Errorf("then published %q", sent)
+			}
+		})
+	}
+}
+
+// A directory that waits by its own name, since the survey does not see into it: what
+// is in it waits by that name. Nobody may list it, and nobody can tell of a file with
+// a second name whether that is in there; or it lies too deep, and the file is found.
+// Either way nothing of it goes out, also after a start (Claude L19-1).
+func TestR25NothingGoesOutOfADirectoryThatWaitsByItsName(t *testing.T) {
+	t.Parallel()
+	deep := strings.Repeat("d/", configspec.MaxDepth-1) + "d"
+	for name, dir := range map[string]string{"nobody may list it": "h", "it lies too deep": deep} {
+		for _, again := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, a start %v", name, again), func(t *testing.T) {
+				t.Parallel()
+				shut := dir == "h"
+				if shut && os.Geteuid() == 0 {
+					t.Skip("root reads every directory")
+				}
+				e := newEnv(t)
+				e.plane.scopes = []*Scope{e.personal}
+				at := e.path("personal/" + dir)
+				for _, p := range []string{"one.md", "two.md"} {
+					e.write("personal/"+dir+"/"+p, "waits\n")
+				}
+				open := func() {}
+				if shut {
+					for _, p := range []string{"one.md", "two.md"} {
+						if err := os.Link(at+"/"+p, filepath.Join(e.outsideDir(), p)); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if err := os.Chmod(at, 0); err != nil {
+						t.Fatal(err)
+					}
+					open = func() { _ = os.Chmod(at, 0o755) }
+					t.Cleanup(open)
+				}
+				e.plane.publish(e.personal, map[string]string{"k.md": "K\n", "z.md": "z\n"})
+				e.looks(2)
+				if why := e.unsynced(); why[dir] == "" {
+					t.Fatalf("the directory does not wait: %v", why)
+				}
+				from := at
+				if shut {
+					from = e.outsideDir()
+				}
+				if err := os.Remove(e.path("personal/k.md")); err != nil {
+					t.Fatal(err)
+				}
+				for p, of := range map[string]string{"k.md": "one.md", "new.md": "two.md"} {
+					if err := os.Link(from+"/"+of, e.path("personal/"+p)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				e.write("personal/z.md", "with no other name\n")
+				e.looks(1)
+				if again {
+					e.restart()
+				}
+				e.looks(4)
+				sent, why := e.sentOf(), e.unsynced()
+				if sent["z.md"] != "with no other name\n" || sent["k.md"] != "K\n" || sent["new.md"] != "" {
+					t.Errorf("published %q", sent)
+				}
+				if why["k.md"] == "" && len(e.unsure(e.personal)) == 0 || why["new.md"] == "" {
+					t.Errorf("not sent %v, marked %v", why, e.unsure(e.personal))
+				}
+				// Once it can be looked into, each file waits by its own names.
+				open()
+				e.looks(3)
+				sent, why = e.sentOf(), e.unsynced()
+				if sent["k.md"] != "K\n" || sent["new.md"] != "" || why["new.md"] != whyHeld || len(e.unsure(e.personal)) != 1 {
+					t.Errorf("then published %q, not sent %v, marked %v", sent, why, e.unsure(e.personal))
+				}
+			})
+		}
+	}
+}
+
+// What waits by its name and is no such directory keeps nothing else: a link, whatever
+// it leads to, and a directory the survey does list, in the place of a file that waits.
+func TestR25WhatWaitsByItsNameKeepsNothingElse(t *testing.T) {
+	t.Parallel()
+	for name, stands := range map[string]func(e *env) error{
+		"a link to a file":        func(e *env) error { return os.Symlink("z.md", e.path("personal/h.md")) },
+		"a link to nothing":       func(e *env) error { return os.Symlink("none", e.path("personal/h.md")) },
+		"a link out of the scope": func(e *env) error { return os.Symlink(e.outsideDir(), e.path("personal/h.md")) },
+		"a directory in the place of a file": func(e *env) error {
+			e.write("personal/h.md", "waits\n")
+			return nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			if err := os.MkdirAll(e.path("personal"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := stands(e); err != nil {
+				t.Fatal(err)
+			}
+			e.plane.publish(e.personal, map[string]string{"k.md": "K\n", "z.md": "z\n"})
+			e.looks(2)
+			if name == "a directory in the place of a file" {
+				if err := os.Remove(e.path("personal/h.md")); err != nil {
+					t.Fatal(err)
+				}
+				e.write("personal/h.md/in.md", "")
+				e.looks(1)
+				e.write("personal/h.md/new.md", "new\n")
+				if err := os.Link(e.path("personal/h.md/new.md"), e.path("personal/other.md")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Link(e.path("personal/k.md"), filepath.Join(e.outsideDir(), "k.md")); err != nil {
+				t.Fatal(err)
+			}
+			e.write("personal/k.md", "written, with a backup outside\n")
+			e.looks(4)
+			sent := e.sentOf()
+			if sent["k.md"] != "written, with a backup outside\n" || len(e.unsure(e.personal)) != 0 {
+				t.Errorf("published %q, marked %v, not sent %v", sent, e.unsure(e.personal), e.unsynced())
+			}
+			if name == "a directory in the place of a file" && (sent["other.md"] != "new\n" || sent["h.md/new.md"] != "new\n") {
+				t.Errorf("published %q, not sent %v", sent, e.unsynced())
 			}
 		})
 	}

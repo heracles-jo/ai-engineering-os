@@ -6,7 +6,10 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
 
 // Nothing of a file goes out while another name of it waits (owner decision 31,
@@ -30,31 +33,49 @@ func (t tree) whoWaits(l *ledger) waiting {
 	return sync.OnceValues(func() (map[string][]string, error) {
 		names := map[string][]string{}
 		var unseen error
-		add := func(name string) {
+		add := func(name string) (there bool) {
 			id, err := t.identity(name)
 			if err == nil {
 				names[id] = append(names[id], name)
 			} else if !nothingThere(err) {
 				unseen = errors.Join(unseen, fmt.Errorf("configsync: look at %s: %w", name, err))
 			}
+			return err == nil
+		}
+		// into looks into the directory dir: whether it can be listed, and, where all
+		// is asked, for every file in it, which waits.
+		into := func(dir string, all bool) error {
+			return fs.WalkDir(t.root.FS(), dir, func(name string, d fs.DirEntry, err error) error {
+				switch {
+				case errors.Is(err, fs.ErrNotExist):
+				case err != nil:
+					unseen = errors.Join(unseen, fmt.Errorf("configsync: look into %s: %w", dir, err))
+				case name == removedDir, !all && d.IsDir() && name != dir:
+					return fs.SkipDir
+				case all && d.Type().IsRegular():
+					add(name)
+				}
+				return nil
+			})
 		}
 		for _, paths := range []map[string]bool{l.Held, keys(l.Conflicts), l.waiting()} {
 			for _, p := range slices.Sorted(maps.Keys(paths)) {
-				add(p)
+				if !add(p) {
+					continue
+				}
+				// A directory waits by its name for what is in it, where the survey
+				// does not list it (walk): nobody may, or it lies too deep. What is in
+				// one it lists has names of its own that wait, or do not.
+				info, err := t.lstat(p)
+				if err == nil && info.IsDir() {
+					err = into(p, strings.Count(p, "/")+1 >= configspec.MaxDepth)
+				}
+				if err != nil {
+					unseen = errors.Join(unseen, fmt.Errorf("configsync: look at %s: %w", p, err))
+				}
 			}
 		}
-		err := fs.WalkDir(t.root.FS(), asideDir, func(name string, d fs.DirEntry, err error) error {
-			switch {
-			case errors.Is(err, fs.ErrNotExist):
-			case err != nil:
-				unseen = errors.Join(unseen, fmt.Errorf("configsync: look into %s: %w", asideDir, err))
-			case name == removedDir:
-				return fs.SkipDir
-			case d.Type().IsRegular():
-				add(name)
-			}
-			return nil
-		})
+		err := into(asideDir, true)
 		return names, errors.Join(unseen, err)
 	})
 }
