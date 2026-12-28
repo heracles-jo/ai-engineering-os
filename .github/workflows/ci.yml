@@ -24,6 +24,9 @@ env:
   # run saved: with -count=1 Go neither reads a test result from it nor puts
   # one there.
   GOFLAGS: -count=1
+  # The tests of internal/worker/configsync that came of a review. One job runs
+  # these (-run) and one runs the others (-skip), so each test is in one job.
+  REVIEW_TESTS: ^TestR[0-9]
 
 # Every job runs on a standard GitHub-hosted runner (ADR-032,
 # docs/runbooks/CI_RUNNERS.md): a new virtual machine for each job, thrown
@@ -283,7 +286,7 @@ jobs:
   # The tests of internal/worker/configsync, on two runners of their own:
   # beside the other packages they came to 578 s of the ten minutes Go gives
   # a package, and alone, with some more tests, they did not end in it (pull
-  # request #50, 2026-12-28). Makefile says which test is in which part.
+  # request #50, 2026-12-28). REVIEW_TESTS says which test is in which job.
   macos-configsync:
     name: macos arm64 (configsync)
     runs-on: macos-15
@@ -298,7 +301,7 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
-      - run: make test-configsync
+      - run: go test -skip "$REVIEW_TESTS" ./internal/worker/configsync
 
   macos-configsync-reviews:
     name: macos arm64 (configsync, reviews)
@@ -314,4 +317,4 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
-      - run: make test-configsync-reviews
+      - run: go test -run "$REVIEW_TESTS" ./internal/worker/configsync

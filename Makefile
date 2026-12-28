@@ -19,7 +19,7 @@ export NEXT_TELEMETRY_DISABLED := 1
 # before the binaries that embed it, and a parallel make would not.
 .NOTPARALLEL:
 
-.PHONY: fmt fmt-check vet test test-others test-configsync test-configsync-reviews one-filter test-integration build build-linux go-check \
+.PHONY: fmt fmt-check vet test test-others test-integration build build-linux go-check \
 	web-install web-lint web-test web-build web-dist web-check test-e2e docs-check \
 	gen gen-check contract-check contract-breaking check clean
 
@@ -35,29 +35,14 @@ vet:
 test:
 	$(GO) test $(GO_PKGS)
 
-# The three parts of `test` that run on a runner each in CI on macOS (ADR-032).
-# Go gives the tests of a package ten minutes by the clock, whatever else runs
-# beside them, and internal/worker/configsync takes about as long as all the
-# others together. The others are every package go lists but that one. That one is
-# in two parts itself: the tests that came of a review (TestR and its number), and
-# every other. -run and -skip get the same pattern, so a test is in one of them.
-# Such a flag in GOFLAGS would be lost to these, and the parts would run what the
-# caller left out: one-filter refuses it. `make test` takes it.
+# `test` without internal/worker/configsync, whose tests CI runs on macOS in jobs
+# of their own (ADR-032, .github/workflows/ci.yml): Go gives the tests of a package
+# ten minutes by the clock, whatever else runs beside them, and that one takes about
+# as long as all the others together. The others are every package go lists but it.
 CONFIGSYNC := internal/worker/configsync
-REVIEWS := ^TestR[0-9]
 
 test-others:
 	pkgs="$$($(GO) list -json=false $(GO_PKGS))" && $(GO) test $$(echo "$$pkgs" | grep -vxF '$(MODULE)/$(CONFIGSYNC)')
-
-one-filter:
-	@if $(GO) env GOFLAGS | grep -Eq -e "(^|[[:space:]'\"])--?(test\.)?(run|skip)="; then \
-	  echo "GOFLAGS has -run or -skip, by which the parts of these tests are chosen: use make test" >&2; exit 1; fi
-
-test-configsync: one-filter
-	$(GO) test -skip '$(REVIEWS)' ./$(CONFIGSYNC)
-
-test-configsync-reviews: one-filter
-	$(GO) test -run '$(REVIEWS)' ./$(CONFIGSYNC)
 
 # Needs Docker: starts a digest-pinned PostgreSQL container (ADR-006).
 test-integration:
