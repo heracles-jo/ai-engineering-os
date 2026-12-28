@@ -136,7 +136,7 @@ func TestR8ACommandWhoseBeginningFailedHandsItsJournalToTheRecovery(t *testing.T
 						t.Fatalf("the journal stays, and the error is not apply.not_undone: %v", cmdErr)
 					}
 					// Another command meanwhile: refused, nothing changed.
-					if _, err := ResolveIn(ctx, e.stateDir, in, "a.md", false); err == nil || !strings.Contains(err.Error(), "an application did not end") {
+					if _, err := ResolveIn(ctx, e.stateDir, in, "a.md", false); err == nil || !strings.Contains(err.Error(), "nothing of it is undone") {
 						t.Fatalf("a command while the journal is left: %v", err)
 					}
 					e.holds(at, "unknown\n")
@@ -282,7 +282,7 @@ func TestR8AJournalOfNoChangeIsAJournalToEveryReader(t *testing.T) {
 			}
 			ctx := context.Background()
 			for _, mine := range []bool{false, true} {
-				if _, err := ResolveIn(ctx, e.stateDir, in, "a.md", mine); err == nil || !strings.Contains(err.Error(), "an application did not end") {
+				if _, err := ResolveIn(ctx, e.stateDir, in, "a.md", mine); err == nil || !strings.Contains(err.Error(), "nothing of it is undone") {
 					t.Fatalf("mine %v, with the journal left: %v", mine, err)
 				}
 			}

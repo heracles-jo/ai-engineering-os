@@ -556,8 +556,12 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 	}
 	defer unlock()
 	var w where
-	if found, err := readJSON(filepath.Join(root, whereFile), &w); err != nil || !found {
+	if found, err := readJSON(filepath.Join(root, whereFile), &w); err != nil {
 		return scopes, err
+	} else if !found && len(scopes) == 0 {
+		return scopes, nil // followed nothing yet
+	} else if !found {
+		return scopes, fmt.Errorf("configsync: %s, which names the directory that configuration is applied to, is not there; run the Worker, which writes it again", filepath.Join(root, whereFile))
 	} else if !filepath.IsAbs(w.SyncDir) {
 		return scopes, fmt.Errorf("configsync: %s names no directory that configuration is applied to; run the Worker, which writes it again", filepath.Join(root, whereFile))
 	}

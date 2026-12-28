@@ -317,8 +317,8 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 		// forward at its first look.
 		return nil, ErrNoOwnScope
 	}
-	if j != nil && j.Version == 1 {
-		return nil, errors.New("configsync: a Worker of before left the journal of an application that ended; run the Worker, which removes it, then try again")
+	if j != nil && (j.Version == 1 || j.ended(l)) {
+		return nil, errors.New("configsync: the journal of an application that ended, or of a command that was stopped, is left, and nothing of it is undone; run the Worker, which removes it, then try again")
 	} else if j != nil {
 		return nil, errors.New("configsync: an application did not end; run the Worker so that it is undone, then try again")
 	}

@@ -432,7 +432,7 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			} else if at := configsync.MovedTo(why); at != "" {
 				// What is known, and no more: that the user moved the file is
 				// what it looks like (ADR-037, limit 29).
-				why = fmt.Sprintf("gone here; %s, which waits, looks like the same file, so this removal waits: 'config add %s' publishes both, deleting %s publishes the removal", at, at, at)
+				why = fmt.Sprintf("gone here; %s, which waits, may be that file, so this removal waits: after 'config add %s' both can be published, and once %s is deleted the removal", at, at, at)
 			}
 			fmt.Fprintf(out, "  not sent: %s (%s)\n", p, why)
 		}
@@ -471,7 +471,7 @@ func describeKept(out io.Writer, sc configsync.ScopeStatus) {
 		case k.Same:
 			what = "kept aside, but no copy (the same file has another name, and what is written there is here too)"
 		case k.Late:
-			what = "written after it was taken away"
+			what = "written, it seems, after it was taken away"
 		}
 		dir := ""
 		if k.Dir {

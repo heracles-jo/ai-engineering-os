@@ -80,6 +80,19 @@ func TestR21AStatusThatDoesNotKnowTheDirectorySaysSo(t *testing.T) {
 			t.Errorf("where.json is %s: %v", holds, err)
 		}
 	}
+	// Gone, with a file where the directory of the scope was (Codex R12-M1).
+	if err := errors.Join(os.Remove(at), os.Rename(e.path("personal"), e.path("away")), os.WriteFile(e.path("personal"), nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := AskFileSystems(context.Background(), e.stateDir, all); err == nil || !strings.Contains(err.Error(), "run the Worker") {
+		t.Errorf("where.json is gone: %v", err)
+	}
+	if _, err := AskFileSystems(context.Background(), e.stateDir, nil); err != nil {
+		t.Errorf("where.json is not there, and nothing was followed: %v", err)
+	}
+	if err := errors.Join(os.Remove(e.path("personal")), os.Rename(e.path("away"), e.path("personal"))); err != nil {
+		t.Fatal(err)
+	}
 	e.restart()
 	if _, err := AskFileSystems(context.Background(), e.stateDir, all); err != nil {
 		t.Errorf("the Worker started, and: %v", err)
@@ -105,6 +118,43 @@ func TestR21ACommandBesideTheJournalOfAnEndedApplication(t *testing.T) {
 	e.looks(1)
 	if err := add(); err != nil {
 		t.Errorf("after the next look: %v", err)
+	}
+	// So is one of today, of a revision that was recorded, and of a command
+	// that was stopped (Codex R12-M1).
+	e.plane.publish(e.personal, map[string]string{"s.md": "S2\n"})
+	if !e.stopAt(func(step, _ string) error {
+		if step == "recorded" {
+			panic(crash{})
+		}
+		return nil
+	}) || !e.journalLeft(e.personal) {
+		t.Fatal("not stopped, or no journal is left")
+	}
+	e.restart()
+	if err := add(); err == nil || !strings.Contains(err.Error(), "an application that ended") {
+		t.Errorf("beside the journal of a recorded revision config add says %v", err)
+	}
+	e.looks(1)
+	e.write("personal/s.md", "mine\n")
+	d, err := openDesk(context.Background(), e.stateDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.t.fault = func(step, _ string) error {
+		if step == "after" {
+			panic(crash{})
+		}
+		return nil
+	}
+	if !stopDesk(d, func() { _ = d.resolve(context.Background(), "s.md", false, false, false) }) || !e.journalLeft(e.personal) {
+		t.Fatal("the command was not stopped, or no journal is left")
+	}
+	if err := add(); err == nil || !strings.Contains(err.Error(), "a command that was stopped") {
+		t.Errorf("beside the journal of a command config add says %v", err)
+	}
+	e.looks(2)
+	if err := add(); err != nil {
+		t.Errorf("in the end: %v", err)
 	}
 }
 

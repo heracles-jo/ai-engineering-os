@@ -369,7 +369,7 @@ func TestDescribeKept(t *testing.T) {
 	describeChanges(&out, scopes[:1])
 	want = "  not put back yet, of personal: a.md is at /s/personal/.aeos-tmp/held-0-1 (a directory)\n" +
 		"  kept aside, of personal: d/k.md is at /s/personal/.aeos-kept/7-0/d/k.md (a directory)\n" +
-		"  written after it was taken away, of personal: n.md is at /s/personal/.aeos-kept/removed/8/n.md\n" +
+		"  written, it seems, after it was taken away, of personal: n.md is at /s/personal/.aeos-kept/removed/8/n.md\n" +
 		"  kept aside, but no copy (the same file has another name, and what is written there is here too), of personal: s.md is at /s/personal/.aeos-kept/9-0/s.md\n" +
 		"  An application did not end. When the Worker looks next it puts back what is not put back yet, or keeps it aside.\n" +
 		"  Where a path kept aside has a directory in it, that directory may be what was moved, with only this in it.\n" +
