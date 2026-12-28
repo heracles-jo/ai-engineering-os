@@ -610,27 +610,6 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 	}
 
-	// A file the Worker took back that is at a path of the revision, as the
-	// revision has it, is as agreed as any: the name by which the Worker knows it
-	// goes (release), and what is written there from now on is an edit. Where the
-	// name does not go the next look tries again, and such an edit waits until
-	// then.
-	agreed := map[string]bool{}
-	for p, has := range l.Files {
-		agreed[t.ids[p]] = agreed[t.ids[p]] || found[p] == has && !l.waits(p)
-	}
-	_ = fs.WalkDir(t.root.FS(), asideDir, func(name string, d fs.DirEntry, err error) error {
-		switch {
-		case err == nil && name == removedDir:
-			return fs.SkipDir // what is there holds nothing back (sharing)
-		case err == nil && d.Type().IsRegular():
-			if file, err := t.entry(name); err == nil && file.names > 1 && agreed[file.ID] {
-				_, _ = t.release(name)
-			}
-		}
-		return nil
-	})
-
 	paths := make([]string, 0, len(found)+len(l.Files))
 	for p := range found {
 		paths = append(paths, p)

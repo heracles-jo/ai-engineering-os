@@ -4,8 +4,11 @@ package configsync
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -124,10 +127,12 @@ func (e *env) does(each ...func(e *env) error) {
 
 // A file the Worker took back becomes a file of the revision: the other PC gave
 // it the name the user gave it here, or published it again and the user put it
-// back at its name. Once a look saw it there as the revision has it, it is as
-// agreed as any, whatever it was, and what the user writes into it goes out, also
-// after a start. What was written before that look nobody agreed to: it waits.
-func TestR23AFileThatWasAgreedIsEditedAsAny(t *testing.T) {
+// back at its name. The Worker's name for it stays, for no look lets go of one: the
+// file may have a second name nobody added. So what is written into it waits,
+// marked, though main sends it (ADR-037, limit 38), and 'config resolve --mine'
+// ends that for good. (Written before the Worker had the revision, it is in
+// conflict with it.) Saved by a rename it is another file, and goes out as any.
+func TestR24AFileThatWasAgreedWaitsForItsUser(t *testing.T) {
 	t.Parallel()
 	base := map[string]string{"z.md": "z\n", "k.md": "K\n", "zz/a.md": "a\n"}
 	for _, at := range []string{"mine.md", "n.md"} {
@@ -143,8 +148,7 @@ func TestR23AFileThatWasAgreedIsEditedAsAny(t *testing.T) {
 					}
 					e.nothingPublished()
 					e.plane.publish(e.personal, with(base, at, "taken back\n"))
-					early := strings.Contains(how, "before")
-					if !early {
+					if !strings.Contains(how, "before") {
 						e.looks(1)
 					}
 					if start {
@@ -154,15 +158,38 @@ func TestR23AFileThatWasAgreedIsEditedAsAny(t *testing.T) {
 					if how == "by a rename" {
 						e.write("away.md", text)
 						e.does(func(e *env) error { return os.Rename(e.path("away.md"), e.path("personal/"+at)) })
-					} else {
-						e.write("personal/"+at, text)
+						e.looks(4)
+						if got := e.sentOf()[at]; got != text {
+							t.Errorf("published %q", got)
+						}
+						return
 					}
+					e.write("personal/"+at, text)
 					e.looks(4)
-					if got := e.sentOf()[at] == text; got == early {
-						t.Errorf("published %v, uncertain %v, conflicts %v", e.sentOf(), e.ledger(e.personal).Uncertain, e.ledger(e.personal).Conflicts)
-					}
+					e.nothingPublished()
+					e.endedByMine(at, text)
 				})
 			}
+		}
+	}
+}
+
+// endedByMine has 'config resolve --mine' end that the edit text of the file at p
+// waits, uncertain or in conflict, and the next edit go out as any does.
+func (e *env) endedByMine(p, text string) {
+	e.t.Helper()
+	l := e.ledger(e.personal)
+	if _, conflicting := l.Conflicts[p]; !conflicting && !l.waits(p) {
+		e.t.Fatalf("%s is not marked", p)
+	}
+	if err := Resolve(context.Background(), e.stateDir, p, true); err != nil {
+		e.t.Fatal(err)
+	}
+	for _, text := range []string{text, text + "and one more\n"} {
+		e.write("personal/"+p, text)
+		e.looks(4)
+		if got := e.sentOf()[p]; got != text {
+			e.t.Errorf("published %q, want %q", got, text)
 		}
 	}
 }
@@ -170,7 +197,7 @@ func TestR23AFileThatWasAgreedIsEditedAsAny(t *testing.T) {
 // The same where the application failed more than once: its next file has the
 // name in withdrawn, and the name of the one the user has is in a directory of
 // its own in the kept one, where it holds back as much.
-func TestR23AFileTakenBackBeforeTheLastIsLetGoOfToo(t *testing.T) {
+func TestR24AFileTakenBackBeforeTheLastWaitsToo(t *testing.T) {
 	t.Parallel()
 	base := map[string]string{"z.md": "z\n", "zz/a.md": "a\n"}
 	e, done := newEnv(t), false
@@ -194,10 +221,36 @@ func TestR23AFileTakenBackBeforeTheLastIsLetGoOfToo(t *testing.T) {
 	}
 	e.plane.publish(e.personal, with(base, "mine.md", "taken back\n"))
 	e.looks(2)
-	e.nothingPublished()
 	e.write("personal/mine.md", "taken back\nand an edit\n")
 	e.looks(3)
-	if got := e.sentOf()["mine.md"]; got != "taken back\nand an edit\n" {
-		t.Errorf("published %v, uncertain %v", e.sentOf(), e.ledger(e.personal).Uncertain)
+	e.nothingPublished()
+	e.endedByMine("mine.md", "taken back\nand an edit\n")
+}
+
+// A look lets go of nothing and takes nothing out of the kept directory, whatever
+// is agreed by then. The file has a second name of the user's, held, which nobody
+// added: it is held under its next name too. And a directory that is kept for the
+// user, with a hard link of an agreed file in it, stays whole.
+func TestR24NoLookLetsGo(t *testing.T) {
+	t.Parallel()
+	base := map[string]string{"z.md": "z\n", "k.md": "K\n", "zz/a.md": "a\n"}
+	e := takenBack(t, false, func(e *env) error {
+		return errors.Join(renamed("n.md", "mine.md")(e), linked("mine.md", "other.md")(e))
+	})
+	dir := e.path("personal/" + tmpDir + "/project")
+	if err := errors.Join(os.MkdirAll(dir, 0o755), os.WriteFile(filepath.Join(dir, "a.md"), []byte("the user's\n"), 0o644), linked("z.md", tmpDir+"/project/z.md")(e)); err != nil {
+		t.Fatal(err)
+	}
+	e.looks(2)
+	e.plane.publish(e.personal, with(base, "mine.md", "taken back\n"))
+	e.looks(3)
+	if a, z := asideWith(t, e.path("personal"), "the user's\n"), asideWith(t, e.path("personal"), "z\n"); len(a) != 1 || len(z) != 1 || path.Dir(a[0]) != path.Dir(z[0]) {
+		t.Errorf("the directory that was kept is not whole: %v, %v", a, z)
+	}
+	e.does(renamed("other.md", "next.md"))
+	e.looks(4)
+	e.nothingPublished()
+	if !e.ledger(e.personal).Held["next.md"] {
+		t.Errorf("next.md is not held: %v", e.unsynced())
 	}
 }
