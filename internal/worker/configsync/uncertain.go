@@ -206,7 +206,7 @@ func (t tree) planFor(l ledger, applied, target map[string]string, own bool, unp
 // sees records what each path that waits for the user holds at this look,
 // and where: found is what the look found by path (the SHA-256 of a file,
 // absent, unsafe), in the directory in (tree.self of the tree it read
-// through). The mark stays whatever that is (but for one of a look's own: survey);
+// through). The mark stays whatever that is (but for one of a look's own: nothingToAsk);
 // what it says the path holds, and in which directory, is what the status, the
 // report and resolve go by (shown, reportable, foundHere), so that they say what
 // is there now and not what was there when the path was marked (binding
@@ -221,6 +221,23 @@ func (l *ledger) sees(found map[string]string, in string) (changed bool) {
 		}
 	}
 	return changed
+}
+
+// nothingToAsk ends the marks of a look that have become pointless, and says
+// whether there was one. What a look marks itself (survey, takenElsewhere) is a path
+// of which something would have gone out that is not to, and it says so by the
+// revision's own content on both sides. Where the path holds that again (found)
+// there is nothing to send, and nobody has anything to decide. One that an
+// application left, between two contents, waits for its user whatever the path
+// holds (owner decision 28).
+func (l *ledger) nothingToAsk(found map[string]string) (ended bool) {
+	for p, c := range l.Uncertain {
+		if c.Base != absent && c.Base == c.Theirs && c.Base == l.Files[p] && c.Base == found[p] {
+			delete(l.Uncertain, p)
+			ended = true
+		}
+	}
+	return ended
 }
 
 // seesWaiting is sees for a scope whose directory no survey reads (the

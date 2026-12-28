@@ -126,7 +126,7 @@ type ledger struct {
 	// from it, until the user resolves it (resolve). Unlike a conflict, no
 	// look ends one by what the file holds, and neither does a restart: but for
 	// one a look made itself, whose Base and Theirs are the content of the
-	// revision, once the path holds that (survey).
+	// revision, once the path holds that (nothingToAsk).
 	Uncertain map[string]conflict `json:"uncertain,omitempty"`
 	// RefusedFiles are the files the Control Plane would not take, by
 	// path, with the content it refused: they are left out while they

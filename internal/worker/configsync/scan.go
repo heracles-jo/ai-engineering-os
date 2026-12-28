@@ -582,16 +582,8 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		changed = true
 	}
 
-	// What a look marks itself (below) is a path of which something would have gone
-	// out that is not to, and it says so by the revision's own content on both sides.
-	// Where the path holds that again there is nothing to send, and nobody has
-	// anything to decide: the mark ends. (One an application left, between two
-	// contents, waits for its user whatever the path holds: owner decision 28.)
-	for p, c := range l.Uncertain {
-		if c.Base != absent && c.Base == c.Theirs && c.Base == l.Files[p] && c.Base == found[p] {
-			delete(l.Uncertain, p)
-			changed = true
-		}
+	if l.nothingToAsk(found) {
+		changed = true
 	}
 
 	// Nothing of a file goes out while another name of it waits (besides): a new
