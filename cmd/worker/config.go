@@ -453,8 +453,9 @@ const keptShown = 20
 // its path, each with the path it was at and where it is, and says in one line
 // what the Worker took away and did not delete.
 func describeKept(out io.Writer, sc configsync.ScopeStatus) {
-	waits, copies, nested := 0, 0, false
+	waits, copies, nested, known := 0, 0, false, false
 	for i, k := range sc.Kept {
+		known = known || k.Known
 		if k.Waits {
 			waits++
 		} else if !k.Same {
@@ -468,6 +469,8 @@ func describeKept(out io.Writer, sc configsync.ScopeStatus) {
 		switch {
 		case k.Waits:
 			what = "not put back yet"
+		case k.Known:
+			what = "no copy, but the name by which the Worker knows a file it took back"
 		case k.Same:
 			what = "kept aside, but no copy (the same file has another name, and what is written there is here too)"
 		case k.Late:
@@ -484,6 +487,9 @@ func describeKept(out io.Writer, sc configsync.ScopeStatus) {
 	}
 	if waits > 0 {
 		fmt.Fprintln(out, "  An application did not end. When the Worker looks next it puts back what is not put back yet, or keeps it aside.")
+	}
+	if known {
+		fmt.Fprintln(out, "  A file the Worker took back has another name in the directory too, and is not published by itself, whatever you call it, as long as the Worker's name for it is there. Do not delete that name before 'config add <path>': without it the file is published once you rename it.")
 	}
 	if nested {
 		// Nothing says which of the levels was moved (keptIn).

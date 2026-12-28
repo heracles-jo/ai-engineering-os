@@ -27,6 +27,11 @@ type KeptItem struct {
 	// Same says it is no copy: the file has another name too, in the directory
 	// as a rule, and what is written under one is in both (keepName).
 	Same bool
+	// Known says, of a file with another name (Same), that this one is the
+	// Worker's: by it the Worker knows a file it took back, whatever the user
+	// calls it, and does not publish it. Without it that file is a new one under
+	// its next name.
+	Known bool
 	// Waits says it is in the staging directory of an application that did not
 	// end: the Worker puts it back, or keeps it, when it looks next.
 	Waits bool
@@ -52,7 +57,7 @@ func keptIn(target string) ([]KeptItem, Taken) {
 	}
 	// took counts the files under dir, which were at the paths they have
 	// below it.
-	took := func(dir string) (found bool) {
+	took := func(dir string, known bool) (found bool) {
 		_ = filepath.WalkDir(dir, func(at string, d fs.DirEntry, err error) error {
 			rel, _ := filepath.Rel(dir, at)
 			if rel == "." {
@@ -74,6 +79,9 @@ func keptIn(target string) ([]KeptItem, Taken) {
 			case errors.Is(err, fs.ErrNotExist):
 			case err != nil:
 				add(rel, at, false, false)
+			case known && namesOf(info) > 1:
+				add(rel, at, false, writtenSince(info))
+				items[len(items)-1].Same, items[len(items)-1].Known = true, true
 			default:
 				found = true
 				taken.Files++
@@ -126,13 +134,13 @@ func keptIn(target string) ([]KeptItem, Taken) {
 			add(d.Name(), at, d.IsDir(), false)
 			err = nil
 		case name == withdrawnDir:
-			if took(at) {
+			if took(at, true) {
 				taken.Dirs = append(taken.Dirs, at)
 			}
 		case name == removedDir:
 			found := false
 			for _, ending := range in {
-				found = took(filepath.Join(at, ending.Name())) || found
+				found = took(filepath.Join(at, ending.Name()), false) || found
 			}
 			if found {
 				taken.Dirs = append(taken.Dirs, at)

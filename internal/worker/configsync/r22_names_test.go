@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -204,18 +205,30 @@ func TestR22WhereNoNameCanBeKeptNothingIsSent(t *testing.T) {
 }
 
 // What the Worker has a name on is the user's file still: it is written, and
-// the status says of the other name that it is no copy.
+// the status says of the other name that it is no copy, and what it is for. It
+// does not count it among what may be deleted, until the file is added.
 func TestR22TheOtherNameIsNoCopy(t *testing.T) {
 	t.Parallel()
 	e := takenBack(t, false, renamed("n.md", "mine.md"))
 	e.someLooks(3)
-	e.write("personal/mine.md", "taken back\nand written\n")
-	e.someLooks(2)
-	st := e.asked(e.personal)
-	if len(st.Kept) != 1 || !st.Kept[0].Same || st.Kept[0].Path != "n.md" || fileHolds(t, st.Kept[0].At) != "taken back\nand written\n" {
-		t.Errorf("the status says of what is kept: %+v", st.Kept)
+	for _, text := range []string{"taken back\n", "taken back\nand written\n"} {
+		e.write("personal/mine.md", text)
+		e.someLooks(2)
+		st := e.asked(e.personal)
+		if len(st.Kept) != 1 || !st.Kept[0].Same || !st.Kept[0].Known || st.Kept[0].Path != "n.md" || fileHolds(t, st.Kept[0].At) != text {
+			t.Errorf("the status says of what is kept: %+v", st.Kept)
+		}
+		if st.Taken.Files != 1 || st.Taken.Bytes != int64(len("n\n")) { // zz/new.md, taken back too
+			t.Errorf("it may be deleted, the status says: %+v", st.Taken)
+		}
 	}
 	e.nothingPublished()
+	if _, err := Add(context.Background(), e.stateDir, []string{"mine.md"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if st := e.asked(e.personal); st.Taken.Files != 2 || slices.ContainsFunc(st.Kept, func(k KeptItem) bool { return k.Known }) {
+		t.Errorf("added: the status says %+v, %+v", st.Kept, st.Taken)
+	}
 }
 
 // A stop at every step after the user renamed it: the next start has the name

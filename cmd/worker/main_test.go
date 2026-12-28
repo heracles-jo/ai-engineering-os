@@ -384,6 +384,14 @@ func TestDescribeKept(t *testing.T) {
 	if n := strings.Count(out.String(), "\n"); n != 1 {
 		t.Errorf("of a file with another name:\n%s", out.String())
 	}
+	// The Worker's own name for a file: what it is for, and what deleting it means.
+	out.Reset()
+	describeKept(&out, configsync.ScopeStatus{Name: "personal", Kept: []configsync.KeptItem{{Path: "n.md", At: "/s/n.md", Same: true, Known: true}}})
+	want = "  no copy, but the name by which the Worker knows a file it took back, of personal: n.md is at /s/n.md\n" +
+		"  A file the Worker took back has another name in the directory too, and is not published by itself, whatever you call it, as long as the Worker's name for it is there. Do not delete that name before 'config add <path>': without it the file is published once you rename it.\n"
+	if out.String() != want {
+		t.Errorf("of the Worker's name for a file:\n%s\nwant:\n%s", out.String(), want)
+	}
 	out.Reset()
 	describeChanges(&out, scopes[1:])
 	if n := strings.Count(out.String(), "kept aside, of shared"); n != 20 || !strings.Contains(out.String(), "\n  and 3 more, in .aeos-kept of that directory\n") {
