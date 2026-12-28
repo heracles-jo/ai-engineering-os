@@ -206,6 +206,12 @@
    "main": "c199249",
    "why": "PR #50(task P1-003J)의 둘째 등록이다: 소유자 결정 32와 리뷰 17차 뒤의 것이다. 결정이 P2 High로 승인한 방향 다섯을 있던 항목(BL-290, BL-295, BL-296, BL-301, BL-302, BL-305)에 잇고, 없던 하나를 BL-309로 등록했다. BL-296은 NEEDS_APPROVAL에서 SCHEDULED로, 일정은 \"P2 진입 직후\"로 바뀌었다. BL-306(CI 시한), BL-307(git process의 수), BL-308(상한 journal.log. 소유자의 결정을 기다린다)을 더했다. 이 등록만 보았다. 수의 변화: 항목 304 → 308, 열린 것 257 → 261, SCHEDULED 94 → 98, NEEDS_APPROVAL 107 그대로, 열린 High 49 → 54, 열린 Medium 90 → 91, 열린 Low 108 → 106, 열린 `merge` 88 → 92, 목표 P2 116 → 122, 목표 관련 모듈 변경 시 33 → 31, 묶인 줄 1508 → 1514",
    "record": "context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"PR #50의 둘째 등록 (2026-12-28, 소유자 결정 32)\""
+  },
+  {
+   "date": "2026-12-28",
+   "main": "c199249",
+   "why": "PR #50(task P1-003J)의 셋째 등록이다: 리뷰 17차의 수정 여섯을 다시 찾아본 뒤 거두고 남은 한계 하나(ADR-037 한계 38)를 새 항목 BL-315로 적었다. 한계 28에 더해진 이력 둘을 BL-301에 이었다. BL-310–BL-314는 main의 것이다. 이 등록만 보았다. 수의 변화: 항목 308 → 309, 열린 것 261 → 262, SCHEDULED 98 → 99, 열린 Low 106 → 107, 열린 `merge` 92 → 93, 목표 P2 122 → 123, 묶인 줄 1514 → 1515",
+   "record": "context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"PR #50의 셋째 등록 (2026-12-28)\""
   }
  ],
  "rules": [
@@ -13291,6 +13297,45 @@
    "note": "2026-12-28(소유자 결정 32): 새 항목이다. 먼저 있던 항목에 대어 보았고 같은 일이 없었다: BL-073(N27)은 여러 PC가 같은 **scope**에 쉬지 않고 게시할 때 한 PC의 게시가 받아들여지는 시간이고 P3의 task P1-003G다. BL-071은 두 PC의 도구가 같은 파일을 번갈아 고쳐 써서 끝없이 게시되는 것이다. BL-072(N26)는 크기 한도 가까이의 일부 게시다. 이 항목은 합친 파일이 다시 기다리는 시간이다. 시작할 때 BL-073의 설계(겹치지 않는 변경을 서버가 합쳐 받는다)가 이 시간도 줄이는지 함께 본다. 시작하기 전에 이 항목의 수용 기준 전체를 지시 23 §6의 목록에 다시 대어 본다(규칙 13).",
    "members": [
     {"id": "ADR-037 \"승인을 기다리는 것\" 22 / 소유자 결정 32 §1 (심각도 없음)", "gist": "두 PC가 같은 파일을 같은 12초 안에 고치면 병합마다 12초를 처음부터 센다. 소유자가 30초 초과를 P1의 명시적인 제한사항으로 승인하고 개선을 P2 High로 배정했다"}
+   ],
+   "audit_candidates": []
+  },
+  {
+   "id": "BL-315",
+   "title": "거둔 파일이 다시 revision의 파일이 되어도, 제자리에서 고친 것이 `uncertain`으로 기다린다: `config resolve --mine`을 해야 나간다 (ADR-037 한계 38. main은 묻지 않고 보낸다)",
+   "description": "생기는 때: (1) 적용이 되돌려져 Worker가 거둔 파일에 사용자가 다른 이름을 주었다(이름을 바꾸거나 hard link를 만들었다. Worker가 파일을 놓고 revision을 적기 전에 멈추고 그 사이 다른 PC가 그 revision을 되돌린 것이 한 예다). Worker는 `.aeos-kept` 안에 둔 제 이름(hard link)으로 그 파일을 알아보고 게시하지 않는다. (2) 그 뒤 다른 PC가 같은 이름에 같은 내용을 게시하거나, 사용자가 이름을 되돌리고 다른 PC가 다시 게시한다. 이제 합의된 파일이다. (3) 사용자가 그 파일을 제자리에서 고친다. 결과: 고침이 `uncertain`으로 표시되고 나가지 않는다. 다른 PC에는 앞의 내용이 그대로 있다. 잃는 것은 없고 `config status`가 그 경로와 할 일을 말한다. rename으로 저장한 것은 새 객체라 여느 고침으로 나간다. 푸는 길: `config resolve --mine <경로>`. 그 고침이 나가고 뒤의 고침은 여느 고침이다(`config add`는 거절한다: 보류된 것이 아니다). main(`c199249`)은 그 고침을 묻지 않고 보낸다. 다만 main은 (1)에서 그 파일 자체를 이미 묻지 않고 게시했다(두 build로 돌려 보았다). 해 보고 거둔 것: look이 (2)를 보면 제 이름을 놓게 했다(`3124dde`, `82be60c`. `175d2ba`가 되돌렸다). 이름 하나가 합의되었다는 것은 그 파일의 다른 이름에 대해 아무 말도 하지 않는다: 아무도 더하지 않은 보류된 둘째 이름이 다음에 이름을 바꿀 때 나갔고, 사용자의 것으로 통째 보관한 directory에서 파일이 빠져나갔고, look마다 보관 directory를 다 훑었다(파일 22,000개에 2초쯤). BL-296은 보류가 너무 일찍 풀리는 것이고 이 항목은 늦게 풀리는 것이다: 보류가 끝나는 규칙을 함께 본다. 승인된 ADR-016의 글을 고치는 물음은 BL-301의 (다)에 있다.",
+   "category": "robustness",
+   "source_phase": "P1",
+   "source_task": "P1-003J",
+   "source_pr": [50],
+   "source_adr": "ADR-037(PR #50) 한계 38, \"리뷰 17차의 수정\" 12",
+   "source_review_finding": "reviewer의 지적이 아니다: PR #50에서 결함을 찾는 agent가 `18d4cc6`에서 찾았고(고침), 그 고침이 다른 것을 깨뜨려 거둔 뒤 한계로 남았다. reviewer의 번호와 심각도가 없다",
+   "original_severity": "none",
+   "priority": "Low",
+   "risk": "사용자가 `config status`를 보지 않으면 그 파일의 고침이 다른 PC에 가지 않은 채 남는다. 유실과 묻지 않은 게시는 없다.",
+   "status": "SCHEDULED",
+   "dependencies": ["PR #50(task P1-003J)가 main에 들어간 뒤다: 이 항목이 고치는 code와 글이 그 PR에서 크게 바뀐다(internal/worker/configsync). 그 PR은 소유자의 merge 승인을 기다린다", "BL-296(보류가 시작되고 끝나는 규칙을 그 설계가 정한다: 이 항목은 그 규칙 위에서 한다)"],
+   "target_phase": "P2",
+   "target_milestone": "P2 종료 전",
+   "activation_condition": "BL-296의 설계가 정해진 뒤, 그 구현과 함께 또는 바로 뒤에 한다",
+   "acceptance_criteria": "거둔 파일이 revision의 경로에서 revision의 내용 그대로인 것을 Worker가 본 뒤에 제자리에서 고친 것이 표시 없이 여느 고침으로 나가고, Worker를 다시 시작해도 그렇다. 그러면서 다음이 그대로다: (1) 그 파일의 다른 이름은 사용자가 더하기 전에는 어떤 이름으로도 게시되지 않는다. (2) 사용자의 것으로 보관한 directory에서 아무것도 빠지지 않는다. (3) 합의되기 전에 고친 것은 기다린다. (4) 이름이 하나뿐인 파일만 있을 때 look의 시간이 보관된 파일의 수에 따라 늘지 않는다(0개와 22,000개를 같은 방법으로 잰다). 회귀 기준: `TestR24AFileThatWasAgreedWaitsForItsUser`의 \"in place\" 네 칸이 바라는 것을 거꾸로 바꾼 test가 고치기 전에 실패하고, `TestR24NoLookLetsGo`와 `TestR22ATakenBackFileIsKnownUnderEveryName`이 바뀌지 않은 채 통과한다. 고치는 방법이 승인된 ADR-016의 글(결정 2의 21·22행, 결정 6의 표)이나 저장 형식(장부의 칸, `.aeos-kept`의 자리와 뜻)을 바꾸어야 하면 그 부분은 이 항목의 승인에 들지 않는다: 소유자의 승인이 필요하고 `decision` 항목으로 올린다.",
+   "approval_required": "merge",
+   "approval_status": "pending",
+   "approval_reason": "이미 승인된 내용: 기존 구현의 결함 수정과 test의 보완이다(지시 23 §6) / 닿는 보호 경로: internal/worker/configsync의 보류와 게시의 규칙, 그것을 적은 승인된 ADR-016과 ADR-037(PR #50)의 글. 이미 승인된 내용에 들지 않는 것은 뺐다: ADR-016의 글이나 저장 형식의 변경(소유자의 승인이 필요하다. 나오면 `decision` 항목으로 따로 올린다)",
+   "assigned_agent": null,
+   "related_task": null,
+   "related_commit": null,
+   "related_pr": null,
+   "verification_evidence": null,
+   "created_at": "2026-12-28",
+   "updated_at": "2026-12-28",
+   "deferral_reason": "P1에서 해 본 방법이 아무도 더하지 않은 이름을 게시하게 해 거두었다. 남는 기다림은 보이고 명령 하나로 끝나며, 보류가 끝나는 규칙은 BL-296이 P2에서 다시 정한다",
+   "related_requirements": ["POL-008", "REQ-008", "AT-008"],
+   "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다. 고치는 글이 승인된 ADR의 글(approval_reason)에 닿으면 그 PR은 merge 때 명시 승인을 받는다", "real_execution": "없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다. 이 project의 장비와 CI에서 도는 test로 채운다", "pending_decision": "없다: 열린 `decision` 항목이나 다른 곳에 미정으로 적힌 결정에 기대는 구절이 없다"},
+   "approval_basis": [{"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:284", "words": "유효한 Backlog의 자동 개발 편입을 승인한다.", "covers": "소유자가 유효한 backlog를 개발에 편입하는 것을 승인한 문장이다. 어느 일이 그 범위인지는 이어지는 목록이 든다"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:291", "words": "- 기존 구현의 결함 수정", "covers": "합의된 파일의 고침이 기다리는 것을 없애는 일이다. ADR-016의 글이나 저장 형식을 바꾸는 부분은 든다고 읽지 않았다: 그 부분은 `decision`으로 올린다"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:294", "words": "- 테스트 및 검증 보완", "covers": "고침이 나가는 것과 그대로여야 하는 넷을 보는 test를 더하고 바꾸는 일이다"}],
+   "note": "2026-12-28(PR #50의 셋째 등록): 새 항목이다(ADR-036 적용 세부 5). 번호는 총괄 agent가 주었다. registry에서 같은 일을 가리키는 항목을 찾아 대어 보았고 없었다: BL-296(보류가 일찍 풀린다), BL-301(옮긴 파일의 옛 이름의 삭제와 `--theirs`), BL-304(까닭이 없어진 뒤에도 남는 보류. 그것은 목록을 읽을 수 없던 이름이고 `config add`가 끝낸다)는 다른 일이다. original_severity를 none으로 둔 까닭: 심각도는 reviewer가 매기고 이것을 낸 reviewer가 없다. 우선순위를 Low로 둔 까닭: 되돌린 적용, 사용자가 준 다른 이름, 다른 PC의 같은 게시, 제자리 고침이 이어져야 생기고, 잃는 것이 없고, status가 말하고, 명령 하나로 끝난다. 총괄 agent나 소유자가 바꿀 수 있다.",
+   "members": [
+    {"id": "PR #50 / 결함을 찾는 agent의 시험, ADR-037 한계 38 (심각도 없음)", "gist": "거둔 파일이 합의된 뒤에 제자리에서 고친 것이 `uncertain`으로 기다린다. main은 보낸다. `config resolve --mine`이 끝낸다. context/evidence/P1-003J/README.md의 \"그 여섯을 거두거나 좁힌 것\""}
    ],
    "audit_candidates": []
   }
