@@ -637,6 +637,10 @@ func TestD31AFileKeepsItsPermissions(t *testing.T) {
 				if err := os.Chmod(e.path(here), perm); err != nil {
 					t.Fatal(err)
 				}
+				if got := mode(e, here); got != perm {
+					// A sandbox may take the bit away at once.
+					t.Skipf("the file has the mode %v right after it was given %v", got, perm)
+				}
 				switch how {
 				case "resolved":
 					e.plane.publish(e.personal, with(base, "k.md", theirs))
