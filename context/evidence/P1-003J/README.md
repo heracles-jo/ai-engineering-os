@@ -156,6 +156,113 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 리뷰 21차 (`3adbff4`, 2026-12-29)
+
+구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. 이 수정(`326bd1c`)을 본 reviewer는 아직 없고, 여기서 닫은 finding도 없다.
+
+| reviewer | 판정 | 무엇 |
+|---|---|---|
+| Antigravity CLI | `3adbff4`에 **FAIL** | 새 지적 R21-H1(high), R21-M1(medium), R21-L1과 R21-L2(low). 열린 채인 것: R12-M1 (b), R17-M2, R9-M4. 닫은 것: R18-H2, R19-H1 B1과 B2, R19-M1, R20-M1 |
+| Claude(새 문맥) | `3adbff4`에 **FAIL** | 새 지적 M21-1(medium), L21-1(low). 닫은 것: M20-1, L20-1 |
+
+심각도는 그 보고의 것이고 고치지 않았다. 그 commit의 CI는 일곱 job 모두 통과했다(run 52339756853. macOS의 두 `go test`는 261초와 414초).
+
+### 적힌 순서를 먼저 재현했다
+
+시험은 `report21_test.go`에 있다. 고치기 전에 만들어 `3adbff4`에서 돌렸다. 아래의 수는 실패한 줄이고, 마지막 시험 file을 `3adbff4`와 `37678c0`의 사본에 넣어 Linux container(arm64, root 아님, 대소문자를 가른다)에서 다시 돌린 것이다.
+
+| 지적 | 순서 | 시험 | `37678c0` | `3adbff4` | 지금 |
+|---|---|---|---|---|---|
+| R21-H1, L21-1 | `--theirs`의 쓰기가 실패하는 순간 경로가 scope의 것을 지닌다: 옮기기 앞이나 뒤에 같은 내용이 저장된다, 다른 저장 뒤에 같은 내용이 온다, 다른 이름으로 같은 내용이 쓰였다, scope에 파일이 없고 그 자리가 비었다. 장부의 말 없음, 충돌, look의 표시, 적용의 표시 | `TestReport21TheirsThatMeetsWhatTheScopeHas` | 32줄 가운데 0 | 32줄 가운데 22(macOS에서는 26: 놓인 파일의 시각만 바뀐 줄 넷이 더 있다) | 0 |
+| M21-1 | 게시된 파일을 기다리는 이름으로 옮긴다. revision이 와서 적용되다가 걸음 여섯 가운데 하나에서 멈추거나 실패한다. 다시 시작한다 | `TestReport21AStopWhileARevisionIsApplied`의 앞 셋 | 78줄 가운데 0 | 36 | 0 |
+| 그 좁은 경우 | revision이 바로 그 이름을 채우고, 옮긴 파일은 그 이름의 다른 철자에 있다 | 같은 시험, `… which the revision fills` 둘 | 52줄 가운데 28 | 20 | 0 |
+| R21-M1 | 보류되었거나 충돌 중인 이름을 revision이 채우는데, 그 파일의 지금 이름이 있는 directory의 목록을 읽을 수 없다 | `TestReport21WhatIsHeldWaitsByItsNameNow` | 80줄 가운데 15 | 15 | 0 |
+
+R21-M1의 보고가 든 오류는 `EIO`, `EMFILE`, 그리고 권한이다. 앞의 둘을 만드는 자리가 시험에 없어 권한으로 만들었다(맨 위의 directory, 그 아래의 둘). 앞의 둘은 code를 읽어 확인했다: `walk`가 돌려주고 look이 거기서 끝난다. reviewer의 시험 셋(`rv21_test.go`, `rv21b_test.go`, `rv21c_test.go`)도 고친 code의 사본에서 돌렸고 모두 통과했다(Linux).
+
+**좁은 경우는 실패했다.** 규칙 안에서 고쳤고 새 저장 형식은 들지 않았다.
+
+**형제 둘을 찾았다.** 둘 다 두 보고에 없고 `37678c0`에도 있다. 적용이 새로 "기다린다"고 적는 자리가 둘 더 있다: 이 PC에 놓인 적 없는 경로를 revision이 지웠는데 거기 파일이 있다(보류), 놓은 뒤 그 자리가 다른 내용이다(결정 28의 표시). 사용자가 그 자리로 다른 파일을 옮겼고 훑기 전에 멈추면 옛 경로의 지움이 나갔다. 같은 시험의 뒤 둘이다: `37678c0`에서 52줄 가운데 30, `3adbff4`에서 9, 지금 0.
+
+### 무엇을 정했는가
+
+까닭과 규칙은 [ADR-037](../../../docs/adr/ADR-037.md) "21차 리뷰의 지적과 규칙"에 있다.
+
+1. **`--theirs`의 갈래를 뺐다.** 남기려면 보고의 네 순서, scope에 파일이 없는 것, 떨어지지 않은 hard link를 저마다 가르는 code가 든다. 빼면 한 줄이다. 실패한 `--theirs`가 scope의 파일을 이미 놓았으면 있던 것은 끝났을 때처럼 버려진다: 오류의 글과 RECOVERY가 그렇게 말한다. scope에 파일이 없으면 있던 것은 언제나 남는다(만들어 돌리는 시험이 본다).
+2. **적용은 이름의 말을 넘기지 않는다.** 그 저장과 목록을 읽는 걸음을 뺐다. look이 넘긴다: revision이 그 이름을 채웠어도 넘기고(`goesOver`), 그 파일이 있을 수 있는 곳을 다 본 때에만 옛 이름의 보류를 끝낸다(`survey`). 충돌이 지움과의 것인 이름을 revision이 채우면 적용이 그 이름을 보류로도 적는다.
+3. **전부터 기다린 이름은 끝까지 간 지난 look이 `held`라고 적은 이름이다**(`ledger.Why`). 전에는 look이 시작할 때 장부에 있던 이름이었다.
+
+**보고의 글과 다른 것 하나.** R21-M1은 목록의 오류가 아무것도 쓰기 전에 적용을 끝내기를 바란다. 이제 적용이 그 목록을 읽지 않으므로 끝낼 오류가 없다. 지키던 것은 장부의 옛 이름이 지닌다: 위의 80줄이 목록을 읽지 못하는 look 셋 뒤에, 그리고 revision의 파일이 없어진 뒤에 본다.
+
+**좁게 바뀐 것 하나.** 표시(`uncertain`)는 언제 붙었는지를 장부가 말하지 않는다. 그래서 다시 시작한 뒤의 첫 look에서 표시된 이름은 언제나 "지난 look 뒤"의 것이다. Worker가 꺼진 동안 지운 파일이 표시된 파일과 내용이 같으면 그 지움은 이제 묻는다. 전에는 나갔다. Worker가 도는 동안의 지움은 파일의 정체로 판정하므로 그대로다.
+
+### 만들어 돌리는 시험이 못 보던 까닭 셋
+
+- **만든 저장이 scope의 것과 같은 적이 없었다.** 이제 그 순간의 저장에 "scope가 지닌 것 그대로"(파일이 없으면 지우기)가 있다.
+- **실패한 `--theirs`의 뒤를 보지 않았다.** 이제 다른 명령처럼 본다: 장부의 말이 그대로인가, 있던 것과 저장된 것이 어디 있는가. 했다고 한 `--theirs`는 장부에 말이 없고 경로가 scope의 것이나 그 뒤의 저장을 지녀야 한다.
+- **적용의 안에서 멈추지 않았다.** `TestWhatWaitsInTwoWays`의 revision 둘과 `TestAMoveToANameThatWaitsIsNoRemoval`의 revision이 이제 걸음 여덟(`journal`, `stage`, `commit`, `after`, `held`, `record`, `recorded`, `unlink`)에서 멈추거나 실패한다. 기다리던 이름을 채우는 revision도 있다.
+
+구조 시험(`TestR15AFunctionThatCannotFailAsksNothingThatCan`)은 이제 map, 목록, struct의 칸으로 돌려주는 오류도 오류로 본다. 표본에 그 꼴을 넣었다. `names`의 예외는 필요 없어져 뺐고, 다른 자리는 걸리지 않았다.
+
+CI가 도는 표본: 첫 시험은 전처럼 하는 일 12개에 칸 24개씩, 둘째는 2개에 칸 216개이던 것을 24개에 칸 24개씩으로 바꿨다.
+
+### 만들거나 표로 돌리는 시험이 덮지 않는 짝
+
+명령은 `add`, `add --all`, `--mine`, `--theirs`이고, 여기서 보는 것은 기다리는 이름이 있을 때다. 기다리는 이름이 없는 적용 하나하나는 `TestPlacementInterleavings`가 따로 본다.
+
+| 걸음 | 멈춤 | 실패 | 다른 저장 | 같은 저장 | 목록의 오류 |
+|---|---|---|---|---|---|
+| 명령의 `stage`, `after`, `held` | 본다 | 본다 | 본다 | 본다 | 없다 |
+| 명령의 `commit` | 본다 | 본다 | 없다 | `--theirs`만 | 없다 |
+| 명령의 `journal`, `record`, `recorded`, `unlink` | 본다 | 본다 | 없다 | 없다 | 없다 |
+| 명령의 `rename`(옮기기 바로 앞) | 없다 | 없다 | `--theirs`만 | `--theirs`만 | 없다 |
+| 명령의 `place`, `swap`, `exchange`, `marked`, `undo` | 없다 | 없다 | 없다 | 없다 | 없다 |
+| 적용의 여덟 걸음 | 본다 | 본다 | 없다 | 없다 | 이름이 채워지는 것만(`after`, `record`, `recorded`, `unlink`의 멈춤과 함께) |
+| 적용의 `after`에서 다른 파일을 그 자리로 옮긴다 | 본다 | 본다 | - | - | 없다 |
+| 멈춘 뒤의 복구가 다시 멈추거나 실패한다 | 없다 | 없다 | 없다 | 없다 | 없다 |
+
+그 밖에 없는 것:
+
+- 걸음 `journal`, `stage`, `commit`, `held`와 `after` 밖의 저장은 뒤의 일 여섯 가운데 둘(없음, 두 이름으로 고치기)하고만 만난다. 시간 때문이다.
+- 옮긴 파일의 지움과 목록의 오류가 한 look에서 만나는 것. 읽을 수 없는 자리로 옮긴 것은 ADR-037의 표 20에 이미 있다(BL-301).
+- `EIO`, `EMFILE`로 실패하는 목록. 만드는 자리가 없다.
+- 훑는 도중에 없어진 directory(R21-L1의 셋째). 고쳤지만 시험이 없다.
+- 기록을 쓴 적용의 look이 훑지 못하고 끝난 뒤, 다음 look 전에 옛 이름으로 `config add`를 하는 것. journal이 남아 있으면 명령이 거절된다(확인했다). 남아 있지 않은 때는 돌려 보지 못했다.
+- revision을 되돌리는 일(`rollback`)과 게시의 실패가 이것들과 만나는 것.
+
+### 깨 본 것
+
+규칙마다 한 줄을 깨고 닿는 시험을 돌렸다(Linux container, 둘은 macOS에서도): 36개 가운데 35개를 시험이 잡는다. 잡지 못하는 하나는 훑는 도중에 없어진 directory다(위). 처음에는 넷이 더 살아남았다. 둘 때문에 `TestReport21WhatIsHeldWaitsByItsNameNow`에 물음 둘을 더했다(보류가 지금 이름 하나에만 남는가, 숨은 directory가 있어도 revision의 파일을 고친 것은 나가는가). 둘은 그때 돌리지 않은 있던 시험이 잡는다(`TestR15ARenameByCase…`, macOS의 `TestR16NoWord…`).
+
+### 줄의 수와 시험의 시간
+
+제품 code는 `3adbff4`에서 줄 +41 −61(순 −20), 빈 줄과 주석을 빼면 −16이다. 없어진 것: `--theirs`의 갈래, 적용의 `upToNames`와 그 저장, `allWaiting`과 `tree.waited`. 시험은 +598 −66줄이다.
+
+사용자의 scope에 revision을 적용할 때 이름을 훑던 걸음(리뷰 20차의 "값")은 다시 없다. 여느 저장, 새 파일, 이름 바꾸기를 보내는 길에는 더한 것이 없다. **R9-M4는 이 code로 재야 한다.** journal과 장부의 형식은 바뀌지 않았다.
+
+만들어 돌리는 시험과 `TestReport21…`은 이름이 `TestR`과 숫자로 시작하지 않으므로 CI의 첫 job(261초)이 돈다. 이 Mac에서 `GOMAXPROCS=3`으로 잰 `go test`의 시간은 `TestWhatWaitsInTwoWays` 4.2초에서 3.8–4.8초로, `TestAMoveToANameThatWaitsIsNoRemoval` 6.4–7.8초에서 8.8–10.9초로, `TestReport21…`은 새로 9.6–10.1초다. 그 job은 13–15초쯤 늘고(CI의 runner는 더 느릴 수 있다) 둘째 job(414초)에는 더한 시험이 없다.
+
+### 마지막 code에서 돌린 것
+
+모두 `326bd1c`다. 이 뒤의 commit은 기록뿐이다. 부하는 1분 평균이고 다른 agent의 일이 곁에서 돌았다.
+
+| 무엇 | 결과 | 시간, 부하 |
+|---|---|---|
+| `internal/worker/configsync` 전체, macOS | 통과 765, 건너뜀 4, 실패 0 | 772초, 31에서 128. 시한은 60분으로 두었다 |
+| 같은 것, Linux container(arm64, root 아님) | 통과 765, 건너뜀 5, 실패 0 | 179초 |
+| 만들어 돌리는 시험 둘의 전부, Linux container | scope 9,248개와 move의 run 144개 모두 통과 | 약 13분, 11에서 53 |
+| 같은 것, macOS(대소문자를 가르지 않는다) | scope 8,092개와 move의 run 144개 모두 통과 | 98분, 32에서 129 |
+| 닿는 시험(`TestR2[1-7]…`, `TestReport21…`, 만들어 돌리는 둘, `TestR15…`, `TestR16No…`), `-race`, macOS | 통과 130, 건너뜀 3, 실패 0, data race 0 | 413초, 32에서 88 |
+| 대소문자를 바꾸는 이름의 조합 5,040, macOS | `391b2a3`과 상태 15,120이 모두 같다 | 999초, 47에서 77 |
+| 앞 build로 돌아가는 연습, `xbuild` 절 K(`XB_NEW=326bd1c`, main은 `b0eca3d`), macOS | 열네 길의 실행 84개 모두 통과, `analyse_k.py`: "all as expected 0" | 47초 |
+| `cmd/worker`, `internal/worker`, macOS | 통과 | 1초, 169초 |
+| `go vet`(darwin, linux, windows, freebsd), `gofmt` | 말이 없다 | |
+| `make docs-check`, `validate_bundle.py`, `registry_rules_check.py`, `conservation_check.py`, `git diff --check` | 통과(이 기록을 더한 commit). registry 0, 0 | |
+
+절 K를 다시 돌린 까닭: 적용이 끝난 뒤 장부에 남는 보류의 이름이 달라졌다(형식은 같다).
+
+돌리지 않은 것: package 전체의 `-race`, 대소문자를 가르는 macOS volume(그 줄들은 Linux에서 돌았다), `make check`와 통합 시험(CI가 한다), 두 Mac의 측정(R9-M4), `xbuild`의 절 A–J, Windows와 FreeBSD에서의 실행.
+
 ## 리뷰 20차 (`37678c0`, 2026-12-28)
 
 구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. 이 수정을 본 reviewer는 아직 없고, 닫은 finding도 없다.
@@ -217,7 +324,7 @@ r27_report20_test.go:355: revision 0 has what q.md holds nowhere; held [h h/q.md
 
 - 사본이 나가기로 한 look과 나가는 look 사이에 지워지거나 고쳐지면 지움만 나갔다(위의 표의 형제).
 - 한 look이 두 번 훑으면(놓이지 않은 파일을 쓴 뒤, 일부를 게시한 뒤) 다시 시작한 뒤의 첫 look이 "이번 look부터 기다리는 이름"을 잊어 지움만 나갔다. 사본이 없어도 그랬다. `TestR27ASecondSurveyOfALookForgetsNothing`(만들어 돌리는 시험에서는 run 12개 가운데 하나에만 있어, 표본에 늘 들지 않는다).
-- `--theirs`가 파일을 놓은 뒤 정리에서 실패하면, "있던 것은 거기 있거나 `.aeos-kept`에 있다"고 말했는데 둘 다 아니었다. 명령이 쓰기 시작한 것은 끝까지 하므로 이제 한 것으로 말하고 표시도 끝낸다. 끝내지 못했으면 실패이고 글도 고쳤다. `TestR27TheirsIsDoneOnceTheFileIsThere`.
+- `--theirs`가 파일을 놓은 뒤 정리에서 실패하면, "있던 것은 거기 있거나 `.aeos-kept`에 있다"고 말했는데 둘 다 아니었다. 명령이 쓰기 시작한 것은 끝까지 하므로 이제 한 것으로 말하고 표시도 끝낸다. 끝내지 못했으면 실패이고 글도 고쳤다. `TestR27TheirsIsDoneOnceTheFileIsThere`. (2026-12-29 **거둔다**, 리뷰 21차 R21-H1: 이 갈래가 방금 붙은 표시를 끝냈다. 뺐고, 그 시험은 `TestR27TheirsThatFailedIsNotDone`이 되었다. 글은 남는다)
 - 대소문자를 가르는 file system에서, 보류된 `x/h.md`를 `X/h.md`로 옮기고 `X`를 닫고 `x/H.md`를 새로 두면, `X`를 다시 열었을 때 옮긴 파일이 나갔다: 보류가 보이는 쪽으로만 넘어갔다. 이제 보이지 않는 동안에는 옛 이름에도 남는다. `TestR27WhatIsHiddenIsHeldThereToo`.
 
 ### 형제를 찾은 것
@@ -229,7 +336,7 @@ r27_report20_test.go:355: revision 0 has what q.md holds nowhere; held [h h/q.md
 
 ### 깨 본 것
 
-규칙마다 한 줄을 깨고 시험을 돌렸다: 32개 가운데 31개를 시험이 잡는다(Linux container와 macOS). 잡지 못하는 하나는 같은 뜻이다: `whoWaits`가 보이지 않는 directory를 `goesOver`에 주지 않아도, 넘어간 이름이 같은 directory의 아래라서 답이 같다. 처음 Linux에서 돌렸을 때는 열여섯이 살아남았다. 셋은 그때 돌리지 않은 있던 시험이 잡는다. 하나는 필요 없는 조건이어서 **code에서 뺐다**(`--theirs`의 저장된 파일: 없어도 답이 같다). 열하나 때문에 시험 여섯(`TestR27WhatLetsGoOfAPathLetsGoOfAllOfIt`, `TestR27ACopyIsNotWhereAFileWentThatWasSeen`, `TestR27WhatIsHiddenIsHeldThereToo`, `TestR27TheirsIsDoneOnceTheFileIsThere`, `TestR27AReleaseThatLeavesAWordIsNone`, `TestR27WhatIsHeldIsHeldByTheNameItHas`)과 규칙의 표 하나(`TestR27WhichMarksALookEnds`)를 더했고, `TestR26WhoWaitsIsAskedOfEveryName`의 무작위 장부에 revision의 파일을 더 넣었다. 마지막 제품 code에서 32개를 다시 돌렸다: Linux에서 `TestR15*`, `TestR16*`, `TestR26*`, `TestR27*`, `TestR21AHeldName…`과 만들어 돌리는 둘의 표본이 29개를, `TestR21ARemovalWaitsForWhereTheFileIsHeld`가 하나를, macOS의 `TestR16NoWordLetsARenamedFileGoUnasked`가 하나를 잡는다.
+규칙마다 한 줄을 깨고 시험을 돌렸다: 32개 가운데 31개를 시험이 잡는다(Linux container와 macOS). 잡지 못하는 하나는 같은 뜻이다: `whoWaits`가 보이지 않는 directory를 `goesOver`에 주지 않아도, 넘어간 이름이 같은 directory의 아래라서 답이 같다. 처음 Linux에서 돌렸을 때는 열여섯이 살아남았다. 셋은 그때 돌리지 않은 있던 시험이 잡는다. 하나는 필요 없는 조건이어서 **code에서 뺐다**(`--theirs`의 저장된 파일: 없어도 답이 같다). (2026-12-29 고침, 리뷰 21차: 답이 같다는 말은 틀렸다. 시험이 만드는 저장이 scope의 것과 한 번도 같지 않아서 보이지 않았을 뿐이다) 열하나 때문에 시험 여섯(`TestR27WhatLetsGoOfAPathLetsGoOfAllOfIt`, `TestR27ACopyIsNotWhereAFileWentThatWasSeen`, `TestR27WhatIsHiddenIsHeldThereToo`, `TestR27TheirsIsDoneOnceTheFileIsThere`, `TestR27AReleaseThatLeavesAWordIsNone`, `TestR27WhatIsHeldIsHeldByTheNameItHas`)과 규칙의 표 하나(`TestR27WhichMarksALookEnds`)를 더했고, `TestR26WhoWaitsIsAskedOfEveryName`의 무작위 장부에 revision의 파일을 더 넣었다. 마지막 제품 code에서 32개를 다시 돌렸다: Linux에서 `TestR15*`, `TestR16*`, `TestR26*`, `TestR27*`, `TestR21AHeldName…`과 만들어 돌리는 둘의 표본이 29개를, `TestR21ARemovalWaitsForWhereTheFileIsHeld`가 하나를, macOS의 `TestR16NoWordLetsARenamedFileGoUnasked`가 하나를 잡는다.
 
 ### 줄의 수
 
@@ -237,7 +344,7 @@ r27_report20_test.go:355: revision 0 has what q.md holds nowhere; held [h h/q.md
 
 ### 값
 
-사용자의 scope에 revision을 적용할 때 이름만 훑는 걸음이 하나 늘었다(앞에서는 비어 있는 보류된 이름이 있을 때만 훑었다). 파일 2,000개에 8–15ms다(리뷰 19차의 같은 걸음의 값). 여느 저장, 새 파일, 이름 바꾸기를 보내는 길에는 더한 것이 없다. **R9-M4는 이 code로 재야 한다.**
+(2026-12-29 고침: 리뷰 21차의 수정이 이 걸음을 뺐다. 지금은 없다) 사용자의 scope에 revision을 적용할 때 이름만 훑는 걸음이 하나 늘었다(앞에서는 비어 있는 보류된 이름이 있을 때만 훑었다). 파일 2,000개에 8–15ms다(리뷰 19차의 같은 걸음의 값). 여느 저장, 새 파일, 이름 바꾸기를 보내는 길에는 더한 것이 없다. **R9-M4는 이 code로 재야 한다.**
 
 journal과 장부의 형식은 바뀌지 않았다. 바뀐 것은 언제 무엇을 지우는가뿐이고 앞 build가 읽는 칸과 뜻은 그대로다: 그래도 언제 무엇이 남는가가 바뀌었으므로 앞 build로 돌아가는 연습(`xbuild` 절 K)을 다시 돌렸다(아래).
 
