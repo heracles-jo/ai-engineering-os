@@ -6,7 +6,9 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strings"
 )
 
 // KeptItem is something of the user's that is not at its path, for a person to
@@ -45,6 +47,10 @@ type Taken struct {
 	Bytes int64
 	// Dirs are the directories it is in.
 	Dirs []string
+	// Asked are the directories, in full, a question to the file system that was
+	// stopped left behind, as far as their name and what is in them tell (probe):
+	// none of the user's files, and nothing anybody needs.
+	Asked []string
 }
 
 // keptIn is what the kept directory of the scope's directory target holds.
@@ -96,12 +102,21 @@ func keptIn(target string) ([]KeptItem, Taken) {
 		return found
 	}
 	// one is what stands at the path p of the scope, now at at: below a
-	// directory that holds nothing but another it is that one.
+	// directory that holds nothing but another, or questions, it is what is in it.
 	var one func(p, at string, d fs.DirEntry)
 	one = func(p, at string, d fs.DirEntry) {
 		if d.IsDir() {
-			if in, err := os.ReadDir(at); err == nil && len(in) == 1 {
-				one(path.Join(p, in[0].Name()), filepath.Join(at, in[0].Name()), in[0])
+			in, err := os.ReadDir(at)
+			if err == nil && questions(at, in) {
+				taken.Asked = append(taken.Asked, at)
+				return
+			}
+			if err == nil && (len(in) == 1 || len(in) > 1 && !slices.ContainsFunc(in, func(d fs.DirEntry) bool {
+				return !strings.HasPrefix(d.Name(), probePrefix)
+			})) {
+				for _, d := range in {
+					one(path.Join(p, d.Name()), filepath.Join(at, d.Name()), d)
+				}
 				return
 			}
 		}
@@ -153,6 +168,14 @@ func keptIn(target string) ([]KeptItem, Taken) {
 	}
 	sort.SliceStable(items, func(i, j int) bool { return items[i].Path < items[j].Path })
 	return items, taken
+}
+
+// questions says whether the directory at, which holds in, is what a question to
+// the file system leaves that was stopped: its name, and no other names in it.
+func questions(at string, in []fs.DirEntry) bool {
+	return strings.HasPrefix(filepath.Base(at), probePrefix) && !slices.ContainsFunc(in, func(d fs.DirEntry) bool {
+		return !d.Type().IsRegular() || !slices.Contains([]string{"a", "b", "c"}, d.Name())
+	})
 }
 
 // waitingItems are the entries of the staging directory of the application j,

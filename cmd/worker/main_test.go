@@ -392,6 +392,13 @@ func TestDescribeKept(t *testing.T) {
 	if out.String() != want {
 		t.Errorf("of the Worker's name for a file:\n%s\nwant:\n%s", out.String(), want)
 	}
+	// What a stopped question left: that it is that, and not "yours".
+	out.Reset()
+	describeKept(&out, configsync.ScopeStatus{Name: "personal", Taken: configsync.Taken{Asked: []string{"/s/.aeos-probe-1-2"}}})
+	want = "  /s/.aeos-probe-1-2 was left, by its name and what is in it, by a question to the file system that was stopped. It is none of your files, and may be deleted; the Worker does not go by a name alone, and leaves it.\n"
+	if out.String() != want {
+		t.Errorf("of what a stopped question left:\n%s\nwant:\n%s", out.String(), want)
+	}
 	out.Reset()
 	describeChanges(&out, scopes[1:])
 	if n := strings.Count(out.String(), "kept aside, of shared"); n != 20 || !strings.Contains(out.String(), "\n  and 3 more, in .aeos-kept of that directory\n") {

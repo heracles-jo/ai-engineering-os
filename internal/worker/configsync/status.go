@@ -588,7 +588,7 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 		if err == nil && waiting == "" {
 			err = untold // else that is the answer already
 		}
-		if err == nil && waiting == "" && len(kept) == 0 && taken.Files == 0 {
+		if err == nil && waiting == "" && len(kept) == 0 && taken.Files == 0 && len(taken.Asked) == 0 {
 			continue
 		}
 		if at < 0 {
