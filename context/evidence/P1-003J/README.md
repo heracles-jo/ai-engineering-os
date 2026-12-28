@@ -248,11 +248,14 @@ main(`c199249`)에서 돌려 본 것: 합의된 파일의 고침은 나간다(�
 | `47502a9` | 위의 하나와 `TestR23`으로 시작하는 것 모두, 두 volume | 통과. 한계 37의 test는 여느 volume에서 건너뛴다 |
 | `47502a9` | `go build ./...`, `go vet ./...` 네 OS × tag 둘, `cmd/worker` 전체 | 통과 |
 | `4aa8f46` | `scripts/validate_bundle.py`, `scripts/test_pr_audit.py`(66), `registry_rules_check.py`, `conservation_check.py` | 앞의 둘은 통과. 뒤의 둘은 `18d4cc6`의 줄과 같다 |
-| `29e7771` | 전체, 여느 volume과 가르는 volume, 한 번씩 | 저마다 통과 704, 건너뜀 2, 실패 0. 부하 26–108. code는 이것이 마지막이다: 뒤의 commit은 글이다 |
+| `29e7771` | 전체, 여느 volume과 가르는 volume, 한 번씩 | 저마다 통과 704, 건너뜀 2, 실패 0. 부하 26–108. 그 뒤에 제품 code가 한 번 더 바뀌었다: `d29406a`, `config status`가 보관 directory를 나열하는 함수 하나(위 "지우는 동안의 status") |
 | `29e7771` | `-race`로 이 묶음이 닿은 test(`TestR23`·`TestR24` 모두, `TestR22`의 권한·삭제·이름 다섯, 가끔 실패하던 것), 두 volume | 통과(15, 가르지 않는 volume에서 한계 37의 것 하나는 건너뛴다). data race 0 |
 | `29e7771` | `go build ./...`, `go vet ./...` 네 OS × tag 둘, `cmd/worker` 전체 | 통과 |
 | `29e7771` | `TestR22`·`TestR23`·`TestR24`와 `TestR21ARemoval`로 시작하는 것, Linux arm64 container(root가 아닌 계정) | **하나 실패**, 나머지 통과: `TestR22WhatWasRemovedCannotBeLookedAt`의 "cleared away meanwhile". 이 묶음이 낸 것이 아니다: 그것만 마흔 번씩 돌리니 `18d4cc6`에서 두 번, `29e7771`에서 세 번 실패했다. 보관 directory를 지우는 바로 그 순간에 `config status`를 부르면 없어진 `removed`를 "보관한 directory" 한 줄로 말한다. 잃는 것은 없다. 뒤에 고쳤다: 아래 "지우는 동안의 status" |
 | `29e7771` | 결함을 찾은 agent의 r23·r24 시험, 두 volume | 거둔 것이 닿은 줄은 바라던 대로다. 여전히 실패하는 줄과 까닭은 아래 |
+| `d29406a` | `TestR22WhatWasRemovedCannotBeLookedAt`와 `TestR24WhatIsClearedWhileItIsReadIsNotListed`를 200번씩, macOS와 Linux arm64 container | 실패 0 |
+| `d29406a` | status, 보관, 구조의 test와 `TestD31`·`TestR14`·`TestR15`·`TestR20`·`TestR21`·`TestR23`·`TestR24`로 시작하는 것, 여느 volume. `cmd/worker` 전체 | 통과. 전체 package는 이 code에서 이 줄을 쓸 때 돌리지 않았다: `main`을 합친 head에서 `-race`로 돌리는 중이고 결과는 PR에 적는다 |
+| `19c808a`(`main` c076783을 합친 것. `main`은 code를 가져오지 않는다) | `go build ./...`, `go vet ./...`, `make docs-check`, `registry_rules_check.py`, `conservation_check.py`, 두 부모에 대한 `git diff --check` | 통과. 규칙 검사가 건 것 0(R01의 예외 29개: BL-286이 아직 없다) |
 | 이 기록의 tree | `scripts/validate_bundle.py`, `scripts/test_pr_audit.py`(66), `registry_rules_check.py`, `conservation_check.py` | 앞의 둘은 통과. 뒤의 둘은 `18d4cc6`의 줄과 같다 |
 
 **결함을 찾은 agent의 시험 가운데 여전히 실패하는 줄** (`29e7771`). 저장소에 두지 않은 시험이고, 저마다 까닭이 있다.
