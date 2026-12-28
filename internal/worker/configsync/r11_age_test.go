@@ -15,8 +15,8 @@ import (
 // putBack writes content into the file at p, in place, and sets its
 // modification time to what at says: nothing but the inode change time
 // says that it was written. On Linux the clock of a file goes in ticks of some
-// milliseconds, and of two writes within one nothing tells (ADR-037 C, what
-// remains): it goes on until the time is another.
+// milliseconds, and nothing tells two writes within one apart (ADR-034, limit
+// 1): it goes on until the time is another.
 func putBack(t *testing.T, p, content string, at os.FileInfo) {
 	t.Helper()
 	was, none := os.Stat(p)
