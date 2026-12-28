@@ -1,6 +1,6 @@
 $ gh api repos/<owner>/<repo>/actions/runners
 aeos-synology-linux-01 status=online os=Linux labels=self-hosted,Linux,X64,aeos-linux
-heracless-Mac-mini status=online os=macOS labels=self-hosted,macOS,ARM64
+Mac 2 status=online os=macOS labels=self-hosted,macOS,ARM64
 
 $ gh api repos/<owner>/<repo> (visibility), collaborators, Actions settings
 private=true visibility=private

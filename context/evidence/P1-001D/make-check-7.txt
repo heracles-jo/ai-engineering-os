@@ -16,7 +16,7 @@ $ eslint
 cd web && pnpm test
 $ vitest run
 
- RUN  v5.1.2 /private/tmp/claude-501/s/646896434162/scratchpad/r7/verify7b/web
+ RUN  v5.1.2 <scratch>/r7/verify7b/web
 
 
  Test Files  9 passed (9)

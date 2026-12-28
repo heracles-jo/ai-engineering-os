@@ -7,7 +7,7 @@ pr-audit: CLOSED_UNMERGED.json has a key twice
 pr-audit: a command failed or the input is malformed, nothing can be concluded
 pr-audit: CLOSED_UNMERGED.json has a key twice
 pr-audit: a command failed or the input is malformed, nothing can be concluded
-pr-audit: [Errno 21] Is a directory: '/private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/tmpjme6kstn/records.json'
+pr-audit: [Errno 21] Is a directory: '/private/var/folders/<user>/T/tmpjme6kstn/records.json'
 pr-audit: a command failed or the input is malformed, nothing can be concluded
 pr-audit: gh listed no pull request
 pr-audit: a command failed or the input is malformed, nothing can be concluded
@@ -15,11 +15,11 @@ pr-audit: a command failed or the input is malformed, nothing can be concluded
 pr-audit: a command failed or the input is malformed, nothing can be concluded
 ...pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
 pr-audit: a command failed or the input is malformed, nothing can be concluded
-.pr-audit: [Errno 2] No such file or directory: '/private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/tmpgx0elkh9/no-such-program'
+.pr-audit: [Errno 2] No such file or directory: '/private/var/folders/<user>/T/tmpgx0elkh9/no-such-program'
 pr-audit: a command failed or the input is malformed, nothing can be concluded
 .pr-audit: status failed
 pr-audit: a command failed or the input is malformed, nothing can be concluded
-...pr-audit: git -C /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000g exited 128: fatal: /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/tmp9da7ivzv/work/.git/worktrees/bad/index: index file smaller than expected
+...pr-audit: git -C /private/var/folders/<user> exited 128: fatal: /private/var/folders/<user>/T/tmp9da7ivzv/work/.git/worktrees/bad/index: index file smaller than expected
 pr-audit: a command failed or the input is malformed, nothing can be concluded
 ....pr-audit: pull request #11 is listed twice
 pr-audit: a command failed or the input is malformed, nothing can be concluded

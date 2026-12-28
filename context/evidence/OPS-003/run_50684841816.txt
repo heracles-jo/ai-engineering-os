@@ -1,5 +1,5 @@
 # run 50684841816, commit 515f270 (the fixes of the third round of the independent review: comments, records, and the workspace's parent assigned before the settings are written). The commit after it changes comments, records and the name of one step.
-macos arm64 (go): success, runner heracless-Mac-mini, 2026-12-20T21:52:39Z to 2026-12-20T21:54:21Z
+macos arm64 (go): success, runner Mac 2, 2026-12-20T21:52:39Z to 2026-12-20T21:54:21Z
    1 Set up job: success 21:52:41 21:52:44
    2 keep tools and caches inside the runner's directory: success 21:52:44 21:52:44
    3 Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 21:52:44 21:52:46
@@ -85,7 +85,7 @@ shell: /bin/bash --noprofile --norc -e -o pipefail {0}
   MISE_CONFIG_DIR: /Users/<owner>/project/github/actions-runner/_work/_tool/aeos/mise-config
   MISE_CEILING_PATHS: /Users/<owner>/project/github/actions-runner/_work/ai-engineering-os
 git version 2.54.0 (Apple Git-157)
-runner: heracless-Mac-mini (macOS ARM64), Darwin 27.0.0 arm64
+runner: Mac 2 (macOS ARM64), Darwin 27.0.0 arm64
 git version 2.54.0 (Apple Git-157)
 GNU Make 3.81
 Apple clang version 21.0.0 (clang-2100.3.34.2)

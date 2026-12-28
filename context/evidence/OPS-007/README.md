@@ -12,7 +12,7 @@
 |---|---|
 | 저장소의 공개 여부 (`gh repo view --json visibility`) | `PUBLIC` |
 | 돌거나 기다리는 run (`gh run list --status in_progress\|queued\|waiting\|pending\|requested`) | **없음**: 취소한 run이 없다. 마지막 self-hosted run 50958599439(PR #31, `20062c5`)는 04:51:37Z에 성공으로 끝나 있었다. 그날 앞서 agent가 취소한 것은 50949664164(PR #35, `f94965e`: #34가 들어간 뒤 다시 돌려야 해서 queue에서 뺐다) 하나다 |
-| 등록된 runner (`gh api …/actions/runners`) | 2026-12-22: `aeos-synology-linux-01`(online), `heracless-Mac-mini`(online), 그때는 지우지 않았다(주인의 결정이 없었다). **2026-12-24: 소유자 지시 26 1절의 승인으로 둘의 등록을 지웠다. 지금 0개**([runner_unregistration.txt](runner_unregistration.txt): 직전의 확인, 삭제 둘의 응답 204, 뒤의 확인 total_count=0과 두 id의 404) |
+| 등록된 runner (`gh api …/actions/runners`) | 2026-12-22: `aeos-synology-linux-01`(online), `Mac 2`(online), 그때는 지우지 않았다(주인의 결정이 없었다). **2026-12-24: 소유자 지시 26 1절의 승인으로 둘의 등록을 지웠다. 지금 0개**([runner_unregistration.txt](runner_unregistration.txt): 직전의 확인, 삭제 둘의 응답 204, 뒤의 확인 total_count=0과 두 id의 404) |
 | workflow | `ci.yml` 하나 |
 | secret, variable, environment | 없음 (0, 0, 0) |
 | 저장소의 기본 token 권한 | `read`, PR 승인 불가 |

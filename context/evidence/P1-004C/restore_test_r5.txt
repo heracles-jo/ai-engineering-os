@@ -22,40 +22,40 @@ ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	0.511s [no tests t
 === RUN   TestBackupRestore
     restore_integration_test.go:332: inventory as aeos_migrator_3183addc40fd: backup: read table "public"."users": ERROR: query would be affected by row-level security policy for table "users" (SQLSTATE 42501)
     restore_integration_test.go:332: inventory as aeos_app_login_3183addc40fd: backup: read the schema version: ERROR: permission denied for table goose_db_version (SQLSTATE 42501)
-    restore_integration_test.go:349: $ PGDATABASE=aeos_it_3183addc40fd PATH=(changed) controlplane backup create /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/leaked0 /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/002 --role drill_backup --key-ref drill fixture: no keys kept
+    restore_integration_test.go:349: $ PGDATABASE=aeos_it_3183addc40fd PATH=(changed) controlplane backup create /var/folders/<user>/T/TestBackupRestore2155045288/001/leaked0 /var/folders/<user>/T/TestBackupRestore2155045288/002 --role drill_backup --key-ref drill fixture: no keys kept
         pg_dump: the fixture repeats the password: [redacted]
         Error: backup: pg_dump: exit status 1
-        an incomplete set without a manifest is left in /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/leaked0: this command made that directory, remove it
+        an incomplete set without a manifest is left in /private/var/folders/<user>/T/TestBackupRestore2155045288/001/leaked0: this command made that directory, remove it
         (exit status 1)
-    restore_integration_test.go:349: $ PGDATABASE=aeos_it_3183addc40fd PATH=(changed) PGPASSWORD=(changed) PGPASSFILE=(changed) controlplane backup create /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/leaked1 /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/002 --role drill_backup --key-ref drill fixture: no keys kept
+    restore_integration_test.go:349: $ PGDATABASE=aeos_it_3183addc40fd PATH=(changed) PGPASSWORD=(changed) PGPASSFILE=(changed) controlplane backup create /var/folders/<user>/T/TestBackupRestore2155045288/001/leaked1 /var/folders/<user>/T/TestBackupRestore2155045288/002 --role drill_backup --key-ref drill fixture: no keys kept
         pg_dump: the fixture repeats the password: [redacted]
         Error: backup: pg_dump: exit status 1
-        an incomplete set without a manifest is left in /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/leaked1: this command made that directory, remove it
+        an incomplete set without a manifest is left in /private/var/folders/<user>/T/TestBackupRestore2155045288/001/leaked1: this command made that directory, remove it
         (exit status 1)
-    restore_integration_test.go:360: $ PGDATABASE=(a connection URI that holds a password) controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001 0000000000000000000000000000000000000000000000000000000000000000 --role drill_backup
+    restore_integration_test.go:360: $ PGDATABASE=(a connection URI that holds a password) controlplane backup verify /var/folders/<user>/T/TestBackupRestore2155045288/001 0000000000000000000000000000000000000000000000000000000000000000 --role drill_backup
         Error: connect to the database of the libpq environment: the database of PGDATABASE does not exist (SQLSTATE 3D000)
         (exit status 1)
-    restore_integration_test.go:362: $ PGDATABASE=aeos_it_3183addc40fd PGPASSWORD=(changed) controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001 0000000000000000000000000000000000000000000000000000000000000000 --role drill_backup
+    restore_integration_test.go:362: $ PGDATABASE=aeos_it_3183addc40fd PGPASSWORD=(changed) controlplane backup verify /var/folders/<user>/T/TestBackupRestore2155045288/001 0000000000000000000000000000000000000000000000000000000000000000 --role drill_backup
         Error: connect to the database of the libpq environment: password authentication failed (SQLSTATE 28P01)
         (exit status 1)
-    restore_integration_test.go:410: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup create /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/002 --role drill_backup --key-ref drill fixture: no keys kept
+    restore_integration_test.go:410: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup create /var/folders/<user>/T/TestBackupRestore2155045288/001/set /var/folders/<user>/T/TestBackupRestore2155045288/002 --role drill_backup --key-ref drill fixture: no keys kept
         7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb
         (exit status 0)
-    restore_integration_test.go:420: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup create /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/002 --role drill_backup --key-ref drill fixture: no keys kept
-        Error: backup: /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set exists already: name a directory that does not exist
+    restore_integration_test.go:420: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup create /var/folders/<user>/T/TestBackupRestore2155045288/001/set /var/folders/<user>/T/TestBackupRestore2155045288/002 --role drill_backup --key-ref drill fixture: no keys kept
+        Error: backup: /private/var/folders/<user>/T/TestBackupRestore2155045288/001/set exists already: name a directory that does not exist
         nothing was written: this command made no directory and changed none
         (exit status 1)
-    restore_integration_test.go:426: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb --role drill_backup
+    restore_integration_test.go:426: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup verify /var/folders/<user>/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb --role drill_backup
         Error: backup: invalid or inconsistent snapshot: the database is not the one that was sealed:
           rows of "public"."audit_heads", "public"."audit_links", "public"."audit_log", "public"."memberships", "public"."tenants", "public"."users"
         (exit status 1)
-    restore_integration_test.go:429: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set 01a4e6c6e269a0a8dbf35a865344441d6bd85f09b20b529ab118e803d4a14971
+    restore_integration_test.go:429: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup verify /var/folders/<user>/T/TestBackupRestore2155045288/001/set 01a4e6c6e269a0a8dbf35a865344441d6bd85f09b20b529ab118e803d4a14971
         Error: backup: invalid or inconsistent snapshot: the manifest is not the one of the trusted digest
         (exit status 1)
-    restore_integration_test.go:436: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb
+    restore_integration_test.go:436: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup verify /var/folders/<user>/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb
         verified the sealed files
         (exit status 0)
-    restore_integration_test.go:439: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup roles /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb
+    restore_integration_test.go:439: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup roles /var/folders/<user>/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb
         aeos_app has member aeos_app_login_3183addc40fd admin=f inherit=t set=t
         aeos_app has member aeos_migrator_3183addc40fd admin=t inherit=f set=f
         aeos_app has member drill_idle admin=f inherit=t set=t
@@ -125,34 +125,34 @@ ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	0.511s [no tests t
         GRANT SET ON PARAMETER log_min_duration_statement TO drill_operator;
         SET ROLE drill_operator; GRANT SET ON PARAMETER log_lock_waits TO drill_idle; RESET ROLE;
         )
-    restore_integration_test.go:714: $ PGDATABASE=aeos_it_3183addc40fd pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt (NEW_DIR=/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set)
+    restore_integration_test.go:714: $ PGDATABASE=aeos_it_3183addc40fd pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt (NEW_DIR=/var/folders/<user>/T/TestBackupRestore2155045288/001/set)
         (pg_restore failed: exit status 1 (stderr bytes 0))
         $ grep '^pg_restore: ' restore-errors.txt
         pg_restore: error: could not execute query: ERROR:  role "drill_setting" does not exist
         (restore-errors.txt: 282 bytes, mode 600, among them the value of the setting of the database: not shown)
-    restore_integration_test.go:719: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb --role drill_backup
+    restore_integration_test.go:719: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup verify /var/folders/<user>/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb --role drill_backup
         Error: connect to the database of the libpq environment: the server does not accept this login: pg_hba.conf, or the role may not log in (SQLSTATE 28000)
         (exit status 1)
     restore_integration_test.go:727: $ psql -X -d postgres -c 'DROP DATABASE aeos_it_3183addc40fd'
         $ psql -d postgres, as the superuser of the new cluster
         CREATE ROLE drill_setting NOLOGIN;
-    restore_integration_test.go:728: $ PGDATABASE=aeos_it_3183addc40fd pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt (NEW_DIR=/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set)
+    restore_integration_test.go:728: $ PGDATABASE=aeos_it_3183addc40fd pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt (NEW_DIR=/var/folders/<user>/T/TestBackupRestore2155045288/001/set)
         (pg_restore ended without an error)
     restore_integration_test.go:731: $ psql -d postgres, as the superuser of the new cluster, for the comparison of step 6
         ALTER ROLE drill_operator LOGIN;
-    restore_integration_test.go:732: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb --role drill_backup
+    restore_integration_test.go:732: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup verify /var/folders/<user>/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb --role drill_backup
         verified the sealed files and the database "aeos_it_3183addc40fd" at 127.0.0.1 port 50004
         (exit status 0)
-    restore_integration_test.go:747: $ PGDATABASE=aeos_it_3183addc40fd PGSERVICE=(changed) PGSERVICEFILE=(changed) controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb --role drill_backup
+    restore_integration_test.go:747: $ PGDATABASE=aeos_it_3183addc40fd PGSERVICE=(changed) PGSERVICEFILE=(changed) controlplane backup verify /var/folders/<user>/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb --role drill_backup
         Error: PGSERVICE is set together with PGHOST: the service would win, and the server that is asked is not the one PGHOST names. Unset PGSERVICE, or unset PGHOST, PGPORT, PGDATABASE and PGUSER
         (exit status 1)
-    restore_integration_test.go:749: $ PGDATABASE=aeos_it_3183addc40fd PGHOST=(changed) PGPORT=(changed) controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb --role drill_backup
+    restore_integration_test.go:749: $ PGDATABASE=aeos_it_3183addc40fd PGHOST=(changed) PGPORT=(changed) controlplane backup verify /var/folders/<user>/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb --role drill_backup
         Error: the libpq environment names more than one server (a list in PGHOST or PGPORT, or in the service): name the one to read
         (exit status 1)
-    restore_integration_test.go:869: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb --role drill_backup
+    restore_integration_test.go:869: $ PGDATABASE=aeos_it_3183addc40fd controlplane backup verify /var/folders/<user>/T/TestBackupRestore2155045288/001/set 7d59a3b0ad106f81d10ad694d461312dd4af1849f3c83e3f01c40cd0eac748bb --role drill_backup
         Error: connect to the database of the libpq environment: the server does not accept this login: pg_hba.conf, or the role may not log in (SQLSTATE 28000)
         (exit status 1)
-    restore_integration_test.go:887: $ PGDATABASE=aeos_it_3183addc40fd pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt (NEW_DIR=/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRestore2155045288/001/raced)
+    restore_integration_test.go:887: $ PGDATABASE=aeos_it_3183addc40fd pg_restore --exit-on-error --create -d postgres NEW_DIR/database.dump 2> restore-errors.txt (NEW_DIR=/var/folders/<user>/T/TestBackupRestore2155045288/001/raced)
         (pg_restore ended without an error)
     restore_integration_test.go:889: $ psql -d postgres, as the superuser of the new cluster, for the comparison of the set sealed under two writes
         ALTER ROLE drill_operator LOGIN;

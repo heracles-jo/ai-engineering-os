@@ -1,5 +1,5 @@
 --- FAIL: TestLockIsOfTheDirectoryAsSpelled (5.16s)
-    dirlock_test.go:90: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestLockIsOfTheDirectoryAsSpelled1128822720/001/d", the same directory: <nil>
+    dirlock_test.go:90: "/var/folders/<user>/T/TestLockIsOfTheDirectoryAsSpelled1128822720/001/d", the same directory: <nil>
     dirlock_test.go:98: where the link points: dirlock: another process holds the lock of the directory
 --- FAIL: TestLockAfterTheContextEnded (0.00s)
     dirlock_test.go:110: a free lock with an ended context: <nil>

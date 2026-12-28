@@ -10,7 +10,7 @@ usage: mutate.py <out file> [name ...]
 """
 import os, re, shutil, subprocess, sys, time
 
-B = '/private/tmp/claude-501/s/646896434162/scratchpad/fix-004b'
+B = '<scratch>/fix-004b'
 SRC, WORK = os.path.join(B, 'src'), os.path.join(B, 'work')
 
 MIG = 'db/migrations/00011_audit_chain.sql'

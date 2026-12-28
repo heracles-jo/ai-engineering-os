@@ -84,7 +84,7 @@ run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/act
 
 | | Linux | macOS |
 |---|---|---|
-| 이름 (2026-12-21에 등록된 것) | `aeos-synology-linux-01` | `heracless-Mac-mini` |
+| 이름 (2026-12-21에 등록된 것) | `aeos-synology-linux-01` | `Mac 2` |
 | `runs-on` | `[self-hosted, linux, x64, aeos-linux]` | `[self-hosted, macOS, ARM64]` |
 | 돌리는 것 | job `linux amd64 (go, web, docs)`: `make check`(Compose 구성 검사 `make compose-check`가 들어 있다), Linux binary 둘의 실행과 `make supply-chain`, `make test-integration`, Chromium 설치와 `make test-e2e`, pull request에서 `make contract-breaking` | job `macos arm64 (go)`: `make go-check` (pull request에서만) |
 | 어디서 | Synology NAS의 Docker container (x86_64, image `myoung34/github-runner`, host network) | Mac mini의 macOS (arm64) |

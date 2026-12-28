@@ -59,7 +59,7 @@ FAIL
 
 ## S2 spent in the answer to any message drops the key: KILLED
 --- FAIL: TestASpentKeyIsDropped (0.69s)
-        keys_test.go:202: a word not for the request: asked for f44ac021c1ae87635ca370bd874769e1 then 38e93225c366031b5121242d14ccd38b, worker.json {Version:1 Server:127.0.0.1:64150 ServerPin:sha256:c88c4735ded47c3d23542d45d3cf01d4012c00be5dab8b10e149ca5be2a44123 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:7ed0d00b24f6d7e92a34a3b078395bc0 NextServerPin: ControlSeq:0 PendingKeyID:38e93225c366031b5121242d14ccd38b RetiredKeyID: StaleKeyIDs:[]}, its file: stat /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestASpentKeyIsDroppedin_the_answer_to_another_message4200425611/002/state/f44ac021c1ae87635ca370bd874769e1.key: no such file or directory
+        keys_test.go:202: a word not for the request: asked for f44ac021c1ae87635ca370bd874769e1 then 38e93225c366031b5121242d14ccd38b, worker.json {Version:1 Server:127.0.0.1:64150 ServerPin:sha256:c88c4735ded47c3d23542d45d3cf01d4012c00be5dab8b10e149ca5be2a44123 TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:7ed0d00b24f6d7e92a34a3b078395bc0 NextServerPin: ControlSeq:0 PendingKeyID:38e93225c366031b5121242d14ccd38b RetiredKeyID: StaleKeyIDs:[]}, its file: stat /var/folders/<user>/T/TestASpentKeyIsDroppedin_the_answer_to_another_message4200425611/002/state/f44ac021c1ae87635ca370bd874769e1.key: no such file or directory
 FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	1.508s
 FAIL

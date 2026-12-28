@@ -1,5 +1,5 @@
 import subprocess, sys, os
-ROOT='/Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2'
+ROOT='<repo>/.claude/worktrees/P1-001D-2'
 M=[
  ("G1 gateway accepts any ack seq", "internal/gateway/server.go",
   "if seq <= acked || seq > sent {", "if false {", "./internal/gateway/", "TestUpdatesFollowTheHello", False),

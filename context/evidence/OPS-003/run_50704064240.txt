@@ -14,7 +14,7 @@ linux amd64 (go, web, docs): success, runner aeos-synology-linux-01, 2026-12-21T
    21 Post Run jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01: success 01:19:40 01:19:41
    22 Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 01:19:41 01:19:41
    23 Complete job: success 01:19:41 01:19:41
-macos arm64 (go): success, runner heracless-Mac-mini, 2026-12-21T00:55:53Z to 2026-12-21T00:57:27Z
+macos arm64 (go): success, runner Mac 2, 2026-12-21T00:55:53Z to 2026-12-21T00:57:27Z
    1 Set up job: success 00:55:55 00:55:58
    2 keep tools and caches inside the runner's directory: success 00:55:58 00:55:58
    3 Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 00:55:58 00:56:00
@@ -85,7 +85,7 @@ shell: /bin/bash --noprofile --norc -e -o pipefail {0}
   MISE_CONFIG_DIR: /Users/<owner>/project/github/actions-runner/_work/_tool/aeos/mise-config
   MISE_CEILING_PATHS: /Users/<owner>/project/github/actions-runner/_work/ai-engineering-os
 git version 2.54.0 (Apple Git-157)
-runner: heracless-Mac-mini (macOS ARM64), Darwin 27.0.0 arm64
+runner: Mac 2 (macOS ARM64), Darwin 27.0.0 arm64
 git version 2.54.0 (Apple Git-157)
 GNU Make 3.81
 Apple clang version 21.0.0 (clang-2100.3.34.2)

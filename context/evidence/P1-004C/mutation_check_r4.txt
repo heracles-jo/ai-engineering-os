@@ -14,7 +14,7 @@ The script (mutate4.py) is not in the repository; what each mutant changes is na
 The 104 mutants of the earlier rounds were not run again at this commit.
 commit: a92739218532530fa97a9cf2538db713d86e223c
 worktree changes: 0
-command: python3 /private/tmp/claude-501/s/646896434162/scratchpad/p1004c/r4/mutate4.py /private/tmp/claude-501/s/646896434162/scratchpad/p1004c/r4/final -j 2
+command: python3 <scratch>/p1004c/r4/mutate4.py <scratch>/p1004c/r4/final -j 2
 started: 2026-12-21T15:26:41Z, load: { 61.38 83.56 80.03 }
 ----
 r4m19         unit  M19/F2: the checks of a repository only for the repositories a signed revision names (as before) -- KILLED
@@ -22,7 +22,7 @@ r4m19         unit  M19/F2: the checks of a repository only for the repositories
 r4f1          unit  F1: git fsck --strict (the object whose content is not its name) -- KILLED
               TestCreateRefuses, TestCreateRefuses/git_fsck, TestCreateRefuses/a_repository_no_revision_names,_with_an_object_that_is_not_what_its_name_says, TestCreateRefuses/an_object_whose_content_is_not_its_name, TestVerifyRefusesWhatReadsOutsideTheSet, TestVerifyRefusesWhatReadsOutsideTheSet/a_repository_no_revision_names,_with_an_object_that_is_not_what_its_name_says | backup_test.go:574: want a refusal that says "fsck", got: <nil>
 r4l14a        unit  L14/F3: a manifest that could not be removed is told as such (Create) -- KILLED
-              TestCreateThatCannotReachTheDisk | backup_test.go:763: a set whose manifest stayed is not told as one with a manifest: fixture: the disk is gone at the manifest (and the manifest of the failed set is still there: remove /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCreateThatCannotReachTheDisk767362673/001/stuck/manifest.json: permission denied)
+              TestCreateThatCannotReachTheDisk | backup_test.go:763: a set whose manifest stayed is not told as one with a manifest: fixture: the disk is gone at the manifest (and the manifest of the failed set is still there: remove /private/var/folders/<user>/T/TestCreateThatCannotReachTheDisk767362673/001/stuck/manifest.json: permission denied)
 r4l14b        cli   L14/F3: the last line for a set whose manifest stayed (command) -- KILLED
               TestBackupSaysWhatAFailedCreateLeft | backup_test.go:145: want the reason and then "an incomplete set is left in /sets/new: its manifest could not be removed, and no digest was printed for it, so it is no set: this command made that directory, remove it", got "backup: the disk is gone\nan incomplete set without a manifest is left in /sets/new: this command made that
 r4l15         cli   L15: the CLI test of the environment isolated from the caller's PGSERVICE (run with PGSERVICE=retained) -- KILLED

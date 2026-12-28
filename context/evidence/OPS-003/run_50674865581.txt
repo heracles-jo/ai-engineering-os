@@ -1,5 +1,5 @@
 # run 50674865581, commit f827831 (the temporary steps removed; GOFLAGS with -timeout=20m; before the fixes of the first independent review). The runner's container was the one of run 50670230500: its tools and caches were still there.
-macos arm64 (go): success, runner heracless-Mac-mini, 2026-12-20T20:17:59Z to 2026-12-20T20:19:40Z
+macos arm64 (go): success, runner Mac 2, 2026-12-20T20:17:59Z to 2026-12-20T20:19:40Z
    1 Set up job: success 20:18:01 20:18:05
    2 keep tools and caches inside the runner's directory: success 20:18:05 20:18:05
    3 Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 20:18:05 20:18:06
@@ -77,7 +77,7 @@ git version 2.43.0
 ## lines of the macOS job's log
   GOFLAGS: -count=1 -timeout=20m
 git version 2.54.0 (Apple Git-157)
-runner: heracless-Mac-mini (macOS ARM64), Darwin 27.0.0 arm64
+runner: Mac 2 (macOS ARM64), Darwin 27.0.0 arm64
 git version 2.54.0 (Apple Git-157)
 GNU Make 3.81
 Apple clang version 21.0.0 (clang-2100.3.34.2)

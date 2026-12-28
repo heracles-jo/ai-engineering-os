@@ -13,7 +13,7 @@ $ eslint
 cd web && pnpm test
 $ vitest run
 
- RUN  v5.1.2 /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-002B-1/web
+ RUN  v5.1.2 <repo>/.claude/worktrees/P1-002B-1/web
 
 
  Test Files  9 passed (9)

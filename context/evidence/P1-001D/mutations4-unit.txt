@@ -18,11 +18,11 @@ FAIL
 --- FAIL: TestAStateDirectorySpelledAnotherWay (0.55s)
         review3_test.go:68: trust-server by a spelling of another directory: <nil>; worker.json {Version:1 Server:127.0.0.1:60963 ServerPin:sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc TenantID:0190a1b2-0000-7000-8000-00000000000a WorkerID:0190a1b2-0000-7000-8000-00000000000b Name:laptop KeyStorage:file KeyID:5c9f5327a5c7baed6e84595ee6aafe91 NextServerPin: ControlSeq:5 PendingKeyID: RetiredKeyID: StaleKeyIDs:[]}
 --- FAIL: TestResolveDir (0.00s)
-    review3_test.go:108: resolveDir("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/link/..") = "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001", want "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/other"
-    review3_test.go:108: resolveDir("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/link/../new/") = "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/new", want "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/other/new"
-    review3_test.go:108: resolveDir("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/link") = "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/link", want "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/other/sub"
-    review3_test.go:108: resolveDir("/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/link/new/../x") = "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/link/x", want "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001/other/sub/x"
-    review3_test.go:113: a relative spelling: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestResolveDir2482779765/001"
+    review3_test.go:108: resolveDir("/var/folders/<user>/T/TestResolveDir2482779765/001/link/..") = "/var/folders/<user>/T/TestResolveDir2482779765/001", want "/var/folders/<user>/T/TestResolveDir2482779765/001/other"
+    review3_test.go:108: resolveDir("/var/folders/<user>/T/TestResolveDir2482779765/001/link/../new/") = "/var/folders/<user>/T/TestResolveDir2482779765/001/new", want "/var/folders/<user>/T/TestResolveDir2482779765/001/other/new"
+    review3_test.go:108: resolveDir("/var/folders/<user>/T/TestResolveDir2482779765/001/link") = "/var/folders/<user>/T/TestResolveDir2482779765/001/link", want "/var/folders/<user>/T/TestResolveDir2482779765/001/other/sub"
+    review3_test.go:108: resolveDir("/var/folders/<user>/T/TestResolveDir2482779765/001/link/new/../x") = "/var/folders/<user>/T/TestResolveDir2482779765/001/link/x", want "/var/folders/<user>/T/TestResolveDir2482779765/001/other/sub/x"
+    review3_test.go:113: a relative spelling: "/var/folders/<user>/T/TestResolveDir2482779765/001"
 
 ## C1 waiting for the lock does not end with the context: KILLED
 --- FAIL: TestWaitingForTheLockEnds (3.68s)
