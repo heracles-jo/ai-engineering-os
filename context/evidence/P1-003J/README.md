@@ -156,6 +156,63 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 리뷰 17차의 수정 (`391b2a3` 뒤의 commit, 2026-12-28)
+
+구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. 리뷰 17차: Codex CLI FAIL, 새 문맥의 Claude PASS(low 넷). 규칙은 [ADR-037](../../../docs/adr/ADR-037.md)의 "리뷰 17차의 수정"에, 새로 묻는 것은 그 문서의 17·22·23·24·25에 있다. 이 수정을 본 reviewer는 아직 없고, 닫은 finding도 없다.
+
+### finding마다: `391b2a3`에서의 실패, commit, test
+
+"`391b2a3`에서"는 새 test를 그 commit의 사본에 넣어 두 volume(여느 APFS, 대소문자를 가르는 APFS image)에서 돌린 것이다. 재현은 대부분 결함을 찾은 agent의 것을 이 package의 꼴로 옮긴 것이다.
+
+| finding | `391b2a3`에서 | commit | test |
+|---|---|---|---|
+| R17-H2, R16-M3 | 가르는 volume에서 "목록을 읽을 수 없다"의 칸 모두와 충돌의 칸이 실패 | `7de0588` | `TestR22ADirectoryRenamedByCaseThatCannotBeListed`, `TestR22AConflictInADirectoryRenamedByCaseThatCannotBeListed` |
+| R15-H4 (나열된 이름) | 두 volume에서 "첫 look 동안 없었다"의 여섯 칸이 실패 | `7de0588` | `TestR22WhatIsAwayDuringTheFirstLookIsHeld`, `TestR22WhatGoesWhileItsDirectoryIsWalkedStaysHeld` |
+| R16-H1 | 네 칸 모두 실패 | `ae6a22e` | `TestR22ARevisionIsRecordedWithTheOtherSideOfItsConflicts` |
+| R17-H1 | 여섯 칸 모두 실패 | `e62ef40` | `TestR22ASaveDuringResolveIsNotReplaced` |
+| R9-H3 | 권한의 조합 가운데 11칸, 멈춤의 100칸 가운데 44칸이 실패 | `3336a6a` | `TestR22AMoveOnlyTakesPermissionsAway`, `TestR22AStopAtTheExchangeOpensNothing`, `TestR22ASaveThatGoesBackIsNotOpened` |
+| R17-H5 | 세 칸 실패(물음이 맨 위에 있다) | `e74f5d7` | `TestR22TheQuestionIsAskedInTheStagingDirectory`. 틈은 닫히지 않았고 결함을 찾은 agent의 시험은 여전히 그 파일을 잃는다: 자리가 `.aeos-tmp` 안일 뿐이다 |
+| R15-H5 | 이름만 한 번 바꾼 두 칸을 뺀 나머지, link를 만들 수 없는 여섯 칸, "사본이 아니다"가 실패 | `f07b57c` | `TestR22ATakenBackFileIsKnownUnderEveryName`, `TestR22WhereNoNameCanBeKeptNothingIsSent`, `TestR22TheOtherNameIsNoCopy`, `TestR22AStopWhileTheNameIsKept` |
+| R17-H4 | 두 칸 실패 | `2be9bc3` | `TestR22ARemovalWaitsForWhatMayBeTheFile` |
+| R14-H3 | "사본이 없고, 고쳤고, 멈추지 않았다"의 칸이 실패 | `b5a2a6b` | `TestR22AnEditIsKeptWithoutTheCopyOfIt` |
+| R17-H3 | 두 칸 실패 | `1422af2` | `TestR22AddOfAFileAddsNothingOfTheDirectoryThatWasThere` |
+| R17-M1 | panic | `2c9ced4` | `TestR22WhatWasRemovedCannotBeLookedAt` |
+| R9-H2 | 글의 test라 돌리지 않았다 | `29d4851` | `cmd/worker/main_test.go` |
+| R12-M1 | `where.json`이 없을 때의 침묵과 journal의 말 둘이 실패 | `7cc0350` | `r21_said_test.go`, `r8_begun_test.go` |
+| R9-M3 | code와 함께 없어졌다. 되돌린 뒤의 규칙을 말하는 test가 없어 더했다: 앞 head에서 실패 | `fb86cbf`, `3e7783c` | `TestR22AMergedFileWaitsFromTheMerge` |
+| special mode의 fixture (Codex, low) | 구현한 agent의 PC에서는 실패하지 않는다. test가 bit를 받았는지 먼저 묻는다 | `9858e1d` | `TestD31AFileKeepsItsPermissions` |
+| R17-M2, L17-2, 기록 | — | 이 기록의 commit | — |
+| R9-M4 | 두 Mac의 측정이다. **하지 않았다** | — | — |
+
+**기대를 바꾼 전의 test.** 느슨하게 한 것인지 볼 수 있게 적는다.
+
+- `d31_names_test.go`: 되돌린 적용의 파일의 hard link에 하는 `config add`가 거절에서 받음으로(`f07b57c`).
+- `review3_test.go` `TestR3CodexH5bACommandThatEndsUncertainIsMarked`: 멈추는 자리가 지우기에서 보관하는 옮기기로. 꺼낸 파일이 남는 것을 더 묻는다(`b5a2a6b`).
+- `r8_begun_test.go`, `config_resolve_test.go`, `main_test.go`: 바뀐 글(`7cc0350`, `29d4851`).
+- `r7_struct_test.go`: `uncertain`을 적는 함수의 이름. `r15_struct_test.go`: 실패할 수 있는 자리 둘(`7d9f13c`, `f07b57c`).
+- `r17_probe_test.go`와 물음의 test들: 물음이 서는 자리(`e74f5d7`).
+
+### 무엇을 돌렸는가
+
+| code | 무엇 | 결과 |
+|---|---|---|
+| `7cc0350` | 전체, 여느 volume | 하나 실패, 나머지 통과. 실패한 것은 `TestTheStoreTakesWhatAWorkerSends`이고 돌린 방법의 것이다: test binary를 바로 띄워, version 관리 도구의 대리 실행 파일로 부른 gitleaks가 그 test의 환경에서 끝나지 않았다. 진짜 실행 파일의 자리를 PATH에 주면 같은 binary로 통과하고, `go test`로도 통과한다 |
+| `7cc0350` | 전체, 가르는 volume | 위의 하나와 **넷이 더 실패**, 나머지 통과. 넷은 `TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain`, `TestR10WhatIsMadeAnewWhereTheWorkerCreatedStays`, `TestR3CodexH2bASaveRightBeforeTheWithdrawal`, `TestR10ASaveAtAPathTheWorkerHadNotComeToIsOrdinaryAfterASecondStop`이다. 하나는 `git …: exec: WaitDelay expired before I/O complete`를 말한다(바쁜 PC에서 나는 것, `repo.go`의 `saidNo`). 끝날 무렵 부하는 35–60이었고 container의 실행과 네 OS의 vet이 함께 돌았다. 같은 binary로 같은 volume에서 그 넷을 세 번씩: 모두 통과. 나머지 셋의 원인도 부하로 보지만 증명한 것은 아니다. 아래의 전체 실행을 다시 했다 |
+| `9858e1d` | 전체, Linux arm64 container(ext4 volume, root가 아닌 계정) | 통과 690, 건너뜀 5, 실패 2. 실패한 둘은 앞의 head에서처럼 container에 `go`가 없어서다(`TestR15AFunctionThatCannotFailAsksNothingThatCan`, `TestR21WhatIsLookedAtIsTold`). 둘은 macOS에서 linux의 파일도 본다 |
+| `9858e1d` | `go build ./...`, `go vet ./...` darwin·linux·windows·freebsd, 저마다 `integration` tag 없이와 있이 | 깨끗하다 |
+| `9858e1d` | `cmd/worker` 전체, `scripts/validate_bundle.py` | 통과 |
+
+- **돌리지 않은 것**: `-race`, 이름의 조합 5,040가지, 제품의 상수로 재는 시간, 두 Mac의 측정, `make check`와 통합 test, 진짜 hard link 없는 file system(link의 실패를 흉내 냈다), Windows와 FreeBSD에서의 실행(`go vet`만).
+- **test가 잡지 못하는 것**: 23에 더한 이력 둘은 test로 못 박지 않았다(code가 없는 물음이다). 첫 look의 나열 순간에 없던 이름(한계 35)도 그렇다.
+
+### backlog
+
+조정 agent가 번호를 주었고, 등록부(`context/BACKLOG.yaml`)에는 조정 agent가 따로 적는다.
+
+- **BL-306**: macOS CI에서 이 package가 `go test`의 기본 시한 600초에 가깝다(`61299d9` 584초, `391b2a3` 553.3초).
+- **BL-307**: revision 하나에 git process를 여섯 번 띄운다.
+- **BL-308**: 밖에서 상한 상태 파일을 다 알아보지 못한다(ADR의 한계 24. 쓸 수 있는 줄이 하나도 없는 log를 넣었다).
+
 ## 소유자 결정 31과 리뷰 16차의 수정 (`7dacec4` 뒤의 commit, 2026-12-27–28)
 
 구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. 규칙은 [ADR-037](../../../docs/adr/ADR-037.md)의 "소유자 결정 31의 구현"과 "리뷰 16차의 수정"에, 승인을 기다리는 것은 그 문서의 11–22에 있다. 새 저장 형식은 없다. 낸 reviewer가 닫은 것은 아직 없다. X20은 결함을 찾은 agent의 번호다.
@@ -234,6 +291,8 @@
 
 ### 합친 고침의 나이를 되돌려 보았다 (`46aaab7`)
 
+(2026-12-28 추가) **되돌렸다**: `fb86cbf`과 `3e7783c`가 이 branch에서 둘과 그 test를 거두었다. ADR의 22는 이제 code가 없는 물음이다. 아래는 그 전의 기록이다.
+
 사본에서 `63c0785` 위에 `46aaab7` 하나를 `git revert`했다. 부딪히지 않는다. 제품의 네 파일은 `b423c46`의 것과 한 글자도 다르지 않다. build와 네 OS의 `go vet`이 통과한다. 이웃의 test(아래 표의 것과 같은 이름)를 거기서 돌리면 이 수정의 test 여섯과 두 PC의 test의 새 줄만 고치기 전처럼 실패하고 나머지는 통과한다. 그래서 되돌릴 때는 `f930431`과 `93df093`도 함께 되돌린다.
 
 값은 [ADR-037](../../../docs/adr/ADR-037.md) 결정 C의 "기다리는 동안 다른 PC의 revision과 합친 고침"에 있다: 상수에서 유도한 것과 잰 것을 나누어 적었다. `46aaab7`에서 잰 값도 거기 있다.
@@ -281,6 +340,8 @@
 
 ### 두 PC의 test의 새 줄 (`d319be8`)
 
+(2026-12-28 추가) 이 줄은 나이를 이어받는 규칙의 것이라 그 규칙과 함께 거두었다. 아래는 그 전의 기록이다.
+
 `TestTheProductsPaceAcrossTwoPCs`의 "다른 PC가 그 파일을 계속 고친다"는 저장에서 다른 PC까지를 28.1초로 쟀다. 부하 70–90에서 26.05초와 28.98초가 나왔고, 뒤의 것은 실패다. 바쁜 PC 말고 틀린 것은 없었다. 이제 초가 아니라 look으로 판정한다: 저장은, 혼자 나가도 되는 때 뒤에 시작한 첫 look까지는 보내져야 한다. 상수의 28.1초는 올리지 않았고, 이 test가 그것을 재지는 않는다. log는 찾은 때, 보낸 때, 나가도 되는 때, 다른 PC에 닿은 때를 말한다. 다른 줄들은 전처럼 제 한도로 잰다.
 
 | 규칙 | 돌린 수 | 결과 |
@@ -299,7 +360,7 @@
 
 `b423c46`의 CI(실행 52130392178)는 모두 통과했다. macOS runner에서 이 package의 시간은 한 번씩 `7dacec4` 516초, `5873919` 520초, `b423c46` 446초였다(한도 600초).
 
-`63c0785`의 CI(실행 52133694425)도 다섯 job 모두 통과했다. 이 package는 macOS runner에서 438초였다. `61299d9`의 CI(실행 52149649655)도 다섯 job 모두 통과했다. 584초였다: 시한 600초까지 16초다. 줄이는 일은 따로 한다.
+`63c0785`의 CI(실행 52133694425)도 다섯 job 모두 통과했다. 이 package는 macOS runner에서 438초였다. `61299d9`의 CI(실행 52149649655)도 다섯 job 모두 통과했다. 584초였다: 시한 600초까지 16초다. 줄이는 일은 BL-306이다. (2026-12-28 추가) `391b2a3`의 CI(실행 52158681465)도 다섯 job 모두 통과했다. macOS에서 553.3초, Linux에서 135.5초, 통합 job에서 122.7초였다.
 
 ### 무엇을 돌렸는가
 
@@ -330,7 +391,9 @@
 
 돌리지 않은 것: `make check`, `make test-integration`(Docker), Windows와 FreeBSD에서의 실행, NTFS·SMB·NFS, 전원을 끊는 것, 이름의 조합 5,040가지(`8c9de07` 뒤의 code에서), 두 Mac 사이의 지연(이 code에서), 지움 1,900개와 되돌리기 뒤의 훑기의 시간(부하가 없는 Mac에서), Linux에서 "옮긴 뒤에 썼다"의 어림.
 
-### backlog로 갈 낮은 것 (번호는 아직 없다)
+### backlog로 간 낮은 것
+
+(2026-12-28 추가) 위에서부터 BL-303, BL-301, BL-304, BL-305, BL-296, BL-304다.
 
 - 모든 look이 실패할 때 `config status`가 그것을 말하지 않는다(새 저장 칸이 든다). 그다음으로, Linux에서 UTF-8이 아닌 이름의 directory 하나가 scope 전체를 멈춘다. ADR의 한계 26.
 - 보류된 이름으로 옮긴 파일의 옛 이름의 삭제가 그래도 나가는 때 다섯: 옮긴 것을 아무 look도 보지 못한 셋(멈춘 동안 옮기고 고쳤다, 멈춘 동안 전부터 보류이던 이름 위로 옮겼다, rename으로 저장한 파일을 다음 look 전에 옮겼다), 더한 뒤 규칙이 거절하는 이름, 목록을 읽을 수 없는 채인 directory 안. main과 같다. ADR의 한계 28.
@@ -469,7 +532,9 @@ macOS에 disk image로 붙인 volume에서 물음을 200번씩 했다. image는 
 
 - **덮지 않은 것**: 내려받지 않은 iCloud 파일, SMB와 NFS, Windows, 그리고 이 꼴들을 Linux에서.
 
-### backlog로 갈 낮은 것 (번호는 아직 없다)
+### backlog로 간 낮은 것
+
+(2026-12-28 추가) 1은 BL-300, 2·3·12·13은 BL-294, 4는 BL-295, 5·7·8은 BL-293, 6은 BL-296, 9는 BL-291, 10·11은 BL-297, 14는 BL-298, 15는 BL-299다.
 
 1. `.state.json.*` 임시 기록을 지우지 못하면 남는다.
 2. 파일이 같은 이름의 directory로, 또는 그 반대로 한 번에 바뀌면 사용자를 기다린다(main도 같다).

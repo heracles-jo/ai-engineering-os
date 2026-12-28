@@ -153,10 +153,11 @@ func (p *placer) vacate(to string) error {
 
 // writtenSince is a hint that the file info tells of was written after it was
 // moved to where it is: a move sets the inode change time and leaves the
-// modification time. It is no proof, and nothing but what a person is told
-// rests on it: a program can set the modification time, a clock can be set
-// back, a write through memory mapping shows late, and a file written and
-// moved within one tick of a coarse clock looks so too.
+// modification time. It is no proof, and nothing rests on it but what a person
+// is told and which place in asideDir a file has (vacate): a program can set
+// the modification time, a clock can be set back, a write through memory
+// mapping shows late, and a file written and moved within one tick of a coarse
+// clock looks so too.
 func writtenSince(info fs.FileInfo) bool {
 	at := touched(info)
 	return info.Mode().IsRegular() && !at.IsZero() && !info.ModTime().Before(at)
