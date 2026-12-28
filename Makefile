@@ -19,7 +19,7 @@ export NEXT_TELEMETRY_DISABLED := 1
 # before the binaries that embed it, and a parallel make would not.
 .NOTPARALLEL:
 
-.PHONY: fmt fmt-check vet test test-others test-configsync test-integration build build-linux go-check \
+.PHONY: fmt fmt-check vet test test-others test-configsync test-configsync-reviews test-integration build build-linux go-check \
 	web-install web-lint web-test web-build web-dist web-check test-e2e docs-check \
 	gen gen-check contract-check contract-breaking check clean
 
@@ -35,17 +35,23 @@ vet:
 test:
 	$(GO) test $(GO_PKGS)
 
-# The two parts of `test` that run on a runner each in CI on macOS (ADR-032).
+# The three parts of `test` that run on a runner each in CI on macOS (ADR-032).
 # Go gives the tests of a package ten minutes by the clock, whatever else runs
 # beside them, and internal/worker/configsync takes about as long as all the
-# others together. The others are every package go lists but that one.
+# others together. The others are every package go lists but that one. That one is
+# in two parts itself: the tests that came of a review (TestR and its number), and
+# every other. -run and -skip get the same pattern, so a test is in one of them.
 CONFIGSYNC := internal/worker/configsync
+REVIEWS := ^TestR[0-9]
 
 test-others:
 	pkgs="$$($(GO) list -json=false $(GO_PKGS))" && $(GO) test $$(echo "$$pkgs" | grep -vxF '$(MODULE)/$(CONFIGSYNC)')
 
 test-configsync:
-	$(GO) test ./$(CONFIGSYNC)
+	$(GO) test -skip '$(REVIEWS)' ./$(CONFIGSYNC)
+
+test-configsync-reviews:
+	$(GO) test -run '$(REVIEWS)' ./$(CONFIGSYNC)
 
 # Needs Docker: starts a digest-pinned PostgreSQL container (ADR-006).
 test-integration:
