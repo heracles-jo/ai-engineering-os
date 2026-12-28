@@ -438,3 +438,7 @@ RTO가 앞(10.0초)보다 긴 것은 훈련이 실패한 복원 한 번, databas
 - 그 job의 `make restore-test` 출력: [`ci_restore_job_50988316166.txt`](ci_restore_job_50988316166.txt). `--- PASS: TestBackupRestore (31.72s)`, `ok … internal/configrepo 31.728s`. 같은 run의 통합 test job에서 `internal/configrepo`는 163.480초, 통합 test job 전체는 4분 42초였다.
 - 독립 리뷰 둘(Codex CLI, 새 문맥의 Claude reviewer)이 그 job을 medium으로 냈다(M1: workflow 변경은 명시 승인 대상인데 승인은 ADR-026의 1–10이다). 다음 commit이 job을 뺐다: `.github/workflows/ci.yml`은 main의 것과 byte까지 같다(`git diff origin/main -- .github/workflows/` 출력 없음). 따라서 위 출력은 한 번 돌린 기록이고, 뒤의 commit에서는 `TestBackupRestore`가 통합 test job 안에서만 돈다.
 - 돌리지 않은 것: local의 `make test-integration`과 `make restore-test`(이 merge에서 제품 code가 바뀌지 않았다: `git diff 03ac4e3 f94965e`와 `git diff 5d13406 HEAD`의 code 부분이 같다). rootless Docker, 다른 file system.
+
+## 첫 구현 605fe48의 provider 확인 (2026-12-28)
+
+확인한 날 2026-12-28, 확인한 쪽 조정 agent(Claude Code), provider **Codex**. 작업 기록과 대조했다. 기존 기록("Codex의 구현")과 같다. 소유자 결정 33 ■ 5([원문](../../audits/2026-12-28_OWNER_DECISION_33.md))에 따라 그 밖의 것은 적지 않는다.
