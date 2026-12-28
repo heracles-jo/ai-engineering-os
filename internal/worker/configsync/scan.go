@@ -689,7 +689,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			// Never here, so not removed: it is written (missing).
 			continue
 		case now == absent:
-			if at := t.heldAt(p, l, held, found); at != "" {
+			if at := t.heldAt(p, l, held, found, before); at != "" {
 				lc.unsynced[p] = whyMoved + at
 				continue
 			}
@@ -806,9 +806,9 @@ func (l *ledger) goesOver(p string, walked map[string]string) {
 }
 
 // sighting is what the surveys remember of a file of the revision: its identity
-// in the last one that found it, those of all files there were then, by name
-// (one map for all), and, once it was gone from its path, the held name it was
-// found at.
+// in the last one that found it (where it is held once it was gone from its path,
+// in that one), those of all files there were when it was last at its path, by
+// name (one map for all), and the held name it was found at.
 type sighting struct {
 	id  string
 	ids map[string]string
@@ -824,14 +824,18 @@ type sighting struct {
 //
 // It is the file with the identity that was last seen at p, unless it had the
 // other name already then (a hard link, and p was deleted); it stays that file
-// however it is saved. Where nothing is remembered, in the first look after a
+// however it is saved. Where the name it was found at is gone, and no other has
+// that identity, it may be whatever is held since this look (not in before): it
+// was saved as it was moved on, or moved on before anybody saw which file it
+// was. Nobody can tell, so the removal waits, and the status names that file
+// (Codex R17-H4; ADR-037). Where nothing is remembered, in the first look after a
 // start, it is what the last look said it is (whyMoved), as long as that name is
 // held and something is there: a record that says anything else says nothing.
 // Else it is one that is held since this look and has the content that the
 // revision has at p, if no other new file has that. (A held copy that was there
 // before keeps nothing back: p was deleted. What was moved onto a held name
 // while the Worker did not run cannot be told from that, and is not.)
-func (t tree) heldAt(p string, l *ledger, held map[string][]string, found map[string]string) string {
+func (t tree) heldAt(p string, l *ledger, held map[string][]string, found map[string]string, before map[string]bool) string {
 	was, seen := t.last[p]
 	near, at := held[byID+was.id], ""
 	if !seen {
@@ -845,8 +849,18 @@ func (t tree) heldAt(p string, l *ledger, held map[string][]string, found map[st
 			at = q
 		}
 	}
+	for _, q := range slices.Sorted(maps.Keys(l.Held)) {
+		if at == "" && was.at != "" && !before[q] && found[q] != absent {
+			at = q
+		}
+	}
 	if at != "" {
-		was = sighting{id: t.ids[at], ids: t.ids, at: at}
+		// Not the names of this look: one that was made of it since p was seen
+		// is a name of it, and not one it had. (After a start the names of the
+		// first look are all there is to go by.)
+		if was.id, was.at = t.ids[at], at; was.ids == nil {
+			was.ids = t.ids
+		}
 	}
 	if t.last != nil {
 		t.last[p] = was

@@ -680,3 +680,70 @@ func TestR21WhatTheRecordSaysARemovalWaitsFor(t *testing.T) {
 		})
 	}
 }
+
+// What a removal waits for is followed also where its held name is gone and
+// the look finds what is held in its place: the removal alone would be the loss
+// of the file on the other PCs (Codex R17-H4). In doubt it waits, and the status
+// names the file; without that file, it goes. (Not over a start between the
+// link and the removal: which names the file had before is not stored. ADR-037.)
+func TestR22ARemovalWaitsForWhatMayBeTheFile(t *testing.T) {
+	t.Parallel()
+	mv := func(from, to string) func(e *env) error {
+		return func(e *env) error { return os.Rename(e.path("personal/"+from), e.path("personal/"+to)) }
+	}
+	ln := func(e *env) error { return os.Link(e.path("personal/h.md"), e.path("personal/m.md")) }
+	rm := func(e *env) error { return os.Remove(e.path("personal/h.md")) }
+	look := func(e *env) error { e.looks(1); return nil }
+	saved := func(at string) func(e *env) error {
+		return func(e *env) error { saveByRename(e.t, e.path("personal/"+at), "saved\n"); return nil }
+	}
+	for name, c := range map[string]struct {
+		steps []func(e *env) error
+		at    string // "" where both go: a file with one name was renamed
+	}{
+		"moved, no more": {nil, "h.md"},
+		"a hard link, two looks, the name removed": {[]func(e *env) error{ln, look, look, rm}, "m.md"},
+		"a hard link and the name removed":         {[]func(e *env) error{ln, rm}, ""},
+		"renamed on":                               {[]func(e *env) error{mv("h.md", "m.md")}, ""},
+		"another case, a look, saved":              {[]func(e *env) error{mv("h.md", "H.md"), look, saved("H.md")}, "H.md"},
+		"another case and saved":                   {[]func(e *env) error{mv("h.md", "H.md"), saved("H.md")}, "H.md"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.write("personal/h.md", "held\n")
+			e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
+			e.looks(2)
+			peer := e.peer()
+			peer.looks(2)
+			if err := mv("q.md", "h.md")(e); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(2)
+			for _, do := range c.steps {
+				if err := do(e); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.looks(5)
+			peer.looks(3)
+			if c.at == "" {
+				e.publishedLast("m.md", "Q\n")
+				peer.wantFiles(map[string]string{"personal/m.md": "Q\n", "personal/z.md": "z\n"})
+				return
+			}
+			e.nothingPublished()
+			peer.wantFiles(map[string]string{"personal/q.md": "Q\n", "personal/z.md": "z\n"})
+			if why := e.unsynced(); why["q.md"] != whyMoved+c.at || why[c.at] != Held {
+				t.Errorf("the status says %v", why)
+			}
+			// Deleted, the removal is what is left of it.
+			e.remove("personal/" + c.at)
+			e.looks(4)
+			if n := len(e.plane.published); n != 1 || !maps.Equal(e.plane.sentFiles(t, 0), map[string]string{"z.md": "z\n"}) {
+				t.Errorf("%d revisions were sent once it was deleted, want the removal", n)
+			}
+		})
+	}
+}
