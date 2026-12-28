@@ -184,6 +184,18 @@
 | R17-M2, L17-2, 기록 | — | 이 기록의 commit | — |
 | R9-M4 | 두 Mac의 측정이다. **하지 않았다** | — | — |
 
+**위의 규칙들을 다시 찾아본 뒤의 여섯** (2026-12-28 추가). 결함을 찾은 agent가 `18d4cc6`에서 찾았다. 그것은 리뷰가 아니다. "전에"는 새 test를 고치기 바로 전의 code에 넣어 돌린 것이다.
+
+| 무엇 | 전에 | commit | test |
+|---|---|---|---|
+| 실패한 `config add`·`--mine`이 이미 놓았다 | "장부를 적지 못한다"의 네 칸과 "이름 하나를 놓지 못한다"의 두 칸(파일이 여럿인 것)이 실패. 나머지 여섯 칸은 전에도 통과한다 | `91c3790` | `TestR23ACommandThatFailsLetsGoOfNothing` |
+| 합의된 파일의 고침이 `uncertain`이 된다 | "제자리에서"의 네 칸이 실패. rename으로 저장한 것과, look보다 먼저 고친 것(기다린다)은 전에도 통과한다. 적용이 거듭 실패한 경우는 `3124dde`에서도 실패했다: 구현한 agent가 뒤에 찾았다 | `3124dde`, `82be60c` | `TestR23AFileThatWasAgreedIsEditedAsAny`, `TestR23AFileTakenBackBeforeTheLastIsLetGoOfToo` |
+| status가 Worker의 이름을 지워도 되는 것에 센다 | 실패 | `705cd32` | `TestR22TheOtherNameIsNoCopy`(더했다), `TestDescribeKept` |
+| 멈춘 물음이 남긴 것을 사용자의 것이라 한다 | 결함을 찾은 agent의 시험이 실패했다. 이 test는 새 칸(`Taken.Asked`)을 보므로 전의 code에서는 돌지 않는다 | `fd404ae` | `TestR23WhatAStoppedQuestionLeftIsSaidToBeThat`, `TestDescribeKept` |
+| 다른 파일인 줄 아는 것을 삭제가 기다린다 | 다섯 칸 가운데 두 칸이 실패(보류된 파일의 hard link, 대소문자만 바꾼 보류된 파일). 나머지 세 칸은 전에도 통과한다. 정체 번호만 보게 바꾼 code에서는 그 하나가 실패한다 | `77d04a4` | `TestR23ARemovalWaitsForNoFileKnownToBeAnother` |
+| 돌아가는 저장이 아무도 닫지 않은 bit를 잃는다 | 75칸 가운데 15칸 실패. 닫힌 것을 보지 않게 바꾼 code와, Worker가 스스로 뺀 것을 잊게 바꾼 code에서도 실패한다 | `e9d6297` | `TestR23ASaveThatGoesBackKeepsItsPermissions` |
+| (고치지 않았다: 한계 37) 읽을 수 없는 `D`가 `d/k.md`의 삭제를 붙든다 | 가르는 volume에서만 돈다. 지금의 행동과 푸는 길 둘을 본다 | `b2c8c38` | `TestR23AnUnlistedNeighbourKeepsARemovalBack` |
+
 **기대를 바꾼 전의 test.** 느슨하게 한 것인지 볼 수 있게 적는다.
 
 - `d31_names_test.go`: 되돌린 적용의 파일의 hard link에 하는 `config add`가 거절에서 받음으로(`f07b57c`).
@@ -191,6 +203,15 @@
 - `r8_begun_test.go`, `config_resolve_test.go`, `main_test.go`: 바뀐 글(`7cc0350`, `29d4851`).
 - `r7_struct_test.go`: `uncertain`을 적는 함수의 이름. `r15_struct_test.go`: 실패할 수 있는 자리 둘(`7d9f13c`, `f07b57c`).
 - `r17_probe_test.go`와 물음의 test들: 물음이 서는 자리(`e74f5d7`).
+- `r21_struct_test.go`: `survey`를 "목록이다. 이름마다 따로 본다"에 더했다(`3124dde`).
+- `run_test.go` `TestAnApplicationThatFailsIsTriedAtTheInterval`: 저장하는 파일을 바꾸었다(`5a60218`, 아래).
+
+**가끔 실패하던 test의 원인** (`5a60218`). `TestAnApplicationThatFailsIsTriedAtTheInterval`은 Worker가 look을 하게 하려고 `shared/team.md`의 시각을 20 ms마다 바꾸면서, 바로 그 파일의 새 revision 셋이 놓이기를 20초 기다렸다. 읽은 때와 맞바꾸는 때 사이에 바뀐 파일은 놓이지 않는다(`apply.changed_meanwhile`): 제품이 그래야 하는 것이고 결함이 아니다. 그 사이에 journal의 flush가 있어, flush가 20 ms쯤 걸리면 test가 다음 revision을 게시하느라 멈춘 틈에 든 맞바꾸기만 성공한다. 읽기와 맞바꾸기 사이를 120 ms 늘린 사본에서 그렇게 보았다: 시각을 바꾸는 세 번의 실행에서 64번 가운데 60번이 거절되었고 놓인 넷의 그 사이에는 시각을 바꾼 일이 없었다. 시각을 바꾸지 않은 실행에서는 5번이 모두 놓였다.
+
+- 그렇게 늘리면 전의 test는 네 번 가운데 세 번 실패하고(남은 하나는 20초가 끝나기 전에 셋째가 놓였다), 새 test는 네 번 모두 통과했다. 앞의 네 번 가운데 셋은 시각을 적는 줄을 더한 사본이다.
+- 새 test는 `shared/`의 다른 파일, revision이 바꾸지 않는 것을 저장한다. 기다리는 20초, 간격, 단언은 그대로다.
+- 이 test가 막으려던 결함(실패한 head를 look마다 다시 시도한다)을 code에 넣으면 새 test도 전의 test도 실패한다: 두 번씩, 시도 사이가 0.53–0.56초였다(적어도 0.8초여야 한다).
+- 가르는 volume에서 번갈아 열두 번씩(부하 24–46): 둘 다 실패 0. 걸린 시간은 전의 것이 7.7–24.2초, 새것이 7.7–12.9초다.
 
 ### 무엇을 돌렸는가
 
@@ -199,15 +220,20 @@
 | `7cc0350` | 전체, 여느 volume | 하나 실패, 나머지 통과. 실패한 것은 `TestTheStoreTakesWhatAWorkerSends`이고 돌린 방법의 것이다: test binary를 바로 띄워, version 관리 도구의 대리 실행 파일로 부른 gitleaks가 그 test의 환경에서 끝나지 않았다. 진짜 실행 파일의 자리를 PATH에 주면 같은 binary로 통과하고, `go test`로도 통과한다 |
 | `7cc0350` | 전체, 가르는 volume | 위의 하나와 **넷이 더 실패**, 나머지 통과. 넷은 `TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain`, `TestR10WhatIsMadeAnewWhereTheWorkerCreatedStays`, `TestR3CodexH2bASaveRightBeforeTheWithdrawal`, `TestR10ASaveAtAPathTheWorkerHadNotComeToIsOrdinaryAfterASecondStop`이다. 하나는 `git …: exec: WaitDelay expired before I/O complete`를 말한다(바쁜 PC에서 나는 것, `repo.go`의 `saidNo`). 끝날 무렵 부하는 35–60이었고 container의 실행과 네 OS의 vet이 함께 돌았다. 같은 binary로 같은 volume에서 그 넷을 세 번씩: 모두 통과. 나머지 셋의 원인도 부하로 보지만 증명한 것은 아니다. 그래서 `566faed`에서 전체를 한 번 더 돌렸다(아래) |
 | `566faed` | 전체, 여느 volume | 통과 696, 건너뜀 1, 실패 0 |
-| `566faed` | 전체, 가르는 volume | 통과 694, 건너뜀 2, **실패 1**: `TestAnApplicationThatFailsIsTriedAtTheInterval`("three shared revisions … did not happen within 20s"). 부하는 60–130이었다(다른 일도 이 PC에서 돌았다). 앞의 넷은 이번에 모두 통과했다. 이 하나를 같은 volume에서 다시 돌렸다: 부하 40–76에서 다섯 번에 한 번 실패했고, 그 뒤 `391b2a3`과 번갈아 열두 번씩(부하 14–34)은 **`391b2a3`이 한 번 실패**, 지금 것이 0번이다. 그 뒤로 다시 나오지 않았다(혼자 스무 번 남짓, 여덟을 한꺼번에 세 차례). 곧 이 수정이 낸 것이 아니라 전부터 드물게 실패하는 test다. **원인은 찾지 못했다**: 시도 하나(저장하는 파일을 바꾸었다)는 가를 만큼 다르지 않아 test를 바꾸지 않았다. CI에서 나올 수 있다 |
+| `566faed` | 전체, 가르는 volume | 통과 694, 건너뜀 2, **실패 1**: `TestAnApplicationThatFailsIsTriedAtTheInterval`("three shared revisions … did not happen within 20s"). 부하는 60–130이었다(다른 일도 이 PC에서 돌았다). 앞의 넷은 이번에 모두 통과했다. 이 하나를 같은 volume에서 다시 돌렸다: 부하 40–76에서 다섯 번에 한 번 실패했고, 그 뒤 `391b2a3`과 번갈아 열두 번씩(부하 14–34)은 **`391b2a3`이 한 번 실패**, 지금 것이 0번이다. 그 뒤로 다시 나오지 않았다(혼자 스무 번 남짓, 여덟을 한꺼번에 세 차례). 곧 이 수정이 낸 것이 아니라 전부터 드물게 실패하는 test다. (2026-12-28 고침) 원인은 뒤에 찾았고 test를 고쳤다: 위 "가끔 실패하던 test의 원인" |
 | `18d4cc6` | `go build ./...`, `go vet ./...` 네 OS × tag 둘, `cmd/worker` 전체, `scripts/validate_bundle.py`, `scripts/test_pr_audit.py`(66) | 통과. `566faed` 뒤에 code는 주석 하나(`kept.go`)만 바뀌었다 |
 | `18d4cc6` | `registry_rules_check.py`, `conservation_check.py` | 앞의 것은 R01만 건다: BL-286이 다른 branch의 것이라 번호가 하나 빈다. 뒤의 것은 0 |
 | `9858e1d` | 전체, Linux arm64 container(ext4 volume, root가 아닌 계정) | 통과 690, 건너뜀 5, 실패 2. 실패한 둘은 앞의 head에서처럼 container에 `go`가 없어서다(`TestR15AFunctionThatCannotFailAsksNothingThatCan`, `TestR21WhatIsLookedAtIsTold`). 둘은 macOS에서 linux의 파일도 본다 |
 | `9858e1d` | `go build ./...`, `go vet ./...` darwin·linux·windows·freebsd, 저마다 `integration` tag 없이와 있이 | 깨끗하다 |
 | `9858e1d` | `cmd/worker` 전체, `scripts/validate_bundle.py` | 통과 |
+| `b2c8c38` | 전체, 여느 volume | 통과 701, 건너뜀 2, **실패 1**: `TestR15AFunctionThatCannotFailAsksNothingThatCan`. `91c3790`이 더한 미뤄 둔 함수의 rename이 그 test의 목록에 없었다. 그 오류는 잃지 않는다(`letGo`가 돌려주는 오류에 더한다): 목록에 까닭을 적었고 제품은 바꾸지 않았다(`47502a9`). 부하 20–119 |
+| `b2c8c38` | 전체, 가르는 volume | 통과 701, 건너뜀 2, 실패 1(같은 것). 가끔 실패하던 test는 두 volume에서 통과했다(8.8초, 15.4초) |
+| `47502a9` | 위의 하나와 `TestR23`으로 시작하는 것 모두, 두 volume | 통과. 한계 37의 test는 여느 volume에서 건너뛴다 |
+| `47502a9` | `go build ./...`, `go vet ./...` 네 OS × tag 둘, `cmd/worker` 전체 | 통과 |
+| 이 기록의 tree | `scripts/validate_bundle.py`, `scripts/test_pr_audit.py`(66), `registry_rules_check.py`, `conservation_check.py` | 앞의 둘은 통과. 뒤의 둘은 `18d4cc6`의 줄과 같다 |
 
 - **돌리지 않은 것**: `-race`, 이름의 조합 5,040가지, 제품의 상수로 재는 시간, 두 Mac의 측정, `make check`와 통합 test, 진짜 hard link 없는 file system(link의 실패를 흉내 냈다), Windows와 FreeBSD에서의 실행(`go vet`만).
-- **test가 잡지 못하는 것**: 정해지지 않은 이력 가운데 여섯(ADR의 23의 표에서 7이 아닌 것)은 test로 못 박지 않았다(막는 code가 없다). BL-296이 고치기 전에 실패하는 test를 먼저 둔다. 첫 look의 나열 순간에 없던 이름(한계 35)도 그렇다.
+- **test가 잡지 못하는 것**: 정해지지 않은 이력 가운데 여섯(ADR의 23의 표에서 7이 아닌 것)은 test로 못 박지 않았다(막는 code가 없다). BL-296이 고치기 전에 실패하는 test를 먼저 둔다. 첫 look의 나열 순간에 없던 이름(한계 35)도 그렇다. 적용을 되돌릴 때 돌아가는 파일이 잃는 bit(한계 31의 끝)를 보는 test도 없다: 사본에서 한 번씩 재었다.
 
 ### backlog
 
