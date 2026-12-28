@@ -374,15 +374,16 @@ func TestDescribeKept(t *testing.T) {
 		"  kept aside, of personal: d/k.md is at /s/personal/.aeos-kept/7-0/d/k.md (a directory)\n" +
 		"  kept aside, but no copy (the same file has another name, and what is written there is here too), of personal: s.md is at /s/personal/.aeos-kept/9-0/s.md\n" +
 		"  An application did not end. When the Worker looks next it puts back what is not put back yet, or keeps it aside.\n" +
+		"  By the name of what is no copy the Worker knows that file, and does not publish it unasked under another name. Before you delete the name in .aeos-kept, publish the file's other name ('config add', 'config resolve --mine') or move it out of the directory: a name you give it after that is a new file's.\n" +
 		"  What is kept aside is yours: the Worker neither puts it back nor deletes it. Below a directory of .aeos-kept that is named by a time, everything is at the path it had. Copy back what you want, then delete it there.\n" +
 		"  2 file(s) (70 bytes) that were removed or taken back are still in /s/personal/.aeos-kept/removed and /s/personal/.aeos-kept/withdrawn. The Worker does not delete them; delete them when you do not need them.\n"
 	if out.String() != want {
 		t.Errorf("config status:\n%s\nwant:\n%s", out.String(), want)
 	}
-	// Nothing in it to copy back.
+	// Nothing in it to copy back, but what deleting the name means is said (Codex R12-M1).
 	out.Reset()
 	describeKept(&out, configsync.ScopeStatus{Name: "personal", Kept: []configsync.KeptItem{{Path: "d/s.md", At: "/s", Same: true}}})
-	if n := strings.Count(out.String(), "\n"); n != 1 {
+	if n := strings.Count(out.String(), "\n"); n != 2 || !strings.Contains(out.String(), "Before you delete the name") {
 		t.Errorf("of a file with another name:\n%s", out.String())
 	}
 	// The Worker's own name for a file: what it is for, and what deleting it means.

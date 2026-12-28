@@ -473,11 +473,11 @@ const keptShown = 20
 // what the Worker took away and did not delete. Of what was kept together, in a
 // directory of its own, no more than keptShown are listed; that directory always is.
 func describeKept(out io.Writer, sc configsync.ScopeStatus) {
-	waits, copies, known, unread := 0, 0, false, false
+	waits, copies, known, same, unread := 0, 0, false, false, false
 	var in []string
 	of := map[string][]configsync.KeptItem{}
 	for _, k := range sc.Kept {
-		known, unread = known || k.Known, unread || k.Unread
+		known, same, unread = known || k.Known, same || k.Same && !k.Known && !k.Waits, unread || k.Unread
 		if k.Waits {
 			waits++
 		} else if !k.Same {
@@ -524,6 +524,9 @@ func describeKept(out io.Writer, sc configsync.ScopeStatus) {
 	}
 	if known {
 		fmt.Fprintln(out, "  A file the Worker took back has another name too. Under a name in the directory it is not published by itself, nor is what is written into it: 'config add <path>' publishes it where it is held back, 'config resolve --mine <path>' where it is uncertain, and makes it a file of its own. Do not delete the Worker's name while such a path waits: without it the file is published once you rename it. If its other name is outside the directory, nothing waits here and the Worker's name may be deleted: the file is a new one then, if you move it in.")
+	}
+	if same {
+		fmt.Fprintln(out, "  By the name of what is no copy the Worker knows that file, and does not publish it unasked under another name. Before you delete the name in .aeos-kept, publish the file's other name ('config add', 'config resolve --mine') or move it out of the directory: a name you give it after that is a new file's.")
 	}
 	if copies > 0 {
 		fmt.Fprintln(out, "  What is kept aside is yours: the Worker neither puts it back nor deletes it. Below a directory of .aeos-kept that is named by a time, everything is at the path it had. Copy back what you want, then delete it there.")
