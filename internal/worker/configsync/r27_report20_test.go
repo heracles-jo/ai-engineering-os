@@ -445,6 +445,34 @@ func TestR27ACopyIsNotWhereAFileWentThatWasSeen(t *testing.T) {
 	}
 }
 
+// A look that surveys twice, for it wrote a file that was never put here, still knows what
+// waits since it began: after a start nothing else says where the file went.
+func TestR27ASecondSurveyOfALookForgetsNothing(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.write("personal/h", "held\n")
+	e.plane.publish(e.personal, map[string]string{"z.md": "z\n", "u.md": "u\n", "q.md": "Q\n"})
+	e.looks(3)
+	e.remove("personal/u.md")
+	l := e.ledger(e.personal)
+	l.Unplaced = map[string]bool{"u.md": true}
+	if err := l.save(e.recordsOf(e.personal)); err != nil {
+		t.Fatal(err)
+	}
+	e.remove("personal/h")
+	e.does(func(e *env) error { return os.Mkdir(e.path("personal/h"), 0o755) }, renamed("q.md", "h/q.md"))
+	e.restart()
+	e.looks(5)
+	e.nothingPublished()
+	if l := e.ledger(e.personal); !l.marks("q.md") || !l.Held["h/q.md"] {
+		t.Errorf("held %v, marked %v", l.Held, e.unsure(e.personal))
+	}
+	if b, err := os.ReadFile(e.path("personal/u.md")); err != nil || string(b) != "u\n" {
+		t.Errorf("u.md holds %q (%v)", b, err)
+	}
+}
+
 // A held name below a directory that cannot be listed now, and another file in another case
 // of both: the file may be either, and both wait, also once the directory can be listed.
 func TestR27WhatIsHiddenIsHeldThereToo(t *testing.T) {
