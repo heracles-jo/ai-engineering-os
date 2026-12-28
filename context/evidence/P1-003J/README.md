@@ -245,9 +245,21 @@ main(`c199249`)에서 돌려 본 것: 합의된 파일의 고침은 나간다(�
 | `b2c8c38` | 전체, 가르는 volume | 통과 701, 건너뜀 2, 실패 1(같은 것). 가끔 실패하던 test는 두 volume에서 통과했다(8.8초, 15.4초) |
 | `47502a9` | 위의 하나와 `TestR23`으로 시작하는 것 모두, 두 volume | 통과. 한계 37의 test는 여느 volume에서 건너뛴다 |
 | `47502a9` | `go build ./...`, `go vet ./...` 네 OS × tag 둘, `cmd/worker` 전체 | 통과 |
+| `4aa8f46` | `scripts/validate_bundle.py`, `scripts/test_pr_audit.py`(66), `registry_rules_check.py`, `conservation_check.py` | 앞의 둘은 통과. 뒤의 둘은 `18d4cc6`의 줄과 같다 |
+| `29e7771` | 전체, 여느 volume과 가르는 volume, 한 번씩 | 저마다 통과 704, 건너뜀 2, 실패 0. 부하 26–108. code는 이것이 마지막이다: 뒤의 commit은 글이다 |
+| `29e7771` | `-race`로 이 묶음이 닿은 test(`TestR23`·`TestR24` 모두, `TestR22`의 권한·삭제·이름 다섯, 가끔 실패하던 것), 두 volume | 통과(15, 가르지 않는 volume에서 한계 37의 것 하나는 건너뛴다). data race 0 |
+| `29e7771` | `go build ./...`, `go vet ./...` 네 OS × tag 둘, `cmd/worker` 전체 | 통과 |
+| `29e7771` | `TestR22`·`TestR23`·`TestR24`와 `TestR21ARemoval`로 시작하는 것, Linux arm64 container(root가 아닌 계정) | **하나 실패**, 나머지 통과: `TestR22WhatWasRemovedCannotBeLookedAt`의 "cleared away meanwhile". 이 묶음이 낸 것이 아니다: 그것만 마흔 번씩 돌리니 `18d4cc6`에서 두 번, `29e7771`에서 세 번 실패했다. 보관 directory를 지우는 바로 그 순간에 `config status`를 부르면 없어진 `removed`를 "보관한 directory" 한 줄로 말한다. 잃는 것은 없다. 묶음 밖의 것이라 고치지 않고 총괄 agent에게 알린다 |
+| `29e7771` | 결함을 찾은 agent의 r23·r24 시험, 두 volume | 거둔 것이 닿은 줄은 바라던 대로다. 여전히 실패하는 줄과 까닭은 아래 |
 | 이 기록의 tree | `scripts/validate_bundle.py`, `scripts/test_pr_audit.py`(66), `registry_rules_check.py`, `conservation_check.py` | 앞의 둘은 통과. 뒤의 둘은 `18d4cc6`의 줄과 같다 |
 
-- **돌리지 않은 것**: `-race`, 이름의 조합 5,040가지, 제품의 상수로 재는 시간, 두 Mac의 측정, `make check`와 통합 test, 진짜 hard link 없는 file system(link의 실패를 흉내 냈다), Windows와 FreeBSD에서의 실행(`go vet`만).
+**결함을 찾은 agent의 시험 가운데 여전히 실패하는 줄** (`29e7771`). 저장소에 두지 않은 시험이고, 저마다 까닭이 있다.
+
+- 한계로 남긴 기다림이나 잃음: `TestW23AFileThatIsAgreedNow`와 `TestW23TheRenamingIsUndone`의 "제자리에서"(38), `TestW23ARemovalWaitsForWhatIsKnownToBeAnother`(29), `TestW23ACommonSaveThatGoesBackLosesABit`(31), `TestW24TheMovedFileUnderAKnownIdentity`의 첫 줄(28 (사). main도 같다), `TestW23AnUnlistedNeighbourKeepsADeletionBack`(37, 가르는 volume에서만).
+- 규칙이 달라져 시험의 전제가 맞지 않는 것: `TestW23AddOfTwoFailsAtTheSecond`와 `TestW24AddFailsTwice`는 하나를 놓지 못하면 아무것도 더하지 않기를 바란다. `TestW24ResolveFailsToLetGo`의 첫 줄은 look 없이 바로 다시 한다: 오류가 이제 look 뒤에 하라고 말한다. `TestW23TheWayOutOfAWaitingRemoval`의 첫 줄은 hard link의 이름 하나만 더한다: 거절하며 둘을 함께 적으라고 말한다. `TestW24ALeftoverSomebodyWroteInto`와 `TestW24TheOtherNameIsOutside`는 status의 칸을 보고, 바뀐 것은 글이다.
+- 전부터 알던 것: `TestW23TheKeptDirectoryIsClearedMeanwhile`(사용자가 보관 directory를 비웠다), `TestW23TheWayOutOfAnAgreedFile`의 둘째 줄(이름을 지워도 붙은 표시는 남는다), `TestR17H_R17H3`의 두 줄(ADR의 23의 표에 있는 정해지지 않은 이력).
+
+- **돌리지 않은 것**: 전체의 `-race`(이 묶음이 닿은 test만 돌렸다), 이름의 조합 5,040가지, 제품의 상수로 재는 시간, 두 Mac의 측정, `make check`와 통합 test, 진짜 hard link 없는 file system(link의 실패를 흉내 냈다), Windows와 FreeBSD에서의 실행(`go vet`만).
 - **test가 잡지 못하는 것**: 정해지지 않은 이력 가운데 여섯(ADR의 23의 표에서 7이 아닌 것)은 test로 못 박지 않았다(막는 code가 없다). BL-296이 고치기 전에 실패하는 test를 먼저 둔다. 첫 look의 나열 순간에 없던 이름(한계 35)도 그렇다. 적용을 되돌릴 때 돌아가는 파일이 아무도 닫지 않은 bit를 잃는 것(한계 31)을 따로 보는 test도 없다: 사본에서 한 번씩 재었다. 규칙은 저장이 돌아갈 때와 같은 함수다. 한계 28 (사)도 test로 못 박지 않았다.
 
 ### backlog
