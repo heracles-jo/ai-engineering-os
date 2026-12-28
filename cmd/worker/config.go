@@ -432,7 +432,7 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			} else if at := configsync.MovedTo(why); at != "" {
 				// What is known, and no more: that the user moved the file is
 				// what it looks like (ADR-037, limit 29).
-				why = fmt.Sprintf("gone here; %s, which waits, may be that file, so this removal waits: after 'config add %s' both can be published, and once %s is deleted the removal", at, at, at)
+				why = fmt.Sprintf("gone here; %s, which waits, may be that file, so this removal waits: after 'config add %s' both can be published (where that says that it is the same file as another one, do what it says), and once %s is deleted, or moved out of the directory, the removal", at, at, at)
 			}
 			fmt.Fprintf(out, "  not sent: %s (%s)\n", p, why)
 		}

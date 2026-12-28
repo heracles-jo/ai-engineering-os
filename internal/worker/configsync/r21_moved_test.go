@@ -796,53 +796,78 @@ func TestR22ARemovalWaitsForWhatMayBeTheFile(t *testing.T) {
 	}
 }
 
-// It does not wait for a file that was another one already when q.md was at its
-// path: a new hard link of a held file that is there still, or a held file
-// renamed by case. One that has another name altogether now, and is held there,
-// may be q.md, saved anew: the number of the held file that is gone may have been
-// given to it. That waits, and the status names it.
-func TestR23ARemovalWaitsForNoFileKnownToBeAnother(t *testing.T) {
+// It waits also for what was another file already when q.md was at its path: a new
+// hard link of a held file, a held file renamed by case. That it is that file
+// still, by its identity, does not say that it holds what it held: the moved file
+// may have been copied over it, edited before that, and be nowhere else (ADR-037,
+// limit 29). The status names it, and each way out that it names ends it.
+func TestR24ARemovalWaitsForWhatWasAnotherFile(t *testing.T) {
 	t.Parallel()
+	copied := func(text, over string) func(e *env) error {
+		return func(e *env) error { e.write("personal/"+over, text); return nil }
+	}
 	for name, c := range map[string]struct {
-		do    func(e *env) error
+		do    []func(e *env) error
 		waits string
+		add   []string // what 'config add' takes for it: both names of one file
 	}{
-		"nothing else":                 {do: func(*env) error { return nil }},
-		"a link of a held file":        {do: linked("w.md", "v.md")},
-		"a held file, in another case": {do: renamed("w.md", "W.md")},
-		"a held file, moved to where all is held": {do: func(e *env) error {
+		"nothing else":                                        {},
+		"a link of a held file":                               {[]func(e *env) error{linked("w.md", "v.md")}, "v.md", []string{"v.md", "w.md"}},
+		"a held file, in another case":                        {[]func(e *env) error{renamed("w.md", "W.md")}, "W.md", []string{"W.md"}},
+		"copied over a link of a held file":                   {[]func(e *env) error{linked("w.md", "v.md"), copied("Q\n", "v.md")}, "v.md", []string{"v.md", "w.md"}},
+		"edited, and copied over a link of a held file":       {[]func(e *env) error{linked("w.md", "v.md"), copied("Q2\n", "v.md")}, "v.md", []string{"v.md", "w.md"}},
+		"copied over a held file in another case":             {[]func(e *env) error{renamed("w.md", "W.md"), copied("Q\n", "W.md")}, "W.md", []string{"W.md"}},
+		"edited, and copied over a held file in another case": {[]func(e *env) error{renamed("w.md", "W.md"), copied("Q2\n", "W.md")}, "W.md", []string{"W.md"}},
+		"a held file, moved to where all is held": {[]func(e *env) error{func(e *env) error {
 			e.remove("personal/x")
 			return errors.Join(os.Mkdir(e.path("personal/x"), 0o755), renamed("w.md", "x/w.md")(e))
-		}, waits: "x/w.md"},
-		"a held file, saved, in another case": {do: func(e *env) error {
-			saveByRename(e.t, e.path("personal/w.md"), "saved\n")
-			return renamed("w.md", "W.md")(e)
-		}, waits: "W.md"},
+		}}, "x/w.md", []string{"x/w.md"}},
 	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			e := newEnv(t)
-			e.plane.scopes = []*Scope{e.personal}
-			e.write("personal/h.md", "held\n")
-			e.write("personal/w.md", "another\n")
-			e.write("personal/x", "a directory comes here\n")
-			e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
-			e.looks(2)
-			e.does(renamed("q.md", "h.md"))
-			e.looks(2)
-			e.nothingPublished()
-			e.does(func(e *env) error { e.remove("personal/h.md"); return nil }, c.do)
-			e.looks(5)
-			if c.waits != "" {
+		for _, way := range []string{"added", "deleted", "moved out"} {
+			t.Run(name+", "+way, func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				e.plane.scopes = []*Scope{e.personal}
+				e.write("personal/h.md", "held\n")
+				e.write("personal/w.md", "another\n")
+				e.write("personal/x", "a directory comes here\n")
+				e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
+				e.looks(2)
+				e.does(renamed("q.md", "h.md"))
+				e.looks(2)
 				e.nothingPublished()
-				if why := e.unsynced(); why["q.md"] != whyMoved+c.waits {
-					t.Errorf("the status says %v", why)
+				if strings.HasPrefix(name, "edited") {
+					e.write("personal/h.md", "Q2\n")
+					e.looks(1)
 				}
-				return
-			}
-			if n := len(e.plane.published); n != 1 || !maps.Equal(e.plane.sentFiles(t, 0), map[string]string{"z.md": "z\n"}) {
-				t.Errorf("%d revisions were sent, want the removal; the status says %v", n, e.unsynced())
-			}
-		})
+				e.does(func(e *env) error { e.remove("personal/h.md"); return nil })
+				e.does(c.do...)
+				e.looks(5)
+				want := map[string]string{"z.md": "z\n"}
+				if c.waits != "" {
+					e.nothingPublished()
+					if why := e.unsynced(); why["q.md"] != whyMoved+c.waits {
+						t.Fatalf("the status says %v", why)
+					}
+					switch way {
+					case "added":
+						for _, p := range c.add {
+							want[p] = fileHolds(t, e.path("personal/"+p))
+						}
+						if _, err := Add(context.Background(), e.stateDir, c.add, false); err != nil {
+							t.Fatal(err)
+						}
+					case "deleted":
+						e.remove("personal/" + c.waits)
+					default:
+						e.does(func(e *env) error { return os.Rename(e.path("personal/"+c.waits), e.path("out")) })
+					}
+					e.looks(5)
+				}
+				if got := e.sentOf(); !maps.Equal(got, want) {
+					t.Errorf("published %q, want %q; the status says %v", got, want, e.unsynced())
+				}
+			})
+		}
 	}
 }

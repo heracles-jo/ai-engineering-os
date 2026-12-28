@@ -828,10 +828,7 @@ type sighting struct {
 // that identity, it may be whatever is held since this look (not in before): it
 // was saved as it was moved on, or moved on before anybody saw which file it
 // was. Nobody can tell, so the removal waits, and the status names that file
-// (Codex R17-H4; ADR-037). But not for what was another file already when p was at
-// its path: a hard link of one that is still there, or one renamed by case. (That
-// it has the identity of a file that is gone says nothing: a file system gives
-// the number to the next one made.) Where nothing is remembered, in the first look after a
+// (Codex R17-H4; ADR-037). Where nothing is remembered, in the first look after a
 // start, it is what the last look said it is (whyMoved), as long as that name is
 // held and something is there: a record that says anything else says nothing.
 // Else it is one that is held since this look and has the content that the
@@ -852,16 +849,8 @@ func (t tree) heldAt(p string, l *ledger, held map[string][]string, found map[st
 			at = q
 		}
 	}
-	another := func(q string) bool {
-		for r, id := range was.ids {
-			if r != p && id == t.ids[q] && (t.ids[r] == id || fold(r) == fold(q)) {
-				return true
-			}
-		}
-		return false
-	}
 	for _, q := range slices.Sorted(maps.Keys(l.Held)) {
-		if at == "" && was.at != "" && !before[q] && found[q] != absent && !another(q) {
+		if at == "" && was.at != "" && !before[q] && found[q] != absent {
 			at = q
 		}
 	}

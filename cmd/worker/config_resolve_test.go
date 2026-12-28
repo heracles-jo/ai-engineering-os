@@ -130,7 +130,7 @@ func TestR21TheStatusSaysWhereAFileWasMoved(t *testing.T) {
 		"h/q.md": configsync.Held, "q.md": "file.moved:h/q.md",
 	}}})
 	want := "  not sent: h/q.md (held back; 'config add' publishes it)\n" +
-		"  not sent: q.md (gone here; h/q.md, which waits, may be that file, so this removal waits: after 'config add h/q.md' both can be published, and once h/q.md is deleted the removal)\n"
+		"  not sent: q.md (gone here; h/q.md, which waits, may be that file, so this removal waits: after 'config add h/q.md' both can be published (where that says that it is the same file as another one, do what it says), and once h/q.md is deleted, or moved out of the directory, the removal)\n"
 	if out.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
 	}
