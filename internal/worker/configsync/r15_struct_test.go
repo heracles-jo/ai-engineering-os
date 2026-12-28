@@ -29,6 +29,7 @@ var mayFail = map[string]string{
 	"apply.go syncEach· f.Sync":                           "sent to the caller, which returns it",
 	"sync.go follow· s.send":                              "joined to the error the look returns",
 	"sync.go undo· s.contentOf":                           "kept, and returned by undo",
+	"manage.go letGo· t.renameOS":                         "joined to the error letGo returns",
 	"run.go await· a.Await":                               "sent to Run",
 	"run.go Run s.Once":                                   "decides when Run looks again; Once logged it",
 	"run.go Run s.headsMoved":                             "a look follows either way",
