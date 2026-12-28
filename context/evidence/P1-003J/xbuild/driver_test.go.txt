@@ -409,7 +409,7 @@ func TestXB(t *testing.T) {
 		xbDump(t, e, filepath.Join(dir, "plane"))
 		xbFinish(t, e, r, &logs, nil)
 	// --- reading ---
-	case "follow", "follow-faulted", "follow-crash", "refuse", "dropped":
+	case "follow", "follow-faulted", "follow-crash", "refuse", "dropped", "settle", "work":
 		e := newEnv(t)
 		xbLoad(t, e, dir)
 		e.syncer.log = logger
@@ -444,6 +444,16 @@ func TestXB(t *testing.T) {
 			}
 			r.Looks = append(r.Looks, said(e.once()))
 			e.syncer.fault = nil
+		case "settle":
+			xbSettle(e, r, said)
+		case "work":
+			// The user edits a file of the revision and makes a new one.
+			e.write("personal/c.md", "USER edit, "+arg+"\n")
+			e.write("personal/new-"+arg+".md", "USER new, "+arg+"\n")
+			user = xbFiles(t, e)
+			for range 6 {
+				r.Looks = append(r.Looks, said(e.once()))
+			}
 		case "follow-crash":
 			// One look that stops dead at the arg-th step.
 			n, _ := strconv.Atoi(arg)

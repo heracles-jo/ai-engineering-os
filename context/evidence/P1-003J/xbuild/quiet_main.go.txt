@@ -32,3 +32,6 @@ func xbWriteQuiet(t *testing.T, dir string, r *xbResult, logger *slog.Logger) {
 	xbDump(t, e, filepath.Join(dir, "plane"))
 	xbFinish(t, e, r, &bytes.Buffer{}, nil)
 }
+
+// xbSettle is of the other build only.
+func xbSettle(*env, *xbResult, func(error) string) { panic("main has no step to settle") }

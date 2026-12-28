@@ -2,9 +2,9 @@
 # The cross-build runs of P1-003J (owner's decision 29, item 5).
 #
 #   XB_HOME=<an empty scratch directory> XB_REPO=<this repository> sh run.sh prep
-#     (with the Go of the repository: mise exec -- sh run.sh prep)
-#   XB_HOME=... sh run.sh all        (or one section: a b c d e f g h i j)
-#   python3 analyse_af.py "$XB_HOME/xbrun"; python3 analyse_gi.py "$XB_HOME/xbrun"
+#     (with the Go of the repository: mise exec -- sh run.sh prep; XB_DEVS="" leaves the trees of section i out)
+#   XB_HOME=... sh run.sh all        (or one section: a b c d e f g h i j k)
+#   python3 analyse_af.py "$XB_HOME/xbrun"; python3 analyse_gi.py "$XB_HOME/xbrun"; python3 analyse_k.py "$XB_HOME/xbrun"
 #
 # prep checks out a tree of each build under XB_HOME, copies the driver
 # into its package and builds its test binary. Nothing is written in the
@@ -14,7 +14,7 @@ R=${XB_RUNS:-$S/xbrun}
 HERE=$(cd "$(dirname "$0")" && pwd)
 MAIN=${XB_MAIN:-b0eca3d}      # the Worker of main
 NEW=${XB_NEW:-f70a3ac}       # this build (the head of the branch when the runs were made)
-DEVS="86c0978 d02c806 a47726a ad319a7 ea32584 851c537 9a1f65f"
+DEVS=${XB_DEVS-86c0978 d02c806 a47726a ad319a7 ea32584 851c537 9a1f65f}
 M=main_$MAIN; N=new_$NEW
 
 # prep1 <commit> <name>: a tree of the commit with the driver in it, and its test binary
@@ -145,10 +145,35 @@ sec_j() {
   xb $M je follow; cp "$R/je/aside/journal.json" "$j"; cp -R "$R/je/aside/tmp" "$R/je/sync/personal/.aeos-tmp"
   xb $N je follow
 }
+# K. (2026-12-28, owner's decision 36) the way back to main's build as RECOVERY has it, and back again. This build
+# ends and settles all that waits, both scopes and their records are moved aside, main's build receives the head and
+# works, and this build takes over from main (up) or goes on with what was moved aside (back). What was moved aside
+# is held against itself at the end. From a PC at rest with one of everything that waits, and from this build
+# stopped at six steps of an application.
+tree() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 shasum -a 256; find . | sort); }
+away() { mkdir -p "$2/sync" "$2/config"; mv "$1/sync/personal" "$1/sync/shared" "$2/sync/"; mv "$1"/state/config/*-* "$2/config/"; }
+sec_k() {
+  for v in up back; do
+    for i in quiet 8 16 33 40 50 60; do
+      n=k-$v-$i; h=$R/$n
+      if [ $i = quiet ]; then xb $N $n write-quiet; else xb $N $n write-stop-saved $i; fi
+      xb $N $n settle
+      ls "$h"/state/config/*/journal.json "$h"/sync/*/.aeos-tmp > "$h/left.txt" 2>/dev/null
+      away "$h" "$h/aside"; tree "$h/aside" > "$h/aside-before.txt"
+      xb $M $n follow; xb $M $n work under-main
+      if [ $v = back ]; then
+        tree "$h/aside" > "$h/aside-after.txt"
+        away "$h" "$h/of-main"; mv "$h/aside/sync/"* "$h/sync/"; mv "$h/aside/config/"* "$h/state/config/"
+      fi
+      xb $N $n follow; xb $N $n work under-this-build
+      if [ $v = up ]; then tree "$h/aside" > "$h/aside-after.txt"; fi
+    done
+  done
+}
 
 case "$1" in
   prep) prep1 $MAIN $M; prep1 $NEW $N; for c in $DEVS; do prep1 $c dev_$c; done ;;
-  all) for s in a b c d e f g h i; do sec_$s; done ;;
-  a|b|c|d|e|f|g|h|i|j) sec_$1 ;;
-  *) echo "usage: run.sh prep | all | a..j" >&2; exit 2 ;;
+  all) for s in a b c d e f g h i j k; do sec_$s; done ;;
+  a|b|c|d|e|f|g|h|i|j|k) sec_$1 ;;
+  *) echo "usage: run.sh prep | all | a..k" >&2; exit 2 ;;
 esac

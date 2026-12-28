@@ -2,6 +2,8 @@ package configsync
 
 import (
 	"bytes"
+	"context"
+	"fmt"
 	"log/slog"
 	"path/filepath"
 	"testing"
@@ -27,4 +29,34 @@ func xbWriteQuiet(t *testing.T, dir string, r *xbResult, logger *slog.Logger) {
 	}
 	xbDump(t, e, filepath.Join(dir, "plane"))
 	xbFinish(t, e, r, &bytes.Buffer{}, nil)
+}
+
+// xbSettle is what RECOVERY asks for before the Worker goes back to the build of
+// main: this build looks, and all that waits is answered (this PC's side stays, what
+// is held back is added), until nothing waits, no journal is left and nothing is to
+// be published.
+func xbSettle(e *env, r *xbResult, said func(error) string) {
+	ctx, quiet := context.Background(), 0
+	for look := 0; look < 40 && quiet < 6; look++ {
+		r.Looks = append(r.Looks, said(e.once()))
+		quiet++
+		for _, sc := range []*Scope{e.personal, e.shared} {
+			l := e.ledger(sc)
+			for p := range l.Uncertain {
+				_, err := ResolveIn(ctx, e.stateDir, kindDirs[sc.Kind], p, true)
+				r.Commands[fmt.Sprintf("%d resolve --%s --mine %s", look, kindDirs[sc.Kind], p)] = said(err)
+				quiet = 0
+			}
+			for p := range l.Conflicts {
+				_, err := ResolveIn(ctx, e.stateDir, kindDirs[sc.Kind], p, true)
+				r.Commands[fmt.Sprintf("%d resolve --%s --mine %s", look, kindDirs[sc.Kind], p)] = said(err)
+				quiet = 0
+			}
+			if sc.Kind == "user" && len(l.Held) > 0 {
+				added, err := Add(ctx, e.stateDir, nil, true)
+				r.Commands[fmt.Sprintf("%d add --all", look)] = fmt.Sprintf("%v: %s", added.Paths, said(err))
+				quiet = 0
+			}
+		}
+	}
 }

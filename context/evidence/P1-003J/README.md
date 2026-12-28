@@ -156,6 +156,54 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 소유자 결정 36 뒤에 돌린 것 (`6fc05c8` 뒤의 commit, 2026-12-28)
+
+구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. [소유자 결정 36](../../audits/2026-12-28_OWNER_DECISION_36.md)을 적으며 제품 code를 두 곳만 바꾸었다: 리뷰 19차(Claude, 새 문맥)의 낮은 지적 L19-1의 수정(`71e516c`)과, 명령의 도움말에 더한 문장(`config resolve`, `config add`). 두 reviewer 가운데 이 둘을 본 이는 없다.
+
+### L19-1: 이름으로 기다리는 directory의 안
+
+`whoWaits`(규칙 A의 물음)는 기다리는 이름이 directory면 directory 자신의 정체만 적었다. 그 안의 파일에 `personal/`의 다른 이름이 있으면 아무도 기다리지 않는 것으로 보여 나갔다. look이 안을 보지 않는 directory가 둘이라 함께 고쳤다: 목록을 읽을 수 없는 것(누구의 이름인지 알 수 없다: 이름이 둘 이상인 변경이 기다린다), 경로의 깊이 한도보다 깊은 것(안의 파일이 기다리는 이름이다).
+
+| 무엇 | 결과 |
+|---|---|
+| `TestR25NothingGoesOutOfADirectoryThatWaitsByItsName`: 두 종류 × 다시 시작함과 아님, 넷. 합의된 이름과 새 이름을 하나씩 본다 | `6fc05c8`에서 넷 모두 실패: `k.md`와 `new.md`가 묻지 않고 게시되었다. `71e516c`에서 넷 모두 통과 |
+| `TestR25WhatWaitsByItsNameKeepsNothingElse`: 파일을 가리키는 link, 없는 것을 가리키는 link, scope 밖을 가리키는 link, directory 자리의 파일 | 두 code에서 통과: 이 수정이 여느 것을 더 붙들지 않는다 |
+| 수정을 깨 보기 넷(안을 보지 않는다, 깊이를 보지 않는다, 언제나 안을 센다, link를 따라간다) | 넷 모두 두 시험 가운데 하나가 실패로 알렸다. 넷째는 처음에 살아남아 scope 밖을 가리키는 link의 경우를 더했다 |
+| 닿는 시험(`r25_*`, 이름·link·보류·볼 수 없는 것·여느 이름 바꾸기·거절, 구조를 보는 시험) 111개 | 109 PASS, 2 SKIP(대소문자를 가르는 volume이 필요하다), 0 FAIL. 132초. `TestR25AnOrdinaryRenameNeedsNobody`가 든다 |
+| `go vet`(darwin, linux, windows, freebsd), `gofmt` | 깨끗하다 |
+
+묻는 것은 바뀐 파일의 이름이 둘 이상일 때뿐이다. package 전체와 `-race`는 이 commit에서 돌리지 않았다: 합친 뒤의 최종 후보에서 돌린다.
+
+### K. 앞선 build로 돌아가는 절차를 끝까지 (`xbuild/run.sh k`)
+
+결정 36: "이전 버전으로 복구하는 경우 기존 scope와 상태를 보존하고 안전하게 복구할 수 있는 절차와 검증 근거를 유지한다." 절차의 글은 있었고(RECOVERY "Worker를 옛 build로 되돌린다"), 그 부분들을 따로 돌린 기록은 있었지만 **처음부터 끝까지 이어서 돌린 적은 없었다.** 이번에 돌렸고, RECOVERY에 걸음으로 적었다. main `c076783`과 이 build `71e516c`, macOS APFS, 두 build의 code를 부르는 driver다.
+
+시작 일곱: 기다리는 것이 종류마다 하나씩 있는 PC(보류, 충돌, 두 scope의 `uncertain`, 답을 받지 못한 제안. `quiet`), 그리고 이 build가 적용의 여섯 자리(8, 16, 33, 40, 50, 60번째 걸음)에서 멈춘 것. 돌아오는 길 둘(`up`: 이 build가 main의 상태를 이어받는다. `back`: main의 것을 치우고 옆에 둔 것을 되돌린다). 열네 이력, 실행 84번.
+
+| 걸음 | 본 것 |
+|---|---|
+| 이 build가 journal을 끝내고 기다리는 것을 모두 푼다 | 열네 번 모두: `journal.json`도 `.aeos-tmp`도 없다 |
+| 두 scope의 directory와 상태를 통째로 옆으로 옮긴다 | 파일마다 SHA-256을 적었다 |
+| main의 build를 같은 state directory로 띄운다 | head를 처음부터 받고(장부 version 2), 사용자가 한 고침과 새 파일을 revision 하나로 게시했다 |
+| 이 build로 돌아온다 | 두 길 모두: 이어 받고(장부 version 3) 사용자가 한 일을 revision 하나로 게시했다 |
+| 끝에서 견준다 | 게시한 적 없이 없어진 사용자의 내용 0. 옆에 옮긴 것은 파일마다 SHA-256이 그대로다(`back`은 되돌리기 바로 앞에서 견주었다). `analyse_k.py`: "all as expected 0" |
+
+`analyse_k.py`가 틀린 것을 알아보는지도 보았다: 결과 사본을 여섯 가지로 망가뜨려(없어진 내용, 남은 journal, 바뀐 옆의 것 등) 돌렸고 여섯 모두 실패로 알렸다. 처음 돌렸을 때는 113건이 어긋난다고 했는데 확인하는 쪽의 잘못이었다(disk에 놓이지 않는 manifest와, 게시된 뒤 고쳐진 내용을 잃은 것으로 세었다). 고치고 **같은 실행 결과**를 다시 읽은 것이 위의 값이다.
+
+하지 않은 것: 다 풀지 않고 옮긴 것에서 복사해 오는 일은 여기서 돌리지 않았다(`TestR11AScopeSetAsideComesAnewAndOnlyWhatIsCopiedBackIsPublished`가 그 복사를 본다). 두 Mac 사이에서 사람이 손으로 하지 않았다. Linux, Windows, NAS에서 돌리지 않았다.
+
+### A·D·E·F·J를 지금의 두 build로
+
+같은 두 build로 되풀이했다. 실행 280번, 실패한 실행 0.
+
+| 절 | 무엇 | 본 것 |
+|---|---|---|
+| A | 멈추지 않은 upgrade | main이 이어 간 것과 파일이 모두 같다. main이 지니고 이 build가 버린 칸은 없다 |
+| D | 푼 것 없이 main으로 되돌린다 | main은 이 build가 본 scope를 거절한다: 상태와 directory에 아무것도 쓰지 않고, 게시 0. 이 build로 돌아오면 이어 간다. **장부를 버리고 main을 띄우면 main이 `.aeos-tmp` 안의 사용자 내용을 지운다**: RECOVERY가 하지 말라고 적은 그 길이다 |
+| E | 이 build가 적용의 58자리에서 멈추고(journal version 5) main을 만난다 | 58 모두: main이 거절하고 아무것도 바꾸지 않으며, 이 build가 돌아와 끝낸다 |
+| F | 이 build의 journal 옆에 version 2의 장부를 둔다(손으로) | main이 `the journal is of another version`으로 거절한다. 바뀐 것 0 |
+| J | main이 적용의 열한 자리에서 멈추고 이 build로 올린다 | 이 build가 그 scope를 거절하고(directory에 쓰지 않는다. 멈추지 않은 다른 scope의 장부만 올려 쓴다) 게시 0. RECOVERY대로 옮기고 새로 받은 뒤의 파일은 main이 스스로 끝낸 것과 같다. 끝낸 journal만 남은 것(`je`)은 그대로 이어 간다 |
+
 ## 리뷰 18차 뒤: 규칙 다섯 (`a532461` 뒤의 commit, 2026-12-28)
 
 구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. 리뷰 18차(`391b2a3..a532461`): Codex CLI FAIL(high 아홉, medium 넷. high 가운데 R15-H4는 소유자의 결정이 든다), 새 문맥의 Claude FAIL(medium M18-1, low 여섯). [소유자 결정 35](../../audits/2026-12-28_OWNER_DECISION_35.md) ■ 4대로 사례마다 고치지 않고 공통 원인 다섯(A–E)의 규칙을 세운 다음에 만들었다. 규칙, 전제, 지적과 규칙의 대응표는 [ADR-037](../../../docs/adr/ADR-037.md)의 "지금의 규칙 다섯"에 있고, 없어진 규칙의 글은 [RULES_WITHDRAWN.md](RULES_WITHDRAWN.md)로 옮겼다. 이 수정을 본 reviewer는 아직 없고 닫은 finding도 없다.
