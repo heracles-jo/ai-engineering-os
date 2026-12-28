@@ -196,6 +196,19 @@
 | 돌아가는 저장이 아무도 닫지 않은 bit를 잃는다 | 75칸 가운데 15칸 실패. 닫힌 것을 보지 않게 바꾼 code와, Worker가 스스로 뺀 것을 잊게 바꾼 code에서도 실패한다 | `e9d6297` | `TestR23ASaveThatGoesBackKeepsItsPermissions` |
 | (고치지 않았다: 한계 37) 읽을 수 없는 `D`가 `d/k.md`의 삭제를 붙든다 | 가르는 volume에서만 돈다. 지금의 행동과 푸는 길 둘을 본다 | `b2c8c38` | `TestR23AnUnlistedNeighbourKeepsARemovalBack` |
 
+**그 여섯을 거두거나 좁힌 것** (2026-12-28 추가). 같은 agent가 `4aa8f46`에서 그 여섯의 수정을 다시 보았다(리뷰가 아니다). 저마다 겨눈 것은 닫았고, `18d4cc6`에서 맞던 것 여섯을 깨뜨렸다: 증명하지 않는 표시를 보고 bit, 보류, 기다림을 놓았다. 그래서 위의 표에서 `91c3790`은 절반만, `3124dde`·`82be60c`·`77d04a4`·`e9d6297`은 하나도 남지 않았다. 까닭과 남는 한계는 ADR의 "리뷰 17차의 수정" 12다. 제품 code는 `4aa8f46`보다 74줄 적다(더한 51, 뺀 125. 주석과 빈 줄을 빼면 52줄 적다). "전에"는 새 test를 바로 앞 commit의 code에서 돌린 것이다.
+
+| 무엇이 깨졌는가 | 전에 | commit | test |
+|---|---|---|---|
+| 이미 0600인 파일을 저장하고 다시 닫았는데 열린 채 돌아갔다(`e9d6297`) | 100칸 가운데 15칸 실패. 그 가운데 넷이 사용자가 닫은 파일이 열려 있는 것이다. 나머지 열하나는 아무도 닫지 않은 것이고, 이제 거기서도 bit를 잃는다(한계 31) | `bb0c148` | `TestR24ASaveThatGoesBackIsClosedAsTheWorkersFileIs` |
+| 아무도 더하지 않은 둘째 이름이 나갔고, 사용자의 것으로 보관한 directory에서 파일이 빠졌고, look마다 보관 directory를 다 훑었다(`3124dde`, `82be60c`) | 열두 칸 가운데 넷이 실패, 나머지 두 test도 실패. 보관한 파일이 22,000개일 때 look 하나가 결함을 찾은 agent의 측정에서 2.4초, 다시 재니 1.8–1.9초였고, 지금은 1 ms가 안 된다(같은 시험, 다섯 번 가운데 가장 짧은 것) | `175d2ba` | `TestR24AFileThatWasAgreedWaitsForItsUser`, `TestR24AFileTakenBackBeforeTheLastWaitsToo`, `TestR24NoLookLetsGo` |
+| 파일 여럿의 `config add`가 실패한 뒤 둘째 적기도 실패하면, 더하지 않았다고 한 파일이 나갔다. 오류가 시키는 대로 바로 다시 한 `--mine`은 거절되었다(`91c3790`의 절반) | 열두 칸 가운데 넷이 실패("이름 하나를 놓지 못한다"). `18d4cc6`에서는 "장부를 적지 못한다"의 네 칸도 실패한다 | `472b890` | `TestR24ACommandThatCannotLetGoOfAFile` |
+| 옮긴 파일을 전부터 보류이던 파일 위로 복사하면 삭제가 혼자 나갔다(`77d04a4`) | 스물네 칸 가운데 열여덟이 실패. "내용이 옛 경로의 revision의 것이면 기다린다"만 더한 code에서는 열둘이 실패하고, 그 가운데 여섯이 고친 뒤에 복사한 것이다: 그래서 조건을 더하지 않고 거두었다 | `6bb44e1` | `TestR24ARemovalWaitsForWhatWasAnotherFile` |
+| 멈춘 물음이 남긴 것처럼 보이는 파일에 누가 쓴 것을 "사용자의 것이 아니고 지워도 된다"고 했다(`fd404ae`) | 글을 보는 test가 실패 | `1c649df` | `TestDescribeKept`, `TestR23WhatAStoppedQuestionLeftIsSaidToBeThat`(한 갈래 더했다) |
+| 다른 이름이 밖에만 있는 파일에도 directory 안에 있다고 하고 `config add`를 시켰다(`705cd32`) | 글을 보는 test가 실패. 사실을 보는 test는 전에도 통과한다 | `29e7771` | `TestDescribeKept`, `TestR24TheOtherNameIsOutside` |
+
+main(`c199249`)에서 돌려 본 것: 합의된 파일의 고침은 나간다(그 앞에 파일 자체가 묻지 않고 나갔다). 옮긴 파일을 보류된 파일 위로 복사한 다섯 이력에서 모두 삭제가 혼자 나간다. 이미 0600인 열쇠 파일의 저장은 닫힌 채다.
+
 **기대를 바꾼 전의 test.** 느슨하게 한 것인지 볼 수 있게 적는다.
 
 - `d31_names_test.go`: 되돌린 적용의 파일의 hard link에 하는 `config add`가 거절에서 받음으로(`f07b57c`).
@@ -203,7 +216,9 @@
 - `r8_begun_test.go`, `config_resolve_test.go`, `main_test.go`: 바뀐 글(`7cc0350`, `29d4851`).
 - `r7_struct_test.go`: `uncertain`을 적는 함수의 이름. `r15_struct_test.go`: 실패할 수 있는 자리 둘(`7d9f13c`, `f07b57c`).
 - `r17_probe_test.go`와 물음의 test들: 물음이 서는 자리(`e74f5d7`).
-- `r21_struct_test.go`: `survey`를 "목록이다. 이름마다 따로 본다"에 더했다(`3124dde`).
+- `r21_struct_test.go`: `survey`를 "목록이다. 이름마다 따로 본다"에 더했다가(`3124dde`) 뺐다(`175d2ba`). `r15_struct_test.go`에 더한 한 줄(`47502a9`)도 뺐다(`472b890`).
+- **거꾸로 돌린 것 넷.** 규칙을 거두었으므로 묻는 것이 반대가 되었고, 이름도 바꾸었다. `TestR23ASaveThatGoesBackKeepsItsPermissions` → `TestR24ASaveThatGoesBackIsClosedAsTheWorkersFileIs`(전의 것은 열린 열쇠를 바르다고 적고 있었다). `TestR23AFileThatWasAgreedIsEditedAsAny`, `TestR23AFileTakenBackBeforeTheLastIsLetGoOfToo` → `TestR24AFileThatWasAgreedWaitsForItsUser`, `TestR24AFileTakenBackBeforeTheLastWaitsToo`(푸는 길도 본다). `TestR23ARemovalWaitsForNoFileKnownToBeAnother` → `TestR24ARemovalWaitsForWhatWasAnotherFile`(푸는 길 셋도 본다).
+- **일부를 바꾼 것 하나.** `TestR23ACommandThatFailsLetsGoOfNothing` → `TestR24ACommandThatCannotLetGoOfAFile`: 장부를 적지 못한 것과 사이에 멈춘 것은 그대로 묻고, 이름 하나를 놓지 못한 것은 나머지가 더해지기를 묻는다.
 - `run_test.go` `TestAnApplicationThatFailsIsTriedAtTheInterval`: 저장하는 파일을 바꾸었다(`5a60218`, 아래).
 
 **가끔 실패하던 test의 원인** (`5a60218`). `TestAnApplicationThatFailsIsTriedAtTheInterval`은 Worker가 look을 하게 하려고 `shared/team.md`의 시각을 20 ms마다 바꾸면서, 바로 그 파일의 새 revision 셋이 놓이기를 20초 기다렸다. 읽은 때와 맞바꾸는 때 사이에 바뀐 파일은 놓이지 않는다(`apply.changed_meanwhile`): 제품이 그래야 하는 것이고 결함이 아니다. 그 사이에 journal의 flush가 있어, flush가 20 ms쯤 걸리면 test가 다음 revision을 게시하느라 멈춘 틈에 든 맞바꾸기만 성공한다. 읽기와 맞바꾸기 사이를 120 ms 늘린 사본에서 그렇게 보았다: 시각을 바꾸는 세 번의 실행에서 64번 가운데 60번이 거절되었고 놓인 넷의 그 사이에는 시각을 바꾼 일이 없었다. 시각을 바꾸지 않은 실행에서는 5번이 모두 놓였다.
@@ -233,7 +248,7 @@
 | 이 기록의 tree | `scripts/validate_bundle.py`, `scripts/test_pr_audit.py`(66), `registry_rules_check.py`, `conservation_check.py` | 앞의 둘은 통과. 뒤의 둘은 `18d4cc6`의 줄과 같다 |
 
 - **돌리지 않은 것**: `-race`, 이름의 조합 5,040가지, 제품의 상수로 재는 시간, 두 Mac의 측정, `make check`와 통합 test, 진짜 hard link 없는 file system(link의 실패를 흉내 냈다), Windows와 FreeBSD에서의 실행(`go vet`만).
-- **test가 잡지 못하는 것**: 정해지지 않은 이력 가운데 여섯(ADR의 23의 표에서 7이 아닌 것)은 test로 못 박지 않았다(막는 code가 없다). BL-296이 고치기 전에 실패하는 test를 먼저 둔다. 첫 look의 나열 순간에 없던 이름(한계 35)도 그렇다. 적용을 되돌릴 때 돌아가는 파일이 잃는 bit(한계 31의 끝)를 보는 test도 없다: 사본에서 한 번씩 재었다.
+- **test가 잡지 못하는 것**: 정해지지 않은 이력 가운데 여섯(ADR의 23의 표에서 7이 아닌 것)은 test로 못 박지 않았다(막는 code가 없다). BL-296이 고치기 전에 실패하는 test를 먼저 둔다. 첫 look의 나열 순간에 없던 이름(한계 35)도 그렇다. 적용을 되돌릴 때 돌아가는 파일이 아무도 닫지 않은 bit를 잃는 것(한계 31)을 따로 보는 test도 없다: 사본에서 한 번씩 재었다. 규칙은 저장이 돌아갈 때와 같은 함수다. 한계 28 (사)도 test로 못 박지 않았다.
 
 ### backlog
 
