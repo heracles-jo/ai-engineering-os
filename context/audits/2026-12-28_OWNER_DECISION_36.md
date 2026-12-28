@@ -301,11 +301,14 @@ P2에는 아직 들어가지 않았다. 아래는 들어갈 때의 것이고 한
 | 다음 | BL-301 | SCHEDULED, High | (나): `--theirs` 앞에 이 PC의 내용을 `.aeos-kept`에 두고 `config status`가 그 자리를 말한다 | 없다. 저장 형식이나 다른 ADR에 닿으면 그 부분 |
 | BL-296의 설계와 함께 | BL-318 | NEEDS_APPROVAL, High | (가)와 (다)의 물음만 BL-301에서 떼었다: 한 항목에 승인된 것과 묻는 것을 함께 두지 않는다(registry 규칙 7) | 답이 오기 전에는 시작하지 않는다 |
 
-## PR #50이 아직 채우지 않은 것 (이 기록을 쓴 때)
+## PR #50이 아직 채우지 않은 것
+
+(2026-12-28 고침: 처음 쓴 때에는 Antigravity의 리뷰가 돌고 있었다. 끝난 뒤의 것으로 고쳤다.)
 
 ■ 6의 조건 일곱 가운데 채워진 것으로 적을 수 있는 것은 "이번 소유자 결정의 기록 및 반영"뿐이고, 그것도 이 branch에만 있다.
 
-- 독립 reviewer 둘의 PASS: Claude(새 문맥)의 19차는 `6fc05c8`에 PASS다. 그 뒤의 commit은 보지 않았다. Codex의 19차는 판정이 없다(provider의 content filter가 멈췄다). Antigravity의 19차는 돌고 있다.
-- 열린 high와 medium: Codex 18차의 것은 Antigravity가 판정할 때까지 열려 있다.
+- 독립 reviewer 둘의 PASS: Claude(새 문맥)의 19차는 `6fc05c8`에 PASS다. 그 뒤의 commit은 보지 않았다. Codex의 19차는 판정이 없다(provider의 content filter가 멈췄다). **Antigravity의 19차는 `6fc05c8`에 FAIL이다**: 새 지적 R19-H1(high)과 R19-M1(medium)이 있고, R15-H5 (b)·R18-H2(high), R15-H4(high, 글만), R12-M1 (b)·R17-M2·R9-M4(medium)가 열려 있다. R9-M4를 뺀 것은 그 뒤의 commit이 고쳤고 **어느 reviewer도 아직 보지 않았다**.
+- 열린 high와 medium: 위의 것이다. Codex 18차의 것 가운데 Antigravity가 닫은 것은 R15-H5 (a), R18-H1, R18-H3, R17-H4, R9-H3, R9-H2, R17-H5, R12-M1 (a), R18-M1이다. R18-M1을 닫으며 **22(b)가 결정 27의 범위 안이고 `main`보다 넓지 않다고 적었다**: ■ 2-2가 요구한 독립 reviewer의 확인이다. Codex의 앞의 기록과 심각도는 고치지 않았다.
+- 항목 20의 예외가 한계 28이 적은 나머지 때(어느 look도 보지 못한 옮기기)에도 미치는지: 결정의 글이 그 번호를 부르지 않는다. 확인받지 않았다(BL-318).
 - 최신 commit의 CI, 최신 `main`과의 대조: 마지막 push 뒤의 일이다.
 - 결정 32가 정한 두 Mac의 측정은 최종 후보로 한다. 아직 하지 않았다.
