@@ -254,9 +254,18 @@ main(`c199249`)에서 돌려 본 것: 합의된 파일의 고침은 나간다(�
 | `29e7771` | `TestR22`·`TestR23`·`TestR24`와 `TestR21ARemoval`로 시작하는 것, Linux arm64 container(root가 아닌 계정) | **하나 실패**, 나머지 통과: `TestR22WhatWasRemovedCannotBeLookedAt`의 "cleared away meanwhile". 이 묶음이 낸 것이 아니다: 그것만 마흔 번씩 돌리니 `18d4cc6`에서 두 번, `29e7771`에서 세 번 실패했다. 보관 directory를 지우는 바로 그 순간에 `config status`를 부르면 없어진 `removed`를 "보관한 directory" 한 줄로 말한다. 잃는 것은 없다. 뒤에 고쳤다: 아래 "지우는 동안의 status" |
 | `29e7771` | 결함을 찾은 agent의 r23·r24 시험, 두 volume | 거둔 것이 닿은 줄은 바라던 대로다. 여전히 실패하는 줄과 까닭은 아래 |
 | `d29406a` | `TestR22WhatWasRemovedCannotBeLookedAt`와 `TestR24WhatIsClearedWhileItIsReadIsNotListed`를 200번씩, macOS와 Linux arm64 container | 실패 0 |
-| `d29406a` | status, 보관, 구조의 test와 `TestD31`·`TestR14`·`TestR15`·`TestR20`·`TestR21`·`TestR23`·`TestR24`로 시작하는 것, 여느 volume. `cmd/worker` 전체 | 통과. 전체 package는 이 code에서 이 줄을 쓸 때 돌리지 않았다: `main`을 합친 head에서 `-race`로 돌리는 중이고 결과는 PR에 적는다 |
+| `d29406a` | status, 보관, 구조의 test와 `TestD31`·`TestR14`·`TestR15`·`TestR20`·`TestR21`·`TestR23`·`TestR24`로 시작하는 것, 여느 volume. `cmd/worker` 전체 | 통과. `-race` 없이 전체를 돌린 것은 이 code에 없다. `-race`로 돌린 것은 아래 `19c808a`의 줄이다 |
 | `19c808a`(`main` c076783을 합친 것. `main`은 code를 가져오지 않는다) | `go build ./...`, `go vet ./...`, `make docs-check`, `registry_rules_check.py`, `conservation_check.py`, 두 부모에 대한 `git diff --check` | 통과. 규칙 검사가 건 것 0(R01의 예외 29개: BL-286이 아직 없다) |
+| `19c808a` | 전체, `-race`, 여느 volume. 부하 10에서 250까지(리뷰 둘이 같은 PC에서 돌았다) | **실패**: 통과 673, 건너뜀 2, 실패 32, data race **1**. 31은 그 race 하나 때문이다: Go는 race를 본 순간에 돌고 있던 test를 모두 실패로 센다. race는 test의 것이다(아래). 나머지 하나는 `TestRunPublishesWhatIsDoneBesideWhatIsNot`이고 시간이다: 3초 안이어야 할 게시가 3.04초였다. 그것만 `-race`로 여섯 번: 모두 통과 |
+| `e420ab9` | 전체, `-race` | **돌리지 않았다**: 시작했다가 멈췄고 세지 않는다. 18차 리뷰 뒤에 제품 code가 바뀌므로 마지막 후보에서 처음부터 한 번 돌린다 |
+| `19c808a` | 이름의 조합 5,040가지, 여섯을 나란히, 32분 | 상태 15,120개가 `391b2a3`의 것과 하나하나 같다(다른 것 0, 한쪽에만 있는 것 0). 이 조합에는 거둔 파일, 권한, 실패하는 명령이 없다: `391b2a3` 뒤에 바뀐 것의 증거가 아니라, 이름을 바꾸고 볼 수 없는 경로를 다루는 일이 그대로라는 증거다 |
 | 이 기록의 tree | `scripts/validate_bundle.py`, `scripts/test_pr_audit.py`(66), `registry_rules_check.py`, `conservation_check.py` | 앞의 둘은 통과. 뒤의 둘은 `18d4cc6`의 줄과 같다 |
+
+**`-race`가 찾은 하나** (`e420ab9`가 고쳤다. 제품 code는 바뀌지 않았다). `TestAnApplicationThatFailsIsTriedAtTheInterval`은 끝에서 다른 PC가 한 번 보게 하는데, 그때 첫 PC의 Worker는 아직 돌면서 방금 게시한 것을 받는다. 두 PC의 Control Plane은 하나이고(test의 대역 `plane`, map을 함께 쓴다) `Run`이 도는 동안에는 모든 호출이 `served`의 자물쇠를 쥔다. 이 한 번만 쥐지 않아, 두 쪽이 같은 commit의 pack을 만들어 한 map에 썼다. 이제 쥔다. 다른 test에는 그런 곳이 없다.
+
+- *제품에서 날 수 있는가*: 아니다. Worker 하나에 Syncer가 하나이고 한 goroutine이 만들고 돌린다(`internal/worker/config.go`의 `followConfig`). `Once`를 부르는 것은 `Run`뿐이다. 새 연결은 앞의 것이 끝나기를 기다린다. 제품의 source는 상태가 없는 gRPC client다.
+- *언제부터*: pack을 처음 받을 때 만들게 한 `eaef322`부터다(test만 바꾼 commit). 두 쪽의 받기를 한 순간에 모은 사본에서 `391b2a3`도 다섯 번에 세 번 race가 나고, main(`c199249`)은 그 순간에 닿은 네 번 모두 나지 않았다(열한 번 가운데 일곱은 부하 때문에 그 전에 시간으로 실패했다).
+- *고친 것이 맞는가*: 같은 사본에서 그 test만 `-race`로 고치기 전 열 번에 다섯 번, 고친 뒤 열다섯 번에 0번. 순간을 모으지 않으면 고치기 전에도 여덟 번에 0번이라 그것만으로는 증거가 되지 않는다.
 
 **결함을 찾은 agent의 시험 가운데 여전히 실패하는 줄** (`29e7771`). 저장소에 두지 않은 시험이고, 저마다 까닭이 있다.
 
@@ -264,7 +273,7 @@ main(`c199249`)에서 돌려 본 것: 합의된 파일의 고침은 나간다(�
 - 규칙이 달라져 시험의 전제가 맞지 않는 것: `TestW23AddOfTwoFailsAtTheSecond`와 `TestW24AddFailsTwice`는 하나를 놓지 못하면 아무것도 더하지 않기를 바란다. `TestW24ResolveFailsToLetGo`의 첫 줄은 look 없이 바로 다시 한다: 오류가 이제 look 뒤에 하라고 말한다. `TestW23TheWayOutOfAWaitingRemoval`의 첫 줄은 hard link의 이름 하나만 더한다: 거절하며 둘을 함께 적으라고 말한다. `TestW24ALeftoverSomebodyWroteInto`와 `TestW24TheOtherNameIsOutside`는 status의 칸을 보고, 바뀐 것은 글이다.
 - 전부터 알던 것: `TestW23TheKeptDirectoryIsClearedMeanwhile`(사용자가 보관 directory를 비웠다), `TestW23TheWayOutOfAnAgreedFile`의 둘째 줄(이름을 지워도 붙은 표시는 남는다), `TestR17H_R17H3`의 두 줄(ADR의 23의 표에 있는 정해지지 않은 이력).
 
-- **돌리지 않은 것**: 전체의 `-race`(이 묶음이 닿은 test만 돌렸다), 이름의 조합 5,040가지, 제품의 상수로 재는 시간, 두 Mac의 측정, `make check`와 통합 test, 진짜 hard link 없는 file system(link의 실패를 흉내 냈다), Windows와 FreeBSD에서의 실행(`go vet`만).
+- **돌리지 않은 것**: race를 고친 뒤의 전체 `-race`(마지막 후보에서 돌린다), 제품의 상수로 재는 시간, 두 Mac의 측정, `make check`와 통합 test, 진짜 hard link 없는 file system(link의 실패를 흉내 냈다), Windows와 FreeBSD에서의 실행(`go vet`만).
 - **test가 잡지 못하는 것**: 정해지지 않은 이력 가운데 여섯(ADR의 23의 표에서 7이 아닌 것)은 test로 못 박지 않았다(막는 code가 없다). BL-296이 고치기 전에 실패하는 test를 먼저 둔다. 첫 look의 나열 순간에 없던 이름(한계 35)도 그렇다. 적용을 되돌릴 때 돌아가는 파일이 아무도 닫지 않은 bit를 잃는 것(한계 31)을 따로 보는 test도 없다: 사본에서 한 번씩 재었다. 규칙은 저장이 돌아갈 때와 같은 함수다. 한계 28 (사)도 test로 못 박지 않았다.
 
 ### backlog
