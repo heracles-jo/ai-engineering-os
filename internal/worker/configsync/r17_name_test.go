@@ -75,7 +75,7 @@ func TestR17AKnownNameBelowWhatIsNoDirectory(t *testing.T) {
 			l.Conflicts = marked(l.Conflicts, p, conflict{Base: base, Mine: sha256Hex([]byte(mine))})
 		}, func(l ledger, p string) bool { return l.Conflicts[p] != conflict{} }},
 		{"uncertain", true, true, func(l *ledger, p, self string) {
-			l.Uncertain = marked(l.Uncertain, p, conflict{Base: l.Files[p], Mine: sha256Hex([]byte(mine)), Theirs: sha256Hex([]byte("what was put\n")), In: self})
+			l.markedAndFailed(p, sha256Hex([]byte(mine)), self)
 		}, func(l ledger, p string) bool { return l.Uncertain[p] != conflict{} }},
 		{"not put here", false, true, func(l *ledger, p, _ string) {
 			l.Unplaced = word(l.Unplaced, p)

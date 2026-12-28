@@ -2920,9 +2920,8 @@ func (e *errUnread) Unwrap() error { return e.err }
 // takeUp is the one recovery (ADR-037 A 6), run by a start and after any
 // error of a run that keeps a journal: the record of the scope and the
 // journal are read again from the disk, and nothing else decides. No
-// journal: nothing is left to do. A journal whose revision the record
-// names, or one of files written again (put), is of an application that
-// ended: its moves are settled and its saves go back. Any other is undone.
+// journal: nothing is left to do. One of an application that ended (ended):
+// its moves are settled and its saves go back. Any other is undone.
 func (t tree) takeUp(a application) error {
 	l, err := loadLedger(a.dir, a.l.ScopeID, a.l.Kind)
 	if err != nil {
@@ -2948,8 +2947,18 @@ func (t tree) takeUp(a application) error {
 }
 
 // ended says whether the journal is of an application that ended: the
-// record l names its revision, or it is one of files written again (put).
-func (j *journal) ended(l ledger) bool { return j.ToCommit == l.GitCommit || j.Kind == "put" }
+// record l names its revision, or it is one of files written again (put). A command
+// that makes files ones of their own (own) ended when the record lets go of every one
+// of them, and not before: else it is undone, as an application is.
+func (j *journal) ended(l ledger) bool {
+	if j.Kind != "put" {
+		return j.ToCommit == l.GitCommit
+	}
+	return !slices.ContainsFunc(j.Changes, func(c change) bool {
+		_, conflicting := l.Conflicts[c.Path]
+		return c.own() && (l.Held[c.Path] || conflicting || l.marks(c.Path))
+	})
+}
 
 // keepLeft keeps whole a staging directory left where no journal is.
 // The keeping is told in a journal of its own, of no change, as every

@@ -624,24 +624,25 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			paths = append(paths, p)
 		}
 	}
-	sort.Strings(paths)
+	// The removals last: whether one goes is asked of what goes out with it.
+	slices.SortFunc(paths, func(a, b string) int {
+		if gone := found[a] == absent; gone != (found[b] == absent) {
+			return map[bool]int{true: 1, false: -1}[gone]
+		}
+		return strings.Compare(a, b)
+	})
 
 	// The names that wait and hold something, for the removals (wentTo); and of
-	// those that wait since this look the content, where no new file that goes out
+	// those that wait since this look the content, until a new file goes out that
 	// has it too.
 	var wait []string
 	since := map[string]string{}
 	for _, p := range slices.Sorted(maps.Keys(found)) {
-		if found[p] == absent || !l.Held[p] && !l.marks(p) {
+		if found[p] == absent || !l.holdsBack(p) {
 			continue
 		}
 		if wait = append(wait, p); !before[p] && since[found[p]] == "" {
 			since[found[p]] = p
-		}
-	}
-	for p, sum := range found {
-		if l.Files[p] == absent && !l.Held[p] {
-			delete(since, sum)
 		}
 	}
 
@@ -750,7 +751,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 		total += size
 		lc.changes[p], lc.content[p], lc.stamps[p] = now, data, stamp
-		holds[p] = true
+		if holds[p] = true; was == absent {
+			delete(since, now)
+		}
 	}
 
 	// The rules about a revision as a whole.

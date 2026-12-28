@@ -46,7 +46,7 @@ var mayFail = map[string]string{
 	"status_kept.go hindered t.nameless":                  "is the answer: nobody can tell, and why",
 	"elsewhere.go whoWaits· t.identity":                   "said to who asks: what is not found may be it (waiting)",
 	"placement.go apart p.t.object":                       "the change is judged in its batch, as any (prepare)",
-	"manage.go separate· d.t.read":                        "no content: the command fails (stage), and nothing is changed",
+	"manage.go release· d.t.read":                         "no content: the command fails (stage), and nothing is changed",
 	"cmd/worker main newRootCmd().ExecuteContext":         "ends the program",
 	"cmd/worker askFileSystems configsync.AskFileSystems": "said to the person (notAsked)",
 	"cmd/worker appliedHere configsync.ReadStatus":        "said to the person",

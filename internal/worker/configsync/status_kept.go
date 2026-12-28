@@ -252,9 +252,9 @@ func (t tree) waitingItems(j *journal) []KeptItem {
 // hindered says, for the status, what in the scope's directory keeps the
 // application j from ending, where a person has to do something about it: nothing
 // can be kept (the Worker deletes nothing instead), or, where j is undone (undone),
-// a file it took back is there under another name, and the Worker has none of its
-// own on it so far, or nobody can tell (nameless, which the ending goes by). "" for
-// nothing that can be seen here.
+// a file it took back is there still, and the Worker has no name of its own on it so
+// far, or nobody can tell (nameless, which the ending goes by). "" for nothing that
+// can be seen here.
 func (t tree) hindered(j *journal, undone bool) string {
 	in := func(name string) string { return filepath.Join(t.root.Name(), filepath.FromSlash(name)) }
 	for _, dir := range []string{asideDir, removedDir, withdrawnDir} {
@@ -292,7 +292,7 @@ func (t tree) hindered(j *journal, undone bool) string {
 	if len(names) == 0 {
 		return ""
 	}
-	return strings.Join(names, " and ") + ": a file it took back, under another name. The Worker holds it back once it has a name of its own on it, a hard link in " + in(withdrawnDir) + ". If this stays so after the next look, the file system gives it none: move the file out of the directory, under each of these names"
+	return strings.Join(names, " and ") + ": a file it took back, which is there still. The Worker holds it back once it has a name of its own on it, a hard link in " + in(withdrawnDir) + ". If this stays so after the next look, the file system gives it none: move the file out of the directory, under each of these names"
 }
 
 // keptOf is what is in the directory target of a scope and not at its path:

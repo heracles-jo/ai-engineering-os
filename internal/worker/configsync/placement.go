@@ -2266,7 +2266,8 @@ func (p *placer) before(c change, st *step) (*pin, error) {
 
 // taken holds what the Worker took out of the path of c, where that is
 // still the object and content recorded, and what the path held before; nil
-// where it is not.
+// where it is not. A file that has another name (own) may be written under that
+// meanwhile, and is what the path held all the same.
 func (p *placer) taken(c change, st *step) (*pin, error) {
 	if st.Out == nil || st.Out.Sum != c.Before {
 		return nil, nil
@@ -2275,7 +2276,7 @@ func (p *placer) taken(c change, st *step) (*pin, error) {
 	if err != nil {
 		return nil, err
 	}
-	if o.who(st.Out) != itself {
+	if o.who(st.Out) != itself && !(c.own() && o.o.ID == st.Out.ID) {
 		o.close()
 		return nil, nil
 	}
@@ -2326,6 +2327,11 @@ func (p *placer) unplace(c change, st *step) error {
 		back, err = p.before(c, st)
 		if err != nil {
 			return err
+		}
+		if back == nil && c.own() {
+			// The file is gone from the staging directory, and what is at the path is
+			// a copy of it: it waits there, and by a name of the Worker's (nameless).
+			return p.uncertain(c.Path, st, now.o)
 		}
 		if back == nil {
 			return errors.New("the content it held before is gone")
@@ -2487,11 +2493,14 @@ func (p *placer) uncertainties() (map[string]conflict, error) {
 	var unread error
 	out := map[string]conflict{}
 	for _, c := range p.j.Changes {
-		st := p.j.Steps[c.Path]
+		st, theirs := p.j.Steps[c.Path], c.After
+		if c.own() {
+			theirs = absent // nothing of another side; two alike are of a look (nothingToAsk)
+		}
 		switch {
 		case st == nil:
 		case st.Uncertain:
-			out[c.Path] = conflict{Base: c.Before, Mine: st.Mine, Theirs: c.After}
+			out[c.Path] = conflict{Base: c.Before, Mine: st.Mine, Theirs: theirs}
 		case st.Doubt, st.Unproven:
 			// A save found after a stop: marked, whatever came of it
 			// since (J3). A path that waits for its way to be proven
@@ -2504,7 +2513,7 @@ func (p *placer) uncertainties() (map[string]conflict, error) {
 			case errors.Is(err, errBirthUnasked), !errors.Is(err, fs.ErrPermission):
 				unread = errors.Join(unread, fmt.Errorf("configsync: look at %s: %w", c.Path, err))
 			}
-			out[c.Path] = conflict{Base: c.Before, Mine: mine, Theirs: c.After}
+			out[c.Path] = conflict{Base: c.Before, Mine: mine, Theirs: theirs}
 		}
 	}
 	return out, unread

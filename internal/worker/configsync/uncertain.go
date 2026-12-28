@@ -7,6 +7,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
 
 // A path that waits for the user (ledger.Uncertain: ADR-037 A 2, owner
@@ -48,6 +50,26 @@ import (
 // any other (ADR-037, the boundary of a mark).
 func (l ledger) waits(p string) bool {
 	for at := range l.Uncertain {
+		if covers(at, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsBack says whether the name p, of something that is there, is held back in l:
+// it waits for the user (waits), or it is held. In a held directory each name the
+// survey comes by has a word of its own; what lies too deep for it has that of the
+// directory. It is the one question of who keeps a file from going out (whoWaits) and
+// of where a file went that is gone from its path (survey).
+func (l ledger) holdsBack(p string) bool {
+	if l.Held[p] || l.waits(p) {
+		return true
+	}
+	if strings.Count(p, "/") < configspec.MaxDepth {
+		return false
+	}
+	for at := range l.Held {
 		if covers(at, p) {
 			return true
 		}
@@ -299,14 +321,16 @@ func (t tree) markUncertain(u map[string]conflict, l *ledger, dir string) error 
 }
 
 // mark is markUncertain without the save, for a look that saves what it found
-// before it does anything with it (survey): in is the directory it read.
+// before it does anything with it (survey): in is the directory it read. A path that
+// is marked keeps the two sides it was marked with: what comes to it afterwards is a
+// command that failed, and that decides nothing (nothingToAsk goes by them).
 func (l *ledger) mark(u map[string]conflict, in string) {
 	if l.Uncertain == nil {
 		l.Uncertain = map[string]conflict{}
 	}
 	for p, c := range u {
 		if before, already := l.Uncertain[p]; already {
-			c.Base = before.Base
+			c.Base, c.Theirs = before.Base, before.Theirs
 		}
 		c.In = in
 		l.Uncertain[p] = c

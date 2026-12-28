@@ -306,6 +306,10 @@ type change struct {
 	After  string `json:"after"`
 }
 
+// own says that the change makes the file at the path one of its own, with what it
+// holds: it was one that has another name too (desk.release).
+func (c change) own() bool { return c.Before == c.After && c.After != absent }
+
 // journal is written before the directory is touched and removed when
 // the ledger says the new revision is applied. One that is found at the
 // start means the application before did not end: its changes are undone.

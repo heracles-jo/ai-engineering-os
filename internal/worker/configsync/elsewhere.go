@@ -8,8 +8,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-
-	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
 
 // Nothing of a file goes out while another name of it waits (owner decision 31,
@@ -17,10 +15,10 @@ import (
 // removal. A hard link is the file itself. What was written under one name is in
 // all of them, so nobody can say of which name it is.
 //
-// What waits is a path that is held, in conflict or uncertain, and everything in
-// the kept directory but what a revision removed (removedDir). This is the one
-// place that says of a file whether it has such a name. The survey asks it of all
-// it is to send, and merge of what it is to join, each of the very object it
+// What waits is a name that is held back (ledger.holdsBack) or in conflict, and
+// everything in the kept directory but what a revision removed (removedDir). This is
+// the one place that says of a file whether it has such a name. The survey asks it of
+// all it is to send, and merge of what it is to join, each of the very object it
 // then reads. A question that fails is no "no": the file waits.
 
 // waiting are the files that have a name that waits, by identity, each with those
@@ -28,56 +26,66 @@ import (
 // then may be it.
 type waiting func() (names map[string][]string, err error)
 
-// whoWaits is waiting for the record l, asked once.
+// whoWaits is waiting for the record l, asked once. It goes over the names that are
+// on the disk, and puts the one question to each: more waits by the names of the
+// record than has one of its own there. Then it asks of the names of the record it did
+// not come by: one in conflict, and one that is there in another case, or not at all.
+// Where the way to one is no way now (a link, a file), or a directory that is such a
+// name, or is above or below one, cannot be listed, nobody can tell.
 func (t tree) whoWaits(l *ledger) waiting {
 	return sync.OnceValues(func() (map[string][]string, error) {
-		names := map[string][]string{}
+		names, come := map[string][]string{}, map[string]bool{}
 		var unseen error
-		add := func(name string) (there bool) {
-			id, err := t.identity(name)
-			if err == nil {
+		untold := func(name string, err error) {
+			unseen = errors.Join(unseen, fmt.Errorf("configsync: look at %s: %w", name, err))
+		}
+		add := func(name string) {
+			come[name] = true
+			switch id, err := t.identity(name); {
+			case err == nil:
 				names[id] = append(names[id], name)
-			} else if !nothingThere(err) {
-				unseen = errors.Join(unseen, fmt.Errorf("configsync: look at %s: %w", name, err))
+			case !errors.Is(err, fs.ErrNotExist):
+				untold(name, err)
 			}
-			return err == nil
 		}
-		// into looks into the directory dir: whether it can be listed, and, where all
-		// is asked, for every file in it, which waits.
-		into := func(dir string, all bool) error {
-			return fs.WalkDir(t.root.FS(), dir, func(name string, d fs.DirEntry, err error) error {
-				switch {
-				case errors.Is(err, fs.ErrNotExist):
-				case err != nil:
-					unseen = errors.Join(unseen, fmt.Errorf("configsync: look into %s: %w", dir, err))
-				case name == removedDir, !all && d.IsDir() && name != dir:
-					return fs.SkipDir
-				case all && d.Type().IsRegular():
-					add(name)
+		of := []map[string]bool{l.Held, keys(l.Conflicts), l.waiting()}
+		err := fs.WalkDir(t.root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+			kept := name == asideDir || strings.HasPrefix(name, asideDir+"/")
+			switch {
+			case errors.Is(err, fs.ErrNotExist):
+			case err != nil:
+				if kept || name == "." || slices.ContainsFunc(of, func(paths map[string]bool) bool { return near(paths, name) }) {
+					untold(name, err)
 				}
-				return nil
-			})
+			case name == removedDir, d.IsDir() && name != "." && !kept && ownName(name):
+				return fs.SkipDir
+			case d.Type().IsRegular() && (kept || l.holdsBack(name)):
+				add(name)
+			}
+			return nil
+		})
+		if err != nil {
+			untold(".", err)
 		}
-		for _, paths := range []map[string]bool{l.Held, keys(l.Conflicts), l.waiting()} {
+		for _, paths := range of {
 			for _, p := range slices.Sorted(maps.Keys(paths)) {
-				if !add(p) {
-					continue
-				}
-				// A directory waits by its name for what is in it, where the survey
-				// does not list it (walk): nobody may, or it lies too deep. What is in
-				// one it lists has names of its own that wait, or do not.
-				info, err := t.lstat(p)
-				if err == nil && info.IsDir() {
-					err = into(p, strings.Count(p, "/")+1 >= configspec.MaxDepth)
-				}
-				if err != nil {
-					unseen = errors.Join(unseen, fmt.Errorf("configsync: look at %s: %w", p, err))
+				if !come[p] {
+					add(p)
 				}
 			}
 		}
-		err := into(asideDir, true)
-		return names, errors.Join(unseen, err)
+		return names, unseen
 	})
+}
+
+// near says whether one of paths is dir, above it or below it.
+func near(paths map[string]bool, dir string) bool {
+	for p := range paths {
+		if covers(p, dir) || covers(dir, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // nothingThere says that err tells of nothing at the name asked for.
@@ -109,7 +117,7 @@ func (t tree) besides(p string, but map[string]bool, who waiting) (id, name stri
 
 // takenAlias is a file an undone application had made that the Worker has no name
 // of, and the user has: its identity, the path it was made for, and its names in
-// the scope but that one.
+// the scope: that one only where it is not the path's own by now (nameless).
 type takenAlias struct {
 	id, at string
 	names  []string
@@ -118,7 +126,11 @@ type takenAlias struct {
 // nameless are the files that the application j, which is undone, had made, and
 // that are neither in its staging directory d nor kept, and stand under another
 // name than the one they were made for: the user renamed one, or a directory
-// above it, or made a hard link of it. In the ordinary undoing nothing is read but
+// above it, or made a hard link of it. So is one that is left at the path it was made
+// for, where the undoing could not tell whose it is, and marked the path: the mark is
+// of the path, and says nothing of the file under its next name (Codex R15-H5). And so
+// is any that is left of files made ones of their own (own): each is of a file that
+// waits, whatever was written into it. In the ordinary undoing nothing is read but
 // the staging directory. Else the scope is searched; where a directory cannot be
 // listed and one of the files is not found, nobody can tell: that is an error.
 //
@@ -126,9 +138,10 @@ type takenAlias struct {
 // can set that (Codex R15-H5), and a file system that gives an identity again only
 // has another file wait, which is said.
 func (t tree) nameless(j *journal, d *staging) ([]takenAlias, error) {
-	files := map[string]*takenAlias{}
+	files, left := map[string]*takenAlias{}, map[string]bool{}
 	for _, c := range j.Changes {
 		if st := j.Steps[c.Path]; st != nil && c.After != absent {
+			left[c.Path] = c.own() || st.Uncertain || st.Doubt && st.Save == nil
 			for _, o := range st.Own {
 				if o.Sum == c.After {
 					files[o.ID] = &takenAlias{id: o.ID, at: c.Path}
@@ -161,17 +174,25 @@ func (t tree) nameless(j *journal, d *staging) ([]takenAlias, error) {
 			return nil, err
 		}
 	}
+	search := false
 	for id, f := range files {
-		if o, err := t.object(f.at, false); err == nil && o.ID == id && o.names == 1 {
-			delete(files, id) // at its own path, and nowhere else
+		switch o, err := t.object(f.at, false); {
+		case err != nil || o.ID != id:
+			search = true
+		case left[f.at]:
+			f.names, search = []string{f.at}, search || o.names > 1
+		case o.names == 1:
+			delete(files, id) // at its own path, and nowhere else, and that is the user's
+		default:
+			search = true
 		}
-	}
-	if len(files) == 0 {
-		return nil, nil
 	}
 	var shut error
 	at := ""
 	err := fs.WalkDir(t.root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+		if !search {
+			return fs.SkipAll
+		}
 		if err == nil && d.IsDir() && name != "." && ownName(name) {
 			return fs.SkipDir
 		}

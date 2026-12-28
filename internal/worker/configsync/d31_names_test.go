@@ -402,7 +402,7 @@ func TestD31ANewNameOfWhatWaits(t *testing.T) {
 		}, true},
 		{"uncertain", func(e *env) string {
 			l := e.ledger(e.personal)
-			l.Uncertain = map[string]conflict{"k.md": {Base: l.Files["k.md"], Mine: l.Files["k.md"], Theirs: sha256Hex([]byte("K2\n"))}}
+			l.markedAndFailed("k.md", l.Files["k.md"], "")
 			if err := l.save(e.recordDirs()[1]); err != nil {
 				e.t.Fatal(err)
 			}

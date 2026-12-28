@@ -368,7 +368,7 @@ type Added struct {
 	// Paths are the paths that are held back no more, a directory with a "/" after
 	// it.
 	Paths []string
-	// Own are those of them that were made a file of their own (separate).
+	// Own are those of them that were made a file of their own (release).
 	Own []string
 }
 
@@ -379,7 +379,7 @@ type Added struct {
 // that is in it goes.
 //
 // One of which another name waits too, that is not added with it, is made a file
-// of its own first (separate): what the user says of one path is said of no other.
+// of its own (release): what the user says of one path is said of no other.
 // One that cannot be looked at is not added: with all the others are, and the error
 // says which are not. Any other error is one of a command that added nothing.
 func Add(ctx context.Context, stateDir string, paths []string, all bool) (Added, error) {
@@ -449,14 +449,12 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 	if len(added) == 0 {
 		return Added{}, left
 	}
-	if err := d.separate(shared); err != nil {
+	if err := d.release(shared, func(l *ledger) {
+		for _, p := range added {
+			delete(l.Held, p)
+		}
+	}); err != nil {
 		return Added{}, fmt.Errorf("configsync: nothing is added, and what was held back is still: %w", err)
-	}
-	for _, p := range added {
-		delete(d.l.Held, p)
-	}
-	if err := d.l.save(d.dir); err != nil {
-		return Added{}, err
 	}
 	for i, p := range added {
 		if info, err := d.t.lstat(p); err == nil && info.IsDir() {
@@ -476,7 +474,7 @@ func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 type Resolved struct {
 	// Scope is the scope it was done in.
 	Scope string
-	// Own says that the file was made one of its own (separate).
+	// Own says that the file was made one of its own (release).
 	Own bool
 }
 
@@ -628,7 +626,7 @@ func (d *desk) asFound(p string, mine, waits bool) (now string, err error) {
 
 // resolve is Resolve at the desk d, of the path p, which is in conflict
 // (conflicting) or uncertain (waits) there, or neither; own says that the file was
-// made one of its own (separate).
+// made one of its own (release).
 func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits bool) (own bool, err error) {
 	if err := d.t.foundHere(d.l, p, waits); err != nil {
 		return false, err
@@ -661,19 +659,20 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 				return false, fmt.Errorf("configsync: %s in the shared directory holds no file here, and the shared configuration has one: a shared file that is not there is written again, so there is no file of this PC to keep; it is left as it is (still uncertain); use --theirs to have the shared configuration's file written", p)
 			}
 		}
+		shared := map[string]string{}
 		if d.l.Kind == "user" {
 			_, name, err := d.t.besides(p, nil, d.t.whoWaits(&d.l))
 			if err != nil {
 				return false, fmt.Errorf("configsync: %s is not resolved, and nothing is changed: whether it is another name of a file that waits cannot be told: %w", p, err)
 			}
 			if own = name != ""; own {
-				if err := d.separate(map[string]string{p: now}); err != nil {
-					return false, unresolved(p, err)
-				}
+				shared[p] = now
 			}
 		}
-		d.l.settled(p)
-		return own, d.l.save(d.dir)
+		if err := d.release(shared, func(l *ledger) { l.settled(p) }); err != nil {
+			return false, unresolved(p, err)
+		}
+		return own, nil
 	}
 	want, known := d.l.Files[p]
 	switch {
@@ -703,12 +702,29 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 	return false, nil
 }
 
-// separate makes the file at each path of files, which holds what files says, one
-// of its own, with that content and the permission bits it has, in place of the one that has another name that still
-// waits: the user said that this path is to go out, and of no other name of it.
-// That file stays under its other names. It is done before the record says
-// anything: where it fails, all wait as they did, and what was made is made.
-func (d *desk) separate(files map[string]string) error {
+// release has let take out of the record what the user let go of. The file at each path
+// of files, which holds what files says and has another name that still waits, is made
+// one of its own with it, with that content and the permission bits it has: the user
+// said that this path is to go out, and of no other name of it. That file stays under
+// its other names.
+//
+// Either all of it is done or none. The files are made first and the record says it
+// last, as for a revision (tree.apply), and what joins the two is the journal: it has
+// ended once the record on the disk lets go of every path of it (journal.ended).
+// Whatever fails or stops the command before that, each path is given back the very
+// file that was there, here or by the Worker that looks next; and where one cannot be,
+// because it is somewhere else by then, that waits by a name of the Worker's (Codex
+// R18-H2, nameless). After that nothing is taken back.
+func (d *desk) release(files map[string]string, let func(l *ledger)) error {
+	next, err := loadLedger(d.dir, d.l.ScopeID, d.l.Kind) // d.l, and nothing shared with it
+	if err != nil {
+		return err
+	}
+	let(&next)
+	record := func() error { return next.save(d.dir) }
+	if len(files) == 0 {
+		return record()
+	}
 	var c []change
 	of := map[string]string{}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
@@ -721,13 +737,15 @@ func (d *desk) separate(files map[string]string) error {
 		}
 		c, of[now] = append(c, change{Path: p, Before: now, After: now}), p
 	}
-	if len(c) == 0 {
-		return nil
-	}
-	return d.put(c, func(sum string) ([]byte, bool) {
+	j := &journal{Version: journalVersion, Kind: "put", FromCommit: d.l.GitCommit, ToCommit: d.l.GitCommit, ToRevision: d.l.RevisionID, Changes: c}
+	err = d.t.apply(application{dir: d.dir, l: &d.l, record: record, undo: (*placer).undo, content: func(sum string) ([]byte, bool) {
 		data, now, err := d.t.read(of[sum])
 		return data, err == nil && now == sum
-	})
+	}}, j)
+	if err != nil && j.ended(d.l) {
+		return nil // the record has it, as it was read again: what is left the Worker ends
+	}
+	return err
 }
 
 // put makes the changes c, through a journal of its own. (None is left there: the

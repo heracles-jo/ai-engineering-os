@@ -191,7 +191,11 @@ func TestR18AFailedCommandReleasesNothing(t *testing.T) {
 					} else {
 						err = Resolve(context.Background(), e.stateDir, at, true)
 					}
-					t.Logf("the command says %v", err)
+					if (err != nil) != (fails != "withdrawn") {
+						// It asks nothing of the kept directory any more, and does it. (One
+						// that fails later: TestR25ACommandThatFailsChangesNoHold.)
+						t.Errorf("the command says %v", err)
+					}
 					_ = os.Chmod(dir, 0o700)
 					saveByRename(t, e.path("personal/"+at), saved)
 					e.someLooks(4)
