@@ -19,7 +19,7 @@ export NEXT_TELEMETRY_DISABLED := 1
 # before the binaries that embed it, and a parallel make would not.
 .NOTPARALLEL:
 
-.PHONY: fmt fmt-check vet test test-others test-configsync test-integration build build-linux go-check \
+.PHONY: fmt fmt-check vet test test-others test-integration build build-linux go-check \
 	web-install web-lint web-test web-build web-dist web-check test-e2e docs-check \
 	gen gen-check contract-check contract-breaking check clean
 
@@ -35,17 +35,14 @@ vet:
 test:
 	$(GO) test $(GO_PKGS)
 
-# The two parts of `test` that run on a runner each in CI on macOS (ADR-032).
-# Go gives the tests of a package ten minutes by the clock, whatever else runs
-# beside them, and internal/worker/configsync takes about as long as all the
-# others together. The others are every package go lists but that one.
+# `test` without internal/worker/configsync, whose tests CI runs on macOS in jobs
+# of their own (ADR-032, .github/workflows/ci.yml): Go gives the tests of a package
+# ten minutes by the clock, whatever else runs beside them, and that one takes about
+# as long as all the others together. The others are every package go lists but it.
 CONFIGSYNC := internal/worker/configsync
 
 test-others:
 	pkgs="$$($(GO) list -json=false $(GO_PKGS))" && $(GO) test $$(echo "$$pkgs" | grep -vxF '$(MODULE)/$(CONFIGSYNC)')
-
-test-configsync:
-	$(GO) test ./$(CONFIGSYNC)
 
 # Needs Docker: starts a digest-pinned PostgreSQL container (ADR-006).
 test-integration:
