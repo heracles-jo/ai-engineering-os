@@ -277,3 +277,65 @@ func TestR22ASaveThatGoesBackIsNotOpened(t *testing.T) {
 		t.Errorf("the save has the mode %v, %v", info.Mode(), err)
 	}
 }
+
+// And where nobody closed anything it goes back as it came, whatever the Worker's
+// file never had: an ordinary save by a rename, in the instant of the exchange, of
+// a file that may be run, with another name outside. The Worker goes by the bits
+// it put its own file there with, which it does not store: after a stop in
+// between, the save loses what that file has not (ADR-037, limit 31).
+func TestR23ASaveThatGoesBackKeepsItsPermissions(t *testing.T) {
+	t.Parallel()
+	for _, how := range []string{"nobody closes it", "the user closes it", "a stop"} {
+		for _, had := range modesR22 {
+			for _, has := range modesR22 {
+				t.Run(fmt.Sprintf("%o, saved as %o, %s", had, has, how), func(t *testing.T) {
+					t.Parallel()
+					e := newEnv(t)
+					e.plane.scopes = []*Scope{e.personal}
+					e.plane.publish(e.personal, map[string]string{"run.sh": "echo 1\n", "z.md": "z\n"})
+					e.looks(2)
+					at, out, exchanges := e.path("personal/run.sh"), filepath.Join(e.outsideDir(), "run.sh"), 0
+					if err := os.Chmod(at, had); err != nil {
+						t.Fatal(err)
+					}
+					e.plane.publish(e.personal, map[string]string{"run.sh": "echo 2\n", "z.md": "z\n"})
+					want := has
+					stopped := e.stopAt(func(step, p string) error {
+						switch {
+						case p != "run.sh":
+						case step == "rename":
+							if exchanges++; exchanges == 1 {
+								return errors.Join(os.WriteFile(out, []byte("echo mine\n"), 0o600), os.Chmod(out, has),
+									os.Link(out, out+".x"), os.Rename(out+".x", at))
+							}
+						case step != "after" || exchanges != 1:
+						case how == "a stop":
+							want = has & had
+							panic(crash{})
+						case how == "the user closes it":
+							if had != 0o600 {
+								want = 0o600
+							}
+							return os.Chmod(at, 0o600)
+						}
+						return nil
+					})
+					e.syncer.fault = nil
+					if stopped {
+						e.restart()
+					}
+					e.someLooks(2)
+					if stopped != (how == "a stop") || exchanges != 2 && !stopped {
+						t.Fatal("the test does not run what it names")
+					}
+					e.holds("personal/run.sh", "echo mine\n")
+					for _, name := range []string{at, out} {
+						if got := (&closing{env: e}).perm(name); got != want {
+							t.Errorf("%s has the mode %o, want %o", name, got, want)
+						}
+					}
+				})
+			}
+		}
+	}
+}
