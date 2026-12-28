@@ -265,6 +265,54 @@ func TestADirectoryAndAFileInItAreAddedOnce(t *testing.T) {
 	}
 }
 
+// 'config add' of a name adds what is held below it only where a directory is
+// there: at a file, it is that file that was asked for, and what waits for the
+// directory that had the name before is not published when it comes back (Codex
+// R17-H3).
+func TestR22AddOfAFileAddsNothingOfTheDirectoryThatWasThere(t *testing.T) {
+	t.Parallel()
+	for _, looked := range []bool{false, true} {
+		t.Run(fmt.Sprintf("published before the directory is back %v", looked), func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.write("personal/rules", "rules\n")
+			e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+			e.looks(2)
+			at, file, dir := e.path("personal/rules"), e.path("file"), e.path("dir")
+			if err := errors.Join(os.Rename(at, file), os.Mkdir(at, 0o755), os.WriteFile(filepath.Join(at, "n.md"), []byte("private\n"), 0o644)); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(1)
+			if err := errors.Join(os.Rename(at, dir), os.Rename(file, at)); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(1)
+			added, err := Add(context.Background(), e.stateDir, []string{"rules"}, false)
+			if l := e.ledger(e.personal); err != nil || !slices.Equal(added, []string{"rules"}) || !l.Held["rules/n.md"] {
+				t.Errorf("added %v, %v; held %v", added, err, l.Held)
+			}
+			if looked {
+				e.looks(3)
+				e.publishedLast("rules", "rules\n")
+			}
+			if err := errors.Join(os.Remove(at), os.Rename(dir, at)); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(4)
+			e.neverPublished("rules/n.md", "private\n")
+			if looked {
+				return // a directory at a path of the revision: the status says so
+			}
+			if added, err := Add(context.Background(), e.stateDir, []string{"rules/n.md"}, false); err != nil || len(added) != 1 {
+				t.Errorf("then added %v, %v", added, err)
+			}
+			e.looks(3)
+			e.publishedLast("rules/n.md", "private\n")
+		})
+	}
+}
+
 // A limit (ADR-037, 33 (다)), on every volume: a directory with a file stood where a
 // file waits, was moved out for one look, and the file is back. It goes out, and
 // nobody asked for it. main keeps it there once the directory stood for two

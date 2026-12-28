@@ -395,8 +395,12 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 			return nil, fmt.Errorf("configsync: %s is not a file that is held back", p)
 		}
 		added = append(added, p)
-		for q := range d.l.Held { // of a directory: what is in it
-			if strings.HasPrefix(q, p+"/") {
+		// Of a directory: what is in it. Not where a file has that name now:
+		// what was held in a directory there waits for it to come back, and
+		// nobody named it (Codex R17-H3).
+		info, err := d.t.lstat(p)
+		for q := range d.l.Held {
+			if err == nil && info.IsDir() && strings.HasPrefix(q, p+"/") {
 				added = append(added, q)
 			}
 		}
