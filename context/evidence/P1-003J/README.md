@@ -156,6 +156,158 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 리뷰 18차 뒤: 규칙 다섯 (`a532461` 뒤의 commit, 2026-12-28)
+
+구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. 리뷰 18차(`391b2a3..a532461`): Codex CLI FAIL(high 아홉, medium 넷. high 가운데 R15-H4는 소유자의 결정이 든다), 새 문맥의 Claude FAIL(medium M18-1, low 여섯). [소유자 결정 35](../../audits/2026-12-28_OWNER_DECISION_35.md) ■ 4대로 사례마다 고치지 않고 공통 원인 다섯(A–E)의 규칙을 세운 다음에 만들었다. 규칙, 전제, 지적과 규칙의 대응표는 [ADR-037](../../../docs/adr/ADR-037.md)의 "지금의 규칙 다섯"에 있고, 없어진 규칙의 글은 [RULES_WITHDRAWN.md](RULES_WITHDRAWN.md)로 옮겼다. 이 수정을 본 reviewer는 아직 없고 닫은 finding도 없다.
+
+### commit
+
+| commit | 무엇 | 규칙 |
+|---|---|---|
+| `6a5be4c`, `b3febe4` | file system에 묻는 일을 `.aeos-tmp` 안에서 하거나 하지 않는다 | D |
+| `4e1f113` | 옮기기가 판정하기 전에 권한 bit를 뺀다 | C |
+| `293740e` | 두 이름이 한 파일인 revision이 적용된다(리뷰가 낸 것이 아니다) | - |
+| `95f92c5` | 명령이 그 경로에 제 파일을 만들고 아무것도 놓아주지 않는다 | B |
+| `6c84e2d` | 다른 이름이 기다리는 동안 아무것도 나가지 않는다. 삭제의 규칙 | A |
+| `2596c36` | journal이 남아 있으면 status가 언제나 말한다. 보관한 것은 파일마다 | E |
+| `dcd02c6` | 두 보고가 재현한 이력 열넷 | - |
+| `461cbfb` | ADR, runbook, registry | - |
+| `c947c43` | status가 사본이 아닌 보관 이름을 지우는 것이 무슨 뜻인지 말한다(R12-M1). 남은 글의 지적 | E |
+| `d50502a` | 표시를 읽는 곳을 `uncertain.go` 하나로 되돌린다. 행동은 같다 | A, 지움 |
+| `39bf56e` | test의 도움 함수 하나(`putBack`). 제품 code는 `d50502a`의 것이다 | - |
+| `560ab31` | ADR-037의 "늦게 찾는 경우" 1의 글과 test의 주석 하나 | - |
+
+`6c84e2d`만 떼어 돌리면 test 다섯이 실패한다. `TestR21WhatIsLookedAtIsTold`(함수의 목록)와 `TestR21ARemovalWaitsForWhereTheFileIsHeld`의 열한 줄(저절로 끝나는 표시를 풀려고 했다)은 test의 글이고 `2596c36`이 고쳤다. `TestR5S2TheRecordIsAskedInOnePlace`와 `TestR6S9…`의 둘은 표시를 `uncertain.go` 밖에서 읽는다고 잡았고 `d50502a`가 고쳤다. 앞의 둘은 고른 test가 끝나기 전에 commit해서, 뒤의 셋은 고른 test에 그 이름이 없어서 놓쳤다.
+
+### 고치기 전에 실패한 것
+
+- **재현 시험 열넷**(`r25_report18_test.go`): `a532461`에서 열넷 모두 실패, 지금 모두 통과.
+- **규칙마다 조합을 훑는 시험**을 `a532461`에서 돌린 것: 규칙 A(`TestR25NothingOfAFileGoesOutWhileAnotherNameOfItWaits`) directory 넷 모두 실패(저마다 48칸), 규칙 C(`TestR25WhatTheUserClosesStaysClosedWhateverComesAfter`) 69줄 가운데 42, 실패하는 물음(`TestR25WhatCannotBeAskedWaits`) 둘 가운데 하나, 두 이름의 revision(`TestR25ARevisionOfTwoNamesOfOneFileIsApplied`) 20줄 가운데 16.
+- `a532461`에서도 통과하는 것(지금의 행동을 못 박거나 되살린 것이다): 합치기의 시험(`r25_merge_test.go`), 여느 이름 바꾸기(`r25_rename_test.go`).
+
+### 여느 이름 바꾸기 (`TestR25AnOrdinaryRenameNeedsNobody`)
+
+값의 표는 ADR의 "A, 지움"에 있다. 이력 열넷을 look 1초마다, 그리고 Worker가 꺼진 동안에도 돌린다(스물여덟). `a532461`과 지금은 스물여덟 모두 통과하고 나가는 때가 같다(12초 여섯, 13초 셋. 나머지 다섯은 나갈 것이 없다). main은 나가는 때가 2–3초이고(12초의 안정화가 없다) 하나가 실패한다: 보류된 이름 위로 옮겼다가 look 넷 뒤에 되돌리면 삭제가 나갔다가 다시 나간다. main에서는 도우미 함수를 옮겨 적은 사본에서 돌렸다.
+
+**전보다 명령이 더 드는 것은 하나다**: 게시된 파일을 기다리는 이름(`held back`, `uncertain`)이나 이름으로 보류된 directory 안으로 옮기고 거기 둔다. `a532461`은 `config add <새 이름>` 하나로 둘이 나갔고, 이제 `config resolve --mine <옛 이름>`이 하나 더 든다. 옮긴 뒤 그 파일을 지운 때도 그렇다: 전에는 삭제가 저절로 나갔다.
+
+### 기대가 바뀐 기존 시험
+
+바꾸기 전에 전체를 돌려 실패한 함수는 24개였고 모두 아래에 있다. 규칙으로 설명되지 않는 것은 없었다.
+
+| 시험 | 전의 기대 | 지금 | 규칙 | 사용자가 보는 것 |
+|---|---|---|---|---|
+| `TestR21ARemovalWaitsForWhereTheFileIsHeld`(90줄), `…OverAConnection`, `…WhileTheHeldFileIsHidden`, `TestR21WhatARemovalWaitsForOverAStart` | 그 이름이 보류인 동안 옛 경로가 `file.moved:<이름>`이다. `add`가 둘 다 보낸다 | look 둘 뒤에 옛 경로가 `uncertain`이다. `add`가 새 이름을, `--mine`이 삭제를 보낸다 | A, 지움 | 명령이 하나 더 들고, 기다림이 그 경로에 있다 |
+| `TestR21WhatTheRecordSaysARemovalWaitsFor` | 그 이름이 보류이고 파일이 있을 때만 기다린다 | 그 말에 어떤 이름이 있든 기다린다 | A, 지움 | 없다 |
+| `TestR21ARemovalWaitsForAFileThatIsMovedOn`, `TestR22ARemovalWaitsForWhatMayBeTheFile`, `TestR24ARemovalWaitsForWhatWasAnotherFile` | 이름에서 이름으로 따라간다. 의심스러우면 다른 보류 파일을 기다린다 | 시험 하나가 되었다: `TestR22ARemovalWaitsForItsUserWhateverBecomesOfTheFile`, 이력 열여섯(셋의 것과 R17-H4의 것)을 저마다 두 쪽으로 끝낸다 | A, 지움 | 상관없는 파일의 이름이 나오지 않는다 |
+| `TestR24ACommandThatCannotLetGoOfAFile` | 여럿 가운데 일부가 더해지고 실패한 것은 look 뒤에 다시 기다린다 | `TestR25ACommandThatFailsChangesNoHold`: 무엇이 실패하든 아무것도 더해지지 않고, 그 뒤에 같은 명령이 된다 | B | 답이 단순하다 |
+| `TestR21AddOfTwoNamesOfOneFile`, `TestD31ANewNameOfWhatWaits`(충돌, `uncertain`) | 기다리는 파일의 한 이름만 더하면 거절한다 | 받아들인다. 그 이름이 제 파일이 되고 다른 것은 기다린다 | B | 바로 된다. hard link가 끊어지고 명령이 말한다 |
+| `TestR19AFileRemovedElsewhereIsHeldWhateverHidesIt`(들어갈 수 없는 directory의 셋) | 볼 수 없었는데도 `add`가 "added"라고 답한다 | 까닭을 말하며 거절한다 | B | 정직한 거절 하나 |
+| `TestR14NoReadingIsForgotten`(한 줄) | 합의된 파일이 그 hard link가 충돌 중인데도 나간다 | 기다린다. 그 뒤의 나이는 전처럼 센다 | A | ADR의 표 17 첫째 줄 |
+| `TestD31ADirectoryThatCannotBeListed`, `TestD31WhatKeepsAnApplicationFromEndingIsSaid`(한 줄씩) | 아무도 나열할 수 없는 directory 안의 둘째 이름이 scope를 멈춘다 | 멈추지 않는다: Worker가 그 파일을 지니고 있고 그 이름은 보이는 때에 보류된다. 여전히 멈추는 경우(파일이 그 안에만 있다)는 제 줄이 있다 | A | 덜 기다린다 |
+| `TestR22TheQuestionIsAskedInTheStagingDirectoryOrNotAtAll`(넷), `TestD29TheQuestionIsNotAskedThroughALink`, `TestNothingIsDoneThroughALink`(하나), `TestUndoingDoesNotGoThroughALinkedStagingDirectory`, `TestR9AFileSystemThatExchangesNothing…` | 맨 위에서 묻고, `.aeos-tmp`의 자리에 있던 것을 옮겨 둔다 | 묻지 않고 아무것도 건드리지 않는다. 오류와 status가 자리를 말한다. 치우면 이어 한다 | D | 그 숨김 이름에 둔 것을 옮겨야 한다 |
+| `TestR14TheStatusSaysWhy…`(둘) | Worker가 이어 할 journal에는 말이 없다 | 언제나 한 줄이 있다 | E | status가 말한다 |
+| `TestD31ADirectoryMovedInTheInstantIsSaid`, `TestD31WhatWasAtTheNameOfTheMarkIsSaid`, `TestR24WhatIsCleared…`, `TestR23WhatAStoppedQuestionLeftIsSaidToBeThat`(하나) | 보관한 directory는 한 줄이거나 그 안의 하나다 | 안의 파일마다 제 경로로 말한다 | E | 어느 경우에나 맞는 말이다 |
+| `TestR20…`의 "보관한 것의 다른 이름" | 만들어진 시각의 물음이 실패하면 오류다 | 그 물음을 하지 않는다. 시험은 directory를 닫아 같은 것을 본다 | A | 없다 |
+| `TestR7…`, `TestR15AFunction…`, `TestR21WhatIsLookedAtIsTold` | 함수의 목록 | 새 함수와 까닭 | - | 없다 |
+
+`uncertain` 표시를 손으로 만들어 넣던 시험 둘(`TestR17…`의 이름의 표, `TestD31…`의 다른 이름의 표)은 표시의 저쪽을 revision의 내용으로 적고 있었다. 적용은 그런 표시를 만들지 않고, 이제 look은 그런 표시를 제 것으로 보고 끝낸다: 실제의 것과 같은 꼴로 고쳤다.
+
+**이름이 없어진 시험이 보던 것이 지금 어디에 있는가.** 이번에 없어진 것은 위의 표가 말하는 넷이다. 18차 리뷰의 Codex §7이 앞의 회차에 없앤 시험 가운데 빠진 것을 물었다:
+
+| 없앤 것 | 지금 |
+|---|---|
+| `merged_age_test.go`: 쉬는 동안 이름으로 나머지를 쓴다 | `TestR25AHalfThatWasJoinedIsNotPublishedDuringThePause`(2, 8, 11초) |
+| 적용의 단계마다 옛 handle로 쓴다 | `TestR25AHalfWrittenOnAtAnyStepOfItsMergeWaits`(Worker가 볼 수 있었던 것이 남는지도 본다) |
+| 프로그램이 handle로 이어 쓰고 저장한다 | `TestALimitAHalfGoesOutWhileItsProgramWritesIntoTheFileAMergeTookAway`: R18-M1, 지금의 행동 |
+| 충돌한 뒤 정했다 | `TestR25WhatWasDecidedForWaitsItsWholeTime` |
+| 두 PC가 한 파일을 고친다 | `TestR25TwoPCsThatChangeOneFileHaveBothChanges` |
+| 여러 번의 합치기, 그 사이의 시작 | `TestR22AMergedFileWaitsFromTheMerge`, `TestR22OnlyTheFileBothPCsChangeWaits`(전부터 있었다) |
+| 나이를 이어받는 것, 지운 파일을 열어 두는 것, 32개의 한도, 함께 저장한 것 | 되살리지 않았다: 그 규칙이 없다(소유자 결정 32) |
+| `quiet_test.go`의 여섯째 시나리오 | 여섯째 줄로 되살렸다: 다른 PC가 그 파일을 1초 간격으로 여섯 번 고친다. 그 마지막 고침부터 재어 30초 |
+| `run_test.go`의 같은 파일의 경쟁 | `TestR25AFileThatIsSavedAtEveryLookIsReplacedOnceThatEnds`, 두 scope |
+
+### 무엇이 없어지고 무엇이 새로 생겼는가
+
+**제품 code는 줄지 않았다.** 주석과 빈 줄을 뺀 줄: main `c199249` 19,640, `a532461` 26,927, 지금 26,994(+67). 주석을 넣으면 37,009에서 37,118이다. test code는 1,500줄쯤 늘었다.
+
+| 파일 | 줄 | 무엇 |
+|---|---|---|
+| `elsewhere.go`, `scan.go`, `uncertain.go` | −25, −8, +9 | 무엇이 다른 이름인지, 삭제가 무엇을 기다리는지, 표시가 언제 끝나는지를 정하는 code |
+| `status_kept.go`, `status.go` | −4, +14 | 보관한 것과 막힌 적용의 말. `status.go`의 는 것은 `.aeos-tmp`를 쓸 수 없다는 오류와 남은 journal의 한 줄이다 |
+| `manage.go` | +22 | 제 파일을 만드는 것과 볼 수 없는 것을 이름하며 빼는 것 |
+| `placement.go` | +14 | 두 이름이 한 파일인 revision(`apart`), staging의 파일에 생긴 둘째 이름, 표시를 먼저 저장하는 순서 |
+| `config.go`(명령), `main.go` | +33, +3 | 명령과 status가 하는 말 |
+| 그 밖 | +9 | |
+
+- *없어진 구조*: 파일을 이름에서 이름으로 따라가는 것(`heldAt`의 넷째 갈래와 앞의 이름들의 기억), 새 이름과 합의된 경로에 다른 목록을 묻는 것(`sharing`), 적용이 끝날 때 표시하는 둘째 길(`holdElsewhere`), 이름을 놓아주는 것과 그 실패의 처리(`letGo`), 맨 위에서 묻는 길 둘, 만들어진 시각으로 다른 이름을 가르는 것, status가 까닭을 따로 짐작하는 것, 옮겨진 것이 어느 단계인지의 짐작.
+- *새 구조*: 물음 하나(`besides`, `whoWaits`), 제 파일을 만드는 것(`separate`), look이 붙이는 표시와 그것이 끝나는 때, `apart`.
+- *저장 형식*: 바뀐 것이 없다.
+
+### 규칙을 깨 보기
+
+규칙마다 제품 code를 한 자리씩 깨고, 이름한 시험이 잡는지 보았다(사본에서).
+
+| 규칙 | 깬 것 | 잡은 시험 | 실패한 줄 |
+|---|---|---|---|
+| A | 물음의 오류를 "없다"로 읽는다 | `TestR25WhatCannotBeAskedWaits` | 3 |
+| A | 합치기가 다른 이름을 묻지 않는다 | `TestR25NothingOfAFileGoesOutWhileAnotherNameOfItWaits`, 재현 시험 둘 | 5 |
+| A | 합의된 경로는 보관한 것만 묻는다(전의 예외) | `TestR25NothingOf…`, `TestR25TheFileThatIsReadIsTheOneThatWasAskedOf`, `TestR25WhatCannotBeAskedWaits` | 7 |
+| A | look이 읽은 파일이 물은 파일인지 보지 않는다 | `TestR25TheFileThatIsReadIsTheOneThatWasAskedOf` | 2 |
+| A | 합치기가 읽은 파일이 물은 파일인지 보지 않는다 | 같다 | 2 |
+| A | staging의 파일에 생긴 둘째 이름을 보지 않는다 | `TestD31AnotherNameOfAFileThatWasTakenBack` | 2 |
+| A, 지움 | look 하나로 표시한다 | `TestR22ASaveThatMovesTheFileAsideWaitsForNobody`, `TestR22ARemovalWaitsForItsUserWhateverBecomesOfTheFile` | 5 |
+| A, 지움 | 표시한 뒤에도 앞의 정체를 기억한다 | `TestR22ARemovalWaitsForItsUserWhateverBecomesOfTheFile` | 4 |
+| A, 지움 | `uncertain`인 이름은 기다리는 이름으로 세지 않는다 | `TestR21ARemovalWaitsForWhereTheFileIsHeld`, 재현 시험 | 14 |
+| A, 지움 | 되돌린 적용의 파일이 옮겨졌을 때 표시하지 않는다 | `TestR25AStopWhileAMovedVersionIsTakenBack`, `TestR21ARemoval…` | 22 |
+| A, 지움 | 표시를 저장하기 전에 Worker의 이름을 만든다 | `TestR25AStopWhileAMovedVersionIsTakenBack` | 12 |
+| A, 지움 | look이 어떤 표시든 끝낸다 | `TestD31ANewNameOfWhatWaits` | 2 |
+| A, 지움 | look이 제 표시도 끝내지 않는다 | `TestR25AnOrdinaryRenameNeedsNobody`, `TestR21ARemoval…` | 14 |
+| B | 장부를 제 파일보다 먼저 고친다 | `TestR25ACommandThatFailsChangesNoHold` | 39 |
+| C | 내용이 그대로일 때만 좁힌다 | `TestR25WhatTheUserClosesStaysClosedWhateverComesAfter` | 19 |
+| C | 열 수 있는 파일일 때만 좁힌다 | 같다 | 37 |
+
+열여섯 모두 잡혔다. 규칙 D와 E에는 이런 실행이 없다: D는 묻는 자리가 하나라 `TestR22TheQuestionIsAskedInTheStagingDirectoryOrNotAtAll`의 줄이 자리마다 보고, E는 재현 시험과 status의 시험이 말의 글자를 견준다.
+
+첫 실행에서 잡히지 않은 것이 둘 있었고 시험을 고쳤다: 읽은 파일이 물은 파일인지는 look이 `file.changing`이라고 말하는지까지 보고, 이름과 표시의 순서는 이름을 만드는 그때 표시가 disk에 있는지를 본다. 열은 look이 제 표시를 끝내는 것을 넣기 전의 code에서 깼고, 여섯(합치기의 둘, 읽은 파일의 하나, 이름과 표시의 순서, 표시의 끝 둘)은 그 뒤의 code에서 깼다.
+
+### 결함을 찾은 agent의 시험
+
+17·23·24회차의 시험 55개를 규칙 다섯을 넣은 code의 사본에서 돌렸다(저절로 끝나는 표시를 넣기 전이다). 저장소에 두지 않은 시험이다. 실패한 함수는 열셋이고 모두 앞에서도 실패하던 것이다: 아래 "리뷰 17차의 수정"의 목록과, 그 앞의 회차의 `TestR17H_R15H4_UnlistedAndAFileOfTheRevision`(정해지지 않은 이력 3), `TestR17H_R9H2_ADirectoryWithOneFileIsSaidToBeTheFile`.
+
+- *함수 안에서 새로 실패하는 줄은 셋이다.* (1) `TestW23ARemovalWaitsForWhatIsKnownToBeAnother`의 첫 줄(대조): 게시된 `q.md`를 보류된 이름 위로 옮기고 look 둘 뒤에 그 파일을 지웠다. 전에는 삭제가 저절로 나갔고 이제 `--mine`을 기다린다(규칙 A, 지움). (2) `TestW23TheWayOutOfAWaitingRemoval`의 둘째 줄: 기다리던 이름을 지우면 삭제가 나가기를 바란다. 같은 까닭이다. (3) `TestR17H_R9H2…`의 파일 둘인 줄: "directory가 옮겨졌다"는 말을 바란다. 이제 파일마다 말한다(규칙 E).
+- *이제 통과하는 줄*: `TestW24AddFailsTwice`, `TestW24TheMovedFileUnderAKnownIdentity`(보류된 이름 위로 복사하고 옮긴 이름을 지웠다), `TestW23TheWayOutOfAWaitingRemoval`의 첫 줄(기다리는 파일의 한 이름만 더한다).
+- *전제가 없어진 것*: `TestW23AddOfTwoFailsAtTheSecond`는 `.aeos-kept`에 쓸 수 없으면 명령이 실패하기를 바란다. 이제 명령은 거기에 쓰지 않는다. `TestW24ResolveFailsToLetGo`는 놓아주는 code가 없어 돌리지 않았다.
+
+### 돌린 것
+
+제품 code는 `d50502a`에서 끝났고 아래의 전체 실행은 그 commit의 사본에서 했다. `39bf56e`는 test 도움 함수 하나만 바꾼다: 그것을 쓰는 test 여덟을 `39bf56e`에서 다시 돌렸고 전체를 다시 돌리지는 않았다.
+
+| 실행 | 결과(함수 수) |
+|---|---|
+| package 전체, 여느 volume(APFS) | 통과 732, 건너뜀 2, 실패 0 |
+| package 전체, 대소문자를 가르는 volume | 통과 731, 건너뜀 2, **실패 1**: 아래 (1) |
+| package 전체, `-race` | 통과 732, 건너뜀 2, 실패 0, data race 0 |
+| package 전체, Linux container(arm64) | 통과 727, 건너뜀 5, **실패 3**: 아래 (2)와 (3) |
+| `cmd/worker`, `internal/worker` | 통과 |
+| `go vet`(darwin, linux, windows, freebsd) | 말이 없다(`39bf56e`에서도) |
+| 대소문자를 바꾸는 이름의 조합 5,040 | 끝까지 돌았다. `391b2a3`과 상태 15,120 가운데 15,119가 같고 하나가 다르다: 아래 (4) |
+
+앞서 `461cbfb`에서 돌린 전체가 구조를 보는 test 셋의 실패를 찾았고(표시를 `uncertain.go` 밖에서 읽는다) 그 고침이 `d50502a`다. 그때의 수는 여느 volume 729·2·3, Linux 725·5·5였다.
+
+- (1) *`TestAChangeSeenAfterALookThatWroteBeginsTheAgeAgain/0`, "published before A came back".* 부하가 70–100인 때의 한 번이다. 그 test만 같은 volume에서 12번(24줄) 되풀이해 모두 통과했다. test는 가운데 글을 쓴 뒤 5초(그 test의 unsure) 안에 A를 되돌려 놓아야 한다. test 쪽을 6초 붙들어 두면 `39bf56e`와 `a532461`에서 두 줄 모두 같은 말로 실패하고, 그때 나간 것은 5.0초 동안 그대로이던 가운데 글이다: 규칙대로다. 실패한 그 실행은 시각을 남기지 않아서 그것이 이 까닭이었다고 증명하지는 못한다. test는 고치지 않았다.
+- (2) *`TestR21WhatIsLookedAtIsTold`, `TestR15AFunctionThatCannotFailAsksNothingThatCan`.* 둘은 `go`를 부르고 그 container에는 `go`가 없다. macOS에서는 통과한다.
+- (3) *`TestR11AHalfThatWasReadAsSomethingElseDidNotStay/by_a_glance`.* 이 수정에서 생긴 것이 아니다: 같은 container에서 `a532461`은 300번 가운데 1번, `d50502a`는 60번 가운데 1번과 300번 가운데 0번 실패했다. 시각을 찍어 2,500번 돌리면 25번 실패하고, 마지막 쓰기가 앞의 쓰기와 file system 시계의 같은 눈금에 든 것이 바로 그 25번이다. 한 눈금 안의 두 쓰기를 가르는 것은 없다(ADR-034 한계 1). ADR-037의 "늦게 찾는 경우" 1은 ext4에서 그것이 "사실상 없다"고 적었고, 맞지 않아서 고쳤다. `39bf56e`의 commit 글이 "ADR-037 C"라고 부른 것이 이것이다. `39bf56e`가 도움 함수를 고쳐 시각이 달라질 때까지 다시 쓴다: 그 줄은 2,500번 모두 통과했다. 그 함수를 쓰는 test 여덟은 `39bf56e`에서 macOS 2번, Linux 3번 모두 통과했다.
+- (4) *조합 하나의 이유.* 비밀이 든 파일 둘(`Dir/k.md`, `Dir/v.md`)이 함께 거부될 때 `content.secret`이 어느 쪽에 붙는가가 다르다. 그 조합만 여덟 번씩 되풀이하면 두 code 모두 두 답을 낸다(지금 7 대 1, `391b2a3` 6 대 2): 실행마다 다른 것이고 이 수정의 것이 아니다. 끝 상태는 같다. 이 조합은 이유의 code와 내용을 견주고 status의 문장은 견주지 않는다.
+
+기록의 검사: `registry_rules_check.py` 0, `conservation_check.py` 0, `validate_bundle.py` PASS, `make docs-check` 통과, `git diff --check` 말이 없다.
+
+### 하지 않은 것, 못 박지 않은 것
+
+- 두 Mac의 측정(R9-M4). 제품의 상수로 재는 시간. `make check`와 통합 test. 진짜 hard link 없는 file system(link의 실패를 흉내 냈다). Windows와 FreeBSD에서의 실행(`go vet`만).
+- 번호를 다시 쓰는 file system(ext4)에서 한계 29 (나)를 새 code로 다시 돌리지 않았다.
+- 23의 표의 이력 가운데 7만 test로 못 박혀 있다. 나머지는 막는 code가 없고, BL-296이 고치기 전에 실패하는 test를 먼저 둔다.
+
 ## 리뷰 17차의 수정 (`391b2a3` 뒤의 commit, 2026-12-28)
 
 구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. 리뷰 17차: Codex CLI FAIL, 새 문맥의 Claude PASS(low 넷). 규칙은 [ADR-037](../../../docs/adr/ADR-037.md)의 "리뷰 17차의 수정"에, 새로 묻는 것은 그 문서의 12의 끝 (다)와 17·24·25, 그리고 22와 23의 남은 것에 있다. 22와 23의 나머지는 [소유자 결정 32](../../audits/2026-12-28_OWNER_DECISION_32.md)가 정했다: 아래 "소유자 결정 32의 조건". 이 수정을 본 reviewer는 아직 없고, 닫은 finding도 없다.
