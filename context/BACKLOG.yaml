@@ -192,7 +192,7 @@
   {
    "date": "2026-12-28",
    "main": "c199249",
-   "why": "소유자 결정 33(P1 gate의 다섯 항목)의 반영이다. BL-062와 BL-134를 한정된 범위의 ACCEPTED_LIMITATION으로 닫았고, BL-165는 답을 받았으나 공식 허용이 확인되지 않아 BLOCKED, BL-153은 확인이 끝나 READY, BL-029는 BLOCKED 그대로이고 우선순위가 Critical이다. 새 항목 넷을 더했다(후속 BL-310, BL-311, BL-312와 규칙 검사의 BL-313). 겹침은 결정이 닿는 항목만 보았다. 수의 변화: 항목 285 → 289, 열린 것 238 → 240, READY 24 → 25, SCHEDULED 77 → 80, BLOCKED 28 그대로(BL-165가 들고 BL-153이 나갔다), NEEDS_APPROVAL 105 → 103, ACCEPTED_LIMITATION 16 → 18, 열린 `merge` 71 → 72, 열린 Critical 2 → 3, 열린 High 42 → 44, 열린 Medium 89 → 87, 열린 Low 97 → 98, 목표 P1 51 → 49, 목표 P2 108 → 112, 묶인 줄 1452 → 1466",
+   "why": "소유자 결정 33(P1 gate의 다섯 항목)의 반영이다. BL-062와 BL-134를 한정된 범위의 ACCEPTED_LIMITATION으로 닫았고, BL-165는 답을 받았으나 공식 허용이 확인되지 않아 BLOCKED, BL-153은 확인이 끝나 READY, BL-029는 BLOCKED 그대로이고 우선순위가 Critical이다. 새 항목 다섯을 더했다(후속 BL-310, BL-311, BL-312, 규칙 검사의 BL-313, 첫째 Mac의 리뷰 실행을 묻는 BL-314). 겹침은 결정이 닿는 항목만 보았다. 수의 변화: 항목 285 → 290, 열린 것 238 → 241, READY 24 → 25, SCHEDULED 77 → 80, BLOCKED 28 그대로(BL-165가 들고 BL-153이 나갔다), NEEDS_APPROVAL 105 → 104, ACCEPTED_LIMITATION 16 → 18, 열린 `merge` 71 → 72, 열린 Critical 2 → 3, 열린 High 42 → 44, 열린 Medium 89 → 88, 열린 Low 97 → 98, 목표 P1 51 → 50, 목표 P2 108 → 112, 묶인 줄 1452 → 1466",
    "record": "context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"소유자 결정 33의 반영 (2026-12-28)\"과 context/audits/2026-12-28_OWNER_DECISION_33.md"
   }
  ],
@@ -240,25 +240,31 @@
    "rule": "R01",
    "record": "BL-310",
    "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다",
-   "tracked_by": "BL-310"
+   "tracked_by": "번호 286–309를 main에 들여오는 merge(PR #50과 agent/P1-003J-4의 PR). 뒤에 오는 쪽이 지운다"
   },
   {
    "rule": "R01",
    "record": "BL-311",
    "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다",
-   "tracked_by": "BL-311"
+   "tracked_by": "번호 286–309를 main에 들여오는 merge(PR #50과 agent/P1-003J-4의 PR). 뒤에 오는 쪽이 지운다"
   },
   {
    "rule": "R01",
    "record": "BL-312",
    "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다",
-   "tracked_by": "BL-312"
+   "tracked_by": "번호 286–309를 main에 들여오는 merge(PR #50과 agent/P1-003J-4의 PR). 뒤에 오는 쪽이 지운다"
   },
   {
    "rule": "R01",
    "record": "BL-313",
    "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다",
-   "tracked_by": "BL-313"
+   "tracked_by": "번호 286–309를 main에 들여오는 merge(PR #50과 agent/P1-003J-4의 PR). 뒤에 오는 쪽이 지운다"
+  },
+  {
+   "rule": "R01",
+   "record": "BL-314",
+   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다",
+   "tracked_by": "번호 286–309를 main에 들여오는 merge(PR #50과 agent/P1-003J-4의 PR). 뒤에 오는 쪽이 지운다"
   },
   {
    "rule": "R20",
@@ -1590,8 +1596,8 @@
   },
   {
    "id": "BL-029",
-   "title": "개발 PC의 권한 승인 우회: alias는 두 장비 모두에서 동작하지 않으나 우회 option에 딸린 실행 설정과 그 option으로 시작한 session이 남아 있다 (T-20, 열린 위험 1)",
-   "description": "소유자가 2026-12-19에 alias를 직접 제거하기로 했다. 2026-12-28에 소유자 결정 33 ■ 3에 따라 조정 agent가 두 개발 장비를 읽기 전용으로 확인했다: 우회 alias는 두 장비 모두에서 동작하지 않는다. 그러나 우회 option에 딸린 실행 설정이 두 장비 모두에 아직 있고, 그 option으로 시작한 session이 아직 돌고 있다(이 project의 조정 session도 그렇다). 제거된 상태가 확인된 것이 아니다. 같은 PC의 PATH 기본 node가 금지된 Hermes의 번들이라는 기록도 그대로다(프로젝트 명령은 mise를 거친다).",
+   "title": "개발 PC의 권한 승인 우회: alias의 정의는 두 장비 모두에 없으나 우회 option에 딸린 실행 설정과 그 option으로 시작해 도는 session이 있다 (T-20, 열린 위험 1)",
+   "description": "소유자가 2026-12-19에 alias를 직접 제거하기로 했다. 2026-12-28에 소유자 결정 33 ■ 3에 따라 조정 agent가 두 개발 장비를 읽기 전용으로 확인했다: 우회 alias의 정의는 두 장비 모두에 없다. 그러나 우회 option에 딸린 실행 설정이 두 장비 모두에 아직 있고, 그 option으로 시작한 session이 아직 돌고 있다(이 project의 조정 session도 그렇다). 제거된 상태가 확인된 것이 아니다. 같은 PC의 PATH 기본 node가 금지된 Hermes의 번들이라는 기록도 그대로다(프로젝트 명령은 mise를 거친다).",
    "category": "security",
    "source_phase": "P0",
    "source_task": "P0 gate",
@@ -1606,7 +1612,7 @@
    "target_phase": "P1",
    "target_milestone": "P1 gate 보고 전",
    "activation_condition": "소유자가 그 설정을 지우고 그 session들을 끝냈다고 알릴 때 다시 확인한다",
-   "acceptance_criteria": "두 개발 장비 모두에서 셋을 다시 확인한 결과가 날짜와 함께 기록되어 있다: 우회 alias가 동작하지 않는다, 우회 option에 딸린 실행 설정이 없다, 우회 option으로 시작한 session이 없다. 셋 가운데 하나라도 남거나 확인하지 못했으면 닫지 않는다. 소유자의 확인이 기록되고 threat model의 열린 위험 1과 T-20의 '미해결'이 닫힌다.",
+   "acceptance_criteria": "두 개발 장비 모두에서 셋(alias 정의, 실행 설정, 도는 session)이 모두 없다고 다시 확인해 날짜와 함께 적은 뒤에 닫는다. 셋 가운데 하나라도 있거나 확인하지 못했으면 닫지 않는다. 소유자의 확인이 기록되고 threat model의 열린 위험 1과 T-20의 '미해결'이 닫힌다.",
    "approval_required": "no",
    "approval_status": "not_required",
    "approval_reason": null,
@@ -1622,9 +1628,9 @@
    "protected_reading": {"changes": "재확인의 결과를 적는 기록과 docs/security/THREAT_MODEL.md의 열린 위험 1·T-20(소유자의 PC에서의 작업은 소유자가 한다)", "mentions": []},
    "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다", "real_execution": "있다: 소유자만 할 수 있는 조치를 기다린다(우회 방식에 딸린 설정을 지우고 그 option으로 시작한 session을 끝내는 것). 항목은 BLOCKED이고 dependencies가 그것을 든다. agent의 확인은 소유자 결정 33 ■ 3이 허락한 읽기 전용이다: 설정을 고치지 않고 그 내용을 적지 않는다", "pending_decision": "없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다"},
    "related_requirements_reason": "제품 요구사항이 아니라 개발 PC의 설정에 대한 개발 규칙이다(AGENTS.md: 권한 승인 우회 금지). 위협 모델의 T-20이 가리킨다",
-   "note": "소유자만 확인할 수 있다(저장소 밖). 확인하면 위협 모델의 열린 위험 1을 닫는다. 2026-12-28: 위의 \"소유자만 확인할 수 있다\"는 결정 33 전의 말이다. 읽기 전용 확인의 결과는 context/audits/2026-12-28_OWNER_DECISION_33.md의 \"BL-029의 확인 결과\"에 있다. 정책이 지켜졌다는 기록이 아니다: 어긋난 session이 있다. 그 session들이 이 저장소의 어느 변경을 만들었는지는 확인하지 않았다. 닫지 않는다. 우선순위를 Medium에서 Critical로 올렸다(PR #63 독립 리뷰 1차, Codex CLI M1): 확인되지 않은 의심이 아니라 필수 보안 정책에 어긋난 상태가 확인되었다(ADR-036 결정 5). original_severity는 그대로다. 실행 설정은 있는지 없는지만 적는다: 이름, 파일, 값을 적지 않는다.",
+   "note": "소유자만 확인할 수 있다(저장소 밖). 확인하면 위협 모델의 열린 위험 1을 닫는다. 2026-12-28: 위의 \"소유자만 확인할 수 있다\"는 결정 33 전의 말이다. 읽기 전용 확인의 결과는 context/audits/2026-12-28_OWNER_DECISION_33.md의 \"BL-029의 확인 결과\"에 있다. 정책이 지켜졌다는 기록이 아니다: 어긋난 session이 있다. 그 session들이 이 저장소의 어느 변경을 만들었는지는 확인하지 않았다. 닫지 않는다. 우선순위를 Medium에서 Critical로 올렸다(PR #63 독립 리뷰 1차, Codex CLI M1): 확인되지 않은 의심이 아니라 필수 보안 정책에 어긋난 상태가 확인되었다(ADR-036 결정 5). original_severity는 그대로다. 실행 설정은 있는지 없는지만 적는다: 이름, 파일, 값을 적지 않는다. 같은 날 다시 보았다(PR #63 독립 리뷰 2차, Codex CLI M7): \"동작하지 않는다\"가 아니라 있는지 없는지로 적는다.",
    "members": [
-    {"id": "alias", "gist": "claude에 권한 우회 option을 붙이는 alias. 2026-12-28 확인: 두 장비 모두에서 동작하지 않는다. option을 직접 준 session은 남아 있다"},
+    {"id": "alias", "gist": "claude에 권한 우회 option을 붙이는 alias. 2026-12-28 확인: 그 정의가 두 장비 모두에 없다. option을 직접 준 session은 남아 있다"},
     {"id": "실행 설정", "gist": "우회 option에 딸린 실행 설정. 2026-12-28 확인: 두 장비 모두에 있다"},
     {"id": "PATH의 node", "gist": "Hermes 번들의 v22.22.3으로 풀린다. 프로젝트는 mise의 26.15.1을 쓴다"}
    ],
@@ -7677,7 +7683,7 @@
   {
    "id": "BL-165",
    "title": "둘째 Mac의 비대화형 실행: 소유자가 공식적으로 허용되는 범위로 한정했고, 구독 로그인의 `claude -p`와 `codex exec`는 그 허용이 확인되지 않아 그 Mac에서 쓰지 않는다",
-   "description": "소유자 결정 33 ■ 4(2026-12-28)가 답했다: 둘째 Mac을 이 project의 병렬 개발, 구현, 테스트, 분석, 독립 리뷰에 쓰는 것을 승인한다. `-p`를 포함한 비대화형 실행은 그 인증 방식과 사용 목적에 대해 공식적으로 허용되는 범위에서만 쓴다. `-p` 기본 비활성은 그대로다. 공식 허용이 확인되지 않은 구독 기반 무인 실행, 권한 승인 우회, 추가 과금, 인증 방식의 임의 변경, 사용량 제한 우회는 승인하지 않았다. 2026-12-28에 공식 문서를 읽은 결과(법적 판단이 아니다): Claude Code의 `-p`를 구독 로그인으로 자기 project의 script에서 쓰는 것을 명시적으로 허용하는 글도, 이름으로 금지하는 글도 찾지 못했다. Codex의 `codex exec`는 저장된 로그인이 기본이고 요금제의 기능으로 적혀 있으나, 자동화에는 API key를 권하고 이용약관이 출력을 프로그램으로 뽑아내는 것을 제한하며 CLI의 예외를 찾지 못했다. 그래서 둘 다 둘째 Mac에서 쓰지 않는다. 첫째 Mac의 Codex CLI 리뷰 실행은 ADR-018에 기댄다: 이 결정은 그것을 바꾸지도 확인하지도 않고, 이것을 소유자에게 보고했다. 과거의 실행: 지시 11–18의 기록은 그 Mac의 Claude Code 비대화형 실행이 `-p`이며, orchestrator가 지시 17을 그 사용에 대한 명시 지시로 읽었다고 적는다(orchestrator의 해석이다). 결정 33은 그 실행을 소급해 승인하지 않는다.",
+   "description": "소유자 결정 33 ■ 4(2026-12-28)가 답했다: 둘째 Mac을 이 project의 병렬 개발, 구현, 테스트, 분석, 독립 리뷰에 쓰는 것을 승인한다. `-p`를 포함한 비대화형 실행은 그 인증 방식과 사용 목적에 대해 공식적으로 허용되는 범위에서만 쓴다. `-p` 기본 비활성은 그대로다. 공식 허용이 확인되지 않은 구독 기반 무인 실행, 권한 승인 우회, 추가 과금, 인증 방식의 임의 변경, 사용량 제한 우회는 승인하지 않았다. 2026-12-28에 공식 문서를 읽은 결과(법적 판단이 아니다): Claude Code의 `-p`를 구독 로그인으로 자기 project의 script에서 쓰는 것을 명시적으로 허용하는 글도, 이름으로 금지하는 글도 찾지 못했다. Codex의 `codex exec`는 저장된 로그인이 기본이고 요금제의 기능으로 적혀 있으나, 자동화에는 API key를 권하고 이용약관이 출력을 프로그램으로 뽑아내는 것을 제한하며 CLI의 예외를 찾지 못했다. 그래서 둘 다 둘째 Mac에서 쓰지 않는다. 첫째 Mac의 Codex CLI 리뷰 실행은 ADR-018에 기댄다: 이 결정은 그것을 바꾸지도 확인하지도 않고, 이것을 소유자에게 보고했다(BL-314가 묻는다). 과거의 실행: 지시 11–18의 기록은 그 Mac의 Claude Code 비대화형 실행이 `-p`이며, orchestrator가 지시 17을 그 사용에 대한 명시 지시로 읽었다고 적는다(orchestrator의 해석이다). 결정 33은 그 실행을 소급해 승인하지 않는다.",
    "category": "policy",
    "source_phase": "P1",
    "source_task": "P1-GATE",
@@ -7688,11 +7694,11 @@
    "priority": "High",
    "risk": "공식 허용이 확인되지 않은 실행을 계속하면 소유자의 결정과 provider의 약관에 어긋날 수 있다. 환경에 API key가 있으면 `-p`가 API로 과금된다.",
    "status": "BLOCKED",
-   "dependencies": ["구독 로그인의 `claude -p`: (가) 그 방식을 그만두거나 공식적으로 허용되는 방식으로 바꾼다는 결정, (나) 그 방식을 쓰려면 공식 허용의 확인. (나)가 확인되기 전에는 둘째 Mac에서 그 실행을 시작하지 않는다. 소유자의 결정만으로는 (나)를 갈음하지 못한다", "구독 로그인의 `codex exec`: (가) 그 방식을 그만두거나 공식적으로 허용되는 방식으로 바꾼다는 결정, (나) 그 방식을 쓰려면 공식 허용의 확인. (나)가 확인되기 전에는 둘째 Mac에서 그 실행을 시작하지 않는다. 소유자의 결정만으로는 (나)를 갈음하지 못한다"],
+   "dependencies": ["구독 로그인의 `claude -p`: (가) 그 방식을 그만두거나 공식적으로 허용되는 방식으로 바꾼다는 결정, (나) 그 방식을 쓰려면 공식 허용의 확인. (나)가 확인되기 전에는 둘째 Mac에서 그 실행을 시작하지 않는다. 결정 33 아래에서 이 방식은 공식 허용이 확인되어야 쓴다. 그 조건 자체를 바꾸는 것은 소유자의 새 결정이고, 소유자의 결정을 공식 허용의 확인으로 읽지 않는다", "구독 로그인의 `codex exec`: (가) 그 방식을 그만두거나 공식적으로 허용되는 방식으로 바꾼다는 결정, (나) 그 방식을 쓰려면 공식 허용의 확인. (나)가 확인되기 전에는 둘째 Mac에서 그 실행을 시작하지 않는다. 결정 33 아래에서 이 방식은 공식 허용이 확인되어야 쓴다. 그 조건 자체를 바꾸는 것은 소유자의 새 결정이고, 소유자의 결정을 공식 허용의 확인으로 읽지 않는다"],
    "target_phase": "P1",
    "target_milestone": "P1 gate 보고 전",
-   "activation_condition": "두 방식 가운데 하나에 대해 위 (가)나 (나)가 온 때 그 방식을 다시 본다",
-   "acceptance_criteria": "`claude -p`와 `codex exec`가 저마다 아래 둘 가운데 하나로 끝나 있다. (가) 그 방식을 그만두었거나 공식적으로 허용되는 방식으로 바꿨다는 기록이 있고, 둘째 Mac에서 그 방식으로 실행하는 것이 없다. (나) 구독 로그인으로 이 project의 개발에 그 방식을 쓰는 것에 대한 공식 허용(명시적인 공식 글이나 provider의 답)이 날짜와 출처와 함께 기록되어 있고, 그 Mac의 실행이 그 범위 안에 있다. 소유자의 결정만으로는 (나)가 채워지지 않는다. 하나가 끝났다는 것으로 다른 하나를 닫지 않는다.",
+   "activation_condition": "두 방식 가운데 하나에 대해 위 (가)나 (나)가 온 때, 또는 소유자가 결정 33의 조건 자체를 새로 정한 때 그 방식을 다시 본다",
+   "acceptance_criteria": "`claude -p`와 `codex exec`가 저마다 아래 둘 가운데 하나로 끝나 있다. (가) 그 방식을 그만두었거나 공식적으로 허용되는 방식으로 바꿨다는 기록이 있고, 둘째 Mac에서 그 방식으로 실행하는 것이 없다. (나) 구독 로그인으로 이 project의 개발에 그 방식을 쓰는 것에 대한 공식 허용(명시적인 공식 글이나 provider의 답)이 날짜와 출처와 함께 기록되어 있고, 그 Mac의 실행이 그 범위 안에 있다. 결정 33 아래에서 이 방식은 공식 허용이 확인되어야 쓴다. 그 조건 자체를 바꾸는 것은 소유자의 새 결정이고, 소유자의 결정을 공식 허용의 확인으로 읽지 않는다. 하나가 끝났다는 것으로 다른 하나를 닫지 않는다.",
    "approval_required": "no",
    "approval_status": "not_required",
    "approval_reason": null,
@@ -12637,6 +12643,41 @@
    "authorization_reading": {"approved_value": "없다: 승인된 ADR이 정한 값을 바꾸지 않는다", "real_execution": "없다: 저장소의 파일만 읽는 검사다", "pending_decision": "없다: 미정인 결정에 기대지 않는다"},
    "approval_basis": [{"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:284", "words": "유효한 Backlog의 자동 개발 편입을 승인한다.", "covers": "소유자가 유효한 backlog를 개발에 편입하는 것을 승인한 문장이다. 어느 일이 그 범위인지는 이어지는 목록이 든다(이 항목이 기대는 줄은 다음 근거에 있다)"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:294", "words": "- 테스트 및 검증 보완", "covers": "검사가 새 파일 이름을 알아보게 하는 보완이다"}],
    "note": "2026-12-28(PR #63 독립 리뷰 뒤): 등록했다. BL-181은 다른 검사(scripts/validate_bundle.py)의 것이어서 이 일을 잡지 않는다. 번호: 286–309는 아직 main에 없는 branch가 쓴다.",
+   "members": [],
+   "audit_candidates": []
+  },
+  {
+   "id": "BL-314",
+   "title": "첫째 Mac에서 요금제 로그인의 `codex exec`로 하는 독립 리뷰를 계속할 것인가: 명시적인 공식 허용이 확인되지 않았다",
+   "description": "독립 리뷰의 첫 reviewer인 Codex CLI는 첫째 Mac에서 로그인한 상태 그대로 `codex exec`로 돈다. 그 근거는 ADR-018이다. 2026-12-28에 공식 문서를 읽은 결과 그 방식에 대한 명시적인 허용은 확인되지 않았다(법적 판단이 아니다: context/audits/2026-12-28_OWNER_DECISION_33.md의 \"BL-165의 확인 결과\"). 결정 33은 둘째 Mac의 것이고 ADR-018을 바꾸지도 확인하지도 않는다. 2026-12-28에 소유자에게 보고했고 답은 아직 없다. 이것은 지난 리뷰에 대한 결함의 지적이 아니다.",
+   "category": "policy",
+   "source_phase": "P1",
+   "source_task": "P1-GATE",
+   "source_pr": [63],
+   "source_adr": "ADR-018(reviewer 둘), ADR-027",
+   "source_review_finding": "PR #63 독립 리뷰 2차 N1 (low)",
+   "original_severity": "low",
+   "priority": "Medium",
+   "risk": "허용되지 않는 것으로 드러나면 merge 조건인 독립 리뷰의 첫 reviewer를 그 방식으로 쓸 수 없다. 대신할 것이 정해져 있지 않다.",
+   "status": "NEEDS_APPROVAL",
+   "dependencies": [],
+   "target_phase": "P1",
+   "target_milestone": "P1 gate 보고 전",
+   "activation_condition": "소유자의 답. 지금 답할 수 있다",
+   "acceptance_criteria": "소유자가 ADR-018의 reviewer를 첫째 Mac에서 지금의 방식(요금제 로그인의 `codex exec`)으로 계속 쓸지를 정한 기록이 있다. 쓰지 않기로 하면 무엇이 그 reviewer를 대신하는지도 정해져 있고 ADR-018이 그 답대로 고쳐져 있다. 답이 오기 전에는 닫지 않는다.",
+   "approval_required": "decision",
+   "approval_status": "pending",
+   "approval_reason": "ADR-018은 사용자의 결정이고 독립 리뷰는 merge 조건이다(gate 자체). 계속할지와 대신할 것은 소유자만 정한다",
+   "assigned_agent": null,
+   "related_task": null,
+   "related_commit": null,
+   "related_pr": null,
+   "verification_evidence": null,
+   "created_at": "2026-12-28",
+   "updated_at": "2026-12-28",
+   "deferral_reason": "소유자에게 보고했고 답을 기다린다",
+   "related_requirements": ["POL-016", "REQ-016", "AT-016", "POL-021", "REQ-021", "AT-021"],
+   "note": "권장: provider의 답이나 명시적인 공식 글이 나올 때까지 ADR-018을 그대로 둔다. 소유자가 그 방식을 이름으로 지시했기 때문이다(\"사용자가 기존에 로그인한 Codex CLI 환경을 활용한다.\": context/audits/2026-12-22_OWNER_INSTRUCTION_7.md 133행). 권장은 agent의 의견이다. \"P1 gate 보고 전\"은 묻는 때의 목표이고 gate의 조건이라는 뜻이 아니다(registry의 values). 2026-12-28: 등록했다. 둘째 Mac의 실행은 BL-165가 잡는다.",
    "members": [],
    "audit_candidates": []
   }
