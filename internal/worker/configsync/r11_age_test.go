@@ -14,13 +14,27 @@ import (
 
 // putBack writes content into the file at p, in place, and sets its
 // modification time to what at says: nothing but the inode change time
-// says that the file was written.
+// says that it was written. On Linux the clock of a file goes in ticks of some
+// milliseconds, and of two writes within one nothing tells (ADR-037 C, what
+// remains): it goes on until the time is another.
 func putBack(t *testing.T, p, content string, at os.FileInfo) {
 	t.Helper()
-	writeInPlace(t, p, content)
-	if err := os.Chtimes(p, at.ModTime(), at.ModTime()); err != nil {
-		t.Fatal(err)
+	was, none := os.Stat(p)
+	for range 1000 {
+		writeInPlace(t, p, content)
+		if err := os.Chtimes(p, at.ModTime(), at.ModTime()); err != nil {
+			t.Fatal(err)
+		}
+		now, err := os.Stat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if none != nil || !touched(now).Equal(touched(was)) {
+			return
+		}
+		time.Sleep(time.Millisecond)
 	}
+	t.Fatalf("the clock of %s stands still", p)
 }
 
 // Codex R9-M3 in round 11 ("gap", "look"): a glance reads half a draft;
