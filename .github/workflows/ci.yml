@@ -24,6 +24,9 @@ env:
   # run saved: with -count=1 Go neither reads a test result from it nor puts
   # one there.
   GOFLAGS: -count=1
+  # The tests of internal/worker/configsync that came of a review. One job runs
+  # these (-run) and one runs the others (-skip), so each test is in one job.
+  REVIEW_TESTS: ^TestR[0-9]
 
 # Every job runs on a standard GitHub-hosted runner (ADR-032,
 # docs/runbooks/CI_RUNNERS.md): a new virtual machine for each job, thrown
@@ -265,7 +268,7 @@ jobs:
     # Runs on pull requests only and skips the web build, as before.
     if: github.event_name == 'pull_request'
     # Took 7m41s to 8m21s on 2026-12-24 (four runs), and 3m30s since the
-    # next job has the tests of one package (2026-12-28, one run). The
+    # next jobs have the tests of one package (2026-12-28, one run). The
     # limit of ADR-032 decision 5 stays.
     timeout-minutes: 20
     steps:
@@ -277,12 +280,13 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
-      # `make go-check` but for one package, which the next job tests.
+      # `make go-check` but for one package, which the next two jobs test.
       - run: make fmt-check vet test-others build build-linux
 
-  # The tests of internal/worker/configsync, on a runner of their own: beside
-  # the other packages they came to 578 s of the ten minutes Go gives a
-  # package (pull request #50, 2026-12-28).
+  # The tests of internal/worker/configsync, on two runners of their own:
+  # beside the other packages they came to 578 s of the ten minutes Go gives
+  # a package, and alone, with some more tests, they did not end in it (pull
+  # request #50, 2026-12-28). REVIEW_TESTS says which test is in which job.
   macos-configsync:
     name: macos arm64 (configsync)
     runs-on: macos-15
@@ -297,4 +301,20 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
-      - run: make test-configsync
+      - run: go test -skip "$REVIEW_TESTS" ./internal/worker/configsync
+
+  macos-configsync-reviews:
+    name: macos arm64 (configsync, reviews)
+    runs-on: macos-15
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci-preflight.sh
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.12
+          cache: false # no run of this job could save one
+      - run: go test -run "$REVIEW_TESTS" ./internal/worker/configsync
