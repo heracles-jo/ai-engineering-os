@@ -382,7 +382,7 @@ func (t tree) object(name string, ask bool) (o object, err error) {
 		return object{}, err
 	}
 	t.sighted(name, sightIn(&st), nil)
-	o.ID, o.plain, o.names = idOf(&st), st.Mode&unix.S_IFMT == unix.S_IFREG, uint64(st.Nlink)
+	o = objectIn(&st)
 	if ask {
 		o.Born, err = t.told(bornOf(dir, path.Base(name), &st))
 		if err = gone(err); errors.Is(err, fs.ErrNotExist) {
@@ -390,6 +390,11 @@ func (t tree) object(name string, ask bool) (o object, err error) {
 		}
 	}
 	return o, err
+}
+
+// objectIn is the object st tells of, but for when it was made.
+func objectIn(st *unix.Stat_t) object {
+	return object{ID: idOf(st), plain: st.Mode&unix.S_IFMT == unix.S_IFREG, names: uint64(st.Nlink), perm: fs.FileMode(st.Mode & 0o777)}
 }
 
 // sightIn is sightOf of what st tells of.
@@ -423,7 +428,9 @@ func (t tree) entryOf(d *staging, name string) (object, error) {
 		return object{}, err
 	}
 	born, err := t.told(bornOf(d.fd, name, &st))
-	return object{ID: idOf(&st), Born: born, plain: st.Mode&unix.S_IFMT == unix.S_IFREG, names: uint64(st.Nlink)}, gone(err)
+	o := objectIn(&st)
+	o.Born = born
+	return o, gone(err)
 }
 
 // self is the identity of the scope's directory itself, from the handle
@@ -458,7 +465,9 @@ func (t tree) objectOf(f *os.File) (object, error) {
 		return object{}, err
 	}
 	born, err := t.born(int(f.Fd()), &st)
-	return object{ID: idOf(&st), Born: born, plain: st.Mode&unix.S_IFMT == unix.S_IFREG, names: uint64(st.Nlink)}, err
+	o := objectIn(&st)
+	o.Born = born
+	return o, err
 }
 
 // openFile opens the file name of the scope to read, not following a
