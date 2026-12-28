@@ -121,7 +121,8 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"file of its own by this, and the other waits on. Its permission bits come with\n" +
 			"it; its access control list, extended attributes, owner and group do not. A\n" +
 			"command that ends with an error has added nothing; with --all, it names the\n" +
-			"files it left out.",
+			"files it left out. A path that is also in conflict or uncertain is not added:\n" +
+			"'config resolve' says which side of it stays, and lets go of it too.",
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := requireDir(); err != nil {
@@ -455,7 +456,7 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			} else if at := configsync.MovedTo(why); at != "" {
 				// What is known, and no more: that the user moved the file is
 				// what it looks like (ADR-037).
-				why = fmt.Sprintf("gone here, and %s, which waits, looks like that file: if it is still gone at the Worker's next look, it is uncertain, and nothing is removed on the other PCs before you say so", at)
+				why = fmt.Sprintf("gone here, and %s, which waits, looks like that file: it is removed on the other PCs only together with a new file that holds the same; else, if it is still gone at the Worker's next look, it is uncertain, and nothing is removed there before you say so", at)
 			}
 			fmt.Fprintf(out, "  not sent: %s (%s)\n", p, why)
 		}

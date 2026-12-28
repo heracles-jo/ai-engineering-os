@@ -135,7 +135,7 @@ func TestTheStatusOfAFileThatIsGone(t *testing.T) {
 		{Name: configsync.ScopeShared, Conflicts: []configsync.Conflict{gone}, Uncertain: []configsync.UncertainPath{{Path: "q.md"}}}})
 	want := "  uncertain, in personal: q.md (no file here, the configuration has one)\n" +
 		"  not sent: h/q.md (held back; 'config add' publishes it)\n" +
-		"  not sent: p.md (gone here, and h/q.md, which waits, looks like that file: if it is still gone at the Worker's next look, it is uncertain, and nothing is removed on the other PCs before you say so)\n" +
+		"  not sent: p.md (gone here, and h/q.md, which waits, looks like that file: it is removed on the other PCs only together with a new file that holds the same; else, if it is still gone at the Worker's next look, it is uncertain, and nothing is removed there before you say so)\n" +
 		"  What is uncertain is neither published nor written over. Say which stays with 'config resolve --personal --mine|--theirs <path>'.\n" +
 		"  Of one that is not here, --mine removes it on the other PCs too, and --theirs writes it here again. If you moved it to a name that is held back, that name is published only by 'config add'.\n" +
 		"  uncertain, in shared: q.md (no file here, the configuration has one)\n" +

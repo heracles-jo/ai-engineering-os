@@ -45,6 +45,7 @@ var mayFail = map[string]string{
 	"status_kept.go hindered t.openStaging":               "is the answer: what stands there cannot be used",
 	"status_kept.go hindered t.nameless":                  "is the answer: nobody can tell, and why",
 	"elsewhere.go whoWaits· t.identity":                   "said to who asks: what is not found may be it (waiting)",
+	"elsewhere.go names fs.WalkDir":                       "its function returns none: a directory that cannot be listed is told (shut)",
 	"placement.go apart p.t.object":                       "the change is judged in its batch, as any (prepare)",
 	"manage.go release· d.t.read":                         "no content: the command fails (stage), and nothing is changed",
 	"cmd/worker main newRootCmd().ExecuteContext":         "ends the program",

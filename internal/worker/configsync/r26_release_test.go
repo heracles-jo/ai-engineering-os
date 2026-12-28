@@ -5,6 +5,7 @@ package configsync
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"math/rand/v2"
 	"os"
@@ -167,7 +168,11 @@ func filesBelow(t *testing.T, dir string) map[string]string {
 // rule, whatever the record names and whatever stands there. The rule is written here
 // a second time, from the names of one file outwards: another name of it is held, in
 // conflict, uncertain or below what is uncertain, in any case; or lies too deep below
-// what is held; or is kept, but for what a revision removed (R19-H1).
+// what is held; or is kept, but for what a revision removed (R19-H1). The record may be of
+// before what is there now: what is held and is not there as itself is held under its name
+// in any case and below it, and so is what is in conflict; a directory at a held name says
+// that only until a look has listed it (R20: nobody can ask too early). Not so a file of the
+// revision: that is there for itself.
 func TestR26WhoWaitsIsAskedOfEveryName(t *testing.T) {
 	t.Parallel()
 	seed := rand.Uint64()
@@ -223,10 +228,38 @@ func TestR26WhoWaitsIsAskedOfEveryName(t *testing.T) {
 			return err == nil && info.Mode().IsRegular() && files[p] == "" && !strings.HasPrefix(p, "l/")
 		})
 		word := func() string { return names[r.IntN(len(names))] }
-		l := ledger{Held: map[string]bool{word(): true, word(): true}, Conflicts: map[string]conflict{word(): {}}, Uncertain: map[string]conflict{word(): {}}}
+		l := ledger{Held: map[string]bool{word(): true, word(): true}, Conflicts: map[string]conflict{word(): {}}, Uncertain: map[string]conflict{word(): {}}, Why: map[string]string{}}
+		l.Files = map[string]string{}
+		for p := range files {
+			if r.IntN(5) == 0 {
+				l.Files[p] = "of the revision"
+			}
+		}
+		stands := map[string]fs.FileMode{} // by the very name
+		if err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			stands[strings.TrimPrefix(p, dir+"/")] = d.Type()
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		for p := range l.Held {
+			if stands[p].IsDir() && r.IntN(2) == 0 {
+				l.Why[p] = whyCase // a look has listed it
+			}
+		}
 		waits := func(q string) string {
+			below := func(p string) bool {
+				return same(p, q) || len(q) > len(p) && q[len(p)] == '/' && same(p, q[:len(p)])
+			}
 			for p := range l.Held {
-				if p == q || strings.Count(q, "/") >= configspec.MaxDepth && len(q) > len(p) && q[len(p)] == '/' && same(p, q[:len(p)]) {
+				is, any := stands[p]
+				if p == q || below(p) && (strings.Count(q, "/") >= configspec.MaxDepth || l.Files[q] == "" && (!any || is.IsDir() && l.Why[p] != whyCase)) {
+					return "held"
+				}
+			}
+			for p := range l.Conflicts {
+				if _, any := stands[p]; !any && below(p) && p != q && l.Files[p]+l.Files[q] == "" {
+					found["another name than the one in conflict"]++
 					return "held"
 				}
 			}
@@ -278,7 +311,7 @@ func TestR26WhoWaitsIsAskedOfEveryName(t *testing.T) {
 		}
 		root.Close()
 	}
-	for _, why := range []string{"", "held", "uncertain", "in conflict", "kept", "nobody can tell"} {
+	for _, why := range []string{"", "held", "uncertain", "in conflict", "another name than the one in conflict", "kept", "nobody can tell"} {
 		if found[why] == 0 {
 			t.Errorf("no file is there for %q: %v", why, found)
 		}

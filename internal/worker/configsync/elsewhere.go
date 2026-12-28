@@ -28,10 +28,14 @@ type waiting func() (names map[string][]string, err error)
 
 // whoWaits is waiting for the record l, asked once. It goes over the names that are
 // on the disk, and puts the one question to each: more waits by the names of the
-// record than has one of its own there. Then it asks of the names of the record it did
-// not come by: one in conflict, and one that is there in another case, or not at all.
-// Where the way to one is no way now (a link, a file), or a directory that is such a
-// name, or is above or below one, cannot be listed, nobody can tell.
+// record than has one of its own there. The question is put to the record as it is once
+// what it says went over to the names that are there now (goesOver), so nobody can ask
+// too early: a revision is applied, and a command runs, before a look has seen that a
+// directory which waits can be listed, or that what waits has its name in another case
+// (R19-H1). Then it asks of the names of the record it did not come by: one in conflict,
+// and one that is there in another case, or not at all. Where the way to one is no way
+// now (a link, a file), or a directory that is such a name, or is above or below one,
+// cannot be listed, nobody can tell.
 func (t tree) whoWaits(l *ledger) waiting {
 	return sync.OnceValues(func() (map[string][]string, error) {
 		names, come := map[string][]string{}, map[string]bool{}
@@ -48,24 +52,26 @@ func (t tree) whoWaits(l *ledger) waiting {
 				untold(name, err)
 			}
 		}
-		of := []map[string]bool{l.Held, keys(l.Conflicts), l.waiting()}
-		err := fs.WalkDir(t.root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
-			kept := name == asideDir || strings.HasPrefix(name, asideDir+"/")
-			switch {
-			case errors.Is(err, fs.ErrNotExist):
-			case err != nil:
-				if kept || name == "." || slices.ContainsFunc(of, func(paths map[string]bool) bool { return near(paths, name) }) {
-					untold(name, err)
-				}
-			case name == removedDir, d.IsDir() && name != "." && !kept && ownName(name):
-				return fs.SkipDir
-			case d.Type().IsRegular() && (kept || l.holdsBack(name)):
+		files, kept, dirs, shut := t.names()
+		now := *l
+		now.Held = maps.Clone(l.Held)
+		now.goesOver(files, dirs, keys(shut))
+		of := []map[string]bool{now.Held, keys(l.Conflicts), l.waiting()}
+		for _, name := range slices.Sorted(maps.Keys(shut)) {
+			if errors.Is(shut[name], fs.ErrNotExist) {
+				continue
+			}
+			if name == "." || inKept(name) || slices.ContainsFunc(of, func(paths map[string]bool) bool { return near(paths, name) }) {
+				untold(name, shut[name])
+			}
+		}
+		for _, name := range slices.Sorted(maps.Keys(files)) {
+			if files[name] && now.holdsBack(name) {
 				add(name)
 			}
-			return nil
-		})
-		if err != nil {
-			untold(".", err)
+		}
+		for _, name := range kept {
+			add(name)
 		}
 		for _, paths := range of {
 			for _, p := range slices.Sorted(maps.Keys(paths)) {
@@ -77,6 +83,41 @@ func (t tree) whoWaits(l *ledger) waiting {
 		return names, unseen
 	})
 }
+
+// names are the names below the directory, at every depth, and nothing is read but
+// lists: files, what is no directory, or could not be listed as one, and of each whether
+// it is a regular file; kept, the regular files of the kept directory, but for what a
+// revision removed; dirs, the directories that were listed; and shut, why the others
+// were not (also in the kept directory).
+func (t tree) names() (files map[string]bool, kept []string, dirs map[string]bool, shut map[string]error) {
+	files, dirs, shut = map[string]bool{}, map[string]bool{}, map[string]error{}
+	_ = fs.WalkDir(t.root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			delete(dirs, name)
+			files[name], shut[name] = false, err
+		case name == removedDir, d.IsDir() && name != asideDir && ownName(name):
+			return fs.SkipDir
+		case d.IsDir():
+			dirs[name] = true
+		case !inKept(name):
+			files[name] = d.Type().IsRegular()
+		case d.Type().IsRegular():
+			kept = append(kept, name)
+		}
+		return nil
+	})
+	return files, kept, dirs, shut
+}
+
+// upToNames has what the record l says of names go over to those that are there now
+// (goesOver).
+func (t tree) upToNames(l *ledger) (changed bool) {
+	files, _, dirs, shut := t.names()
+	return l.goesOver(files, dirs, keys(shut))
+}
+
+func inKept(name string) bool { return name == asideDir || strings.HasPrefix(name, asideDir+"/") }
 
 // near says whether one of paths is dir, above it or below it.
 func near(paths map[string]bool, dir string) bool {

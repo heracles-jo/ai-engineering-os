@@ -301,7 +301,7 @@ const (
 	// whyCase: its name, or one above it, is in the revision in another
 	// case, or as a file where this path has a directory. Of a held name: a
 	// directory is in the place of what waits, and what the first look that
-	// listed it found in it is held (survey).
+	// listed it found in it is held (goesOver).
 	whyCase = "path.case_conflict"
 	// whyMoving: it changed while it was read. The next look reads it
 	// again.
@@ -335,9 +335,15 @@ type local struct {
 	// directory and have nothing in their place now: they are written,
 	// not published as removed (see ledger.Unplaced).
 	missing []string
-	// other is, of a removal, the files under another spelling of its name
-	// that the revision does not have (fitting).
-	other map[string][]string
+	// needs is, of a removal, what it does not go without (fitting).
+	needs map[string][]need
+}
+
+// need is what a removal goes with: one of files, new ones, that goes out too. Else it
+// stays, for the reason why.
+type need struct {
+	files []string
+	why   string
 }
 
 // only returns lc with the changes at paths alone (none for none).
@@ -360,17 +366,11 @@ func (lc local) only(paths map[string]bool) local {
 func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	t.sp = t.spelling() // the names of a directory are listed once, for the ages too (saw)
 	t.ids = map[string]string{}
-	before := maps.Clone(l.Held) // and what is marked: the names that waited
-	if before == nil {
-		before = map[string]bool{}
-	}
-	maps.Copy(before, l.waiting())
 	found, sizes, dirs, unseen, err := t.walk()
 	if err != nil {
 		return local{}, false, err
 	}
 	maps.Copy(unseen, t.unseen)
-	walked := maps.Clone(found)
 	lc = local{changes: map[string]string{}, content: map[string][]byte{}, stamps: map[string]fileStamp{}, unsynced: map[string]string{}}
 	// A path the walk did not come by is looked at by itself: "not
 	// listed" is not "gone". Under a directory that cannot be read, or
@@ -390,18 +390,16 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	sp := t.sp
 	//
 	// So is one with a directory in its place, which was listed: the file is
-	// gone, and the files in the directory are new ones. Unless the name was
-	// held. Then it stays held, as behind anything else that stands there: what
-	// waits may come back (a branch with a directory of that name, and back).
-	// And it may have been this directory all the while: what the first look
-	// that lists it finds in it is held too, and has a word of its own from then
-	// on. (One that cannot be listed is listed as such by the walk, and says
-	// nothing; Codex R15-H4 in round 16.) A name of the revision, or one the
-	// user is to resolve, says that a directory stands there.
-	moved := map[string]bool{}                            // names nobody asked to publish that what is there now has under others
-	respelled := map[string]string{}                      // what the other files hold that have a known name in another case
-	cased := make(map[string]bool, len(walked)+len(dirs)) // the names the walk came by, but for their case
-	for _, names := range []map[string]bool{keys(walked), dirs} {
+	// gone, and the files in the directory are new ones. Unless the name is
+	// held: what is held, or in conflict with its removal, and has another name
+	// now is held by that one before anything is asked of it (goesOver). (One that
+	// cannot be listed is listed as such by the walk, and says nothing; Codex R15-H4
+	// in round 16.) A name of the revision, or one the user is to resolve, says that a
+	// directory stands there.
+	changed = l.goesOver(keys(found), dirs, unseen)
+	respelled := map[string]string{}                     // what the other files hold that have a name of the revision in another case
+	cased := make(map[string]bool, len(found)+len(dirs)) // the names the walk came by, but for their case
+	for _, names := range []map[string]bool{keys(found), dirs} {
 		for q := range names {
 			cased[fold(q)] = true
 		}
@@ -425,13 +423,6 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			}
 			_, platform := l.Files[p]
 			_, conflicting := l.Conflicts[p]
-			if now == absent && (l.Held[p] || conflicting && !platform) {
-				// Nothing is here in any case the file system takes for this
-				// name: where it takes none, what the walk came by under
-				// another case is what was held (ADR-016 decision 6), or was
-				// in conflict with its removal (ADR-037 item 17).
-				moved[p] = true
-			}
 			switch {
 			case now == unsafe:
 				// The walk came by it: a directory it listed, or what this
@@ -444,9 +435,6 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 					}
 					seen = how == aliased
 				}
-				if seen && l.Held[p] && !(dirs[p] && l.Why[p] == whyCase) {
-					moved[p] = true
-				}
 				if seen && !(dirs[p] && l.Held[p]) && !platform && !conflicting && !l.marks(p) {
 					now = absent
 				}
@@ -458,9 +446,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				case how == spelled:
 					// It came to be since the walk.
 				case how == aliased && !l.Unplaced[p] && !l.marks(p) && cased[fold(p)]:
-					if l.Held[p] || conflicting && !platform {
-						moved[p] = true
-					} else {
+					if platform {
 						respelled[p] = now
 					}
 					now = absent
@@ -481,23 +467,6 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			if now != absent {
 				found[p] = now
 			}
-		}
-	}
-
-	// What was held, or in conflict with its removal from the scope, is not
-	// published by the name it has now: nobody asked for that. All that is
-	// there, in any case, is held (Codex round 14, R15-H4), and the name says
-	// nothing more, but for a directory in its place: that is of the name.
-	for p := range moved {
-		l.goesOver(p, walked)
-		for q := range dirs {
-			if l.Held[p] && covers(p, q) && covers(q, p) {
-				l.Held[q], found[q] = true, unsafe
-			}
-		}
-		if l.Held[p] && !dirs[p] {
-			delete(l.Held, p)
-			changed = true
 		}
 	}
 
@@ -624,24 +593,19 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			paths = append(paths, p)
 		}
 	}
-	// The removals last: whether one goes is asked of what goes out with it.
-	slices.SortFunc(paths, func(a, b string) int {
-		if gone := found[a] == absent; gone != (found[b] == absent) {
-			return map[bool]int{true: 1, false: -1}[gone]
-		}
-		return strings.Compare(a, b)
-	})
+	sort.Strings(paths)
 
 	// The names that wait and hold something, for the removals (wentTo); and of
-	// those that wait since this look the content, until a new file goes out that
-	// has it too.
+	// those that wait since this look the content. What a removal goes out with is
+	// judged after everything else of this look (fitting).
 	var wait []string
-	since := map[string]string{}
+	since, moved := map[string]string{}, map[string]string{}
+	lc.needs = map[string][]need{}
 	for _, p := range slices.Sorted(maps.Keys(found)) {
 		if found[p] == absent || !l.holdsBack(p) {
 			continue
 		}
-		if wait = append(wait, p); !before[p] && since[found[p]] == "" {
+		if wait = append(wait, p); !t.waited[p] && since[found[p]] == "" {
 			since[found[p]] = p
 		}
 	}
@@ -692,18 +656,13 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			continue
 		case now == absent:
 			// The other PCs would lose a file its user only moved to where it
-			// waits. Seen so in two looks running (a program that saves by
-			// moving the file aside is done by then), whatever became of it
-			// since: the path waits for its user.
-			if MovedTo(t.why[p]) != "" {
-				l.mark(map[string]conflict{p: {Base: was, Mine: absent, Theirs: was}}, in)
-				delete(t.last, p) // the user's word is the last on it
-				changed = true
-				continue
+			// waits (moved). It goes only with what they have it by instead.
+			at := MovedTo(t.why[p])
+			if at == "" {
+				at = t.wentTo(p, wait, since[was])
 			}
-			if at := t.wentTo(p, wait, since[was]); at != "" {
-				lc.unsynced[p] = whyMoved + at
-				continue
+			if at != "" {
+				moved[p] = at
 			}
 			lc.changes[p] = ""
 			delete(holds, p)
@@ -751,9 +710,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 		total += size
 		lc.changes[p], lc.content[p], lc.stamps[p] = now, data, stamp
-		if holds[p] = true; was == absent {
-			delete(since, now)
-		}
+		holds[p] = true
 	}
 
 	// The rules about a revision as a whole.
@@ -763,24 +720,53 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			byCase[fold(q)] = append(byCase[fold(q)], q)
 		}
 	}
-	lc.other = map[string][]string{}
-	for p, sum := range lc.changes {
-		if same := byCase[fold(p)]; sum == absent && len(same) > 0 {
-			lc.other[p] = same
-		}
-	}
-	for p, why := range fitting(holds, lc.changes, lc.other, func(p string) bool {
+	isNew := func(p string) bool {
 		_, added := lc.changes[p]
 		return added && l.Files[p] == ""
-	}) {
+	}
+	for p, sum := range lc.changes {
+		if same := byCase[fold(p)]; sum == absent && len(same) > 0 {
+			lc.needs[p] = []need{{same, whyCase}}
+		}
+	}
+	for p, at := range moved {
+		// A file with its identity is at a name that waits: nothing else is it. Where
+		// only the content tells, for this Worker has not seen the file since it
+		// started, a new one that goes out with it is as good.
+		_, seen := t.last[p]
+		var as []string
+		for q, sum := range lc.changes {
+			if !seen && sum == l.Files[p] && isNew(q) {
+				as = append(as, q)
+			}
+		}
+		lc.needs[p] = append([]need{{as, whyMoved + at}}, lc.needs[p]...)
+	}
+	left := fitting(holds, lc.changes, lc.needs, isNew)
+	for p, why := range left {
 		delete(lc.changes, p)
 		delete(lc.content, p)
 		lc.unsynced[p] = why
 	}
+	for p, at := range moved {
+		// The record says it as long as the removal is not sent, also where it is to go
+		// with a new file: that one may be gone, or another, at the next look, which may be
+		// one after a start.
+		lc.unsynced[p] = whyMoved + at
+		if MovedTo(left[p]) != "" && MovedTo(t.why[p]) != "" {
+			// Seen so in two looks running (a program that saves by moving the file
+			// aside is done by then), whatever became of it since: the path waits for
+			// its user.
+			l.mark(map[string]conflict{p: {Base: l.Files[p], Mine: absent, Theirs: l.Files[p]}}, in)
+			delete(lc.unsynced, p)
+			delete(t.last, p) // the user's word is the last on it
+			changed = true
+		}
+	}
 
 	if t.last != nil {
 		for p := range l.Files {
-			if id := t.ids[p]; id != "" { // else what was seen before stays
+			if id := t.ids[p]; id != "" && found[p] != absent { // else what was seen before stays
 				t.last[p] = sighting{id: id, ids: t.ids}
 			}
 		}
@@ -803,20 +789,6 @@ func hiddenBy(unseen map[string]bool, p string) bool {
 		}
 	}
 	return false
-}
-
-// goesOver has what a walk found under the name p in any case, or below it,
-// held, but for the files of the revision: a word of the record on a name
-// nothing is at any more (ADR-016 decision 6).
-func (l *ledger) goesOver(p string, walked map[string]string) {
-	for q := range walked {
-		if _, platform := l.Files[q]; !platform && covers(p, q) {
-			if l.Held == nil {
-				l.Held = map[string]bool{}
-			}
-			l.Held[q] = true
-		}
-	}
 }
 
 // sighting is what the surveys remember of a file of the revision: its identity
@@ -855,17 +827,19 @@ func (t tree) wentTo(p string, wait []string, alike string) string {
 // removal goes of a path that a file left out for its spelling has a name
 // on the way of, or all of it, in another case: what was removed in that
 // directory, moved in it, or renamed with it cannot be told apart. All of it
-// goes once the names agree. And no removal goes of a path that is here in
-// another case (other), unless a file with that name goes too: it was
-// renamed, and where it is not sent, whatever the reason (it is not text, it
-// cannot be read, it is still being saved, it is held), the other PCs would
-// lose it (Codex R15-H6). A file the revision never had holds nothing up.
+// goes once the names agree. And no removal goes without what it needs (needs): of a
+// path that is here in another case, a file with that name, for it was renamed, and
+// where it is not sent, whatever the reason (it is not text, it cannot be read, it is
+// still being saved, it is held), the other PCs would lose it (Codex R15-H6); of a file
+// that looks as moved to where it waits, a new file that has what it held (R20-M1: asked
+// before the rest was left out, one that then was not sent let the removal go alone). A
+// file the revision never had holds nothing up.
 // The paths of the removals that stay are put into holds. changes are what
 // was changed, by path: "" for a removal.
 //
 // It is the one rule for a revision of every change (survey) and for one of
 // a part of them (Syncer.settled).
-func fitting(holds map[string]bool, changes map[string]string, other map[string][]string, isNew func(string) bool) map[string]string {
+func fitting(holds map[string]bool, changes map[string]string, needs map[string][]need, isNew func(string) bool) map[string]string {
 	stay := map[string]string{}
 	for {
 		left := leftOut(holds, isNew)
@@ -886,8 +860,8 @@ func fitting(holds map[string]bool, changes map[string]string, other map[string]
 				continue
 			}
 			goes := func(q string) bool { return changes[q] != absent && left[q] == "" }
-			if same := other[p]; len(same) > 0 && !slices.ContainsFunc(same, goes) {
-				stay[p], holds[p], more = whyCase, true, true
+			if i := slices.IndexFunc(needs[p], func(n need) bool { return !slices.ContainsFunc(n.files, goes) }); i >= 0 {
+				stay[p], holds[p], more = needs[p][i].why, true, true
 				continue
 			}
 			for _, name := range append(levels(p), p) {

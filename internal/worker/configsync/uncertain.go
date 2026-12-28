@@ -3,6 +3,8 @@ package configsync
 import (
 	"context"
 	"fmt"
+	"maps"
+	"path"
 	"sort"
 	"strings"
 	"unicode"
@@ -77,6 +79,81 @@ func (l ledger) holdsBack(p string) bool {
 	return false
 }
 
+// undecided says whether the record says of the path p itself, by whatever word of it,
+// that it waits: held, in conflict or marked. A command that lets go of a path takes
+// all of that out of the record (add, settled), so that one that made the path a file of
+// its own is told as done by the record alone (journal.ended).
+func (l ledger) undecided(p string) bool {
+	_, conflicting := l.Conflicts[p]
+	return l.Held[p] || conflicting || l.marks(p)
+}
+
+// goesOver has the record say of what is there now what it says of a name that is held,
+// or in conflict with its removal from the scope, and is not there as itself any more:
+// what was there has its name in another case now (ADR-016 decision 6; ADR-037 item 17),
+// or the name is a directory that could not be listed before. Nobody asked to publish
+// that. All that is there, under that name in any case or below it, is held but for the
+// files of the revision (Codex round 14, R15-H4), and the name says nothing more; but for
+// a directory at that very name, which stays held, as behind anything else that stands
+// there: what waits may come back (a branch with a directory of that name, and back).
+// What the first look that listed the directory found in it has a word of its own from
+// then on, and what comes later is as any new file (whyCase).
+//
+// files are the names of what is no directory, dirs the directories that were listed, and
+// of the names unseen, and of what is below them, nothing is known: "not listed" is not
+// "gone" (Codex R17-H2).
+func (l *ledger) goesOver(files, dirs, unseen map[string]bool) (changed bool) {
+	names := maps.Clone(l.Held)
+	for p := range l.Conflicts {
+		if _, platform := l.Files[p]; !platform {
+			if names == nil {
+				names = map[string]bool{}
+			}
+			names[p] = true
+		}
+	}
+	for p := range names {
+		if _, there := files[p]; there {
+			continue
+		}
+		if dirs[p] && (!l.Held[p] || l.Why[p] == whyCase) {
+			continue
+		}
+		var over []string
+		for q := range files {
+			if _, platform := l.Files[q]; !platform && covers(p, q) {
+				over = append(over, q)
+			}
+		}
+		for q := range dirs {
+			if l.Held[p] && p != q && covers(p, q) && covers(q, p) {
+				over = append(over, q)
+			}
+		}
+		for _, q := range over {
+			if l.Held == nil {
+				l.Held = map[string]bool{}
+			}
+			if !l.Held[q] {
+				l.Held[q], changed = true, true
+			}
+		}
+		// (Below a directory that is not seen now it may be there as well: then it stays.)
+		if len(over) > 0 && l.Held[p] && !dirs[p] && !hiddenBy(unseen, path.Dir(p)) {
+			delete(l.Held, p)
+			changed = true
+		}
+	}
+	return changed
+}
+
+// allWaiting are the names of the record that are held or marked.
+func (l ledger) allWaiting() map[string]bool {
+	out := l.waiting()
+	maps.Copy(out, l.Held)
+	return out
+}
+
 // covers says whether the path p is the path at or is below it, under any
 // spelling that differs in case only (fold).
 func covers(at, p string) bool {
@@ -134,11 +211,13 @@ func (l ledger) lastFound(p string) string {
 // the user decided it ('config resolve'): from now on the path is the
 // user's as it is (--mine), or the revision's as the command put it
 // (--theirs), and the next look takes it so. It is the one place that says
-// what a resolution clears: the conflict, the mark, and that the
+// what a resolution clears: the conflict, the mark, that the path is held, for
+// this is the user's whole word on it (R18-H2), and that the
 // revision's file is still to be written there (Unplaced: left, the survey
 // took the user's file for a conflict again, or wrote the revision's file
 // where the user removed it: Codex R5-H8).
 func (l *ledger) settled(p string) {
+	delete(l.Held, p)
 	delete(l.Conflicts, p)
 	delete(l.Uncertain, p)
 	delete(l.Unplaced, p)
@@ -245,16 +324,19 @@ func (l *ledger) sees(found map[string]string, in string) (changed bool) {
 	return changed
 }
 
+// ofLook says that the mark c is one a look made itself (survey, takenElsewhere), of a
+// path of which something would have gone out that is not to: it says so by the
+// revision's own content on both sides. One that an application or a command left is
+// between two contents.
+func (c conflict) ofLook() bool { return c.Base != absent && c.Base == c.Theirs }
+
 // nothingToAsk ends the marks of a look that have become pointless, and says
-// whether there was one. What a look marks itself (survey, takenElsewhere) is a path
-// of which something would have gone out that is not to, and it says so by the
-// revision's own content on both sides. Where the path holds that again (found)
+// whether there was one. Where the path holds what the revision had again (found)
 // there is nothing to send, and nobody has anything to decide. One that an
-// application left, between two contents, waits for its user whatever the path
-// holds (owner decision 28).
+// application left waits for its user whatever the path holds (owner decision 28).
 func (l *ledger) nothingToAsk(found map[string]string) (ended bool) {
 	for p, c := range l.Uncertain {
-		if c.Base != absent && c.Base == c.Theirs && c.Base == l.Files[p] && c.Base == found[p] {
+		if c.ofLook() && c.Base == l.Files[p] && c.Base == found[p] {
 			delete(l.Uncertain, p)
 			ended = true
 		}
@@ -322,14 +404,16 @@ func (t tree) markUncertain(u map[string]conflict, l *ledger, dir string) error 
 
 // mark is markUncertain without the save, for a look that saves what it found
 // before it does anything with it (survey): in is the directory it read. A path that
-// is marked keeps the two sides it was marked with: what comes to it afterwards is a
-// command that failed, and that decides nothing (nothingToAsk goes by them).
+// an application marked keeps the two sides it was marked with: what comes to it
+// afterwards is a command that failed, and that decides nothing. One that a look marked
+// takes those of the command: from then on it needs its user's word (owner decision 28;
+// R19-M1). So whichever came first, no look ends a mark that needs a word (nothingToAsk).
 func (l *ledger) mark(u map[string]conflict, in string) {
 	if l.Uncertain == nil {
 		l.Uncertain = map[string]conflict{}
 	}
 	for p, c := range u {
-		if before, already := l.Uncertain[p]; already {
+		if before, already := l.Uncertain[p]; already && !before.ofLook() {
 			c.Base, c.Theirs = before.Base, before.Theirs
 		}
 		c.In = in

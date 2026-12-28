@@ -396,7 +396,7 @@ func TestR15ARenameThatDoesNotFitRemovesNothing(t *testing.T) {
 		holds[fmt.Sprintf("f%04d.md", i)] = true
 	}
 	changes := map[string]string{"z.md": absent, "z.MD": "1"}
-	got := fitting(holds, changes, map[string][]string{"z.md": {"z.MD"}}, func(p string) bool { return p == "z.MD" })
+	got := fitting(holds, changes, map[string][]need{"z.md": {{[]string{"z.MD"}, whyCase}}}, func(p string) bool { return p == "z.MD" })
 	if got["z.md"] == "" || got["z.MD"] == "" || len(got) != 2 {
 		t.Errorf("left out %v", got)
 	}

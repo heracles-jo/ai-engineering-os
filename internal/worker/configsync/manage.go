@@ -380,8 +380,9 @@ type Added struct {
 //
 // One of which another name waits too, that is not added with it, is made a file
 // of its own (release): what the user says of one path is said of no other.
-// One that cannot be looked at is not added: with all the others are, and the error
-// says which are not. Any other error is one of a command that added nothing.
+// One that cannot be looked at, or is uncertain or in conflict too, is not added: with
+// all the others are, and the error says which are not. Any other error is one of a
+// command that added nothing.
 func Add(ctx context.Context, stateDir string, paths []string, all bool) (Added, error) {
 	d, err := openDesk(ctx, stateDir)
 	if err != nil {
@@ -418,13 +419,29 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 			}
 		}
 	}
+	sort.Strings(added)
+	added = slices.Compact(added)
+	var left error
+	leave := func(p string, err error) error { // out, where the others are added all the same
+		if all {
+			left = errors.Join(left, err)
+			added, err = slices.DeleteFunc(added, func(q string) bool { return q == p }), nil
+		}
+		return err
+	}
+	// That a path is held is one word on it, and that its user is to say which side stays
+	// another: this command answers the first only (R18-H2).
+	for _, p := range slices.Clone(added) {
+		if _, conflicting := d.l.Conflicts[p]; conflicting || d.l.marks(p) {
+			if err := leave(p, fmt.Errorf("configsync: %s is not added: it also waits for a decision, which 'config resolve --mine %s' (what is here goes out) or 'config resolve --theirs %s' gives, and that lets go of it too", p, p, p)); err != nil {
+				return Added{}, err
+			}
+		}
+	}
 	along := map[string]bool{}
 	for _, p := range added {
 		along[p] = true
 	}
-	sort.Strings(added)
-	added = slices.Compact(added)
-	var left error
 	shared := map[string]string{} // by path, what it holds
 	who := d.t.whoWaits(&d.l)
 	for _, p := range slices.Clone(added) {
@@ -438,12 +455,9 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 			}
 		}
 		if err != nil {
-			err = fmt.Errorf("configsync: %s is not added: whether it is another name of a file that waits cannot be told: %w", p, err)
-			if !all {
+			if err := leave(p, fmt.Errorf("configsync: %s is not added: whether it is another name of a file that waits cannot be told: %w", p, err)); err != nil {
 				return Added{}, err
 			}
-			left = errors.Join(left, err)
-			added = slices.DeleteFunc(added, func(q string) bool { return q == p })
 		}
 	}
 	if len(added) == 0 {
@@ -692,7 +706,14 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 			content = func(sum string) ([]byte, bool) { return data, sum == want }
 		}
 		if err := d.put(c, content); err != nil {
-			return false, unresolved(p, err)
+			// What a command began to write is ended, and not undone (journal.ended): where
+			// that is done, and the path holds what it was to hold, so is the command. (A
+			// file that was saved there in that instant is there again by then, and its
+			// user is told: owner decision 28.)
+			var stays *errNotUndone
+			if now, asked := d.t.here(p); errors.As(err, &stays) || asked != nil || now != want {
+				return false, unresolved(p, err)
+			}
 		}
 	}
 	if conflicting || waits {
@@ -703,7 +724,8 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 }
 
 // release has let take out of the record what the user let go of. The file at each path
-// of files, which holds what files says and has another name that still waits, is made
+// of files, all of whose words let takes out (undecided), and which holds what files says
+// and has another name that still waits, is made
 // one of its own with it, with that content and the permission bits it has: the user
 // said that this path is to go out, and of no other name of it. That file stays under
 // its other names.
@@ -728,6 +750,9 @@ func (d *desk) release(files map[string]string, let func(l *ledger)) error {
 	var c []change
 	of := map[string]string{}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
+		if next.undecided(p) {
+			return fmt.Errorf("configsync: %s would still wait: the record could not say that this is done", p)
+		}
 		now, err := d.t.here(p)
 		if err != nil {
 			return err
@@ -786,15 +811,15 @@ func (d *desk) put(c []change, content func(string) ([]byte, bool)) error {
 	return nil
 }
 
-// unresolved is what the command says when its writing at p failed (err):
-// what is true whatever the failure was, and for a path that waited as
-// for one that did not. The path is not resolved (the record's entry of
-// it is ended only after the writing, settled; a mark it had, it has). What
-// was at the path is there, or is kept; and what the command's journal
-// still tells of, if it stays, the Worker ends when it looks next (the
-// commands refuse a journal that is left, and end none).
+// unresolved is what the command says when its writing at p failed (err): what is true
+// whatever the failure was, and for a path that waited as for one that did not. The path
+// is not resolved (the record's entry of it is ended only after the writing, settled; a
+// mark it had, it has). What was at the path is there, or is kept; but what the command's
+// journal still tells of, if it stays, the Worker ends when it looks next (the commands
+// refuse a journal that is left, and end none), and a --theirs that had put the scope's
+// file is ended with that one there.
 func unresolved(p string, err error) error {
-	return fmt.Errorf("configsync: %s is not resolved: the writing failed before it ended, and 'config status' shows the path as it is now. What was at the path is still there or is kept under %s, and what is left to finish the Worker finishes when it looks next; run the Worker, then try again: %w", p, asideDir, err)
+	return fmt.Errorf("configsync: %s is not resolved: the writing failed before it ended, and 'config status' shows the path as it is now. What was at the path is still there or is kept under %s, unless this was --theirs and the file of the scope is there already; what is left to finish the Worker finishes when it looks next; run the Worker, then try again: %w", p, asideDir, err)
 }
 
 // theirs returns what the applied revision has at p. It is read from the

@@ -960,6 +960,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 	}
 
+	t.waited = l.allWaiting()
+
 	report := Report{ScopeID: sc.ID, AppliedRevisionID: l.RevisionID}
 	// halfLeft says err is an application that was not undone though
 	// the record was read back (errNotUndone.reread; stale ends the look
@@ -1649,7 +1651,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 		for p := range alone {
 			part[p] = lc.changes[p]
 		}
-		left := fitting(holds, part, lc.other, func(p string) bool {
+		left := fitting(holds, part, lc.needs, func(p string) bool {
 			_, held := l.Files[p]
 			return alone[p] && !held
 		})
@@ -2461,6 +2463,14 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		// What was changed here and there (ADR-016, decisions 6 and 7).
 		// What is held stays held: a revision does not say what is here.
 		// The look that follows ends it where it read the file (survey).
+		// Its file may have another name by now: the record says so before the
+		// revision fills the old one, which no look finds empty after that (Codex
+		// R16-M3).
+		if t.upToNames(l) {
+			if err := l.save(dir); err != nil {
+				return ledger{}, err
+			}
+		}
 		next.Held, next.Conflicts, next.Unplaced = map[string]bool{}, map[string]conflict{}, map[string]bool{}
 		maps.Copy(next.Held, l.Held)
 		// A file that cannot be put in place is not in the directory:
@@ -2477,25 +2487,6 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 			if _, conflicting := l.Conflicts[p]; !conflicting {
 				next.Held[p] = true
 			}
-		}
-		// Where nothing is at a name that is held, or in conflict with its
-		// removal, and the revision has a file for it now, its word goes over
-		// before the name is filled: no look finds it empty after that (Codex
-		// R16-M3).
-		var here map[string]string
-		for _, c := range changes {
-			_, platform := l.Files[c.Path]
-			_, conflicting := l.Conflicts[c.Path]
-			if c.Before != absent || !l.Held[c.Path] && (platform || !conflicting) {
-				continue
-			}
-			if here == nil {
-				if here, err = t.scan(); err != nil {
-					return ledger{}, err
-				}
-				maps.DeleteFunc(here, func(p, _ string) bool { return l.Files[p] != absent })
-			}
-			next.goesOver(c.Path, here)
 		}
 		// One that both sides changed again is judged below. Of the rest the
 		// other side is what the revision has now, in the same record: the
@@ -2948,15 +2939,15 @@ func (t tree) takeUp(a application) error {
 
 // ended says whether the journal is of an application that ended: the
 // record l names its revision, or it is one of files written again (put). A command
-// that makes files ones of their own (own) ended when the record lets go of every one
-// of them, and not before: else it is undone, as an application is.
+// that makes files ones of their own (own) ended when the record says nothing of any of
+// them that waits (undecided), and not before: else it is undone, as an application is.
+// Each waited when the command began, and nothing else writes the record in between.
 func (j *journal) ended(l ledger) bool {
 	if j.Kind != "put" {
 		return j.ToCommit == l.GitCommit
 	}
 	return !slices.ContainsFunc(j.Changes, func(c change) bool {
-		_, conflicting := l.Conflicts[c.Path]
-		return c.own() && (l.Held[c.Path] || conflicting || l.marks(c.Path))
+		return c.own() && l.undecided(c.Path)
 	})
 }
 
