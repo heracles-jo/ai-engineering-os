@@ -1962,7 +1962,9 @@ func TestAnApplicationThatFailsIsTriedAtTheInterval(t *testing.T) {
 	if got := r.sentFiles(t, 0); got["poem.md"] != poemBoth {
 		t.Fatalf("published %v", got)
 	}
-	other.mustOnce()
+	// Run goes on and may fetch what it published: the Control Plane of the two
+	// PCs is one, and what they ask of it is kept apart (served).
+	r.count(func() int { other.mustOnce(); return 0 })
 	other.wantFiles(map[string]string{"personal/poem.md": poemBoth, "personal/x.md": "x1\n", "shared/team.md": last, "shared/saved.md": "s\n"})
 }
 
