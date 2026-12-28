@@ -195,6 +195,9 @@ func (t tree) entry(name string) (object, error) {
 	return object{ID: id, plain: err == nil && info.Mode().IsRegular()}, err
 }
 
+// object is entry: when it was made is asked by nobody here.
+func (t tree) object(name string, _ bool) (object, error) { return t.entry(name) }
+
 // entryOf is entry of a name of the staging directory d.
 func (t tree) entryOf(d *staging, name string) (object, error) {
 	id, plain, err := d.identity(name)

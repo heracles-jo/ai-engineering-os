@@ -42,6 +42,7 @@ var mayFail = map[string]string{
 	"status_kept.go keptIn· d.Info":                       "it is an item all the same",
 	"status_kept.go waitingItems t.lstat":                 "it went in that instant, or the Worker says at its next look what it cannot look at",
 	"status_kept.go hindered t.lstat":                     "said: no directory the Worker can use",
+	"placement.go apart p.t.object":                       "the change is judged in its batch, as any (prepare)",
 	"status_kept.go hindered fs.WalkDir":                  "its function returns none: a directory that cannot be listed is the answer",
 	"cmd/worker main newRootCmd().ExecuteContext":         "ends the program",
 	"cmd/worker askFileSystems configsync.AskFileSystems": "said to the person (notAsked)",

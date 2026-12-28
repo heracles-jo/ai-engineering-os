@@ -838,8 +838,9 @@ func (p *placer) commit(changes []change) error { return p.commitAll(changes, fa
 
 func (p *placer) commitAll(changes []change, each bool) error {
 	var first error
-	for start := 0; start < len(changes); start += stageBatch {
-		batch := changes[start:min(start+stageBatch, len(changes))]
+	for start, next := 0, 0; start < len(changes); start = next {
+		batch := p.apart(changes[start:min(start+stageBatch, len(changes))])
+		next = start + len(batch)
 		var ready []*prepared
 		release := func() {
 			for _, pr := range ready {
@@ -939,6 +940,25 @@ func (p *placer) commitAll(changes []change, each bool) error {
 		return refuse("apply.changed_meanwhile")
 	}
 	return nil
+}
+
+// apart is the changes of batch up to the first whose path has a file that is at
+// another path of them too, a hard link: moving the one name changes the file (its
+// inode change time), and the other was looked at before that. Judged after it, in a
+// batch of its own, it is as it was found.
+func (p *placer) apart(batch []change) []change {
+	seen := map[string]bool{}
+	for i, c := range batch {
+		o, err := p.t.object(c.Path, false)
+		if err != nil || o.names < 2 {
+			continue // what cannot be looked at is judged where the change is
+		}
+		if seen[o.ID] {
+			return batch[:i]
+		}
+		seen[o.ID] = true
+	}
+	return batch
 }
 
 // cancel records that the moves of ready were not made; a directory made
