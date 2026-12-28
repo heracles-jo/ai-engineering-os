@@ -19,7 +19,7 @@ export NEXT_TELEMETRY_DISABLED := 1
 # before the binaries that embed it, and a parallel make would not.
 .NOTPARALLEL:
 
-.PHONY: fmt fmt-check vet test test-integration build build-linux go-check \
+.PHONY: fmt fmt-check vet test test-others test-configsync test-integration build build-linux go-check \
 	web-install web-lint web-test web-build web-dist web-check test-e2e docs-check \
 	gen gen-check contract-check contract-breaking check clean
 
@@ -32,8 +32,18 @@ fmt-check:
 vet:
 	$(GO) vet $(GO_PKGS)
 
-test:
-	$(GO) test $(GO_PKGS)
+# Go gives the tests of a package ten minutes by the clock, whatever else runs
+# beside them. internal/worker/configsync takes longer than all the others
+# together, so it runs apart. The others are every package go lists but that.
+CONFIGSYNC := internal/worker/configsync
+
+test: test-others test-configsync
+
+test-others:
+	pkgs="$$($(GO) list $(GO_PKGS))" && $(GO) test $$(echo "$$pkgs" | grep -vxF '$(MODULE)/$(CONFIGSYNC)')
+
+test-configsync:
+	$(GO) test ./$(CONFIGSYNC)
 
 # Needs Docker: starts a digest-pinned PostgreSQL container (ADR-006).
 test-integration:
