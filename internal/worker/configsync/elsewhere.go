@@ -55,7 +55,7 @@ func (t tree) whoWaits(l *ledger) waiting {
 		files, kept, dirs, shut := t.names()
 		now := *l
 		now.Held = maps.Clone(l.Held)
-		now.goesOver(files, dirs, keys(shut))
+		now.goesOver(files, dirs)
 		of := []map[string]bool{now.Held, keys(l.Conflicts), l.waiting()}
 		for _, name := range slices.Sorted(maps.Keys(shut)) {
 			if errors.Is(shut[name], fs.ErrNotExist) {
@@ -95,9 +95,13 @@ func (t tree) names() (files map[string]bool, kept []string, dirs map[string]boo
 		switch {
 		case err != nil:
 			delete(dirs, name)
-			files[name], shut[name] = false, err
-		case name == removedDir, d.IsDir() && name != asideDir && ownName(name):
-			return fs.SkipDir
+			if shut[name] = err; !errors.Is(err, fs.ErrNotExist) {
+				files[name] = false
+			}
+		case name == removedDir, name != asideDir && ownName(name):
+			if d.IsDir() {
+				return fs.SkipDir
+			}
 		case d.IsDir():
 			dirs[name] = true
 		case !inKept(name):
@@ -108,13 +112,6 @@ func (t tree) names() (files map[string]bool, kept []string, dirs map[string]boo
 		return nil
 	})
 	return files, kept, dirs, shut
-}
-
-// upToNames has what the record l says of names go over to those that are there now
-// (goesOver).
-func (t tree) upToNames(l *ledger) (changed bool) {
-	files, _, dirs, shut := t.names()
-	return l.goesOver(files, dirs, keys(shut))
 }
 
 func inKept(name string) bool { return name == asideDir || strings.HasPrefix(name, asideDir+"/") }

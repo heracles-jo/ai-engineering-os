@@ -81,9 +81,6 @@ type tree struct {
 	last map[string]sighting
 	// why is what the look before said of the files that are not sent (survey).
 	why map[string]string
-	// waited are the names that waited when this look began (ledger.allWaiting): before the
-	// revision it applies, and before the first of its surveys.
-	waited map[string]bool
 	// observe, when set, is asked before the tree looks at the name p of the
 	// scope (lstat) or once more at a file it holds open (stat), call saying
 	// which. Tests make a look fail with it: a failed look is no answer, and

@@ -171,7 +171,8 @@ func filesBelow(t *testing.T, dir string) map[string]string {
 // what is held; or is kept, but for what a revision removed (R19-H1). The record may be of
 // before what is there now: what is held and is not there as itself is held under its name
 // in any case and below it, and so is what is in conflict; a directory at a held name says
-// that only until a look has listed it (R20: nobody can ask too early). Not so a file of the
+// that only until a look has listed it (R20: nobody can ask too early), and a file of the
+// revision there, put where the held one was, does not (R21). Not so a file of the
 // revision: that is there for itself.
 func TestR26WhoWaitsIsAskedOfEveryName(t *testing.T) {
 	t.Parallel()
@@ -253,7 +254,7 @@ func TestR26WhoWaitsIsAskedOfEveryName(t *testing.T) {
 			}
 			for p := range l.Held {
 				is, any := stands[p]
-				if p == q || below(p) && (strings.Count(q, "/") >= configspec.MaxDepth || l.Files[q] == "" && (!any || is.IsDir() && l.Why[p] != whyCase)) {
+				if p == q || below(p) && (strings.Count(q, "/") >= configspec.MaxDepth || l.Files[q] == "" && (!any || is.IsDir() && l.Why[p] != whyCase || is.IsRegular() && l.Files[p] != "")) {
 					return "held"
 				}
 			}

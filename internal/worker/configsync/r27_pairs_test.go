@@ -105,11 +105,14 @@ func pairCells(cased bool) (out []pairCell) {
 	return out
 }
 
+// ofAPath are the steps that are of one path each.
+var ofAPath = []string{"stage", "commit", "after", "held"}
+
 // pairRun is what is done to every cell of one scope.
 type pairRun struct {
 	does  string // "", add, all, mine, theirs; or a revision: "changes the path", "takes the path"
 	at    string // the step it fails or stops at, "" for none
-	how   string // fails, stops; saved: the user saves the file in that instant
+	how   string // fails, stops; saved: the user saves the file in that instant, or has there what the scope has
 	next  string // what the user does after it
 	start bool
 }
@@ -120,20 +123,38 @@ func (r pairRun) String() string {
 
 func pairRuns() (out []pairRun) {
 	for _, next := range []string{"", "rename", "edit", "save", "edit the other name", "put back"} {
+		steps := []string{"after", "record", "recorded", "unlink"}
+		if next == "" || next == "edit" { // the rest only with these, for the time it takes
+			steps = append(steps, "journal", "stage", "commit", "held")
+		}
 		for _, start := range []bool{false, true} {
 			out = append(out, pairRun{next: next, start: start})
 			for _, does := range []string{"add", "all", "mine", "theirs"} {
 				out = append(out, pairRun{does: does, next: next, start: start})
-				for _, at := range []string{"after", "record", "recorded", "unlink"} {
+				for _, at := range steps {
 					for _, how := range []string{"fails", "stops"} {
 						out = append(out, pairRun{does, at, how, next, start})
 					}
 				}
 				out = append(out, pairRun{does, "after", "is saved", next, start}, pairRun{does, "after", "is saved and stops", next, start})
+				if next != "" && next != "edit" {
+					continue
+				}
+				for _, at := range []string{"stage", "after", "held"} {
+					for _, how := range []string{"is saved", "is saved and stops", "is saved as the scope has it", "is saved as the scope has it and stops", "is saved as the scope has it and fails"} {
+						if at != "after" || strings.Contains(how, "scope") {
+							out = append(out, pairRun{does, at, how, next, start})
+						}
+					}
+				}
 			}
 			for _, does := range []string{"changes the path", "takes the path"} {
-				out = append(out, pairRun{does: does, next: next, start: start}, pairRun{does, "after", "fails", next, start},
-					pairRun{does, "after", "stops", next, start}, pairRun{does, "record", "stops", next, start})
+				out = append(out, pairRun{does: does, next: next, start: start})
+				for _, at := range steps {
+					for _, how := range []string{"fails", "stops"} {
+						out = append(out, pairRun{does, at, how, next, start})
+					}
+				}
 			}
 		}
 	}
@@ -192,6 +213,9 @@ type pairState struct {
 	needs      bool // there was a mark at the path that needs a word
 	taken      bool // --theirs: what was at the path is not to stay
 	wrote      bool // the user has written at the path since, or in the file by its other name
+	apart      bool // then the path was no other name of the file
+	saved      bool // the user saved the file while the command ran, or removed it
+	replaced   bool // and before anything was moved: what was at the path is not the Worker's to keep
 	identities [2]os.FileInfo
 }
 
@@ -325,10 +349,10 @@ func (e *pairs) step(what string, do func()) {
 	do()
 	after := lines()
 	for line, p := range before {
-		if _, there := after[line]; there || !strings.HasPrefix(line, "S") || e.was[line[1:4]].taken || e.sentWith(line) != nil {
+		if _, there := after[line]; there || !strings.HasPrefix(line, "S") || e.was[line[1:4]].taken && line[4:] == ".0" || e.sentWith(line) != nil {
 			continue
 		}
-		if e.was[line[1:4]].wrote && strings.HasPrefix(p, tmpDir+"/") {
+		if s := e.was[line[1:4]]; s.replaced && line[4:] == ".0" || s.wrote && strings.HasPrefix(p, tmpDir+"/") {
 			continue // what was at the path before the user wrote there, or what the Worker made of it
 		}
 		e.t.Errorf("%s: %q was at %s, and is nowhere", what, line, p)
@@ -360,18 +384,33 @@ func (e *pairs) look(what string) {
 func (e *pairs) command(c pairCell, all bool) {
 	e.t.Helper()
 	hit, stops, saves := false, strings.Contains(e.run.how, "stops"), strings.Contains(e.run.how, "saved")
+	as, want := strings.Contains(e.run.how, "as the scope"), ""
+	was := e.ledger(e.personal)
+	for _, text := range []string{c.had(), c.has("0")} { // that is new to the scope, where a look came between
+		if was.Files[c.at()] == sha256Hex([]byte(text)) {
+			want = text
+		}
+	}
 	fault := func(step, p string) error {
-		if e.run.at == "" || hit || step != e.run.at || step == "after" && p != c.at() {
+		if e.run.at == "" || hit || step != e.run.at || slices.Contains(ofAPath, step) && p != c.at() {
 			return nil
 		}
 		hit = true
 		if saves {
-			saveByRename(e.t, e.in(c.at()), c.has("s"))
+			s := e.was[c.id]
+			switch s.saved, s.replaced = true, step == "stage" || step == "commit"; {
+			case as && want == "":
+				_ = os.Remove(e.in(c.at()))
+			case as:
+				saveByRename(e.t, e.in(c.at()), want)
+			default:
+				saveByRename(e.t, e.in(c.at()), c.has("s"))
+			}
 		}
 		switch {
 		case stops:
 			panic(crash{})
-		case saves:
+		case saves && !strings.Contains(e.run.how, "fails"):
 			return nil
 		}
 		return errors.New("the disk said no")
@@ -380,7 +419,6 @@ func (e *pairs) command(c pairCell, all bool) {
 	if all {
 		among = e.cells
 	}
-	was := e.ledger(e.personal)
 	for _, c := range among {
 		s := e.was[c.id]
 		s.identities[0], _ = os.Lstat(e.in(c.at()))
@@ -417,11 +455,7 @@ func (e *pairs) command(c pairCell, all bool) {
 		case stopped: // it said nothing: what the record has is so
 			s.done = wordOf(was, p) != 0 && !now.undecided(p)
 			if e.run.does == "theirs" { // or the file is what was asked for, and the record is to follow
-				want := ""
-				if c.agreed {
-					want = c.had()
-				}
-				s.taken = s.done || fileHoldsOrNone(e.path("personal"), p) == want
+				s.taken = s.done || fileHoldsOrNone(e.path("personal"), p) == want || s.saved && !s.replaced
 				s.done = s.done || s.taken && wordOf(was, p) == 0
 			}
 			s.all, s.alone = all && was.Held[c.heldAs()] && !now.Held[c.heldAs()], was.Held[c.alone()] && !now.Held[c.alone()]
@@ -436,27 +470,31 @@ func (e *pairs) command(c pairCell, all bool) {
 		if e.run.does == "theirs" && !stopped {
 			s.taken = s.done
 		}
-		if e.run.does == "theirs" && !s.taken {
-			kept := false
-			for _, text := range filesBelow(e.t, e.path("personal")) {
-				kept = kept || strings.HasPrefix(text, "S"+c.id+".0")
+		if e.run.does == "theirs" {
+			there := map[string]bool{fileHoldsOrNone(e.path("personal"), p): true} // the path, "" for no file
+			if s.done && !stopped && (now.undecided(p) || !there[want] && !there[c.has("s")]) {
+				e.t.Errorf("%+v: it is done, and the record says %04b, the path holds %v", c, wordOf(now, p), there)
 			}
-			if !kept {
-				e.t.Errorf("%+v: what was at the path is nowhere, and the command says %v", c, err)
+			for _, text := range filesBelow(e.t, e.path("personal")) {
+				there[text] = there[text] || text != want && (!s.done || stopped) // else only at the path: elsewhere nobody is told of it
+			}
+			if !s.taken && !s.replaced && !there[c.has("0")] && (want == "" || !there[want]) || hit && saves && !as && !there[c.has("s")] {
+				e.t.Errorf("%+v: what was at the path, or was saved there meanwhile, is nowhere, and the command says %v", c, err)
 			}
 		}
-		if err == nil || stopped || s.done || e.run.does == "theirs" {
+		if err == nil || stopped || s.done {
 			continue
 		}
-		// It says that it did not do it.
+		// It says that it did not do it. (A --theirs may have put the scope's file there, and
+		// what was begun is ended: then the path is marked, whatever the record said of it.)
 		for i, name := range []string{p, c.by()} {
 			saved := hit && saves && name == p
 			id, _ := os.Lstat(e.in(name))
-			if same := id == nil && s.identities[i] == nil || id != nil && s.identities[i] != nil && os.SameFile(id, s.identities[i]); !same && !saved && !s.all {
+			if same := id == nil && s.identities[i] == nil || id != nil && s.identities[i] != nil && os.SameFile(id, s.identities[i]); !same && !saved && !s.all && (e.run.does != "theirs" || name != p) {
 				e.t.Errorf("%+v: %s is another file, and the command says %v", c, name, err)
 			}
 			a, b := wordOf(was, name), wordOf(now, name)
-			if a != b && !(saved && b == a&^saysLook|saysApp) && !(all && s.all) {
+			if a != b && !((saved || e.run.does == "theirs" && name == p) && b == a&^saysLook|saysApp) && !(all && s.all) {
 				e.t.Errorf("%+v: the record said %04b of %s, and says %04b; the command says %v", c, a, name, b, err)
 			}
 		}
@@ -483,8 +521,10 @@ func (e *pairs) revision(r *rand.Rand) {
 	e.plane.publish(e.personal, next)
 	hit, n := e.run.at == "", r.IntN(8)
 	e.syncer.fault = func(step, p string) error {
-		if hit || step != e.run.at || step == "after" && p != "z.md" && n > 0 {
-			n--
+		if hit || step != e.run.at {
+			return nil
+		}
+		if n--; n >= 0 && p != "z.md" && slices.Contains(ofAPath, step) {
 			return nil
 		}
 		if hit = true; e.run.how == "stops" {
@@ -513,7 +553,9 @@ func (e *pairs) goesOn(c pairCell) {
 	if e.was[c.id].then = wordOf(l, c.at()); l.waits(c.at()) {
 		e.was[c.id].then |= saysApp
 	}
-	_, err := os.Lstat(at)
+	file, err := os.Lstat(at)
+	other, oerr := os.Lstat(e.in(c.by()))
+	e.was[c.id].apart = err == nil && (oerr != nil || !os.SameFile(file, other))
 	e.was[c.id].wrote = e.run.next == "save" || e.run.next == "put back" || e.run.next == "edit" && err == nil || e.run.next == "edit the other name" && c.other != "none"
 	switch {
 	case e.run.next == "rename" && err == nil:
@@ -594,11 +636,12 @@ func (e *pairs) judge() {
 			// it is as any (ADR-016 decision 2; ADR-037, the boundary of a mark).
 			"0": free || asked || s.all || !linked && e.run.next == "rename",
 			// What the user saves at the path afterwards.
-			"p": free || s.done || s.then == 0 && (e.run.next == "save" || !linked || s.all),
+			"p": free || s.done || s.then == 0 && (e.run.next == "save" || s.apart || s.all),
 			// What is written by the other name.
 			"o": free || s.all,
-			// What is saved in the instant of a command that fails for it.
-			"s": s.done || e.run.next == "rename",
+			// What is saved in the instant of a command that fails for it. Before anything was
+			// moved that is a save as any, of a file of its own by then.
+			"s": s.done || e.run.next == "rename" || s.replaced && was == 0,
 		} {
 			if got := sent["S"+c.id+"."+what]; len(got) > 0 && !goes {
 				e.t.Errorf("%+v: S%s.%s went out unasked at %v; the record said %04b of the path and %04b of the other name, then %04b, and it was done %v; now held %v, marked %v",
@@ -608,7 +651,7 @@ func (e *pairs) judge() {
 		if got := sent["E"+c.id]; len(got) > 0 != s.alone {
 			e.t.Errorf("%+v: %s went out at %v, and was added %v", c, c.alone(), got, s.alone)
 		}
-		if e.run.next == "" && !revisions && (asked || free && e.run.does != "theirs" && e.run.how == "") && len(sent["S"+c.id+".0"]) == 0 {
+		if e.run.next == "" && !revisions && !s.saved && (asked || free && e.run.does != "theirs" && e.run.how == "") && len(sent["S"+c.id+".0"]) == 0 {
 			e.t.Errorf("%+v: S%s.0 did not go out, and nothing is to keep it: %q, held %v, marked %v", c, c.id, l.Why[c.at()], l.Held[c.at()], l.marks(c.at()))
 		}
 		if c.agreed && was != 0 && !s.done && !revisions && gone[c.id] {

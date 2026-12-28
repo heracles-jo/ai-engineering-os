@@ -960,8 +960,6 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 	}
 
-	t.waited = l.allWaiting()
-
 	report := Report{ScopeID: sc.ID, AppliedRevisionID: l.RevisionID}
 	// halfLeft says err is an application that was not undone though
 	// the record was read back (errNotUndone.reread; stale ends the look
@@ -2463,14 +2461,9 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		// What was changed here and there (ADR-016, decisions 6 and 7).
 		// What is held stays held: a revision does not say what is here.
 		// The look that follows ends it where it read the file (survey).
-		// Its file may have another name by now: the record says so before the
-		// revision fills the old one, which no look finds empty after that (Codex
-		// R16-M3).
-		if t.upToNames(l) {
-			if err := l.save(dir); err != nil {
-				return ledger{}, err
-			}
-		}
+		// Its file may have another name by now, and the revision fill the old one:
+		// what has it in another case the look says, in the save that also says what
+		// that means for the files that are gone (goesOver, M21-1; Codex R16-M3).
 		next.Held, next.Conflicts, next.Unplaced = map[string]bool{}, map[string]conflict{}, map[string]bool{}
 		maps.Copy(next.Held, l.Held)
 		// A file that cannot be put in place is not in the directory:
@@ -2495,6 +2488,9 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		for p, c := range l.Conflicts {
 			c.Theirs = next.Files[p]
 			next.Conflicts[p] = c
+			if _, platform := l.Files[p]; !platform && c.Theirs != absent {
+				next.Held[p] = true // so does what is in conflict with its removal
+			}
 		}
 		who := t.whoWaits(l)
 		for _, b := range found.both {

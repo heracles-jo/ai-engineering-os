@@ -45,7 +45,6 @@ var mayFail = map[string]string{
 	"status_kept.go hindered t.openStaging":               "is the answer: what stands there cannot be used",
 	"status_kept.go hindered t.nameless":                  "is the answer: nobody can tell, and why",
 	"elsewhere.go whoWaits· t.identity":                   "said to who asks: what is not found may be it (waiting)",
-	"elsewhere.go names fs.WalkDir":                       "its function returns none: a directory that cannot be listed is told (shut)",
 	"placement.go apart p.t.object":                       "the change is judged in its batch, as any (prepare)",
 	"manage.go release· d.t.read":                         "no content: the command fails (stage), and nothing is changed",
 	"cmd/worker main newRootCmd().ExecuteContext":         "ends the program",
@@ -108,7 +107,8 @@ func TestR15AFunctionThatCannotFailAsksNothingThatCan(t *testing.T) {
 	t.Parallel()
 	found := map[string]bool{}
 	// The form it is to find is in the sample.
-	for _, p := range typed(t, "func (t tree) zz(p string) bool { _, err := t.lstat(p); return err == nil }") {
+	for _, p := range typed(t, "func (t tree) zz(p string) bool { _, err := t.lstat(p); return err == nil }\n"+
+		"func (t tree) zzz() int { files, _, _, _ := t.names(); return len(files) }") {
 		p.each(func(at string, fn *ast.FuncDecl) {
 			if p.command {
 				at = "cmd/worker"
@@ -118,10 +118,12 @@ func TestR15AFunctionThatCannotFailAsksNothingThatCan(t *testing.T) {
 			}
 		})
 	}
-	if !found["sample.go zz t.lstat"] {
-		t.Error("the form it is to find is not found")
+	for _, form := range []string{"sample.go zz t.lstat", "sample.go zzz t.names"} {
+		if !found[form] {
+			t.Errorf("the form it is to find is not found: %s", form)
+		}
+		delete(found, form)
 	}
-	delete(found, "sample.go zz t.lstat")
 	for _, at := range slices.Sorted(maps.Keys(found)) {
 		if mayFail[at] == "" {
 			t.Errorf("%s: it can fail, and the function has no error to return: return it, or say in mayFail why nothing is lost", at)
@@ -275,17 +277,25 @@ func notHere(info *types.Info, call ast.Expr) bool {
 	return of && info.Uses[f.Sel] == nil
 }
 
-// fails says whether an error is among the results of.
+// fails says whether an error is among the results of, or in one: as what a map or a list
+// holds, or as a field (R21-M1).
 func fails(of types.Type) bool {
-	isErr := func(t types.Type) bool { return t != nil && types.Identical(t, types.Universe.Lookup("error").Type()) }
-	tuple, ok := of.(*types.Tuple)
-	if !ok {
-		return isErr(of)
+	if of == nil {
+		return false
 	}
-	for v := range tuple.Variables() {
-		if isErr(v.Type()) {
-			return true
-		}
+	if tuple, ok := of.(*types.Tuple); ok {
+		return slices.ContainsFunc(slices.Collect(tuple.Variables()), func(v *types.Var) bool { return fails(v.Type()) })
+	}
+	if types.Identical(of, types.Universe.Lookup("error").Type()) {
+		return true
+	}
+	switch t := of.Underlying().(type) {
+	case *types.Map:
+		return fails(t.Elem())
+	case *types.Slice:
+		return fails(t.Elem())
+	case *types.Struct:
+		return slices.ContainsFunc(slices.Collect(t.Fields()), func(v *types.Var) bool { return fails(v.Type()) })
 	}
 	return false
 }

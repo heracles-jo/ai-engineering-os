@@ -706,14 +706,10 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 			content = func(sum string) ([]byte, bool) { return data, sum == want }
 		}
 		if err := d.put(c, content); err != nil {
-			// What a command began to write is ended, and not undone (journal.ended): where
-			// that is done, and the path holds what it was to hold, so is the command. (A
-			// file that was saved there in that instant is there again by then, and its
-			// user is told: owner decision 28.)
-			var stays *errNotUndone
-			if now, asked := d.t.here(p); errors.As(err, &stays) || asked != nil || now != want {
-				return false, unresolved(p, err)
-			}
+			// Also where the path holds what the scope has by now: whose file that is, and
+			// what became of the one that was there, the record says, not what it holds
+			// (R21-H1).
+			return false, unresolved(p, err)
 		}
 	}
 	if conflicting || waits {

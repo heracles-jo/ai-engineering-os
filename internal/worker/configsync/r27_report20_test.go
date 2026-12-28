@@ -497,10 +497,10 @@ func TestR27WhatIsHiddenIsHeldThereToo(t *testing.T) {
 	e.nothingPublished()
 }
 
-// Once the scope's file is in place, and what was there is taken out, --theirs is done, also
-// where what comes after it fails: what the command began is ended, never undone. Where that
-// cannot be, it says that it is not done, and the path waits until it is.
-func TestR27TheirsIsDoneOnceTheFileIsThere(t *testing.T) {
+// A --theirs whose writing fails says so, and the path waits until the command is given
+// again, also where the scope's file is in place by then: what was begun is ended, never
+// undone, but what the path holds says nothing of what else came of it (R21-H1).
+func TestR27TheirsThatFailedIsNotDone(t *testing.T) {
 	t.Parallel()
 	for _, always := range []bool{false, true} {
 		for _, agreed := range []bool{true, false} {
@@ -534,7 +534,7 @@ func TestR27TheirsIsDoneOnceTheFileIsThere(t *testing.T) {
 				if agreed && !failed {
 					t.Fatal("nothing failed: the test does not run what it names")
 				}
-				if waits := e.ledger(e.personal).marks("a.md"); (err != nil) != waits || waits != (always && failed) {
+				if waits := e.ledger(e.personal).marks("a.md"); (err != nil) != waits || waits != failed {
 					t.Errorf("it says %v, and the path waits %v", err, waits)
 				}
 				if got := fileHoldsOrNone(e.path("personal"), "a.md"); got != base["a.md"] {
@@ -570,8 +570,8 @@ func TestR27AReleaseThatLeavesAWordIsNone(t *testing.T) {
 	}
 }
 
-// What goes over to the name a file has now does not stay with the one it had: a revision
-// that is stopped right after the record was written leaves one name held, which is there.
+// What goes over to the name a file has now does not stay with the one it had: also after a
+// stop in the application of a revision one name is held, which is there.
 func TestR27WhatIsHeldIsHeldByTheNameItHas(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -591,9 +591,13 @@ func TestR27WhatIsHeldIsHeldByTheNameItHas(t *testing.T) {
 		defer func() { _ = recover() }()
 		_ = e.once()
 	}()
+	e.syncer.fault = nil
+	e.restart()
+	e.looks(2)
 	if held := e.heldNow(); !slices.Equal(held, []string{"H.md"}) {
 		t.Errorf("held %v", held)
 	}
+	e.nothingPublished()
 }
 
 // Which marks a look may take back: those it made, of a file the revision has, once the

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math/rand/v2"
 	"os"
 	"slices"
 	"strings"
@@ -89,19 +90,32 @@ func TestAMoveToANameThatWaitsIsNoRemoval(t *testing.T) {
 		}
 	}
 	type run struct {
-		start int // before which look; 3 is none
-		also  string
+		start    int // before which look; 3 is none
+		also     string
+		step, by string // of the application of that revision, where it fails or is stopped
 	}
+	const comes, fills = "a revision comes in", "a revision comes in and fills the names that waited"
 	var runs []run
 	for start := range 4 {
-		for _, also := range []string{"", "a revision comes in", "a file was never put here"} {
-			runs = append(runs, run{start, also})
+		for _, also := range []string{"", "a file was never put here", comes, fills} {
+			runs = append(runs, run{start: start, also: also})
+			for _, step := range []string{"journal", "stage", "commit", "after", "held", "record", "recorded", "unlink"} {
+				if strings.HasPrefix(also, comes) {
+					runs = append(runs, run{start, also, step, "stops"}, run{start, also, step, "fails"})
+				}
+			}
 		}
 	}
-	runs, _, _ = sampleOf(t, runs, 2)
-	for _, r := range runs {
+	runs, seed, all := sampleOf(t, runs, 24)
+	every := cells
+	for i, r := range runs {
 		start, also := r.start, r.also
-		t.Run(fmt.Sprintf("a start before look %d, %s", start, also), func(t *testing.T) {
+		cells := slices.Clone(every)
+		if !all {
+			rand.New(rand.NewPCG(seed, uint64(i)+1)).Shuffle(len(cells), func(i, j int) { cells[i], cells[j] = cells[j], cells[i] })
+			cells = cells[:24]
+		}
+		t.Run(fmt.Sprintf("a start before look %d, %s; %q %s", start, also, r.step, r.by), func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t)
 			e.plane.scopes = []*Scope{e.personal}
@@ -142,16 +156,33 @@ func TestAMoveToANameThatWaitsIsNoRemoval(t *testing.T) {
 				}
 				e.does(move)
 			}
-			if also == "a revision comes in" {
-				e.plane.publish(e.personal, with(base, "z.md", "z2\n"))
+			if strings.HasPrefix(also, comes) {
+				next := with(base, "z.md", "z2\n")
+				for _, c := range cells {
+					if h := "h" + c.id; also == fills && !strings.Contains(c.to, "other case") {
+						next[h] = "of another PC\n"
+					} else if also == fills && !insensitive(t) { // else it is in conflict there (BL-301)
+						next[h+".md"] = "of another PC\n"
+					}
+				}
+				e.plane.publish(e.personal, next)
 			}
-			for look := range 7 {
+			// A look that ended before it had seen where the file is says nothing of it: what
+			// is moved and deleted before one has is deleted.
+			seen := 0
+			if r.step != "" {
+				seen = 1
+			}
+			for look := range 7 + seen {
 				if look == start {
 					e.restart()
 				}
-				e.someLooks(1)
+				if look == 0 {
+					e.fails(r.step, r.by == "stops")
+				}
+				e.stoppable(func() { e.someLooks(1) })
 				for _, c := range cells {
-					if c.after == look {
+					if c.after+seen == look {
 						e.goesOnWith(c)
 					}
 				}
@@ -172,6 +203,32 @@ func TestAMoveToANameThatWaitsIsNoRemoval(t *testing.T) {
 			}
 		})
 	}
+}
+
+// fails has the next step of that name fail, or the Worker stop there.
+func (e *env) fails(step string, stops bool) {
+	e.syncer.fault = func(at, _ string) error {
+		if at != step {
+			return nil
+		}
+		if e.syncer.fault = nil; stops {
+			panic(crash{})
+		}
+		return errors.New("the disk said no")
+	}
+}
+
+// stoppable does it, and starts the Worker again where it was stopped.
+func (e *env) stoppable(do func()) {
+	defer func() {
+		if r := recover(); r != nil {
+			if _, ours := r.(crash); !ours {
+				panic(r)
+			}
+			e.restart()
+		}
+	}()
+	do()
 }
 
 func (e *env) goesOnWith(c movedCell) {

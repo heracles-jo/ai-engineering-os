@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"path"
 	"sort"
 	"strings"
 	"unicode"
@@ -91,18 +90,21 @@ func (l ledger) undecided(p string) bool {
 // goesOver has the record say of what is there now what it says of a name that is held,
 // or in conflict with its removal from the scope, and is not there as itself any more:
 // what was there has its name in another case now (ADR-016 decision 6; ADR-037 item 17),
-// or the name is a directory that could not be listed before. Nobody asked to publish
+// also where a revision has put a file of its own at the name since (Codex R16-M3), or
+// the name is a directory that could not be listed before. Nobody asked to publish
 // that. All that is there, under that name in any case or below it, is held but for the
-// files of the revision (Codex round 14, R15-H4), and the name says nothing more; but for
+// files of the revision (Codex round 14, R15-H4). The name itself then says nothing more,
+// and that the look decides, which ends a hold where it could see that (survey); but for
 // a directory at that very name, which stays held, as behind anything else that stands
 // there: what waits may come back (a branch with a directory of that name, and back).
 // What the first look that listed the directory found in it has a word of its own from
 // then on, and what comes later is as any new file (whyCase).
 //
-// files are the names of what is no directory, dirs the directories that were listed, and
-// of the names unseen, and of what is below them, nothing is known: "not listed" is not
-// "gone" (Codex R17-H2).
-func (l *ledger) goesOver(files, dirs, unseen map[string]bool) (changed bool) {
+// files are the names of what is no directory, dirs the directories that were listed. It
+// is written down by the look alone, together with what it means for the files that are
+// gone (wentTo): a record that said first that a name waits, and was stopped there, let the
+// removal of the file that was moved to it go out as if it had waited before (M21-1).
+func (l *ledger) goesOver(files, dirs map[string]bool) (changed bool) {
 	names := maps.Clone(l.Held)
 	for p := range l.Conflicts {
 		if _, platform := l.Files[p]; !platform {
@@ -113,7 +115,8 @@ func (l *ledger) goesOver(files, dirs, unseen map[string]bool) (changed bool) {
 		}
 	}
 	for p := range names {
-		if _, there := files[p]; there {
+		_, platform := l.Files[p]
+		if _, there := files[p]; there && !platform {
 			continue
 		}
 		if dirs[p] && (!l.Held[p] || l.Why[p] == whyCase) {
@@ -138,20 +141,8 @@ func (l *ledger) goesOver(files, dirs, unseen map[string]bool) (changed bool) {
 				l.Held[q], changed = true, true
 			}
 		}
-		// (Below a directory that is not seen now it may be there as well: then it stays.)
-		if len(over) > 0 && l.Held[p] && !dirs[p] && !hiddenBy(unseen, path.Dir(p)) {
-			delete(l.Held, p)
-			changed = true
-		}
 	}
 	return changed
-}
-
-// allWaiting are the names of the record that are held or marked.
-func (l ledger) allWaiting() map[string]bool {
-	out := l.waiting()
-	maps.Copy(out, l.Held)
-	return out
 }
 
 // covers says whether the path p is the path at or is below it, under any

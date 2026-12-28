@@ -396,7 +396,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// cannot be listed is listed as such by the walk, and says nothing; Codex R15-H4
 	// in round 16.) A name of the revision, or one the user is to resolve, says that a
 	// directory stands there.
-	changed = l.goesOver(keys(found), dirs, unseen)
+	changed = l.goesOver(keys(found), dirs)
 	respelled := map[string]string{}                     // what the other files hold that have a name of the revision in another case
 	cased := make(map[string]bool, len(found)+len(dirs)) // the names the walk came by, but for their case
 	for _, names := range []map[string]bool{keys(found), dirs} {
@@ -499,11 +499,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	sort.Strings(lc.missing)
 
 	// A held file that is gone is no longer held, nor is one that is read at a
-	// name the revision has a file for: it is in place, or in conflict. This is
+	// name the revision has a file for: it is in place, or in conflict; unless it may
+	// be, in another case, in a directory that this look did not see. This is
 	// where a hold ends, by what was seen; else the user ends it (Add). A
 	// conflict is over when the file is what the revision has for it.
 	for p := range l.Held {
-		if _, platform := l.Files[p]; found[p] == absent || platform && found[p] != unsafe {
+		if _, platform := l.Files[p]; found[p] == absent || platform && found[p] != unsafe && !hiddenBy(unseen, p) {
 			delete(l.Held, p)
 			changed = true
 		}
@@ -565,7 +566,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		now, has := found[p], l.Files[p]
 		_, platform := l.Files[p]
 		_, conflicting := l.Conflicts[p]
-		if now == has || conflicting || now == absent || now == unsafe || l.Held[p] || l.waits(p) {
+		if now == has || conflicting || now == absent || now == unsafe || l.Held[p] && !platform || l.waits(p) {
 			continue
 		}
 		id, name, err := t.besides(p, nil, who)
@@ -595,9 +596,11 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	sort.Strings(paths)
 
-	// The names that wait and hold something, for the removals (wentTo); and of
-	// those that wait since this look the content. What a removal goes out with is
-	// judged after everything else of this look (fitting).
+	// The names that wait and hold something, for the removals (wentTo); and the
+	// content of those that wait since the last look that came this far, which says of
+	// each that it is held (why): an application may have said so since then, and have
+	// been stopped (M21-1). Of a mark nothing says since when it is there. What a removal
+	// goes out with is judged after everything else of this look (fitting).
 	var wait []string
 	since, moved := map[string]string{}, map[string]string{}
 	lc.needs = map[string][]need{}
@@ -605,7 +608,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		if found[p] == absent || !l.holdsBack(p) {
 			continue
 		}
-		if wait = append(wait, p); !t.waited[p] && since[found[p]] == "" {
+		if wait = append(wait, p); t.why[p] != whyHeld && since[found[p]] == "" {
 			since[found[p]] = p
 		}
 	}
@@ -803,7 +806,7 @@ type sighting struct {
 // at which the file is now that the revision has at p and that is gone from there,
 // "" for none: one with its identity, which it had not when the file was at p (that
 // is a hard link, and p was deleted). In the first look after a start nothing is
-// remembered: then it is one that waits since this look and has the content the
+// remembered: then it is one that waits since the look before and has the content the
 // revision has at p (alike).
 func (t tree) wentTo(p string, wait []string, alike string) string {
 	was, seen := t.last[p]
