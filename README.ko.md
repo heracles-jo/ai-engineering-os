@@ -436,6 +436,7 @@ pull request는 [AGENTS.md](AGENTS.md)의 조건이 모두 충족될 때에만 �
 - 2026-12-24의 [P1 gate 보고서](context/gates/P1_GATE.md)는 exit criteria 열아홉 가운데 열여섯을 충족으로 평가합니다. 이는 작성 쪽의 평가이며 gate는 다시 판정합니다.
 - gate 전에 남은 것: task P1-003J의 동기화 데이터 안전성 수정([pull request #50](https://github.com/heracles-jo/ai-engineering-os/pull/50), 리뷰 중), merge된 code로 두 장비의 동기화와 자원 사용을 다시 측정하는 것, 그리고 다시 평가한 gate 보고서를 지금의 `main`에 대어 보는 독립 리뷰 둘([ADR-038](docs/adr/ADR-038.md)).
 - 정책 30개의 수용 시험([`evals/CASES.json`](evals/CASES.json)): `PASSED` 1, `PARTIAL` 11, `NOT_RUN` 18. `NOT_RUN` 가운데 열일곱은 P2 이후에 처음 도입되는 것입니다.
+- [backlog](context/BACKLOG.yaml)의 BL-296을 해결하고 검증할 때까지 설정 동기화는 개발과 검증에만 쓰며, 운영 환경, 민감한 설정, 실사용자의 데이터에는 쓰지 않습니다(2026-12-28의 [소유자 결정](context/audits/2026-12-28_OWNER_DECISION_32.md)): Worker가 보류한 파일이 잠깐 없어졌다가 돌아오면 묻지 않고 다른 장비에 게시될 수 있고, 그 내용은 revision 이력에 남습니다.
 - 연결된 AI provider는 없으며, 운영 환경에 배포한 것도 없습니다.
 
 현재 기록: [`context/PROJECT_STATUS.md`](context/PROJECT_STATUS.md)(이력), [`context/ACTIVE_TASKS.yaml`](context/ACTIVE_TASKS.yaml)(task), [`context/HANDOFF.md`](context/HANDOFF.md)(인계), [`context/BACKLOG.yaml`](context/BACKLOG.yaml)(알려진 한계와 미룬 작업).

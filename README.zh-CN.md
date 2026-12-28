@@ -436,6 +436,7 @@ flowchart TD
 - 2026-12-24 的 [P1 gate 报告](context/gates/P1_GATE.md)评估 19 项 exit criteria 中有 16 项已满足。这是编写方的评估，gate 将重新判定。
 - gate 之前尚未完成的工作：task P1-003J 的同步数据安全性修复（[pull request #50](https://github.com/heracles-jo/ai-engineering-os/pull/50)，评审中），在合并后的 code 上重新测量两台机器的同步和资源占用，以及对照当前 `main` 对重新评估的 gate 报告进行的两项独立评审（[ADR-038](docs/adr/ADR-038.md)）。
 - 30 条策略的验收用例（[`evals/CASES.json`](evals/CASES.json)）：`PASSED` 1 个，`PARTIAL` 11 个，`NOT_RUN` 18 个。`NOT_RUN` 中有 17 个要到 P2 或更晚的阶段才首次适用。
+- 在 [backlog](context/BACKLOG.yaml) 的 BL-296 解决并验证之前，配置同步仅用于开发和验证，不得用于生产环境、敏感设置或真实用户的数据（2026-12-28 的[所有者决定](context/audits/2026-12-28_OWNER_DECISION_32.md)）：被 Worker 暂缓的文件如果短暂消失后又回来，可能会在未经询问的情况下发布到其他机器，并留在 revision 历史中。
 - 没有连接任何 AI provider，也没有任何内容部署到生产环境。
 
 当前记录：[`context/PROJECT_STATUS.md`](context/PROJECT_STATUS.md)（日志）、[`context/ACTIVE_TASKS.yaml`](context/ACTIVE_TASKS.yaml)（task）、[`context/HANDOFF.md`](context/HANDOFF.md)（交接）、[`context/BACKLOG.yaml`](context/BACKLOG.yaml)（已知限制和延后的工作）。

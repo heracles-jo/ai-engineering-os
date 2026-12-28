@@ -436,6 +436,7 @@ pull request は、[AGENTS.md](AGENTS.md) の条件がすべて満たされた�
 - 2026-12-24 の [P1 gate 報告書](context/gates/P1_GATE.md)は、exit criteria 19 項目のうち 16 項目を充足と評価しています。これは作成側の評価で、gate は改めて判定されます。
 - gate の前に残っているもの：task P1-003J の同期データ安全性の修正（[pull request #50](https://github.com/heracles-jo/ai-engineering-os/pull/50)、レビュー中）、merge 後の code で 2 台のマシンの同期とリソース使用量を測り直すこと、そして再評価した gate 報告書を現在の `main` に照らして読む二つの独立レビュー（[ADR-038](docs/adr/ADR-038.md)）。
 - 30 の方針の受け入れテスト（[`evals/CASES.json`](evals/CASES.json)）：`PASSED` 1、`PARTIAL` 11、`NOT_RUN` 18。`NOT_RUN` のうち 17 件は P2 以降で初めて対象になるものです。
+- [backlog](context/BACKLOG.yaml) の BL-296 が解決され検証されるまで、設定の同期は開発と検証だけに使い、本番環境、機密性のある設定、実ユーザーのデータには使いません（2026-12-28 の[所有者の決定](context/audits/2026-12-28_OWNER_DECISION_32.md)）：Worker が保留しているファイルは、一時的になくなって戻ると確認なしに他のマシンへ公開されることがあり、その内容は revision の履歴に残ります。
 - 接続されている AI provider はなく、本番環境に配備したものもありません。
 
 現在の記録：[`context/PROJECT_STATUS.md`](context/PROJECT_STATUS.md)（履歴）、[`context/ACTIVE_TASKS.yaml`](context/ACTIVE_TASKS.yaml)（task）、[`context/HANDOFF.md`](context/HANDOFF.md)（引き継ぎ）、[`context/BACKLOG.yaml`](context/BACKLOG.yaml)（既知の制約と先送りした作業）。
