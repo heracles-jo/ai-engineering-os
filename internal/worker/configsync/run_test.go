@@ -1853,7 +1853,7 @@ func TestAnApplicationThatFailsIsTriedAtTheInterval(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	e.plane.publish(e.personal, map[string]string{"poem.md": poemBase, "x.md": "x1\n"})
-	e.plane.publish(e.shared, map[string]string{"team.md": "t0\n"})
+	e.plane.publish(e.shared, map[string]string{"team.md": "t0\n", "saved.md": "s\n"})
 	e.looks(2)
 	other := e.peer()
 	other.mustOnce()
@@ -1901,17 +1901,21 @@ func TestAnApplicationThatFailsIsTriedAtTheInterval(t *testing.T) {
 		}
 	})
 	// Saves in the shared scope, and new revisions of it, all the while:
-	// each makes the Worker look, and none tries the failed head again.
+	// each makes the Worker look, and none tries the failed head again. What is
+	// saved is not the file the revisions change: one that is touched between the
+	// reading and the exchange is not replaced (apply.changed_meanwhile), and a
+	// disk that takes as long to flush in between as a save is apart from the next
+	// lets none of them be applied. It is this test that saves that often.
 	step, last := 0, ""
 	stop := activity(t, func() error {
 		step++
 		if step%25 == 0 {
 			last = fmt.Sprintf("t%d\n", step)
-			r.count(func() int { e.plane.publish(e.shared, map[string]string{"team.md": last}); return 0 })
+			r.count(func() int { e.plane.publish(e.shared, map[string]string{"team.md": last, "saved.md": "s\n"}); return 0 })
 			return nil
 		}
 		at := time.Now().Add(time.Duration(step) * time.Second)
-		if err := os.Chtimes(e.path("shared/team.md"), at, at); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := os.Chtimes(e.path("shared/saved.md"), at, at); err != nil {
 			return err
 		}
 		return nil
@@ -1959,7 +1963,7 @@ func TestAnApplicationThatFailsIsTriedAtTheInterval(t *testing.T) {
 		t.Fatalf("published %v", got)
 	}
 	other.mustOnce()
-	other.wantFiles(map[string]string{"personal/poem.md": poemBoth, "personal/x.md": "x1\n", "shared/team.md": last})
+	other.wantFiles(map[string]string{"personal/poem.md": poemBoth, "personal/x.md": "x1\n", "shared/team.md": last, "shared/saved.md": "s\n"})
 }
 
 // The memory of a failed application, look by look: the same head is not
