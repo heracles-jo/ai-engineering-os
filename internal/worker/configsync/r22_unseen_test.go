@@ -231,3 +231,47 @@ func TestR22WhatGoesWhileItsDirectoryIsWalkedStaysHeld(t *testing.T) {
 		})
 	}
 }
+
+// A limit (ADR-037, 37), where the file system tells d and D apart: a D that
+// cannot be listed may be what d was, so the removal of d/k.md waits for it, though
+// d is there and was listed without it. The status names both, and either way out
+// ends it: D can be listed, or is not there any more.
+func TestR23AnUnlistedNeighbourKeepsARemovalBack(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("as root every directory can be listed")
+	}
+	if insensitive(t) {
+		t.Skip("d and D are one directory here")
+	}
+	for name, out := range map[string]func(e *env) error{
+		"it can be listed": func(e *env) error { return os.Chmod(e.path("personal/D"), 0o755) },
+		"it is moved out": func(e *env) error {
+			return errors.Join(os.Chmod(e.path("personal/D"), 0o755), os.Rename(e.path("personal/D"), e.path("away")))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, map[string]string{"z.md": "z\n", "d/k.md": "K\n", "d/l.md": "L\n"})
+			e.looks(2)
+			e.does(func(e *env) error { return os.Mkdir(e.path("personal/D"), 0) })
+			t.Cleanup(func() { _ = os.Chmod(e.path("personal/D"), 0o755) })
+			e.looks(2)
+			e.remove("personal/d/k.md")
+			e.looks(4)
+			e.restart()
+			e.looks(3)
+			e.nothingPublished()
+			if why := e.unsynced(); why["D"] != whyUnsafe || why["d/k.md"] != whyUnsafe {
+				t.Errorf("the status says %v", why)
+			}
+			e.does(out)
+			e.looks(3)
+			if n := len(e.plane.published); n != 1 || !maps.Equal(e.plane.sentFiles(t, 0), map[string]string{"z.md": "z\n", "d/l.md": "L\n"}) {
+				t.Errorf("%d revisions were sent once it could be told, want the removal; the status says %v", n, e.unsynced())
+			}
+		})
+	}
+}
