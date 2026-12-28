@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -22,18 +21,25 @@ type KeptItem struct {
 	// Path is the path of the scope it was at, and At where it is now, in
 	// full.
 	Path, At string
-	// Dir says it is a directory, with what is in it.
-	Dir bool
+	// In is the directory of the kept one that was made for this keeping, in full,
+	// "" for what is not in one. Everything below it is at the path it had in the
+	// scope: that is so whichever of the levels on the way was moved, a file, or a
+	// directory with what is in it. Which it was nothing says (Codex R9-H2).
+	In string
+	// Dir says it is a directory: one that holds nothing, or cannot be read
+	// (Unread). While one cannot be, no change of a file with a second name is sent:
+	// it may be a file in there (whoWaits).
+	Dir, Unread bool
 	// Late says it is a file the Worker had taken away (Taken), and that a
 	// program seems to have written it after that (writtenSince: a hint).
 	Late bool
 	// Same says it is no copy: the file has another name too, in the directory
-	// as a rule, and what is written under one is in both (keepName).
+	// as a rule, and what is written under one is in both (nameTaken).
 	Same bool
 	// Known says, of a file with another name (Same), that this one is the
 	// Worker's: by it the Worker knows a file it took back, whatever the user
-	// calls it, and does not publish it. Without it that file is a new one under
-	// its next name.
+	// calls it, and does not publish it (whoWaits). Without it that file is a new
+	// one under its next name.
 	Known bool
 	// Waits says it is in the staging directory of an application that did not
 	// end: the Worker puts it back, or keeps it, when it looks next.
@@ -87,6 +93,7 @@ func keptIn(target string) ([]KeptItem, Taken) {
 			if err != nil {
 				// (d is nil where nothing could be asked of it: Codex R17-M1.)
 				add(rel, at, d != nil && d.IsDir(), false)
+				items[len(items)-1].Unread = known
 				return nil
 			}
 			if d.IsDir() {
@@ -113,22 +120,22 @@ func keptIn(target string) ([]KeptItem, Taken) {
 		})
 		return found
 	}
-	// one is what stands at the path p of the scope, now at at: below a
-	// directory that holds nothing but another, or questions, it is what is in it.
-	var one func(p, at string, d fs.DirEntry)
-	one = func(p, at string, d fs.DirEntry) {
+	// each adds what is at p, below the directory in of one keeping: a directory
+	// is what is in it, but for one that holds nothing or cannot be read.
+	var each func(in, p string, d fs.DirEntry)
+	each = func(in, p string, d fs.DirEntry) {
+		at, unread := filepath.Join(in, p), false
 		asks(at)
 		if d.IsDir() {
-			in, err := os.ReadDir(at)
-			if err == nil && questions(at, in) {
+			below, err := os.ReadDir(at)
+			unread = err != nil
+			if err == nil && questions(at, below) {
 				taken.Asked = append(taken.Asked, at)
 				return
 			}
-			if err == nil && (len(in) == 1 || len(in) > 1 && !slices.ContainsFunc(in, func(d fs.DirEntry) bool {
-				return !strings.HasPrefix(d.Name(), probePrefix)
-			})) {
-				for _, d := range in {
-					one(path.Join(p, d.Name()), filepath.Join(at, d.Name()), d)
+			if err == nil && len(below) > 0 {
+				for _, d := range below {
+					each(in, filepath.Join(p, d.Name()), d)
 				}
 				return
 			}
@@ -138,6 +145,7 @@ func keptIn(target string) ([]KeptItem, Taken) {
 			return
 		}
 		add(p, at, d.IsDir(), false)
+		items[len(items)-1].In, items[len(items)-1].Unread = in, unread
 		items[len(items)-1].Same = err == nil && namesOf(info) > 1
 	}
 	top := filepath.Join(target, asideDir)
@@ -152,6 +160,7 @@ func keptIn(target string) ([]KeptItem, Taken) {
 	}
 	if err != nil || !info.IsDir() {
 		add(asideDir, top, err == nil && info.IsDir(), false)
+		items[len(items)-1].Unread = err != nil
 		return items, taken
 	}
 	for _, d := range entries {
@@ -166,6 +175,7 @@ func keptIn(target string) ([]KeptItem, Taken) {
 		case errors.Is(err, fs.ErrNotExist):
 		case err != nil || !d.IsDir():
 			add(d.Name(), at, d.IsDir(), false)
+			items[len(items)-1].Unread = err != nil && name != removedDir
 		case name == withdrawnDir:
 			if took(at, true) {
 				taken.Dirs = append(taken.Dirs, at)
@@ -180,7 +190,7 @@ func keptIn(target string) ([]KeptItem, Taken) {
 			}
 		default:
 			for _, was := range in {
-				one(was.Name(), filepath.Join(at, was.Name()), was)
+				each(at, was.Name(), was)
 			}
 		}
 	}
@@ -239,13 +249,12 @@ func (t tree) waitingItems(j *journal) []KeptItem {
 	return out
 }
 
-// hindered says, for the status, what in the scope's directory keeps an
-// application from ending that the Worker would end at its next look, where a
-// person has to do something about it: nothing can be kept (the Worker deletes
-// nothing instead), or, where the application j is undone (undone), a directory
-// cannot be listed, so that nobody can tell whether a file it took back has a
-// name there (elsewhere), or such a file is there under one name alone, and the
-// Worker had none of its own on it so far (keepName). "" where nothing does.
+// hindered says, for the status, what in the scope's directory keeps the
+// application j from ending, where a person has to do something about it: nothing
+// can be kept (the Worker deletes nothing instead), or, where j is undone (undone),
+// a file it took back is there under another name, and the Worker has none of its
+// own on it so far, or nobody can tell (nameless, which the ending goes by). "" for
+// nothing that can be seen here.
 func (t tree) hindered(j *journal, undone bool) string {
 	in := func(name string) string { return filepath.Join(t.root.Name(), filepath.FromSlash(name)) }
 	for _, dir := range []string{asideDir, removedDir, withdrawnDir} {
@@ -263,35 +272,27 @@ func (t tree) hindered(j *journal, undone bool) string {
 	if !undone {
 		return ""
 	}
-	made := map[string]bool{}
-	for p, st := range j.Steps {
-		if _, err := t.lstat(p); st != nil && errors.Is(err, fs.ErrNotExist) {
-			for _, o := range st.Own {
-				made[o.ID] = true
-			}
+	d, err := t.openStaging()
+	if d != nil {
+		defer d.close()
+	}
+	var files []takenAlias
+	if err == nil {
+		files, err = t.nameless(j, d)
+	}
+	if err != nil {
+		return strings.TrimPrefix(err.Error(), "configsync: ") + " (in " + t.root.Name() + "). The Worker publishes nothing before it can tell: let its user list that directory, or move it out"
+	}
+	var names []string
+	for _, f := range files {
+		for _, name := range f.names {
+			names = append(names, in(name))
 		}
 	}
-	shut, alone := "", ""
-	_ = fs.WalkDir(t.root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil && shut == "" && errors.Is(err, fs.ErrPermission):
-			shut = name
-		case err == nil && d.IsDir() && name != "." && ownName(name):
-			return fs.SkipDir
-		case err == nil && len(made) > 0 && d.Type().IsRegular():
-			if info, err := d.Info(); err == nil && made[fileID(info)] && namesOf(info) == 1 {
-				alone = name
-			}
-		}
-		return nil
-	})
-	if shut == "" && alone != "" {
-		return in(alone) + " is a file it took back, under another name. The Worker holds it back once it has a name of its own on it, a hard link in " + in(withdrawnDir) + ". If this stays so after the next look, the file system gives it none: move the file out of the directory"
-	}
-	if shut == "" {
+	if len(names) == 0 {
 		return ""
 	}
-	return in(shut) + " cannot be listed, so the Worker may not be able to tell whether a file it took back has another name there, and publishes nothing before it can: let the Worker's user list that directory, or move it out"
+	return strings.Join(names, " and ") + ": a file it took back, under another name. The Worker holds it back once it has a name of its own on it, a hard link in " + in(withdrawnDir) + ". If this stays so after the next look, the file system gives it none: move the file out of the directory, under each of these names"
 }
 
 // keptOf is what is in the directory target of a scope and not at its path:

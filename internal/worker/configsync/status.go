@@ -346,13 +346,17 @@ func waitingIn(scopeID, kind, dir, target string, root *os.Root) (string, error)
 		l, err := loadLedger(dir, scopeID, kind)
 		why := t.hindered(j, kind == "user" && err == nil && !j.ended(l))
 		if why == "" {
-			return "", nil
+			return leftover, nil
 		}
 		return "configsync: an application that did not end waits: " + why + ". Nothing is done in this scope until then; the Worker goes on at its next look", nil
 	}
 	sort.Strings(paths)
 	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew). Nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut, nil
 }
+
+// leftover is what the status says of a journal of which nothing here says why it
+// is left: it says something of every one.
+const leftover = "configsync: the journal of an application is left: the Worker takes it up when it looks next, and does nothing else in this scope before. If this is still said after that, its log names what stops it (cause): docs/runbooks/RECOVERY.md"
 
 // waitingCopy says, for the status, of the journal j left under dir which
 // copy of an edit made here cannot be read or is not what was written
@@ -602,7 +606,7 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 		waiting, err := refusedDir(scopeID, kind, dir, target)
 		refused := errors.As(err, &u)
 		kept, taken, untold := keptOf(dir, target)
-		if err == nil && waiting == "" {
+		if err == nil && (waiting == "" || waiting == leftover) {
 			err = untold // else that is the answer already
 		}
 		if err == nil && waiting == "" && len(kept) == 0 && taken.Files == 0 && len(taken.Asked) == 0 {

@@ -71,11 +71,11 @@ var movedToWhatWaits = map[string]struct {
 		}, to: "r.md"},
 }
 
-// The removal of a file waits as long as the file is here under a name that is
-// held, whatever that is held for: else the other PCs lose a file its user only
-// moved, and nobody there is told. The status says so. Added, the file and the
-// removal go out in one revision; moved back, nothing has happened; deleted
-// under its new name, the removal goes. (Codex R9-M3's finder, X20-1.)
+// The removal of a file that was moved to a name that is held, whatever that is held
+// for, waits for its user: else the other PCs lose a file that was only moved, and
+// nobody there is told. The old path is marked. With --mine the removal goes out,
+// whatever became of the file meanwhile (it was added, or deleted); moved back as it
+// was, nothing has happened, and the mark ends. (Codex R9-M3's finder, X20-1.)
 func TestR21ARemovalWaitsForWhereTheFileIsHeld(t *testing.T) {
 	t.Parallel()
 	since := map[string]func(e *env, at string) error{
@@ -160,7 +160,14 @@ func TestR21ARemovalWaitsForWhereTheFileIsHeld(t *testing.T) {
 							t.Fatal(err)
 						}
 						e.looks(4)
-						mine()
+						if holds == "Q\n" { // nothing has happened, and nobody has anything to decide
+							e.nothingPublished()
+							if u := e.unsure(e.personal); len(u) != 0 {
+								t.Errorf("still marked: %v", u)
+							}
+						} else {
+							mine()
+						}
 						for i := range e.plane.published { // an edit goes out as one
 							if got := e.plane.sentFiles(t, i); got["q.md"] != holds {
 								t.Errorf("published %v", got)

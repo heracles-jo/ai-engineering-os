@@ -61,7 +61,7 @@ func TestR14TheStatusSaysWhyItCannotTellWhatAnApplicationWaitsFor(t *testing.T) 
 			if failed < 2 {
 				t.Fatalf("%d questions: the test does not run what it names", failed)
 			}
-			if st := e.asked(sc(e)); st.Unasked || st.Waiting != "" {
+			if st := e.asked(sc(e)); st.Unasked || st.Waiting != leftover {
 				t.Errorf("nothing fails: %+v", st)
 			}
 			log := filepath.Join(e.recordsOf(sc(e)), logFile)

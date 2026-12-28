@@ -347,38 +347,39 @@ func TestDescribeRollback(t *testing.T) {
 func TestDescribeKept(t *testing.T) {
 	var many []configsync.KeptItem
 	for i := range 23 {
-		many = append(many, configsync.KeptItem{Path: fmt.Sprintf("f%02d.md", i), At: fmt.Sprintf("/s/shared/.aeos-kept/1-0/f%02d.md", i)})
+		many = append(many, configsync.KeptItem{Path: fmt.Sprintf("d/f%02d.md", i), At: fmt.Sprintf("/s/shared/.aeos-kept/1-0/d/f%02d.md", i), In: "/s/shared/.aeos-kept/1-0"})
 	}
+	// Each keeping is named, however much was kept in another.
+	many = append(many, configsync.KeptItem{Path: "k.md", At: "/s/shared/.aeos-kept/2-0/k.md", In: "/s/shared/.aeos-kept/2-0"})
 	scopes := []configsync.ScopeStatus{
 		{Name: "personal", Seq: 2, Files: 3, Kept: []configsync.KeptItem{
 			{Path: "a.md", At: "/s/personal/.aeos-tmp/held-0-1", Dir: true, Waits: true},
-			{Path: "d/k.md", At: "/s/personal/.aeos-kept/7-0/d/k.md", Dir: true},
+			{Path: "d/k.md", At: "/s/personal/.aeos-kept/7-0/d/k.md", In: "/s/personal/.aeos-kept/7-0", Dir: true},
 			{Path: "n.md", At: "/s/personal/.aeos-kept/removed/8/n.md", Late: true},
-			{Path: "s.md", At: "/s/personal/.aeos-kept/9-0/s.md", Same: true},
+			{Path: "s.md", At: "/s/personal/.aeos-kept/9-0/s.md", In: "/s/personal/.aeos-kept/9-0", Same: true},
 		}, Taken: configsync.Taken{Files: 2, Bytes: 70, Dirs: []string{"/s/personal/.aeos-kept/removed", "/s/personal/.aeos-kept/withdrawn"}}},
 		{Name: "shared", Seq: 1, Files: 1, Kept: many},
 	}
 	var out bytes.Buffer
 	describeConfig(&out, scopes)
 	want := "Configuration, personal scope: revision 2 (3 files), 4 kept aside ('config status' says where)\n" +
-		"Configuration, shared scope: revision 1 (1 files), 23 kept aside ('config status' says where)\n"
+		"Configuration, shared scope: revision 1 (1 files), 24 kept aside ('config status' says where)\n"
 	if out.String() != want {
 		t.Errorf("status:\n%s\nwant:\n%s", out.String(), want)
 	}
 	out.Reset()
 	describeChanges(&out, scopes[:1])
 	want = "  not put back yet, of personal: a.md is at /s/personal/.aeos-tmp/held-0-1 (a directory)\n" +
-		"  kept aside, of personal: d/k.md is at /s/personal/.aeos-kept/7-0/d/k.md (a directory)\n" +
 		"  written, it seems, after it was taken away, of personal: n.md is at /s/personal/.aeos-kept/removed/8/n.md\n" +
+		"  kept aside, of personal: d/k.md is at /s/personal/.aeos-kept/7-0/d/k.md (a directory)\n" +
 		"  kept aside, but no copy (the same file has another name, and what is written there is here too), of personal: s.md is at /s/personal/.aeos-kept/9-0/s.md\n" +
 		"  An application did not end. When the Worker looks next it puts back what is not put back yet, or keeps it aside.\n" +
-		"  Where a path kept aside has a directory in it, that directory may be what was moved, with only this in it.\n" +
-		"  What is kept aside is yours: the Worker neither puts it back nor deletes it. Copy back what you want, then delete it there.\n" +
+		"  What is kept aside is yours: the Worker neither puts it back nor deletes it. Below a directory of .aeos-kept that is named by a time, everything is at the path it had. Copy back what you want, then delete it there.\n" +
 		"  2 file(s) (70 bytes) that were removed or taken back are still in /s/personal/.aeos-kept/removed and /s/personal/.aeos-kept/withdrawn. The Worker does not delete them; delete them when you do not need them.\n"
 	if out.String() != want {
 		t.Errorf("config status:\n%s\nwant:\n%s", out.String(), want)
 	}
-	// Nothing in it to copy back, or that may be a directory above.
+	// Nothing in it to copy back.
 	out.Reset()
 	describeKept(&out, configsync.ScopeStatus{Name: "personal", Kept: []configsync.KeptItem{{Path: "d/s.md", At: "/s", Same: true}}})
 	if n := strings.Count(out.String(), "\n"); n != 1 {
@@ -388,7 +389,7 @@ func TestDescribeKept(t *testing.T) {
 	out.Reset()
 	describeKept(&out, configsync.ScopeStatus{Name: "personal", Kept: []configsync.KeptItem{{Path: "n.md", At: "/s/n.md", Same: true, Known: true}}})
 	want = "  no copy, but the name by which the Worker knows a file it took back, of personal: n.md is at /s/n.md\n" +
-		"  A file the Worker took back has another name too. Under a name in the directory it is not published by itself, nor is what is written into it, as long as the Worker's name for it is there: 'config add <path>' publishes it where it is held back, 'config resolve --mine <path>' where it is uncertain. Do not delete the Worker's name before that: without it the file is published once you rename it. If its other name is outside the directory, nothing waits here and the Worker's name may be deleted: the file is a new one then, if you move it in.\n"
+		"  A file the Worker took back has another name too. Under a name in the directory it is not published by itself, nor is what is written into it: 'config add <path>' publishes it where it is held back, 'config resolve --mine <path>' where it is uncertain, and makes it a file of its own. Do not delete the Worker's name while such a path waits: without it the file is published once you rename it. If its other name is outside the directory, nothing waits here and the Worker's name may be deleted: the file is a new one then, if you move it in.\n"
 	if out.String() != want {
 		t.Errorf("of the Worker's name for a file:\n%s\nwant:\n%s", out.String(), want)
 	}
@@ -402,7 +403,7 @@ func TestDescribeKept(t *testing.T) {
 	}
 	out.Reset()
 	describeChanges(&out, scopes[1:])
-	if n := strings.Count(out.String(), "kept aside, of shared"); n != 20 || !strings.Contains(out.String(), "\n  and 3 more, in .aeos-kept of that directory\n") {
-		t.Errorf("%d of 23 are listed:\n%s", n, out.String())
+	if n := strings.Count(out.String(), "kept aside, of shared"); n != 21 || !strings.Contains(out.String(), "\n  and 3 more, below /s/shared/.aeos-kept/1-0\n") || !strings.Contains(out.String(), "k.md is at /s/shared/.aeos-kept/2-0/k.md\n") {
+		t.Errorf("%d of 24 are listed:\n%s", n, out.String())
 	}
 }

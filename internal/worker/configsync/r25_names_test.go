@@ -212,6 +212,65 @@ func TestR25NothingOfAFileGoesOutWhileAnotherNameOfItWaits(t *testing.T) {
 	}
 }
 
+// Where what waits cannot all be looked at, nobody can tell of a file with a second
+// name whether that is one of them. Its change is not sent, and it alone waits; the
+// status says of the file that it is not sent and, of the kept directory, what cannot
+// be read (Claude L18-5). Once it can be, the change goes out as any.
+func TestR25WhatCannotBeAskedWaits(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root reads every directory")
+	}
+	for name, shut := range map[string]string{"in the kept directory": asideDir + "/1-0", "where a file is held": "h"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.write("personal/h/held.md", "held\n")
+			e.plane.publish(e.personal, map[string]string{"k.md": "K\n", "z.md": "z\n"})
+			e.looks(2)
+			e.write("personal/"+asideDir+"/1-0/kept.md", "kept\n")
+			for _, p := range []string{"k.md", "new.md"} {
+				if p == "new.md" {
+					e.write("personal/new.md", "")
+				}
+				if err := os.Link(e.path("personal/"+p), filepath.Join(e.outsideDir(), p)); err != nil {
+					t.Fatal(err)
+				}
+				e.write("personal/"+p, "written, with a backup outside\n")
+			}
+			e.write("personal/z.md", "written, with no other name\n")
+			at := e.path("personal/" + shut)
+			if err := os.Chmod(at, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(at, 0o755) })
+			e.looks(4)
+			sent, why := e.sentOf(), e.unsynced()
+			if sent["z.md"] != "written, with no other name\n" || sent["k.md"] != "K\n" || sent["new.md"] != "" {
+				t.Errorf("published %q", sent)
+			}
+			if why["k.md"] != whyUnsafe || why["new.md"] != whyUnsafe || len(e.unsure(e.personal)) != 0 {
+				t.Errorf("not sent %v, marked %v", why, e.unsure(e.personal))
+			}
+			said := false
+			for _, k := range e.asked(e.personal).Kept {
+				said = said || k.At == at && k.Unread
+			}
+			if said != (shut != "h") {
+				t.Errorf("the status says of what is kept: %+v", e.asked(e.personal).Kept)
+			}
+			if err := os.Chmod(at, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			e.looks(3)
+			if sent := e.sentOf(); sent["k.md"] != sent["new.md"] || sent["k.md"] != "written, with a backup outside\n" {
+				t.Errorf("then published %q", sent)
+			}
+		})
+	}
+}
+
 // The user moved a file while the Worker's version of it was at its path, and that
 // revision is taken back: the file waits under its new name, and the old path is the
 // user's to decide, or its removal would go out alone (Claude L18-2). Also where the

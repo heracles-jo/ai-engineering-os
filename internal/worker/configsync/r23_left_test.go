@@ -91,11 +91,17 @@ func TestR23WhatAStoppedQuestionLeftIsSaidToBeThat(t *testing.T) {
 				e.holds("personal/k.md", "K3\n")
 				items, taken := e.saysOf(e.personal)
 				if state == "a note in it" {
-					if len(taken.Asked) != 0 || len(items) != 1 || !strings.Contains(items[0].At, probePrefix) {
+					// (Each file in it is said, the note among them.)
+					note := slices.ContainsFunc(items, func(k KeptItem) bool { return strings.HasSuffix(k.Path, "/note.md") && fileHolds(t, k.At) == "mine\n" })
+					if len(taken.Asked) != 0 || !note || slices.ContainsFunc(items, func(k KeptItem) bool { return !strings.Contains(k.At, probePrefix) }) {
 						t.Errorf("step %d: the status says %+v, %+v", n, items, taken)
 					}
 					continue
 				}
+				// (Where the clock of the file system ticks slowly, a file that was written
+				// and taken back within one tick looks as if somebody had written it
+				// since: writtenSince says so of itself. Claude L18-6.)
+				items = slices.DeleteFunc(items, func(k KeptItem) bool { return k.Late && k.Path == "k.md" })
 				if len(items) != 0 || len(taken.Asked) != want || !slices.Equal(taken.Asked, slices.Concat(left(asideDir+"/*"), left(asideDir+"/*/"+tmpDir))) {
 					t.Errorf("step %d: the status says %+v, %+v", n, items, taken)
 				}

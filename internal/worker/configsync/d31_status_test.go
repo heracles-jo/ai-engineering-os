@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -38,6 +39,18 @@ func (e *env) saysOf(sc *Scope) ([]KeptItem, Taken) {
 		}
 	}
 	return nil, Taken{}
+}
+
+// saidWhole says that items tell of the directory with one.md and two.md in it, which
+// was at the path at, that it is at is: as a directory where it waits in the staging
+// one, else with each file in it, at the path it had.
+func saidWhole(items []KeptItem, at, is string) bool {
+	return slices.ContainsFunc(items, func(k KeptItem) bool { return k.Waits && k.Dir && k.Path == at && k.At == is }) ||
+		!slices.ContainsFunc([]string{"one.md", "two.md"}, func(name string) bool {
+			return !slices.ContainsFunc(items, func(k KeptItem) bool {
+				return !k.Waits && !k.Dir && k.Path == at+"/"+name && k.At == filepath.Join(is, name) && strings.HasPrefix(k.At, k.In+"/")
+			})
+		})
 }
 
 // A directory takes the path right before the move, and another file takes it
@@ -111,12 +124,9 @@ func TestD31ADirectoryMovedInTheInstantIsSaid(t *testing.T) {
 						if is == full {
 							return
 						}
-						for _, k := range items {
-							if k.Path == at && k.At == is && k.Dir {
-								return
-							}
+						if !saidWhole(items, at, is) {
+							t.Errorf("%s: the directory that was at %s is at %s, and the status says %+v", when, at, is, items)
 						}
-						t.Errorf("%s: the directory that was at %s is at %s, and the status says %+v", when, at, is, items)
 					}
 					said("at once")
 					e.restart()
@@ -213,7 +223,7 @@ func TestD31WhatWasAtTheNameOfTheMarkIsSaid(t *testing.T) {
 					}
 					return
 				}
-				if !slices.ContainsFunc(st.Kept, func(k KeptItem) bool { return k.Path == markFile && k.At == is && k.Dir }) {
+				if !saidWhole(st.Kept, markFile, is) {
 					t.Errorf("it is at %s, and the status says %+v", is, st)
 				}
 			}); stops < 1 {
@@ -343,7 +353,7 @@ func TestD31WhatKeepsAnApplicationFromEndingIsSaid(t *testing.T) {
 func TestR24WhatIsClearedWhileItIsReadIsNotListed(t *testing.T) {
 	t.Parallel()
 	files := []string{"a.md", "1-0/d/k.md", "1-0/d/l.md", "1-0/one/x.md", "1-0/s.md", "removed/2/r.md", "withdrawn/n.md"}
-	all := []string{"a.md", "d", "n.md", "one/x.md", "r.md", "s.md"}
+	all := []string{"a.md", "d/k.md", "d/l.md", "n.md", "one/x.md", "r.md", "s.md"}
 	for _, c := range []struct {
 		at    string   // what the user does it to, before the status asks for it
 		lacks []string // of all, what is said no more
@@ -351,8 +361,8 @@ func TestR24WhatIsClearedWhileItIsReadIsNotListed(t *testing.T) {
 	}{
 		{"", all, asideDir},
 		{"a.md", []string{"a.md"}, ""},
-		{"1-0", []string{"d", "one/x.md", "s.md"}, "1-0"},
-		{"1-0/d", []string{"d"}, "d"},
+		{"1-0", []string{"d/k.md", "d/l.md", "one/x.md", "s.md"}, "1-0"},
+		{"1-0/d", []string{"d/k.md", "d/l.md"}, "d"},
 		{"1-0/one", []string{"one/x.md"}, "one"},
 		{"1-0/one/x.md", []string{"one/x.md"}, ""},
 		{"1-0/s.md", []string{"s.md"}, ""},
@@ -445,4 +455,52 @@ func TestR22WhatWasRemovedCannotBeLookedAt(t *testing.T) {
 			}
 		}
 	})
+}
+
+// What is kept is said by the path it had, the same whether it was a file that was
+// moved, or a directory above it with that in it: below the directory of one keeping
+// everything is where it was in the scope (Codex R9-H2). So a person puts back all of
+// it, and loses nothing by not knowing which it was.
+func TestR25WhatWasKeptTogetherIsSaidFileByFile(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ files, empty []string }{
+		"a file":                                {files: []string{"k.md"}},
+		"a file in directories":                 {files: []string{"a/b/k.md"}},
+		"a directory with one":                  {files: []string{"d/k.md"}},
+		"a directory with two":                  {files: []string{"d/k.md", "d/l.md"}},
+		"a directory with directories":          {files: []string{"d/e/k.md", "d/f/l.md", "d/m.md"}, empty: []string{"d/none"}},
+		"a directory with nothing in it":        {empty: []string{"d"}},
+		"a directory with one and an empty one": {files: []string{"d/k.md"}, empty: []string{"d/none"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			in := filepath.Join(dir, asideDir, "1798000000000000000-0")
+			want := map[string]bool{}
+			for _, p := range c.files {
+				at := filepath.Join(in, p)
+				if err := errors.Join(os.MkdirAll(filepath.Dir(at), 0o755), os.WriteFile(at, []byte("x\n"), 0o644)); err != nil {
+					t.Fatal(err)
+				}
+				want[p] = false
+			}
+			for _, p := range c.empty {
+				if err := os.MkdirAll(filepath.Join(in, p), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				want[p] = true
+			}
+			items, _ := keptIn(dir)
+			got := map[string]bool{}
+			for _, k := range items {
+				got[k.Path] = k.Dir
+				if k.In != in || k.At != filepath.Join(in, k.Path) {
+					t.Errorf("%+v is not at the path it had, below %s", k, in)
+				}
+			}
+			if !maps.Equal(got, want) {
+				t.Errorf("the status says %v, want %v", got, want)
+			}
+		})
+	}
 }

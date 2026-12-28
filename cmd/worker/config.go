@@ -465,57 +465,71 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 	}
 }
 
-// keptShown is how many things kept aside are listed for a scope.
+// keptShown is how many files are listed of one keeping, and of the rest.
 const keptShown = 20
 
 // describeKept lists what of the user's is in the scope's directory and not at
 // its path, each with the path it was at and where it is, and says in one line
-// what the Worker took away and did not delete.
+// what the Worker took away and did not delete. Of what was kept together, in a
+// directory of its own, no more than keptShown are listed; that directory always is.
 func describeKept(out io.Writer, sc configsync.ScopeStatus) {
-	waits, copies, nested, known := 0, 0, false, false
-	for i, k := range sc.Kept {
-		known = known || k.Known
+	waits, copies, known, unread := 0, 0, false, false
+	var in []string
+	of := map[string][]configsync.KeptItem{}
+	for _, k := range sc.Kept {
+		known, unread = known || k.Known, unread || k.Unread
 		if k.Waits {
 			waits++
 		} else if !k.Same {
 			copies++
-			nested = nested || !k.Late && strings.Contains(k.Path, "/")
 		}
-		if i >= keptShown {
-			continue
+		if of[k.In] == nil {
+			in = append(in, k.In)
 		}
-		what := "kept aside"
-		switch {
-		case k.Waits:
-			what = "not put back yet"
-		case k.Known:
-			what = "no copy, but the name by which the Worker knows a file it took back"
-		case k.Same:
-			what = "kept aside, but no copy (the same file has another name, and what is written there is here too)"
-		case k.Late:
-			what = "written, it seems, after it was taken away"
-		}
-		dir := ""
-		if k.Dir {
-			dir = " (a directory)"
-		}
-		fmt.Fprintf(out, "  %s, of %s: %s is at %s%s\n", what, sc.Name, k.Path, k.At, dir)
+		of[k.In] = append(of[k.In], k)
 	}
-	if n := len(sc.Kept) - keptShown; n > 0 {
-		fmt.Fprintf(out, "  and %d more, in .aeos-kept of that directory\n", n)
+	sort.Strings(in)
+	for _, together := range in {
+		for i, k := range of[together] {
+			if i == keptShown {
+				where := "in .aeos-kept of that directory"
+				if together != "" {
+					where = "below " + together
+				}
+				fmt.Fprintf(out, "  and %d more, %s\n", len(of[together])-i, where)
+				break
+			}
+			what := "kept aside"
+			switch {
+			case k.Waits:
+				what = "not put back yet"
+			case k.Known:
+				what = "no copy, but the name by which the Worker knows a file it took back"
+			case k.Same:
+				what = "kept aside, but no copy (the same file has another name, and what is written there is here too)"
+			case k.Late:
+				what = "written, it seems, after it was taken away"
+			}
+			dir := ""
+			if k.Unread {
+				dir = " (cannot be read)"
+			} else if k.Dir {
+				dir = " (a directory)"
+			}
+			fmt.Fprintf(out, "  %s, of %s: %s is at %s%s\n", what, sc.Name, k.Path, k.At, dir)
+		}
 	}
 	if waits > 0 {
 		fmt.Fprintln(out, "  An application did not end. When the Worker looks next it puts back what is not put back yet, or keeps it aside.")
 	}
 	if known {
-		fmt.Fprintln(out, "  A file the Worker took back has another name too. Under a name in the directory it is not published by itself, nor is what is written into it, as long as the Worker's name for it is there: 'config add <path>' publishes it where it is held back, 'config resolve --mine <path>' where it is uncertain. Do not delete the Worker's name before that: without it the file is published once you rename it. If its other name is outside the directory, nothing waits here and the Worker's name may be deleted: the file is a new one then, if you move it in.")
-	}
-	if nested {
-		// Nothing says which of the levels was moved (keptIn).
-		fmt.Fprintln(out, "  Where a path kept aside has a directory in it, that directory may be what was moved, with only this in it.")
+		fmt.Fprintln(out, "  A file the Worker took back has another name too. Under a name in the directory it is not published by itself, nor is what is written into it: 'config add <path>' publishes it where it is held back, 'config resolve --mine <path>' where it is uncertain, and makes it a file of its own. Do not delete the Worker's name while such a path waits: without it the file is published once you rename it. If its other name is outside the directory, nothing waits here and the Worker's name may be deleted: the file is a new one then, if you move it in.")
 	}
 	if copies > 0 {
-		fmt.Fprintln(out, "  What is kept aside is yours: the Worker neither puts it back nor deletes it. Copy back what you want, then delete it there.")
+		fmt.Fprintln(out, "  What is kept aside is yours: the Worker neither puts it back nor deletes it. Below a directory of .aeos-kept that is named by a time, everything is at the path it had. Copy back what you want, then delete it there.")
+	}
+	if unread {
+		fmt.Fprintln(out, "  While something kept aside cannot be read, no change is sent of a file that has a second name (a hard link): it may be the same file. Let the Worker's user read it, or delete it if you want nothing of it.")
 	}
 	for _, at := range sc.Taken.Asked {
 		fmt.Fprintf(out, "  %s looks, by its name and the names in it, like what a question to the file system left that was stopped. Look at what is in its files, and delete it if you want nothing of that: the Worker goes by names here, and leaves it.\n", at)
