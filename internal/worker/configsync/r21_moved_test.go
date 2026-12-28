@@ -795,3 +795,54 @@ func TestR22ARemovalWaitsForWhatMayBeTheFile(t *testing.T) {
 		})
 	}
 }
+
+// It does not wait for a file that was another one already when q.md was at its
+// path: a new hard link of a held file that is there still, or a held file
+// renamed by case. One that has another name altogether now, and is held there,
+// may be q.md, saved anew: the number of the held file that is gone may have been
+// given to it. That waits, and the status names it.
+func TestR23ARemovalWaitsForNoFileKnownToBeAnother(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		do    func(e *env) error
+		waits string
+	}{
+		"nothing else":                 {do: func(*env) error { return nil }},
+		"a link of a held file":        {do: linked("w.md", "v.md")},
+		"a held file, in another case": {do: renamed("w.md", "W.md")},
+		"a held file, moved to where all is held": {do: func(e *env) error {
+			e.remove("personal/x")
+			return errors.Join(os.Mkdir(e.path("personal/x"), 0o755), renamed("w.md", "x/w.md")(e))
+		}, waits: "x/w.md"},
+		"a held file, saved, in another case": {do: func(e *env) error {
+			saveByRename(e.t, e.path("personal/w.md"), "saved\n")
+			return renamed("w.md", "W.md")(e)
+		}, waits: "W.md"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.write("personal/h.md", "held\n")
+			e.write("personal/w.md", "another\n")
+			e.write("personal/x", "a directory comes here\n")
+			e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "z.md": "z\n"})
+			e.looks(2)
+			e.does(renamed("q.md", "h.md"))
+			e.looks(2)
+			e.nothingPublished()
+			e.does(func(e *env) error { e.remove("personal/h.md"); return nil }, c.do)
+			e.looks(5)
+			if c.waits != "" {
+				e.nothingPublished()
+				if why := e.unsynced(); why["q.md"] != whyMoved+c.waits {
+					t.Errorf("the status says %v", why)
+				}
+				return
+			}
+			if n := len(e.plane.published); n != 1 || !maps.Equal(e.plane.sentFiles(t, 0), map[string]string{"z.md": "z\n"}) {
+				t.Errorf("%d revisions were sent, want the removal; the status says %v", n, e.unsynced())
+			}
+		})
+	}
+}
