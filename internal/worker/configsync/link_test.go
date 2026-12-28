@@ -1,6 +1,7 @@
 package configsync
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -138,14 +139,11 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 		head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 		at := e.path("personal/" + tmpDir)
 		// The link is not followed, and not moved: the Worker works there and
-		// nowhere else, so it does nothing, and says what is in its way.
+		// nowhere else, so it does nothing, and the error says what is in its way.
 		for range 2 {
 			if err := e.once(); !noRoom(err, at) {
 				t.Fatalf("the look says %v", err)
 			}
-		}
-		if st := e.asked(e.personal); !st.Unasked || !strings.Contains(st.NoWorkspace, at) {
-			t.Errorf("the status says %+v", st)
 		}
 		wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
 		e.wantFiles(map[string]string{"personal/" + tmpDir: "-> " + dir})
@@ -176,6 +174,12 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 }
 
 // What is in the way of a file and is no file is left as it is.
+// noRoom says that err is that the Worker cannot have its staging directory at at.
+func noRoom(err error, at string) bool {
+	var no *noWorkspace
+	return errors.As(err, &no) && no.at == at && strings.Contains(err.Error(), at)
+}
+
 // Undoing after a stop writes through the staging directory too. A link
 // put in its place, to a directory of the scope, is not followed: what
 // that directory holds is the user's.

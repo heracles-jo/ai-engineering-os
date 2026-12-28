@@ -330,12 +330,6 @@ func TestR22TheQuestionIsAskedInTheStagingDirectoryOrNotAtAll(t *testing.T) {
 	}
 }
 
-// noRoom says that err is that the Worker cannot have its staging directory at at.
-func noRoom(err error, at string) bool {
-	var no *noWorkspace
-	return errors.As(err, &no) && no.at == at && strings.Contains(err.Error(), at)
-}
-
 // outsideDir is a directory outside of every scope, on the same volume.
 func (e *env) outsideDir() string {
 	e.t.Helper()
