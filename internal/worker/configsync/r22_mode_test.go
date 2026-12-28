@@ -278,14 +278,15 @@ func TestR22ASaveThatGoesBackIsNotOpened(t *testing.T) {
 	}
 }
 
-// And where nobody closed anything it goes back as it came, whatever the Worker's
-// file never had: an ordinary save by a rename, in the instant of the exchange, of
-// a file that may be run, with another name outside. The Worker goes by the bits
-// it put its own file there with, which it does not store: after a stop in
-// between, the save loses what that file has not (ADR-037, limit 31).
-func TestR23ASaveThatGoesBackKeepsItsPermissions(t *testing.T) {
+// Whatever the save was given, it goes back with no bit the Worker's file had not,
+// also at another name outside. Where the file was closed already, as a key is, a
+// chmod that closes it again right after the exchange changes nothing anybody
+// could see: 'mv tmp key && chmod 600 key' would leave the key open. So a save
+// that nobody closed loses bits too (ADR-037, limit 31), and it is one rule, after
+// a stop as well.
+func TestR24ASaveThatGoesBackIsClosedAsTheWorkersFileIs(t *testing.T) {
 	t.Parallel()
-	for _, how := range []string{"nobody closes it", "the user closes it", "a stop"} {
+	for _, how := range []string{"nobody closes it", "the user closes it", "a stop", "the user closes it, a stop"} {
 		for _, had := range modesR22 {
 			for _, has := range modesR22 {
 				t.Run(fmt.Sprintf("%o, saved as %o, %s", had, has, how), func(t *testing.T) {
@@ -299,7 +300,7 @@ func TestR23ASaveThatGoesBackKeepsItsPermissions(t *testing.T) {
 						t.Fatal(err)
 					}
 					e.plane.publish(e.personal, map[string]string{"run.sh": "echo 2\n", "z.md": "z\n"})
-					want := has
+					want := has & had
 					stopped := e.stopAt(func(step, p string) error {
 						switch {
 						case p != "run.sh":
@@ -308,15 +309,16 @@ func TestR23ASaveThatGoesBackKeepsItsPermissions(t *testing.T) {
 								return errors.Join(os.WriteFile(out, []byte("echo mine\n"), 0o600), os.Chmod(out, has),
 									os.Link(out, out+".x"), os.Rename(out+".x", at))
 							}
-						case step != "after" || exchanges != 1:
-						case how == "a stop":
-							want = has & had
-							panic(crash{})
-						case how == "the user closes it":
-							if had != 0o600 {
-								want = 0o600
+						case step == "after" && exchanges == 1:
+							if strings.HasPrefix(how, "the user") {
+								want &= 0o600
+								if err := os.Chmod(at, 0o600); err != nil {
+									return err
+								}
 							}
-							return os.Chmod(at, 0o600)
+							if strings.HasSuffix(how, "a stop") {
+								panic(crash{})
+							}
 						}
 						return nil
 					})
@@ -325,7 +327,7 @@ func TestR23ASaveThatGoesBackKeepsItsPermissions(t *testing.T) {
 						e.restart()
 					}
 					e.someLooks(2)
-					if stopped != (how == "a stop") || exchanges != 2 && !stopped {
+					if stopped != strings.HasSuffix(how, "a stop") || exchanges != 2 && !stopped {
 						t.Fatal("the test does not run what it names")
 					}
 					e.holds("personal/run.sh", "echo mine\n")

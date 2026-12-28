@@ -165,13 +165,6 @@ type step struct {
 	// stays and the path is marked, until a later run reads the path
 	// through its proven way (seen).
 	Unproven bool `json:"unproven,omitempty"`
-
-	// given are the permission bits the Worker's file had when it was put at the
-	// path (replace), but for what the Worker itself took from it since: what a
-	// save that goes back over it is held against (within). 0 where that is not
-	// known: it is in memory alone, and what takes the journal up, after a stop or
-	// to undo an application, does not have it.
-	given fs.FileMode
 }
 
 // fresh is a name of the staging directory for the path of st that the
@@ -1074,18 +1067,17 @@ func (p *placer) finish(pr *prepared) error {
 // bits of old, through its handle, before it is there: a file only its owner
 // may read stays one when another PC changes it. The Worker's user may read
 // it whatever old says, or the Worker could not tell it afterwards. The other
-// bits of the mode, the owner and the attributes are not taken over. given are
-// the bits it has then.
-func (h *pin) like(old *pin) (given fs.FileMode, err error) {
-	given = 0o600
+// bits of the mode, the owner and the attributes are not taken over.
+func (h *pin) like(old *pin) error {
+	want := fs.FileMode(0o600)
 	if old.f != nil {
 		info, err := old.f.Stat()
 		if err != nil {
-			return 0, err
+			return err
 		}
-		given = info.Mode().Perm() | 0o400
+		want = info.Mode().Perm()
 	}
-	return given, h.mode(given)
+	return h.mode(want)
 }
 
 // within takes from h the permission bits that old has not, and adds none:
@@ -1093,27 +1085,22 @@ func (h *pin) like(old *pin) (given fs.FileMode, err error) {
 // away, the one in its place is closed to as well, and a file that goes back
 // keeps its own bits, which another name of it has too (Codex R9-H3). Of a
 // directory that came to be there the bits mean something else.
-//
-// Where old is a file the Worker put there, with the bits given, and has all of
-// them still, nobody closed anything, and what it never had is not taken from h.
-// (given is 0 where that is not known.) may are the bits h was left.
-func (h *pin) within(old *pin, given fs.FileMode) (may fs.FileMode, err error) {
+func (h *pin) within(old *pin) error {
 	if h.f == nil || old.f == nil {
-		return fs.ModePerm, nil
+		return nil
 	}
 	mine, err := h.f.Stat()
 	if err != nil {
-		return 0, err
+		return err
 	}
 	was, err := old.f.Stat()
 	if err != nil {
-		return 0, err
+		return err
 	}
-	if !mine.Mode().IsRegular() || !was.Mode().IsRegular() || given != 0 && given&^was.Mode() == 0 {
-		return fs.ModePerm, nil
+	if !mine.Mode().IsRegular() || !was.Mode().IsRegular() {
+		return nil
 	}
-	may = was.Mode().Perm() | 0o400
-	return may, h.mode(mine.Mode().Perm() & may)
+	return h.mode(mine.Mode().Perm() & (was.Mode().Perm() | 0o400))
 }
 
 // mode gives h the permission bits want, and its owner the one to read.
@@ -1132,7 +1119,7 @@ func (h *pin) mode(want fs.FileMode) error {
 func (p *placer) replace(pr *prepared) error {
 	at, st := pr.c.Path, pr.st
 	via := p.via(at, st, false)
-	given, err := pr.cand.like(pr.now)
+	err := pr.cand.like(pr.now)
 	if err == nil {
 		// (A mode changed since then is a change of the file: errOther.)
 		err = still(via, at, pr.now)
@@ -1167,7 +1154,6 @@ func (p *placer) replace(pr *prepared) error {
 		}
 		return err
 	}
-	st.given = given
 	if err := p.t.check("after", at); err != nil {
 		return err
 	}
@@ -2046,18 +2032,10 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 			// before the record says that the move is judged: a stop in
 			// between is judged again.
 			if from.ID != "" {
-				given := st.given
-				if kind != moveGive || x.who(&from) != itself {
-					given = 0
-				}
-				may, err := there.within(x, given)
-				if err != nil {
+				if err := there.within(x); err != nil {
 					there.close()
 					x.close()
 					return nil, nil, err
-				}
-				if st.given &= may; kind != movePlace {
-					st.given = 0 // the Worker's file is not there any more
 				}
 			}
 			switch kind {
@@ -2346,12 +2324,11 @@ func (p *placer) unplace(c change, st *step) error {
 		}
 		// What stood here has its own permission bits still; a file made
 		// again for it has none to go by but those of the Worker's file.
+		closed := back.like
 		if st.Out != nil && back.o.ID == st.Out.ID {
-			_, err = back.within(now, 0)
-		} else {
-			_, err = back.like(now)
+			closed = back.within
 		}
-		if err == nil {
+		if err = closed(now); err == nil {
 			err = still(via, c.Path, now)
 		}
 		if err == nil {
