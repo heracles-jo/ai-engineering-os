@@ -489,7 +489,7 @@ func describeKept(out io.Writer, sc configsync.ScopeStatus) {
 		fmt.Fprintln(out, "  An application did not end. When the Worker looks next it puts back what is not put back yet, or keeps it aside.")
 	}
 	if known {
-		fmt.Fprintln(out, "  A file the Worker took back has another name in the directory too, and is not published by itself, whatever you call it, as long as the Worker's name for it is there. Do not delete that name before 'config add <path>': without it the file is published once you rename it.")
+		fmt.Fprintln(out, "  A file the Worker took back has another name too. Under a name in the directory it is not published by itself, nor is what is written into it, as long as the Worker's name for it is there: 'config add <path>' publishes it where it is held back, 'config resolve --mine <path>' where it is uncertain. Do not delete the Worker's name before that: without it the file is published once you rename it. If its other name is outside the directory, nothing waits here and the Worker's name may be deleted: the file is a new one then, if you move it in.")
 	}
 	if nested {
 		// Nothing says which of the levels was moved (keptIn).

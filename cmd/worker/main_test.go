@@ -388,7 +388,7 @@ func TestDescribeKept(t *testing.T) {
 	out.Reset()
 	describeKept(&out, configsync.ScopeStatus{Name: "personal", Kept: []configsync.KeptItem{{Path: "n.md", At: "/s/n.md", Same: true, Known: true}}})
 	want = "  no copy, but the name by which the Worker knows a file it took back, of personal: n.md is at /s/n.md\n" +
-		"  A file the Worker took back has another name in the directory too, and is not published by itself, whatever you call it, as long as the Worker's name for it is there. Do not delete that name before 'config add <path>': without it the file is published once you rename it.\n"
+		"  A file the Worker took back has another name too. Under a name in the directory it is not published by itself, nor is what is written into it, as long as the Worker's name for it is there: 'config add <path>' publishes it where it is held back, 'config resolve --mine <path>' where it is uncertain. Do not delete the Worker's name before that: without it the file is published once you rename it. If its other name is outside the directory, nothing waits here and the Worker's name may be deleted: the file is a new one then, if you move it in.\n"
 	if out.String() != want {
 		t.Errorf("of the Worker's name for a file:\n%s\nwant:\n%s", out.String(), want)
 	}

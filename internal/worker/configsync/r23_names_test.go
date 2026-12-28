@@ -263,3 +263,28 @@ func TestR24NoLookLetsGo(t *testing.T) {
 		t.Errorf("next.md is not held: %v", e.unsynced())
 	}
 }
+
+// The other name of a file the Worker took back may be outside of the directory
+// alone: nothing waits then, and there is no path for a command. Moved in while the
+// Worker's name for it is there, it is held; without that name it is a new file.
+// Either is what 'config status' says.
+func TestR24TheOtherNameIsOutside(t *testing.T) {
+	t.Parallel()
+	for _, deleted := range []bool{false, true} {
+		e := takenBack(t, false, func(e *env) error { return os.Link(e.path("personal/n.md"), e.path("out.md")) })
+		e.looks(2)
+		st := e.asked(e.personal)
+		if !slices.ContainsFunc(st.Kept, func(k KeptItem) bool { return k.Known }) || len(e.heldNow())+len(e.unsynced()) != 0 {
+			t.Fatalf("the status says %+v; held %v, not sent %v", st.Kept, e.heldNow(), e.unsynced())
+		}
+		if deleted {
+			e.remove("personal/" + withdrawnDir + "/n.md")
+			e.looks(1)
+		}
+		e.does(func(e *env) error { return os.Rename(e.path("out.md"), e.path("personal/in.md")) })
+		e.looks(4)
+		if sent, held := e.sentOf()["in.md"] != "", slices.Contains(e.heldNow(), "in.md"); sent != deleted || held == deleted {
+			t.Errorf("the Worker's name deleted %v: sent %v, held %v", deleted, sent, held)
+		}
+	}
+}
