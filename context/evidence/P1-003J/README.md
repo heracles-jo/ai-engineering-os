@@ -228,6 +228,8 @@ main(`c199249`)에서 돌려 본 것: 합의된 파일의 고침은 나간다(�
 - 이 test가 막으려던 결함(실패한 head를 look마다 다시 시도한다)을 code에 넣으면 새 test도 전의 test도 실패한다: 두 번씩, 시도 사이가 0.53–0.56초였다(적어도 0.8초여야 한다).
 - 가르는 volume에서 번갈아 열두 번씩(부하 24–46): 둘 다 실패 0. 걸린 시간은 전의 것이 7.7–24.2초, 새것이 7.7–12.9초다.
 
+**지우는 동안의 status** (2026-12-28 추가). `config status`는 보관 directory의 이름을 나열하고 하나씩 묻는다. 사용자가 그 사이에 지우면, 묻는 때 이미 없는 것을 "보관한 것"으로 말했다. 이제 묻는 때 없는 것은 말하지 않는다. **없다는 답이 아닌 오류는 전과 같이 말한다**(R17-M1, R12-M1): 들어갈 수 없는 directory는 그 이름으로 나온다. `TestR24WhatIsClearedWhileItIsReadIsNotListed`는 그 순간을 이음매(`keptAsks`)로 정확히 만든다: 지운 아홉 자리는 이음매만 더한 전의 code에서 모두 실패하고, 들어갈 수 없게 한 여섯 자리는 전에도 통과한다. 우연히 실패하던 `TestR22WhatWasRemovedCannotBeLookedAt`은 바꾸지 않았고, 새 test와 함께 200번씩 macOS와 Linux container에서 실패 0이다.
+
 ### 무엇을 돌렸는가
 
 | code | 무엇 | 결과 |
@@ -249,7 +251,7 @@ main(`c199249`)에서 돌려 본 것: 합의된 파일의 고침은 나간다(�
 | `29e7771` | 전체, 여느 volume과 가르는 volume, 한 번씩 | 저마다 통과 704, 건너뜀 2, 실패 0. 부하 26–108. code는 이것이 마지막이다: 뒤의 commit은 글이다 |
 | `29e7771` | `-race`로 이 묶음이 닿은 test(`TestR23`·`TestR24` 모두, `TestR22`의 권한·삭제·이름 다섯, 가끔 실패하던 것), 두 volume | 통과(15, 가르지 않는 volume에서 한계 37의 것 하나는 건너뛴다). data race 0 |
 | `29e7771` | `go build ./...`, `go vet ./...` 네 OS × tag 둘, `cmd/worker` 전체 | 통과 |
-| `29e7771` | `TestR22`·`TestR23`·`TestR24`와 `TestR21ARemoval`로 시작하는 것, Linux arm64 container(root가 아닌 계정) | **하나 실패**, 나머지 통과: `TestR22WhatWasRemovedCannotBeLookedAt`의 "cleared away meanwhile". 이 묶음이 낸 것이 아니다: 그것만 마흔 번씩 돌리니 `18d4cc6`에서 두 번, `29e7771`에서 세 번 실패했다. 보관 directory를 지우는 바로 그 순간에 `config status`를 부르면 없어진 `removed`를 "보관한 directory" 한 줄로 말한다. 잃는 것은 없다. 묶음 밖의 것이라 고치지 않고 총괄 agent에게 알린다 |
+| `29e7771` | `TestR22`·`TestR23`·`TestR24`와 `TestR21ARemoval`로 시작하는 것, Linux arm64 container(root가 아닌 계정) | **하나 실패**, 나머지 통과: `TestR22WhatWasRemovedCannotBeLookedAt`의 "cleared away meanwhile". 이 묶음이 낸 것이 아니다: 그것만 마흔 번씩 돌리니 `18d4cc6`에서 두 번, `29e7771`에서 세 번 실패했다. 보관 directory를 지우는 바로 그 순간에 `config status`를 부르면 없어진 `removed`를 "보관한 directory" 한 줄로 말한다. 잃는 것은 없다. 뒤에 고쳤다: 아래 "지우는 동안의 status" |
 | `29e7771` | 결함을 찾은 agent의 r23·r24 시험, 두 volume | 거둔 것이 닿은 줄은 바라던 대로다. 여전히 실패하는 줄과 까닭은 아래 |
 | 이 기록의 tree | `scripts/validate_bundle.py`, `scripts/test_pr_audit.py`(66), `registry_rules_check.py`, `conservation_check.py` | 앞의 둘은 통과. 뒤의 둘은 `18d4cc6`의 줄과 같다 |
 

@@ -337,6 +337,76 @@ func TestD31WhatKeepsAnApplicationFromEndingIsSaid(t *testing.T) {
 	}
 }
 
+// What is kept may be cleared at any time, also between the listing of a name and
+// the question for what is at it: the status lists all else then, and not that.
+// What cannot be asked for another reason is said, as ever (Codex R17-M1).
+func TestR24WhatIsClearedWhileItIsReadIsNotListed(t *testing.T) {
+	t.Parallel()
+	files := []string{"a.md", "1-0/d/k.md", "1-0/d/l.md", "1-0/one/x.md", "1-0/s.md", "removed/2/r.md", "withdrawn/n.md"}
+	all := []string{"a.md", "d", "n.md", "one/x.md", "r.md", "s.md"}
+	for _, c := range []struct {
+		at    string   // what the user does it to, before the status asks for it
+		lacks []string // of all, what is said no more
+		shut  string   // what is said instead where it cannot be entered: "" for a file
+	}{
+		{"", all, asideDir},
+		{"a.md", []string{"a.md"}, ""},
+		{"1-0", []string{"d", "one/x.md", "s.md"}, "1-0"},
+		{"1-0/d", []string{"d"}, "d"},
+		{"1-0/one", []string{"one/x.md"}, "one"},
+		{"1-0/one/x.md", []string{"one/x.md"}, ""},
+		{"1-0/s.md", []string{"s.md"}, ""},
+		{"removed", []string{"r.md"}, "removed"},
+		{"withdrawn", []string{"n.md"}, "withdrawn"},
+	} {
+		for _, shut := range []bool{false, true} {
+			if shut && (c.shut == "" || os.Geteuid() == 0) {
+				continue // (root enters every directory)
+			}
+			t.Run(fmt.Sprintf("%s, shut %v", strings.ReplaceAll(c.at, "/", "|"), shut), func(t *testing.T) {
+				t.Parallel()
+				dir, asked := t.TempDir(), 0
+				at := filepath.Join(dir, asideDir, c.at)
+				for _, p := range files {
+					p = filepath.Join(dir, asideDir, p)
+					if err := errors.Join(os.MkdirAll(filepath.Dir(p), 0o755), os.WriteFile(p, []byte("x\n"), 0o644)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				keptAsks.Store(dir, func(name string) {
+					if name != at {
+						return
+					}
+					asked++
+					do := os.RemoveAll
+					if shut {
+						do = func(at string) error { return os.Chmod(at, 0) }
+					}
+					if err := do(at); err != nil {
+						t.Error(err)
+					}
+				})
+				t.Cleanup(func() { keptAsks.Delete(dir); _ = os.Chmod(at, 0o755) })
+				items, _ := keptIn(dir)
+				if asked != 1 {
+					t.Fatalf("it was asked for %d times: the test does not run what it names", asked)
+				}
+				var got []string
+				for _, k := range items {
+					got = append(got, k.Path)
+				}
+				want := slices.DeleteFunc(slices.Clone(all), func(p string) bool { return slices.Contains(c.lacks, p) })
+				if shut {
+					want = append(want, c.shut)
+				}
+				if slices.Sort(got); !slices.Equal(got, slices.Sorted(slices.Values(want))) {
+					t.Errorf("the status lists %q, want %q", got, want)
+				}
+			})
+		}
+	}
+}
+
 // Where the files a revision removed cannot be looked at, or the user clears
 // them away in that instant, the status says the first and nothing of the second
 // (Codex R17-M1: it ended with a panic).

@@ -34,6 +34,7 @@ var mayFail = map[string]string{
 	"run.go Run s.headsMoved":                             "a look follows either way",
 	"status.go waitingCopy keptContent":                   "is the answer: which copy waits, and why",
 	"status.go journalIn loadJournal":                     "is the answer: the journal is there, and why it is not read",
+	"status_kept.go keptIn d.Info":                        "said: what cannot be asked is an item, what is gone is none",
 	"status_kept.go keptIn os.Lstat":                      "said: the directory itself is an item",
 	"status_kept.go keptIn os.ReadDir":                    "said: the directory itself is an item",
 	"status_kept.go keptIn· filepath.WalkDir":             "its function returns none: a directory that cannot be read is an item",

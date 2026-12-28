@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 )
 
 // KeptItem is something of the user's that is not at its path, for a person to
@@ -53,11 +54,22 @@ type Taken struct {
 	Asked []string
 }
 
+// keptAsks, in tests, holds for the directory of a scope a func(at string) that
+// is called before keptIn asks for what is at at, listed before. In the Worker it
+// is empty.
+var keptAsks sync.Map
+
 // keptIn is what the kept directory of the scope's directory target holds.
-// What cannot be read is an item itself. No link is followed.
+// What cannot be read is an item itself; what is not there any more when it is
+// asked for is none: the user may clear all of it at any time. No link is followed.
 func keptIn(target string) ([]KeptItem, Taken) {
 	var items []KeptItem
 	var taken Taken
+	asks := func(at string) {
+		if f, ok := keptAsks.Load(target); ok {
+			f.(func(string))(at)
+		}
+	}
 	add := func(p, at string, dir, late bool) {
 		items = append(items, KeptItem{Path: filepath.ToSlash(p), At: at, Dir: dir, Late: late})
 	}
@@ -105,6 +117,7 @@ func keptIn(target string) ([]KeptItem, Taken) {
 	// directory that holds nothing but another, or questions, it is what is in it.
 	var one func(p, at string, d fs.DirEntry)
 	one = func(p, at string, d fs.DirEntry) {
+		asks(at)
 		if d.IsDir() {
 			in, err := os.ReadDir(at)
 			if err == nil && questions(at, in) {
@@ -120,19 +133,22 @@ func keptIn(target string) ([]KeptItem, Taken) {
 				return
 			}
 		}
-		add(p, at, d.IsDir(), false)
-		if info, err := d.Info(); err == nil {
-			items[len(items)-1].Same = namesOf(info) > 1
+		info, err := d.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			return
 		}
+		add(p, at, d.IsDir(), false)
+		items[len(items)-1].Same = err == nil && namesOf(info) > 1
 	}
 	top := filepath.Join(target, asideDir)
 	info, err := os.Lstat(top)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, Taken{}
-	}
 	var entries []fs.DirEntry
 	if err == nil && info.IsDir() {
+		asks(top)
 		entries, err = os.ReadDir(top)
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, Taken{}
 	}
 	if err != nil || !info.IsDir() {
 		add(asideDir, top, err == nil && info.IsDir(), false)
@@ -140,14 +156,16 @@ func keptIn(target string) ([]KeptItem, Taken) {
 	}
 	for _, d := range entries {
 		at, name := filepath.Join(top, d.Name()), asideDir+"/"+d.Name()
+		asks(at)
 		var in []fs.DirEntry
-		if d.IsDir() {
+		_, err := d.Info()
+		if err == nil && d.IsDir() {
 			in, err = os.ReadDir(at)
 		}
 		switch {
+		case errors.Is(err, fs.ErrNotExist):
 		case err != nil || !d.IsDir():
 			add(d.Name(), at, d.IsDir(), false)
-			err = nil
 		case name == withdrawnDir:
 			if took(at, true) {
 				taken.Dirs = append(taken.Dirs, at)
