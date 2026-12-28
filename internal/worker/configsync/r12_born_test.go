@@ -212,7 +212,7 @@ func TestR12TheQuestionAsksWhenThingsAreMade(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer root.Close()
-			if err := (tree{root: root}).probe(""); !errors.Is(err, c.want) {
+			if err := (tree{root: root}).probe(); !errors.Is(err, c.want) {
 				t.Errorf("the question is answered %v, want %v", err, c.want)
 			}
 			if got := everything(t, dir); len(got) != 1 {

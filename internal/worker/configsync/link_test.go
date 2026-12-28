@@ -3,6 +3,7 @@ package configsync
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -135,12 +136,25 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 		dir, _ := outside(t)
 		link(t, dir, e.path("personal/"+tmpDir))
 		head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+		at := e.path("personal/" + tmpDir)
+		// The link is not followed, and not moved: the Worker works there and
+		// nowhere else, so it does nothing, and says what is in its way.
+		for range 2 {
+			if err := e.once(); !noRoom(err, at) {
+				t.Fatalf("the look says %v", err)
+			}
+		}
+		if st := e.asked(e.personal); !st.Unasked || !strings.Contains(st.NoWorkspace, at) {
+			t.Errorf("the status says %+v", st)
+		}
+		wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
+		e.wantFiles(map[string]string{"personal/" + tmpDir: "-> " + dir})
+		if err := os.Remove(at); err != nil {
+			t.Fatal(err)
+		}
 		e.mustOnce()
 		wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
-		// The link is not followed and not deleted: it is kept, as a link
-		// (ADR-037 A 5).
-		e.keptLink("personal", dir)
-		e.wantFilesButKept(map[string]string{"personal/notes.md": "v1\n"})
+		e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
 		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID})
 	})
 	t.Run("the directory of the scope is a link", func(t *testing.T) {
@@ -179,12 +193,20 @@ func TestUndoingDoesNotGoThroughALinkedStagingDirectory(t *testing.T) {
 	link(t, "mine", e.path("shared/"+tmpDir))
 	e.syncer = e.newSyncer()
 	e.shared.Head = first
+	// Nothing is done while it is there; the undoing goes on once it is gone, and
+	// makes again what went with the staging directory.
+	if err := e.once(); !noRoom(err, e.path("shared/"+tmpDir)) || !e.journalLeft(e.shared) {
+		t.Fatalf("the look says %v", err)
+	}
+	e.holds("shared/mine/undo", "the user's own file\n")
+	if err := os.Remove(e.path("shared/" + tmpDir)); err != nil {
+		t.Fatal(err)
+	}
 	e.mustOnce()
 	want := map[string]string{"shared/mine/undo": "the user's own file\n", "shared/mine/0": "another\n"}
 	for path, content := range withFirst {
 		want[path] = content
 	}
-	e.keptLink("shared", "mine")
 	e.wantFilesButKept(want)
 }
 

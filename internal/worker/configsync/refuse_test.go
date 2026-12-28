@@ -134,7 +134,7 @@ func TestD29TheQuestionToTheFileSystemLeavesNothing(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer root.Close()
-			if err := (tree{root: root}).probe(""); err != nil {
+			if err := (tree{root: root}).probe(); err != nil {
 				t.Fatalf("the file system of the tests' directory is asked: %v (the tests run where files are exchanged)", err)
 			}
 			if diff := sameEverything(was, everything(t, dir)); diff != "" {
@@ -144,12 +144,10 @@ func TestD29TheQuestionToTheFileSystemLeavesNothing(t *testing.T) {
 	}
 }
 
-// Item 4: the question needs no staging directory. Where that place
-// holds a link, the question is answered all the same, nothing is asked
-// through the link and nothing is made beyond it, and the link is as it
-// was. (Before the ninth review the question was asked in the staging
-// directory, and was not asked at all here: the look then went on without
-// an answer, Codex R9-H4.)
+// Item 4: the question is asked in the staging directory and nowhere else (Codex
+// R17-H5). Where that place holds a link it is not asked: nothing is made beyond the
+// link or beside it, and the link is as it was. That is no answer, so the look does
+// not go on (Codex R9-H4), and the error says what has to be moved away.
 func TestD29TheQuestionIsNotAskedThroughALink(t *testing.T) {
 	t.Parallel()
 	dir, elsewhere := t.TempDir(), t.TempDir()
@@ -162,8 +160,9 @@ func TestD29TheQuestionIsNotAskedThroughALink(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if err := (tree{root: root}).probe(""); err != nil {
-		t.Fatalf("the question: %v, want an answer", err)
+	var no *noWorkspace
+	if err := (tree{root: root}).probe(); !errors.As(err, &no) || !strings.Contains(err.Error(), filepath.Join(dir, tmpDir)) || refusalCode(err) != "" {
+		t.Fatalf("the question: %v, want that %s cannot be used, and no refusal", err, tmpDir)
 	}
 	if got := everything(t, elsewhere); len(got) != 1 {
 		t.Fatalf("the Worker wrote where the link leads: %v", got)

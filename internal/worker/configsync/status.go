@@ -211,7 +211,7 @@ func refusedRoot(scopeID, kind, dir, target string, root *os.Root) error {
 			return err
 		}
 	}
-	switch err := t.probe(dir); {
+	switch err := t.probe(); {
 	case err == nil:
 		return nil
 	case refusalCode(err) != "":
@@ -232,6 +232,20 @@ func refusalCode(err error) string {
 	}
 	return ""
 }
+
+// noWorkspace: the Worker cannot have its staging directory at the place at, for
+// err. The file system is not asked then, and nothing is done in the scope: what the
+// Worker would do elsewhere in it is not its own to disturb (Codex R17-H5; owner
+// decision 35).
+type noWorkspace struct {
+	at  string
+	err error
+}
+
+func (n *noWorkspace) Error() string {
+	return fmt.Sprintf("the Worker needs a directory of its own at %s to work in, and cannot make it or write into it: move away what stands there, or let the Worker's user write there (%v)", n.at, n.err)
+}
+func (n *noWorkspace) Unwrap() error { return n.err }
 
 // notDirectory says, for a person, that something that is no directory stands
 // at dir, where a scope's directory has to be: every look fails there
@@ -457,6 +471,9 @@ type ScopeStatus struct {
 	// UnaskedTime says, with Unasked, that what could not be asked is
 	// when a file was made (errBirthUnasked).
 	UnaskedTime bool
+	// NoWorkspace says, with Unasked, where the Worker cannot have the directory
+	// it works in, and what to do; "" for another reason.
+	NoWorkspace string
 	// MarkUnread says, where it is not empty, that the mark of the
 	// directory could not be read, and what to do (errMarkUnread): the
 	// Worker and the commands do nothing in the scope until it can be.
@@ -605,6 +622,10 @@ func AskFileSystems(ctx context.Context, stateDir string, scopes []ScopeStatus) 
 			out[at].MarkUnread = err.Error()
 		case err != nil:
 			out[at].Unasked, out[at].UnaskedTime = true, errors.Is(err, errBirthUnasked)
+			var no *noWorkspace
+			if errors.As(err, &no) {
+				out[at].NoWorkspace = no.Error()
+			}
 		default:
 			out[at].Waiting = waiting
 		}

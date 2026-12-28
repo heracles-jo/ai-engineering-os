@@ -74,6 +74,19 @@ func TestDescribeConfigSaysThatARecoveryWaits(t *testing.T) {
 	}
 }
 
+// Where the Worker cannot have the directory it works in, the status says which that
+// is and what to do, beside that nothing is done in the scope until then.
+func TestTheStatusSaysWhatStandsInTheWorkersPlace(t *testing.T) {
+	var out bytes.Buffer
+	describeConfig(&out, []configsync.ScopeStatus{{Name: "personal", Seq: 2, Files: 3, Unasked: true, NoWorkspace: "the Worker needs a directory of its own at /s/personal/.aeos-tmp"}})
+	got := out.String()
+	for _, want := range []string{"personal scope: the file system of its directory could not be asked", " The Worker needs a directory of its own at /s/personal/.aeos-tmp. Until it answers", "nothing is applied, published or removed"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the status says %q, without %q", got, want)
+		}
+	}
+}
+
 // The question to the file systems that failed is said as what it is: that
 // the Worker is at work only where it is (its lock), and else that the
 // status could not be read, with the error (it goes to the person's own

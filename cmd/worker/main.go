@@ -248,6 +248,9 @@ func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {
 			if sc.UnaskedTime {
 				why = " What failed is asking when a file was made (its birth time); that is not a file system that has none."
 			}
+			if sc.NoWorkspace != "" {
+				why = " " + strings.ToUpper(sc.NoWorkspace[:1]) + sc.NoWorkspace[1:] + "."
+			}
 			fmt.Fprintf(out, "Configuration, %s scope: the file system of its directory could not be asked whether it can be synced.%s Until it answers, the Worker and the commands do nothing there: nothing is applied, published or removed. Run the command again; if it stays so, see the Worker's log (the directory may not be writable, or the disk fails).\n", sc.Name, why)
 		}
 	}

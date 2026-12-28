@@ -190,7 +190,7 @@ func TestR10AQuestionThatWasDisturbedIsNoRefusal(t *testing.T) {
 		return nil
 	})
 	t.Cleanup(func() { probeSteps.Delete(dir) })
-	err = tree{root: root}.probe("")
+	err = tree{root: root}.probe()
 	if !disturbed {
 		t.Fatal("the question came to no exchange: the test does not run what it names")
 	}

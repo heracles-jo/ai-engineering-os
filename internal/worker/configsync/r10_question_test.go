@@ -299,7 +299,7 @@ func TestR10TheQuestionsOwnDirectoryIsNoChangeForAGlance(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = tree{root: root}.probe("")
+		err = tree{root: root}.probe()
 		root.Close()
 		if err != nil {
 			t.Fatal(err)

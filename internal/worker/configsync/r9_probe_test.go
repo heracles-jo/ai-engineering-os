@@ -53,6 +53,17 @@ func TestR9AFileSystemThatExchangesNothingIsRefusedBeforeAnythingIsDone(t *testi
 	e.write("shared/"+tmpDir, "somebody's\n")
 	answering(t, e.path("shared"), errNoSwap, nil)
 	was := everything(t, e.path("shared"))
+	// The file at the Worker's own name is said first, and is as it was.
+	if err := e.once(); !noRoom(err, e.path("shared/"+tmpDir)) {
+		t.Errorf("the look says %v", err)
+	}
+	if diff := sameEverything(was, everything(t, e.path("shared"))); diff != "" {
+		t.Errorf("the look changed the directory: %s", diff)
+	}
+	if err := os.Remove(e.path("shared/" + tmpDir)); err != nil {
+		t.Fatal(err)
+	}
+	was = everything(t, e.path("shared"))
 	e.looks(3)
 	if diff := sameEverything(was, everything(t, e.path("shared"))); diff != "" {
 		t.Errorf("the look changed a directory whose file system exchanges nothing: %s", diff)
@@ -202,7 +213,7 @@ func TestR9TheQuestionWhereTheTopTakesNoNewName(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = (tree{root: root}).probe("")
+		err = (tree{root: root}).probe()
 		root.Close()
 		switch {
 		case staging && err != nil:

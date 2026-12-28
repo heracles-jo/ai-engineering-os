@@ -520,16 +520,15 @@ var errDisturbed = errors.New("configsync: the directory of the question to the 
 // open, each with a content of its own that is random: nobody else has a file
 // that holds it.
 //
-// That directory is in the staging directory, beside whatever that holds. An
-// unlink goes by name, so what somebody puts there in the instant between the
-// last look at a file of the question and its removal is lost (Codex R17-H5).
-// No code closes that; inside the staging directory it falls under what the
-// owner excepted (decision 31, boundary 2), and nowhere else. Where no staging
-// directory is there one is made for the question, and goes with it. But not
-// where a journal is left (in dir, the directory of the scope's records, "" for
-// none): one made now would stand for the one that application had. There, and
-// where something else has that name or nothing can be made in it, the question
-// is asked at the top of the scope's directory, and that instant is there.
+// That directory is in the staging directory, beside whatever that holds, and
+// nowhere else. An unlink goes by name, so what somebody puts there in the instant
+// between the last look at a file of the question and its removal is lost (Codex
+// R17-H5). No code closes that; inside the staging directory it falls under what
+// the owner excepted (decision 31, boundary 2). Where no staging directory is there
+// one is made for the question, and goes with it: under a journal whose own is gone
+// that says no more than none does, since a journal knows its own by identity
+// (resume). Where it cannot be used the question is not asked, and nothing is done
+// in the scope.
 //
 // Each check looks at all three names. It says yes only where each was seen
 // to hold the file it is to hold, as the question wrote it, or to hold
@@ -545,7 +544,7 @@ var errDisturbed = errors.New("configsync: the directory of the question to the 
 // made, and empty (rmdir removes no other). Anything else stays where it
 // is (owner decision 29, items 1 and 2; Codex R9-H5): a directory with
 // that prefix is no part of the scope for any look (ownName).
-func (t tree) probe(dir string) (err error) {
+func (t tree) probe() (err error) {
 	if err := t.probeFault(); err != nil {
 		return err
 	}
@@ -554,26 +553,21 @@ func (t tree) probe(dir string) (err error) {
 		return err
 	}
 	defer unix.Close(top)
-	in, serr := stagingAt(top)
-	if errors.Is(serr, fs.ErrNotExist) {
-		if left, _, _ := journalIn(dir); !left && unix.Mkdirat(top, tmpDir, 0o700) == nil {
+	in, err := stagingAt(top)
+	if errors.Is(err, fs.ErrNotExist) {
+		if err = unix.Mkdirat(top, tmpDir, 0o700); err == nil {
 			defer func() { _ = t.removeStaging() }() // only when it is empty
-			in, serr = stagingAt(top)
+			in, err = stagingAt(top)
 		}
 	}
 	name := probePrefix + strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano(), 10)
-	err = serr
-	if serr == nil {
+	if err == nil {
 		defer in.close()
-		if err = unix.Mkdirat(in.fd, name, 0o700); err == nil {
-			top = in.fd
-		}
-	}
-	if err != nil {
+		top = in.fd
 		err = unix.Mkdirat(top, name, 0o700)
 	}
 	if err != nil {
-		return &os.PathError{Op: "mkdir", Path: name, Err: err}
+		return &noWorkspace{t.root.Name() + "/" + tmpDir, err}
 	}
 	fd, err := unix.Openat(top, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {

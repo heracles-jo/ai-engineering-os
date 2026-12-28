@@ -651,7 +651,7 @@ func (q *question) act() error {
 	}
 	q.asked = true
 	s := q.s
-	switch err := q.t.probe(q.dir); {
+	switch err := q.t.probe(); {
 	case err == nil:
 		s.probed[q.sc.ID] = probedDir{dir: q.at}
 	case refusalCode(err) != "":
