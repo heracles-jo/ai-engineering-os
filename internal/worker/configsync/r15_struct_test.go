@@ -61,6 +61,7 @@ var mayFail = map[string]string{
 	"dirfd_unix.go probe· unix.Fstatat":           "no: the directory of the question stays",
 	"dirfd_unix.go probe· unix.Unlinkat":          "what stays of the question is found by the next",
 	"dirfd_unix.go probe· d.unlink":               "what stays of the question is found by the next",
+	"dirfd_unix.go probe· t.removeStaging":        "what stays there is kept by the next look",
 	"ledger.go replay· json.Unmarshal":            "no record: the log ends there, or is damaged (replay returns it)",
 	"placement.go told json.Marshal":              "no: it is written once more",
 	"placement.go newPlacer json.Marshal":         "no: it is written once more",
