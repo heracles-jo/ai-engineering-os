@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -15,11 +16,12 @@ import (
 )
 
 // 'config add' and 'config resolve --mine' let go of the name by which the
-// Worker knows a file it took back. A command that failed, or was stopped, has
-// what it named wait as before, all of it: nobody is told that a command failed
-// and finds the file published under its next name. Repeated, it does what was
-// asked.
-func TestR23ACommandThatFailsLetsGoOfNothing(t *testing.T) {
+// Worker knows a file it took back, once the record is saved. Where the record is
+// not saved, or the command is stopped before the names, what it named waits as
+// before. Of several files those that are let go of are added, and the error names
+// the one that is not: it waits again from the next look on, and then the command
+// that the error names does what was asked. (Until that look it is refused.)
+func TestR24ACommandThatCannotLetGoOfAFile(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root writes into every directory")
@@ -34,7 +36,6 @@ func TestR23ACommandThatFailsLetsGoOfNothing(t *testing.T) {
 			}
 			t.Run(way+", "+fails, func(t *testing.T) {
 				t.Parallel()
-				names := names
 				e := newEnv(t)
 				e.plane.scopes = []*Scope{e.personal}
 				e.write("personal/only-waits.md", "waits\n")
@@ -55,19 +56,18 @@ func TestR23ACommandThatFailsLetsGoOfNothing(t *testing.T) {
 				if mine && !e.ledger(e.personal).waits("z.md") {
 					t.Fatal("z.md does not wait")
 				}
-				run := func() (err error) {
+				run := func(names ...string) (added []string, err error) {
 					if mine {
-						return Resolve(context.Background(), e.stateDir, "z.md", true)
+						return nil, Resolve(context.Background(), e.stateDir, "z.md", true)
 					}
-					_, err = Add(context.Background(), e.stateDir, names, names == nil)
-					return err
+					return Add(context.Background(), e.stateDir, names, names == nil)
 				}
-				// The names are let go of in their order: with several the first
-				// one is when the second is refused.
-				dir := e.recordsOf(e.personal)
+				// The names are let go of in their order: with several files the
+				// first one is, the second is not, and the last has none.
+				dir, waits, goes := e.recordsOf(e.personal), first, []string{}
 				if fails != "the record is not saved" {
 					if dir = e.path("personal/" + withdrawnDir); len(names) != 1 {
-						dir += "/sub"
+						dir, waits, goes = dir+"/sub", "m2.md", []string{"m1.md", "only-waits.md"}
 					}
 				}
 				if err := os.Chmod(dir, 0o500); err != nil {
@@ -79,36 +79,45 @@ func TestR23ACommandThatFailsLetsGoOfNothing(t *testing.T) {
 					// What the disk has then: the record as it will be, and every
 					// name where it was.
 					l := e.ledger(e.personal)
-					if l.settled("z.md"); !mine {
-						l.Held = nil
-					}
+					l.settled("z.md")
+					maps.DeleteFunc(l.Held, func(p string, _ bool) bool { return names == nil || slices.Contains(names, p) })
 					if err := l.save(e.recordsOf(e.personal)); err != nil {
 						t.Fatal(err)
 					}
-				} else if err := run(); err == nil {
-					t.Fatal("it did not fail")
-				}
-				open()
-				e.does(renamed(first, "other.md"))
-				e.looks(4)
-				for i := range e.plane.published {
-					for p, text := range e.plane.sentFiles(t, i) {
-						if strings.Contains(text, "taken back") || text == "waits\n" && fails != "it is stopped in between" {
-							t.Errorf("published, though it failed: %s, %q", p, text)
-						}
+					if waits = first; len(names) != 1 {
+						goes = []string{"only-waits.md"}
+					}
+				} else {
+					added, err := run(names...)
+					if err == nil || !slices.Equal(added, goes) {
+						t.Fatalf("it added %q and says %v, want %q added", added, err, goes)
+					}
+					if fails == "a name is not let go of" && (!strings.Contains(err.Error(), "'config add "+waits+"'") || !strings.Contains(err.Error(), "'config resolve --mine "+waits+"'")) {
+						t.Errorf("it says %v, want the way for %s", err, waits)
 					}
 				}
-				e.does(renamed("other.md", first))
-				e.looks(3)
-				if fails == "it is stopped in between" && len(names) > 1 {
-					names = names[:2] // the third is added
+				open()
+				e.does(renamed(waits, "other.md"))
+				e.looks(4)
+				sent := e.sentOf()
+				for _, p := range goes {
+					if sent[p] == "" {
+						t.Errorf("%s was added, and is not published", p)
+					}
 				}
-				if err := run(); err != nil {
-					t.Fatalf("repeated: %v", err)
+				for p, text := range sent {
+					if text != "z\n" && text != "a\n" && !slices.Contains(goes, p) {
+						t.Errorf("published, though it was not let go of: %s, %q", p, text)
+					}
+				}
+				e.does(renamed("other.md", waits))
+				e.looks(3)
+				if _, err := run(waits); err != nil {
+					t.Fatalf("given again after a look: %v", err)
 				}
 				e.looks(3)
-				if got := e.sentOf()[first]; got != "taken back 1\n" {
-					t.Errorf("repeated, it published %q", e.sentOf())
+				if got := e.sentOf()[waits]; !strings.HasPrefix(got, "taken back") {
+					t.Errorf("given again, it published %q", e.sentOf())
 				}
 			})
 		}
