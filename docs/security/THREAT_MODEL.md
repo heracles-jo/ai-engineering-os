@@ -105,7 +105,7 @@ flowchart LR
 세 사례 모두 일부 계층만 증명되었다. 그래서 AT-019는 `PARTIAL`이다(ADR-008).
 
 ## 열려 있는 위험
-1. 개발 PC의 shell alias `claude --dangerously-skip-permissions`가 "권한 승인 우회 옵션 사용 금지"와 충돌한다. 사용자 판단 대기.
+1. 개발 PC의 shell alias `claude --dangerously-skip-permissions`가 "권한 승인 우회 옵션 사용 금지"와 충돌한다. 2026-12-28에 두 개발 장비를 확인했다(소유자 결정 33): alias는 동작하지 않는다. 우회 option에 딸린 실행 설정과 그 option으로 시작한 session은 남아 있다. 위험은 열려 있다(BL-029): 소유자가 치운 뒤 셋이 모두 없다는 재확인으로 닫는다.
 2. tenant 안의 역할 권한을 DB가 판단하지 않는다. 역할 표는 Go 코드에만 있다(ADR-012). 애플리케이션 DB role로 임의 SQL을 실행하는 공격자가 구성원이면 project를 쓰고 자기 역할을 바꿀 수 있다. DB는 마지막 owner가 남는 것, 첫 구성원이 owner인 것, membership의 역할 column만 바뀌는 것만 강제한다 (ADR-006, ADR-012 한계 1번).
 3. (닫음, P1-005B) tenant는 구성원이 0명이 될 수 없다. 마지막 owner의 제거와 강등을 DB trigger가 막는다 (ADR-012). 남은 우회는 table 소유자나 superuser의 `TRUNCATE`·trigger 비활성화뿐이고 애플리케이션 role은 할 수 없다.
 4. (좁힘, P1-006) `serve --tls-cert --tls-key`를 주면 브라우저용 listener가 TLS로만 듣는다(ADR-025: key 파일의 권한, 인증서의 host와 유효기간을 뜰 때 본다). Compose 개발 배포가 그렇게 뜬다. 그 flag 없이 loopback 밖에서 띄운 서버는 전과 같다: `--public-origin https://…`을 요구할 뿐이고 그 앞에 TLS proxy가 있는지는 확인하지 못한다.
