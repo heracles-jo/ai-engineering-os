@@ -276,6 +276,13 @@ func (t tree) markUncertain(u map[string]conflict, l *ledger, dir string) error 
 	if err != nil {
 		return err
 	}
+	l.mark(u, in)
+	return l.save(dir)
+}
+
+// mark is markUncertain without the save, for a look that saves what it found
+// before it does anything with it (survey): in is the directory it read.
+func (l *ledger) mark(u map[string]conflict, in string) {
 	if l.Uncertain == nil {
 		l.Uncertain = map[string]conflict{}
 	}
@@ -286,7 +293,6 @@ func (t tree) markUncertain(u map[string]conflict, l *ledger, dir string) error 
 		c.In = in
 		l.Uncertain[p] = c
 	}
-	return l.save(dir)
 }
 
 // UncertainPath is a path that waits for 'config resolve' because the

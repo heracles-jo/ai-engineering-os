@@ -580,15 +580,28 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 
 	// A new path that is another name of a file that waits, waits with it
 	// (sharing). Where that cannot be told now it is not sent now.
+	//
+	// So does a path of the revision with other content than it has there,
+	// where that is a file the Worker took back or keeps (Codex R15-H5): it is
+	// marked, as where the taking back finds it there (holdElsewhere). What is
+	// held is not asked for it: a held file that was here before the Worker may
+	// be a link of an agreed one.
 	untold := map[string]bool{}
 	for p, now := range found {
-		_, platform := l.Files[p]
+		has, platform := l.Files[p]
 		_, conflicting := l.Conflicts[p]
-		if platform || conflicting || now == absent || now == unsafe || l.Held[p] || l.waits(p) {
+		if now == has || conflicting || now == absent || now == unsafe || l.Held[p] || l.waits(p) {
 			continue
 		}
-		if with, err := t.sharing(l, p, nil); err != nil {
+		among := l
+		if platform {
+			among = &ledger{}
+		}
+		if with, err := t.sharing(among, p, nil); err != nil {
 			untold[p] = true
+		} else if with != "" && platform {
+			l.mark(map[string]conflict{p: {Base: has, Mine: now, Theirs: has}}, in)
+			changed = true
 		} else if with != "" {
 			if l.Held == nil {
 				l.Held = map[string]bool{}

@@ -330,7 +330,7 @@ func waitingIn(scopeID, kind, dir, target string, root *os.Root) (string, error)
 			return said, nil
 		}
 		l, err := loadLedger(dir, scopeID, kind)
-		why := t.hindered(kind == "user" && err == nil && !j.ended(l))
+		why := t.hindered(j, kind == "user" && err == nil && !j.ended(l))
 		if why == "" {
 			return "", nil
 		}

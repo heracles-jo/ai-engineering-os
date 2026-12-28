@@ -24,7 +24,9 @@ const (
 	// in a directory of its own: removedDir/<time>/<path>.
 	removedDir = asideDir + "/removed"
 	// withdrawnDir is where the files go that the Worker had put and took back
-	// (an application that was undone): withdrawnDir/<path>. A path has one place, and staging takes
+	// (an application that was undone): withdrawnDir/<path>. Such a file may
+	// be one the user has too, under another name (keepName); it is no copy
+	// then. A path has one place, and staging takes
 	// the file from there again (readopt): an application that fails at every
 	// look leaves one file for a path, not one for a look.
 	withdrawnDir = asideDir + "/withdrawn"
@@ -115,9 +117,10 @@ func (p *placer) keepAs(to string, move func() error) error {
 // vacate has nothing stand at the name to, a place in withdrawnDir, or at a
 // name above it that is no directory. What does was not taken from there
 // again: the revision has other content now, or a file where it had a
-// directory; somebody gave it a second name; or somebody wrote into it, and
-// then it is kept as what a person has to look at (setAsidePath). So what is
-// moved from there is as much as somebody did, and never one for a look.
+// directory; or it has a second name, or somebody wrote into it, and then it is
+// kept as what a person has to look at (setAsidePath), and as what tells the
+// file under the other name (sharing). So what is moved from there is as much as
+// somebody did, and never one for a look.
 func (p *placer) vacate(to string) error {
 	for _, from := range append(levels(to)[1:], to) {
 		info, err := p.t.lstat(from)
@@ -130,7 +133,7 @@ func (p *placer) vacate(to string) error {
 			continue
 		}
 		at := strings.TrimPrefix(strings.TrimPrefix(from, asideDir+"/"), "withdrawn/")
-		if !writtenSince(info) {
+		if !writtenSince(info) && namesOf(info) < 2 {
 			to := p.removed(at)
 			err := p.keepAs(to, func() error { return p.t.renameOS(from, to, noReplace) })
 			switch {

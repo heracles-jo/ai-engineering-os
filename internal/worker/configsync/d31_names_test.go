@@ -87,8 +87,8 @@ func (c nameCase) check(e *env, when string) {
 }
 
 // addOwn has 'config add' publish the file at the path p of the personal
-// scope. One that is another name of something that waits (shared) is refused,
-// until it is a file of its own.
+// scope. One that is another name of something held or marked (shared) is
+// refused, until it is a file of its own.
 func (e *env) addOwn(p string, shared bool) {
 	e.t.Helper()
 	add := func(all bool) ([]string, error) {
@@ -200,7 +200,7 @@ func TestD31AnotherNameOfAFileThatWasTakenBack(t *testing.T) {
 				// The user may have it published all the same.
 				end()
 				if c.held {
-					e.addOwn(c.name, strings.Contains(c.what, "hard link") && !strings.Contains(c.what, "staged"))
+					e.addOwn(c.name, false)
 				} else if err := Resolve(context.Background(), e.stateDir, c.name, true); err != nil {
 					t.Fatal(err)
 				}
@@ -244,7 +244,7 @@ func TestD31AWriteThroughAnotherName(t *testing.T) {
 		t.Error("it is not held")
 	}
 	e.nothingPublished()
-	e.addOwn("mine.md", true)
+	e.addOwn("mine.md", false)
 	e.plane.publish(e.personal, base)
 	e.someLooks(4)
 	if n := len(e.plane.published); n == 0 || e.plane.sentFiles(t, n-1)["mine.md"] != "N\nmore\n" {
@@ -479,8 +479,9 @@ func TestD31ANewNameOfWhatWaits(t *testing.T) {
 					t.Fatalf("add of everything: %v, %v", added, err)
 				}
 			} else {
-				// Made a file of its own it is an ordinary one, once it is asked for.
-				e.addOwn("d/new.md", true)
+				// Made a file of its own it is an ordinary one, once it is asked
+				// for. What only the kept directory has too is let go of there.
+				e.addOwn("d/new.md", c.what != "taken back")
 			}
 			e.someLooks(3)
 			if n := len(e.plane.published); n == sent || e.plane.sentFiles(t, n-1)["d/new.md"] == "" {

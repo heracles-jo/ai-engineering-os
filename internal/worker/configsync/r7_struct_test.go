@@ -273,14 +273,14 @@ func TestR7DirChangesOnlyInRebind(t *testing.T) {
 
 // marksOutOfPlace is what TestR7EveryMarkCarriesItsDirectory finds: a
 // mark written (an element of ledger.Uncertain assigned) other than in
-// markUncertain and sees, or in one of them without the directory it was
+// mark and sees, or in one of them without the directory it was
 // found in (conflict.In assigned in the same function); a record made
 // with marks other than by carry, which copies them as they are; and the
 // map of marks replaced whole.
 func marksOutOfPlace(t *testing.T, c checked) []string {
 	t.Helper()
 	uncertain, in := c.member(t, "ledger", "Uncertain"), c.member(t, "conflict", "In")
-	writers := map[string]bool{"uncertain.go markUncertain": true, "uncertain.go sees": true}
+	writers := map[string]bool{"uncertain.go mark": true, "uncertain.go sees": true}
 	var wrong []string
 	setsIn := map[string]bool{}
 	c.each(func(at string, _ ast.Decl, n ast.Node) {

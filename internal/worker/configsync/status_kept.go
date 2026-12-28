@@ -24,6 +24,9 @@ type KeptItem struct {
 	// Late says it is a file the Worker had taken away (Taken), and that a
 	// program seems to have written it after that (writtenSince: a hint).
 	Late bool
+	// Same says it is no copy: the file has another name too, in the directory
+	// as a rule, and what is written under one is in both (keepName).
+	Same bool
 	// Waits says it is in the staging directory of an application that did not
 	// end: the Worker puts it back, or keeps it, when it looks next.
 	Waits bool
@@ -73,6 +76,7 @@ func keptIn(target string) ([]KeptItem, Taken) {
 				taken.Bytes += info.Size()
 				if writtenSince(info) {
 					add(rel, at, false, true)
+					items[len(items)-1].Same = namesOf(info) > 1
 				}
 			}
 			return nil
@@ -90,6 +94,9 @@ func keptIn(target string) ([]KeptItem, Taken) {
 			}
 		}
 		add(p, at, d.IsDir(), false)
+		if info, err := d.Info(); err == nil {
+			items[len(items)-1].Same = namesOf(info) > 1
+		}
 	}
 	top := filepath.Join(target, asideDir)
 	info, err := os.Lstat(top)
@@ -181,10 +188,11 @@ func (t tree) waitingItems(j *journal) []KeptItem {
 // hindered says, for the status, what in the scope's directory keeps an
 // application from ending that the Worker would end at its next look, where a
 // person has to do something about it: nothing can be kept (the Worker deletes
-// nothing instead), or, where the application is undone (undone), a directory
+// nothing instead), or, where the application j is undone (undone), a directory
 // cannot be listed, so that nobody can tell whether a file it took back has a
-// name there (elsewhere). "" where nothing does.
-func (t tree) hindered(undone bool) string {
+// name there (elsewhere), or such a file is there under one name alone, and the
+// Worker had none of its own on it so far (keepName). "" where nothing does.
+func (t tree) hindered(j *journal, undone bool) string {
 	in := func(name string) string { return filepath.Join(t.root.Name(), filepath.FromSlash(name)) }
 	for _, dir := range []string{asideDir, removedDir, withdrawnDir} {
 		info, err := t.lstat(dir)
@@ -201,16 +209,31 @@ func (t tree) hindered(undone bool) string {
 	if !undone {
 		return ""
 	}
-	shut := ""
+	made := map[string]bool{}
+	for p, st := range j.Steps {
+		if _, err := t.lstat(p); st != nil && errors.Is(err, fs.ErrNotExist) {
+			for _, o := range st.Own {
+				made[o.ID] = true
+			}
+		}
+	}
+	shut, alone := "", ""
 	_ = fs.WalkDir(t.root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
 		switch {
 		case err != nil && shut == "" && errors.Is(err, fs.ErrPermission):
 			shut = name
 		case err == nil && d.IsDir() && name != "." && ownName(name):
 			return fs.SkipDir
+		case err == nil && len(made) > 0 && d.Type().IsRegular():
+			if info, err := d.Info(); err == nil && made[fileID(info)] && namesOf(info) == 1 {
+				alone = name
+			}
 		}
 		return nil
 	})
+	if shut == "" && alone != "" {
+		return in(alone) + " is a file it took back, under another name. The Worker holds it back once it has a name of its own on it, a hard link in " + in(withdrawnDir) + ". If this stays so after the next look, the file system gives it none: move the file out of the directory"
+	}
 	if shut == "" {
 		return ""
 	}

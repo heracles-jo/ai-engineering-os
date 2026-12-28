@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -788,6 +789,14 @@ func idOf(st *unix.Stat_t) string {
 var identityAs sync.Map
 
 func (d *staging) close() { unix.Close(d.fd) }
+
+// namesOf is how many names the file info tells of has.
+func namesOf(info fs.FileInfo) uint64 {
+	if st, ok := info.Sys().(*syscall.Stat_t); ok && info.Mode().IsRegular() {
+		return uint64(st.Nlink)
+	}
+	return 1
+}
 
 // create makes the file name with the permission bits perm, replacing
 // nothing and following no link, to read and write.

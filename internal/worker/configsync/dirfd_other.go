@@ -319,6 +319,9 @@ func (t tree) moveToKept(d *staging, name, p string) error {
 
 func (t tree) moveIn(*staging, string, string) error { return errNoSwap }
 
+// namesOf is not asked here.
+func namesOf(fs.FileInfo) uint64 { return 1 }
+
 // flushDirs: the names of a directory are not synced by themselves here.
 func (t tree) flushDirs([]string) error { return nil }
 

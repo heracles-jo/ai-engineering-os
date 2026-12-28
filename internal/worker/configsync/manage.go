@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -369,9 +370,10 @@ func ownPath(name string) (string, error) {
 // returns the paths it added, a directory with a "/" after it: everything
 // that is in it goes.
 //
-// One that is another name of a file that still waits, or is in the kept
-// directory (sharing), is not added: the next look would hold it back again.
-// With all the others are, and the error says which are not.
+// One that is another name of a file that still waits (sharing) is not added:
+// the next look would hold it back again. With all the others are, and the error
+// says which are not. One that is in the kept directory too is let go of there
+// (letGo).
 func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]string, error) {
 	d, err := openDesk(ctx, stateDir)
 	if err != nil {
@@ -411,7 +413,7 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 		if err != nil {
 			return nil, err
 		}
-		if with == "" {
+		if with == "" || strings.HasPrefix(with, asideDir+"/") {
 			continue
 		}
 		both := ""
@@ -425,6 +427,9 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 		return nil, left
 	}
 	for _, p := range added {
+		if err := d.t.letGo(p); err != nil {
+			return nil, err
+		}
 		delete(d.l.Held, p)
 	}
 	if len(added) == 0 {
@@ -627,6 +632,9 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 				return fmt.Errorf("configsync: %s in the shared directory holds no file here, and the shared configuration has one: a shared file that is not there is written again, so there is no file of this PC to keep; it is left as it is (still uncertain); use --theirs to have the shared configuration's file written", p)
 			}
 		}
+		if err := d.t.letGo(p); err != nil {
+			return err
+		}
 		d.l.settled(p)
 		return d.l.save(d.dir)
 	}
@@ -690,6 +698,26 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		return d.l.save(d.dir)
 	}
 	return nil
+}
+
+// letGo has the file at p be the user's alone, who said that it is to be
+// published: each name it has in the kept directory goes to what a revision
+// removed, where it holds nothing back (sharing).
+func (t tree) letGo(p string) error {
+	for {
+		with, err := t.sharing(&ledger{}, p, nil)
+		if err != nil || with == "" {
+			return err
+		}
+		_, at, _ := strings.Cut(strings.TrimPrefix(with, asideDir+"/"), "/")
+		to := removedDir + "/" + strconv.FormatInt(time.Now().UnixNano(), 10) + "/" + at
+		if err := t.makeDirs(path.Dir(to)); err != nil {
+			return err
+		}
+		if err := t.renameOS(with, to, noReplace); err != nil {
+			return err
+		}
+	}
 }
 
 // unresolved is what the command says when its writing at p failed (err):

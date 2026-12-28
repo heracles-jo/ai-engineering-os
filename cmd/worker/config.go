@@ -465,6 +465,8 @@ func describeKept(out io.Writer, sc configsync.ScopeStatus) {
 		switch {
 		case k.Waits:
 			what = "not put back yet"
+		case k.Same:
+			what = "kept aside, but no copy (the same file has another name, and what is written there is here too)"
 		case k.Late:
 			what = "written after it was taken away"
 		}

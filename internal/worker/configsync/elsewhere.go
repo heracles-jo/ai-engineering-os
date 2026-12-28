@@ -15,6 +15,9 @@ type away struct {
 	// seen are the names found, of the names it has: 0 while it was not
 	// found at all.
 	seen, names uint64
+	// kept says that one of them is in the kept directory, or in the staging
+	// directory, from where it goes there.
+	kept bool
 }
 
 // elsewhere are the paths of the scope that hold a file the undone
@@ -44,8 +47,8 @@ func (p *placer) elsewhere() ([]string, error) {
 	// files.
 	found := func(now object) *away {
 		f := files[now.ID]
-		if f == nil || f.o.Born != now.Born {
-			return nil
+		if f == nil || now.Born != "" && f.o.Born != now.Born {
+			return nil // (nothing says when it was made: it may be the one)
 		}
 		f.seen, f.names = f.seen+1, now.names
 		return f
@@ -75,6 +78,7 @@ func (p *placer) elsewhere() ([]string, error) {
 		}
 	}
 	for _, f := range files {
+		f.kept = f.seen > 0
 		if err := known(p.t.entry(f.at)); err != nil {
 			return nil, err
 		}
@@ -121,6 +125,10 @@ func (p *placer) elsewhere() ([]string, error) {
 		}
 		if f := files[now.ID]; f != nil && name != f.at && found(now) != nil {
 			out = append(out, name)
+			if !f.kept {
+				f.kept, f.seen = true, f.seen+1
+				return p.keepName(f, name)
+			}
 		}
 		return nil
 	})
@@ -131,6 +139,35 @@ func (p *placer) elsewhere() ([]string, error) {
 		return nil, fmt.Errorf("configsync: %s was taken back, and whether the file has another name in the directory cannot be told: %w", f.at, unlisted)
 	}
 	return out, nil
+}
+
+// keepName gives the file f, which the user has at name, a name in the kept
+// directory too, a hard link: by it the Worker knows the file wherever the user
+// moves it, also after a start (sharing; Codex R15-H5). It is no copy: what is
+// written under one name is in both. Where it cannot be made (a file system
+// without hard links, a directory of another volume mounted there), the file
+// would be a new one after the next renaming, so nothing is concluded.
+func (p *placer) keepName(f *away, name string) error {
+	to := withdrawnDir + "/" + f.at
+	err := p.vacate(to)
+	if err == nil {
+		err = p.keepAs(to, func() error {
+			if err := p.t.check("link", name); err != nil {
+				return err
+			}
+			return p.t.root.Link(name, to)
+		})
+	}
+	if err == nil {
+		var now object
+		if now, err = p.t.entry(to); err == nil && now.ID != f.o.ID {
+			err = errOther // moved on in that instant: the next look finds it
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("configsync: %s was taken back, and is at %s now, where the Worker can give it no name of its own; move it out of the directory: %w", f.at, name, err)
+	}
+	return nil
 }
 
 // holdElsewhere has what elsewhere finds wait for the user, in the record l of

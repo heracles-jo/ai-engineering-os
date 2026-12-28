@@ -38,6 +38,7 @@ var mayFail = map[string]string{
 	"status_kept.go keptIn os.ReadDir":                    "said: the directory itself is an item",
 	"status_kept.go keptIn· filepath.WalkDir":             "its function returns none: a directory that cannot be read is an item",
 	"status_kept.go keptIn· os.ReadDir":                   "said: the directory itself is an item",
+	"status_kept.go keptIn· d.Info":                       "it is an item all the same",
 	"status_kept.go waitingItems t.lstat":                 "it went in that instant, or the Worker says at its next look what it cannot look at",
 	"status_kept.go hindered t.lstat":                     "said: no directory the Worker can use",
 	"status_kept.go hindered fs.WalkDir":                  "its function returns none: a directory that cannot be listed is the answer",
