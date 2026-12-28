@@ -145,17 +145,26 @@ PR #50 Merge 이후에는 최종 main 기준으로 필요한
 |---|---|---|---|
 | ■ 1. BL-062 (reviewer의 심각도 medium 그대로) | 인증서 자동 갱신과 총수명 상한이 없는 지금의 방식을 P1의 격리된 개발·검증 환경에 한하여 수용한다. P2에서 네 가지(총수명 상한, 주기적인 재인증과 재등록, 조직별 인증서 정책 설정, 만료 사전 안내와 관리 기능)를 우선 검토하고 개선한다 | 무제한 갱신을 운영 환경의 영구 정책으로 승인하지 않았다. 인증서 폐기, 사용자 권한 회수, 기존 인증과 감사 정책은 그대로다. 구체적인 인증 정책의 변경과 DB migration은 따로 명시 승인을 받는다 | registry: BL-062를 ACCEPTED_LIMITATION으로 닫고 후속을 BL-310(검토와 설계, SCHEDULED)과 BL-311(정책 변경·migration·구현, NEEDS_APPROVAL)로 편입했다. [ADR-031](../../docs/adr/ADR-031.md) 한계 4의 날짜 있는 줄 |
 | ■ 2. BL-134 (medium 그대로) | ADR-025의 한계 1, 2, 3, 6, 7과 본문 둘째 항목을 신뢰할 수 있는 1인 로컬 개발 환경과 폐기 가능한 테스트 데이터에 한하여 수용한다. 운영에 필요한 개선은 기존 backlog와 겹치는지 확인하고 운영 배포 전에 검증한다 | 팀 공용 환경, 외부 공개 환경, 운영 환경, 실제 사용자 데이터. CI, 공급망 검증, Compose smoke test, P1 gate의 성능 실측은 그대로 한다. 본문 셋째 항목(인증서의 자동 신뢰 등록을 하지 않는 것)은 이 글이 들지 않는다 | registry: BL-134를 ACCEPTED_LIMITATION으로 닫았다. 본문 셋째 항목의 줄은 닫지 않고 BL-312로 옮겼다. 기존 항목이 잡지 않는 운영의 개선은 BL-312다(P2에서 무엇을 고치고 어떻게 검증할지 정하고, 검증의 완료 시점은 운영 배포 전이다). [ADR-025](../../docs/adr/ADR-025.md) "한계"의 날짜 있는 줄 |
-| ■ 3. BL-029 | 두 개발 장비의 권한 승인 우회 alias와 실행 설정을 읽기 전용으로 확인하고 결과만 보고한다 | 확인 없이 제거됐다고 적는 것, shell 설정을 임의로 바꾸는 것, 설정 파일의 내용이나 개인정보를 적는 것 | 아래 "BL-029의 확인 결과". registry: BL-029는 BLOCKED 그대로다 |
+| ■ 3. BL-029 | 두 개발 장비의 권한 승인 우회 alias와 실행 설정을 읽기 전용으로 확인하고 결과만 보고한다 | 확인 없이 제거됐다고 적는 것, shell 설정을 임의로 바꾸는 것, 설정 파일의 내용이나 개인정보를 적는 것 | 아래 "BL-029의 확인 결과". registry: BL-029는 BLOCKED 그대로이고 개발 우선순위를 Critical로 올렸다(ADR-036 결정 5: 필수 보안 정책의 위반) |
 | ■ 4. BL-165 | 둘째 Mac을 이 project의 병렬 개발, 구현, 테스트, 분석, 독립 리뷰에 쓰는 것을 승인한다. `-p`를 포함한 비대화형 실행은 그 인증 방식과 사용 목적에 대해 공식적으로 허용되는 범위에서만 쓴다. `-p` 기본 비활성은 그대로다. 그 장비와 이 project에 한정한다 | 공식 허용이 확인되지 않은 구독 기반 무인 실행, 권한 승인 우회, 추가 과금, 인증 방식의 임의 변경, 사용량 제한 우회. 과거의 실행은 소급해 승인된 것이 아니다. 제품 Orchestrator의 실행 방식은 ADR-020 C2로 따로 정한다 | 아래 "BL-165의 확인 결과". registry: BL-165는 답을 받았으나 닫지 않고 BLOCKED로 두었다. CLAUDE.md와 ADR-020은 고치지 않았다 |
-| ■ 5. BL-153 (medium 그대로) | 605fe48의 구현 provider를 작업 기록에서 확인하고 날짜, 확인한 쪽, provider의 이름만 적는다 | 세션 원문, 로컬 경로, 개인정보. 검증할 수 없는 사실을 확정하는 것 | 확인했다: 2026-12-28, 조정 agent(Claude Code), Codex. `main`의 기록과 같다. [P1-004C의 증거](../evidence/P1-004C/README.md), task OPS-010의 note. registry: BL-153은 이 기록이 `main`에 들어온 뒤에 닫는다 |
+| ■ 5. BL-153 (medium 그대로) | 605fe48의 구현 provider를 작업 기록에서 확인하고 날짜, 확인한 쪽, provider의 이름만 적는다 | 세션 원문, 로컬 경로, 개인정보. 검증할 수 없는 사실을 확정하는 것 | 확인했다: 2026-12-28, 조정 agent(Claude Code), Codex. `main`의 기록과 같다. [P1-004C의 증거](../evidence/P1-004C/README.md), task OPS-010의 note. registry: BL-153은 task OPS-010이 DONE이 되는 변경에서 닫는다 |
 | ■ 6. 병렬 준비 | 다섯 항목은 PR #50을 기다리지 않고 따로 된 agent와 worktree에서 한다. 기록을 맞춘다. 필요한 독립 리뷰와 CI를 거쳐 `main`에 넣는다. BL-296의 지시가 반영되었는지 확인한다. PR #50 뒤의 `main`에서 실측하고 ADR-038의 조건이 모두 채워지면 추가 승인 없이 P2에 착수한다 | 기존 보안 기준, 데이터 보호 기준, 필수 품질 gate의 완화. reviewer의 high·medium을 낮추거나 닫는 것 | 이 기록은 branch `agent/P1-GATE-6`에서 했다. 실측과 gate의 재판정은 아직 하지 않았다(task P1-GATE BLOCKED). BL-296: 아래 |
 
 ## BL-029의 확인 결과 (2026-12-28)
 
-두 개발 장비에서 읽기만 했다. **권한 승인 우회 alias는 두 장비 모두에서 동작하지 않는다. 그러나 권한 승인 우회 option으로 시작한 session이 아직 돌고 있다. 그 가운데에는 이 project의 조정 session이 있고, 그 session은 2026-12-28 13:00에 그 option으로 다시 시작되었다.** 따라서 제거된 상태가 확인된 것이 아니다. BL-029, 위협 모델의 열린 위험 1과 T-20은 열려 있다. "권한 승인 우회 옵션 사용 금지"(CLAUDE.md)에 어긋난 상태다.
+두 개발 장비에서 읽기만 했다. 설정은 있는지 없는지만 적는다.
+
+| 본 것 | 결과 |
+|---|---|
+| 권한 승인 우회 alias | 두 장비 모두에서 동작하지 않는다 |
+| 우회 option에 딸린 실행 설정 | **두 장비 모두에 아직 있다** |
+| 우회 option으로 시작한 session | **아직 돌고 있다.** 이 project의 조정 session도 그렇다 |
+
+따라서 제거된 상태가 확인된 것이 아니다. BL-029, 위협 모델의 열린 위험 1과 T-20은 열려 있다. "권한 승인 우회 옵션 사용 금지"(CLAUDE.md)에 어긋난 상태다.
 
 - 영향: 그 session의 도구 실행은 권한 확인을 거치지 않을 수 있다. alias가 동작하지 않는 것은 이미 도는 session이나 option을 직접 준 session을 막지 않는다.
-- 조치(소유자가 한다. 조정 agent가 영향과 함께 소유자에게 알렸다): 그 session들을 끝내고 그 option 없이 다시 시작한다. 그 뒤 두 장비를 다시 확인해 날짜와 결과를 적는다. shell 설정은 agent가 바꾸지 않았다.
+- 조치(소유자가 한다. 조정 agent가 영향과 함께 소유자에게 알렸다): 두 장비에서 우회 방식에 딸린 설정을 지우고, 그 option으로 시작한 session을 끝내고 그 option 없이 다시 시작한다. 그 뒤 두 장비를 다시 확인해 날짜와 결과를 적는다. shell 설정은 agent가 바꾸지 않았다.
+- 다시 확인할 때는 셋을 모두 본다: alias, 실행 설정, 도는 session. 하나라도 남거나 확인하지 못했으면 닫지 않는다.
 - 확인하지 않은 것: 그 session들이 이 저장소의 어느 변경을 만들었는지.
 
 ## BL-165의 확인 결과 (2026-12-28, 공식 문서를 읽은 것이고 법적 판단이 아니다)
@@ -163,10 +172,15 @@ PR #50 Merge 이후에는 최종 main 기준으로 필요한
 | provider | 찾은 것 | 이 결정 아래의 사용 |
 |---|---|---|
 | Claude Code `-p`, 구독 로그인 | 문서는 script와 CI에서의 `-p`(code.claude.com/docs/en/headless)와 기본 로그인인 구독 로그인(code.claude.com/docs/en/authentication)을 따로 적는다. 도움말 글(support.claude.com, 15036540)은 그런 실행이 요금제의 한도에 든다고 적는다. Consumer Terms 3절 7호는 API key를 쓰거나 명시적으로 허용된 경우가 아니면 자동화된 접근을 제한하고, 법무 안내(code.claude.com/docs/en/legal-and-compliance)는 개인의 통상적인 사용을 말한다. 구독자의 자기 project script를 명시적으로 허용하는 글도, 이 경우를 이름으로 금지하는 글도 찾지 못했다 | **공식 허용이 확인되지 않았다: 쓰지 않는다.** 둘째 Mac에서 구독 로그인으로 `claude -p`를 새로 실행하지 않는다. 환경에 API key가 있으면 `-p`는 API로 과금된다: 그것도 승인되지 않았다 |
-| Codex `codex exec` | 문서는 저장된 CLI 로그인을 다시 쓴다고 적는다. 요금제 로그인을 `exec`에 대해 따로 이름하지는 않는다 | 찾은 그대로 적는다. ADR-018이 로그인한 상태의 Codex CLI를 reviewer로 정한 것은 바뀌지 않았다 |
+| Codex `codex exec`, 구독 로그인 | 공식 문서(learn.chatgpt.com의 non-interactive-mode, auth, auth/ci-cd-auth, pricing)와 이용약관(openai.com/policies/terms-of-use)을 쪽의 요약으로 읽었다. 저장된 로그인이 기본이고, 요금 쪽은 `codex exec`를 요금제의 기능으로 든다. 자동화에는 API key를 권한다. CI에서 ChatGPT가 관리하는 로그인을 쓰는 것은 신뢰할 수 있는 비공개 자동화를 위한 고급 방법으로 적고 공개 저장소에는 쓰지 말라고 한다. 이용약관은 출력을 프로그램으로 뽑아내는 것을 제한하고, CLI에 대한 예외는 찾지 못했다 | **명시적인 허용이 확인되지 않았다: 둘째 Mac에서 쓰지 않는다.** 첫째 Mac의 리뷰 실행은 아래 |
 | Antigravity CLI의 headless | 지금의 약관(antigravity.google/terms 6항, 날짜 표시 없음)은 고치지 않은 CLI를 headless로 돌리고 다른 harness에서 부르는 것을 명시적으로 허용한다. 로그인 token을 제3자 software에 쓰는 것, runtime을 고치거나 우회하는 것, 이용 권한을 나눠 쓰는 것은 금지한다. headless 문서(antigravity.google/docs/cli/headless)는 저장된 로그인을 쓴다고 적는다 | 소유자가 로그인한, 고치지 않은 CLI를 sandbox를 켜고 권한 확인을 건너뛰는 option 없이 돌리는 것은 허용되는 것으로 확인된 범위 안이다. 위 표의 한정(이 project, 추가 과금·로그인 변경·사용량 제한 우회 없음)은 같다 |
 
-둘째 Mac은 build, test, 측정, 대화형 session에는 계속 쓴다. BL-165를 닫는 것은 셋 가운데 하나다: 명시적인 공식 글, provider의 답, 소유자의 다른 결정.
+둘째 Mac은 build, test, 측정, 대화형 session에는 계속 쓴다. BL-165는 두 방식(`claude -p`, `codex exec`)을 따로 본다: 하나가 풀려도 다른 하나가 남아 있으면 닫지 않는다. 방식마다 끝나는 길은 둘이고 서로 다르다.
+
+- (가) 그 방식을 그만두거나 공식적으로 허용되는 다른 방식으로 바꾼다. 그 방식으로는 아무것도 실행하지 않는다.
+- (나) 그 방식을 쓴다. 그 인증 방식과 사용 목적에 대한 공식 허용(명시적인 공식 글이나 provider의 답)이 확인된 뒤에만 한다. 소유자의 결정만으로는 이것을 갈음하지 못한다.
+
+첫째 Mac에서 하는 Codex CLI의 리뷰 실행은 ADR-018에 기댄다. 이 결정은 그것을 바꾸지도 확인하지도 않는다. 이것을 소유자에게 보고했다.
 
 과거의 실행: 둘째 Mac에서 Claude Code를 `-p`로 실행한 것은 orchestrator가 소유자 지시 17을 그 사용에 대한 명시 지시로 읽고 한 것이다([지시 11–18의 기록](2026-12-22_OWNER_INSTRUCTION_11.md)). 이 결정은 그 실행을 소급해 승인하지 않는다.
 
@@ -175,11 +189,13 @@ PR #50 Merge 이후에는 최종 main 기준으로 필요한
 | 받아들인 것 | 이미 잡고 있는 항목 | 잡는 항목이 없어 BL-312에 넣은 것 |
 |---|---|---|
 | 한계 1 (runner의 Compose) | 자체 runner에 대한 물음은 CI가 hosted runner로 바뀌어 낡았다(BL-170, SUPERSEDED) | Compose 2.26 이상이 필요한데 저장소가 version을 고정하지 않는다 |
-| 한계 2 (구성 검사의 범위) | 적힌 꼴만 보는 길은 BL-129, suite의 시작과 test가 없는 조건은 BL-130 | 다른 `-f` 파일·손으로 띄운 container·daemon 설정, 렌더링의 시간과 출력의 한도, DB container의 hardening, network 선택 사항의 실제 노출 |
+| 한계 2 (구성 검사의 범위) | 적힌 꼴만 보는 길은 BL-129, suite의 시작과 test가 없는 조건은 BL-130. DEL 검사(2-i)는 결과가 같은 변형이어서 할 일이 없다 | 다른 `-f` 파일·손으로 띄운 container·daemon 설정(2-a), 값이 옳은지가 아니라 목록과 같은지만 보는 것(2-b), 진단의 치환이 가리지 못하는 것(2-c), 커밋된 글자에 묶인 test의 표(2-d), 검사 뒤에 바뀔 수 있는 mount 파일(2-e), 16 KiB를 넘는 파일의 거부(2-f), network 선택 사항의 실제 노출(2-g), DB container의 hardening(2-h), 렌더링의 시간과 출력의 한도 |
 | 한계 3 (Linux) | Linux smoke는 hosted runner에서 돈다(BL-128, VERIFIED_DONE). `/host_mnt`의 거짓 실패는 BL-131 | rootless Docker, userns, SELinux, 다른 file system의 0600 bind mount |
 | 한계 6 (돌려 보지 않은 것) | BL-048(task P1-001G). 이 수용은 그 항목을 닫지 않는다 | 없음 |
 | 한계 7 (늦은 unhealthy, debug의 handshake 오류) | 없음 | 둘 다 |
 | 본문 둘째 항목 (DB 평문 연결, 막지 않는 외부 통신) | 없음 | 둘 다 |
+
+BL-134가 싣고 있던 두 조건도 BL-312의 수용 기준으로 옮겼다: 범위를 넓힐 때는 구성원마다 ADR로 다시 정한다는 것과, 렌더링 한도를 다시 둔다면 채워야 하는 것 전부(자식 process까지 끝나고 문제 한 줄로 실패한다).
 
 ## BL-296
 
@@ -187,4 +203,4 @@ PR #50 Merge 이후에는 최종 main 기준으로 필요한
 
 ## 번호
 
-새 항목은 BL-310부터 쓴다: 286–309는 아직 `main`에 들어오지 않은 branch 둘이 쓴다. 그래서 `main`의 registry에서는 BL-285 다음이 BL-310이다.
+새 항목은 BL-310부터 쓴다: 286–309는 아직 `main`에 들어오지 않은 branch 둘이 쓴다. 그래서 `main`의 registry에서는 BL-285 다음이 BL-310이다. BL-313은 규칙 검사가 이 파일의 이름 꼴을 알지 못하는 것을 잡는다.
