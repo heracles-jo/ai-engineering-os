@@ -235,7 +235,7 @@ func TestR22ASaveDuringResolveIsNotReplaced(t *testing.T) {
 						return nil
 					}
 					_, conflicting := d.l.Conflicts["a.md"]
-					err := d.resolve(context.Background(), "a.md", false, conflicting, d.l.marks("a.md"))
+					_, err := d.resolve(context.Background(), "a.md", false, conflicting, d.l.marks("a.md"))
 					d.close()
 					if reached = n >= nth; !reached {
 						if err != nil || nth < 5 {

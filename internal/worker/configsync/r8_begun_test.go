@@ -108,7 +108,7 @@ func TestR8ACommandWhoseBeginningFailedHandsItsJournalToTheRecovery(t *testing.T
 				d.t.fault = note
 				ctx := context.Background()
 				var cmdErr error
-				if stopDesk(d, func() { cmdErr = d.resolve(ctx, "a.md", false, false, true) }) {
+				if stopDesk(d, func() { _, cmdErr = d.resolve(ctx, "a.md", false, false, true) }) {
 					t.Fatal("the command stopped")
 				}
 				if !*failed || cmdErr == nil {

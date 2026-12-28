@@ -117,7 +117,7 @@ func TestR6S2AnInvalidRecordIsNotNoRecord(t *testing.T) {
 				}
 				unchanged("resolve without a scope")
 				if in, err := ResolveIn(context.Background(), e.stateDir, ScopeShared, "a.md", mine); err == nil {
-					t.Fatalf("mine=%v: the command resolved in %q with a shared record that is not valid", mine, in)
+					t.Fatalf("mine=%v: the command resolved in %q with a shared record that is not valid", mine, in.Scope)
 				}
 				unchanged("resolve --shared")
 			}
@@ -166,7 +166,7 @@ func TestR6S2TwoRecordsOfOneKindAreNoRecordToPick(t *testing.T) {
 	for _, scope := range []string{"", ScopePersonal} {
 		in, err := ResolveIn(context.Background(), e.stateDir, scope, "b.md", false)
 		if err == nil {
-			t.Fatalf("scope %q: the command picked one of two records and resolved in %q", scope, in)
+			t.Fatalf("scope %q: the command picked one of two records and resolved in %q", scope, in.Scope)
 		}
 		if !strings.Contains(err.Error(), "two records") {
 			t.Fatalf("scope %q: %v", scope, err)

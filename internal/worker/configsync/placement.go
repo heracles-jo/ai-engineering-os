@@ -2547,8 +2547,11 @@ func (p *placer) clean() (int, error) {
 		return 0, fmt.Errorf("configsync: list the staging directory: %w", err)
 	}
 	gone, leaving := p.deletable(), p.leaving()
-	pathOf := map[string]string{}
+	pathOf, own := map[string]string{}, map[string]bool{}
 	for at, st := range p.j.Steps {
+		for _, o := range st.Own {
+			own[o.ID] = true
+		}
 		for _, list := range [][]object{st.Kept, st.Own} {
 			for _, o := range list {
 				pathOf[o.Name] = at
@@ -2578,6 +2581,11 @@ func (p *placer) clean() (int, error) {
 				mine = true
 				break
 			}
+		}
+		if mine && leaving[h.o.ID] == "" && h.o.names > 1 && own[h.o.ID] {
+			// Never at its path, and somebody gave it another name: by this one
+			// the Worker knows it there (whoWaits).
+			leaving[h.o.ID] = withdrawnDir
 		}
 		if from := leaving[h.o.ID]; mine && from != "" {
 			h.close()

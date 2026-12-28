@@ -433,7 +433,7 @@ func TestAPathLeftWaitingByACommandEndsWhenItsWayIsBack(t *testing.T) {
 				}
 				return nil
 			}
-			rerr := d.resolve(ctx, wayPath, false, false, true)
+			_, rerr := d.resolve(ctx, wayPath, false, false, true)
 			d.close()
 			unlock()
 			if !done {

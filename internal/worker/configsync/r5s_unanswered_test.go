@@ -54,7 +54,7 @@ func r5CommandEndsUncertain(t *testing.T, e *env) {
 		}
 		return nil
 	}
-	_ = d.resolve(ctx, "a.md", false, false, false)
+	_, _ = d.resolve(ctx, "a.md", false, false, false)
 	d.close()
 	if !hit {
 		t.Fatal("the command moved nothing")

@@ -260,7 +260,7 @@ func TestADirectoryAndAFileInItAreAddedOnce(t *testing.T) {
 	e.write("personal/w.md/first.md", "1\n")
 	e.looks(2)
 	added, err := Add(context.Background(), e.stateDir, []string{"w.md", "w.md/first.md"}, false)
-	if want := []string{"w.md/", "w.md/first.md"}; err != nil || !slices.Equal(added, want) {
+	if want := []string{"w.md/", "w.md/first.md"}; err != nil || !slices.Equal(added.Paths, want) {
 		t.Errorf("added %v, %v; want %v", added, err, want)
 	}
 }
@@ -289,7 +289,7 @@ func TestR22AddOfAFileAddsNothingOfTheDirectoryThatWasThere(t *testing.T) {
 			}
 			e.looks(1)
 			added, err := Add(context.Background(), e.stateDir, []string{"rules"}, false)
-			if l := e.ledger(e.personal); err != nil || !slices.Equal(added, []string{"rules"}) || !l.Held["rules/n.md"] {
+			if l := e.ledger(e.personal); err != nil || !slices.Equal(added.Paths, []string{"rules"}) || !l.Held["rules/n.md"] {
 				t.Errorf("added %v, %v; held %v", added, err, l.Held)
 			}
 			if looked {
@@ -304,7 +304,7 @@ func TestR22AddOfAFileAddsNothingOfTheDirectoryThatWasThere(t *testing.T) {
 			if looked {
 				return // a directory at a path of the revision: the status says so
 			}
-			if added, err := Add(context.Background(), e.stateDir, []string{"rules/n.md"}, false); err != nil || len(added) != 1 {
+			if added, err := Add(context.Background(), e.stateDir, []string{"rules/n.md"}, false); err != nil || len(added.Paths) != 1 {
 				t.Errorf("then added %v, %v", added, err)
 			}
 			e.looks(3)
@@ -354,74 +354,82 @@ func TestAHeldFilePutBackAfterADirectoryWithAFile(t *testing.T) {
 	}
 }
 
-// 'config add' of two names of one file that wait: both, named together or with
-// --all. One alone is refused, and the text says that both can be named. With
-// --all what cannot be added is said, and is not passed over (X20-1).
+// 'config add' of two names of one file that wait: named together, or with --all,
+// both go as they are, one file still. Of one alone only that one goes: it is made a
+// file of its own, and the other waits as it did, with whatever is written into it
+// (Codex R18-H3).
 func TestR21AddOfTwoNamesOfOneFile(t *testing.T) {
 	t.Parallel()
-	setup := func(t *testing.T) *env {
-		e := newEnv(t)
-		e.plane.scopes = []*Scope{e.personal}
-		e.plane.publish(e.personal, map[string]string{"c.md": "C\n", "z.md": "z\n"})
-		e.write("personal/p.md", "held\n")
-		e.looks(2)
-		if err := os.Link(e.path("personal/p.md"), e.path("personal/q.md")); err != nil {
-			t.Fatal(err)
-		}
-		e.looks(2)
-		return e
-	}
-	add := func(e *env, all bool, ps ...string) ([]string, error) {
-		return Add(context.Background(), e.stateDir, ps, all)
-	}
 	both := []string{"p.md", "q.md"}
 	for name, c := range map[string]struct {
-		all bool
-		ps  []string
-	}{"named": {ps: both}, "--all": {all: true}} {
+		all  bool
+		ps   []string
+		with string // another name of p.md, that waits for something else
+	}{"both named": {ps: both}, "--all": {all: true}, "p.md": {ps: both[:1]}, "q.md": {ps: both[1:]},
+		"--all, and one is in conflict": {all: true, with: "c.md"}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			e := setup(t)
-			for _, p := range both {
-				if added, err := add(e, false, p); len(added) != 0 || err == nil || !strings.Contains(err.Error(), "Name both in one command") {
-					t.Fatalf("%s alone: %v, %v", p, added, err)
-				}
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, map[string]string{"c.md": "C\n", "z.md": "z\n"})
+			e.write("personal/p.md", "held\n")
+			e.looks(2)
+			e.does(linked("p.md", "q.md"))
+			e.looks(2)
+			if c.with != "" {
+				e.plane.publish(e.personal, map[string]string{"c.md": "theirs\n", "z.md": "z\n"})
+				e.does(linked("p.md", c.with))
+				e.looks(1)
+				e.conflicting(e.personal, c.with)
 			}
-			if added, err := add(e, c.all, c.ps...); err != nil || !slices.Equal(added, both) {
-				t.Fatalf("added %v, %v", added, err)
+			added, err := Add(context.Background(), e.stateDir, c.ps, c.all)
+			if err != nil {
+				t.Fatal(err)
+			}
+			goes := both
+			if !c.all {
+				goes = c.ps
+			}
+			own := goes
+			if c.with == "" && len(goes) == 2 {
+				own = nil // nothing that waits is left of it
+			}
+			if !slices.Equal(added.Paths, goes) || !slices.Equal(added.Own, own) {
+				t.Errorf("added %+v, want %v, %v made its own", added, goes, own)
+			}
+			a, erra := os.Stat(e.path("personal/p.md"))
+			b, errb := os.Stat(e.path("personal/q.md"))
+			if err := errors.Join(erra, errb); err != nil {
+				t.Fatal(err)
+			}
+			if os.SameFile(a, b) != (own == nil) {
+				t.Errorf("p.md and q.md are one file: %v", os.SameFile(a, b))
 			}
 			e.looks(3)
-			if got := e.plane.sentFiles(t, 0); got["p.md"] != "held\n" || got["q.md"] != "held\n" {
-				t.Errorf("published %v", got)
+			got := e.sentOf()
+			for _, p := range both {
+				if want := map[bool]string{true: "held\n"}[slices.Contains(goes, p)]; got[p] != want {
+					t.Errorf("published at %s: %q, want %q", p, got[p], want)
+				}
+			}
+			if c.with != "" {
+				if got[c.with] != "theirs\n" {
+					t.Errorf("published at %s: %q", c.with, got[c.with])
+				}
+				return
+			}
+			if len(goes) == 2 {
+				return
+			}
+			other := both[1-slices.Index(both, goes[0])]
+			e.write("personal/"+goes[0], "added, and edited\n")
+			e.write("personal/"+other, "private\n")
+			e.looks(4)
+			if got := e.sentOf(); got[goes[0]] != "added, and edited\n" || got[other] != "" || !e.ledger(e.personal).Held[other] {
+				t.Errorf("published %q, held %v", got, e.heldNow())
 			}
 		})
 	}
-	t.Run("--all, and one waits for something else", func(t *testing.T) {
-		t.Parallel()
-		e := setup(t)
-		e.write("personal/c.md", "mine\n")
-		e.plane.publish(e.personal, map[string]string{"c.md": "theirs\n", "z.md": "z\n"})
-		e.looks(1)
-		if err := os.Link(e.path("personal/c.md"), e.path("personal/n.md")); err != nil {
-			t.Fatal(err)
-		}
-		e.looks(2)
-		for _, want := range [][]string{both, nil} {
-			added, err := add(e, true)
-			if !slices.Equal(added, want) || err == nil || !strings.Contains(err.Error(), "n.md is the same file as c.md") || strings.Contains(err.Error(), "Name both") {
-				t.Fatalf("added %v, want %v: %v", added, want, err)
-			}
-		}
-		// What the text says is done, step by step: the name is never empty,
-		// and so stays what was asked about.
-		if err := errors.Join(os.WriteFile(filepath.Join(e.stateDir, "copy"), []byte("mine\n"), 0o600), os.Rename(filepath.Join(e.stateDir, "copy"), e.path("personal/n.md"))); err != nil {
-			t.Fatal(err)
-		}
-		e.looks(1)
-		if added, err := add(e, false, "n.md"); err != nil || len(added) != 1 {
-			t.Errorf("a file of its own: %v, %v", added, err)
-		}
-	})
 }
 
 // Another connection of the same process has a Syncer of its own, which takes

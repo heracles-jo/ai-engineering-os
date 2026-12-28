@@ -86,39 +86,26 @@ func (c nameCase) check(e *env, when string) {
 	}
 }
 
-// addOwn has 'config add' publish the file at the path p of the personal
-// scope. One that is another name of something held or marked (shared) is
-// refused, until it is a file of its own.
-func (e *env) addOwn(p string, shared bool) {
-	e.t.Helper()
-	add := func(all bool) ([]string, error) {
-		if all {
-			return Add(context.Background(), e.stateDir, nil, true)
-		}
-		return Add(context.Background(), e.stateDir, []string{p}, false)
-	}
-	if shared {
-		if _, err := add(false); err == nil || !strings.Contains(err.Error(), "is the same file as") {
-			e.t.Fatalf("add of a file under another name of what waits: %v", err)
-		}
-		if added, err := add(true); err == nil || !strings.Contains(err.Error(), p+" is the same file as") || slices.Contains(added, p) || !e.ledger(e.personal).Held[p] {
-			e.t.Fatalf("add of everything: %v, %v", added, err)
-		}
-		e.itsOwn(p)
-	}
-	if _, err := add(false); err != nil {
-		e.t.Fatal(err)
-	}
-}
-
-// itsOwn makes the file at p a file of its own, as the text of 'config add'
-// says it is done.
-func (e *env) itsOwn(p string) {
+// addOwn has 'config add' publish the file at the path p of the personal scope, of
+// which another name waits: it is made a file of its own, and the answer says so.
+func (e *env) addOwn(p string) {
 	e.t.Helper()
 	at := e.path("personal/" + p)
-	raw, err := os.ReadFile(at)
-	if err := errors.Join(err, os.WriteFile(e.path("copy"), raw, 0o644), os.Rename(e.path("copy"), at)); err != nil {
+	was, err := os.Stat(at)
+	if err != nil {
 		e.t.Fatal(err)
+	}
+	holds := fileHolds(e.t, at)
+	added, err := Add(context.Background(), e.stateDir, []string{p}, false)
+	if err != nil || !slices.Equal(added.Paths, []string{p}) || !slices.Equal(added.Own, []string{p}) {
+		e.t.Fatalf("added %+v, %v", added, err)
+	}
+	now, err := os.Stat(at)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if os.SameFile(was, now) || namesOf(now) != 1 || now.Mode() != was.Mode() || fileHolds(e.t, at) != holds {
+		e.t.Errorf("%s is no file of its own as it was: %v, %d names, %v", p, os.SameFile(was, now), namesOf(now), now.Mode())
 	}
 }
 
@@ -200,7 +187,7 @@ func TestD31AnotherNameOfAFileThatWasTakenBack(t *testing.T) {
 				// The user may have it published all the same.
 				end()
 				if c.held {
-					e.addOwn(c.name, false)
+					e.addOwn(c.name)
 				} else if err := Resolve(context.Background(), e.stateDir, c.name, true); err != nil {
 					t.Fatal(err)
 				}
@@ -244,7 +231,7 @@ func TestD31AWriteThroughAnotherName(t *testing.T) {
 		t.Error("it is not held")
 	}
 	e.nothingPublished()
-	e.addOwn("mine.md", false)
+	e.addOwn("mine.md")
 	e.plane.publish(e.personal, base)
 	e.someLooks(4)
 	if n := len(e.plane.published); n == 0 || e.plane.sentFiles(t, n-1)["mine.md"] != "N\nmore\n" {
@@ -475,13 +462,15 @@ func TestD31ANewNameOfWhatWaits(t *testing.T) {
 					t.Errorf("resolve --mine of what is held: %v", err)
 				}
 				// Both at once is a decision of both.
-				if added, err := Add(context.Background(), e.stateDir, nil, true); err != nil || len(added) != 2 {
+				if added, err := Add(context.Background(), e.stateDir, nil, true); err != nil || len(added.Paths) != 2 || len(added.Own) != 0 {
 					t.Fatalf("add of everything: %v, %v", added, err)
 				}
 			} else {
-				// Made a file of its own it is an ordinary one, once it is asked
-				// for. What only the kept directory has too is let go of there.
-				e.addOwn("d/new.md", c.what != "taken back")
+				// Asked for, it is a file of its own, and the other waits on.
+				e.addOwn("d/new.md")
+				if w := e.ledger(e.personal); c.what != "taken back" && len(w.Conflicts)+len(w.Uncertain) != 1 {
+					t.Errorf("in conflict %v, uncertain %v", w.Conflicts, w.Uncertain)
+				}
 			}
 			e.someLooks(3)
 			if n := len(e.plane.published); n == sent || e.plane.sentFiles(t, n-1)["d/new.md"] == "" {

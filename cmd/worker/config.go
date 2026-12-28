@@ -93,7 +93,10 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), resolved(in, args[0], mine))
+			fmt.Fprintln(cmd.OutOrStdout(), resolved(in.Scope, args[0], mine))
+			if in.Own {
+				describeOwn(cmd.OutOrStdout(), args[0])
+			}
 			return nil
 		},
 	}
@@ -108,7 +111,10 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 		Long: "The Worker holds back, and 'config status' shows, what nobody asked to publish:\n" +
 			"files that were here before it followed the directory, and files of this PC that\n" +
 			"another PC removed. This asks for it. A directory is held back when the Worker\n" +
-			"could not list it: with it, everything that is in it goes.",
+			"could not list it: with it, everything that is in it goes.\n\n" +
+			"A file that is another name (a hard link) of one that still waits is made a\n" +
+			"file of its own by this, and the other waits on. A command that ends with an\n" +
+			"error has added nothing; with --all, it names the files it left out.",
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := requireDir(); err != nil {
@@ -119,7 +125,7 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			}
 			// With --all some may be added and others not, which err says.
 			added, err := configsync.Add(cmd.Context(), *stateDir, args, all)
-			if len(added) > 0 {
+			if len(added.Paths) > 0 {
 				describeAdded(cmd.OutOrStdout(), added)
 			} else if err == nil {
 				fmt.Fprintln(cmd.OutOrStdout(), "No file is held back.")
@@ -319,14 +325,23 @@ func describeWaiting(out io.Writer, scopes []configsync.ScopeStatus) {
 
 // describeAdded says what 'config add' asked for: of a directory (Add names it
 // with a "/") that everything in it goes.
-func describeAdded(out io.Writer, added []string) {
-	for _, p := range added {
+func describeAdded(out io.Writer, added configsync.Added) {
+	for _, p := range added.Paths {
 		if strings.HasSuffix(p, "/") {
 			p += " (a directory: everything that is in it is published)"
 		}
 		fmt.Fprintf(out, "added %s\n", p)
 	}
+	describeOwn(out, added.Own...)
 	fmt.Fprintf(out, "The Worker publishes each file %s.\n", whenPublished)
+}
+
+// describeOwn says of each of paths that the command made it a file of its own,
+// and what did not come with it.
+func describeOwn(out io.Writer, paths ...string) {
+	for _, p := range paths {
+		fmt.Fprintf(out, "%s was another name (a hard link) of a file that still waits. It is a file of its own now, with the same content and the same permission bits: what is written into it is in no other file any more. Its access control list, extended attributes, owner and group did not come with it.\n", p)
+	}
 }
 
 // whenPublished says when a change of this PC goes out: not before the file

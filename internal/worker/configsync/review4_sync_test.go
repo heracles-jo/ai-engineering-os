@@ -293,7 +293,7 @@ func TestR4CodexH7ACommandWhoseJournalFailsKeepsWhatIsUnfinished(t *testing.T) {
 		return nil
 	}
 	var cmdErr error
-	if stopDesk(d, func() { cmdErr = d.resolve(ctx, "a.md", false, false, false) }) {
+	if stopDesk(d, func() { _, cmdErr = d.resolve(ctx, "a.md", false, false, false) }) {
 		t.Fatal("the command stopped")
 	}
 	if !failed {

@@ -15,111 +15,138 @@ import (
 	"testing"
 )
 
-// 'config add' and 'config resolve --mine' let go of the name by which the
-// Worker knows a file it took back, once the record is saved. Where the record is
-// not saved, or the command is stopped before the names, what it named waits as
-// before. Of several files those that are let go of are added, and the error names
-// the one that is not: it waits again from the next look on, and then the command
-// that the error names does what was asked. (Until that look it is refused.)
-func TestR24ACommandThatCannotLetGoOfAFile(t *testing.T) {
+// 'config add' and 'config resolve --mine' change the record last. Whatever fails
+// before that, or where they are stopped, everything they named waits as it did, under
+// whatever name the user gives it then and however it is saved; and given again, the
+// command does it (Codex R18-H2). What a stop leaves the next look ends.
+func TestR25ACommandThatFailsChangesNoHold(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root writes into every directory")
 	}
 	base := map[string]string{"z.md": "z\n", "zz/a.md": "a\n"}
-	for _, names := range [][]string{{"m1.md"}, {"m1.md", "m2.md", "only-waits.md"}, nil, {"z.md"}} {
-		for _, fails := range []string{"the record is not saved", "a name is not let go of", "it is stopped in between"} {
-			way := "add " + strings.Join(names, " ")
-			mine := slices.Contains(names, "z.md")
-			if mine {
-				way = "resolve --mine"
+	ways := map[string][]string{"add one": {"m1.md"}, "add three": {"m1.md", "m2.md", "only-waits.md"}, "add --all": nil, "--mine": {"z.md"}}
+	// Where a command cannot write: a directory, or a step of its writing.
+	fails := map[string]func(e *env) string{
+		"the record":            func(e *env) string { return e.recordsOf(e.personal) },
+		"the directory":         func(e *env) string { return e.path("personal") },
+		"the last of the paths": nil,
+		"stage":                 nil, "commit": nil, "exchange": nil, "rename": nil, "after": nil, "unlink": nil,
+	}
+	for way, names := range ways {
+		for what, dirOf := range fails {
+			for _, stopped := range []bool{false, true} {
+				if stopped && dirOf != nil || what == "the last of the paths" && (stopped || way == "add one" || way == "--mine") {
+					continue
+				}
+				t.Run(fmt.Sprintf("%s, %s, stopped %v", way, what, stopped), func(t *testing.T) {
+					t.Parallel()
+					e, mine := newEnv(t), way == "--mine"
+					e.plane.scopes = []*Scope{e.personal}
+					e.write("personal/only-waits.md", "waits\n")
+					e.plane.publish(e.personal, base)
+					e.looks(2)
+					e.plane.publish(e.personal, with(base, "n1.md", "taken back 1\n", "sub/n2.md", "taken back 2\n"))
+					if !e.crashAt("record", "") {
+						t.Fatal("not stopped")
+					}
+					first := map[bool]string{false: "m1.md", true: "z.md"}[mine]
+					e.does(renamed("n1.md", first), renamed("sub/n2.md", "m2.md"))
+					e.plane.publish(e.personal, base)
+					e.restart()
+					e.looks(2)
+					was := e.ledger(e.personal)
+					run := func(fault func(step, p string) error) (added Added, err error) {
+						d, err := openDesk(context.Background(), e.stateDir)
+						if err != nil {
+							return Added{}, err
+						}
+						defer d.close()
+						d.t.fault = fault
+						if mine {
+							_, err = d.resolve(context.Background(), "z.md", true, false, true)
+							return Added{}, err
+						}
+						return d.add(names, names == nil)
+					}
+					hits := 0
+					fault := func(step, p string) error {
+						if step == what || what == "the last of the paths" && step == "rename" && p == "m2.md" {
+							if hits++; stopped {
+								panic(crash{})
+							}
+							return errors.New("the disk said no")
+						}
+						return nil
+					}
+					if dirOf != nil {
+						dir := dirOf(e)
+						if err := os.Chmod(dir, 0o500); err != nil {
+							t.Fatal(err)
+						}
+						t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+						added, err := run(nil)
+						if err == nil || len(added.Paths) != 0 {
+							t.Fatalf("it did %+v, and says %v", added, err)
+						}
+						if err := os.Chmod(dir, 0o700); err != nil {
+							t.Fatal(err)
+						}
+					} else {
+						func() {
+							defer func() {
+								if r := recover(); r != nil {
+									if _, ours := r.(crash); !ours {
+										panic(r)
+									}
+								}
+							}()
+							if added, err := run(fault); err == nil && hits > 0 || len(added.Paths) != 0 && hits > 0 {
+								t.Fatalf("it did %+v, and says %v", added, err)
+							}
+						}()
+						if hits == 0 {
+							t.Fatalf("the step %q is not reached: the test does not run what it names", what)
+						}
+					}
+					if l := e.ledger(e.personal); !maps.Equal(l.Held, was.Held) || !maps.Equal(keys(l.Uncertain), keys(was.Uncertain)) {
+						t.Fatalf("held %v, marked %v; before %v, %v", l.Held, l.Uncertain, was.Held, was.Uncertain)
+					}
+					// Saved as an editor does it, with what it held, before any look.
+					for _, p := range []string{first, "m2.md"} {
+						saveByRename(t, e.path("personal/"+p), fileHolds(t, e.path("personal/"+p)))
+					}
+					e.restart()
+					e.looks(4)
+					e.nothingPublished()
+					// (Stopped right after the exchange, the save was made before the
+					// Worker saw what came of it: marked, as ever: owner decision 28.)
+					for _, p := range e.unsure(e.personal) {
+						if p != "z.md" {
+							if err := Resolve(context.Background(), e.stateDir, p, true); err != nil {
+								t.Fatal(err)
+							}
+						}
+					}
+					if _, err := run(nil); err != nil {
+						t.Fatalf("given again: %v", err)
+					}
+					e.looks(3)
+					want := with(base)
+					switch {
+					case mine:
+						want["z.md"] = "taken back 1\n"
+					case names == nil || len(names) > 1:
+						want["m2.md"], want["only-waits.md"] = "taken back 2\n", "waits\n"
+						fallthrough
+					default:
+						want["m1.md"] = "taken back 1\n"
+					}
+					if got := e.sentOf(); !maps.Equal(got, want) {
+						t.Errorf("given again, it published %q, want %q", got, want)
+					}
+				})
 			}
-			t.Run(way+", "+fails, func(t *testing.T) {
-				t.Parallel()
-				e := newEnv(t)
-				e.plane.scopes = []*Scope{e.personal}
-				e.write("personal/only-waits.md", "waits\n")
-				e.plane.publish(e.personal, base)
-				e.looks(2)
-				e.plane.publish(e.personal, with(base, "n1.md", "taken back 1\n", "sub/n2.md", "taken back 2\n"))
-				if !e.crashAt("record", "") {
-					t.Fatal("not stopped")
-				}
-				first := "m1.md"
-				if mine {
-					first = "z.md"
-				}
-				e.does(renamed("n1.md", first), renamed("sub/n2.md", "m2.md"))
-				e.plane.publish(e.personal, base)
-				e.restart()
-				e.looks(2)
-				if mine && !e.ledger(e.personal).waits("z.md") {
-					t.Fatal("z.md does not wait")
-				}
-				run := func(names ...string) (added []string, err error) {
-					if mine {
-						return nil, Resolve(context.Background(), e.stateDir, "z.md", true)
-					}
-					return Add(context.Background(), e.stateDir, names, names == nil)
-				}
-				// The names are let go of in their order: with several files the
-				// first one is, the second is not, and the last has none.
-				dir, waits, goes := e.recordsOf(e.personal), first, []string{}
-				if fails != "the record is not saved" {
-					if dir = e.path("personal/" + withdrawnDir); len(names) != 1 {
-						dir, waits, goes = dir+"/sub", "m2.md", []string{"m1.md", "only-waits.md"}
-					}
-				}
-				if err := os.Chmod(dir, 0o500); err != nil {
-					t.Fatal(err)
-				}
-				open := func() { _ = os.Chmod(dir, 0o700) }
-				t.Cleanup(open)
-				if fails == "it is stopped in between" {
-					// What the disk has then: the record as it will be, and every
-					// name where it was.
-					l := e.ledger(e.personal)
-					l.settled("z.md")
-					maps.DeleteFunc(l.Held, func(p string, _ bool) bool { return names == nil || slices.Contains(names, p) })
-					if err := l.save(e.recordsOf(e.personal)); err != nil {
-						t.Fatal(err)
-					}
-					if waits = first; len(names) != 1 {
-						goes = []string{"only-waits.md"}
-					}
-				} else {
-					added, err := run(names...)
-					if err == nil || !slices.Equal(added, goes) {
-						t.Fatalf("it added %q and says %v, want %q added", added, err, goes)
-					}
-					if fails == "a name is not let go of" && (!strings.Contains(err.Error(), "'config add "+waits+"'") || !strings.Contains(err.Error(), "'config resolve --mine "+waits+"'")) {
-						t.Errorf("it says %v, want the way for %s", err, waits)
-					}
-				}
-				open()
-				e.does(renamed(waits, "other.md"))
-				e.looks(4)
-				sent := e.sentOf()
-				for _, p := range goes {
-					if sent[p] == "" {
-						t.Errorf("%s was added, and is not published", p)
-					}
-				}
-				for p, text := range sent {
-					if text != "z\n" && text != "a\n" && !slices.Contains(goes, p) {
-						t.Errorf("published, though it was not let go of: %s, %q", p, text)
-					}
-				}
-				e.does(renamed("other.md", waits))
-				e.looks(3)
-				if _, err := run(waits); err != nil {
-					t.Fatalf("given again after a look: %v", err)
-				}
-				e.looks(3)
-				if got := e.sentOf()[waits]; !strings.HasPrefix(got, "taken back") {
-					t.Errorf("given again, it published %q", e.sentOf())
-				}
-			})
 		}
 	}
 }

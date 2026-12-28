@@ -28,7 +28,7 @@ func TestR6S4TheSharedRecordIsOfTheDirectoryLookedAt(t *testing.T) {
 	e.write("shared/a.md", "precious\n")
 	for _, scope := range []string{ScopeShared, ""} {
 		if in, err := ResolveIn(context.Background(), e.stateDir, scope, "a.md", false); err == nil {
-			t.Fatalf("scope %q: the revision's file was put in %q over a file the Worker never looked at", scope, in)
+			t.Fatalf("scope %q: the revision's file was put in %q over a file the Worker never looked at", scope, in.Scope)
 		}
 		e.holds("shared/a.md", "precious\n")
 		e.waits(e.shared, "a.md")
@@ -94,7 +94,7 @@ func TestR6RSharedEqualBytesInAnotherDirectoryAreNotTheFileFound(t *testing.T) {
 	for _, mine := range []bool{false, true} {
 		for _, scope := range []string{ScopeShared, ""} {
 			if in, err := ResolveIn(context.Background(), e.stateDir, scope, "a.md", mine); err == nil {
-				t.Fatalf("mine %v, scope %q: resolved in %q in a directory the Worker never looked at", mine, scope, in)
+				t.Fatalf("mine %v, scope %q: resolved in %q in a directory the Worker never looked at", mine, scope, in.Scope)
 			}
 			e.holds("shared/a.md", "same\n")
 			e.waits(e.shared, "a.md")

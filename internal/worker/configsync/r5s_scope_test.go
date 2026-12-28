@@ -22,7 +22,8 @@ func r5ResolveIn(t *testing.T, e *env, scope, name string, mine bool) (string, e
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	start := time.Now()
-	in, err := ResolveIn(ctx, e.stateDir, scope, name, mine)
+	done, err := ResolveIn(ctx, e.stateDir, scope, name, mine)
+	in := done.Scope
 	if took := time.Since(start); took > lockWait/2 {
 		t.Errorf("the command took %v with nobody holding the lock (err %v)", took.Round(time.Millisecond), err)
 	}

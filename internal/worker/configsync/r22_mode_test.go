@@ -130,7 +130,7 @@ func TestR22AMoveOnlyTakesPermissionsAway(t *testing.T) {
 						c.conflicting(c.personal, p)
 						d := c.deskOf("user")
 						d.t.fault = fault
-						err := d.resolve(context.Background(), p, false, true, false)
+						_, err := d.resolve(context.Background(), p, false, true, false)
 						if d.close(); err != nil {
 							t.Fatal(err)
 						}

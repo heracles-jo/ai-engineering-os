@@ -2,19 +2,18 @@ package configsync
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -364,22 +363,36 @@ func ownPath(name string) (string, error) {
 	return name, nil
 }
 
+// Added is what Add did.
+type Added struct {
+	// Paths are the paths that are held back no more, a directory with a "/" after
+	// it.
+	Paths []string
+	// Own are those of them that were made a file of their own (separate).
+	Own []string
+}
+
 // Add lets the files at paths, which were in the directory before the
 // Worker kept a record of it, or came back or were found under a name that
 // nobody asked to publish, be published: all of them when all is set. It
 // returns the paths it added, a directory with a "/" after it: everything
 // that is in it goes.
 //
-// One that is another name of a file that still waits (sharing) is not added:
-// the next look would hold it back again. With all the others are, and the error
-// says which are not. One that is in the kept directory too is let go of there
-// (letGo), once the record is saved; one that cannot be is not added either.
-func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]string, error) {
+// One of which another name waits too, that is not added with it, is made a file
+// of its own first (separate): what the user says of one path is said of no other.
+// One that cannot be looked at is not added: with all the others are, and the error
+// says which are not. Any other error is one of a command that added nothing.
+func Add(ctx context.Context, stateDir string, paths []string, all bool) (Added, error) {
 	d, err := openDesk(ctx, stateDir)
 	if err != nil {
-		return nil, err
+		return Added{}, err
 	}
 	defer d.close()
+	return d.add(paths, all)
+}
+
+// add is Add at the desk d.
+func (d *desk) add(paths []string, all bool) (Added, error) {
 	var added []string
 	if all {
 		for p := range d.l.Held {
@@ -389,10 +402,10 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 	for _, name := range paths {
 		p, err := ownPath(name)
 		if err != nil {
-			return nil, err
+			return Added{}, err
 		}
 		if !d.l.Held[p] {
-			return nil, fmt.Errorf("configsync: %s is not a file that is held back", p)
+			return Added{}, fmt.Errorf("configsync: %s is not a file that is held back", p)
 		}
 		added = append(added, p)
 		// Of a directory: what is in it. Not where a file has that name now:
@@ -412,51 +425,59 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) ([]stri
 	sort.Strings(added)
 	added = slices.Compact(added)
 	var left error
+	shared := map[string]string{} // by path, what it holds
+	who := d.t.whoWaits(&d.l)
 	for _, p := range slices.Clone(added) {
-		with, err := d.t.sharing(&d.l, p, along)
+		_, name, err := d.t.besides(p, along, who)
+		if err == nil && name != "" {
+			var now string
+			if now, err = d.t.here(p); err == nil && (now == unsafe || now == absent) {
+				err = errors.New("it cannot be read as a file of this name")
+			} else if err == nil {
+				shared[p] = now
+			}
+		}
 		if err != nil {
-			return nil, err
+			err = fmt.Errorf("configsync: %s is not added: whether it is another name of a file that waits cannot be told: %w", p, err)
+			if !all {
+				return Added{}, err
+			}
+			left = errors.Join(left, err)
+			added = slices.DeleteFunc(added, func(q string) bool { return q == p })
 		}
-		if with == "" || strings.HasPrefix(with, asideDir+"/") {
-			continue
-		}
-		both := ""
-		if d.l.Held[with] {
-			both = "Name both in one command to add both, or give"
-		}
-		left = errors.Join(left, fmt.Errorf("configsync: %s is the same file as %s, which is not to be published yet, under another name (a hard link), and is not added. %s it a file of its own first: copy it to a place outside the directory, move the copy over it, and then add it", p, with, cmp.Or(both, "Give")))
-		added = slices.DeleteFunc(added, func(q string) bool { return q == p })
 	}
-	if left != nil && !all {
-		return nil, left
+	if len(added) == 0 {
+		return Added{}, left
+	}
+	if err := d.separate(shared); err != nil {
+		return Added{}, fmt.Errorf("configsync: nothing is added, and what was held back is still: %w", err)
 	}
 	for _, p := range added {
 		delete(d.l.Held, p)
 	}
-	if len(added) == 0 {
-		return nil, left
-	}
 	if err := d.l.save(d.dir); err != nil {
-		return nil, err
-	}
-	for _, p := range slices.Clone(added) {
-		if err := d.t.letGo(p); err != nil {
-			left = errors.Join(left, err)
-			added = slices.DeleteFunc(added, func(q string) bool { return q == p })
-		}
+		return Added{}, err
 	}
 	for i, p := range added {
 		if info, err := d.t.lstat(p); err == nil && info.IsDir() {
 			added[i] = p + "/"
 		}
 	}
-	return added, left
+	return Added{Paths: added, Own: slices.Sorted(maps.Keys(shared))}, left
 }
 
 // Resolve is ResolveIn for a path given without its scope.
 func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 	_, err := ResolveIn(ctx, stateDir, "", name, mine)
 	return err
+}
+
+// Resolved is what ResolveIn did.
+type Resolved struct {
+	// Scope is the scope it was done in.
+	Scope string
+	// Own says that the file was made one of its own (separate).
+	Own bool
 }
 
 // ResolveIn ends the conflict at name, or what is uncertain there (ADR-037
@@ -477,10 +498,10 @@ func Resolve(ctx context.Context, stateDir, name string, mine bool) error {
 // is the only one opened and worked on: what fails there is the command's
 // answer, and no other scope is tried instead (Codex R4-H5). The lock of
 // the state directory is taken once for all of it.
-func ResolveIn(ctx context.Context, stateDir, scope, name string, mine bool) (string, error) {
+func ResolveIn(ctx context.Context, stateDir, scope, name string, mine bool) (Resolved, error) {
 	p, err := ownPath(name)
 	if err != nil {
-		return "", err
+		return Resolved{}, err
 	}
 	kind := ""
 	for k, dir := range kindDirs {
@@ -489,35 +510,36 @@ func ResolveIn(ctx context.Context, stateDir, scope, name string, mine bool) (st
 		}
 	}
 	if kind == "" && scope != "" {
-		return "", fmt.Errorf("configsync: %q is no scope: %s", scope, scopeNames())
+		return Resolved{}, fmt.Errorf("configsync: %q is no scope: %s", scope, scopeNames())
 	}
 	root, unlock, err := lockState(ctx, stateDir)
 	if err != nil {
-		return "", err
+		return Resolved{}, err
 	}
 	defer unlock()
 	if kind == "" {
 		if kind, err = scopeOf(root, p); err != nil {
-			return "", err
+			return Resolved{}, err
 		}
 	}
 	d, err := openLocked(ctx, root, kind)
 	if err != nil {
-		return "", err
+		return Resolved{}, err
 	}
 	defer d.close()
 	_, conflicting := d.l.Conflicts[p]
 	waits := d.l.marks(p)
 	if !waits && d.l.waits(p) {
-		return "", fmt.Errorf("configsync: %s is below a path that waits for a decision, or is that path under another spelling, and nothing there is published or written before that: see 'config status', and resolve the path it shows", p)
+		return Resolved{}, fmt.Errorf("configsync: %s is below a path that waits for a decision, or is that path under another spelling, and nothing there is published or written before that: see 'config status', and resolve the path it shows", p)
 	}
 	if kind == "tenant" && !waits {
-		return "", fmt.Errorf("configsync: %s is not uncertain in the shared directory, and nothing else is resolved there: the shared configuration is only received", p)
+		return Resolved{}, fmt.Errorf("configsync: %s is not uncertain in the shared directory, and nothing else is resolved there: the shared configuration is only received", p)
 	}
-	if err := d.resolve(ctx, p, mine, conflicting, waits); err != nil {
-		return "", err
+	own, err := d.resolve(ctx, p, mine, conflicting, waits)
+	if err != nil {
+		return Resolved{}, err
 	}
-	return kindDirs[kind], nil
+	return Resolved{Scope: kindDirs[kind], Own: own}, nil
 }
 
 // scopeOf says which scope a path given without one is of, from what the
@@ -605,29 +627,29 @@ func (d *desk) asFound(p string, mine, waits bool) (now string, err error) {
 }
 
 // resolve is Resolve at the desk d, of the path p, which is in conflict
-// (conflicting) or uncertain (waits) there, or neither.
-func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits bool) error {
+// (conflicting) or uncertain (waits) there, or neither; own says that the file was
+// made one of its own (separate).
+func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits bool) (own bool, err error) {
 	if err := d.t.foundHere(d.l, p, waits); err != nil {
-		return err
+		return false, err
 	}
 	// What the path holds is read once, and that is what is decided on: the
 	// writing below finds it there, or changes nothing (Codex R17-H1).
 	var now string
-	var err error
 	if conflicting || waits {
 		now, err = d.asFound(p, mine, waits)
 	} else {
 		now, err = d.t.here(p)
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	if mine {
 		if !conflicting && !waits {
 			if d.l.Held[p] {
-				return fmt.Errorf("configsync: %s is not in conflict, it is held back: 'config add' publishes it", p)
+				return false, fmt.Errorf("configsync: %s is not in conflict, it is held back: 'config add' publishes it", p)
 			}
-			return fmt.Errorf("configsync: %s is not in conflict, and nothing is changed: 'config status' says whether what is here is sent, and why not", p)
+			return false, fmt.Errorf("configsync: %s is not in conflict, and nothing is changed: 'config status' says whether what is here is sent, and why not", p)
 		}
 		if d.l.Kind == "tenant" && d.l.Files[p] != absent {
 			// The shared directory is only received: a file of the
@@ -636,21 +658,29 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 			// leave as it is, and the mark is not ended on a promise the
 			// next look breaks (pre-review S5-shared-mine-absent).
 			if now == absent {
-				return fmt.Errorf("configsync: %s in the shared directory holds no file here, and the shared configuration has one: a shared file that is not there is written again, so there is no file of this PC to keep; it is left as it is (still uncertain); use --theirs to have the shared configuration's file written", p)
+				return false, fmt.Errorf("configsync: %s in the shared directory holds no file here, and the shared configuration has one: a shared file that is not there is written again, so there is no file of this PC to keep; it is left as it is (still uncertain); use --theirs to have the shared configuration's file written", p)
+			}
+		}
+		if d.l.Kind == "user" {
+			_, name, err := d.t.besides(p, nil, d.t.whoWaits(&d.l))
+			if err != nil {
+				return false, fmt.Errorf("configsync: %s is not resolved, and nothing is changed: whether it is another name of a file that waits cannot be told: %w", p, err)
+			}
+			if own = name != ""; own {
+				if err := d.separate(map[string]string{p: now}); err != nil {
+					return false, unresolved(p, err)
+				}
 			}
 		}
 		d.l.settled(p)
-		if err := d.l.save(d.dir); err != nil {
-			return err
-		}
-		return d.t.letGo(p)
+		return own, d.l.save(d.dir)
 	}
 	want, known := d.l.Files[p]
 	switch {
 	case !known && !conflicting && !waits:
-		return fmt.Errorf("configsync: the scope has no file at %s, and none is in conflict there", p)
+		return false, fmt.Errorf("configsync: the scope has no file at %s, and none is in conflict there", p)
 	case now == unsafe:
-		return fmt.Errorf("configsync: %s is a link, a directory, something that cannot be read, or there under another spelling of its name: it is left as it is", p)
+		return false, fmt.Errorf("configsync: %s is a link, a directory, something that cannot be read, or there under another spelling of its name: it is left as it is", p)
 	}
 	if now != want {
 		c := []change{{Path: p, Before: now, After: want}}
@@ -658,77 +688,84 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		if want != absent {
 			data, err := d.theirs(ctx, p)
 			if err != nil {
-				return err
+				return false, err
 			}
 			content = func(sum string) ([]byte, bool) { return data, sum == want }
 		}
-		if j, err := loadJournal(d.dir); err != nil {
-			return err
-		} else if j != nil {
-			return errors.New("configsync: an application of the Worker did not end here; run the Worker first, then try again")
-		}
-		j := &journal{Version: journalVersion, Kind: "put", FromCommit: d.l.GitCommit, ToCommit: d.l.GitCommit, ToRevision: d.l.RevisionID, Changes: c}
-		pl, log, err := d.t.begun(application{dir: d.dir, l: &d.l}, j)
-		if err != nil {
-			return unresolved(p, err)
-		}
-		// Also when a panic passes through (tree.apply).
-		defer pl.close()
-		defer log.close()
-		err = pl.stage(c, content)
-		if err == nil {
-			err = pl.commit(c)
-		}
-		if err == nil {
-			err = pl.durable(c)
-		}
-		if err == nil {
-			// The journal goes only where nothing it tells of is left to
-			// do (conclude).
-			err = d.t.conclude(pl, d.dir, &d.l, nil, false)
-		}
-		log.close()
-		pl.close()
-		if err != nil {
-			// As every run that keeps a journal: an error ends it, and
-			// what it left is taken up from the disk, with the record
-			// read again (stopped). A path that ended uncertain is marked
-			// there, and is not resolved; a save that has not gone back,
-			// or a move that is not judged, keeps the journal for the
-			// Worker that runs next. Nothing of the record held before is
-			// written after this.
-			return unresolved(p, d.t.stopped(application{dir: d.dir, l: &d.l}, err))
+		if err := d.put(c, content); err != nil {
+			return false, unresolved(p, err)
 		}
 	}
 	if conflicting || waits {
 		d.l.settled(p)
-		return d.l.save(d.dir)
+		return false, d.l.save(d.dir)
 	}
-	return nil
+	return false, nil
 }
 
-// letGo has the file at p be the user's alone, who said that it is to be
-// published: each name it has in the kept directory goes to what a revision
-// removed, where it holds nothing back (sharing). It is called once the record
-// says so: where a name is still there, after an error or a stop, the next look
-// has the file wait again, and only after that look a command can end it.
-func (t tree) letGo(p string) error {
-	for {
-		with, err := t.sharing(&ledger{}, p, nil)
-		if err == nil && with == "" {
-			return nil
-		}
-		if err == nil {
-			_, at, _ := strings.Cut(strings.TrimPrefix(with, asideDir+"/"), "/")
-			to := removedDir + "/" + strconv.FormatInt(time.Now().UnixNano(), 10) + "/" + at
-			if err = t.makeDirs(path.Dir(to)); err == nil {
-				err = t.renameOS(with, to, noReplace)
-			}
-		}
+// separate makes the file at each path of files, which holds what files says, one
+// of its own, with that content and the permission bits it has, in place of the one that has another name that still
+// waits: the user said that this path is to go out, and of no other name of it.
+// That file stays under its other names. It is done before the record says
+// anything: where it fails, all wait as they did, and what was made is made.
+func (d *desk) separate(files map[string]string) error {
+	var c []change
+	of := map[string]string{}
+	for _, p := range slices.Sorted(maps.Keys(files)) {
+		now, err := d.t.here(p)
 		if err != nil {
-			return fmt.Errorf("configsync: %[1]s is not to be published yet: the Worker could not take away its own name for that file in %[2]s, and has it wait again at its next look. See what is wrong with that directory, let the Worker look, and then give 'config add %[1]s' where 'config status' says that it is held back, or 'config resolve --mine %[1]s' where it says uncertain: %[3]w", p, asideDir, err)
+			return err
 		}
+		if now != files[p] {
+			return fmt.Errorf("configsync: %s was saved meanwhile, or is there under another spelling of its name", p)
+		}
+		c, of[now] = append(c, change{Path: p, Before: now, After: now}), p
 	}
+	if len(c) == 0 {
+		return nil
+	}
+	return d.put(c, func(sum string) ([]byte, bool) {
+		data, now, err := d.t.read(of[sum])
+		return data, err == nil && now == sum
+	})
+}
+
+// put makes the changes c, through a journal of its own. (None is left there: the
+// desk is not opened beside one, and the lock is held since: openLocked.)
+func (d *desk) put(c []change, content func(string) ([]byte, bool)) error {
+	j := &journal{Version: journalVersion, Kind: "put", FromCommit: d.l.GitCommit, ToCommit: d.l.GitCommit, ToRevision: d.l.RevisionID, Changes: c}
+	pl, log, err := d.t.begun(application{dir: d.dir, l: &d.l}, j)
+	if err != nil {
+		return err
+	}
+	// Also when a panic passes through (tree.apply).
+	defer pl.close()
+	defer log.close()
+	err = pl.stage(c, content)
+	if err == nil {
+		err = pl.commit(c)
+	}
+	if err == nil {
+		err = pl.durable(c)
+	}
+	if err == nil {
+		// The journal goes only where nothing it tells of is left to
+		// do (conclude).
+		err = d.t.conclude(pl, d.dir, &d.l, nil, false)
+	}
+	log.close()
+	pl.close()
+	if err != nil {
+		// As every run that keeps a journal: an error ends it, and
+		// what it left is taken up from the disk, with the record
+		// read again (stopped). A path that ended uncertain is marked
+		// there, and is not resolved; a save that has not gone back,
+		// or a move that is not judged, keeps the journal for the
+		// Worker that runs next. Nothing of the record held before is
+		// written after this.
+		return d.t.stopped(application{dir: d.dir, l: &d.l}, err)
+	}
+	return nil
 }
 
 // unresolved is what the command says when its writing at p failed (err):

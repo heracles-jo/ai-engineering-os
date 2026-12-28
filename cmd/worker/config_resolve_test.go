@@ -72,9 +72,10 @@ func TestResolveSaysWhichScopeItResolvedIn(t *testing.T) {
 // no time at which it is published, for that hangs on more than the next look.
 func TestDescribeAdded(t *testing.T) {
 	var out bytes.Buffer
-	describeAdded(&out, []string{"a.md", "d/"})
+	describeAdded(&out, configsync.Added{Paths: []string{"a.md", "d/"}, Own: []string{"a.md"}})
 	want := "added a.md\n" +
 		"added d/ (a directory: everything that is in it is published)\n" +
+		"a.md was another name (a hard link) of a file that still waits. It is a file of its own now, with the same content and the same permission bits: what is written into it is in no other file any more. Its access control list, extended attributes, owner and group did not come with it.\n" +
 		"The Worker publishes each file when it can be read, has not been changed for some seconds, and passes the rules for configuration; until then 'config status' says why not.\n"
 	if out.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)

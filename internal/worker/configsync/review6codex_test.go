@@ -394,7 +394,7 @@ func TestThePersonalRecordIsBoundToTheDirectoryLookedAt(t *testing.T) {
 	e.write("personal/a.md", "same\n")
 	for _, mine := range []bool{false, true} {
 		if in, err := ResolveIn(context.Background(), e.stateDir, ScopePersonal, "a.md", mine); err == nil {
-			t.Fatalf("mine %v: resolved in %q in a personal directory the Worker never looked at", mine, in)
+			t.Fatalf("mine %v: resolved in %q in a personal directory the Worker never looked at", mine, in.Scope)
 		}
 		e.holds("personal/a.md", "same\n")
 		e.waits(e.personal, "a.md")

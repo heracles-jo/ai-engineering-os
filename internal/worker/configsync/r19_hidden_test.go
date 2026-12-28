@@ -95,16 +95,26 @@ func TestR19AFileRemovedElsewhereIsHeldWhateverHidesIt(t *testing.T) {
 					sent := len(e.plane.published)
 
 					if then == "config add, and it is put back" {
-						added, err := Add(context.Background(), e.stateDir, []string{p}, false)
-						if err != nil || len(added) != 1 {
+						// Where nobody can look at the name, nobody can tell whether it is
+						// another name of something that waits, and the command says so and
+						// changes nothing (Claude L18-7).
+						seen := s.name != "a directory that cannot be passed"
+						if added, err := Add(context.Background(), e.stateDir, []string{p}, false); (err == nil) != seen || len(added.Paths) != map[bool]int{true: 1}[seen] {
 							t.Fatalf("config add: %+v, %v", added, err)
 						}
 						e.looks(2)
 						if got := len(e.plane.published); got != sent {
 							t.Errorf("config add of what cannot be seen published %q", e.plane.sentFiles(t, got-1))
 						}
-						if l := e.ledger(e.personal); l.Held[p] {
-							t.Error("it is held after config add")
+						if l := e.ledger(e.personal); l.Held[p] == seen {
+							t.Errorf("after config add it is held %v", l.Held[p])
+						}
+						if !seen {
+							must(os.Chmod(d, 0o755))
+							e.looks(1)
+							if _, err := Add(context.Background(), e.stateDir, []string{p}, false); err != nil {
+								t.Fatal(err)
+							}
 						}
 					}
 					// The way back.

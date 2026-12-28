@@ -200,7 +200,7 @@ func TestFilesThatWereThereBeforeAreHeld(t *testing.T) {
 		t.Fatal("a path outside the directory was taken")
 	}
 	added, err := Add(context.Background(), e.stateDir, []string{"before.md"}, false)
-	if err != nil || len(added) != 1 || added[0] != "before.md" {
+	if err != nil || len(added.Paths) != 1 || added.Paths[0] != "before.md" {
 		t.Fatalf("added %v, %v", added, err)
 	}
 	e.looks(2)
@@ -214,7 +214,7 @@ func TestFilesThatWereThereBeforeAreHeld(t *testing.T) {
 		}
 	}
 	added, err = Add(context.Background(), e.stateDir, nil, true)
-	if err != nil || len(added) != 1 || added[0] != "d/also.md" {
+	if err != nil || len(added.Paths) != 1 || added.Paths[0] != "d/also.md" {
 		t.Fatalf("added %v, %v", added, err)
 	}
 	e.looks(2)
@@ -222,7 +222,7 @@ func TestFilesThatWereThereBeforeAreHeld(t *testing.T) {
 	other.wantFiles(map[string]string{"personal/after.md": "new\n", "personal/before.md": "was here, changed\n", "personal/d/also.md": "was here too\n"})
 	e.wantReport(e.personal, Report{AppliedRevisionID: e.personal.Head.ID})
 	// A held file that is removed is no longer held, and nothing more.
-	if added, err := Add(context.Background(), e.stateDir, nil, true); err != nil || len(added) != 0 {
+	if added, err := Add(context.Background(), e.stateDir, nil, true); err != nil || len(added.Paths) != 0 {
 		t.Fatalf("added %v, %v", added, err)
 	}
 }

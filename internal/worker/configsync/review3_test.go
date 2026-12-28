@@ -305,7 +305,7 @@ func TestR3CodexH5bACommandThatEndsUncertainIsMarked(t *testing.T) {
 				}
 				return nil
 			}
-			if stopped := stopDesk(d, func() { _ = d.resolve(ctx, "a.md", false, false, false) }); stopped != (at != "") {
+			if stopped := stopDesk(d, func() { _, _ = d.resolve(ctx, "a.md", false, false, false) }); stopped != (at != "") {
 				t.Fatalf("the command stopped: %v", stopped)
 			}
 			if !hit {
@@ -371,7 +371,7 @@ func TestR3CodexH2bACommandStoppedBeforeASaveWentBack(t *testing.T) {
 		}
 		return nil
 	}
-	if !stopDesk(d, func() { _ = d.resolve(ctx, "a.md", false, false, false) }) {
+	if !stopDesk(d, func() { _, _ = d.resolve(ctx, "a.md", false, false, false) }) {
 		t.Fatal("the command did not stop where the test stops it")
 	}
 	e.restart()

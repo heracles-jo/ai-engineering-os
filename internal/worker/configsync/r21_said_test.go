@@ -146,7 +146,7 @@ func TestR21ACommandBesideTheJournalOfAnEndedApplication(t *testing.T) {
 		}
 		return nil
 	}
-	if !stopDesk(d, func() { _ = d.resolve(context.Background(), "s.md", false, false, false) }) || !e.journalLeft(e.personal) {
+	if !stopDesk(d, func() { _, _ = d.resolve(context.Background(), "s.md", false, false, false) }) || !e.journalLeft(e.personal) {
 		t.Fatal("the command was not stopped, or no journal is left")
 	}
 	if err := add(); err == nil || !strings.Contains(err.Error(), "a command that was stopped") {
@@ -212,7 +212,7 @@ func TestR21AddOfADirectorySaysThatItIsOne(t *testing.T) {
 	if err := errors.Join(err, os.Chmod(at, 0o755)); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(added, []string{"a.md", "d/"}) {
+	if !slices.Equal(added.Paths, []string{"a.md", "d/"}) {
 		t.Errorf("added %v", added)
 	}
 	e.looks(3)

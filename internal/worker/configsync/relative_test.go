@@ -108,7 +108,7 @@ func TestTheCommandsTakeARelativeStateDirectory(t *testing.T) {
 		t.Chdir(filepath.Dir(e.stateDir))
 		rel := filepath.Base(e.stateDir)
 		added, err := Add(ctx, rel, []string{"before.md"}, false)
-		if err != nil || len(added) != 1 || added[0] != "before.md" {
+		if err != nil || len(added.Paths) != 1 || added.Paths[0] != "before.md" {
 			t.Fatalf("added %v, %v", added, err)
 		}
 		if l := e.ledger(e.personal); l.Held["before.md"] {

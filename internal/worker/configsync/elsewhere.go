@@ -4,7 +4,86 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
+	"slices"
+	"sync"
 )
+
+// Nothing of a file goes out while another name of it waits (owner decision 31,
+// boundary 5): no content, new or changed or joined with another PC's, and no
+// removal. A hard link is the file itself. What was written under one name is in
+// all of them, so nobody can say of which name it is.
+//
+// What waits is a path that is held, in conflict or uncertain, and everything in
+// the kept directory but what a revision removed (removedDir). This is the one
+// place that says of a file whether it has such a name. The commands ask it. A
+// question that fails is no "no": the file waits.
+
+// waiting are the files that have a name that waits, by identity, each with those
+// names. The error is that one of them could not be looked at: what is not found
+// then may be it.
+type waiting func() (names map[string][]string, err error)
+
+// whoWaits is waiting for the record l, asked once.
+func (t tree) whoWaits(l *ledger) waiting {
+	return sync.OnceValues(func() (map[string][]string, error) {
+		names := map[string][]string{}
+		var unseen error
+		add := func(name string) {
+			id, err := t.identity(name)
+			if err == nil {
+				names[id] = append(names[id], name)
+			} else if !nothingThere(err) {
+				unseen = errors.Join(unseen, fmt.Errorf("configsync: look at %s: %w", name, err))
+			}
+		}
+		for _, paths := range []map[string]bool{l.Held, keys(l.Conflicts), l.waiting()} {
+			for _, p := range slices.Sorted(maps.Keys(paths)) {
+				add(p)
+			}
+		}
+		err := fs.WalkDir(t.root.FS(), asideDir, func(name string, d fs.DirEntry, err error) error {
+			switch {
+			case errors.Is(err, fs.ErrNotExist):
+			case err != nil:
+				unseen = errors.Join(unseen, fmt.Errorf("configsync: look into %s: %w", asideDir, err))
+			case name == removedDir:
+				return fs.SkipDir
+			case d.Type().IsRegular():
+				add(name)
+			}
+			return nil
+		})
+		return names, errors.Join(unseen, err)
+	})
+}
+
+// nothingThere says that err tells of nothing at the name asked for.
+func nothingThere(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, errUnsafePath)
+}
+
+// besides says which file is at the path p, by identity ("" for none), and which
+// other name of it waits, "" for none: not one of but. who is asked only where the
+// file has more than one name. The error says that nobody can tell.
+func (t tree) besides(p string, but map[string]bool, who waiting) (id, name string, err error) {
+	file, err := t.object(p, false)
+	switch {
+	case nothingThere(err):
+		return "", "", nil
+	case err != nil:
+		return "", "", fmt.Errorf("configsync: look at %s: %w", p, err)
+	case !file.plain || file.names == 1:
+		return file.ID, "", nil
+	}
+	names, err := who()
+	for _, name := range names[file.ID] {
+		if name != p && !but[name] {
+			return file.ID, name, nil
+		}
+	}
+	return file.ID, "", err
+}
 
 // away is a file the undone application of a placer had made, of which not
 // every name is known yet (elsewhere).

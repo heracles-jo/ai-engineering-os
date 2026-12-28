@@ -181,7 +181,7 @@ func TestADirectoryThatStaysAtAHeldName(t *testing.T) {
 					}
 					return
 				}
-				if want := []string{"w.md/", "w.md/first.md", "w.md/sub/second.md"}; !slices.Equal(added, want) {
+				if want := []string{"w.md/", "w.md/first.md", "w.md/sub/second.md"}; !slices.Equal(added.Paths, want) {
 					t.Errorf("added %v, want %v", added, want)
 				}
 				if got, want := e.sentOf(), with(base, "w.md/later.md", "3\n", "w.md/first.md", "1\n", "w.md/sub/second.md", "2\n"); !maps.Equal(got, want) {

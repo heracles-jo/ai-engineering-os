@@ -122,7 +122,7 @@ func journalJudgedOutOfPlace(t *testing.T, c checked) []string {
 	// a journal is there in a scope the Worker refuses, where nothing is
 	// done with it. It reads neither Root nor Dir: the next check.)
 	for _, at := range notIn(c.uses(c.top(t, "loadJournal")),
-		"binding.go ownJournal", "ledger.go openLog", "sync.go unfinished", "manage.go openLocked", "manage.go resolve", "status.go journalIn") {
+		"binding.go ownJournal", "ledger.go openLog", "sync.go unfinished", "manage.go openLocked", "status.go journalIn") {
 		wrong = append(wrong, "reads a journal without ownJournal: "+at)
 	}
 	for _, at := range notIn(c.uses(c.member(t, "journal", "Root"), c.member(t, "journal", "Dir")),
@@ -132,7 +132,7 @@ func journalJudgedOutOfPlace(t *testing.T, c checked) []string {
 	// The commands refuse any journal: "if j, err := loadJournal(..);
 	// err != nil { .. } else if j != nil { return .. }".
 	c.each(func(at string, _ ast.Decl, n ast.Node) {
-		if at != "manage.go openLocked" && at != "manage.go resolve" {
+		if at != "manage.go openLocked" {
 			return
 		}
 		is, ok := n.(*ast.IfStmt)
