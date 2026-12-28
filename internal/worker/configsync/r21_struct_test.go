@@ -44,7 +44,7 @@ var looksThatTell = func() map[string]string {
 		"the glance: all of it is held against the ages (observed, unwatched)":                                                         {"run.go glanceScope"},
 		"what it lists it tells before it comes to a name (Syncer.listed), and what it found aged is given":                            {"scan.go walk"},
 		"a listing: what is made of a name follows a look at it":                                                                       {"apply.go list", "elsewhere.go elsewhere", "elsewhere.go sharing"},
-		"a file open already, which readOpen read and told of":                                                                         {"dirfd_unix.go objectOf", "dirfd_unix.go identityOf", "placement.go like"},
+		"a file open already, which readOpen read and told of":                                                                         {"dirfd_unix.go objectOf", "dirfd_unix.go identityOf", "placement.go like", "placement.go mode", "placement.go within"},
 		"a directory, or the way to one": {"dirfd_unix.go dirAt", "dirfd_unix.go emptyDirAt", "dirfd_unix.go identity", "dirfd_unix.go makeDirs",
 			"dirfd_unix.go names", "dirfd_unix.go removeLevel", "dirfd_unix.go selfBorn", "run.go openReal", "sync.go realDir", "sync.go follow"},
 		"the staging directory, or a new file": {"dirfd_unix.go create", "dirfd_unix.go entryOf", "dirfd_unix.go open", "dirfd_unix.go probe",

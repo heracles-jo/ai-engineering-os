@@ -1077,6 +1077,34 @@ func (h *pin) like(old *pin) error {
 		}
 		want = info.Mode().Perm()
 	}
+	return h.mode(want)
+}
+
+// within takes from h the permission bits that old has not, and adds none:
+// what the file at a path was closed to, up to the exchange that took it
+// away, the one in its place is closed to as well, and a file that goes back
+// keeps its own bits, which another name of it has too (Codex R9-H3). Of a
+// directory that came to be there the bits mean something else.
+func (h *pin) within(old *pin) error {
+	if h.f == nil || old.f == nil {
+		return nil
+	}
+	mine, err := h.f.Stat()
+	if err != nil {
+		return err
+	}
+	was, err := old.f.Stat()
+	if err != nil {
+		return err
+	}
+	if !mine.Mode().IsRegular() || !was.Mode().IsRegular() {
+		return nil
+	}
+	return h.mode(mine.Mode().Perm() & (was.Mode().Perm() | 0o400))
+}
+
+// mode gives h the permission bits want, and its owner the one to read.
+func (h *pin) mode(want fs.FileMode) error {
 	want |= 0o400
 	if info, err := h.f.Stat(); err != nil {
 		return err
@@ -1999,7 +2027,17 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 		}
 		switch {
 		case there.who(&m) == itself:
-			// Made: the path holds what was moved there.
+			// Made: the path holds what was moved there. It is closed to
+			// whom the file that came out was closed at the last instant,
+			// before the record says that the move is judged: a stop in
+			// between is judged again.
+			if from.ID != "" {
+				if err := there.within(x); err != nil {
+					there.close()
+					x.close()
+					return nil, nil, err
+				}
+			}
 			switch kind {
 			case movePlace:
 				st.Staged, st.Placed = nil, &m
@@ -2284,7 +2322,13 @@ func (p *placer) unplace(c change, st *step) error {
 		if err := p.rec(c.Path, true); err != nil {
 			return err
 		}
-		if err = back.like(now); err == nil {
+		// What stood here has its own permission bits still; a file made
+		// again for it has none to go by but those of the Worker's file.
+		closed := back.like
+		if st.Out != nil && back.o.ID == st.Out.ID {
+			closed = back.within
+		}
+		if err = closed(now); err == nil {
 			err = still(via, c.Path, now)
 		}
 		if err == nil {
