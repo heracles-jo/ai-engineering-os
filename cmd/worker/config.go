@@ -47,8 +47,13 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 		Long: "With --mine the file stays as it is on this PC and is published over what the\n" +
 			"configuration has. With --theirs the file on this PC is REPLACED by what the\n" +
 			"configuration has, or removed if it has none; what was written here is gone.\n" +
+			"What was never published is in no earlier revision either: copy the file out of\n" +
+			"<sync-dir> first if it may be wanted. The Worker never does --theirs by itself.\n" +
 			"--theirs also takes back a change of this PC that conflicts with nothing.\n" +
-			"With no file here, --mine REMOVES the file for the other PCs too.\n\n" +
+			"With no file here, --mine REMOVES the file for the other PCs too.\n" +
+			"With --mine a file that is another name (a hard link) of one that still waits is\n" +
+			"made a file of its own. Its permission bits come with it; its access control\n" +
+			"list, extended attributes, owner and group do not.\n\n" +
 			"A conflict, or what is uncertain, is resolved only while the path holds what the\n" +
 			"Worker found at its last look (what status shows): when it was saved, made or\n" +
 			"removed since, or cannot be read, nothing is changed until the Worker has looked\n" +
@@ -113,8 +118,10 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"another PC removed. This asks for it. A directory is held back when the Worker\n" +
 			"could not list it: with it, everything that is in it goes.\n\n" +
 			"A file that is another name (a hard link) of one that still waits is made a\n" +
-			"file of its own by this, and the other waits on. A command that ends with an\n" +
-			"error has added nothing; with --all, it names the files it left out.",
+			"file of its own by this, and the other waits on. Its permission bits come with\n" +
+			"it; its access control list, extended attributes, owner and group do not. A\n" +
+			"command that ends with an error has added nothing; with --all, it names the\n" +
+			"files it left out.",
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := requireDir(); err != nil {
