@@ -499,7 +499,7 @@ func describeKept(out io.Writer, sc configsync.ScopeStatus) {
 		fmt.Fprintln(out, "  What is kept aside is yours: the Worker neither puts it back nor deletes it. Copy back what you want, then delete it there.")
 	}
 	for _, at := range sc.Taken.Asked {
-		fmt.Fprintf(out, "  %s was left, by its name and what is in it, by a question to the file system that was stopped. It is none of your files, and may be deleted; the Worker does not go by a name alone, and leaves it.\n", at)
+		fmt.Fprintf(out, "  %s looks, by its name and the names in it, like what a question to the file system left that was stopped. Look at what is in its files, and delete it if you want nothing of that: the Worker goes by names here, and leaves it.\n", at)
 	}
 	if sc.Taken.Files > 0 {
 		fmt.Fprintf(out, "  %d file(s) (%d bytes) that were removed or taken back are still in %s. The Worker does not delete them; delete them when you do not need them.\n", sc.Taken.Files, sc.Taken.Bytes, strings.Join(sc.Taken.Dirs, " and "))

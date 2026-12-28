@@ -392,10 +392,11 @@ func TestDescribeKept(t *testing.T) {
 	if out.String() != want {
 		t.Errorf("of the Worker's name for a file:\n%s\nwant:\n%s", out.String(), want)
 	}
-	// What a stopped question left: that it is that, and not "yours".
+	// What a stopped question left, by its names: that it looks like that, and that
+	// somebody has to look at it before it is deleted.
 	out.Reset()
 	describeKept(&out, configsync.ScopeStatus{Name: "personal", Taken: configsync.Taken{Asked: []string{"/s/.aeos-probe-1-2"}}})
-	want = "  /s/.aeos-probe-1-2 was left, by its name and what is in it, by a question to the file system that was stopped. It is none of your files, and may be deleted; the Worker does not go by a name alone, and leaves it.\n"
+	want = "  /s/.aeos-probe-1-2 looks, by its name and the names in it, like what a question to the file system left that was stopped. Look at what is in its files, and delete it if you want nothing of that: the Worker goes by names here, and leaves it.\n"
 	if out.String() != want {
 		t.Errorf("of what a stopped question left:\n%s\nwant:\n%s", out.String(), want)
 	}

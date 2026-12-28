@@ -14,9 +14,10 @@ import (
 
 // A Worker, or 'config status', that is stopped in the question to the file
 // system leaves the question's directory, and the next application keeps it: the status
-// says what it is, and not that it is a file of the user's. It goes by more than
-// the name: a directory of that name with anything else in it is the user's.
-// Nobody deletes any of it (owner decision 29, item 1).
+// says what it looks like, and not that it is a file of the user's. It goes by the
+// names: a directory of that name with any other name in it is the user's, and one
+// of whose files somebody wrote into is said to look like that, too. Nobody
+// deletes any of it (owner decision 29, item 1).
 func TestR23WhatAStoppedQuestionLeftIsSaidToBeThat(t *testing.T) {
 	t.Parallel()
 	// stopped has the question be stopped at its step n, as a real stop is:
@@ -43,7 +44,7 @@ func TestR23WhatAStoppedQuestionLeftIsSaidToBeThat(t *testing.T) {
 		do()
 		return false
 	}
-	for _, state := range []string{"nothing", "a journal", "twice in a row", "the status asks", "a note in it"} {
+	for _, state := range []string{"nothing", "a journal", "twice in a row", "the status asks", "a note in it", "somebody wrote into it"} {
 		t.Run(state, func(t *testing.T) {
 			t.Parallel()
 			steps := 0
@@ -81,6 +82,8 @@ func TestR23WhatAStoppedQuestionLeftIsSaidToBeThat(t *testing.T) {
 					t.Fatalf("step %d: left %v, want %d", n, got, want)
 				} else if state == "a note in it" {
 					e.write(strings.TrimPrefix(got[0], e.syncDir+"/")+"/note.md", "mine\n")
+				} else if state == "somebody wrote into it" {
+					e.write(strings.TrimPrefix(got[0], e.syncDir+"/")+"/a", "mine\n")
 				}
 				e.plane.publish(e.personal, map[string]string{"k.md": "K3\n"})
 				e.restart()
@@ -99,6 +102,8 @@ func TestR23WhatAStoppedQuestionLeftIsSaidToBeThat(t *testing.T) {
 				for _, at := range taken.Asked {
 					if _, err := os.Lstat(at); err != nil {
 						t.Error(err)
+					} else if state == "somebody wrote into it" && fileHolds(t, at+"/a") != "mine\n" {
+						t.Errorf("step %d: what was written into %s is gone", n, at)
 					}
 				}
 			}

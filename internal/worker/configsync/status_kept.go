@@ -47,9 +47,9 @@ type Taken struct {
 	Bytes int64
 	// Dirs are the directories it is in.
 	Dirs []string
-	// Asked are the directories, in full, a question to the file system that was
-	// stopped left behind, as far as their name and what is in them tell (probe):
-	// none of the user's files, and nothing anybody needs.
+	// Asked are the directories, in full, that look like what a question to the
+	// file system left that was stopped (probe), by their name and the names in
+	// them: what is in the files a person has to see, somebody may have written it.
 	Asked []string
 }
 
@@ -170,8 +170,9 @@ func keptIn(target string) ([]KeptItem, Taken) {
 	return items, taken
 }
 
-// questions says whether the directory at, which holds in, is what a question to
-// the file system leaves that was stopped: its name, and no other names in it.
+// questions says whether the directory at, which holds in, looks like what a
+// question to the file system leaves that was stopped: its name, and no other
+// names in it.
 func questions(at string, in []fs.DirEntry) bool {
 	return strings.HasPrefix(filepath.Base(at), probePrefix) && !slices.ContainsFunc(in, func(d fs.DirEntry) bool {
 		return !d.Type().IsRegular() || !slices.Contains([]string{"a", "b", "c"}, d.Name())
