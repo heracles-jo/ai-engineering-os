@@ -4,6 +4,7 @@ package configsync
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -117,6 +118,51 @@ func (e *env) does(each ...func(e *env) error) {
 	for _, do := range each {
 		if err := do(e); err != nil {
 			e.t.Fatal(err)
+		}
+	}
+}
+
+// A file the Worker took back becomes a file of the revision: the other PC gave
+// it the name the user gave it here, or published it again and the user put it
+// back at its name. Once a look saw it there as the revision has it, it is as
+// agreed as any, whatever it was, and what the user writes into it goes out, also
+// after a start. What was written before that look nobody agreed to: it waits.
+func TestR23AFileThatWasAgreedIsEditedAsAny(t *testing.T) {
+	t.Parallel()
+	base := map[string]string{"z.md": "z\n", "k.md": "K\n", "zz/a.md": "a\n"}
+	for _, at := range []string{"mine.md", "n.md"} {
+		for _, how := range []string{"in place", "by a rename", "in place, before a look"} {
+			for _, start := range []bool{false, true} {
+				t.Run(fmt.Sprintf("%s, %s, a start %v", at, how, start), func(t *testing.T) {
+					t.Parallel()
+					e := takenBack(t, false, renamed("n.md", "mine.md"))
+					e.looks(2)
+					if at == "n.md" {
+						e.does(renamed("mine.md", "n.md"))
+						e.looks(1)
+					}
+					e.nothingPublished()
+					e.plane.publish(e.personal, with(base, at, "taken back\n"))
+					early := strings.Contains(how, "before")
+					if !early {
+						e.looks(1)
+					}
+					if start {
+						e.restart()
+					}
+					const text = "taken back\nand an edit\n"
+					if how == "by a rename" {
+						e.write("away.md", text)
+						e.does(func(e *env) error { return os.Rename(e.path("away.md"), e.path("personal/"+at)) })
+					} else {
+						e.write("personal/"+at, text)
+					}
+					e.looks(4)
+					if got := e.sentOf()[at] == text; got == early {
+						t.Errorf("published %v, uncertain %v, conflicts %v", e.sentOf(), e.ledger(e.personal).Uncertain, e.ledger(e.personal).Conflicts)
+					}
+				})
+			}
 		}
 	}
 }

@@ -727,13 +727,9 @@ func (t tree) letGo(paths ...string) (err error) {
 			if err == nil && with == "" {
 				break
 			}
-			_, at, _ := strings.Cut(strings.TrimPrefix(with, asideDir+"/"), "/")
-			to := removedDir + "/" + strconv.FormatInt(time.Now().UnixNano(), 10) + "/" + at
+			to := ""
 			if err == nil {
-				err = t.makeDirs(path.Dir(to))
-			}
-			if err == nil {
-				err = t.renameOS(with, to, noReplace)
+				to, err = t.release(with)
 			}
 			if err != nil {
 				return fmt.Errorf("configsync: %s is not to be published yet, and waits again from the Worker's next look on, for the Worker could not take away its own name for that file in %s: look at that directory, then try again: %w", p, asideDir, err)
@@ -742,6 +738,17 @@ func (t tree) letGo(paths ...string) (err error) {
 		}
 	}
 	return nil
+}
+
+// release moves what is at name in the kept directory to what a revision
+// removed, and says where it is there.
+func (t tree) release(name string) (to string, err error) {
+	_, at, _ := strings.Cut(strings.TrimPrefix(name, asideDir+"/"), "/")
+	to = removedDir + "/" + strconv.FormatInt(time.Now().UnixNano(), 10) + "/" + at
+	if err := t.makeDirs(path.Dir(to)); err != nil {
+		return "", err
+	}
+	return to, t.renameOS(name, to, noReplace)
 }
 
 // unresolved is what the command says when its writing at p failed (err):
