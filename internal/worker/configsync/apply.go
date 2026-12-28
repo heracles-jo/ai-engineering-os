@@ -910,8 +910,8 @@ func ownName(name string) bool {
 }
 
 // probePrefix begins the name of the directory the question to the file
-// system is asked in (tree.probe), at the top of the directory of a
-// scope: the rest is of the instant. It is gone when the question is
+// system is asked in (tree.probe), in the staging directory or at the top of
+// the directory of a scope: the rest is of the instant. It is gone when the question is
 // answered; one that is left (a stop in that instant, or something put
 // into it) is no part of the scope and is never used again.
 const probePrefix = ".aeos-probe-"

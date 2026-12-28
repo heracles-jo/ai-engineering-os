@@ -202,7 +202,7 @@ func TestR9TheQuestionWhereTheTopTakesNoNewName(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = (tree{root: root}).probe()
+		err = (tree{root: root}).probe("")
 		root.Close()
 		switch {
 		case staging && err != nil:

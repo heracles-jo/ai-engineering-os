@@ -48,20 +48,12 @@ func (c *closing) modes() {
 	for p, was := range c.was {
 		err := os.Chmod(c.path("personal/"+p), was)
 		if strings.Contains(p, "linked") {
-			err = errors.Join(err, os.Link(c.path("personal/"+p), filepath.Join(c.outside(), p)))
+			err = errors.Join(err, os.Link(c.path("personal/"+p), filepath.Join(c.outsideDir(), p)))
 		}
 		if err != nil {
 			c.t.Fatal(err)
 		}
 	}
-}
-
-func (c *closing) outside() string {
-	at := c.path("outside")
-	if err := os.MkdirAll(at, 0o755); err != nil {
-		c.t.Fatal(err)
-	}
-	return at
 }
 
 func (c *closing) perm(at string) fs.FileMode {
@@ -169,7 +161,7 @@ func TestR22AMoveOnlyTakesPermissionsAway(t *testing.T) {
 							mode = to
 						}
 					}
-					if got := c.perm(filepath.Join(c.outside(), p)); got != mode {
+					if got := c.perm(filepath.Join(c.outsideDir(), p)); got != mode {
 						t.Errorf("the other name of %s has the mode %o, want %o", p, got, mode)
 					}
 				}
@@ -242,7 +234,7 @@ func TestR22AStopAtTheExchangeOpensNothing(t *testing.T) {
 						if got := c.perm(c.path("personal/" + p)); got != was&to {
 							t.Errorf("it has the mode %o, want %o", got, was&to)
 						}
-						if got := c.perm(filepath.Join(c.outside(), p)); got&^(was|to) != 0 || step == "after" && !undone && got&^was != 0 {
+						if got := c.perm(filepath.Join(c.outsideDir(), p)); got&^(was|to) != 0 || step == "after" && !undone && got&^was != 0 {
 							t.Errorf("its other name has the mode %o", got)
 						}
 					})

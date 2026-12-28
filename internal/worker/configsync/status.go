@@ -211,7 +211,7 @@ func refusedRoot(scopeID, kind, dir, target string, root *os.Root) error {
 			return err
 		}
 	}
-	switch err := t.probe(); {
+	switch err := t.probe(dir); {
 	case err == nil:
 		return nil
 	case refusalCode(err) != "":

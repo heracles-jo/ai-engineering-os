@@ -21,7 +21,7 @@ func after(t *testing.T, dir string, do func(a, b string) error) *int {
 			return nil
 		}
 		*asked++
-		found, err := filepath.Glob(filepath.Join(dir, probePrefix+"*"))
+		found, err := filepath.Glob(filepath.Join(dir, tmpDir, probePrefix+"*"))
 		if err != nil || len(found) != 1 {
 			t.Errorf("the directory of the question: %v, %v", found, err)
 			return nil
@@ -104,7 +104,7 @@ func TestR17AFileSystemThatSaysYesAndReplacesIsRefused(t *testing.T) {
 			if got := holdsUnder(t, dir, theirs); len(got) != c.theirs {
 				t.Errorf("somebody's files: %v, want %d", got, c.theirs)
 			}
-			if left, _ := filepath.Glob(filepath.Join(dir, "*", "*")); len(left) != c.stay {
+			if left, _ := filepath.Glob(filepath.Join(dir, tmpDir, "*", "*")); len(left) != c.stay {
 				t.Errorf("left of the question: %v, want %d", left, c.stay)
 			}
 			if left, _ := os.ReadDir(dir); len(left) != min(c.stay, 1) {
@@ -132,7 +132,7 @@ func askedAfter(t *testing.T, dir string, do func(a, b string) error, unseen str
 		}
 		return inner.(func(string) error)(step)
 	})
-	err = tree{root: root}.probe()
+	err = tree{root: root}.probe("")
 	return *asked, err
 }
 
@@ -149,7 +149,7 @@ func TestR20ANameThatCannotBeLookedAtIsNotGone(t *testing.T) {
 		defer root.Close()
 		linked := false
 		probeSteps.Store(dir, func(step string) error {
-			moved, _ := filepath.Glob(filepath.Join(dir, probePrefix+"*", "c"))
+			moved, _ := filepath.Glob(filepath.Join(dir, tmpDir, probePrefix+"*", "c"))
 			if len(moved) == 1 && !linked {
 				linked = true
 				if err := os.Link(moved[0], filepath.Join(filepath.Dir(moved[0]), "a")); err != nil {
@@ -162,7 +162,7 @@ func TestR20ANameThatCannotBeLookedAtIsNotGone(t *testing.T) {
 			return nil
 		})
 		t.Cleanup(func() { probeSteps.Delete(dir) })
-		if err := (tree{root: root}).probe(); err == nil || errors.Is(err, errNoSwap) || !linked {
+		if err := (tree{root: root}).probe(""); err == nil || errors.Is(err, errNoSwap) || !linked {
 			t.Errorf("the question answered %v (the looking fails: %v; the name was left: %v), want no answer", err, fails, linked)
 		}
 	}
@@ -223,10 +223,99 @@ func TestR17AnEmptyFileOfTheQuestionIsTakenAway(t *testing.T) {
 		return nil
 	})
 	t.Cleanup(func() { probeSteps.Delete(dir) })
-	if err := (tree{root: root}).probe(); !errors.Is(err, syscall.ENOSPC) {
+	if err := (tree{root: root}).probe(""); !errors.Is(err, syscall.ENOSPC) {
 		t.Errorf("the question: %v, want that the disk is full", err)
 	}
 	if left, _ := os.ReadDir(dir); len(left) != 0 {
 		t.Errorf("left in the directory: %v", left)
 	}
+}
+
+// The question is asked in the staging directory, where the owner excepted what
+// somebody's own hand does in that instant (decision 31, boundary 2): its files
+// are removed by name, and nothing closes the instant before that (Codex
+// R17-H5). One that is not there is made for it and goes with it, but not under
+// a journal, whose own staging directory is gone: there, and where nothing can
+// be made at that name, the question is at the top of the directory as before.
+func TestR22TheQuestionIsAskedInTheStagingDirectory(t *testing.T) {
+	t.Parallel()
+	staging := func(e *env) string { return e.path("personal/" + tmpDir) }
+	for name, c := range map[string]struct {
+		journal, top bool
+		do           func(e *env) error
+		root         bool // as root nothing is shut, and the row is none
+	}{
+		"none": {do: func(*env) error { return nil }},
+		"one with something in it": {do: func(e *env) error {
+			return errors.Join(os.Mkdir(staging(e), 0o700), os.WriteFile(filepath.Join(staging(e), "x"), []byte("x\n"), 0o644))
+		}},
+		"a file there":             {top: true, do: func(e *env) error { return os.WriteFile(staging(e), []byte("x\n"), 0o644) }},
+		"a link there":             {top: true, do: func(e *env) error { return os.Symlink(e.outsideDir(), staging(e)) }},
+		"one nobody writes into":   {top: true, root: true, do: func(e *env) error { return os.Mkdir(staging(e), 0o500) }},
+		"under a journal":          {journal: true, do: func(*env) error { return nil }},
+		"gone, and the journal is": {journal: true, top: true, do: func(e *env) error { return os.Rename(staging(e), filepath.Join(e.outsideDir(), "was")) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if c.root && os.Geteuid() == 0 {
+				t.Skip("root writes into every directory")
+			}
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, map[string]string{"a.md": "A\n"})
+			e.looks(2)
+			if c.journal {
+				e.plane.publish(e.personal, map[string]string{"a.md": "B\n"})
+				if !e.crashAt("after", "a.md") {
+					t.Fatal("not stopped: the test does not run what it names")
+				}
+			}
+			if err := c.do(e); err != nil {
+				t.Fatal(err)
+			}
+			dir, asked := e.path("personal"), 0
+			_, was := os.Lstat(staging(e))
+			probeSteps.Store(dir, func(step string) error {
+				if step != "exchange" && step != "checked" {
+					return nil
+				}
+				asked++
+				in, _ := filepath.Glob(filepath.Join(staging(e), probePrefix+"*"))
+				top, _ := filepath.Glob(filepath.Join(dir, probePrefix+"*"))
+				if want := map[bool][2]int{false: {1, 0}, true: {0, 1}}[c.top]; [2]int{len(in), len(top)} != want {
+					t.Errorf("the question is at %v and %v, want %v", in, top, want)
+				}
+				if _, now := os.Lstat(staging(e)); c.top && errors.Is(was, os.ErrNotExist) && now == nil {
+					t.Error("a staging directory was made for it under the journal of another")
+				}
+				return nil
+			})
+			t.Cleanup(func() { probeSteps.Delete(dir) })
+			e.restart()
+			_ = e.once()
+			if probeSteps.Delete(dir); asked == 0 {
+				t.Fatal("nothing was asked: the test does not run what it names")
+			}
+			for _, left := range []string{staging(e), dir} {
+				if got, _ := filepath.Glob(filepath.Join(left, probePrefix+"*")); len(got) != 0 {
+					t.Errorf("left of the question: %v", got)
+				}
+			}
+			if _, err := os.Lstat(staging(e)); name == "none" && !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("the staging directory made for the question is there still: %v", err)
+			}
+			e.someLooks(2)
+			e.holds("personal/a.md", map[bool]string{false: "A\n", true: "B\n"}[c.journal])
+		})
+	}
+}
+
+// outsideDir is a directory outside of every scope, on the same volume.
+func (e *env) outsideDir() string {
+	e.t.Helper()
+	at := e.path("outside")
+	if err := os.MkdirAll(at, 0o755); err != nil {
+		e.t.Fatal(err)
+	}
+	return at
 }

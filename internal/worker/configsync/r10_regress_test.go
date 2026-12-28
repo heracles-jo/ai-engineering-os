@@ -176,7 +176,7 @@ func TestR10AQuestionThatWasDisturbedIsNoRefusal(t *testing.T) {
 		if step != "exchange" {
 			return nil
 		}
-		found, err := filepath.Glob(filepath.Join(dir, probePrefix+"*", "b"))
+		found, err := filepath.Glob(filepath.Join(dir, tmpDir, probePrefix+"*", "b"))
 		if err != nil || len(found) != 1 {
 			t.Errorf("the question's second file: %v, %v", found, err)
 			return nil
@@ -190,7 +190,7 @@ func TestR10AQuestionThatWasDisturbedIsNoRefusal(t *testing.T) {
 		return nil
 	})
 	t.Cleanup(func() { probeSteps.Delete(dir) })
-	err = tree{root: root}.probe()
+	err = tree{root: root}.probe("")
 	if !disturbed {
 		t.Fatal("the question came to no exchange: the test does not run what it names")
 	}

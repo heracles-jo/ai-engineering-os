@@ -514,14 +514,21 @@ var errDisturbed = errors.New("configsync: the directory of the question to the 
 // is no answer, and no permission: the look fails, a command refuses, and
 // each asks again (Codex R9-H4).
 //
-// It is asked in a directory of the question's own, made alone at the top
-// of the scope's directory under a name of this instant (probePrefix),
-// with two files made alone in it and held open, each with a content of its
-// own that is random: nobody else has a file that holds it. It needs no
-// staging directory, and touches none: whatever stands at that name, a
-// link or a file too, is as it was. (Only where the top takes no new
-// name for lack of permission is the question's directory made inside a
-// staging directory that is there, beside whatever that holds.)
+// It is asked in a directory of the question's own, made alone under a name
+// of this instant (probePrefix), with two files made alone in it and held
+// open, each with a content of its own that is random: nobody else has a file
+// that holds it.
+//
+// That directory is in the staging directory, beside whatever that holds. An
+// unlink goes by name, so what somebody puts there in the instant between the
+// last look at a file of the question and its removal is lost (Codex R17-H5).
+// No code closes that; inside the staging directory it falls under what the
+// owner excepted (decision 31, boundary 2), and nowhere else. Where no staging
+// directory is there one is made for the question, and goes with it. But not
+// where a journal is left (in dir, the directory of the scope's records, "" for
+// none): one made now would stand for the one that application had. There, and
+// where something else has that name or nothing can be made in it, the question
+// is asked at the top of the scope's directory, and that instant is there.
 //
 // Each check looks at all three names. It says yes only where each was seen
 // to hold the file it is to hold, as the question wrote it, or to hold
@@ -537,7 +544,7 @@ var errDisturbed = errors.New("configsync: the directory of the question to the 
 // made, and empty (rmdir removes no other). Anything else stays where it
 // is (owner decision 29, items 1 and 2; Codex R9-H5): a directory with
 // that prefix is no part of the scope for any look (ownName).
-func (t tree) probe() (err error) {
+func (t tree) probe(dir string) (err error) {
 	if err := t.probeFault(); err != nil {
 		return err
 	}
@@ -546,19 +553,23 @@ func (t tree) probe() (err error) {
 		return err
 	}
 	defer unix.Close(top)
-	name := probePrefix + strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano(), 10)
-	err = unix.Mkdirat(top, name, 0o700)
-	if errors.Is(err, fs.ErrPermission) || errors.Is(err, unix.EROFS) {
-		// The top of the directory takes no new name (it is not to be
-		// written: the user's doing, or the disk's). Where a staging
-		// directory is there, as a directory, the question is asked in
-		// it, in a directory of its own as well: every move of the
-		// Worker begins or ends there. Else there is no answer.
-		if in, serr := stagingAt(top); serr == nil {
-			defer in.close()
-			top = in.fd
-			err = unix.Mkdirat(top, name, 0o700)
+	in, serr := stagingAt(top)
+	if errors.Is(serr, fs.ErrNotExist) {
+		if left, _, _ := journalIn(dir); !left && unix.Mkdirat(top, tmpDir, 0o700) == nil {
+			defer func() { _ = t.removeStaging() }() // only when it is empty
+			in, serr = stagingAt(top)
 		}
+	}
+	name := probePrefix + strconv.Itoa(os.Getpid()) + "-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	err = serr
+	if serr == nil {
+		defer in.close()
+		if err = unix.Mkdirat(in.fd, name, 0o700); err == nil {
+			top = in.fd
+		}
+	}
+	if err != nil {
+		err = unix.Mkdirat(top, name, 0o700)
 	}
 	if err != nil {
 		return &os.PathError{Op: "mkdir", Path: name, Err: err}

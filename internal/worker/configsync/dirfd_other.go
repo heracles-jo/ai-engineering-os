@@ -25,7 +25,7 @@ func pathErr(err error) error { return err }
 func (t tree) renameOS(string, string, renameHow) error { return errNoSwap }
 
 // probe: this system has no exchange (errNoSwap).
-func (t tree) probe() error {
+func (t tree) probe(string) error {
 	if err := t.probeFault(); err != nil {
 		return err
 	}

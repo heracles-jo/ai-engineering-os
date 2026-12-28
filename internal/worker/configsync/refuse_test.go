@@ -134,7 +134,7 @@ func TestD29TheQuestionToTheFileSystemLeavesNothing(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer root.Close()
-			if err := (tree{root: root}).probe(); err != nil {
+			if err := (tree{root: root}).probe(""); err != nil {
 				t.Fatalf("the file system of the tests' directory is asked: %v (the tests run where files are exchanged)", err)
 			}
 			if diff := sameEverything(was, everything(t, dir)); diff != "" {
@@ -162,7 +162,7 @@ func TestD29TheQuestionIsNotAskedThroughALink(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if err := (tree{root: root}).probe(); err != nil {
+	if err := (tree{root: root}).probe(""); err != nil {
 		t.Fatalf("the question: %v, want an answer", err)
 	}
 	if got := everything(t, elsewhere); len(got) != 1 {
