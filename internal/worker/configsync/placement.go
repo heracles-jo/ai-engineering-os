@@ -1699,7 +1699,7 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 	if p.unfinished() {
 		return &errJournalStays{errLeftToDo}
 	}
-	if err := p.keepUnsent(dir, u); err != nil {
+	if err := p.keepUnsent(dir, l, u); err != nil {
 		return &errJournalStays{err}
 	}
 	// Each name something is kept as is recorded before it is used
@@ -1733,20 +1733,18 @@ func (t tree) conclude(p *placer, dir string, l *ledger, left error, seam bool) 
 // staging directory as any file of the Worker's is, and recorded as one to
 // keep. Where there is neither, because the copy is there and cannot be read
 // or is not what was written, the journal stays, and with it the copy (Codex
-// R14-H3). That no copy is there says that the content is a revision's.
-func (p *placer) keepUnsent(dir string, u map[string]conflict) error {
+// R14-H3). That no copy is there says nothing of the file itself: only what the
+// record l has at the path is a revision's, and is let go of.
+func (p *placer) keepUnsent(dir string, l *ledger, u map[string]conflict) error {
 	for _, c := range p.j.Changes {
 		st, now := p.j.Steps[c.Path], u[c.Path].Mine
-		if _, marked := u[c.Path]; !marked || now == c.Before {
+		if _, marked := u[c.Path]; !marked || now == c.Before || c.Before == absent || l != nil && c.Before == l.Files[c.Path] {
 			continue
 		}
 		if slices.ContainsFunc(st.Kept, func(o object) bool { return o.Sum == c.Before }) {
 			continue
 		}
 		data, unsent, unread := keptContent(dir, c.Before)
-		if !unsent && unread == nil {
-			continue
-		}
 		h, err := p.taken(c, st)
 		switch {
 		case err != nil:
@@ -1755,6 +1753,8 @@ func (p *placer) keepUnsent(dir string, u map[string]conflict) error {
 			st.Kept = append(st.Kept, *st.Out)
 		case unread != nil:
 			return unread
+		case !unsent:
+			continue
 		default:
 			if h, err = p.make(c.Path, st, data, c.Before); err != nil {
 				return err

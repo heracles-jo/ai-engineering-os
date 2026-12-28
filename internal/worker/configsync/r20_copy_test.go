@@ -4,6 +4,7 @@ package configsync
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -115,5 +116,64 @@ func TestR20ACopyThatIsNotWhatWasWrittenIsNotNone(t *testing.T) {
 			}
 			e.neverPublished("m.md", text("ONE", "SEVEN"))
 		})
+	}
+}
+
+// The edit a merge took out of its path is kept where the merge is saved over
+// and the path waits, whether or not the copy written down of it is there: the
+// file itself is in the staging directory, and says enough (Codex R14-H3 in round
+// 17: no copy was taken for "a revision has it", and the file was deleted). What
+// the revision has is not kept for it.
+func TestR22AnEditIsKeptWithoutTheCopyOfIt(t *testing.T) {
+	t.Parallel()
+	const base, mine, theirs = "1\n2\n3\n4\n5\n", "1\n2\n3\n4\nMINE\n", "ONE\n2\n3\n4\n5\n"
+	for _, gone := range []bool{false, true} {
+		for _, stop := range []bool{false, true} {
+			for _, edited := range []bool{true, false} {
+				t.Run(fmt.Sprintf("copy gone %v, stopped %v, edited %v", gone, stop, edited), func(t *testing.T) {
+					t.Parallel()
+					e, before := newEnv(t), base
+					e.plane.scopes = []*Scope{e.personal}
+					e.plane.publish(e.personal, map[string]string{"m.md": base, "z.md": "z\n"})
+					e.looks(2)
+					if edited {
+						before = mine
+						e.write("personal/m.md", mine)
+					}
+					e.plane.publish(e.personal, map[string]string{"m.md": theirs, "z.md": "z\n"})
+					hit := false
+					e.stopAt(func(step, p string) error {
+						if step != "after" || p != "m.md" || hit {
+							return nil
+						}
+						hit = true
+						saveByRename(t, e.path("personal/m.md"), "saved over it\n")
+						if gone && edited {
+							if err := os.Remove(filepath.Join(e.recordsOf(e.personal), keptDir, sha256Hex([]byte(mine)))); err != nil {
+								t.Fatal(err)
+							}
+						}
+						if stop {
+							panic(crash{})
+						}
+						return nil
+					})
+					if e.syncer.fault = nil; !hit {
+						t.Fatal("nothing was put at m.md: the test does not run what it names")
+					}
+					e.restart()
+					e.someLooks(3)
+					e.holds("personal/m.md", "saved over it\n")
+					if e.journalLeft(e.personal) {
+						t.Error("the journal is left")
+					}
+					// (After a stop what the revision has is kept too, as before:
+					// nothing was held through the move.)
+					if at := asideWith(t, e.path("personal"), before); len(at) == 0 && edited || len(at) > 0 && !edited && !stop {
+						t.Errorf("what was at m.md is kept at %v", at)
+					}
+				})
+			}
+		}
 	}
 }

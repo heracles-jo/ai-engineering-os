@@ -272,7 +272,9 @@ func TestR3ClaudeL1TheMarkIsWrittenBeforeTheJournalGoes(t *testing.T) {
 // Worker that starts next marks the path: what is there is not published.
 func TestR3CodexH5bACommandThatEndsUncertainIsMarked(t *testing.T) {
 	t.Parallel()
-	for _, at := range []string{"journal", "unlink", ""} {
+	// ("rename": the file of the user's that the command took out goes to the
+	// kept directory. It was deleted there: Codex R14-H3 in round 17.)
+	for _, at := range []string{"journal", "rename", ""} {
 		name := "stopped at " + at
 		if at == "" {
 			// The command ends: its journal goes, and nothing but the
@@ -314,6 +316,9 @@ func TestR3CodexH5bACommandThatEndsUncertainIsMarked(t *testing.T) {
 			e.holds("personal/a.md", "unsigned\n")
 			e.waits(e.personal, "a.md")
 			e.nothingPublished()
+			if got := asideWith(t, e.path("personal"), "mine\n"); len(got) != 1 {
+				t.Errorf("the file the command took out is kept at %v", got)
+			}
 		})
 	}
 }
