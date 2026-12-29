@@ -70,6 +70,23 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 		r.mv("a.md", "A.md")
 		r.looks(2)
 	}
+	inside := func(r *row23) { // d/h.md waits, and so does h.md; what waited at d/h.md is outside, and a directory is there
+		r.wr("h.md", "HELD\n")
+		r.wr("d/h.md", "HELD 2\n")
+		r.peer("q.md", "Q\n")
+		r.looks(3)
+		r.mv("d/h.md", "../x")
+		r.mkdir("d/h.md")
+	}
+	cased := func(r *row23, m os.FileMode) { // the same, and it is at D/H.md as a look comes by
+		inside(r)
+		r.mkdir("D")
+		r.mv("../x", "D/H.md")
+		r.sh("D", m)
+		r.looks(1)
+		r.mv("D/H.md", "d/h.md/s.md")
+		r.sh("D", 0o755)
+	}
 	for _, c := range []struct {
 		name, by, backlog string
 		apart             bool // a volume that tells cases apart
@@ -91,13 +108,21 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.sh("e", 0o755)
 		}, files{"q.md": "Q\n", "e/s.md": "HELD\n"}, files{"e/s.md": "HELD\n"}},
 		{"h.md gets a second name, and another file is put at the first", nobody, "BL-296", false, func(r *row23) { held(r); link(r, "h.md", "x.md"); rm(r, "h.md"); r.wr("h.md", "ANOTHER\n") }, files{"q.md": "Q\n", "x.md": "HELD\n"}, files{"x.md": "HELD\n", "h.md": "ANOTHER\n"}},
-		{"the same, and a look saw both names", closed, "", false, func(r *row23) {
+		{"h.md gets a second name, and is removed", nobody, "BL-296", false, func(r *row23) { held(r); link(r, "h.md", "x.md"); rm(r, "h.md") }, files{"q.md": "Q\n", "x.md": "HELD\n"}, files{"x.md": "HELD\n"}},
+		{"h.md gets a second name, and is renamed", nobody, "BL-296", false, func(r *row23) { held(r); link(r, "h.md", "x.md"); r.mv("h.md", "y.md") }, files{"q.md": "Q\n", "x.md": "HELD\n", "y.md": "HELD\n"}, files{"x.md": "HELD\n", "y.md": "HELD\n"}},
+		{"h.md gets a second name, and another file is put at the first when a look saw both", closed, "", false, func(r *row23) {
 			held(r)
 			link(r, "h.md", "x.md")
 			r.looks(2)
 			rm(r, "h.md")
 			r.wr("h.md", "ANOTHER\n")
 		}, nil, files{"x.md": "HELD\n", "h.md": "ANOTHER\n"}},
+		{"d/h.md is outside while a look lists the directory that is there now, and gets a name in it", renamed1, "BL-296", false, func(r *row23) { inside(r); r.looks(1); r.mv("../x", "d/h.md/s.md") }, files{"q.md": "Q\n", "d/h.md/s.md": "HELD 2\n"}, files{"h.md": "HELD\n", "d/h.md/s.md": "HELD 2\n"}},
+		{"the same, and no look came by", closed, "", false, func(r *row23) { inside(r); r.mv("../x", "d/h.md/s.md") }, nil, files{"h.md": "HELD\n", "d/h.md/s.md": "HELD 2\n"}},
+		{"h.md is renamed into the directory that is at d/h.md now, and a look has listed that", renamed1, "BL-296", false, func(r *row23) { inside(r); r.looks(1); r.mv("h.md", "d/h.md/s.md") }, files{"q.md": "Q\n", "d/h.md/s.md": "HELD\n"}, files{"d/h.md/s.md": "HELD\n"}},
+		{"the same, and no look has", closed, "", false, func(r *row23) { inside(r); r.mv("h.md", "d/h.md/s.md") }, nil, files{"d/h.md/s.md": "HELD\n"}},
+		{"d/h.md is renamed to D/H.md, where nobody can list D as a look comes by, and into the directory that is at d/h.md now", nobody, "BL-296", true, func(r *row23) { cased(r, 0o300) }, files{"q.md": "Q\n", "d/h.md/s.md": "HELD 2\n"}, files{"h.md": "HELD\n", "d/h.md/s.md": "HELD 2\n"}},
+		{"the same, and D can be listed", closed, "", true, func(r *row23) { cased(r, 0o755) }, nil, files{"h.md": "HELD\n", "d/h.md/s.md": "HELD 2\n"}},
 
 		// (2), limit 28. Which file the Worker cannot tell: one that no look saw at the old name
 		// ((c), (f)) or that is another file by now ((a)), or it was off and remembers none.
@@ -332,6 +357,7 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 		{"39: what waited met theirs, A.md, --theirs, another PC removes it", closed, "", true, func(r *row23) { waited(r); r.cmd("theirs", "a.md"); r.looks(3); r.peer() }, nil, files{"A.md": "SECRET\n"}},
 		{"39: what waited met theirs, A.md, --mine of the old name", closed, "", true, func(r *row23) { waited(r); r.cmd("mine", "a.md") }, nil, files{"A.md": "SECRET\n"}},
 		{"39: what waited met theirs, A.md, and that gets a second name", closed, "", true, func(r *row23) { waited(r); link(r, "A.md", "l.md") }, nil, files{"A.md": "SECRET\n", "l.md": "SECRET\n"}},
+		{"h.md gets a second name, and is renamed when a look saw both", closed, "", false, func(r *row23) { held(r); link(r, "h.md", "x.md"); r.looks(2); r.mv("h.md", "y.md") }, nil, files{"x.md": "HELD\n", "y.md": "HELD\n"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

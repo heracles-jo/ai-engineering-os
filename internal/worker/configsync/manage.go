@@ -704,16 +704,18 @@ func scopeOf(root, p string) (string, error) {
 // R5-H7B.)
 //
 // For --mine of a conflict the file may be there under another case, as the
-// survey takes it for the one of the conflict.
+// survey takes it for the one of the conflict. And that nothing is there, in the
+// user's directory, is said of the name in every case, also where the volume has a
+// directory above it in another one: a removal in a directory renamed by case is
+// decided like any (walk 720419), and where not all can be listed lets refuses it.
 func (d *desk) asFound(p string, mine, waits bool) (now string, err error) {
-	look := d.t.here
-	if mine && !waits {
+	look, said := d.t.here, d.l.lastFound(p)
+	if mine && (!waits || said == absent && d.l.Kind == "user") {
 		look = d.t.look
 	}
 	if now, err = look(p); err != nil {
 		return "", err
 	}
-	said := d.l.lastFound(p)
 	if now == said && now != unsafe {
 		return now, nil
 	}

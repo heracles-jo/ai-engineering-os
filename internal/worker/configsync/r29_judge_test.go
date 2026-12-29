@@ -293,6 +293,84 @@ func TestTheWalksAskWhereSomethingElseStoodAtTheOldName(t *testing.T) {
 	}
 }
 
+// Four sequences in which the walks had failed a Worker that does what it did before (707327,
+// 706180, 1619), or what its contract says (705797). They let off exactly that and count it by its own
+// name; next to each they still say what went wrong.
+func TestTheWalksLetOffASecondNameAHiddenOneAndADirectoryThatCame(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	is := func(do, a, b string, n int) step29 { return step29{do, a, b, n} }
+	look := is("look", "", "", 0)
+	forgets := func(names ...string) func(w *walk29) {
+		return func(w *walk29) {
+			l := w.ledger(w.personal)
+			for _, p := range names {
+				delete(l.Held, p)
+				delete(l.Why, p)
+				delete(l.Conflicts, p)
+			}
+			must23(w.t, l.save(w.recordsOf(w.personal)))
+			w.restart() // and the walk is not told
+		}
+	}
+	hidden := func(chmod ...step29) []step29 {
+		return append([]step29{is("start", "", "", 0), is("mv", "S2!", "D/H.md", 0), is("mkdir", "d/h.md", "new", 0)}, append(chmod, look)...)
+	}
+	came := []step29{is("start", "", "", 0), is("peer", "q other", "", 85946), look, is("mv", "S1!", "H.md", 0), look, is("mv", "S1!", "h.md/s.md", 0)}
+	for _, c := range []struct {
+		name  string
+		steps []step29
+		plant func(w *walk29)
+		last  []step29
+		let   string // what it is counted as
+		finds string
+		apart bool
+	}{
+		{"707327: a second name, another file at the first, and the directory has another case", []step29{is("start", "", "", 0), is("ln", "S2!", "d/l.md", 0), is("mv", "Q!", "d/h.md", 0)}, nil, []step29{is("mvdir", "d", "", 0)}, asLink, "", false},
+		{"the same, a look saw both names, and the Worker forgets the second", []step29{is("start", "", "", 0), is("ln", "S2!", "d/l.md", 0), look, is("mv", "Q!", "d/h.md", 0)}, forgets("d/l.md"), []step29{is("mvdir", "d", "", 0)}, "", "published: S2! at D/l.md", false},
+		{"706180: from a name where nobody could look into the directory at the one it had", hidden(is("chmod", "D", "", 0o300)), nil, []step29{is("mv", "S2!", "d/h.md/s.md", 0)}, asBelow, "", true},
+		{"the same, and the Worker forgets that the name waits", hidden(is("chmod", "D", "", 0o300)), forgets("d/h.md"), []step29{is("mv", "S2!", "d/h.md/s.md", 0)}, "", "published: S2! at d/h.md/s.md", true},
+		{"the same from where a look saw it, and the Worker forgets that", hidden(), forgets("D/H.md"), []step29{is("mv", "S2!", "d/h.md/s.md", 0)}, "", "published: S2! at d/h.md/s.md", true},
+		{"1619: a second name and a new one, and no look between", []step29{is("start", "", "", 0), is("ln", "S1!", "x.md", 0)}, nil, []step29{is("mv", "S1!", "y.md", 0)}, asTwo, "", false},
+		{"the same, a look saw the second name, and the Worker forgets that", []step29{is("start", "", "", 0), is("ln", "S1!", "x.md", 0), look}, forgets("x.md", "h.md"), []step29{is("mv", "S1!", "y.md", 0)}, "", "published: S1! at x.md", false},
+		{"the same, and it is at a third name", []step29{is("start", "", "", 0), is("ln", "S1!", "x.md", 0)}, func(w *walk29) { must23(w.t, os.Link(w.path("personal/h.md"), w.path("personal/z1.md"))) }, []step29{is("mv", "S1!", "y.md", 0)}, "", "published: S1! at ", false},
+		{"705797: --mine of a name in conflict to which a directory came", came, nil, []step29{is("mine", "conflict", "", 0)}, cameDir29, "", true},
+		{"the same, and the Worker lets go of what is in there", came, nil, []step29{is("mine", "conflict", "", 0), is("peer", "none", "", 1), look, is("forget", "", "", 0)}, cameDir29, "published: S1! at h.md/s.md", true},
+	} {
+		t.Run(flat(c.name), func(t *testing.T) {
+			t.Parallel()
+			if c.apart && insensitive(t) {
+				t.Skip("the history needs a volume that tells cases apart")
+			}
+			w := start29(t, false)
+			for _, s := range c.steps {
+				w.step(s)
+			}
+			if c.plant != nil {
+				c.plant(w)
+			}
+			for _, s := range c.last {
+				if s.do == "forget" {
+					forgets("h.md", "h.md/s.md")(w)
+					continue
+				}
+				w.step(s)
+			}
+			for range 4 {
+				w.look("", 0)
+			}
+			for _, let := range []string{as38, asLink, asBelow, asTwo, cameDir29} {
+				if n := w.counts[let]; n != map[bool]int{true: 1}[let == c.let] {
+					t.Errorf("%d times: %s", n, let)
+				}
+			}
+			if finds := slices.ContainsFunc(w.found, func(line string) bool { return strings.HasPrefix(line, c.finds) }); finds != (c.finds != "") || c.finds == "" && len(w.found) > 0 {
+				t.Errorf("found %q\n%s", w.found, strings.Join(w.log, "\n"))
+			}
+		})
+	}
+}
+
 // stopped29 is a walk in which an application stopped while the directory M/s.md was gone,
 // and its user made a file of that name then: the undoing waits until that is taken away.
 func stopped29(t *testing.T) *walk29 {

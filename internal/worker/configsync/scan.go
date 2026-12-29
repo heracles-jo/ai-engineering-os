@@ -694,7 +694,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			// waits (moved). It goes only with what they have it by instead.
 			at := MovedTo(l.Why[p])
 			if at == "" {
-				if at = t.wentTo(p, wait, since[was]); at == "" {
+				if at = t.wentTo(p, wait, since[was]); at == "" && respelled[p] == "" { // (it is here, by another case)
 					at = t.cameTo(p, came)
 				}
 			}
@@ -769,7 +769,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		// A file with its identity is at a name that waits: nothing else is it. Where
 		// only the content tells, for this Worker has not seen the file since it
 		// started, a new one that goes out with it is as good.
-		_, seen := t.last[p]
+		seen := t.last[p].id != ""
 		var as []string
 		for q, sum := range lc.changes {
 			if !seen && sum == l.Files[p] && isNew(q) {
@@ -806,11 +806,17 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 
 	if t.last != nil {
 		for p := range l.Files {
-			switch id := t.ids[p].id; {
-			case found[p] == absent && l.speaks(p):
-				delete(t.last, p) // it is to be decided while nothing is there: the user's word is the last on it
+			was, id := t.last[p], t.ids[p].id
+			_, conflicting := l.Conflicts[p]
+			switch {
+			case found[p] == absent && (conflicting || l.speaks(p) || slices.ContainsFunc(levels(p), l.marks)):
+				if l.speaks(p) {
+					was = sighting{}
+				}
+				was.decided = true
+				t.last[p] = was
 			case id != "" && found[p] != absent:
-				t.last[p] = sighting{id, t.ids}
+				t.last[p] = sighting{id: id, ids: t.ids}
 			}
 		}
 		maps.DeleteFunc(t.last, func(p string, _ sighting) bool { return l.Files[p] == absent })
@@ -840,6 +846,9 @@ func hiddenBy(unseen map[string]bool, p string) bool {
 type sighting struct {
 	id  string
 	ids map[string]fileStamp
+	// decided: it was in conflict or marked, or below a mark, while nothing was there. The
+	// user's word is the last on that: what comes elsewhere since is not this file (cameTo).
+	decided bool
 }
 
 // wentTo is a name that waits (of wait: held or uncertain, and something is there)
@@ -849,8 +858,8 @@ type sighting struct {
 // remembered: then it is one that waits since the look before and has the content the
 // revision has at p (alike).
 func (t tree) wentTo(p string, wait []string, alike string) string {
-	was, seen := t.last[p]
-	if !seen {
+	was := t.last[p]
+	if was.id == "" {
 		return alike
 	}
 	for _, q := range wait {
@@ -909,7 +918,7 @@ func (t tree) arrivals(l *ledger, found map[string]string) (came arrivals) {
 // The first look after a start knows nothing of either.
 func (t tree) cameTo(p string, came arrivals) string {
 	then := t.last[p].ids
-	if len(came.at) == 0 || slices.ContainsFunc(came.names[then[p].id], func(q string) bool {
+	if len(came.at) == 0 || t.last[p].decided || slices.ContainsFunc(came.names[then[p].id], func(q string) bool {
 		return then[q].id != then[p].id && t.stays(then[p], q, came.born)
 	}) {
 		return ""
