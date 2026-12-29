@@ -403,7 +403,9 @@ func sightIn(st *unix.Stat_t) sight {
 	case unix.S_IFDIR:
 		return sight{found: directory}
 	case unix.S_IFREG:
-		return sight{there, writtenStamp(fmt.Sprintf("%d:%d", st.Dev, st.Ino), st.Size, unix.TimespecToNsec(st.Mtim))}
+		stamp := writtenStamp(fmt.Sprintf("%d:%d", st.Dev, st.Ino), st.Size, unix.TimespecToNsec(st.Mtim))
+		stamp.changed = bornText(st.Ctim.Unix())
+		return sight{there, stamp}
 	}
 	return sight{found: unsafe}
 }

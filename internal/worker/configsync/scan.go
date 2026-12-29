@@ -2,7 +2,6 @@ package configsync
 
 import (
 	"bytes"
-	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -276,12 +275,18 @@ type fileStamp struct {
 	written string
 	// id is the part of both that says which file it is (fileID).
 	id string
+	// changed is its inode change time, as a time of making is told (bornText), "" where the
+	// system does not say (tree.stays).
+	changed string
 }
 
 // stampOf is the stamp of the file info tells of.
 func stampOf(info fs.FileInfo) fileStamp {
 	stamp := writtenStamp(fileID(info), info.Size(), info.ModTime().UnixNano())
 	stamp.all = stamp.written + inode(info)
+	if at := touched(info); !at.IsZero() {
+		stamp.changed = bornText(at.Unix(), int64(at.Nanosecond()))
+	}
 	return stamp
 }
 
@@ -365,7 +370,7 @@ func (lc local) only(paths map[string]bool) local {
 // reports whether l is another than before.
 func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	t.sp = t.spelling() // the names of a directory are listed once, for the ages too (saw)
-	t.ids = map[string]string{}
+	t.ids = map[string]fileStamp{}
 	found, sizes, dirs, unseen, err := t.walk()
 	if err != nil {
 		return local{}, false, err
@@ -479,28 +484,15 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 	}
 
-	// A name that waits since the last survey (hold: that says of each why, but of what is
-	// below a mark) only for the word of one in another case, at which there is something
-	// too. It may be a file of the scope that got that name, and was saved before any look
-	// saw it: with no such word it would have gone out as a new file, together with the
-	// removal (wentTo, below).
-	came, by := "", l.words()
-	for _, p := range slices.Sorted(maps.Keys(found)) {
-		if !l.Held[p] || l.waits(p) || found[p] == absent || l.Why[p] != "" {
-			continue
-		}
-		if by.overWhere(p, func(other string) bool { return found[other] != absent && !strings.HasPrefix(p, other+"/") }) != "" {
-			came = p
-			break
-		}
-	}
+	came := t.arrivals(l, found)
 
 	// A held file that is gone is no longer held, nor is one that is read at a
 	// name the revision has a file for: it is in place, or in conflict. Neither is said of
-	// one that may be, in another case, in a directory that this look did not see. This is
+	// one that may be, in another case, in a directory that this look did not see, nor of
+	// one below a mark: until that ends nothing is said to be in conflict there. This is
 	// where a hold ends, by what was seen; else the user ends it (Add).
 	for p := range l.Held {
-		if _, platform := l.Files[p]; found[p] == absent || platform && found[p] != unsafe {
+		if _, platform := l.Files[p]; found[p] == absent || platform && found[p] != unsafe && !l.waits(p) {
 			delete(l.Held, p)
 			changed = true
 		}
@@ -509,7 +501,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// its place it is still to be written; with the revision's content
 	// it is in place; with another, the two were made apart. Not while something waits by
 	// that name in another case, or by one above it: nothing is put there.
-	by = l.words()
+	by := l.words()
 	for p := range l.Unplaced {
 		if l.waits(p) {
 			continue
@@ -623,7 +615,8 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	sort.Strings(paths)
 
-	// The names that wait and hold something, for the removals (wentTo); and the
+	// The names that wait and hold something, for the removals (wentTo), but for one that is
+	// only in conflict: whether a removal waits for that is not decided (BL-318); and the
 	// content of those that wait since the last survey, which says of each that it is held
 	// (ledger.Why, until this one says its own at the end): an application may have said so
 	// since then, and have been stopped (M21-1). Of a mark nothing says since when it is there. What a removal
@@ -633,7 +626,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	lc.needs = map[string][]need{}
 	waits := l.holding()
 	for _, p := range slices.Sorted(maps.Keys(found)) {
-		if _, conflicting := l.Conflicts[p]; found[p] == absent || !waits(p) && !conflicting {
+		if _, conflicting := l.Conflicts[p]; found[p] == absent || !waits(p) || conflicting && !l.Held[p] && !l.waits(p) {
 			continue
 		}
 		if wait = append(wait, p); l.Why[p] != whyHeld && since[found[p]] == "" {
@@ -693,7 +686,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			// waits (moved). It goes only with what they have it by instead.
 			at := MovedTo(l.Why[p])
 			if at == "" {
-				at = cmp.Or(t.wentTo(p, wait, since[was]), came)
+				if at = t.wentTo(p, wait, since[was]); at == "" {
+					at = t.cameTo(p, came)
+				}
 			}
 			if at != "" {
 				moved[p] = at
@@ -702,7 +697,6 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			delete(holds, p)
 			continue
 		case was == "" && l.Held[p]:
-			lc.unsynced[p] = whyHeld
 			continue
 		}
 		// A file that is new or was changed. Its path first: a file of
@@ -782,6 +776,11 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		delete(lc.content, p)
 		lc.unsynced[p] = why
 	}
+	for p := range l.Held { // each says why, also below a mark: the next look asks for it (came)
+		if lc.unsynced[p] == "" && !l.marks(p) {
+			lc.unsynced[p] = whyHeld
+		}
+	}
 	for p, at := range moved {
 		// The record says it as long as the removal is not sent, also where it is to go
 		// with a new file: that one may be gone, or another, at the next look, which may be
@@ -800,7 +799,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 
 	if t.last != nil {
 		for p := range l.Files {
-			if id := t.ids[p]; id != "" && found[p] != absent && !l.speaks(p) {
+			if id := t.ids[p].id; id != "" && found[p] != absent && !l.speaks(p) {
 				t.last[p] = sighting{id, t.ids}
 			}
 		}
@@ -826,11 +825,11 @@ func hiddenBy(unseen map[string]bool, p string) bool {
 }
 
 // sighting is what the surveys remember of a file of the revision: its identity in the
-// last one that found it there, and those of all files there were then, by name (one map for
-// all: tree.ids).
+// last one that found it there, and the stamps of all files there were then, by name (one map
+// for all: tree.ids).
 type sighting struct {
 	id  string
-	ids map[string]string
+	ids map[string]fileStamp
 }
 
 // wentTo is a name that waits (of wait: held or uncertain, and something is there)
@@ -845,11 +844,89 @@ func (t tree) wentTo(p string, wait []string, alike string) string {
 		return alike
 	}
 	for _, q := range wait {
-		if id := t.ids[q]; id != "" && id == was.id && was.ids[q] != id {
+		if id := t.ids[q].id; id != "" && id == was.id && was.ids[q].id != id {
 			return q
 		}
 	}
 	return ""
+}
+
+// arrivals are what came since the survey before to where it waits: to a marked name at which
+// nothing was, or to another case of a name that is held or marked (hold: a survey says of
+// each held name why, but where it is marked too). One may be a file of the scope that got the
+// name, and was saved before any look saw it: with no such word it would have gone out as a
+// new file, together with the removal (cameTo).
+type arrivals struct {
+	at []arrival
+	// names are those of the files this survey looked at, by which file it is.
+	names map[string][]string
+	// born is when the file at a name was made, for those that stays asked it of: each once,
+	// however many files are gone.
+	born map[string]string
+}
+
+// arrival is a name, and those in another case of it by which it waits.
+type arrival struct {
+	at     string
+	others []string
+}
+
+func (t tree) arrivals(l *ledger, found map[string]string) (came arrivals) {
+	by := l.words()
+	for _, p := range slices.Sorted(maps.Keys(found)) {
+		empty := l.emptyWhenMarked(p)
+		if found[p] == absent || !empty && (!l.Held[p] || l.marks(p) || l.Why[p] != "") {
+			continue
+		}
+		if others := by.inOtherCases(p); empty || len(others) > 0 {
+			came.at = append(came.at, arrival{p, others})
+		}
+	}
+	if len(came.at) > 0 {
+		came.names, came.born = map[string][]string{}, map[string]string{}
+		for p, s := range t.ids {
+			came.names[s.id] = append(came.names[s.id], p)
+		}
+	}
+	return came
+}
+
+// cameTo is one of came at which the file may be that was at p and is gone from there, "" for
+// none. None, where that file is known to be at another name than when it was last seen at p.
+// Nor is it one that is known to have waited in another case of the name: that was renamed.
+// The first look after a start knows nothing of either.
+func (t tree) cameTo(p string, came arrivals) string {
+	then := t.last[p].ids
+	if len(came.at) == 0 || slices.ContainsFunc(came.names[then[p].id], func(q string) bool {
+		return then[q].id != then[p].id && t.stays(then[p], q, came.born)
+	}) {
+		return ""
+	}
+	for _, c := range came.at {
+		if !slices.ContainsFunc(c.others, func(q string) bool { return t.stays(then[q], c.at, came.born) }) {
+			return c.at
+		}
+	}
+	return ""
+}
+
+// stays says that the file at p is known to be the one that had the stamp was: it has its
+// identity, and nobody has written it since, or it had been made already then. (A file system
+// gives the number of a file that is gone to another. That one is made after was was read.)
+func (t tree) stays(was fileStamp, p string, born map[string]string) bool {
+	now := t.ids[p]
+	switch _, asked := born[p]; {
+	case was.id == "" || now.id != was.id:
+		return false
+	case now.written == was.written:
+		return true
+	case !asked:
+		born[p] = ""
+		if o, err := t.entry(p); err == nil && o.ID == now.id {
+			born[p] = o.Born
+		}
+	}
+	return born[p] != "" && was.changed != "" && born[p] <= was.changed
 }
 
 // fitting returns the changes a revision that is to hold the paths of holds

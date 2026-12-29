@@ -16,6 +16,7 @@ import (
 // decision 38 accepts three of them for a time, in their exact form, in places of development
 // with data that can be thrown away; "by" says which, or that no decision does. Each row
 // names the backlog entry that is to end it: there it fails, and its want is turned round.
+// With them what is left of item 20 there, which owner decision 36 accepts for a time.
 //
 // Of every row: what the user has is on this PC, by the name it has now.
 func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
@@ -23,6 +24,7 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 	const (
 		renamed1 = "decision 38, 2 (1)" // a waiting file has a wholly different name: it goes out as a new one
 		removal2 = "decision 38, 2 (2)" // moved to a waiting name, and the removal of the old name goes out before the Worker saw it there
+		item20   = "decision 36, 2-2"   // moved to a name that is in conflict: the removal of the old name goes out
 		theirs3  = "decision 38, 2 (3)" // both changed it, its case is changed, --theirs, another PC removes it: it goes out
 		nobody   = "no decision"
 		closed   = "closed"
@@ -92,6 +94,25 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.mv("q.md", "h.md")
 			saveByRename(r.t, r.path("personal/h.md"), "Q\nmore\n")
 		}, files{}, files{"h.md": "Q\nmore\n"}},
+		{"28 (a): moved to another case of a waiting name whose file is taken away, and saved by a rename", closed, "", true, func(r *row23) {
+			r.held("k.md")
+			r.peer("q.md", "Q\n")
+			r.looks(3)
+			rm(r, "k.md")
+			r.mv("q.md", "K.md")
+			saveByRename(r.t, r.path("personal/K.md"), "Q\nmore\n")
+		}, nil, files{"K.md": "Q\nmore\n"}},
+		{"28 (a): moved to another case of a name that is to be looked at, and saved by a rename", closed, "", true, func(r *row23) {
+			r.peer("q.md", "Q\n", "u.md", "U\n")
+			r.looks(3)
+			l := r.ledger(r.personal)
+			l.mark(map[string]conflict{"u.md": {Base: l.Files["u.md"], Mine: absent, Theirs: l.Files["u.md"]}}, "")
+			must23(r.t, l.save(r.recordsOf(r.personal)))
+			rm(r, "u.md")
+			r.looks(2)
+			r.mv("q.md", "U.md")
+			saveByRename(r.t, r.path("personal/U.md"), "Q\nmore\n")
+		}, nil, files{"U.md": "Q\nmore\n"}},
 		{"28 (a): moved and written in place, between two looks", closed, "", false, func(r *row23) { held(r); r.mv("q.md", "h.md"); appendTo(r, "h.md", "more\n") }, nil, files{"h.md": "Q\nmore\n"}},
 		{"28 (a): moved and written, while the Worker is off", removal2, "BL-318", false, func(r *row23) { held(r); r.mv("q.md", "h.md"); appendTo(r, "h.md", "more\n"); r.restart() }, files{}, files{"h.md": "Q\nmore\n"}},
 		{"28 (b): moved to a name that waited before, while the Worker is off", removal2, "BL-318", false, func(r *row23) { held(r); r.mv("q.md", "h.md"); r.restart() }, files{}, files{"h.md": "Q\n"}},
@@ -134,6 +155,45 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 				r.t.Error("the moment was not met")
 			}
 		}, files{}, files{"h.md": "Q\n"}},
+
+		// Item 20
+		{"20: moved to a name at which another PC made a file too", item20, "BL-318", false, func(r *row23) {
+			r.peer("q.md", "Q\n")
+			r.looks(3)
+			r.mv("q.md", "n.md")
+			r.peer("q.md", "Q\n", "n.md", "PEER\n")
+		}, files{"n.md": "PEER\n"}, files{"n.md": "Q\n"}},
+		{"20: moved over a file that another PC removed and this one changed", item20, "BL-318", false, func(r *row23) {
+			r.peer("q.md", "Q\n", "c.md", "BASE\n")
+			r.looks(3)
+			r.wr("c.md", "MINE\n")
+			r.peer("q.md", "Q\n")
+			r.looks(2)
+			r.conflicting(r.personal, "c.md")
+			r.mv("q.md", "c.md")
+		}, files{}, files{"c.md": "Q\n"}},
+		{"20: the same below a name that is to be looked at", closed, "", false, func(r *row23) {
+			r.peer("q.md", "Q\n", "d/c.md", "BASE\n")
+			r.looks(3)
+			r.wr("d/c.md", "MINE\n")
+			r.peer("q.md", "Q\n")
+			r.looks(2)
+			r.conflicting(r.personal, "d/c.md")
+			l := r.ledger(r.personal)
+			l.mark(map[string]conflict{"d": {Theirs: sha256Hex([]byte("a file\n"))}}, "")
+			must23(r.t, l.save(r.recordsOf(r.personal)))
+			r.looks(2)
+			r.mv("q.md", "d/c.md")
+		}, nil, files{"d/c.md": "Q\n"}},
+		{"20: moved to another case of a file that both changed", item20, "BL-318", true, func(r *row23) {
+			r.peer("q.md", "Q\n", "c.md", "BASE\n")
+			r.looks(3)
+			r.wr("c.md", "MINE\n")
+			r.peer("q.md", "Q\n", "c.md", "THEIRS\n")
+			r.looks(2)
+			r.conflicting(r.personal, "c.md")
+			r.mv("q.md", "C.md")
+		}, files{"c.md": "THEIRS\n"}, files{"C.md": "Q\n", "c.md": "MINE\n"}},
 
 		// (3), limit 39
 		{"39: both changed it, A.md, --theirs, another PC removes it", theirs3, "BL-296", true, func(r *row23) { both(r); r.cmd("theirs", "a.md"); r.looks(3); r.peer() }, files{"A.md": "MINE\n"}, files{"A.md": "MINE\n"}},

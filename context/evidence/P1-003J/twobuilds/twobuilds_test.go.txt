@@ -1,0 +1,152 @@
+package configsync
+
+import (
+	"fmt"
+	"maps"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// The same ordinary histories on two builds (review round 23 of PR #50): saves, new files,
+// removals, renames of files and directories, also by case only, another PC's revisions and
+// starts, at a few names. In every second history files wait at names that no act touches.
+// What each look publishes, leaves on the disk and says in the status is printed.
+//
+// Put it as twobuilds_test.go into internal/worker/configsync of each tree, and run in both
+//   ORD_FROM=1 ORD_N=3000 go test -v -run TestTwoBuilds . > <out>
+// Then: python3 compare.py <out of the build before> <out of the build after> [how many to show]
+func TestTwoBuildsOrdinary(t *testing.T) {
+	from, _ := strconv.Atoi(os.Getenv("ORD_FROM"))
+	n, _ := strconv.Atoi(os.Getenv("ORD_N"))
+	for seed := from; seed < from+n; seed++ {
+		t.Run(strconv.Itoa(seed), func(t *testing.T) {
+			t.Parallel()
+			var out strings.Builder
+			say := func(f string, a ...any) { fmt.Fprintf(&out, f+"\n", a...) }
+			rnd := rand.New(rand.NewPCG(uint64(seed), 7))
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			beside := seed%2 == 1 // files that wait, at names that no act touches
+			if beside {
+				r.wr("w.md", "W\n")
+				r.wr("wd/h.md", "WH\n")
+			}
+			rev := map[string]string{"z.md": "z\n", "a.md": "a\n", "d/a.md": "da\n", "d/b.md": "db\n", "e/c.md": "ec\n"}
+			r.plane.publish(r.personal, maps.Clone(rev))
+			r.looks(3)
+			sent := len(r.plane.published)
+			at := func(p string) string { return r.path("personal/" + p) }
+			names := []string{"a.md", "A.md", "b.md", "d/a.md", "d/A.md", "d/b.md", "D/a.md", "e/c.md", "e/n.md", "n/n.md", "x.txt"}
+			dirs := []string{"d", "D", "e", "n", "f"}
+			has := func() []string {
+				var in []string
+				for p := range filesBelow(t, r.path("personal")) {
+					if !strings.HasPrefix(p, ".aeos") && p != "w.md" && !strings.HasPrefix(p, "wd/") {
+						in = append(in, p)
+					}
+				}
+				slices.Sort(in)
+				return in
+			}
+			one := func(of []string) string { return of[rnd.IntN(len(of))] }
+			look := func() {
+				err := r.once()
+				say("  look err=%v", err != nil)
+				for ; sent < len(r.plane.published); sent++ {
+					files := r.plane.sentFiles(t, sent)
+					say("  published %q", files)
+					rev = maps.Clone(files)
+				}
+				l := r.ledger(r.personal)
+				waits := map[string]bool{}
+				for _, of := range []map[string]bool{l.Held, keys(l.Conflicts), keys(l.Uncertain)} {
+					for p := range of {
+						if p != "w.md" && p != "wd/h.md" {
+							waits[p] = true
+						}
+					}
+				}
+				say("  WAITS %v", inOrder(keys(waits)))
+				say("  disk %q status %q", filesBelow(t, r.path("personal")), r.statusOf(r.personal).Unsynced)
+			}
+			for i := range 14 {
+				text := fmt.Sprintf("t%d\n", i)
+				switch act := rnd.IntN(12); act {
+				case 0, 1:
+					if in := has(); len(in) > 0 {
+						p := one(in)
+						if act == 0 {
+							_ = os.WriteFile(at(p), []byte(text), 0o644)
+						} else {
+							saveByRename(t, at(p), text)
+						}
+						say("save %d %s", act, p)
+					}
+				case 2:
+					if in := has(); len(in) > 0 {
+						p := one(in)
+						say("rm %s %v", p, os.Remove(at(p)) == nil)
+					}
+				case 3, 4, 5:
+					if in := has(); len(in) > 0 {
+						p, q := one(in), one(names)
+						if _, err := os.Lstat(at(q)); err == nil && act != 5 {
+							break
+						}
+						_ = os.MkdirAll(filepath.Dir(at(q)), 0o755)
+						say("mv %s %s %v", p, q, os.Rename(at(p), at(q)) == nil)
+						if act == 4 {
+							saveByRename(t, at(q), text)
+							say("save %s", q)
+						}
+					}
+				case 6:
+					p, q := one(dirs), one(dirs)
+					if _, err := os.Lstat(at(q)); err == nil {
+						break
+					}
+					say("mvdir %s %s %v", p, q, os.Rename(at(p), at(q)) == nil)
+				case 7:
+					p := one(names)
+					if _, err := os.Lstat(at(p)); err == nil {
+						break
+					}
+					_ = os.MkdirAll(filepath.Dir(at(p)), 0o755)
+					say("new %s %v", p, os.WriteFile(at(p), []byte(text), 0o644) == nil)
+				case 8, 9:
+					next := maps.Clone(rev)
+					p := one(names)
+					if act == 9 && next[p] != "" {
+						delete(next, p)
+					} else {
+						for q := range next { // a revision has one case of a name, and no file where it has a directory
+							if strings.EqualFold(q, p) && q != p || strings.EqualFold(strings.Split(q, "/")[0], strings.Split(p, "/")[0]) && strings.Split(q, "/")[0] != strings.Split(p, "/")[0] {
+								delete(next, q)
+							}
+						}
+						next[p] = "peer " + text
+					}
+					rev = next
+					r.plane.publish(r.personal, maps.Clone(next))
+					sent = len(r.plane.published)
+					say("peer %q", next)
+				case 10:
+					r.restart()
+					say("restart")
+				}
+				if rnd.IntN(3) > 0 {
+					look()
+				}
+			}
+			for range 4 {
+				look()
+			}
+			_, _ = os.Stdout.WriteString(fmt.Sprintf("\nSEED %d\n%sEND\n", seed, out.String()))
+		})
+	}
+}

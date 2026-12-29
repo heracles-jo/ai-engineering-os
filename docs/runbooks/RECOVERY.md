@@ -231,7 +231,8 @@ Worker는 `aeos-worker run --sync-dir <dir>`로 띄웠을 때만 설정을 따�
   - (2026-12-29 고침, 리뷰 23차. 소유자 결정 38이 승인했다) **새로 만들거나 이름을 바꾼 파일이 `held`다**: 대소문자만 다른 이름의 파일이 기다리고 있다(`h.md`가 `held`인데 `H.md`를 만들었다). 어느 것이 기다리던 그 파일인지 이름으로는 알 수 없어 함께 기다린다.
     - **둘 다 내보낸다**: `config add h.md H.md`처럼 한 명령에 둘을 적는다. 이름이 앞서는 것(대문자가 앞이다)이 나가고, 다른 것은 `path.case_conflict`로 남는다: 한 revision은 대소문자만 다른 이름 둘을 담지 못한다. 그것도 내보내려면 다른 이름을 준다.
     - **하나만 내보낸다**: 내보내지 않을 것을 sync directory 밖으로 옮기고 look 한 번 뒤에 `config add <남은 이름>`을 한다. 하나만 적은 `config add h.md`는 `h.md is not added: H.md waits by the same name but for its case …`로 거절되고 아무것도 바뀌지 않는다.
-    - 같은 때에 지우거나 옮긴 파일이 있으면 그 옛 이름이 `gone here, and H.md, which waits, may be that file …`로 나오고 뒤에 `uncertain`이 될 수 있다: 그 파일을 `H.md`로 옮긴 것일 수 있어 다른 PC에서 지우지 않는다. 위의 "옮긴 파일의 옛 이름"대로 한다.
+    - 같은 때에 지운 파일이나 옮기고 rename으로 저장한 파일이 있으면 그 옛 이름이 `gone here, and H.md, which waits, may be that file …`로 나오고 뒤에 `uncertain`이 될 수 있다: 그 파일을 `H.md`로 옮긴 것일 수 있어 다른 PC에서 지우지 않는다. 위의 "옮긴 파일의 옛 이름"대로 한다. 이름만 바꾼 파일은 묻지 않는다.
+    - **어느 volume에서나**: 기다리던 `h.md`의 이름을 `H.md`로 바꾸고 rename으로 저장까지 한(많은 편집기가 그렇게 저장한다) 바로 그 사이에, 또는 그 이름 바꾸기를 Worker가 멈춘 동안 했으면, 그때 지운 다른 파일도 같은 말로 한 번 묻는다. `--mine` 한 번이면 지움이 나간다([ADR-037](../adr/ADR-037.md) 한계 29 (다)).
     - 대소문자를 가르지 않는 volume(여느 macOS)에는 그런 이름 둘이 함께 있을 수 없다.
   - (2026-12-29 추가) **기다리는 파일(`held`)에 완전히 다른 이름을 주면 다음 look에 새 파일로 나간다.** 묻지 않는다. 내보내지 않을 파일이면 이름을 바꾸지 말고 **sync directory 밖으로 옮긴다**. 그 파일이 든 directory의 이름을 바꿔도 같다([ADR-037](../adr/ADR-037.md) 한계 41).
   - (2026-12-28 추가) `config status`가 지운 파일을 `file.unsafe`로 말하고 삭제가 나가지 않는다: 대소문자를 가르는 volume에서, 대소문자만 다른 이름의 directory(그것도 `file.unsafe`로 나온다)를 읽을 수 없는 것이다. 그 directory를 Worker의 계정이 읽을 수 있게 하거나 sync directory 밖으로 옮긴다. 다음 look 뒤에 삭제가 나간다([ADR-037](../adr/ADR-037.md) 한계 37).

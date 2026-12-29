@@ -5,6 +5,7 @@ package configsync
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The sequences of review round 23, each as it was reported: what waits is SECRET, and
@@ -58,6 +60,8 @@ func (r *row23) held(p string) {
 	r.peer()
 	r.looks(2)
 }
+
+func (r *row23) rm(p string) { r.t.Helper(); must23(r.t, os.Remove(r.path("personal/"+p))) }
 
 // conflict: p is of the scope, its user has SECRET there, and another PC removed it.
 func (r *row23) conflict(p string) {
@@ -220,18 +224,6 @@ func TestReport23(t *testing.T) {
 		r.looks(2)
 		r.mkdir("M")
 		r.mv("m/s.md", "M/s.md")
-	})
-	add("a file of the scope is moved over one in conflict", func(r *row23) {
-		r.peer("h.md", "BASE\n", "q.md", "Q\n")
-		r.looks(3)
-		r.wr("h.md", "MINE\n")
-		r.peer("q.md", "Q\n")
-		r.looks(2)
-		r.mv("q.md", "h.md")
-		r.someLooks(4)
-		if of := r.sentOf(); of != nil && of["q.md"] == "" {
-			r.t.Errorf("the removal of q.md went out, and what it held waits at h.md: %v", of)
-		}
 	})
 	for _, p := range []string{"x.md", "H.md"} {
 		add("M1: a revision has a file below another case of what nobody can list, "+p, func(r *row23) {
@@ -823,7 +815,7 @@ func TestReport23AMoveToAnotherCaseOfWhatWaits(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	caseCounts(t)
-	for _, to := range []struct{ waits, name string }{{"h.md", "H.md"}, {"d/h.md", "d/H.md"}, {"d/h.md", "D/h.md"}, {"D/h.md", "D/H.md"}, {"m/h.md", "M/h.md"}, {"conflict h.md", "H.md"}} {
+	for _, to := range []struct{ waits, name string }{{"h.md", "H.md"}, {"d/h.md", "d/H.md"}, {"d/h.md", "D/h.md"}, {"D/h.md", "D/H.md"}, {"m/h.md", "M/h.md"}, {"conflict h.md", "H.md"}, {"marked h.md", "H.md"}, {"marked d/h.md", "D/h.md"}, {"marked h.md", "h.md"}, {"gone h.md", "H.md"}, {"gone d/h.md", "D/h.md"}, {"h.md", "H.md/n.md"}, {"marked h.md", "H.md/n.md"}} {
 		for _, how := range []string{"moved", "moved, and written in place", "moved, and saved by a rename", "saved by a rename, and moved", "moved, and is no text"} {
 			for _, then := range []string{"", "a start", "add", "all", "mine", "theirs", "a look that fails", "a look that stops", "another PC has the name that waits", "another PC had the new name", "its directory gets another case"} {
 				t.Run(flat(to.waits+" "+to.name+" "+how+" "+then), func(t *testing.T) {
@@ -832,9 +824,17 @@ func TestReport23AMoveToAnotherCaseOfWhatWaits(t *testing.T) {
 					r := &row23{env: newEnv(t)}
 					r.plane.scopes = []*Scope{r.personal}
 					waits, conflicting := strings.CutPrefix(to.waits, "conflict ")
-					if conflicting {
+					waits, marked := strings.CutPrefix(waits, "marked ")
+					waits, gone := strings.CutPrefix(waits, "gone ")
+					switch {
+					case conflicting:
 						r.conflict(waits)
-					} else {
+					case marked: // and nothing is there
+						r.peer()
+						r.looks(2)
+						l := r.ledger(r.personal)
+						must23(t, r.mark(r.personal, map[string]conflict{waits: {}}, &l))
+					default:
 						r.held(waits)
 					}
 					if strings.HasPrefix(waits, "m/") {
@@ -854,6 +854,9 @@ func TestReport23AMoveToAnotherCaseOfWhatWaits(t *testing.T) {
 					}
 					if err := os.Mkdir(r.path("personal/"+path.Dir(to.name)), 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
 						t.Fatal(err)
+					}
+					if gone { // the file that waited is no more
+						r.rm(waits)
 					}
 					r.mv("q.md", to.name)
 					switch how {
@@ -883,7 +886,7 @@ func TestReport23AMoveToAnotherCaseOfWhatWaits(t *testing.T) {
 					case "all":
 						r.cmd("all")
 					case "mine", "theirs":
-						if !conflicting {
+						if !conflicting && !marked {
 							t.Skip("it is held, and in no conflict")
 						}
 						r.cmd(then, waits)
@@ -912,6 +915,9 @@ func TestReport23AMoveToAnotherCaseOfWhatWaits(t *testing.T) {
 					_ = os.Chmod(r.path("personal/m"), 0o755)
 					r.looks(2)
 					if r.ledger(r.personal).marks("q.md") {
+						if r.ledger(r.personal).marks(to.name) { // first: a removal waits as long as what it held is at a marked name (limit 29, (a))
+							r.cmd("mine", to.name)
+						}
 						r.cmd("mine", "q.md")
 						r.someLooks(4)
 						if sent := r.sentOf(); sent == nil || sent["q.md"] != "" {
@@ -921,6 +927,96 @@ func TestReport23AMoveToAnotherCaseOfWhatWaits(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// A file that waits at h.md, a mark on H.md, and then a revision that has h.md: what waits has
+// its word until the mark ends, and is in conflict then. (A walk found it: the hold ended and
+// nothing took its place, so that the status said nothing of h.md, and --mine of H.md was
+// refused for a file that no look had seen.)
+func TestReport23WhatWaitsBesideAMarkKeepsItsWord(t *testing.T) {
+	t.Parallel()
+	caseCounts(t)
+	for _, then := range []string{"mine", "theirs"} {
+		t.Run(then, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.peer("H.md", "BASE\n")
+			r.looks(3)
+			l := r.ledger(r.personal)
+			base := l.Files["H.md"]
+			l.mark(map[string]conflict{"H.md": {Base: base, Mine: absent, Theirs: base}}, "")
+			l.hold("h.md")
+			must23(t, l.save(r.recordsOf(r.personal)))
+			must23(t, os.Remove(r.path("personal/H.md")))
+			r.wr("h.md", "SECRET\n")
+			r.looks(2)
+			r.peer("h.md", "PEER\n")
+			r.looks(3)
+			if l := r.ledger(r.personal); !l.Held["h.md"] || !l.marks("H.md") {
+				t.Errorf("%s", r.statusLines())
+			}
+			r.cmd(then, "H.md")
+			if len(r.errs) > 0 {
+				t.Errorf("no way out: %v", r.errs)
+			}
+			r.looks(2)
+			r.conflicting(r.personal, "h.md")
+			r.let = nil
+			r.judge()
+		})
+	}
+}
+
+// The price of the above (limit 29) is of removals only: a file or a directory that gets another
+// name in the very look in which something begins to wait goes out, as with nothing beside it.
+func TestReport23ARenameInTheLookOfANewTwin(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	caseCounts(t)
+	at := map[string]string{"notes.md": "v1\n", "a.md": "A\n", "e/c.md": "EC\n", "e/n.md": "EN\n", "gone.md": "GONE\n", "z.md": "z\n"}
+	acts := func(r *row23) {
+		r.wr("H.md", "TWIN\n")
+		r.mv("e", "f")
+		r.mv("a.md", "b.md")
+		r.does(func(e *env) error { return os.Remove(e.path("personal/gone.md")) })
+	}
+	check := func(t *testing.T, r *row23) {
+		t.Helper()
+		sent := r.sentOf()
+		if want := map[string]string{"notes.md": "v1\n", "b.md": "A\n", "f/c.md": "EC\n", "f/n.md": "EN\n", "gone.md": "GONE\n", "z.md": "z\n"}; !maps.Equal(sent, want) {
+			t.Errorf("sent %v; %s", sent, r.statusLines())
+		}
+		l := r.ledger(r.personal)
+		if marks := slices.Sorted(maps.Keys(l.Uncertain)); !slices.Equal(marks, []string{"gone.md"}) || !l.Held["h.md"] || !l.Held["H.md"] {
+			t.Errorf("asked for %v; held %v", marks, l.Held)
+		}
+	}
+	for _, how := range []string{"while it runs", "and a start"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			q := newQuietEnv(t)
+			r := &row23{env: q.env}
+			l := r.ledger(r.personal)
+			l.hold("h.md")
+			must23(t, l.save(r.recordsOf(r.personal)))
+			r.wr("h.md", "SECRET\n")
+			q.plane.publish(q.personal, at)
+			for range 20 {
+				q.after(time.Second)
+			}
+			acts(r)
+			if how == "and a start" {
+				r.restart()
+				r.looks(6)
+			} else {
+				for range 40 { // each a look, and the twelve seconds are in them
+					q.after(time.Second)
+				}
+			}
+			check(t, r)
+		})
 	}
 }
 
@@ -948,6 +1044,12 @@ func TestReport23ARemovalBesideWhatWaitsIsARemoval(t *testing.T) {
 		"d/h.md and D/h.md":                  {true, func(r *row23) { r.wr("D/h.md", "TWIN\n"); r.held("d/h.md") }},
 		"m that nobody can list, and M/h.md": {true, func(r *row23) { r.wr("M/h.md", "TWIN\n"); r.held("m/h.md"); r.sh("m", 0o300) }},
 		"d/h.md and d/H.md, and d is D now":  {true, func(r *row23) { r.wr("d/H.md", "TWIN\n"); r.held("d/h.md"); r.mv("d", "D") }},
+		"h.md that is uncertain too, and H.md": {true, func(r *row23) {
+			r.wr("H.md", "TWIN\n")
+			r.held("h.md")
+			l := r.ledger(r.personal)
+			must23(r.t, r.mark(r.personal, map[string]conflict{"h.md": {}}, &l))
+		}},
 		"d/h.md and D/h.md, and D is uncertain": {true, func(r *row23) {
 			r.wr("D/h.md", "TWIN\n")
 			r.held("d/h.md")
@@ -977,5 +1079,256 @@ func TestReport23ARemovalBesideWhatWaitsIsARemoval(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// What came to another case of a waiting name whose own file has gone may be that file, or
+// one of the scope. A removal seen in the same look goes only where it is known to be the one
+// that waited (TestR21ARemovalWaitsForNoOtherHeldFile), or the removed file is known to be
+// somewhere else; else it asks once, and --mine sends it (ADR-037, limit 29 (c)).
+func TestReport23WhatWaitsGetsAnotherCaseItself(t *testing.T) {
+	t.Parallel()
+	for _, marked := range []bool{false, true} {
+		for _, c := range []struct {
+			name string
+			text string // of k.md
+			does func(r *row23)
+			at   string // where the text of k.md is here, "" for nowhere
+			asks bool
+		}{
+			{"it is renamed, and k.md removed", "K\n", func(r *row23) { r.mv("h.md", "H.md"); r.rm("k.md") }, "", false},
+			{"it is renamed and written in place, and k.md removed", "K\n", func(r *row23) {
+				r.mv("h.md", "H.md")
+				writeInPlace(r.t, r.path("personal/H.md"), "SECRET 2\n")
+				r.rm("k.md")
+			}, "", false},
+			{"it is renamed and saved by a rename, and k.md removed", "K\n", func(r *row23) {
+				r.mv("h.md", "H.md")
+				saveByRename(r.t, r.path("personal/H.md"), "SECRET 2\n")
+				r.rm("k.md")
+			}, "", true},
+			{"it is renamed and k.md removed, while the Worker is off", "K\n", func(r *row23) { r.mv("h.md", "H.md"); r.rm("k.md"); r.restart() }, "", true},
+			{"it is renamed and saved by a rename, and k.md renamed", "K\n", func(r *row23) {
+				r.mv("h.md", "H.md")
+				saveByRename(r.t, r.path("personal/H.md"), "SECRET 2\n")
+				r.mv("k.md", "n.md")
+			}, "n.md", false},
+			{"it is removed, and k.md moved there and saved by a rename", "K\n", func(r *row23) {
+				r.rm("h.md")
+				r.mv("k.md", "H.md")
+				saveByRename(r.t, r.path("personal/H.md"), "K 2\n")
+			}, "H.md", true},
+			{"it is removed, and k.md moved there and written in place", "K\n", func(r *row23) {
+				r.rm("h.md")
+				r.mv("k.md", "H.md")
+				writeInPlace(r.t, r.path("personal/H.md"), "K 2\n")
+			}, "H.md", true},
+			// Its other name was there before, and says nothing of where this one went.
+			{"it is removed, and k.md that has two names moved there and saved by a rename", "K\n", func(r *row23) {
+				must23(r.t, os.Link(r.path("personal/k.md"), r.path("personal/k2.md")))
+				r.looks(3)
+				r.rm("h.md")
+				r.mv("k.md", "H.md")
+				saveByRename(r.t, r.path("personal/H.md"), "K 2\n")
+			}, "H.md", true},
+			// Both held the same: which of them is at H.md is told by the file, not by the text.
+			{"the same text: it is renamed, and k.md removed", "SECRET\n", func(r *row23) { r.mv("h.md", "H.md"); r.rm("k.md") }, "H.md", false},
+			{"the same text: it is removed, and k.md moved there", "SECRET\n", func(r *row23) { r.rm("h.md"); r.mv("k.md", "H.md") }, "H.md", true},
+			{"the same text: it is removed, and k.md moved there and saved by a rename", "SECRET\n", func(r *row23) {
+				r.rm("h.md")
+				r.mv("k.md", "H.md")
+				saveByRename(r.t, r.path("personal/H.md"), "SECRET\n")
+			}, "H.md", true},
+			{"the same text: it is removed, and k.md moved there, while the Worker is off", "SECRET\n", func(r *row23) { r.rm("h.md"); r.mv("k.md", "H.md"); r.restart() }, "H.md", true},
+		} {
+			name := "held: "
+			if marked {
+				name = "marked: "
+			}
+			t.Run(flat(name+c.name), func(t *testing.T) {
+				t.Parallel()
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				r.held("h.md")
+				r.peer("k.md", c.text)
+				r.looks(3)
+				if marked {
+					l := r.ledger(r.personal)
+					must23(t, r.mark(r.personal, map[string]conflict{"h.md": {}}, &l))
+					r.looks(2)
+				}
+				c.does(r)
+				r.looks(5)
+				sent, asks := r.sentOf(), r.ledger(r.personal).marks("k.md")
+				if gone := sent != nil && sent["k.md"] == ""; asks != c.asks || gone == c.asks {
+					t.Errorf("asks %v, want %v; sent %v; %s", asks, c.asks, sent, r.statusLines())
+				}
+				if c.at != "" {
+					if raw, err := os.ReadFile(r.path("personal/" + c.at)); err != nil || !strings.HasPrefix(string(raw), strings.TrimSpace(c.text)) {
+						t.Errorf("%s holds %q (%v)", c.at, raw, err)
+					}
+				}
+				if asks {
+					if marked && !caseBlind(t) { // (there h.md is H.md, and the removal does not wait for it)
+						r.cmd("mine", "h.md")
+					}
+					r.cmd("mine", "k.md")
+					r.looks(4)
+					if sent := r.sentOf(); sent == nil || sent["k.md"] != "" {
+						t.Errorf("--mine does not send the removal: %v; %s", sent, r.statusLines())
+					}
+				}
+			})
+		}
+	}
+}
+
+// Of a marked name nothing says since when it holds what is there, also where it is held:
+// a file of the scope moved onto it while the Worker is off keeps its removal waiting.
+func TestReport23WhatIsMovedOntoANameThatIsMarkedAndHeld(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.held("h.md")
+	r.peer("q.md", "Q\n")
+	r.looks(3)
+	l := r.ledger(r.personal)
+	must23(t, r.mark(r.personal, map[string]conflict{"h.md": {}}, &l))
+	r.looks(2)
+	if l := r.ledger(r.personal); !l.Held["h.md"] || !l.marks("h.md") {
+		t.Fatalf("h.md is not both: %s", r.statusLines())
+	}
+	r.mv("q.md", "h.md")
+	r.restart()
+	r.looks(5)
+	if sent := r.sentOf(); sent != nil && sent["q.md"] == "" {
+		t.Errorf("the other PCs lose q.md, and h.md waits: %v; %s", sent, r.statusLines())
+	}
+}
+
+// A name has more than two cases: what came to one may be what waited in any other.
+func TestReport23WhatWaitsInOneOfThreeCases(t *testing.T) {
+	t.Parallel()
+	caseCounts(t)
+	for _, was := range []string{"Hh.md", "hH.md"} {
+		t.Run(was, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.wr("Hh.md", "TWIN\n")
+			r.held("hH.md")
+			r.peer("k.md", "K\n")
+			r.looks(3)
+			r.mv(was, "HH.md")
+			r.rm("k.md")
+			r.looks(4)
+			if sent := r.sentOf(); sent == nil || sent["k.md"] != "" || len(r.sentWith("SECRET"))+len(r.sentWith("TWIN")) > 0 {
+				t.Errorf("sent %v; %s", sent, r.statusLines())
+			}
+		})
+	}
+}
+
+// A file may also begin to wait by the very name of a directory above it, when that can be
+// listed again. That is no other case of a name: a removal seen in the same look goes, as on
+// the builds before.
+func TestReport23ARemovalInTheLookThatListsADirectoryAgain(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.mkdir("m")
+	r.sh("m", 0o300)
+	r.wr("m/s.md", "SECRET\n")
+	r.peer("k.md", "K\n")
+	r.looks(3)
+	if !r.ledger(r.personal).Held["m"] {
+		t.Fatalf("m does not wait: %s", r.statusLines())
+	}
+	r.sh("m", 0o755)
+	r.rm("k.md")
+	r.looks(4)
+	if sent := r.sentOf(); sent == nil || sent["k.md"] != "" || len(r.sentWith("SECRET")) > 0 || !r.ledger(r.personal).Held["m/s.md"] {
+		t.Errorf("sent %v; %s", sent, r.statusLines())
+	}
+}
+
+// A file system gives the number of a file that is gone to one that is made later. That
+// number does not make it the file that waited.
+func TestReport23AFreedNumberIsNoFileThatWaited(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.held("h.md")
+	r.peer("k.md", "K\n")
+	r.looks(3)
+	id := func(p string) string {
+		info, err := os.Lstat(r.path(p))
+		must23(t, err)
+		return fileID(info)
+	}
+	was := id("personal/h.md")
+	r.rm("h.md")
+	made := ""
+	for i := range 200 {
+		p := fmt.Sprintf("made%d", i)
+		must23(t, os.WriteFile(r.path(p), []byte("K 2\n"), 0o644))
+		if id(p) == was {
+			made = p
+			break
+		}
+	}
+	if made == "" {
+		t.Skip("this file system does not give the number again")
+	}
+	r.rm("k.md")
+	must23(t, os.Rename(r.path(made), r.path("personal/H.md")))
+	r.looks(5)
+	if sent := r.sentOf(); sent != nil && sent["k.md"] == "" {
+		t.Errorf("the other PCs lose k.md, and H.md waits: %v; %s", sent, r.statusLines())
+	}
+}
+
+// Whether what came to another case of a waiting name is what waited there may need the time
+// at which it was made. That is asked once of each file in a look, however many files are
+// gone: with 6,000 held files renamed and edited and 900 removed, one look took 46 s.
+func TestReport23WhenAFileWasMadeIsAskedOnce(t *testing.T) {
+	t.Parallel()
+	const held = 40
+	asked := func(gone int) int {
+		r := &row23{env: newEnv(t)}
+		r.plane.scopes = []*Scope{r.personal}
+		var files []string
+		for i := range gone {
+			files = append(files, fmt.Sprintf("gone/%02d.md", i), fmt.Sprintf("G %d\n", i))
+		}
+		r.peer(files...)
+		r.looks(2)
+		for i := range held {
+			r.wr(fmt.Sprintf("dd/%02d.md", i), fmt.Sprintf("SECRET %d\n", i))
+		}
+		l := r.ledger(r.personal)
+		for i := range held {
+			p := fmt.Sprintf("dd/%02d.md", i)
+			l.hold(p)
+		}
+		must23(t, l.save(r.recordsOf(r.personal)))
+		r.looks(2)
+		must23(t, os.Rename(r.path("personal/dd"), r.path("personal/DD")))
+		for i := range held {
+			writeInPlace(t, r.path(fmt.Sprintf("personal/DD/%02d.md", i)), "again\n")
+		}
+		must23(t, os.RemoveAll(r.path("personal/gone")))
+		n := 0
+		bornOther.Store(r.path("personal"), func(born string) string { n++; return born })
+		defer bornOther.Delete(r.path("personal"))
+		r.looks(1)
+		if l := r.ledger(r.personal); len(l.Uncertain) > 0 {
+			t.Errorf("%d removed: %d ask, and each file that waits is known", gone, len(l.Uncertain))
+		}
+		return n
+	}
+	if one, many := asked(1), asked(20); many > one+held {
+		t.Errorf("asked %d times when one file is gone, %d times when 20 are", one, many)
 	}
 }

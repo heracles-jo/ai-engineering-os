@@ -110,22 +110,37 @@ func (l ledger) words() words {
 
 // over is a name, but p itself, by which what is at p waits, "" for none.
 func (w words) over(p string) string {
-	return w.overWhere(p, func(string) bool { return true })
-}
-
-// overWhere is over, of the names of which is says yes.
-func (w words) overWhere(p string, is func(name string) bool) string {
 	if len(w.names) == 0 {
 		return ""
 	}
 	for _, at := range append(levels(p), p) {
 		for _, other := range w.names[fold(at)] {
-			if other != p && !(other == at && w.listed[other]) && is(other) {
+			if other != p && !(other == at && w.listed[other]) {
 				return other
 			}
 		}
 	}
 	return ""
+}
+
+// inOtherCases are the names that speak of p and are another case of it, or of a directory it
+// is in: not those that p is below by that very name.
+func (w words) inOtherCases(p string) (names []string) {
+	for _, at := range append(levels(p), p) {
+		for _, other := range w.names[fold(at)] {
+			if other != at {
+				names = append(names, other)
+			}
+		}
+	}
+	return names
+}
+
+// emptyWhenMarked says that p is marked and that nothing was there when that was said, or when
+// it was last looked at (Mine): then what waits by that name is no file that was there.
+func (l ledger) emptyWhenMarked(p string) bool {
+	c, marked := l.Uncertain[p]
+	return marked && c.Mine == absent
 }
 
 // holding says of a name of what is there whether that waits in l: by a word of its own,

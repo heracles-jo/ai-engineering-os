@@ -71,8 +71,8 @@ type tree struct {
 	// lists it, before it comes to any of the names: what the list says of a
 	// path is told like that even where the walk ends before it (Syncer.listed).
 	listed func(t tree, dir string, entries []fs.DirEntry, err error)
-	// ids, in a survey, are the identities of the files it looked at, by name.
-	ids map[string]string
+	// ids, in a survey, are the stamps of the files it looked at, by name: which file each is.
+	ids map[string]fileStamp
 	// unseen is what the first walk of the scope listed and could not see
 	// (walk), for the survey of the same look.
 	unseen map[string]bool
@@ -313,7 +313,7 @@ func sightOf(info fs.FileInfo) sight {
 // forget to say that the file was another, or gone.
 func (t tree) sighted(p string, s sight, err error) {
 	if t.ids != nil && err == nil && s.stamp.id != "" {
-		t.ids[p] = s.stamp.id
+		t.ids[p] = s.stamp
 	}
 	switch {
 	case t.saw == nil:
