@@ -23,7 +23,7 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 	t.Parallel()
 	const (
 		renamed1 = "decision 38, 2 (1)" // a waiting file has a wholly different name: it goes out as a new one
-		removal2 = "decision 38, 2 (2)" // moved to a waiting name, and the removal of the old name goes out before the Worker saw it there
+		removal2 = "decision 38, 2 (2)" // moved to a waiting name: a look comes by, cannot tell that it is the moved file, and the next sends the removal of the old name
 		item20   = "decision 36, 2-2"   // moved to a name that is in conflict: the removal of the old name goes out
 		theirs3  = "decision 38, 2 (3)" // both changed it, its case is changed, --theirs, another PC removes it: it goes out
 		nobody   = "no decision"
@@ -88,7 +88,8 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.wr("h.md", "ANOTHER\n")
 		}, nil, files{"x.md": "HELD\n", "h.md": "ANOTHER\n"}},
 
-		// (2), limit 28
+		// (2), limit 28. Which file the Worker cannot tell: one that no look saw at the old name
+		// ((c), (f)) or that is another file by now ((a)), or it was off and remembers none.
 		{"28 (a): moved and saved by a rename, between two looks", removal2, "BL-318", false, func(r *row23) {
 			held(r)
 			r.mv("q.md", "h.md")

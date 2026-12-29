@@ -477,7 +477,7 @@ func (w *walk29) look(how string, n int) {
 		}
 	} else if ended {
 		w.seen, w.anew = inQ && strings.Contains(after["q.md"], "Q!") && w.inPlace("q.md"), false
-		// (Not of a file that this look could not come by: limit 28 is of what no look saw.)
+		// (Not of a file that this look could not come by.)
 		w.said = w.moved && (w.said || slices.ContainsFunc(w.at("Q!"), func(p string) bool { return !w.shut(p) }))
 	}
 	w.judge(ended)
