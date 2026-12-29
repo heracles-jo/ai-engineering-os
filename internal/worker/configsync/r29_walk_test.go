@@ -349,6 +349,8 @@ type name29 struct{ at, as, too string }
 
 const (
 	letBoth = "a name waits, and is the revision's file in place: below the mark of another case of it, which --mine and add --all end" // limit 29, a price of P1-003J
+	letCase = "a file that waits for a decision by another case of its name got that name back, as --mine says"                         // limits 29 and 42
+	letDir  = "a directory on the way was removed while an application was stopped: the scope was set aside, as the runbook says"       // ADR-037, W4
 	letFile = "a file at the name of a directory was moved out, as --mine says, and came back"                                          // limit 42
 	as38    = "a file that waited has a wholly different name"                                                                          // decision 38, 2 (1)
 	asLink  = "not asked: a file that waited has only its second name, and another is at the first"                                     // limit 41, asked of the owner
@@ -1039,12 +1041,13 @@ func (w *walk29) step(s step29) {
 			}
 			w.say("mv %s %s", from, s.b)
 			w.that = from
+			before := w.renamed[s.a]
 			if delete(w.renamed, s.a); s.a != "Q!" {
 				waits, _ := w.shown()
 				held := w.record().Held
 				switch {
 				case w.speaksOf(s.b):
-				case waits[from]:
+				case waits[from], before.as == as38 && before.at == from: // (renamed again before a look: 762643)
 					w.renamed[s.a] = name29{at: s.b, as: as38}
 				case hidden && slices.ContainsFunc(upTo(s.b)[1:], func(d string) bool { return held[d] && d != from && strings.EqualFold(d, from) }):
 					w.renamed[s.a] = name29{at: s.b, as: asBelow} // (706180)
@@ -1380,6 +1383,29 @@ func (w *walk29) step(s step29) {
 	}
 }
 
+// lostWay says that a directory a file of the record is in is not there: it cannot be given
+// back (its names in other cases were tried before).
+func (w *walk29) lostWay() bool {
+	for p := range w.record().Uncertain {
+		if d := filepath.Dir(p); d != "." && !slices.ContainsFunc(append(w.dirsHere(), "."), func(is string) bool { return is == d || w.one && strings.EqualFold(is, d) }) {
+			return true
+		}
+	}
+	return false
+}
+
+func (w *walk29) dirsHere() (out []string) {
+	root := w.path("personal")
+	_ = filepath.WalkDir(root, func(at string, e fs.DirEntry, err error) error {
+		if err == nil && e.IsDir() {
+			rel, _ := filepath.Rel(root, at)
+			out = append(out, rel)
+		}
+		return nil
+	})
+	return out
+}
+
 func (w *walk29) light() {
 	w.open(func() {
 		for p := range w.below("") {
@@ -1459,6 +1485,10 @@ func (w *walk29) ends() {
 			w.counts["a directory was given its name back"]++
 		}
 	}
+	if w.journalLeft(w.personal) && w.lostWay() {
+		w.setsAside()
+		return
+	}
 	if w.both {
 		w.answers()
 		w.look("", 0)
@@ -1532,10 +1562,14 @@ func (w *walk29) answers() string {
 	for _, p := range inOrder(ask) {
 		err := Resolve(context.Background(), w.stateDir, p, true)
 		w.say("resolve --mine %s: %v", p, err)
-		if w.answered[p] = err == nil; err != nil {
+		if w.answered[p] = err == nil; err == nil {
+			w.letGo(p)
+		} else {
 			if _, at, is := strings.Cut(err.Error(), p+" would be in "); is {
 				at, _, _ = strings.Cut(at, ", which is a file here")
 				w.takesOut(p, at)
+			} else if at := w.as(p, w.disk()); at != p && strings.Contains(err.Error(), "or there under another spelling of its name: nothing is changed; make it a file that can be read, under this name") {
+				w.respells(p, at)
 			}
 		}
 	}
@@ -1570,6 +1604,68 @@ func (w *walk29) takesOut(p, at string) {
 	w.look("", 0)
 	if rec := w.record(); rec.Uncertain[p] != nil || rec.Conflicts[p] != nil {
 		w.wrong("no way out", "%s waits after what its command said was done", p)
+	}
+}
+
+// letGo: --mine of p was done, and what is at p may go out.
+func (w *walk29) letGo(p string) {
+	holds := w.disk()[w.as(p, w.disk())]
+	for _, text := range append([]string{"Q!"}, texts29...) {
+		w.free[text] = w.free[text] || strings.Contains(holds, text)
+	}
+}
+
+// respells does what --mine of p said, for the file is there as at, another case of p: it gets
+// the name p, the Worker looks, and p is decided. Then p waits no more, and the file is what it
+// was (780874, 781291, 781690).
+func (w *walk29) respells(p, at string) {
+	w.counts[letCase]++
+	was, err := os.ReadFile(w.path("personal/" + at))
+	must23(w.t, errors.Join(err, os.Rename(w.path("personal/"+at), w.path("personal/"+p))))
+	w.say("%s is %s", at, p)
+	w.look("", 0)
+	err = Resolve(context.Background(), w.stateDir, p, true)
+	if w.say("resolve --mine %s: %v", p, err); err == nil {
+		w.letGo(p)
+	}
+	w.look("", 0)
+	w.look("", 0)
+	w.spoils("respelled")
+	if now, err := os.ReadFile(w.path("personal/" + p)); err != nil || string(now) != string(was) {
+		w.wrong("respelled", "%s was %q, and is %q: %v", p, was, now, err)
+	}
+	if rec := w.record(); rec.Uncertain[p] != nil || rec.Conflicts[p] != nil {
+		w.wrong("no way out", "%s waits after what its command said was done", p)
+	}
+}
+
+// setsAside does what the runbook says where a directory that the Worker worked in cannot be
+// given back (RECOVERY, "scope를 옆으로 옮기고 새로 받는다", 1 to 3): the scope has the head
+// then, nothing waits, and nothing was sent. What its user had is in what was set aside.
+func (w *walk29) setsAside() {
+	w.counts[letDir]++
+	sent := len(w.plane.published)
+	must23(w.t, errors.Join(os.Rename(w.path("personal"), w.path("personal, aside")), os.Rename(filepath.Join(w.stateDir, "config", w.personal.ID), w.path("state, aside"))))
+	w.say("the scope is set aside")
+	w.restart()
+	for range 4 {
+		if err := w.once(); err != nil {
+			w.say("  (%v)", err)
+		}
+	}
+	w.spoils("set aside")
+	if _, err := os.Lstat(w.path("personal")); err != nil {
+		w.wrong("not here", "nothing of the revision, after its directory was set aside: %v", err)
+		return
+	}
+	on := w.disk()
+	for p, want := range w.rev {
+		if on[p] != want {
+			w.wrong("set aside", "%s is %q here, and %q in the revision", p, on[p], want)
+		}
+	}
+	if waits, _ := w.shown(); len(waits) > 0 || w.journalLeft(w.personal) || len(w.plane.published) != sent {
+		w.wrong("set aside", "%v wait, the journal is left %v, sent %d", inOrder(waits), w.journalLeft(w.personal), len(w.plane.published)-sent)
 	}
 }
 

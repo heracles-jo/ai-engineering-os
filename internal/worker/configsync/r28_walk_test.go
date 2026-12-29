@@ -392,19 +392,24 @@ func TestWhatWaitsOnAWalk(t *testing.T) {
 	for walk := from; walk < from+uint64(count); walk++ {
 		t.Run(strconv.FormatUint(walk, 10), func(t *testing.T) {
 			t.Parallel()
-			r := rand.New(rand.NewPCG(walk, 22))
-			w := newWalker(t, r, map[string]string{"z.md": "z\n", "q.md": "Q!\n"})
-			if walk%4 == 2 { // what waits is where nobody can look: by chance alone that is rare
-				w.move("d/h.md", "D/h.md")
-				if err := os.Chmod(w.path("personal/D"), 0o300); err != nil {
-					t.Fatal(err)
-				}
-				w.say("chmod 300 D")
-			}
-			for range 14 + r.IntN(14) {
-				w.step()
-			}
-			w.ends()
+			walk28(t, walk)
 		})
 	}
+}
+
+// walk28 is the walk of that number.
+func walk28(t *testing.T, walk uint64) {
+	r := rand.New(rand.NewPCG(walk, 22))
+	w := newWalker(t, r, map[string]string{"z.md": "z\n", "q.md": "Q!\n"})
+	if walk%4 == 2 { // what waits is where nobody can look: by chance alone that is rare
+		w.move("d/h.md", "D/h.md")
+		if err := os.Chmod(w.path("personal/D"), 0o300); err != nil {
+			t.Fatal(err)
+		}
+		w.say("chmod 300 D")
+	}
+	for range 14 + r.IntN(14) {
+		w.step()
+	}
+	w.ends()
 }

@@ -450,6 +450,153 @@ func TestTheWalksDoWhatTheCommandsSayAndThenAsk(t *testing.T) {
 	})
 }
 
+// What the walks of 26c6e9b1 came to: a file renamed twice before a look (762643), a decision
+// that is refused because the file has another case of its name (780874, 781690), and a directory
+// removed under an application that was stopped (760865). The walks do what the refusal or the
+// runbook says, count it, and ask then; the fault next to each is found.
+func TestTheWalksFollowTwoRenamesARefusalAndTheRunbook(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	is := func(do, a, b string, n int) step29 { return step29{do, a, b, n} }
+	start, look := is("start", "", "", 0), is("look", "", "", 0)
+	into := []step29{start, is("peer", "", "with x", 697247), look, is("mv", "S2!", "d/h.md/s.md", 0), look}
+	mine := is("mine", "conflict", "", 1100)
+	twice := []step29{is("mv", "S2!", "D/h.md", 0), is("mv", "S2!", "d/H.md", 0)}
+	cannot := []step29{start, is("ln", "S1!", "", 0), is("dark", "h.md", "", 0), is("peer", "", "", 770122), look, look, is("mv", "S1!", "H.md", 0)}
+	again := []step29{start, is("peer", "", "with x", 533316), look, is("chmod", "M", "", 192), is("peer", "q other", "", 30249), look, is("mv", "S1!", "H.md", 0), is("look", "stops", "", 67), is("mine", "conflict", "", 19)}
+	change := func(does func(w *walk29, l *ledger)) func(w *walk29) {
+		return func(w *walk29) {
+			l := w.ledger(w.personal)
+			does(w, &l)
+			must23(w.t, l.save(w.recordsOf(w.personal)))
+		}
+	}
+	loses := change(func(_ *walk29, l *ledger) { delete(l.Held, "d/h.md/s.md"); delete(l.Why, "d/h.md/s.md") })
+	remark := func(w *walk29) {
+		l := w.ledger(w.personal)
+		must23(w.t, w.mark(w.personal, map[string]conflict{"h.md": {}}, &l))
+	}
+	for _, c := range []struct {
+		name    string
+		one     bool // of a volume that takes h.md and H.md for one
+		steps   []step29
+		between func(w *walk29) // before the steps after
+		after   []step29
+		when    string
+		spoil   func(w *walk29)
+		let     string // "": nothing is let off
+		finds   string
+	}{
+		{"762643", false, append(slices.Clone(into), mine), nil, twice, "", nil, as38, ""},
+		{"762643, and the word it had was lost", false, append(slices.Clone(into), mine), loses, twice, "", nil, "", "published: S2! at d/H.md"},
+		{"no command: it waits by the class of d/h.md", false, into, nil, twice, "", nil, "", ""},
+		{"no command, and that word is lost", false, append(append(slices.Clone(into), twice...), look), change(func(_ *walk29, l *ledger) { delete(l.Held, "d/H.md"); delete(l.Conflicts, "d/h.md") }), nil, "", nil, "", "published: S2! at d/H.md"},
+		{"781690", true, cannot, nil, nil, "", nil, letCase, ""},
+		{"780874", true, again, nil, nil, "", nil, letCase, ""},
+		{"781690, and it waits when all that was done", true, cannot, nil, nil, "respelled", remark, letCase, "no way out: h.md waits after what its command said was done"},
+		{"781690, and the file is another then", true, cannot, nil, nil, "respelled", func(w *walk29) { w.write("personal/h.md", "LESS") }, letCase, "respelled: h.md was"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			if insensitive(t) != c.one {
+				t.Skip("of the other kind of volume")
+			}
+			w := start29(t, false)
+			if c.spoil != nil {
+				w.spoil = func(when string) {
+					if when == c.when {
+						c.spoil(w)
+					}
+				}
+			}
+			for _, s := range c.steps {
+				w.step(s)
+			}
+			if c.between != nil {
+				c.between(w)
+			}
+			for _, s := range c.after {
+				w.step(s)
+			}
+			w.ends()
+			w.saysOnly(c.let, c.finds, as38, letCase, letDir)
+		})
+	}
+	n := waysLost29(t)
+	for _, c := range []struct {
+		name  string
+		away  bool // the directory is removed
+		spoil func(w *walk29)
+		let   string
+		finds string
+	}{
+		{"760865", true, nil, letDir, ""},
+		{"760865, and something waits when all that was done", true, change(func(_ *walk29, l *ledger) { l.hold("z.md") }), letDir, "set aside: [z.md] wait"},
+		{"760865, and a file of the revision is not here then", true, func(w *walk29) { must23(w.t, os.Remove(w.path("personal/z.md"))) }, letDir, "set aside: z.md is \"\" here"},
+		{"760865, and something was sent", true, func(w *walk29) {
+			w.write("personal/new.md", "NEW\n")
+			for range 3 {
+				must23(w.t, w.once())
+			}
+		}, letDir, "set aside: [] wait, the journal is left false, sent 1"},
+		{"the directory is there: the Worker ends it by itself", false, nil, "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w := stopsAt29(t, n)
+			if c.away {
+				w.step(is("rm", "M/s.md", "", 0))
+			}
+			if c.spoil != nil {
+				w.spoil = func(when string) {
+					if when == "set aside" {
+						c.spoil(w)
+					}
+				}
+			}
+			w.ends()
+			w.saysOnly(c.let, c.finds, letDir)
+		})
+	}
+}
+
+// saysOnly: of these the walk let off the one named let, or none, and it found what begins as
+// finds, or nothing.
+func (w *walk29) saysOnly(let, finds string, of ...string) {
+	w.t.Helper()
+	for _, name := range of {
+		if (w.counts[name] > 0) != (name == let) {
+			w.t.Errorf("%d times: %s", w.counts[name], name)
+		}
+	}
+	if found := slices.ContainsFunc(w.found, func(line string) bool { return strings.HasPrefix(line, finds) }); finds != "" && !found || finds == "" && len(w.found) > 0 {
+		w.t.Errorf("found %q\n%s", w.found, strings.Join(w.log, "\n"))
+	}
+}
+
+// stopsAt29 is a walk in which the application that removes M/s.md/x.md stops at its step n.
+func stopsAt29(t *testing.T, n int) *walk29 {
+	t.Helper()
+	w := start29(t, false)
+	for _, s := range []step29{{"start", "", "", 0}, {"mkdir", "M/s.md", "new", 0}, {"look", "", "", 0}, {"look", "", "", 0}, {"peer", "q none", "without k", 461084}, {"look", "stops", "", n}} {
+		w.step(s)
+	}
+	return w
+}
+
+// waysLost29 is a step at which it stops so late that it cannot be undone without the directory.
+func waysLost29(t *testing.T) int {
+	t.Helper()
+	for n := 4; n < 200; n += 4 {
+		w := stopsAt29(t, n)
+		if _, err := os.Lstat(w.path("personal/M/s.md/x.md")); w.journalLeft(w.personal) && err != nil {
+			return n
+		}
+	}
+	t.Fatal("no look stopped with the file taken out")
+	return 0
+}
+
 // stopped29 is a walk in which an application stopped while the directory M/s.md was gone,
 // and its user made a file of that name then: the undoing waits until that is taken away.
 func stopped29(t *testing.T) *walk29 {
