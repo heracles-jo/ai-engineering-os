@@ -774,3 +774,12 @@ PR #30(`agent/P1-004B-2`, base main)의 head `de88c86`, 범위 `origin/main`(`7f
 | B-3 | Codex rec-1b | 새 분류기 test가 SQLSTATE의 길이와 글자 경계를 따로 지키지 않는다(`len != 5`, `c < '0'`, `c < 'A'`를 빼도 fixture가 모두 통과한다. 글자가 든 올바른 SQLSTATE의 긍정 사례가 없다) |
 | B-4 | Codex rec-1b | revision log test가 수준·횟수·더한 필드의 변경을 받아들인다(`Error`→`Info`, 두 번, `check` 필드를 더함. `manifest_format`이 test 표에 없다) |
 | B-5 | Codex rec-1b | git 경고의 가림 확인이 다시 만든 JSON을 본다(같은 이름의 필드가 둘이면 앞의 것이 사라진 map을 본다) |
+
+## 출처 commit을 다시 만든 것 (2026-12-28, BL-267, 소유자 결정 35 ■ 3의 나)
+
+이 문서가 옛 id로 가리키는 commit 21개(`d566531..076edb9`)를 저장소의 noreply 식별 정보로 다시 만들어 원격의 새 branch `agent/P1-004B-1-public`(head `81f58e3`, 부모 `eedf860`)에 두었다. 옛 id와 새 id는 [`commit_map.tsv`](commit_map.tsv)에 있다: 이 문서와 task 기록의 옛 id는 그 표로 찾는다.
+
+- 동일성: 21개 모두 `git log -1 --format=%T`(tree), `%B`(message), `%aI`와 `%cI`(시각)가 옛것과 같다. 표의 옛 id 21개는 `git rev-list d566531..076edb9`와 같은 집합이고, `git rev-list --count eedf860..81f58e3`은 21이다.
+- 식별 정보: 21개 모두 작성자와 commit한 이의 주소가 noreply 주소다.
+- 내용: 21개가 더한 줄 전체에 home directory의 절대 경로, 장비의 `.local` 이름, private key의 머리가 0건이다. 주소 꼴의 글은 시험용 예약 domain(`example.invalid`, `example.test`)뿐이다.
+- 원본은 로컬의 `agent/P1-004B-1`(`076edb9`)에 그대로 있다. force push는 하지 않았다: 원격의 같은 이름 branch는 바뀌지 않았다.
