@@ -153,6 +153,10 @@ func (w *world38) nothingElse(c command38, did bool) {
 			w.t.Errorf("%s waited as %q, and does now as %q", p, words, after[p])
 		}
 	}
+	// And one that says it is done did what it was told, whatever failed meanwhile.
+	if did && c.names != nil && !slices.ContainsFunc(c.names, func(p string) bool { return w.before[p] != "" && after[p] != w.before[p] }) {
+		w.t.Errorf("done, it says, and %v waits as before: %v", c.names, after)
+	}
 	w.syncer = w.newSyncer()
 	w.someLooks(5)
 	sent := w.sentOf()

@@ -449,6 +449,37 @@ func TestReport23MineOfADirectory(t *testing.T) {
 	}
 }
 
+// A directory was listed where a file in conflict had been, and then both it and a file in it
+// were marked. --mine of the file says that the directory keeps it all the same: that it was
+// listed lets nothing go that is below a mark.
+func TestReport23MineBelowAMarkThatWasListed(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.held("d")
+	r.peer("d", "THEIRS\n")
+	r.looks(3)
+	if err := os.Remove(r.path("personal/d")); err != nil {
+		t.Fatal(err)
+	}
+	r.write("personal/d/a.md", "A\n")
+	r.looks(2)
+	l := r.ledger(r.personal)
+	if err := r.mark(r.personal, map[string]conflict{"d": {}, "d/a.md": {}}, &l); err != nil {
+		t.Fatal(err)
+	}
+	r.looks(2)
+	if l = r.ledger(r.personal); l.Why["d"] != whyCase || !l.marks("d") || !l.marks("d/a.md") {
+		t.Fatalf("not what this asks about: %v, %s", l.Why, r.statusLines())
+	}
+	did, err := ResolveIn(context.Background(), r.stateDir, "personal", "d/a.md", true)
+	if err != nil || !strings.HasPrefix(did.Beside, "d waits") {
+		t.Errorf("--mine d/a.md: beside %q, %v", did.Beside, err)
+	}
+	r.looks(3)
+	r.nothingPublished()
+}
+
 // A file nobody agreed to send met one of a revision, and its user gave it another case: it
 // waits by that. --mine of the old name is said once, and then the user adds the file or
 // moves it out of the directory; either sends what was said.
