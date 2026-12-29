@@ -305,7 +305,7 @@ func (w *walk29) judge(ended bool) {
 		w.say("  published %q", files)
 		for _, text := range texts29 {
 			for p, c := range files {
-				if strings.Contains(c, text) && w.waits[text] && !w.free[text] && w.other[text] != p {
+				if strings.Contains(c, text) && w.waits[text] && !w.free[text] && w.other[text] != p && w.rev[p] != c { // (what the revision had at that very name is no new sending)
 					w.wrong("published"+w.near[text], "%s at %s", text, p)
 				}
 			}
@@ -345,6 +345,7 @@ func (w *walk29) judge(ended bool) {
 			delete(w.links, text)
 		}
 	}
+	on := w.disk()
 	lower := map[string]bool{}
 	for p := range waits {
 		lower[strings.ToLower(p)] = true
@@ -362,6 +363,9 @@ func (w *walk29) judge(ended bool) {
 			if hit && w.whole[text] && waits[p] {
 				w.whole[text] = false // listed: it waits by its own name now
 			}
+			if w.rev[p] == on[p] && !rec.Held[p] {
+				continue // the file of the revision, which --theirs put back beside what waits
+			}
 			if ended && w.waits[text] && !w.free[text] && !w.shut(p) && !slices.ContainsFunc(upTo(p), func(d string) bool { return named[d] || lower[strings.ToLower(d)] }) {
 				w.wrong("not shown", "%s is at %s, waits, and nothing says so", text, p)
 			}
@@ -373,13 +377,12 @@ func (w *walk29) judge(ended bool) {
 				delete(w.links, text)
 			}
 		}
-		for p, holds := range w.disk() {
+		for p, holds := range on {
 			if !ofUser29(holds) && strings.Contains(holds, "new") && waits[p] && !w.asked[p] {
 				w.asked[p] = true
 				w.counts["asked: a new file"]++
 			}
 		}
-		on := w.disk()
 		for p := range w.rev {
 			if _, any := on[p]; !any && named[p] && !w.shut(p) && !w.asked["the other PC's "+p] {
 				w.asked["the other PC's "+p] = true
@@ -460,7 +463,8 @@ func (w *walk29) look(how string, n int) {
 		}
 	} else if ended {
 		w.seen = inQ && strings.Contains(after["q.md"], "Q!") && w.inPlace("q.md")
-		w.said = w.moved
+		// (Not of a file that this look could not come by: limit 28 is of what no look saw.)
+		w.said = w.moved && (w.said || slices.ContainsFunc(w.at("Q!"), func(p string) bool { return !w.shut(p) }))
 	}
 	w.judge(ended)
 }
@@ -539,9 +543,10 @@ func (w *walk29) step(s step29) {
 					w.safe[was] = true
 				}
 				waits, _ := w.shown()
-				if w.seen && waits[s.b] && !w.inPlace(s.b) {
+				own := waits[s.b] || w.record().Held[s.b] // also one that nobody could look at: limit 28 then
+				if w.seen && own && !w.inPlace(s.b) {
 					w.moved, w.said = true, false
-				} else if !any && !waits[s.b] && slices.ContainsFunc(slices.Collect(maps.Keys(waits)), func(p string) bool {
+				} else if !any && !own && slices.ContainsFunc(slices.Collect(maps.Keys(waits)), func(p string) bool {
 					return strings.EqualFold(p, s.b) && !w.bothChanged(p)
 				}) {
 					w.moved, w.said = true, true // it waits only for another case: whatever becomes of it

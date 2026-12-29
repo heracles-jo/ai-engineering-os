@@ -110,12 +110,17 @@ func (l ledger) words() words {
 
 // over is a name, but p itself, by which what is at p waits, "" for none.
 func (w words) over(p string) string {
+	return w.overWhere(p, func(string) bool { return true })
+}
+
+// overWhere is over, of the names of which is says yes.
+func (w words) overWhere(p string, is func(name string) bool) string {
 	if len(w.names) == 0 {
 		return ""
 	}
 	for _, at := range append(levels(p), p) {
 		for _, other := range w.names[fold(at)] {
-			if other != p && !(other == at && w.listed[other]) {
+			if other != p && !(other == at && w.listed[other]) && is(other) {
 				return other
 			}
 		}

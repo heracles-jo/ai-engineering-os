@@ -489,7 +489,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		if !l.Held[p] || l.waits(p) || found[p] == absent || l.Why[p] != "" {
 			continue
 		}
-		if other := by.over(p); found[other] != absent && !strings.HasPrefix(p, other+"/") {
+		if by.overWhere(p, func(other string) bool { return found[other] != absent && !strings.HasPrefix(p, other+"/") }) != "" {
 			came = p
 			break
 		}

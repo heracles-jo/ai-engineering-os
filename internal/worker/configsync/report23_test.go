@@ -823,11 +823,12 @@ func TestReport23AMoveToAnotherCaseOfWhatWaits(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	caseCounts(t)
-	for _, to := range []struct{ waits, name string }{{"h.md", "H.md"}, {"d/h.md", "d/H.md"}, {"d/h.md", "D/h.md"}, {"m/h.md", "M/h.md"}, {"conflict h.md", "H.md"}} {
+	for _, to := range []struct{ waits, name string }{{"h.md", "H.md"}, {"d/h.md", "d/H.md"}, {"d/h.md", "D/h.md"}, {"D/h.md", "D/H.md"}, {"m/h.md", "M/h.md"}, {"conflict h.md", "H.md"}} {
 		for _, how := range []string{"moved", "moved, and written in place", "moved, and saved by a rename", "saved by a rename, and moved", "moved, and is no text"} {
-			for _, then := range []string{"", "a start", "add", "all", "mine", "theirs", "a look that fails", "a look that stops", "another PC has the name that waits", "another PC had the new name"} {
+			for _, then := range []string{"", "a start", "add", "all", "mine", "theirs", "a look that fails", "a look that stops", "another PC has the name that waits", "another PC had the new name", "its directory gets another case"} {
 				t.Run(flat(to.waits+" "+to.name+" "+how+" "+then), func(t *testing.T) {
 					t.Parallel()
+					to := to
 					r := &row23{env: newEnv(t)}
 					r.plane.scopes = []*Scope{r.personal}
 					waits, conflicting := strings.CutPrefix(to.waits, "conflict ")
@@ -869,6 +870,14 @@ func TestReport23AMoveToAnotherCaseOfWhatWaits(t *testing.T) {
 					switch then {
 					case "a start":
 						r.restart()
+					case "its directory gets another case": // both names are other ones than the record knows
+						d := path.Dir(to.name)
+						if d != path.Dir(waits) || d == "." || d == "m" {
+							t.Skip("the two are in no such directory")
+						}
+						now := map[string]string{"d": "D", "D": "d"}[d]
+						r.mv(d, now)
+						to.name = now + "/" + path.Base(to.name)
 					case "add":
 						r.cmd("add", waits)
 					case "all":
@@ -938,6 +947,7 @@ func TestReport23ARemovalBesideWhatWaitsIsARemoval(t *testing.T) {
 		"h.md with its removal, and H.md":    {true, func(r *row23) { r.conflict("h.md"); r.wr("H.md", "TWIN\n") }},
 		"d/h.md and D/h.md":                  {true, func(r *row23) { r.wr("D/h.md", "TWIN\n"); r.held("d/h.md") }},
 		"m that nobody can list, and M/h.md": {true, func(r *row23) { r.wr("M/h.md", "TWIN\n"); r.held("m/h.md"); r.sh("m", 0o300) }},
+		"d/h.md and d/H.md, and d is D now":  {true, func(r *row23) { r.wr("d/H.md", "TWIN\n"); r.held("d/h.md"); r.mv("d", "D") }},
 		"d/h.md and D/h.md, and D is uncertain": {true, func(r *row23) {
 			r.wr("D/h.md", "TWIN\n")
 			r.held("d/h.md")
