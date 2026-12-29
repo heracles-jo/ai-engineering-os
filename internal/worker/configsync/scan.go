@@ -593,11 +593,8 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			continue
 		}
 		if now == unsafe {
-			how, err := t.spellings().of(p)
-			if err != nil {
-				return local{}, false, err
-			}
-			if how == aliased {
+			// (Where that cannot be told, a link on the way for one, besides says what is there.)
+			if how, err := t.spellings().of(p); err == nil && how == aliased {
 				continue // the volume takes it for another name, and that is the file: no second one
 			}
 		}
