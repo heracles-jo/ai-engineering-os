@@ -858,7 +858,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return true
 	}
 	t := s.tree(sc.ID, root)
-	t.modes, t.flushed, t.wrote, t.why = map[string]uint32{}, s.flushed, wrote, nil
+	t.modes, t.flushed, t.wrote = map[string]uint32{}, s.flushed, wrote
 	t.kept = func(n int) {
 		s.log.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", sc.ID, "files", n)
 	}

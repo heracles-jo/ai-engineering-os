@@ -994,6 +994,8 @@ func TestReport22AFileOfTheScopeBesideAHiddenDirectory(t *testing.T) {
 		t.Fatalf("the edit does not go out: %s", e.statusLines())
 	}
 	e.does(renamed("d/q.md", "h.md"))
+	e.looks(2)
+	e.does(e.shuts("D", 0o755)) // until then it may be there
 	e.looks(4)
 	if now := len(e.plane.published); now != sent {
 		t.Errorf("the removal of the file that was moved to a held name goes out, and nobody asked: %s", e.statusLines())
