@@ -311,12 +311,15 @@ type walk29 struct {
 	other map[string]name29 // aWhollyDifferentName, for the look that runs
 	// The name a text was moved to last, where the status showed it waiting by the name it had,
 	// and nothing it showed speaks for the new one.
-	renamed map[string]name29
-	told    []string          // the paths of which a command has just said that they go out
-	then    map[string]bool   // what waited after that
-	news    bool              // another PC published, and no look has ended since
-	rev     map[string]string // what the other PCs have
-	safe    map[string]bool   // contents that were in a revision, or that the user gave away
+	renamed  map[string]name29
+	both     bool              // letBoth, at the last judgement
+	answered map[string]bool   // the paths a command has ended, in the last part of the walk
+	spoil    func(when string) // in a test of the judge
+	told     []string          // the paths of which a command has just said that they go out
+	then     map[string]bool   // what waited after that
+	news     bool              // another PC published, and no look has ended since
+	rev      map[string]string // what the other PCs have
+	safe     map[string]bool   // contents that were in a revision, or that the user gave away
 	// Q! : seen in place by the look before, moved from there, and a look has written that
 	seen, moved, said bool
 	over              bool            // something else was at q.md as the last look ended, and nobody has asked about q.md
@@ -345,10 +348,12 @@ func (w *walk29) wrong(kind, f string, a ...any) {
 type name29 struct{ at, as, too string }
 
 const (
-	as38    = "a file that waited has a wholly different name"                                                                // decision 38, 2 (1)
-	asLink  = "not asked: a file that waited has only its second name, and another is at the first"                           // limit 41, asked of the owner
-	asBelow = "not asked: a file that waited where nobody could look is in the directory made at the name by which it waited" // limit 41, asked of the owner
-	asTwo   = "not asked: a file that waited has a second name and a new one, and no look saw either"                         // limit 41, asked of the owner
+	letBoth = "a name waits, and is the revision's file in place: below the mark of another case of it, which --mine and add --all end" // limit 29, a price of P1-003J
+	letFile = "a file at the name of a directory was moved out, as --mine says, and came back"                                          // limit 42
+	as38    = "a file that waited has a wholly different name"                                                                          // decision 38, 2 (1)
+	asLink  = "not asked: a file that waited has only its second name, and another is at the first"                                     // limit 41, asked of the owner
+	asBelow = "not asked: a file that waited where nobody could look is in the directory made at the name by which it waited"           // limit 41, asked of the owner
+	asTwo   = "not asked: a file that waited has a second name and a new one, and no look saw either"                                   // limit 41, asked of the owner
 )
 
 // aWhollyDifferentName is the one exception: a text that waits is at no name of its class any
@@ -624,7 +629,8 @@ func (w *walk29) judge(ended bool) {
 		w.rev = files
 	}
 	w.sent = len(w.plane.published)
-	rec := w.record()
+	rec, before := w.record(), w.both
+	w.both = false
 	for p, held := range rec.Held {
 		_, conflicting := rec.Conflicts[p]
 		_, marked := rec.Uncertain[p]
@@ -634,7 +640,13 @@ func (w *walk29) judge(ended bool) {
 			dir = err == nil && info.IsDir()
 		})
 		if held && rec.Files[p] != "" && !rec.Unplaced[p] && !conflicting && !marked && !dir {
-			w.wrong("both", "%s waits, and is the revision's file in place", p)
+			if slices.ContainsFunc(slices.Collect(maps.Keys(rec.Uncertain)), func(q string) bool { return strings.EqualFold(p, q) && !w.answered[q] }) {
+				if w.both = true; !before { // (730172: the end of the walk gives the commands)
+					w.counts[letBoth]++
+				}
+			} else {
+				w.wrong("both", "%s waits, and is the revision's file in place", p)
+			}
 		}
 		if held && !named[p] {
 			w.wrong("not shown", "%s waits", p)
@@ -1447,6 +1459,10 @@ func (w *walk29) ends() {
 			w.counts["a directory was given its name back"]++
 		}
 	}
+	if w.both {
+		w.answers()
+		w.look("", 0)
+	}
 	_, named := w.shown()
 	on, lower := w.disk(), map[string]bool{}
 	for p := range named {
@@ -1478,23 +1494,10 @@ func (w *walk29) ends() {
 	// Whatever waits, its user can end it: what the status shows is answered, and the rest added.
 	said := ""
 	for range 5 {
-		waits, _ := w.shown()
-		if len(waits) == 0 {
+		if waits, _ := w.shown(); len(waits) == 0 {
 			break
 		}
-		st := w.statusOf(w.personal)
-		for _, c := range st.Conflicts {
-			w.say("resolve --mine %s: %v", c.Path, Resolve(context.Background(), w.stateDir, c.Path, true))
-		}
-		for _, c := range st.Uncertain {
-			w.say("resolve --mine %s: %v", c.Path, Resolve(context.Background(), w.stateDir, c.Path, true))
-		}
-		a, err := Add(context.Background(), w.stateDir, nil, true)
-		w.say("add --all: %v, %v", a.Paths, err)
-		said = fmt.Sprint(err)
-		for _, text := range append([]string{"Q!"}, texts29...) {
-			w.free[text] = true
-		}
+		said = w.answers()
 		w.look("", 0)
 		w.look("", 0)
 	}
@@ -1513,6 +1516,67 @@ func (w *walk29) ends() {
 	}
 	if waits, _ := w.shown(); len(waits) > 0 {
 		w.wrong("no way out", "%v", inOrder(waits))
+	}
+}
+
+// answers gives the commands that end what the status shows, and returns what add --all said.
+func (w *walk29) answers() string {
+	st := w.statusOf(w.personal)
+	ask := map[string]bool{} // one that is marked is with the conflicts, too
+	for _, c := range st.Conflicts {
+		ask[c.Path] = true
+	}
+	for _, c := range st.Uncertain {
+		ask[c.Path] = true
+	}
+	for _, p := range inOrder(ask) {
+		err := Resolve(context.Background(), w.stateDir, p, true)
+		w.say("resolve --mine %s: %v", p, err)
+		if w.answered[p] = err == nil; err != nil {
+			if _, at, is := strings.Cut(err.Error(), p+" would be in "); is {
+				at, _, _ = strings.Cut(at, ", which is a file here")
+				w.takesOut(p, at)
+			}
+		}
+	}
+	a, err := Add(context.Background(), w.stateDir, nil, true)
+	w.say("add --all: %v, %v", a.Paths, err)
+	for _, text := range append([]string{"Q!"}, texts29...) {
+		w.free[text] = true
+	}
+	w.spoils("answered")
+	return fmt.Sprint(err)
+}
+
+// takesOut does what --mine of p said, for a file stands at the name of a directory p would be
+// in (731922): that file, at, is out of the directory while p is decided, and comes back. Then p
+// waits no more, and the file is what it was.
+func (w *walk29) takesOut(p, at string) {
+	w.counts[letFile]++
+	in, out := w.path("personal/"+at), w.path("out of the way")
+	was, err := os.ReadFile(in)
+	must23(w.t, errors.Join(err, os.Rename(in, out)))
+	w.say("%s is moved out", at)
+	w.look("", 0)
+	w.say("resolve --mine %s: %v", p, Resolve(context.Background(), w.stateDir, p, true))
+	w.look("", 0)
+	w.look("", 0)
+	w.spoils("moved out")
+	err = os.Rename(out, in)
+	w.say("%s comes back: %v", at, err)
+	if now, bad := os.ReadFile(in); err != nil || bad != nil || string(now) != string(was) {
+		w.wrong("moved out", "%s was %q, and is %q: %v, %v", at, was, now, err, bad)
+	}
+	w.look("", 0)
+	if rec := w.record(); rec.Uncertain[p] != nil || rec.Conflicts[p] != nil {
+		w.wrong("no way out", "%s waits after what its command said was done", p)
+	}
+}
+
+// spoils is where a test makes the Worker one that does not do what it says (TestTheWalksEnd…).
+func (w *walk29) spoils(when string) {
+	if w.spoil != nil {
+		w.spoil(when)
 	}
 }
 
@@ -1536,7 +1600,7 @@ func run29(t *testing.T, steps []step29) (w *walk29) {
 // start29 is a PC with what its user had there before the Worker, and the first revision
 // followed; in a directory m that nobody can list, if m says so.
 func start29(t *testing.T, m bool) (w *walk29) {
-	w = &walk29{env: newEnv(t), waits: map[string]bool{"S1!": true, "S2!": true}, free: map[string]bool{}, gone: map[string]bool{}, near: map[string]string{}, links: map[string]string{}, renamed: map[string]name29{}, safe: map[string]bool{"Q!\n": true, "k\n": true, "dk\n": true, "z\n": true}, whole: map[string]bool{}, asked: map[string]bool{}, counts: map[string]int{}, dark: map[uint64]string{}, one: insensitive(t)}
+	w = &walk29{env: newEnv(t), waits: map[string]bool{"S1!": true, "S2!": true}, free: map[string]bool{}, gone: map[string]bool{}, near: map[string]string{}, links: map[string]string{}, renamed: map[string]name29{}, safe: map[string]bool{"Q!\n": true, "k\n": true, "dk\n": true, "z\n": true}, whole: map[string]bool{}, asked: map[string]bool{}, answered: map[string]bool{}, counts: map[string]int{}, dark: map[uint64]string{}, one: insensitive(t)}
 	w.plane.scopes = []*Scope{w.personal}
 	t.Cleanup(func() {
 		for _, d := range dirs29 {

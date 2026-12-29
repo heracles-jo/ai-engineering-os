@@ -177,6 +177,11 @@ func (l *ledger) hold(p string) {
 	delete(l.Why, p)
 }
 
+// heldAnew says that p is held and that no survey has found it held yet (hold): a command or
+// the application of a revision held it, and what is there no look has seen. Of a marked name
+// the record keeps no reason.
+func (l ledger) heldAnew(p string) bool { return l.Held[p] && !l.marks(p) && l.Why[p] == "" }
+
 // goesOver gives everything that is there and waits by another name's word one of its own:
 // it is held. files are the names of what is no directory, dirs the directories that were
 // listed. A directory has one where nothing is at the name any more by which it waits: it may

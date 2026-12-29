@@ -443,3 +443,230 @@ func TestReport24MineWhereNothingIsThatFails(t *testing.T) {
 		t.Errorf("the removal is not sent, or something else was let go of: %v; %s", r.errs, r.statusLines())
 	}
 }
+
+// A command gives what waits by the name it ends a word of its own, and so does one that was
+// about something else (letting.goes). No look has seen that file any more than before: a second
+// command that ends the name, still before a look, is refused as the first would have been, or
+// the removal of a file that got there went out alone (walk 732875).
+func TestReport24TwoCommandsBeforeALook(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	one := insensitive(t)
+	for _, word := range []string{"held", "in conflict", "marked"} {
+		seconds := map[string]func(r *row23){"mine h.md": func(r *row23) { r.cmd("mine", "h.md") }, "theirs h.md": func(r *row23) { r.cmd("theirs", "h.md") }}
+		if word == "held" {
+			seconds = map[string]func(r *row23){"add h.md": func(r *row23) { r.cmd("add", "h.md") }, "add --all": func(r *row23) { r.cmd("all") }}
+		}
+		for first, does := range map[string]func(r *row23){
+			"no other command": func(*row23) {},
+			"mine k.md":        func(r *row23) { r.cmd("mine", "k.md") },
+			"theirs k.md":      func(r *row23) { r.cmd("theirs", "k.md") },
+			"add x.md":         func(r *row23) { r.cmd("add", "x.md") },
+			"mine n.md":        func(r *row23) { r.cmd("mine", "n.md") },
+		} {
+			for second, ends := range seconds {
+				for _, stands := range []bool{true, false} { // h.md itself is there, or was moved out
+					for _, look := range []bool{false, true} { // between the two
+						if stands && one {
+							continue
+						}
+						t.Run(word+"/"+first+"/"+second+"/"+map[bool]string{true: "beside it", false: "in its place"}[stands]+map[bool]string{true: ", a look between"}[look], func(t *testing.T) {
+							t.Parallel()
+							r := &row23{env: newEnv(t)}
+							r.plane.scopes = []*Scope{r.personal}
+							r.wr("x.md", "HELD X\n")
+							if word == "held" {
+								r.wr("h.md", "HELD\n")
+							}
+							rev := []string{"q.md", "Q\n", "k.md", "K\n", "n.md", "N\n"}
+							if word == "in conflict" {
+								r.peer(append(rev, "h.md", "BASE\n")...)
+								r.looks(2)
+								r.wr("h.md", "HELD\n")
+							}
+							r.peer(rev...)
+							r.looks(2)
+							r.wr("k.md", "MINE\n")
+							rev[3] = "THEIRS\n"
+							r.peer(rev...)
+							r.looks(1)
+							u := map[string]conflict{"n.md": {Base: absent}}
+							if word == "marked" {
+								r.wr("h.md", "HELD\n")
+								u["h.md"] = conflict{}
+							}
+							l := r.ledger(r.personal)
+							must23(t, r.mark(r.personal, u, &l))
+							r.looks(1)
+							if l = r.ledger(r.personal); !l.speaks("h.md") || !l.marks("n.md") || !l.Held["x.md"] || l.Conflicts["k.md"] == (conflict{}) {
+								t.Fatalf("not set up: %s", r.statusLines())
+							}
+							if !stands {
+								r.goes("h.md")
+							}
+							r.wr("H.md/q.md", "Q\n") // moved there, and saved by a rename
+							r.goes("q.md")
+							does(r)
+							if look {
+								r.looks(1)
+							}
+							n := len(r.errs)
+							ends(r)
+							seen := len(r.errs) > n && slices.ContainsFunc(r.errs[n:], func(s string) bool { return strings.Contains(s, "has not looked at it yet") })
+							if look && seen {
+								t.Errorf("a look has seen it, and the command says it has not: %q", r.errs[n:])
+							}
+							r.looks(3)
+							l = r.ledger(r.personal)
+							if _, is := l.Files["q.md"]; !is && l.Files["H.md/q.md"] == "" {
+								t.Errorf("q.md went from the other PCs, and nobody was asked: %s; sent %q", r.statusLines(), r.sentOf())
+							}
+							t.Logf("%q; %s; sent %q", r.errs, r.statusLines(), r.sentOf())
+						})
+					}
+				}
+			}
+		}
+	}
+}
+
+// What is in a directory that can be listed again was shown to nobody, and add --all leaves it
+// out until a look came by. As it is, an earlier command about something else undoes that: it
+// held the file, and add --all takes all that is held (open: ADR-037, limit 42; 72c3912e and the
+// main before it send it with no earlier command too).
+func TestReport24AddAllBeforeALook(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, first := range []bool{false, true} {
+		for _, all := range []bool{false, true} {
+			t.Run(map[bool]string{false: "no other command", true: "mine k.md"}[first]+map[bool]string{false: ", add of the file", true: ", add --all"}[all], func(t *testing.T) {
+				t.Parallel()
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				r.wr("m/s.md", "HELD\n")
+				r.sh("m", 0o300)
+				r.peer("k.md", "K\n")
+				r.looks(2)
+				r.wr("k.md", "MINE\n")
+				r.peer("k.md", "THEIRS\n")
+				r.looks(1)
+				r.sh("m", 0o755)
+				if first {
+					r.cmd("mine", "k.md")
+				}
+				open := first && all
+				if r.cmd(map[bool]string{false: "add", true: "all"}[all], map[bool][]string{false: {"m/s.md"}}[all]...); (len(r.errs) != 1) != open {
+					t.Errorf("refused: %q", r.errs)
+				}
+				r.looks(2)
+				if (r.sentOf()["m/s.md"] != "") != open || r.ledger(r.personal).Held["m/s.md"] == open {
+					t.Errorf("%s; sent %q", r.statusLines(), r.sentOf())
+				}
+				r.cmd("all")
+				r.looks(2)
+				if r.sentOf()["m/s.md"] != "HELD\n" {
+					t.Errorf("shown and added, and not sent: %q; %s; sent %q", r.errs, r.statusLines(), r.sentOf())
+				}
+			})
+		}
+	}
+}
+
+// Limit 29 of ADR-037 as it is: --mine of a name beside which another waits holds what is there,
+// and the next look takes that for something that came. A file removed in that interval is asked
+// about once.
+func TestReport24MineBesideAnotherIsAskedAboutOnce(t *testing.T) {
+	t.Parallel()
+	if insensitive(t) {
+		t.Skip("there is one file")
+	}
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("H.md", "HELD\n")
+	r.peer("q.md", "Q\n", "o.md", "O\n")
+	r.looks(2)
+	r.wr("h.md", "MINE\n")
+	l := r.ledger(r.personal)
+	must23(t, r.mark(r.personal, map[string]conflict{"h.md": {}}, &l))
+	r.looks(2)
+	r.cmd("mine", "h.md")
+	r.goes("q.md")
+	r.looks(2)
+	if !r.asks("q.md") {
+		t.Errorf("not asked: %s; sent %q", r.statusLines(), r.sentOf())
+	}
+	r.goes("o.md") // in any other interval nobody is asked
+	r.looks(2)
+	r.cmd("mine", "q.md")
+	r.looks(2)
+	l = r.ledger(r.personal)
+	if l.Files["q.md"] != "" || l.Files["o.md"] != "" || !l.Held["h.md"] || !l.Held["H.md"] || len(r.errs) > 0 {
+		t.Errorf("one --mine does not end it: %q; %s; sent %q", r.errs, r.statusLines(), r.sentOf())
+	}
+}
+
+// A file stands at the name of the directory in which something waits (walk 731922). What the
+// commands say of it names that file, and who does it, word by word, is at the end of it.
+func TestReport24AFileAtTheNameOfADirectory(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, word := range []string{"in conflict", "marked"} {
+		for _, removed := range []bool{false, true} { // by the others, too
+			for _, does := range []string{"mine", "theirs"} {
+				t.Run(word+map[bool]string{false: "", true: ", and the others removed it"}[removed]+", "+does, func(t *testing.T) {
+					t.Parallel()
+					r := &row23{env: newEnv(t)}
+					r.plane.scopes = []*Scope{r.personal}
+					r.peer("m/k.md", "K\n")
+					r.looks(2)
+					if want := "THEIRS\n"; word == "in conflict" {
+						r.wr("m/k.md", "MINE\n")
+						r.peer("m/k.md", want)
+						r.looks(1)
+						r.goes("m/k.md")
+					} else {
+						r.decide("m/k.md", "marked")
+					}
+					must23(t, os.Remove(r.path("personal/m")))
+					r.wr("m", "A FILE\n")
+					r.looks(2)
+					if removed {
+						r.peer()
+						r.looks(2)
+					}
+					r.cmd(does, "m/k.md")
+					said := "configsync: m/k.md would be in m, which is a file here: nothing is changed; move m out of the directory; let the Worker look at that, see 'config status', then try again"
+					if !removed {
+						said += ". While nothing is here, --mine removes the file for the other PCs too, and --theirs writes what the configuration has"
+					}
+					said += ". After --mine, and two looks of the Worker, m can come back"
+					if len(r.errs) != 1 || r.errs[0] != said {
+						t.Fatalf("it says\n%q, not\n%q", r.errs, said)
+					}
+					r.goes("m") // move m out of the directory
+					r.looks(1)  // let the Worker look at that
+					if l := r.ledger(r.personal); l.undecided("m/k.md") {
+						if r.cmd(does, "m/k.md"); len(r.errs) != 1 {
+							t.Fatalf("refused again: %q", r.errs)
+						}
+					} else if !removed {
+						t.Fatalf("it waits no more, and nobody decided: %s", r.statusLines())
+					}
+					r.looks(2)
+					l := r.ledger(r.personal)
+					if does == "theirs" && !removed {
+						if raw, err := os.ReadFile(r.path("personal/m/k.md")); err != nil || sha256Hex(raw) != l.Files["m/k.md"] {
+							t.Errorf("--theirs did not write it: %q, %v", raw, err)
+						}
+						return
+					}
+					must23(t, os.Rename(r.path("gone m"), r.path("personal/m")))
+					r.looks(3)
+					if l = r.ledger(r.personal); l.undecided("m/k.md") || l.Files["m/k.md"] != "" || len(l.Why) > 0 || r.sentOf()["m"] != "A FILE\n" {
+						t.Errorf("it is not at an end: %s; sent %q", r.statusLines(), r.sentOf())
+					}
+				})
+			}
+		}
+	}
+}

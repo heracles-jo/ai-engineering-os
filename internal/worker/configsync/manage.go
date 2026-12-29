@@ -553,7 +553,8 @@ func (d *desk) lets(names []string) (letting, error) {
 	}
 	out.goes(&next, names...)
 	left, anew := next.words(), slices.Sorted(maps.Keys(next.Held))
-	anew = slices.DeleteFunc(anew, func(q string) bool { return d.l.Held[q] })
+	// (Also what an earlier command held is new until a look has found it so: 732875.)
+	anew = slices.DeleteFunc(anew, func(q string) bool { return d.l.Held[q] && !d.l.heldAnew(q) })
 	for _, p := range names {
 		for at := range shut {
 			if at == "." || covers(at, p) {
@@ -729,16 +730,24 @@ func (d *desk) asFound(p string, mine, waits bool) (now string, err error) {
 		}
 	}
 	why, do := "is not what the Worker found there at its last look (it was saved, made or removed since, or the directory is another than the one the Worker looked at)", "if a program keeps saving it, stop that first; let the Worker look at it"
+	hint, back := "", ""
 	if now == unsafe {
 		why = "is a link, a directory, a file that is too large, something that cannot be read, or there under another spelling of its name"
 		do = "make it a file that can be read, under this name, or move it out of the directory, and " + do
+		for _, at := range levels(p) {
+			if info, err := d.t.lstat(at); err == nil && info.Mode().IsRegular() { // (731922)
+				why, do = "would be in "+at+", which is a file here", "move "+at+" out of the directory; let the Worker look at that"
+				if d.l.Kind == "user" {
+					back = ". After --mine, and two looks of the Worker, " + at + " can come back"
+				}
+			}
+		}
 	}
-	hint := ""
 	if d.l.Kind == "user" && d.l.Files[p] != absent && (now == unsafe || now == absent) {
 		// Whoever moves the file away is at a removal with --mine.
 		hint = ". While nothing is here, --mine removes the file for the other PCs too, and --theirs writes what the configuration has"
 	}
-	return "", fmt.Errorf("configsync: %s %s: nothing is changed; %s, see 'config status', then try again%s", p, why, do, hint)
+	return "", fmt.Errorf("configsync: %s %s: nothing is changed; %s, see 'config status', then try again%s%s", p, why, do, hint, back)
 }
 
 // resolve is Resolve at the desk d, of the path p, which is in conflict

@@ -897,7 +897,7 @@ type arrival struct {
 func (t tree) arrivals(l *ledger, found map[string]string) (came arrivals) {
 	by := l.words()
 	for _, p := range slices.Sorted(maps.Keys(found)) {
-		anew := l.Held[p] && !l.marks(p) && l.Why[p] == "" && by.over(p) != ""
+		anew := l.heldAnew(p) && by.over(p) != ""
 		below := !l.Held[p] && slices.ContainsFunc(levels(p), l.marks)
 		if found[p] != absent && (anew || below || l.emptyWhenMarked(p)) {
 			came.at = append(came.at, arrival{p, by.inOtherCases(p), below})

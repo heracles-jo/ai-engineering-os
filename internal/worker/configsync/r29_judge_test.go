@@ -371,6 +371,85 @@ func TestTheWalksLetOffASecondNameAHiddenOneAndADirectoryThatCame(t *testing.T) 
 	}
 }
 
+// Two states that the walks let stand until the commands were given that end them, and no longer:
+// a name that waits below the mark of another case of it while it is the revision's file in its
+// place (730172), and one that a file is in the way of, which --mine says to move out (731922).
+// Where the commands, or what they say, do not end it, the walks say so.
+func TestTheWalksDoWhatTheCommandsSayAndThenAsk(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	if insensitive(t) {
+		t.Skip("there is one file, and one directory")
+	}
+	is := func(do, a, b string, n int) step29 { return step29{do, a, b, n} }
+	look := is("look", "", "", 0)
+	both := []step29{is("start", "", "", 0), is("edit", "", "", 0), is("peer", "", "without k", 88669), look, is("dark", "k.md", "", 0), is("peer", "", "with x", 80808), is("ln", "E1!", "m/l.md", 0), look, is("put", "K.md", "same2", 0), look, is("peer", "q none", "", 713236)}
+	file := []step29{is("start", "", "", 0), is("mv", "S2!", "d/h.md/s.md", 0), is("mv", "S1!", "H.md", 0), look, is("add", "", "", 11), look, look, is("mvdir", "d", "", 0), look, look, is("mv", "S2!", "d/h.md", 0)}
+	record := func(w *walk29, does func(l *ledger)) {
+		l := w.ledger(w.personal)
+		does(&l)
+		must23(w.t, l.save(w.recordsOf(w.personal)))
+	}
+	remark := func(p string, held ...string) func(w *walk29) {
+		return func(w *walk29) {
+			record(w, func(l *ledger) {
+				for _, q := range held {
+					l.hold(q)
+				}
+			})
+			l := w.ledger(w.personal)
+			must23(w.t, w.mark(w.personal, map[string]conflict{p: {}}, &l))
+		}
+	}
+	for _, c := range []struct {
+		name  string
+		steps []step29
+		when  string // it is spoilt, and how
+		spoil func(w *walk29)
+		let   string
+		finds string
+	}{
+		{"730172", both, "", nil, letBoth, ""},
+		{"730172, and the commands do not end it", both, "answered", remark("k.md", "K.md"), letBoth, "both: K.md waits"},
+		{"731922", file, "", nil, letFile, ""},
+		{"731922, and it waits when all that was done", file, "moved out", remark("d/h.md/s.md"), letFile, "no way out: d/h.md/s.md waits after what its command said was done"},
+		{"731922, and the file is another when it comes back", file, "moved out", func(w *walk29) { must23(w.t, os.WriteFile(w.path("out of the way"), []byte("LESS"), 0o644)) }, letFile, "moved out: d/h.md was"},
+	} {
+		t.Run(flat(c.name), func(t *testing.T) {
+			t.Parallel()
+			w := start29(t, false)
+			if c.spoil != nil {
+				w.spoil = func(when string) {
+					if when == c.when {
+						c.spoil(w)
+					}
+				}
+			}
+			for _, s := range c.steps {
+				w.step(s)
+			}
+			w.ends()
+			if w.counts[c.let] == 0 {
+				t.Errorf("not counted: %v", w.counts)
+			}
+			if finds := slices.ContainsFunc(w.found, func(line string) bool { return strings.HasPrefix(line, c.finds) }); c.finds != "" && !finds || c.finds == "" && len(w.found) > 0 {
+				t.Errorf("found %q\n%s", w.found, strings.Join(w.log, "\n"))
+			}
+		})
+	}
+	t.Run("a name that waits in its place, and nothing is marked", func(t *testing.T) {
+		t.Parallel()
+		w := start29(t, false)
+		w.step(is("start", "", "", 0))
+		w.step(look)
+		record(w, func(l *ledger) { l.hold("k.md") })
+		w.judge(false)
+		if !slices.ContainsFunc(w.found, func(line string) bool { return strings.HasPrefix(line, "both: k.md waits") }) {
+			t.Errorf("found %q\n%s", w.found, strings.Join(w.log, "\n"))
+		}
+	})
+}
+
 // stopped29 is a walk in which an application stopped while the directory M/s.md was gone,
 // and its user made a file of that name then: the undoing waits until that is taken away.
 func stopped29(t *testing.T) *walk29 {
