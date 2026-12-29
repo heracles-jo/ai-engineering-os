@@ -777,9 +777,10 @@ PR #30(`agent/P1-004B-2`, base main)의 head `de88c86`, 범위 `origin/main`(`7f
 
 ## 출처 commit을 다시 만든 것 (2026-12-28, BL-267, 소유자 결정 35 ■ 3의 나)
 
-이 문서가 옛 id로 가리키는 commit 21개(`d566531..076edb9`)를 저장소의 noreply 식별 정보로 다시 만들어 원격의 새 branch `agent/P1-004B-1-public`(head `81f58e3`, 부모 `eedf860`)에 두었다. 옛 id와 새 id는 [`commit_map.tsv`](commit_map.tsv)에 있다: 이 문서와 task 기록의 옛 id는 그 표로 찾는다.
+이 문서가 옛 id로 가리키는 commit 21개(`d566531..076edb9`)를 저장소의 noreply 식별 정보로 다시 만들어 원격의 새 branch `agent/P1-004B-1-public`(head `81f58e3`. 범위의 바닥은 `eedf860`이고 head의 부모는 `8eb0afc`다)에 두었다. 옛 id와 새 id는 [`commit_map.tsv`](commit_map.tsv)에 있다: 이 문서와 task 기록의 옛 id는 그 표로 찾는다.
 
 - 동일성: 21개 모두 `git log -1 --format=%T`(tree), `%B`(message), `%aI`와 `%cI`(시각)가 옛것과 같다. 표의 옛 id 21개는 `git rev-list d566531..076edb9`와 같은 집합이고, `git rev-list --count eedf860..81f58e3`은 21이다.
 - 식별 정보: 21개 모두 작성자와 commit한 이의 주소가 noreply 주소다.
 - 내용: 21개가 더한 줄 전체에 home directory의 절대 경로, 장비의 `.local` 이름, private key의 머리가 0건이다. 주소 꼴의 글은 시험용 예약 domain(`example.invalid`, `example.test`)뿐이다.
+- **놓친 것**(2026-12-30, PR #67 독립 리뷰 1차, Claude reviewer M1): 올리기 전의 확인은 계정별 임시 directory(`/var/folders/<두 글자>/…`)를 찾지 않았다. 다시 찾으니 21개가 더한 줄에 넷이 있다: `mutation-tool.txt`의 한 줄(`e935052`)과 `mutation7-output.txt`의 세 줄(`81f58e3`). 같은 네 줄이 그 전에 `main`의 이력에 공개되어 있었다(`5e8a496`, 2026-12-22. `603b33a`까지 있었고 `a4ff399`가 가렸다: `git show`로 줄마다 대었다). 새로 드러난 값은 없다. 그래도 "확인했다"는 이 종류에서는 맞지 않는다. 소유자 결정 35의 잔여 위험에 드는지를 묻고 있다(BL-267, NEEDS_APPROVAL). 올라간 branch는 바꾸지 않았다.
 - 원본은 로컬의 `agent/P1-004B-1`(`076edb9`)에 그대로 있다. force push는 하지 않았다: 원격의 같은 이름 branch는 바뀌지 않았다.

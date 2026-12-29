@@ -165,9 +165,9 @@ P2에는 아직 들어가지 않았다. 아래는 들어갈 때의 순서이고 
 | 2, 나란히 | BL-139 (task P1-004I) | READY | 없다 | runbook 5단계의 인증·권한·비밀 처리: merge 때 |
 | 3 | BL-231 | NEEDS_APPROVAL | BL-118의 측정과 자리를 가른 결과 | 한도의 값과 넘은 요청의 답(공개 계약의 추가) |
 | 답 뒤 | BL-183 | NEEDS_APPROVAL | 형식을 어떻게 바꿀지의 답 | inventory의 형식 변경(그 전에 봉인한 세트를 거부할 수 있다) |
-| 2, 나란히 | BL-120, BL-121, BL-122 (task P1-004F, G, H) | PARTIALLY_IMPLEMENTED, READY, READY | 없다(BL-055의 답과 BL-267이 2026-12-28에 끝났다: 결정 35 ■ 3) | BL-120, 121: 인증서와 비밀 처리의 code, merge 때. BL-122: 승인된 ADR의 글을 고치는 부분, merge 때 |
+| 2, 나란히 | BL-120, BL-121, BL-122 (task P1-004F, G, H) | PARTIALLY_IMPLEMENTED, READY, READY | 없다(BL-055의 답이 왔고 출처 commit이 2026-12-28에 원격에 놓였다: 결정 35 ■ 3) | BL-120, 121: 인증서와 비밀 처리의 code, merge 때. BL-122: 승인된 ADR의 글을 고치는 부분, merge 때 |
 
-BL-055의 물음은 2026-12-28에 소유자에게 냈다. **같은 날 답이 왔다**: 다시 만들어 올린다([소유자 결정 35](2026-12-28_OWNER_DECISION_35.md) ■ 3). BL-267도 같은 날 끝나 세 task의 `blocked_on`을 비웠다: 셋은 시작할 수 있다.
+BL-055의 물음은 2026-12-28에 소유자에게 냈다. **같은 날 답이 왔다**: 다시 만들어 올린다([소유자 결정 35](2026-12-28_OWNER_DECISION_35.md) ■ 3). 출처 commit이 같은 날 원격에 놓여 세 task의 `blocked_on`을 비웠다: 셋은 시작할 수 있다(BL-267은 2026-12-30에 소유자의 물음 하나로 다시 열렸고 셋을 막지 않는다).
 
 구현, 시험, 독립 리뷰, CI, PR, merge, `main` 반영 검증은 저마다의 task의 `delivery`로 좇는다. task가 없는 항목(BL-113, BL-118, BL-183, BL-231)의 task는 P2에 들어갈 때 만든다.
 
