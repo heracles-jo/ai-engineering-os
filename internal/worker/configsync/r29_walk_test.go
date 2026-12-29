@@ -185,6 +185,14 @@ type record29 struct {
 	Uncertain map[string]json.RawMessage `json:"uncertain"`
 }
 
+func (r record29) emptyWhenMarked(p string) bool {
+	var is struct {
+		Mine *string `json:"mine"`
+	}
+	raw, marked := r.Uncertain[p]
+	return marked && json.Unmarshal(raw, &is) == nil && (is.Mine == nil || *is.Mine == "")
+}
+
 func (w *walk29) record() (r record29) {
 	raw, err := os.ReadFile(filepath.Join(w.stateDir, "config", w.personal.ID, "state.json"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -324,7 +332,12 @@ func (w *walk29) judge(ended bool) {
 	for p, held := range rec.Held {
 		_, conflicting := rec.Conflicts[p]
 		_, marked := rec.Uncertain[p]
-		if held && rec.Files[p] != "" && !rec.Unplaced[p] && !conflicting && !marked {
+		dir := false // then that is what waits there, and the revision's file is gone
+		w.open(func() {
+			info, err := os.Lstat(w.path("personal/" + p))
+			dir = err == nil && info.IsDir()
+		})
+		if held && rec.Files[p] != "" && !rec.Unplaced[p] && !conflicting && !marked && !dir {
 			w.wrong("both", "%s waits, and is the revision's file in place", p)
 		}
 		if held && !named[p] {
@@ -543,16 +556,20 @@ func (w *walk29) step(s step29) {
 					w.safe[was] = true
 				}
 				waits, _ := w.shown()
-				own := waits[s.b] || w.record().Held[s.b] // also one that nobody could look at: limit 28 then
-				if w.seen && own && !w.inPlace(s.b) {
-					w.moved, w.said = true, false
-				} else if !any && !own && slices.ContainsFunc(slices.Collect(maps.Keys(waits)), func(p string) bool {
+				rec := w.record()
+				own := waits[s.b] || rec.Held[s.b] // also one that nobody could look at
+				// It waits only for another case, or at a name that was empty when a look last said
+				// what is there: then no removal goes alone, whatever becomes of the file. Else it
+				// is limit 28, which decision 38 accepts, 2 (2).
+				if !any && (rec.emptyWhenMarked(s.b) || !own && slices.ContainsFunc(slices.Collect(maps.Keys(waits)), func(p string) bool {
 					return strings.EqualFold(p, s.b) && !w.bothChanged(p)
-				}) {
-					w.moved, w.said = true, true // it waits only for another case: whatever becomes of it
+				})) {
+					w.moved, w.said = true, true
+				} else if w.seen && own && !w.inPlace(s.b) {
+					w.moved, w.said = true, false
 				}
 			}
-			if w.inPlace(s.b) { // of the revision: an edit of that file
+			if w.inPlace(s.b) && w.record().Uncertain[s.b] == nil { // of the revision: an edit of that file
 				w.free[s.a] = true
 			}
 		})
@@ -782,7 +799,21 @@ func (w *walk29) ends() {
 	for range 4 {
 		w.look("", 0)
 	}
-	// Stopped in the middle, and a directory has another name since: the runbook says to give it back.
+	// Stopped in the middle, and a file is at the name of a directory since, or a directory has
+	// another name: the runbook says to take it away, and to give the name back.
+	for p, holds := range w.disk() {
+		if !w.journalLeft(w.personal) || own29(p) || !slices.ContainsFunc(slices.Collect(maps.Keys(w.record().Files)), func(q string) bool { return strings.HasPrefix(q, p+"/") }) {
+			continue
+		}
+		w.say("%s is taken away: %v", p, os.Rename(w.path("personal/"+p), w.path(strings.ReplaceAll(p, "/", "_"))))
+		for _, text := range texts29 {
+			w.gone[text] = w.gone[text] || strings.Contains(holds, text)
+		}
+		w.counts["a file at a directory's name was taken away"]++
+		for range 6 {
+			w.look("", 0)
+		}
+	}
 	for _, give := range [][]string{{"d"}, {"m"}, {"d", "m"}} {
 		if !w.journalLeft(w.personal) {
 			break
@@ -856,6 +887,17 @@ func (w *walk29) ends() {
 }
 
 func run29(t *testing.T, steps []step29) (w *walk29) {
+	w = start29(t, len(steps) > 0 && steps[0].a == "m")
+	for _, s := range steps {
+		w.step(s)
+	}
+	w.ends()
+	return w
+}
+
+// start29 is a PC with what its user had there before the Worker, and the first revision
+// followed; in a directory m that nobody can list, if m says so.
+func start29(t *testing.T, m bool) (w *walk29) {
 	w = &walk29{env: newEnv(t), waits: map[string]bool{"S1!": true, "S2!": true}, free: map[string]bool{}, gone: map[string]bool{}, near: map[string]string{}, links: map[string]string{}, safe: map[string]bool{"Q!\n": true, "k\n": true, "dk\n": true, "z\n": true}, whole: map[string]bool{}, asked: map[string]bool{}, counts: map[string]int{}}
 	w.plane.scopes = []*Scope{w.personal}
 	t.Cleanup(func() {
@@ -865,7 +907,7 @@ func run29(t *testing.T, steps []step29) (w *walk29) {
 	})
 	w.write("personal/h.md", "S1!\n")
 	w.write("personal/d/h.md", "S2!\n")
-	if len(steps) > 0 && steps[0].a == "m" {
+	if m {
 		w.write("personal/m/s.md", "S3!\n")
 		w.waits["S3!"], w.whole["S3!"] = true, true
 		if err := os.Chmod(w.path("personal/m"), 0o300); err != nil {
@@ -876,10 +918,6 @@ func run29(t *testing.T, steps []step29) (w *walk29) {
 	w.plane.publish(w.personal, w.rev)
 	w.look("", 0)
 	w.look("", 0)
-	for _, s := range steps {
-		w.step(s)
-	}
-	w.ends()
 	return w
 }
 
