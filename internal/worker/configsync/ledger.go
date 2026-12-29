@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -250,7 +251,7 @@ func (l ledger) carry() ledger {
 		Version: ledgerVersion, ScopeID: l.ScopeID, Kind: l.Kind,
 		Dir: l.Dir, Surveyed: l.Surveyed, Held: l.Held, Conflicts: l.Conflicts, Uncertain: l.Uncertain, RefusedFiles: l.RefusedFiles,
 		Proposed: l.Proposed, Unanswered: l.Unanswered,
-		Why: l.Why, // what the last look found is said until the next one
+		Why: maps.Clone(l.Why), // what the last look found is said until the next one
 	}
 }
 

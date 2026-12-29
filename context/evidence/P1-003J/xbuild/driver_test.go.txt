@@ -420,6 +420,11 @@ func TestXB(t *testing.T) {
 			e.write("personal/.aeos-kept/1766700000000000000-1/a.md", "USER kept aside in personal\n")
 			e.write("shared/.aeos-kept/1766700000000000000-1/t.md", "USER kept aside in shared\n")
 		}
+		if arg == "plant-twin" { // beside mine.md, which is held; on a volume that tells cases apart
+			if _, err := os.Lstat(e.path("personal/MINE.md")); err != nil {
+				e.write("personal/MINE.md", "USER twin of what is held\n")
+			}
+		}
 		if do == "dropped" {
 			// RECOVERY "Worker의 장부를 버린다": the directory of the scope's
 			// record is removed with the Worker stopped.

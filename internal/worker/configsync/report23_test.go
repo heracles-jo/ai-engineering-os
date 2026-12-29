@@ -825,7 +825,7 @@ func TestReport23AMoveToAnotherCaseOfWhatWaits(t *testing.T) {
 	caseCounts(t)
 	for _, to := range []struct{ waits, name string }{{"h.md", "H.md"}, {"d/h.md", "d/H.md"}, {"d/h.md", "D/h.md"}, {"m/h.md", "M/h.md"}, {"conflict h.md", "H.md"}} {
 		for _, how := range []string{"moved", "moved, and written in place", "moved, and saved by a rename", "saved by a rename, and moved", "moved, and is no text"} {
-			for _, then := range []string{"", "a start", "add", "all", "mine", "theirs", "a look that fails", "a look that stops", "another PC has the name that waits"} {
+			for _, then := range []string{"", "a start", "add", "all", "mine", "theirs", "a look that fails", "a look that stops", "another PC has the name that waits", "another PC had the new name"} {
 				t.Run(flat(to.waits+" "+to.name+" "+how+" "+then), func(t *testing.T) {
 					t.Parallel()
 					r := &row23{env: newEnv(t)}
@@ -841,6 +841,11 @@ func TestReport23AMoveToAnotherCaseOfWhatWaits(t *testing.T) {
 					}
 					r.peer("q.md", "Q\n")
 					r.looks(3)
+					if then == "another PC had the new name" { // its file was not put there, and the last look said so
+						r.peer("q.md", "Q\n", to.name, "PEER\n")
+						r.looks(3)
+						r.peer("q.md", "Q\n")
+					}
 					text := "Q\n"
 					if strings.HasPrefix(how, "saved") {
 						text = "Q 2\n"

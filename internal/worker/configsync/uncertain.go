@@ -133,12 +133,18 @@ func (l ledger) holding() func(p string) bool {
 	return func(p string) bool { return l.speaks(p) || l.waits(p) || !l.inPlace(p) && w.over(p) != "" }
 }
 
-// hold has the file at p wait for its user's word ('config add').
+// hold has the file at p wait for its user's word ('config add'). What the last look said of
+// the name was said of something else, or of nothing there: a name that is held and has no
+// reason (Why) is one that no survey has found held yet.
 func (l *ledger) hold(p string) {
+	if l.Held[p] {
+		return
+	}
 	if l.Held == nil {
 		l.Held = map[string]bool{}
 	}
 	l.Held[p] = true
+	delete(l.Why, p)
 }
 
 // goesOver gives everything that is there and waits by another name's word one of its own:

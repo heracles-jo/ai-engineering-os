@@ -479,13 +479,14 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 	}
 
-	// A name that waits since the last survey (which says of each why, but of what is below a
-	// mark) only for the word of one in another case, at which there is something too. It may
-	// be a file of the scope that got that name, and was saved before any look saw it: with no
-	// such word it would have gone out as a new file, together with the removal (wentTo, below).
+	// A name that waits since the last survey (hold: that says of each why, but of what is
+	// below a mark) only for the word of one in another case, at which there is something
+	// too. It may be a file of the scope that got that name, and was saved before any look
+	// saw it: with no such word it would have gone out as a new file, together with the
+	// removal (wentTo, below).
 	came, by := "", l.words()
 	for _, p := range slices.Sorted(maps.Keys(found)) {
-		if !l.Held[p] || l.waits(p) || found[p] == absent || slices.Contains([]string{whyHeld, whyCase, whyUnsafe}, l.Why[p]) {
+		if !l.Held[p] || l.waits(p) || found[p] == absent || l.Why[p] != "" {
 			continue
 		}
 		if other := by.over(p); found[other] != absent && !strings.HasPrefix(p, other+"/") {

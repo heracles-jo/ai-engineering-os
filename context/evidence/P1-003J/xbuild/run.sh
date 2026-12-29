@@ -3,8 +3,8 @@
 #
 #   XB_HOME=<an empty scratch directory> XB_REPO=<this repository> sh run.sh prep
 #     (with the Go of the repository: mise exec -- sh run.sh prep; XB_DEVS="" leaves the trees of section i out)
-#   XB_HOME=... sh run.sh all        (or one section: a b c d e f g h i j k)
-#   python3 analyse_af.py "$XB_HOME/xbrun"; python3 analyse_gi.py "$XB_HOME/xbrun"; python3 analyse_k.py "$XB_HOME/xbrun"
+#   XB_HOME=... sh run.sh all        (or one section: a b c d e f g h i j k l)
+#   python3 analyse_af.py "$XB_HOME/xbrun"; python3 analyse_gi.py "$XB_HOME/xbrun"; python3 analyse_k.py "$XB_HOME/xbrun"; python3 analyse_l.py "$XB_HOME/xbrun"
 #
 # prep checks out a tree of each build under XB_HOME, copies the driver
 # into its package and builds its test binary. Nothing is written in the
@@ -15,7 +15,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 MAIN=${XB_MAIN:-b0eca3d}      # the Worker of main
 NEW=${XB_NEW:-f70a3ac}       # this build (the head of the branch when the runs were made)
 DEVS=${XB_DEVS-86c0978 d02c806 a47726a ad319a7 ea32584 851c537 9a1f65f}
-M=main_$MAIN; N=new_$NEW
+PREV=${XB_PREV:-72c3912e}    # the build of this branch before review round 23 (section l)
+M=main_$MAIN; N=new_$NEW; P=prev_$PREV
 
 # prep1 <commit> <name>: a tree of the commit with the driver in it, and its test binary
 prep1() {
@@ -171,9 +172,22 @@ sec_k() {
   done
 }
 
+# L. (2026-12-29, review round 23) the build of this branch before that round and this one: their records have the same
+# version, and each goes on with what the other left, at rest and stopped in an application, both ways. Beside the
+# file that is held another case of its name is made (where the volume tells cases apart): this build holds both.
+sec_l() {
+  for o in new prev; do
+    if [ $o = new ]; then x=$N; y=$P; else x=$P; y=$N; fi
+    xb $x l-$o-quiet write-quiet; xb $x l-$o-quiet follow plant-twin; xb $y l-$o-quiet follow; xb $x l-$o-quiet follow; xb $y l-$o-quiet work over
+    for i in 8 16 24 33 40 50 60; do
+      xb $x l-$o-$i write-stop-saved $i; xb $y l-$o-$i follow; xb $x l-$o-$i follow; xb $y l-$o-$i work over
+    done
+  done
+}
+
 case "$1" in
-  prep) prep1 $MAIN $M; prep1 $NEW $N; for c in $DEVS; do prep1 $c dev_$c; done ;;
-  all) for s in a b c d e f g h i j k; do sec_$s; done ;;
-  a|b|c|d|e|f|g|h|i|j|k) sec_$1 ;;
-  *) echo "usage: run.sh prep | all | a..k" >&2; exit 2 ;;
+  prep) prep1 $MAIN $M; prep1 $NEW $N; prep1 $PREV $P; for c in $DEVS; do prep1 $c dev_$c; done ;;
+  all) for s in a b c d e f g h i j k l; do sec_$s; done ;;
+  a|b|c|d|e|f|g|h|i|j|k|l) sec_$1 ;;
+  *) echo "usage: run.sh prep | all | a..l" >&2; exit 2 ;;
 esac

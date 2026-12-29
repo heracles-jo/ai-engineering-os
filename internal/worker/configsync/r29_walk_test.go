@@ -204,6 +204,24 @@ func (w *walk29) inPlace(p string) bool {
 	return r.Files[p] != "" && !r.Unplaced[p]
 }
 
+// bothChanged: p is a file of the scope, and in conflict because it was changed here and
+// there. That is no word for its name in another case (ADR-037, review round 23): a file that
+// gets such a name waits for the rules of a revision (path.case_conflict), and its removal is
+// that of item 20 there.
+func (w *walk29) bothChanged(p string) bool {
+	r := w.record()
+	var c struct {
+		Base string `json:"base"`
+	}
+	raw, conflicting := r.Conflicts[p]
+	if conflicting {
+		if err := json.Unmarshal(raw, &c); err != nil {
+			w.t.Fatal(err)
+		}
+	}
+	return conflicting && r.Files[p] != "" && c.Base != ""
+}
+
 func (w *walk29) open(do func()) {
 	was := map[string]fs.FileMode{}
 	for _, d := range dirs29 {
@@ -524,7 +542,7 @@ func (w *walk29) step(s step29) {
 				if w.seen && waits[s.b] && !w.inPlace(s.b) {
 					w.moved, w.said = true, false
 				} else if !any && !waits[s.b] && slices.ContainsFunc(slices.Collect(maps.Keys(waits)), func(p string) bool {
-					return strings.EqualFold(p, s.b)
+					return strings.EqualFold(p, s.b) && !w.bothChanged(p)
 				}) {
 					w.moved, w.said = true, true // it waits only for another case: whatever becomes of it
 				}

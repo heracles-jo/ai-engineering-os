@@ -2501,7 +2501,7 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 			// own, and the revision has none now: nobody asked for it
 			// to be published. It may be what was removed elsewhere.
 			if _, conflicting := l.Conflicts[p]; !conflicting {
-				next.Held[p] = true
+				next.hold(p)
 			}
 		}
 		// One that both sides changed again is judged below. Of the rest the
@@ -2510,7 +2510,7 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		// and a person decides by what the record says (Codex R16-H1).
 		for p, c := range l.Conflicts {
 			if found.blocked[p] && l.speaks(p) {
-				next.Held[p] = true // no longer in conflict with a removal: the look says with what
+				next.hold(p) // no longer in conflict with a removal: the look says with what
 				continue
 			}
 			c.Theirs = next.Files[p]
