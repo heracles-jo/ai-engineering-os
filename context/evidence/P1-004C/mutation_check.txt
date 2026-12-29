@@ -12,7 +12,7 @@ Another refusal after "got:": something else still refuses it, and the test tell
 The script that ran it is not in the repository; the list of what each mutant removes is this file.
 commit: 624c625ae297a2ca4f45cb3d523d16523fdcd871
 worktree changes: 0
-command: python3 /private/tmp/claude-501/s/646896434162/scratchpad/p1004c/mutate3.py /private/tmp/claude-501/s/646896434162/scratchpad/p1004c/final3/mut -j 3
+command: python3 <scratch>/p1004c/mutate3.py <scratch>/p1004c/final3/mut -j 3
 started: 2026-12-21T12:35:25Z, load: 40.27 40.17 34.94
 ----
 u01       unit  revision signature (check) -- KILLED
@@ -72,9 +72,9 @@ h1h       unit  H1: the whole check when a set is verified (Verify) -- KILLED
 l9a       unit  L9: the manifest of a set that did not reach the disk is removed -- KILLED
           TestCreateThatCannotReachTheDisk | backup_test.go:665: a set that did not reach the disk (the manifest) has a manifest
 l9b       unit  L9: the directory that holds the set is synced -- KILLED
-          TestCreateThatCannotReachTheDisk | backup_test.go:645: the manifest and the names are not what reaches the disk last: [/private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCreateThatCannotReachTheDisk296511343/001/synced /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCreateThatCannotReachTheDisk296511343/001/synced/database.dump /private/var
+          TestCreateThatCannotReachTheDisk | backup_test.go:645: the manifest and the names are not what reaches the disk last: [/private/var/folders/<user>/T/TestCreateThatCannotReachTheDisk296511343/001/synced /private/var/folders/<user>/T/TestCreateThatCannotReachTheDisk296511343/001/synced/database.dump /private/var
 l9c       unit  L9: the manifest is written after the files are synced -- KILLED
-          TestCreateThatCannotReachTheDisk | backup_test.go:649: /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCreateThatCannotReachTheDisk455211434/001/synced did not reach the disk before the manifest was written
+          TestCreateThatCannotReachTheDisk | backup_test.go:649: /private/var/folders/<user>/T/TestCreateThatCannotReachTheDisk455211434/001/synced did not reach the disk before the manifest was written
 l10a      unit  L10: git that does not say its version -- KILLED
           TestOfflineBackup | backup_test.go:210: want a refusal that says "fixture: git is broken", got: backup: git does not say its version
 l10b      unit  L10: pg_dump --version fails -- KILLED
@@ -82,7 +82,7 @@ l10b      unit  L10: pg_dump --version fails -- KILLED
 l10c      unit  L10: a tool whose version is empty -- KILLED
           TestOfflineBackup | backup_test.go:182: want a refusal that says "pg_dump does not say its version", got: <nil>
 m6        cli   M6: --role given empty -- KILLED
-          TestBackupArguments | backup_test.go:28: [backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupArguments441973313/001/set 0000000000000000000000000000000000000000000000000000000000000000 --role ]: want "--role is empty", got backup: invalid or inconsistent snapshot: /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupArgume
+          TestBackupArguments | backup_test.go:28: [backup verify /var/folders/<user>/T/TestBackupArguments441973313/001/set 0000000000000000000000000000000000000000000000000000000000000000 --role ]: want "--role is empty", got backup: invalid or inconsistent snapshot: /var/folders/<user>/T/TestBackupArgume
 m7a       cli   M7: the reason of a failed connection in fixed words (the error of pgx instead) -- KILLED
           TestBackupRefusesAnAmbiguousTarget, TestBackupDoesNotPrintTheEnvironment | backup_test.go:96: the report of a failed connection repeats PGUSER (576 bytes, not shown)
 m7b       cli   M7: the passwords of the environment taken out of a refusal -- KILLED
@@ -172,17 +172,17 @@ r3m13b    unit  M13: backup roles gives those and no other privilege -- KILLED
 r3m16a    unit  M16: a failure after the directory was made names it -- KILLED
           TestOfflineBackup, TestCreateRefuses, TestCreateRefuses/commondir, TestCreateRefuses/a_signed_commit_no_ref_reaches,_a_blob_of_it_gone, TestCreateRefuses/a_symbolic_link, TestCreateRefuses/git_fsck, TestCreateRefuses/signature, TestCreateRefuses/shallow_with_a_long_s, TestCreateRefuses/a_signed_revision_with_another_manifest_hash, TestCreateRefuses/a_key_stored_under_the_id_of_another, TestCreateRefuses/a_signed_revision_whose_commit_the_repository_lacks, TestCreateRefuses/a_commit_that_stands_in_for_the_signed_one, TestCreateRefuses/a_file_that_sends_git_to_a_repository_elsewhere, TestCreateRefuses/commondir_in_another_case, TestCreateRefuses/signed_by_another_key_than_the_one_named, TestCreateRefuses/http-alternates, TestCreateRefuses/grafts_in_another_case, TestCreateRefuses/no_public_key_of_the_revision, TestCreateRefuses/a_file_that_is_not_a_key, TestCreateRefuses/http-alternates_in_another_case, TestCreateRefuses/shallow_in_another_case, TestCreateRefuses/grafts, TestCreateRefuses/an_incomplete_inventory, TestCreateRefuses/a_pack_that_leaves_objects_to_a_remote, TestCreateRefuses/alternates, TestCreateRefuses/a_shallow_repository, TestCreateRefuses/a_promisor_pack_in_another_case, TestCreateRefuses/alternates_in_another_case, TestCreateRefuses/a_remote_that_supplies_missing_objects, TestCreateRefuses/not_an_archive | backup_test.go:477: the refusal does not name the directory it left: backup: invalid or inconsistent snapshot: database.dump is not a pg_dump custom archive
 r3m16b    unit  M16: a directory that exists is not named as the remains of this run -- KILLED
-          TestOfflineBackup | backup_test.go:234: an existing directory is named as one to remove: backup: /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestOfflineBackup1274739170/001/sealed exists already: name a directory that does not exist
+          TestOfflineBackup | backup_test.go:234: an existing directory is named as one to remove: backup: /private/var/folders/<user>/T/TestOfflineBackup1274739170/001/sealed exists already: name a directory that does not exist
 r3l10a    unit  L10 (3rd): a binary that does not know its revision seals nothing -- KILLED
           TestOfflineBackup | backup_test.go:195: want a refusal that says "does not know the revision it was built from", got: <nil>
 r3m10a    cli   M10: PGSERVICE together with PGHOST, PGPORT, PGDATABASE or PGUSER -- KILLED
-          TestBackupRefusesAnAmbiguousTarget | backup_test.go:62: [backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRefusesAnAmbiguousTarget1703297206/001/set 0000000000000000000000000000000000000000000000000000000000000000 --role r]: want "PGSERVICE is set together with PGHOST", got connect to the database of the libpq environment: no server answers
+          TestBackupRefusesAnAmbiguousTarget | backup_test.go:62: [backup verify /var/folders/<user>/T/TestBackupRefusesAnAmbiguousTarget1703297206/001/set 0000000000000000000000000000000000000000000000000000000000000000 --role r]: want "PGSERVICE is set together with PGHOST", got connect to the database of the libpq environment: no server answers
 r3m11a    cli   M11: more than one host -- KILLED
-          TestBackupRefusesAnAmbiguousTarget | backup_test.go:68: [backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRefusesAnAmbiguousTarget3251606211/001/set 0000000000000000000000000000000000000000000000000000000000000000 --role r]: want "names more than one server", got connect to the database of the libpq environment: no server answers at PGHOST a
+          TestBackupRefusesAnAmbiguousTarget | backup_test.go:68: [backup verify /var/folders/<user>/T/TestBackupRefusesAnAmbiguousTarget3251606211/001/set 0000000000000000000000000000000000000000000000000000000000000000 --role r]: want "names more than one server", got connect to the database of the libpq environment: no server answers at PGHOST a
 r3m11c    cli   M11: more than one host, told by the port alone -- KILLED
-          TestBackupRefusesAnAmbiguousTarget | backup_test.go:68: [backup verify /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRefusesAnAmbiguousTarget695063122/001/set 0000000000000000000000000000000000000000000000000000000000000000 --role r]: want "names more than one server", got connect to the database of the libpq environment: no server answers at PGHOST an
+          TestBackupRefusesAnAmbiguousTarget | backup_test.go:68: [backup verify /var/folders/<user>/T/TestBackupRefusesAnAmbiguousTarget695063122/001/set 0000000000000000000000000000000000000000000000000000000000000000 --role r]: want "names more than one server", got connect to the database of the libpq environment: no server answers at PGHOST an
 r3m16d    cli   M16: a create that made nothing says so -- KILLED
-          TestBackupRefusesAnAmbiguousTarget | backup_test.go:71: [backup create /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRefusesAnAmbiguousTarget3449917819/001/set /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestBackupRefusesAnAmbiguousTarget3449917819/001 --role r --key-ref the safe]: want "nothing was written: this command made no directory and chan
+          TestBackupRefusesAnAmbiguousTarget | backup_test.go:71: [backup create /var/folders/<user>/T/TestBackupRefusesAnAmbiguousTarget3449917819/001/set /var/folders/<user>/T/TestBackupRefusesAnAmbiguousTarget3449917819/001 --role r --key-ref the safe]: want "nothing was written: this command made no directory and chan
 r3m10a-drill drill M10: the same as r3m10a, with a service that names the source -- KILLED
           TestBackupRestore | restore_integration_test.go:412: want a refusal that says "PGSERVICE is set together with PGHOST" and repeats no password or marker, got: Error: connect to the database of the libpq environment: password authentication failed (SQLSTATE 28P01)
 r3m11a-drill drill M11: the same as r3m11a, the first host silent and the second the restored cluster -- KILLED

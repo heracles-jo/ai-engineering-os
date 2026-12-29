@@ -1,5 +1,5 @@
 # run 50666261400, commit fcda80a (runs-on only, with a temporary probe): the first run on the self-hosted runners
-macos arm64 (go): success, runner heracless-Mac-mini, 2026-12-20T18:56:42Z to 2026-12-20T18:59:44Z
+macos arm64 (go): success, runner Mac 2, 2026-12-20T18:56:42Z to 2026-12-20T18:59:44Z
    1 Set up job: success 18:56:44 18:56:48
    2 runner probe (temporary): success 18:56:48 18:56:48
    3 Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 18:56:48 18:56:51

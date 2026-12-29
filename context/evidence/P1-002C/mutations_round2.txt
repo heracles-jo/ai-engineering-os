@@ -55,9 +55,9 @@ FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	31.853s
 == m7_no_remove
 --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes (6.85s)
     --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/odd.md (4.42s)
-        restore_test.go:617: the check's directory was left behind: [/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestRestoreChecksTheRawTreeAsTheDoorDoesodd.md1166856088/001/staging/01930000-0000-7000-8000-000000000001/01930000-0000-7000-8000-000000000002/24642fb6e44e3d3c4d5d503a71ca3c5a1625cc5a/door]
+        restore_test.go:617: the check's directory was left behind: [/var/folders/<user>/T/TestRestoreChecksTheRawTreeAsTheDoorDoesodd.md1166856088/001/staging/01930000-0000-7000-8000-000000000001/01930000-0000-7000-8000-000000000002/24642fb6e44e3d3c4d5d503a71ca3c5a1625cc5a/door]
     --- FAIL: TestRestoreChecksTheRawTreeAsTheDoorDoes/sub/odd.md (2.43s)
-        restore_test.go:617: the check's directory was left behind: [/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestRestoreChecksTheRawTreeAsTheDoorDoessubodd.md1850605536/001/staging/01930000-0000-7000-8000-000000000001/01930000-0000-7000-8000-000000000002/9206310841fb04e1b2bc128e36d655768757493a/door]
+        restore_test.go:617: the check's directory was left behind: [/var/folders/<user>/T/TestRestoreChecksTheRawTreeAsTheDoorDoessubodd.md1850605536/001/staging/01930000-0000-7000-8000-000000000001/01930000-0000-7000-8000-000000000002/9206310841fb04e1b2bc128e36d655768757493a/door]
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	41.809s
 == m8_after_check
 --- FAIL: TestRestoreChecksTheRawTreeFirstAndInTurn (1.10s)

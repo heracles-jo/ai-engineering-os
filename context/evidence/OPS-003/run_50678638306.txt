@@ -1,5 +1,5 @@
 # run 50678638306, commit 8aee69c (the fixes of the first round of the independent review: -v, pipefail, GOENV=off, MISE_CONFIG_DIR). Before the fixes of the second round.
-macos arm64 (go): success, runner heracless-Mac-mini, 2026-12-20T20:54:13Z to 2026-12-20T20:55:53Z
+macos arm64 (go): success, runner Mac 2, 2026-12-20T20:54:13Z to 2026-12-20T20:55:53Z
    1 Set up job: success 20:54:16 20:54:19
    2 keep tools and caches inside the runner's directory: success 20:54:19 20:54:19
    3 Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 20:54:19 20:54:20
@@ -83,7 +83,7 @@ shell: /bin/bash --noprofile --norc -e -o pipefail {0}
   GOENV: off
   MISE_CONFIG_DIR: /Users/<owner>/project/github/actions-runner/_work/_tool/aeos/mise-config
 git version 2.54.0 (Apple Git-157)
-runner: heracless-Mac-mini (macOS ARM64), Darwin 27.0.0 arm64
+runner: Mac 2 (macOS ARM64), Darwin 27.0.0 arm64
 git version 2.54.0 (Apple Git-157)
 GNU Make 3.81
 Apple clang version 21.0.0 (clang-2100.3.34.2)
