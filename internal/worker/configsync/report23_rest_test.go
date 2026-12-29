@@ -39,7 +39,7 @@ func TestReport23WhatACommandNames(t *testing.T) {
 		r.peer("H.md", "PEER\n")
 		r.looks(3)
 		r.cmd("theirs", "H.md")
-		if len(r.errs) == 0 || !strings.Contains(r.errs[0], "it is held back") || r.peerIsThere("H.md") {
+		if len(r.errs) != 1 || !strings.Contains(r.errs[0], "it is not put while h.md waits") || r.peerIsThere("H.md") || !slices.Equal(r.heldNow(), []string{"h.md"}) {
 			t.Errorf("%v; put there: %v", r.errs, r.peerIsThere("H.md"))
 		}
 	})

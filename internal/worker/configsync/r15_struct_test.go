@@ -47,6 +47,8 @@ var mayFail = map[string]string{
 	"elsewhere.go whoWaits· t.identity":                   "said to who asks: what is not found may be it (waiting)",
 	"placement.go apart p.t.object":                       "the change is judged in its batch, as any (prepare)",
 	"manage.go release· d.t.read":                         "no content: the command fails (stage), and nothing is changed",
+	"manage.go shared d.t.besides":                        "is the answer: the path is not added, and why",
+	"manage.go shared d.t.here":                           "is the answer: the path is not added, and why",
 	"cmd/worker main newRootCmd().ExecuteContext":         "ends the program",
 	"cmd/worker askFileSystems configsync.AskFileSystems": "said to the person (notAsked)",
 	"cmd/worker appliedHere configsync.ReadStatus":        "said to the person",

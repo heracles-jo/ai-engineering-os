@@ -14,7 +14,10 @@ import (
 // What this build still does that it should not, one row for each history: the forms of
 // limits 28 and 39 of ADR-037, and a waiting file that gets a wholly different name. Owner
 // decision 38 accepts three of them for a time, in their exact form, in places of development
-// with data that can be thrown away; "by" says which, or that no decision does. Each row
+// with data that can be thrown away; "by" says which, or that no decision does. The owner was
+// asked on 2026-12-30 of those that none accepts, and whether the words of (2) mean these rows:
+// here a look comes by before the removal goes, and cannot tell that it is the moved file.
+// There is no answer yet, and "asked" is not "accepted". Each row
 // names the backlog entry that is to end it: there it fails, and its want is turned round.
 // With them what is left of item 20 there, which owner decision 36 accepts for a time.
 //
@@ -22,11 +25,11 @@ import (
 func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 	t.Parallel()
 	const (
-		renamed1 = "decision 38, 2 (1)" // a waiting file has a wholly different name: it goes out as a new one
-		removal2 = "decision 38, 2 (2)" // moved to a waiting name: a look comes by, cannot tell that it is the moved file, and the next sends the removal of the old name
-		item20   = "decision 36, 2-2"   // moved to a name that is in conflict: the removal of the old name goes out
-		theirs3  = "decision 38, 2 (3)" // both changed it, its case is changed, --theirs, another PC removes it: it goes out
-		nobody   = "no decision"
+		renamed1 = "decision 38, 2 (1)"  // a waiting file has a wholly different name: it goes out as a new one
+		removal2 = "decision 38, 2 (2)?" // moved to a waiting name: the removal of the old name goes out. Asked
+		item20   = "decision 36, 2-2"    // moved to a name that is in conflict: the removal of the old name goes out
+		theirs3  = "decision 38, 2 (3)"  // both changed it, its case is changed, --theirs, another PC removes it: it goes out
+		nobody   = "no decision"         // asked
 		closed   = "closed"
 	)
 	type files = map[string]string
@@ -41,6 +44,14 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 	link := func(r *row23, p, to string) {
 		r.t.Helper()
 		must23(r.t, os.Link(r.path("personal/"+p), r.path("personal/"+to)))
+	}
+	below := func(r *row23) { // u/ is to be looked at, with what is in it
+		r.wr("u/x.md", "HELD\n")
+		r.peer("q.md", "Q\n")
+		r.looks(2)
+		l := r.ledger(r.personal)
+		must23(r.t, r.mark(r.personal, map[string]conflict{"u": {}}, &l))
+		r.looks(2)
 	}
 	both := func(r *row23) { // both changed a.md, and here it is A.md by now
 		r.peer("a.md", "BASE\n")
@@ -123,6 +134,122 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			saveByRename(r.t, r.path("personal/q.md"), "Q\nmore\n")
 			r.mv("q.md", "h.md")
 		}, files{}, files{"h.md": "Q\nmore\n"}},
+		{"28 (f): moved right after --theirs put it, before any look saw it", removal2, "BL-318", false, func(r *row23) {
+			held(r)
+			r.wr("q.md", "MINE\n")
+			r.peer("q.md", "THEIRS\n")
+			r.looks(2)
+			r.cmd("theirs", "q.md")
+			r.mv("q.md", "h.md")
+		}, files{}, files{"h.md": "THEIRS\n"}},
+		{"28 (f): moved right after --mine made it a file of its own, before any look saw that", removal2, "BL-318", false, func(r *row23) {
+			r.wr("h2.md", "HELD 2\n")
+			held(r)
+			rm(r, "q.md")
+			link(r, "h2.md", "q.md")
+			r.looks(2)
+			r.cmd("mine", "q.md")
+			r.mv("q.md", "h.md")
+		}, files{}, files{"h.md": "HELD 2\n", "h2.md": "HELD 2\n"}},
+		{"28 (g): moved below a marked directory and written, while the Worker is off", nobody, "BL-318", false, func(r *row23) {
+			below(r)
+			r.mv("q.md", "u/q.md")
+			appendTo(r, "u/q.md", "more\n")
+			r.restart()
+		}, files{}, files{"u/q.md": "Q\nmore\n", "u/x.md": "HELD\n"}},
+		{"28 (g): moved there while it is off, and not written", closed, "", false, func(r *row23) { below(r); r.mv("q.md", "u/q.md"); r.restart() }, nil, files{"u/q.md": "Q\n"}},
+		{"28 (g): moved there and saved by a rename, while it runs", closed, "", false, func(r *row23) {
+			below(r)
+			r.mv("q.md", "u/q.md")
+			saveByRename(r.t, r.path("personal/u/q.md"), "Q\nmore\n")
+		}, nil, files{"u/q.md": "Q\nmore\n"}},
+		{"28 (h): moved over h.md, and a file that is too large was at q.md when looks came by", nobody, "BL-318", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "h.md")
+			must23(r.t, os.WriteFile(r.path("personal/q.md"), make([]byte, 3<<20), 0o644))
+			r.looks(2)
+			rm(r, "q.md")
+		}, files{}, files{"h.md": "Q\n"}},
+		{"28 (h): the same, and that file could not be read", nobody, "BL-318", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "h.md")
+			r.wr("q.md", "OTHER\n")
+			must23(r.t, os.Chmod(r.path("personal/q.md"), 0))
+			r.looks(2)
+			rm(r, "q.md")
+		}, files{}, files{"h.md": "Q\n"}},
+		{"28 (h): the same, and that file was removed before it had settled", nobody, "BL-318", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "h.md")
+			r.wr("q.md", "OTHER\n")
+			r.looks(1)
+			rm(r, "q.md")
+		}, files{}, files{"h.md": "Q\n"}},
+		{"28 (i): moved over h.md, a directory was at q.md when a look came by, and h.md was saved by a rename", nobody, "BL-318", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "h.md")
+			r.mkdir("q.md")
+			r.looks(1)
+			saveByRename(r.t, r.path("personal/h.md"), "Q\nmore\n")
+			r.looks(1)
+			rm(r, "q.md")
+		}, files{}, files{"h.md": "Q\nmore\n"}},
+		{"28 (i): the same, not saved, and the Worker was started anew", nobody, "BL-318", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "h.md")
+			r.mkdir("q.md")
+			r.looks(1)
+			r.restart()
+			rm(r, "q.md")
+		}, files{}, files{"h.md": "Q\n"}},
+		{"28 (h): moved to another case of h.md, and a file that is no text was at q.md when looks came by", nobody, "BL-318", true, func(r *row23) {
+			held(r)
+			r.mv("q.md", "H.md")
+			r.wr("q.md", "\x00bin\n")
+			r.looks(2)
+			rm(r, "q.md")
+		}, files{}, files{"h.md": "HELD\n", "H.md": "Q\n"}},
+		{"28 (h): moved into a directory that can be listed again, and the same", nobody, "BL-318", false, func(r *row23) {
+			r.wr("m/s.md", "HELD\n")
+			r.sh("m", 0o300)
+			r.peer("q.md", "Q\n")
+			r.looks(3)
+			r.sh("m", 0o755)
+			r.mv("q.md", "m/q.md")
+			r.wr("q.md", "\x00bin\n")
+			r.looks(2)
+			rm(r, "q.md")
+		}, files{}, files{"m/s.md": "HELD\n", "m/q.md": "Q\n"}},
+		{"28: moved over h.md, and a directory was at q.md when a look came by", closed, "", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "h.md")
+			r.mkdir("q.md")
+			r.looks(1)
+			rm(r, "q.md")
+		}, nil, files{"h.md": "Q\n"}},
+		{"28: moved over h.md, and another file was at q.md, but no look came by", closed, "", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "h.md")
+			r.wr("q.md", "OTHER\n")
+			rm(r, "q.md")
+		}, nil, files{"h.md": "Q\n"}},
+		{"28: moved over h.md and asked about, and then another file was at q.md", closed, "", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "h.md")
+			r.looks(2)
+			r.wr("q.md", "OTHER\n")
+			r.looks(1)
+			rm(r, "q.md")
+		}, nil, files{"h.md": "Q\n"}},
+		{"28: moved into a directory that can be listed again and saved by a rename, between two looks", closed, "", false, func(r *row23) {
+			r.wr("m/s.md", "HELD\n")
+			r.sh("m", 0o300)
+			r.peer("q.md", "Q\n")
+			r.looks(3)
+			r.sh("m", 0o755)
+			r.mv("q.md", "m/q.md")
+			saveByRename(r.t, r.path("personal/m/q.md"), "Q\nmore\n")
+		}, nil, files{"m/q.md": "Q\nmore\n", "m/s.md": "HELD\n"}},
 		{"28 (d): moved into a directory that waits, for nobody can list it", nobody, "BL-318", false, func(r *row23) {
 			r.wr("m/s.md", "HELD\n")
 			r.sh("m", 0o300)

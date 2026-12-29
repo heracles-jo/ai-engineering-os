@@ -153,6 +153,16 @@ func (l ledger) holding() func(p string) bool {
 	return func(p string) bool { return l.speaks(p) || l.waits(p) || !l.inPlace(p) && w.over(p) != "" }
 }
 
+// notPut is why a file of the revision is not here: something else waits by its name in
+// another case, or by that of a directory above it. nil says nothing of the kind.
+func (l ledger) notPut(p string) error {
+	other := l.words().over(p)
+	if other == "" || !l.Unplaced[p] {
+		return nil
+	}
+	return fmt.Errorf("configsync: the configuration has a file %s, which is not here: it is not put while %s waits, which is the same name but for its case, or a directory it would be in. Move %s out of the directory, and the Worker puts it at its next look", p, other, other)
+}
+
 // hold has the file at p wait for its user's word ('config add'). What the last look said of
 // the name was said of something else, or of nothing there: a name that is held and has no
 // reason (Why) is one that no survey has found held yet.

@@ -580,15 +580,26 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	// Nothing of a file goes out while another name of it waits (besides): a new
 	// path waits with it, held; a path of the revision with other content than it
 	// has there is marked; and where nobody can tell, neither is sent now. cleared
-	// is which file was found free at each path: what is read below is that one.
+	// is which file was found free at each path: what is read below is that one. (One that
+	// cannot be read is asked about too: which file it is can be told, and once it can be read
+	// its other name may be gone.)
 	cleared, untold := map[string]string{}, map[string]bool{}
 	who := t.whoWaits(l)
 	for _, p := range slices.Sorted(maps.Keys(found)) {
 		now, has := found[p], l.Files[p]
 		_, platform := l.Files[p]
 		_, conflicting := l.Conflicts[p]
-		if now == has || conflicting || now == absent || now == unsafe || l.Held[p] && !platform || l.waits(p) {
+		if now == has || conflicting || now == absent || l.Held[p] && !platform || l.waits(p) {
 			continue
+		}
+		if now == unsafe {
+			how, err := t.spellings().of(p)
+			if err != nil {
+				return local{}, false, err
+			}
+			if how == aliased {
+				continue // the volume takes it for another name, and that is the file: no second one
+			}
 		}
 		id, name, err := t.besides(p, nil, who)
 		switch cleared[p] = id; {
@@ -792,14 +803,16 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			// its user.
 			l.mark(map[string]conflict{p: {Base: l.Files[p], Mine: absent, Theirs: l.Files[p]}}, in)
 			delete(lc.unsynced, p)
-			delete(t.last, p) // the user's word is the last on it
 			changed = true
 		}
 	}
 
 	if t.last != nil {
 		for p := range l.Files {
-			if id := t.ids[p].id; id != "" && found[p] != absent && !l.speaks(p) {
+			switch id := t.ids[p].id; {
+			case found[p] == absent && l.speaks(p):
+				delete(t.last, p) // it is to be decided while nothing is there: the user's word is the last on it
+			case id != "" && found[p] != absent:
 				t.last[p] = sighting{id, t.ids}
 			}
 		}
@@ -852,10 +865,11 @@ func (t tree) wentTo(p string, wait []string, alike string) string {
 }
 
 // arrivals are what came since the survey before to where it waits: to a marked name at which
-// nothing was, or to another case of a name that is held or marked (hold: a survey says of
-// each held name why, but where it is marked too). One may be a file of the scope that got the
-// name, and was saved before any look saw it: with no such word it would have gone out as a
-// new file, together with the removal (cameTo).
+// nothing was; to another case of a name that is held or marked, or below one, also below a
+// directory that is listed for the first time (hold: a survey says of each held name why, but
+// where it is marked too); and to a name below a marked one. One may be a file of the scope
+// that got the name, and was saved before any look saw it: with no such word it would have gone
+// out as a new file, together with the removal (cameTo).
 type arrivals struct {
 	at []arrival
 	// names are those of the files this survey looked at, by which file it is.
@@ -865,21 +879,22 @@ type arrivals struct {
 	born map[string]string
 }
 
-// arrival is a name, and those in another case of it by which it waits.
+// arrival is a name, and those in another case of it by which it waits, if there are any.
 type arrival struct {
 	at     string
 	others []string
+	// below: it is below a marked name, and has no word of its own. Nothing says of it since
+	// when it is there but the memory of the file that is gone: of what there was then.
+	below bool
 }
 
 func (t tree) arrivals(l *ledger, found map[string]string) (came arrivals) {
 	by := l.words()
 	for _, p := range slices.Sorted(maps.Keys(found)) {
-		empty := l.emptyWhenMarked(p)
-		if found[p] == absent || !empty && (!l.Held[p] || l.marks(p) || l.Why[p] != "") {
-			continue
-		}
-		if others := by.inOtherCases(p); empty || len(others) > 0 {
-			came.at = append(came.at, arrival{p, others})
+		anew := l.Held[p] && !l.marks(p) && l.Why[p] == "" && by.over(p) != ""
+		below := !l.Held[p] && slices.ContainsFunc(levels(p), l.marks)
+		if found[p] != absent && (anew || below || l.emptyWhenMarked(p)) {
+			came.at = append(came.at, arrival{p, by.inOtherCases(p), below})
 		}
 	}
 	if len(came.at) > 0 {
@@ -903,6 +918,9 @@ func (t tree) cameTo(p string, came arrivals) string {
 		return ""
 	}
 	for _, c := range came.at {
+		if c.below && (then == nil || then[c.at].id != "") {
+			continue // it was there, or nobody knows: asked then, it would be at every look
+		}
 		if !slices.ContainsFunc(c.others, func(q string) bool { return t.stays(then[q], c.at, came.born) }) {
 			return c.at
 		}

@@ -2961,7 +2961,8 @@ func (t tree) takeUp(a application) error {
 // record l names its revision, or it is one of files written again (put). A command
 // that makes files ones of their own (own) ended when the record says nothing of any of
 // them that waits (undecided), and not before: else it is undone, as an application is.
-// Each waited when the command began, and nothing else writes the record in between.
+// Each waited by a word of its own when the command began (desk.release refuses any other),
+// and nothing else writes the record in between.
 func (j *journal) ended(l ledger) bool {
 	if j.Kind != "put" {
 		return j.ToCommit == l.GitCommit

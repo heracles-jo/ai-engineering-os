@@ -35,7 +35,7 @@ func TestDescribeChangesNamesTheScopeOfWhatIsUncertain(t *testing.T) {
 	var out bytes.Buffer
 	describeChanges(&out, scopes)
 	want := "  conflict: a.md (this PC changed it, the configuration changed it)\n" +
-		"  uncertain, in personal: dir.md (what stands there is no plain file)\n" +
+		"  uncertain, in personal: dir.md (what stands here is no plain file or cannot be read)\n" +
 		"  uncertain, in personal: same.md (this PC holds what the configuration has)\n" +
 		"  uncertain, in personal: z.md (this PC holds something else than the configuration has)\n" +
 		"  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.\n" +

@@ -372,28 +372,37 @@ func TestReport23AnotherDirectoryIsAnotherMemory(t *testing.T) {
 }
 
 // A directory that was held as one nobody could list is added when it can be: what is in it
-// goes, also what has a second name there that no look has shown (R23-L2).
+// goes, also what has a second name (R23-L2). One that waits by its other name is a file of its
+// own from then on, and a look has to have seen it first (R24-M1).
 func TestReport23AddADirectoryWithLinks(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.write("personal/m/a.md", "TEXT\n")
-	if err := os.Link(e.path("personal/m/a.md"), e.path("outside.md")); err != nil {
-		t.Fatal(err)
-	}
+	e.write("personal/m/b.md", "ANOTHER\n")
+	must23(t, os.Link(e.path("personal/m/a.md"), e.path("personal/waits.md")))
+	must23(t, os.Link(e.path("personal/m/b.md"), e.path("outside.md")))
 	e.does(e.shuts("m", 0o300))
 	e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
 	e.looks(2)
 	e.does(e.shuts("m", 0o755))
+	// Before a look has seen m/a.md the command cannot let go of it without waits.md, and it
+	// does not say that it did.
 	a, err := Add(context.Background(), e.stateDir, []string{"m"}, false)
-	t.Logf("%v %v", a.Paths, err)
-	if err != nil || !slices.Contains(a.Paths, "m/a.md") {
-		t.Errorf("m/a.md is not among what was added: %v, %v", a.Paths, err)
+	t.Logf("%v %v", a, err)
+	if err == nil || !strings.Contains(err.Error(), "m/a.md") {
+		t.Errorf("added %v: %v", a, err)
+	}
+	e.looks(1)
+	a, err = Add(context.Background(), e.stateDir, []string{"m"}, false)
+	t.Logf("%v %v", a, err)
+	if err != nil || !slices.Contains(a.Paths, "m/a.md") || !slices.Contains(a.Paths, "m/b.md") || !slices.Equal(a.Own, []string{"m/a.md"}) {
+		t.Errorf("added %v: %v", a, err)
 	}
 	e.looks(4)
-	if len(e.sentWith("TEXT")) == 0 {
-		t.Errorf("m/a.md does not go out: %s", e.statusLines())
+	if sent := e.sentOf(); sent["m/a.md"] != "TEXT\n" || sent["m/b.md"] != "ANOTHER\n" || sent["waits.md"] != "" || !e.ledger(e.personal).Held["waits.md"] {
+		t.Errorf("sent %v; %s", sent, e.statusLines())
 	}
 }
 
@@ -1261,8 +1270,8 @@ func TestReport23WhatWaitsInOneOfThreeCases(t *testing.T) {
 }
 
 // A file may also begin to wait by the very name of a directory above it, when that can be
-// listed again. That is no other case of a name: a removal seen in the same look goes, as on
-// the builds before.
+// listed again. A removal seen in the same look is asked about, once: what was removed may be
+// what is there now (M24-2; until round 24 it went, and that was wanted here).
 func TestReport23ARemovalInTheLookThatListsADirectoryAgain(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
@@ -1271,7 +1280,7 @@ func TestReport23ARemovalInTheLookThatListsADirectoryAgain(t *testing.T) {
 	r.mkdir("m")
 	r.sh("m", 0o300)
 	r.wr("m/s.md", "SECRET\n")
-	r.peer("k.md", "K\n")
+	r.peer("k.md", "K\n", "l.md", "L\n")
 	r.looks(3)
 	if !r.ledger(r.personal).Held["m"] {
 		t.Fatalf("m does not wait: %s", r.statusLines())
@@ -1279,7 +1288,13 @@ func TestReport23ARemovalInTheLookThatListsADirectoryAgain(t *testing.T) {
 	r.sh("m", 0o755)
 	r.rm("k.md")
 	r.looks(4)
-	if sent := r.sentOf(); sent == nil || sent["k.md"] != "" || len(r.sentWith("SECRET")) > 0 || !r.ledger(r.personal).Held["m/s.md"] {
+	if l := r.ledger(r.personal); r.sentOf() != nil || !l.marks("k.md") || !l.Held["m/s.md"] {
+		t.Errorf("sent %v; %s", r.sentOf(), r.statusLines())
+	}
+	r.rm("l.md") // m has been listed by then
+	r.cmd("mine", "k.md")
+	r.looks(3)
+	if sent := r.sentOf(); sent == nil || sent["k.md"]+sent["l.md"] != "" || len(r.sentWith("SECRET")) > 0 || !r.ledger(r.personal).Held["m/s.md"] {
 		t.Errorf("sent %v; %s", sent, r.statusLines())
 	}
 }

@@ -53,7 +53,8 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"With no file here, --mine REMOVES the file for the other PCs too.\n" +
 			"While another file waits whose name differs in case only, --mine ends the\n" +
 			"conflict and the file is held back with the other: the answer names the\n" +
-			"command that publishes.\n" +
+			"command that publishes. It is published at once where the configuration has a\n" +
+			"file of this very name in its place here.\n" +
 			"With --mine a file that is another name (a hard link) of one that still waits is\n" +
 			"made a file of its own. Its permission bits come with it; its access control\n" +
 			"list, extended attributes, owner and group do not.\n\n" +
@@ -127,8 +128,10 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"files it left out. A path that is also in conflict or uncertain is not added:\n" +
 			"'config resolve' says which side of it stays, and lets go of it too. Nor is a\n" +
 			"path below one that is uncertain, which is to be resolved first; nor one that\n" +
-			"may be in a directory that cannot be listed; nor a directory with something in\n" +
-			"it that the Worker has not shown yet.\n\n" +
+			"may be in a directory that cannot be listed; nor another name of a file that\n" +
+			"waits, before the Worker has looked at it. --all also leaves out a directory\n" +
+			"with something in it that the Worker has not shown yet: name that directory to\n" +
+			"add it with all that is in it.\n\n" +
 			"Files whose names differ in case only wait together, and one alone is not\n" +
 			"added: a revision holds one of them. Name both (the first by name is published,\n" +
 			"'config status' shows the other with path.case_conflict), or move one of them\n" +
@@ -397,7 +400,7 @@ func resolved(in configsync.Resolved, p string, mine bool) string {
 func holds(c configsync.Conflict, u configsync.UncertainPath) string {
 	switch {
 	case u.NoFile:
-		return "what stands there is no plain file"
+		return unreadHere
 	case c.Mine == "" && c.Theirs == "":
 		return "no file here, and the configuration has none"
 	case c.Mine == "":
@@ -410,8 +413,8 @@ func holds(c configsync.Conflict, u configsync.UncertainPath) string {
 	return "this PC holds something else than the configuration has"
 }
 
-// unreadHere is what the status says of this PC's side of a conflict while the
-// Worker cannot see it.
+// unreadHere is what the status says of this PC's side of a conflict, or of what is
+// uncertain, while the Worker cannot see it.
 const unreadHere = "what stands here is no plain file or cannot be read"
 
 // side says what one side of a conflict did with the file.

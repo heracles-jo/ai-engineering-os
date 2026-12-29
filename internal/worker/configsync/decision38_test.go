@@ -20,6 +20,7 @@ type world38 struct {
 	*row23
 	before map[string]string // the words of the record, by name
 	disk   map[string]string
+	links  map[string]string // the names of one file
 }
 
 func words38(l ledger) map[string]string {
@@ -50,8 +51,13 @@ func newWorld38(t *testing.T) *world38 {
 		r.wr(p, "text of "+p+"\n")
 	}
 	must23(t, os.Link(r.path("personal/o.md"), r.path("personal/x.md")))
+	r.wr("g/1.md", "text of g/1.md\n")
+	r.wr("w1.md", "text of w1.md\n")
+	must23(t, os.Remove(r.path("personal/k/1.md")))
+	must23(t, os.Link(r.path("personal/w1.md"), r.path("personal/k/1.md")))
 	r.sh("m", 0o300)
 	r.sh("k", 0o300)
+	r.sh("g", 0o300)
 	r.peer("c.md", "BASE\n", "e.md", "BASE\n")
 	r.looks(3)
 	r.wr("c.md", "text of c.md\n")
@@ -62,10 +68,36 @@ func newWorld38(t *testing.T) *world38 {
 	must23(t, r.mark(r.personal, map[string]conflict{"u.md": {}, "w": {}}, &l))
 	r.wr("u.md", "text of u.md\n")
 	r.wr("w/a.md", "text of w/a.md\n")
+	r.sh("g", 0o755)
 	r.looks(2)
-	r.sh("k", 0o755) // and no look has seen that
+	// And no look has seen this: a directory that can be listed again, with another name of
+	// a file that waits; one more in a directory that was listed; and one that waits by another
+	// case of its name.
+	r.sh("k", 0o755)
+	must23(t, os.Link(r.path("personal/w1.md"), r.path("personal/g/2.md")))
+	if !insensitive(t) {
+		r.mkdir("P")
+		must23(t, os.Link(r.path("personal/w1.md"), r.path("personal/P/o.md")))
+	}
 	r.nothingPublished()
-	return &world38{r, words38(r.ledger(r.personal)), r.filesHere()}
+	return &world38{r, words38(r.ledger(r.personal)), r.filesHere(), r.linksHere()}
+}
+
+// linksHere are the names of each file that has more than one.
+func (r *row23) linksHere() map[string]string {
+	r.t.Helper()
+	by, out := map[string][]string{}, map[string]string{}
+	for _, p := range slices.Sorted(maps.Keys(r.filesHere())) {
+		if info, err := os.Lstat(r.path("personal/" + p)); err == nil { // (not in m)
+			by[fileID(info)] = append(by[fileID(info)], p)
+		}
+	}
+	for _, names := range by {
+		if len(names) > 1 {
+			out[names[0]] = strings.Join(names, " ")
+		}
+	}
+	return out
 }
 
 func (r *row23) filesHere() map[string]string {
@@ -88,12 +120,12 @@ type command38 struct {
 func commands38(t *testing.T) []command38 {
 	out := []command38{
 		{"add", []string{"o.md"}}, {"add", []string{"x.md"}}, {"add", []string{"o.md", "x.md"}},
-		{"add", []string{"d/h.md"}}, {"add", []string{"h.md"}}, {"add", []string{"p/o.md"}}, {"add", []string{"k"}},
+		{"add", []string{"d/h.md"}}, {"add", []string{"h.md"}}, {"add", []string{"p/o.md"}}, {"add", []string{"k"}}, {"add", []string{"g"}},
 		{"add", []string{"m"}}, {"add", []string{"c.md"}}, {"add", []string{"u.md"}}, {"add", []string{"w/a.md"}},
 		{"add", []string{"p/o.md", "nothing.md"}}, {"add", nil},
 	}
 	if !insensitive(t) {
-		out = append(out, command38{"add", []string{"h.md", "H.md"}}, command38{"add", []string{"d/h.md", "D/h.md"}}, command38{"add", []string{"O/x.md"}})
+		out = append(out, command38{"add", []string{"h.md", "H.md"}}, command38{"add", []string{"d/h.md", "D/h.md"}}, command38{"add", []string{"O/x.md"}}, command38{"add", []string{"p/o.md", "P/o.md"}})
 	}
 	for _, p := range []string{"c.md", "e.md", "u.md", "w", "w/a.md", "o.md", "h.md", "m"} {
 		out = append(out, command38{"--mine", []string{p}}, command38{"--theirs", []string{p}})
@@ -152,6 +184,9 @@ func (w *world38) nothingElse(c command38, did bool) {
 		if told := did && c.covers(p, w.before); !told && after[p] != words {
 			w.t.Errorf("%s waited as %q, and does now as %q", p, words, after[p])
 		}
+	}
+	if links := w.linksHere(); !did && !maps.Equal(links, w.links) {
+		w.t.Errorf("one file were %v, and are %v", w.links, links)
 	}
 	// And one that says it is done did what it was told, whatever failed meanwhile.
 	if did && c.names != nil && !slices.ContainsFunc(c.names, func(p string) bool { return w.before[p] != "" && after[p] != w.before[p] }) {

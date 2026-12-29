@@ -116,8 +116,8 @@ func (t tree) aliases(l ledger) (map[string]bool, error) {
 		if !l.inPlace(p) || !l.undecided(p) {
 			continue
 		}
-		if _, err := t.lstat(p); err != nil {
-			continue // nothing is there, or nobody can tell
+		if info, err := t.lstat(p); err != nil || !info.Mode().IsRegular() {
+			continue // no file is there, or nobody can tell
 		}
 		how, err := sp.of(p)
 		if err != nil {

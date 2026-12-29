@@ -410,6 +410,9 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 			return Added{}, err
 		}
 		if _, there := files[p]; !d.l.Held[p] && !(there && holds(p)) {
+			if err := d.l.notPut(p); err != nil {
+				return Added{}, err
+			}
 			return Added{}, fmt.Errorf("configsync: %s is not a file that is held back", p)
 		}
 		added = append(added, p)
@@ -445,7 +448,7 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 		case d.l.waits(p):
 			why = "it is below a path that waits for a decision, or is that path under another spelling: see 'config status', and resolve the path it shows first"
 		case d.l.Unplaced[p]:
-			why = "a revision has a file by this name, and no look has said what that means for the one here: let the Worker look at it"
+			why = "a revision has a file by this name, and no look has said what that means for the one here: let the Worker look at it (a directory that is here stays, and that file is not put: move the directory out, or give it another name)"
 		}
 		if why != "" {
 			if err := leave(p, fmt.Errorf("configsync: %s is not added: %s", p, why)); err != nil {
@@ -453,38 +456,23 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 			}
 		}
 	}
-	let, err := d.lets(added)
-	for ; err == nil && len(let.unseen)+len(let.beside)+len(let.unshown) > 0; let, err = d.lets(added) {
-		against := maps.Clone(let.beside)
-		maps.Copy(against, let.unshown)
-		maps.Copy(against, let.unseen)
+	var let letting
+	var shared map[string]string // by path, what it holds
+	who := d.t.whoWaits(&d.l)
+	for { // one that is left out may be what let another go: all is asked again (R24-L1)
+		var err error
+		if let, err = d.lets(added); err != nil {
+			return Added{}, err
+		}
+		against := let.against()
+		if len(against) == 0 {
+			shared, against = d.shared(added, who)
+		}
+		if len(against) == 0 {
+			break
+		}
 		for _, p := range slices.Sorted(maps.Keys(against)) {
 			if err := leave(p, fmt.Errorf("configsync: %s is not added: %s", p, against[p])); err != nil {
-				return Added{}, err
-			}
-		}
-	}
-	if err != nil {
-		return Added{}, err
-	}
-	along := map[string]bool{}
-	for _, p := range added {
-		along[p] = true
-	}
-	shared := map[string]string{} // by path, what it holds
-	who := d.t.whoWaits(&d.l)
-	for _, p := range slices.Clone(added) {
-		_, name, err := d.t.besides(p, along, who)
-		if err == nil && name != "" {
-			var now string
-			if now, err = d.t.here(p); err == nil && (now == unsafe || now == absent) {
-				err = errors.New("it cannot be read as a file of this name")
-			} else if err == nil {
-				shared[p] = now
-			}
-		}
-		if err != nil {
-			if err := leave(p, fmt.Errorf("configsync: %s is not added: whether it is another name of a file that waits cannot be told: %w", p, err)); err != nil {
 				return Added{}, err
 			}
 		}
@@ -503,6 +491,28 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 	return Added{Paths: added, Own: slices.Sorted(maps.Keys(shared))}, left
 }
 
+// shared are those of names that have another name which waits and is none of them, with what
+// they hold; and against, those of which that cannot be told, with why.
+func (d *desk) shared(names []string, who waiting) (holds, against map[string]string) {
+	holds, against = map[string]string{}, map[string]string{}
+	along := map[string]bool{}
+	for _, p := range names {
+		along[p] = true
+	}
+	for _, p := range names {
+		_, name, err := d.t.besides(p, along, who)
+		if err == nil && name != "" {
+			if holds[p], err = d.t.here(p); err == nil && (holds[p] == unsafe || holds[p] == absent) {
+				err = errors.New("it cannot be read as a file of this name")
+			}
+		}
+		if err != nil {
+			against[p] = "whether it is another name of a file that waits cannot be told: " + err.Error()
+		}
+	}
+	return holds, against
+}
+
 // letting is what it takes to let go of some names of a record (desk.lets).
 type letting struct {
 	// goes ends the words at the names it is given. What waits by one may have any other case
@@ -515,6 +525,14 @@ type letting struct {
 	// where it went (survey). beside: something waits on by another name of its
 	// class, of which a revision holds one. unshown: no look has said yet what is in it.
 	unseen, beside, unshown map[string]string
+}
+
+// against is all of that, of each name one.
+func (l letting) against() map[string]string {
+	out := maps.Clone(l.beside)
+	maps.Copy(out, l.unshown)
+	maps.Copy(out, l.unseen)
+	return out
 }
 
 // lets is what a command does that ends that something waits by names, and the one place that
@@ -738,6 +756,9 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 	if err != nil {
 		return Resolved{}, err
 	}
+	if err := d.l.notPut(p); err != nil && !conflicting && !waits && !d.l.Held[p] && (now == absent || now == unsafe) {
+		return Resolved{}, err
+	}
 	goes := func(l *ledger, _ ...string) { l.settled(p) }
 	if d.l.Kind == "user" && (conflicting || waits) {
 		let, err := d.lets([]string{p})
@@ -867,6 +888,9 @@ func (d *desk) release(files map[string]string, let func(l *ledger)) error {
 	var c []change
 	of := map[string]string{}
 	for _, p := range slices.Sorted(maps.Keys(files)) {
+		if !d.l.undecided(p) { // the journal could not tell whether this ended (journal.ended; R24-M1)
+			return fmt.Errorf("configsync: %s is another name of a file that waits, and the Worker has not looked at it yet: let it look, see 'config status', then try again", p)
+		}
 		if next.undecided(p) {
 			return fmt.Errorf("configsync: %s would still wait: the record could not say that this is done", p)
 		}
