@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -33,12 +34,17 @@ import (
 //     name (aWhollyDifferentName). An edit of a file that the revision has is no such text.
 //   - A command that says that a file goes out does not leave it held.
 //   - What a command for everything lets go of was shown before.
+//   - One that says it failed has changed nothing that waits, and no file is another one for it;
+//     and one that was stopped has done all of it, or nothing once the Worker has looked.
 //   - Nothing of a revision is put in a directory that waits, whatever its case.
 //   - No name is both said to wait and to be the revision's file in place.
 //   - What waits is shown. What a revision has is here, or its name is shown.
 //   - No text is lost, and no file goes from the other PCs because it was moved to where
 //     it waits.
 //   - Commands that there are bring the user out of whatever came of it.
+//
+// They go on a volume that tells cases apart and on one that does not: there a file has the
+// name that a list of its directory gives.
 type step29 struct {
 	do   string
 	a, b string
@@ -55,12 +61,146 @@ var (
 	// what waits from the start, and what its user writes over a file of the revision
 	texts29 = []string{"S1!", "S2!", "E1!", "E2!", "S3!"}
 	dirs29  = []string{"d", "D", "m", "M"}
+	// names below one that waits, or that may: a directory that nobody listed yet, or one that
+	// is made where a file waits
+	below29 = []string{"m/q.md", "M/q.md", "d/q.md", "h.md/q.md", "H.md/q.md", "k.md/q.md", "K.md/q.md"}
+	into29  = map[string][]string{"S1!": {"h.md/s.md", "H.md/s.md"}, "S2!": {"d/h.md/s.md", "d/H.md/s.md"}, "S3!": {"m/s.md/s.md", "m/S.md/s.md"}}
+	how29   = []string{"fails", "stops", "cannot write"}
 )
+
+// scene29 are steps that belong together, for what no walk of single steps comes to: what a
+// review found, and its neighbours. Any of them may be left out, and others come between.
+func scene29(r *rand.Rand) (out []step29) {
+	of := func(from ...string) string { return from[r.IntN(len(from))] }
+	is := func(do, a, b string, n int) { out = append(out, step29{do, a, b, n}) }
+	looks := func(n int) {
+		for range n {
+			is("look", "", "", 0)
+		}
+	}
+	saved := func(text string) {
+		if k := r.IntN(4); k < 2 {
+			is("save", text, []string{"in place", "by rename"}[k], 0)
+		}
+	}
+	how := func() (string, int) {
+		if r.IntN(3) == 0 {
+			return "", r.IntN(60)
+		}
+		return of(how29...), 100*(1+r.IntN(90)) + r.IntN(60)
+	}
+	switch r.IntN(6) {
+	case 0: // moved below a name that waits, when that can be listed again or is a directory since
+		if d := of("m", "m", "d", "h.md"); strings.HasSuffix(d, ".md") {
+			is("mv", "S1!", of("H.md", "h.md/s.md"), 0)
+			is("mv", "Q!", of("h.md/q.md", "H.md/q.md"), 0)
+		} else {
+			if r.IntN(3) == 0 {
+				is("mv", "Q!", d+"/q.md", 0)
+				looks(1)
+			}
+			is("chmod", d, "", 0o755)
+			is("mv", "Q!", of(d+"/q.md", d+"/q.md", strings.ToUpper(d)+"/q.md", "m/s.md"), 0)
+		}
+		saved("Q!")
+		if r.IntN(3) == 0 {
+			is("restart", "", "", 0)
+		}
+		looks(2)
+	case 1: // resolved, and moved before a look
+		if r.IntN(3) == 0 {
+			is("peer", "q none", "", r.IntN(1<<20))
+			looks(2)
+			is("put", "q.md", "Q!", 0)
+		} else {
+			is("save", "Q!", of("in place", "by rename"), 0)
+			if r.IntN(2) == 0 {
+				is("peer", "q none", "", r.IntN(1<<20))
+				looks(2)
+			}
+		}
+		is("peer", "q other", "", r.IntN(1<<20))
+		looks(2)
+		if h, n := how(); r.IntN(4) == 0 {
+			is("mine", "q.md", h, n)
+		} else {
+			is("mine", "q.md", "", 0)
+		}
+		is("mv", "Q!", of("h.md", "h.md", "H.md", "d/h.md", "m/s.md", "m/q.md", "h.md/q.md"), 0)
+		saved("Q!")
+		looks(2)
+	case 2: // a second name of what waits, where no look has seen it, and a command that names it
+		text := of(texts29...)
+		at := of("m/l.md", "d/l.md", "H.md", "h.md", "d/H.md", "K.md", "m/S.md")
+		if r.IntN(3) == 0 {
+			is("chmod", of("m", "d"), "", 0o300)
+			looks(1)
+		}
+		is("ln", text, at, 0)
+		if r.IntN(3) == 0 {
+			looks(1)
+		}
+		is("chmod", of("m", "m", "d"), "", 0o755)
+		if d, _, below := strings.Cut(at, "/"); below && r.IntN(4) > 0 {
+			h, n := how()
+			is("add", d, h, n)
+		} else {
+			h, n := how()
+			is("add", of("class", "class", "all"), h, n)
+		}
+		looks(2)
+	case 3: // in conflict with a file of another PC, and moved into a directory of its name
+		g := []string{"S1!", "S2!", "S3!"}[r.IntN(3)]
+		n := r.IntN(1 << 20)
+		is("peer", "", "", n)
+		looks(2)
+		is("mv", g, of(into29[g]...), 0)
+		if r.IntN(2) == 0 {
+			looks(1)
+		}
+		h, k := how()
+		is(of("mine", "mine", "theirs", "add"), "conflict", h, k)
+		if r.IntN(2) == 0 {
+			looks(1)
+		}
+		is("peer", "none", "", n)
+		looks(3)
+	case 4: // two names of one class, and one of them cannot be read
+		g := names29[r.IntN(2)]
+		is("put", of(g...), "new", 0)
+		is("ln", of(texts29...), of(g...), 0)
+		looks(r.IntN(3))
+		is("dark", of(g...), "", 0)
+		h, n := how()
+		is("add", of("all", "all", "class"), h, n)
+		looks(2)
+	default: // a file that cannot be read, moved and named
+		text := of("Q!", "Q!", "S1!", "S2!", "E1!")
+		is("dark", text, "", 0)
+		if text == "Q!" {
+			is("mv", text, of("h.md", "H.md", "d/h.md", "m/q.md", "h.md/q.md"), 0)
+		} else {
+			is("mv", text, of(names29[slices.Index(texts29, text)]...), 0)
+		}
+		looks(1 + r.IntN(2))
+		if r.IntN(2) == 0 {
+			is("light", "", "", 0)
+		}
+		looks(1)
+	}
+	return out
+}
 
 func steps29(r *rand.Rand) []step29 {
 	var out []step29
 	is := func(do, a, b string, n int) { out = append(out, step29{do, a, b, n}) }
 	of := func(from []string) string { return from[r.IntN(len(from))] }
+	how := func(pick int) (string, int) { // a command may fail, or stop, at one of its steps
+		if r.IntN(3) > 0 {
+			return "", pick
+		}
+		return of(how29), 100*(1+r.IntN(90)) + pick
+	}
 	content := func() string { return of([]string{"new", "new", "bin", "bin", "same1", "same2"}) }
 	is("start", of([]string{"m", "", ""}), "", 0)
 	if r.IntN(2) == 0 { // a removal that meets an edit
@@ -69,20 +209,32 @@ func steps29(r *rand.Rand) []step29 {
 		is("look", "", "", 0)
 	}
 	for range 14 + r.IntN(16) {
+		if r.IntN(12) == 0 {
+			for _, s := range scene29(r) {
+				if r.IntN(10) > 0 {
+					out = append(out, s)
+				}
+				if r.IntN(10) == 0 {
+					is("look", "", "", 0)
+				}
+			}
+			continue
+		}
 		g := r.IntN(len(names29))
-		switch k := r.IntN(50); {
+		switch k := r.IntN(55); {
 		case k < 8: // and what comes after a move: something else at the old name, a command that names it
 			is("mv", texts29[g], of(names29[g]), 0)
 			if r.IntN(2) == 0 {
 				is("fill", of([]string{"file", "file", "directory"}), content(), 0)
 			}
 			if r.IntN(3) == 0 {
-				is(of([]string{"add", "mine", "theirs"}), "that", "", 0)
+				h, n := how(0)
+				is(of([]string{"add", "mine", "theirs"}), "that", h, n)
 			}
 		case k < 10:
 			is("mvdir", of(dirs29), "", 0)
 		case k < 12:
-			is("mv", "Q!", of(all29), 0)
+			is("mv", "Q!", of(slices.Concat(all29, below29)), 0)
 			if r.IntN(3) == 0 {
 				is("save", "Q!", "by rename", 0)
 			}
@@ -99,9 +251,9 @@ func steps29(r *rand.Rand) []step29 {
 		case k < 26:
 			is("edit", "", "", r.IntN(2))
 		case k < 27:
-			is("save", of(texts29), of([]string{"in place", "by rename"}), 0)
+			is("save", of(append([]string{"Q!"}, texts29...)), of([]string{"in place", "by rename"}), 0)
 		case k < 28:
-			is("ln", of(texts29), "", 0)
+			is("ln", of(texts29), of([]string{"", "", "m/l.md", "d/l.md", of(all29)}), 0)
 		case k < 33:
 			is("peer", "", of([]string{"", "", "without k", "with x"}), r.IntN(1<<20))
 		case k < 40:
@@ -115,13 +267,29 @@ func steps29(r *rand.Rand) []step29 {
 		case k < 45:
 			is("restart", "", "", 0)
 		case k < 46:
-			is("add", "all", "", 0)
+			h, n := how(0)
+			is("add", "all", h, n)
 		case k < 48:
-			is("add", "", "", r.IntN(60))
+			h, n := how(r.IntN(60))
+			is("add", of([]string{"", "", "class", "m", "d"}), h, n)
 		case k < 49:
-			is("mine", "", "", r.IntN(60))
+			h, n := how(r.IntN(60))
+			is("mine", "", h, n)
+		case k < 50:
+			h, n := how(r.IntN(60))
+			is("theirs", "", h, n)
+		case k < 51:
+			is("dark", of(slices.Concat(texts29, []string{"Q!"}, all29)), "", 0)
+		case k < 52:
+			is("light", "", "", 0)
+		case k < 54:
+			if s := []string{"S1!", "S2!", "S3!"}[r.IntN(3)]; r.IntN(2) == 0 {
+				is("mv", s, of(into29[s]), 0)
+			} else {
+				is("peer", of([]string{"q other", "q none"}), of([]string{"", "without k"}), r.IntN(1<<20))
+			}
 		default:
-			is("theirs", "", "", r.IntN(60))
+			is("mine", "conflict", "", r.IntN(60))
 		}
 	}
 	return out
@@ -141,15 +309,26 @@ type walk29 struct {
 	near  map[string]string // what let go of another case of the name a text had
 	links map[string]string // a second name its user gave a text, that no look has seen beside the first
 	other map[string]string // aWhollyDifferentName, for the look that runs
-	told  string            // a path of which --mine has just said that it goes out
-	news  bool              // another PC published, and no look has ended since
-	rev   map[string]string // what the other PCs have
-	safe  map[string]bool   // contents that were in a revision, or that the user gave away
+	// The name a text was moved to last, where the status showed it waiting by the name it had,
+	// and nothing it showed speaks for the new one.
+	renamed map[string]string
+	told    []string          // the paths of which a command has just said that they go out
+	then    map[string]bool   // what waited after that
+	news    bool              // another PC published, and no look has ended since
+	rev     map[string]string // what the other PCs have
+	safe    map[string]bool   // contents that were in a revision, or that the user gave away
 	// Q! : seen in place by the look before, moved from there, and a look has written that
 	seen, moved, said bool
+	over              bool            // something else was at q.md as the last look ended, and nobody has asked about q.md
 	anew              bool            // Q! was seen in place, and is another file since: saved by a rename
+	fresh             bool            // Q! is at a name below a marked one, where the look before saw nothing
+	one               bool            // the volume takes names that differ in case for one
 	asked             map[string]bool // ordinary files that wait for a command
 	counts            map[string]int
+	listed            map[string]bool   // the directories that the last look could list
+	had               map[string]bool   // the names there were then
+	dark              map[uint64]string // what the files hold that cannot be read
+	owed              map[string]uint64 // the files with more than one name, and a command was stopped
 }
 
 func (w *walk29) say(f string, a ...any) { w.log = append(w.log, fmt.Sprintf(f, a...)) }
@@ -166,16 +345,38 @@ func (w *walk29) wrong(kind, f string, a ...any) {
 // its name and is there by a wholly different one for a removal and a new file (ADR-016,
 // decision 2, lines 21 and 22), and so it goes out, by that name and in that look; no word of
 // the record and nothing the Worker saw tells the two apart. After it the text is what the
-// status says of it, as any other. (Here only a second name (ln) is of no class.) ADR-037,
-// limit 41: owner decision 38 accepts a waiting file that gets such a name, for a time.
+// status says of it, as any other. (Here that is a second name (ln), and what waited by its own
+// name in a directory m/s.md and is moved to m/S.md: renamed.) ADR-037, limit 41: owner decision
+// 38 accepts a waiting file that gets such a name, for a time.
 func (w *walk29) aWhollyDifferentName() (names map[string]string) {
 	names = map[string]string{}
 	for text, name := range w.links {
-		if slices.Equal(w.at(text), []string{name}) {
+		if slices.Equal(w.at(text), []string{name}) && !w.speaksOf(name) {
+			names[text] = name
+		}
+	}
+	for text, name := range w.renamed {
+		if slices.Equal(w.at(text), []string{name}) && !w.speaksOf(name) {
 			names[text] = name
 		}
 	}
 	return names
+}
+
+// speaksOf says that something waits by p, or by another case of it, or by a directory above in
+// any case, but for one of that very name that a look has listed: what comes there later is
+// as any new file.
+func (w *walk29) speaksOf(p string) bool {
+	waits, _ := w.shown()
+	why, rec := w.statusOf(w.personal).Unsynced, w.record()
+	for q := range waits {
+		for _, at := range upTo(p) {
+			if strings.EqualFold(q, at) && !w.bothChanged(q) && (q != at || at == p || rec.Uncertain[q] != nil || why[q] != whyCase) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 type record29 struct {
@@ -246,8 +447,83 @@ func (w *walk29) open(do func()) {
 }
 
 func (w *walk29) disk() (out map[string]string) {
-	w.open(func() { out = filesBelow(w.t, w.path("personal")) })
+	w.open(func() { out = w.below("") })
 	return out
+}
+
+// below are the files in the directory d and what they hold, also those that cannot be read.
+func (w *walk29) below(d string) map[string]string {
+	out, in := map[string]string{}, w.path("personal")
+	if err := filepath.WalkDir(filepath.Join(in, d), func(p string, e fs.DirEntry, err error) error {
+		if err != nil || !e.Type().IsRegular() {
+			return err
+		}
+		raw, err := os.ReadFile(p)
+		if errors.Is(err, fs.ErrPermission) {
+			raw, err = []byte(w.dark[inode29(p)]), nil
+		}
+		out[strings.TrimPrefix(p, in+"/")] = string(raw)
+		return err
+	}); err != nil {
+		w.t.Fatal(err)
+	}
+	return out
+}
+
+// inode29 says which file is at the path, 0 for none.
+func inode29(path string) uint64 {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return 0
+	}
+	st, _ := info.Sys().(*syscall.Stat_t)
+	return st.Ino
+}
+
+func (w *walk29) isDark(p string) bool {
+	info, err := os.Lstat(w.path("personal/" + p))
+	return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o400 == 0
+}
+
+// linked are the names of the files that have more than one, with the file.
+func (w *walk29) linked() map[string]uint64 {
+	out, n := map[string]uint64{}, map[uint64]int{}
+	on := w.disk()
+	w.open(func() {
+		for p := range on {
+			if !own29(p) {
+				out[p] = inode29(w.path("personal/" + p))
+				n[out[p]]++
+			}
+		}
+	})
+	maps.DeleteFunc(out, func(_ string, id uint64) bool { return n[id] < 2 })
+	return out
+}
+
+// split says that a name of linked is another file by now, though it waits as before.
+func (w *walk29) split(linked map[string]uint64, but string) {
+	rec := w.record()
+	w.open(func() {
+		for p, id := range linked {
+			if now := inode29(w.path("personal/" + p)); p != but && now != 0 && now != id && (rec.Held[p] || rec.Conflicts[p] != nil || rec.Uncertain[p] != nil) {
+				w.wrong("split", "%s waits, and is no more the file it was, which had another name", p)
+			}
+		}
+	})
+}
+
+// as is the name in names that is p, on a volume that takes two cases for one; else p.
+func (w *walk29) as(p string, names map[string]string) string {
+	if _, is := names[p]; is || !w.one {
+		return p
+	}
+	for q := range names {
+		if strings.EqualFold(p, q) {
+			return q
+		}
+	}
+	return p
 }
 
 func own29(p string) bool { return strings.HasPrefix(p, ".aeos") }
@@ -322,8 +598,12 @@ func (w *walk29) judge(ended bool) {
 		sees := slices.ContainsFunc(w.at("Q!"), func(p string) bool { return !w.shut(p) }) // else it is as if it had gone from here
 		if at := w.at("Q!"); len(at) > 0 && w.record().Conflicts[at[0]] != nil {
 			sees = false // another PC has a file there: ADR-037, item 20
+		} else if len(at) > 0 && w.isDark(at[0]) && !w.speaksOf(at[0]) && !w.record().Held[at[0]] {
+			sees = false // it cannot be read, and nothing waits by its name: the same
+			w.counts["not asked: Q! cannot be read, and is where nothing waits"]++
 		}
-		if w.moved && sees && !w.free["Q!"] && !w.gone["Q!"] && !slices.ContainsFunc(slices.Collect(maps.Values(files)), func(c string) bool { return strings.Contains(c, "Q!") }) && strings.Contains(w.rev["q.md"], "Q!") {
+		_, still := files["q.md"] // another file that its user put there: an ordinary save, and no removal
+		if w.moved && sees && !still && !w.free["Q!"] && !w.gone["Q!"] && !slices.ContainsFunc(slices.Collect(maps.Values(files)), func(c string) bool { return strings.Contains(c, "Q!") }) && strings.Contains(w.rev["q.md"], "Q!") {
 			w.wrong("removed", "q.md went from the other PCs, and is at %v", w.at("Q!"))
 		}
 		w.rev = files
@@ -345,13 +625,22 @@ func (w *walk29) judge(ended bool) {
 			w.wrong("not shown", "%s waits", p)
 		}
 	}
-	if w.told != "" && ended {
-		if _, conflicting := rec.Conflicts[w.told]; rec.Held[w.told] && !conflicting {
-			w.wrong("not told", "%s is held, and --mine said that it goes out", w.told)
-		}
-		w.told = ""
-	}
 	if ended {
+		for _, p := range w.told {
+			if _, conflicting := rec.Conflicts[p]; rec.Held[p] && !conflicting {
+				if slices.ContainsFunc(inOrder(waits), func(q string) bool {
+					return q != p && !w.then[q] && !rec.Held[q] && slices.ContainsFunc(upTo(p), func(at string) bool { return strings.EqualFold(at, q) })
+				}) {
+					w.counts["not asked: another name of its class is to be decided since the command"]++
+					continue
+				}
+				w.wrong("not told", "%s is held, and the command said that it goes out", p)
+			}
+		}
+		if w.told = nil; w.owed != nil {
+			w.split(w.owed, "")
+			w.owed = nil
+		}
 		w.news = false
 		for text := range w.other {
 			w.waits[text] = false
@@ -369,7 +658,7 @@ func (w *walk29) judge(ended bool) {
 			hit := slices.ContainsFunc(upTo(p), func(d string) bool { return waits[d] })
 			// Changed here and there, and the revision has it: a file of the scope in conflict.
 			// Renamed by its user, it goes when the old name is resolved, as any that is.
-			if both := strings.HasPrefix(text, "E") && w.rev[p] != "" && !rec.Held[p] && rec.Uncertain[p] == nil; both {
+			if both := strings.HasPrefix(text, "E") && w.bothChanged(p) && !rec.Held[p] && rec.Uncertain[p] == nil; both {
 				w.waits[text] = w.waits[text] && !ended
 			} else if hit && !w.free[text] && text != "Q!" {
 				w.waits[text] = true
@@ -387,7 +676,7 @@ func (w *walk29) judge(ended bool) {
 	}
 	if ended {
 		for text, name := range w.links {
-			if slices.ContainsFunc(w.at(text), func(p string) bool { return p != name && !w.shut(p) }) {
+			if !w.shut(name) && slices.ContainsFunc(w.at(text), func(p string) bool { return p != name && !w.shut(p) }) {
 				delete(w.links, text)
 			}
 		}
@@ -398,7 +687,7 @@ func (w *walk29) judge(ended bool) {
 			}
 		}
 		for p := range w.rev {
-			if _, any := on[p]; !any && named[p] && !w.shut(p) && !w.asked["the other PC's "+p] {
+			if _, any := on[w.as(p, on)]; !any && named[p] && !w.shut(p) && !w.asked["the other PC's "+p] {
 				w.asked["the other PC's "+p] = true
 				w.counts["another PC's file is not put"]++
 			}
@@ -449,8 +738,8 @@ func (w *walk29) look(how string, n int) {
 			continue
 		}
 		for _, at := range w.at(text) {
-			if now.Held[at] || now.Conflicts[at] != nil || now.Uncertain[at] != nil {
-				continue
+			if now.Held[at] || now.Conflicts[at] != nil || now.Uncertain[at] != nil || !strings.EqualFold(filepath.Dir(at), "m") {
+				continue // (a second name of it is elsewhere, and says nothing of that directory)
 			}
 			dir := strings.ToLower(filepath.Dir(at))
 			for p := range after {
@@ -471,16 +760,103 @@ func (w *walk29) look(how string, n int) {
 		}
 	}
 	if stopped {
-		w.seen, w.anew = false, false // it is another Worker now
-		if !w.said {
-			w.moved = false
-		}
+		w.starts()
 	} else if ended {
 		w.seen, w.anew = inQ && strings.Contains(after["q.md"], "Q!") && w.inPlace("q.md"), false
 		// (Not of a file that this look could not come by.)
 		w.said = w.moved && (w.said || slices.ContainsFunc(w.at("Q!"), func(p string) bool { return !w.shut(p) }))
+		w.stood()
+		w.fresh = false
+		w.listed, w.had = map[string]bool{}, map[string]bool{}
+		for p := range after {
+			w.had[p] = !w.shut(p)
+		}
+		w.open(func() {
+			_ = filepath.WalkDir(w.path("personal"), func(p string, e fs.DirEntry, err error) error {
+				if d := strings.TrimPrefix(p, w.path("personal")+"/"); err == nil && e.IsDir() {
+					w.listed[d] = true
+				}
+				return nil
+			})
+		})
+		maps.DeleteFunc(w.listed, func(d string, _ bool) bool { return w.shut(d + "/x") })
 	}
 	w.judge(ended)
+}
+
+// stood: a look has ended, Q! was moved to where it waits, no look has asked about q.md yet,
+// and something else is at that name. The look saw where Q! is, and had no name that is gone to
+// say it of. If it is another file, that one is what the Worker remembers of q.md now; if it is
+// not, the Worker still remembers Q!, and knows it as long as it runs and Q! is that file. This
+// is limit 28 (h) and (i) of ADR-037, asked of the owner, and only this: what stands there and is
+// gone again before a look ends hides nothing, nor what comes when q.md has been asked about.
+func (w *walk29) stood() {
+	if w.over = false; !w.moved || w.record().Uncertain["q.md"] != nil {
+		return
+	}
+	info, err := os.Lstat(w.path("personal/q.md"))
+	if err != nil || strings.Contains(w.disk()["q.md"], "Q!") {
+		return
+	}
+	if w.said, w.over = false, true; info.Mode().IsRegular() {
+		w.moved = false
+		w.counts[letH29]++
+	}
+}
+
+const (
+	letH29 = "not asked: another file was where Q! had been, as a look came by"
+	letI29 = "not asked: something was where Q! had been as a look came by, and then the Worker could not know Q!"
+)
+
+// starts: it is another Worker now, which remembers nothing.
+func (w *walk29) starts() {
+	if w.moved && w.over && !w.said {
+		w.counts[letI29]++
+	}
+	if w.seen, w.anew, w.fresh = false, false, false; !w.said {
+		w.moved = false
+	}
+}
+
+// moves says what the next look can know of Q!, which was moved to the name b, where there was
+// something (any) or not.
+//
+// It comes where it waits only for another case of the name, or for one of a directory; or at
+// a name that was empty when a look last said what is there; or below one that waits and that no
+// look has listed yet as a directory: the record says so, and no removal goes alone, whatever
+// becomes of the file, and whoever looks. Below a marked name the record says nothing, and only
+// a Worker that has seen that there was nothing can tell (fresh). Else it is limit 28 of ADR-037,
+// and nobody can tell but by the file, where a look has seen it.
+func (w *walk29) moves(b string, any bool) {
+	waits, _ := w.shown()
+	why, rec := w.statusOf(w.personal).Unsynced, w.record()
+	own := waits[b] || rec.Held[b] // also one that nobody could look at
+	known, marked := false, false
+	for _, at := range upTo(b) {
+		known = known || !any && rec.emptyWhenMarked(at)
+		for q := range waits {
+			if !own && q != at && strings.EqualFold(q, at) && !w.bothChanged(q) {
+				known = known || !any
+			}
+		}
+		if at != b && rec.Uncertain[at] != nil {
+			marked = true
+		} else if at != b && (rec.Held[at] || rec.Conflicts[at] != nil && !w.bothChanged(at)) && why[at] != whyCase {
+			known = true
+		}
+	}
+	w.over = false
+	switch own = (own || marked) && !w.inPlace(b); {
+	case known:
+		w.moved, w.said = true, true
+	case marked && !any && !w.had[b] && w.had != nil:
+		w.moved, w.said, w.fresh = true, false, true
+	case w.seen && own:
+		w.moved, w.said = true, false
+	case w.anew && own:
+		w.counts["not asked: a file saved by a rename, and moved before a look"]++
+	}
 }
 
 func (w *walk29) lets(paths []string, all bool, named map[string]bool) {
@@ -489,14 +865,18 @@ func (w *walk29) lets(paths []string, all bool, named map[string]bool) {
 		for _, at := range w.at(text) {
 			for _, p := range paths {
 				p = strings.TrimSuffix(p, "/")
-				if at != p && strings.EqualFold(at, p) {
+				if at != p && slices.ContainsFunc(upTo(at), func(d string) bool { return d != p && strings.EqualFold(d, p) }) {
 					w.near[text] = "-after a command for another case of its name"
 				}
 				switch {
 				case at == p && (!all || named[p]):
 					w.free[text] = true
+				case w.one && !all && strings.EqualFold(at, p): // the volume takes the two for one, and that is the file at p
+					w.free[text] = true
 				case strings.HasPrefix(at, p+"/") && !all && !w.shut(at):
 					w.free[text] = true
+				case all && text == "Q!" && at != p && w.listed[p]: // goes out by itself: it is new in a directory that a look has listed
+					w.counts["not asked: it is new in a directory that was listed"]++
 				case all && !w.free[text] && !named[at] && (at == p || strings.HasPrefix(at, p+"/")):
 					w.wrong("unshown", "add --all let go of %s, and %s is there, which nothing showed", p, at)
 				}
@@ -505,14 +885,78 @@ func (w *walk29) lets(paths []string, all bool, named map[string]bool) {
 	}
 }
 
+// command does what a command does, at a desk of its own, and fails, stops or can write no
+// record from its step n on (how; n above 100, for the first steps). It says what that came to.
+func (w *walk29) command(how string, n int, do func(d *desk) error) error {
+	d, err := openDesk(context.Background(), w.stateDir)
+	if err != nil {
+		return err
+	}
+	d.close()
+	records, calls := filepath.Join(w.stateDir, "config", w.personal.ID), 0
+	_, err = w.commanded(func(string, string) error {
+		if calls++; how == "" || calls != n/100 {
+			return nil
+		}
+		switch how {
+		case "stops":
+			panic(crash{})
+		case "fails":
+			return errors.New("the disk said no")
+		}
+		return os.Chmod(records, 0o500)
+	}, do)
+	_ = os.Chmod(records, 0o700)
+	return err
+}
+
+const stopped29s = "stopped" // what env.commanded says of a command that was stopped
+
+// after says what is wrong with what a command left that was told names, and let go of the
+// paths, or failed (err). was and linked are the record and the files of before.
+func (w *walk29) after(names, paths []string, err error, was record29, linked map[string]uint64, theirs string) (let []string) {
+	rec := w.record()
+	if err == nil {
+		for _, p := range paths {
+			if p = strings.TrimSuffix(p, "/"); rec.Held[p] {
+				w.wrong("said done", "%s, and the record says that it is held", p)
+			}
+		}
+		return paths
+	}
+	same := func(a, b map[string]json.RawMessage) bool {
+		return slices.Equal(slices.Sorted(maps.Keys(a)), slices.Sorted(maps.Keys(b)))
+	}
+	same2 := maps.Equal(was.Held, rec.Held) && same(was.Conflicts, rec.Conflicts) && same(was.Uncertain, rec.Uncertain)
+	if stopped := err.Error() == stopped29s; stopped || w.journalLeft(w.personal) {
+		if w.owed = linked; !same2 && stopped { // all of it was done
+			for _, p := range names {
+				if was.Held[p] && !rec.Held[p] || was.Conflicts[p] != nil && rec.Conflicts[p] == nil || was.Uncertain[p] != nil && rec.Uncertain[p] == nil {
+					let = append(let, p)
+				}
+			}
+			return let
+		}
+	} else {
+		w.split(linked, theirs)
+	}
+	if !same2 && paths == nil {
+		w.wrong("failed", "the command failed, and what waits is another: held %v and %v, conflicts %v and %v, uncertain %v and %v", inOrder(was.Held), inOrder(rec.Held), inOrder(keys(was.Conflicts)), inOrder(keys(rec.Conflicts)), inOrder(keys(was.Uncertain)), inOrder(keys(rec.Uncertain)))
+	}
+	return paths
+}
+
 func (w *walk29) step(s step29) {
 	w.t.Helper()
 	if s.do != "look" || s.a != "" {
-		w.told = ""
+		w.told, w.owed = nil, nil
 	}
 	in := func(p string) string { return w.path("personal/" + p) }
 	holds := func(p string) (string, bool) {
 		b, err := os.ReadFile(in(p))
+		if errors.Is(err, fs.ErrPermission) {
+			b, err = []byte(w.dark[inode29(in(p))]), nil
+		}
 		return string(b), err == nil
 	}
 	pickOf := func(of map[string]bool, n int) string {
@@ -537,42 +981,47 @@ func (w *walk29) step(s step29) {
 			if info, err := os.Lstat(in(s.b)); err == nil && info.IsDir() {
 				return
 			}
-			was, any := holds(s.b)
-			if any && (ofUser29(was) && s.a != "Q!" || w.inPlace(s.b)) {
-				return
-			}
-			_ = os.MkdirAll(filepath.Dir(in(s.b)), 0o755)
-			from := at[0]
+			from, under := at[0], filepath.Dir(s.b)
 			if s.a == "Q!" && from != "q.md" {
 				return
 			}
-			if os.Rename(in(from), in(s.b)) != nil {
+			// (The volume may take the two for one: then it only gets another case.)
+			itself := w.one && strings.EqualFold(from, s.b)
+			was, any := holds(s.b)
+			if any && !itself && (ofUser29(was) && s.a != "Q!" || w.inPlace(w.as(s.b, w.disk()))) {
 				return
+			}
+			if from == under || w.one && strings.EqualFold(from, under) { // into a directory of its own name
+				if os.Rename(in(from), w.path("x")) != nil {
+					return
+				}
+				if err := errors.Join(os.Mkdir(in(under), 0o755), os.Rename(w.path("x"), in(s.b))); err != nil {
+					w.t.Fatal(err)
+				}
+			} else {
+				_ = os.MkdirAll(in(under), 0o755)
+				if os.Rename(in(from), in(s.b)) != nil {
+					return
+				}
+			}
+			if to := w.at(s.a); !slices.Contains(to, s.b) && len(to) > 0 { // it has the name there was
+				s.b = to[0]
 			}
 			w.say("mv %s %s", from, s.b)
 			w.that = from
+			if delete(w.renamed, s.a); s.a != "Q!" {
+				if waits, _ := w.shown(); waits[from] && !w.speaksOf(s.b) {
+					w.renamed[s.a] = s.b
+				}
+			}
 			if s.a == "Q!" {
 				for _, text := range texts29 { // its user gives that one away
 					w.gone[text] = w.gone[text] || strings.Contains(was, text)
 					w.safe[was] = true
 				}
-				waits, _ := w.shown()
-				rec := w.record()
-				own := waits[s.b] || rec.Held[s.b] // also one that nobody could look at
-				// It waits only for another case, or at a name that was empty when a look last said
-				// what is there: then no removal goes alone, whatever becomes of the file. Else it
-				// is limit 28, which decision 38 accepts, 2 (2).
-				if !any && (rec.emptyWhenMarked(s.b) || !own && slices.ContainsFunc(slices.Collect(maps.Keys(waits)), func(p string) bool {
-					return strings.EqualFold(p, s.b) && !w.bothChanged(p)
-				})) {
-					w.moved, w.said = true, true
-				} else if w.seen && own && !w.inPlace(s.b) {
-					w.moved, w.said = true, false
-				} else if w.anew && own && !w.inPlace(s.b) {
-					w.counts["not asked: a file saved by a rename, and moved before a look"]++
-				}
+				w.moves(s.b, any)
 			}
-			if w.inPlace(s.b) && w.record().Uncertain[s.b] == nil { // of the revision: an edit of that file
+			if rec := w.record(); !itself && w.inPlace(s.b) && rec.Uncertain[s.b] == nil && (rec.Conflicts[s.b] == nil || w.bothChanged(s.b)) { // of the revision: an edit of that file
 				w.free[s.a] = true
 			}
 		})
@@ -581,7 +1030,7 @@ func (w *walk29) step(s step29) {
 		if to == s.a {
 			to = strings.ToLower(s.a)
 		}
-		if _, err := os.Lstat(in(to)); err == nil {
+		if _, err := os.Lstat(in(to)); err == nil && !w.one {
 			return
 		}
 		for p := range w.disk() { // a name of the revision is an edit
@@ -594,23 +1043,42 @@ func (w *walk29) step(s step29) {
 		}
 	case "put":
 		w.n++
-		text := map[string]string{"new": fmt.Sprintf("new%d\n", w.n), "bin": "\x00bin\n", "same1": "same1\n", "same2": "same2\n"}[s.b]
+		text := map[string]string{"new": fmt.Sprintf("new%d\n", w.n), "bin": "\x00bin\n", "same1": "same1\n", "same2": "same2\n", "Q!": fmt.Sprintf("Q! own %d\n", w.n)}[s.b]
+		if s.b == "Q!" && len(w.at("Q!")) > 0 {
+			return
+		}
 		w.open(func() {
 			if _, err := os.Lstat(in(s.a)); err == nil {
 				return
 			}
 			if os.MkdirAll(filepath.Dir(in(s.a)), 0o755) == nil && os.WriteFile(in(s.a), []byte(text), 0o644) == nil {
 				w.say("write %q to %s", text, s.a)
-				w.moved = w.moved && s.a != "q.md" // an edit of that file
+				if s.b == "Q!" { // an edit of that file
+					w.moved, w.free["Q!"], w.gone["Q!"] = false, false, false
+				}
 			}
 		})
+	case "dark": // nobody can read it any more
+		w.open(func() {
+			at := w.at(s.a)
+			if strings.HasSuffix(s.a, ".md") {
+				at = []string{s.a}
+			}
+			for _, p := range at {
+				if c, any := holds(p); any && !w.isDark(p) {
+					w.dark[inode29(in(p))] = c
+					w.say("chmod 0 %s: %v", p, os.Chmod(in(p), 0))
+				}
+			}
+		})
+	case "light":
+		w.light()
 	case "mkdir":
 		w.open(func() {
 			if _, err := os.Lstat(in(s.a)); err == nil || os.MkdirAll(in(s.a), 0o755) != nil {
 				return
 			}
 			w.say("mkdir %s", s.a)
-			w.moved = w.moved && s.a != "q.md"
 			if s.b != "" {
 				w.n++
 				_ = os.WriteFile(in(s.a+"/x.md"), fmt.Appendf(nil, "new%d\n", w.n), 0o644)
@@ -620,7 +1088,7 @@ func (w *walk29) step(s step29) {
 	case "rm":
 		w.open(func() {
 			if info, err := os.Lstat(in(s.a)); err == nil && info.IsDir() {
-				for _, c := range filesBelow(w.t, in(s.a)) {
+				for _, c := range w.below(s.a) {
 					if ofUser29(c) {
 						return
 					}
@@ -640,7 +1108,7 @@ func (w *walk29) step(s step29) {
 	case "edit": // what its user has over a file of the revision
 		text, p := texts29[2+s.n], []string{"k.md", "d/k.md"}[s.n]
 		w.open(func() {
-			if was, any := holds(p); any && !ofUser29(was) && len(w.at(text)) == 0 && !w.gone[text] && w.inPlace(p) {
+			if was, any := holds(p); any && !w.isDark(p) && !ofUser29(was) && len(w.at(text)) == 0 && !w.gone[text] && w.inPlace(p) {
 				w.n++
 				_ = os.WriteFile(in(p), fmt.Appendf(nil, "%s %d\n", text, w.n), 0o644)
 				w.say("edit %s: %s", p, text)
@@ -648,7 +1116,7 @@ func (w *walk29) step(s step29) {
 		})
 	case "save":
 		at := w.at(s.a)
-		if len(at) != 1 {
+		if len(at) != 1 || w.isDark(at[0]) && s.b == "in place" {
 			return
 		}
 		w.n++
@@ -661,19 +1129,26 @@ func (w *walk29) step(s step29) {
 			}
 			w.say("save %s %s", at[0], s.b)
 			if s.a == "Q!" && s.b != "in place" { // ADR-037, limit 28: not the file a look saw
-				w.moved = w.moved && w.said
+				if w.moved && w.over && !w.said && !w.fresh {
+					w.counts[letI29]++
+				}
+				w.moved = w.moved && (w.said || w.fresh)
 				w.anew, w.seen = w.anew || w.seen, false // until a look sees this one in place
 			}
 		})
 	case "ln":
-		at := w.at(s.a)
-		if len(at) != 1 {
+		at, to := w.at(s.a), s.b
+		if to == "" {
+			to = "l" + strings.ToLower(s.a[:2]) + ".md"
+		}
+		if len(at) != 1 || w.inPlace(to) {
 			return
 		}
 		w.open(func() {
-			if os.Link(in(at[0]), in("l"+strings.ToLower(s.a[:2])+".md")) == nil {
-				w.links[s.a] = "l" + strings.ToLower(s.a[:2]) + ".md"
-				w.say("ln %s l%s.md", at[0], strings.ToLower(s.a[:2]))
+			_ = os.MkdirAll(filepath.Dir(in(to)), 0o755)
+			if os.Link(in(at[0]), in(to)) == nil {
+				w.links[s.a] = to
+				w.say("ln %s %s", at[0], to)
 			}
 		})
 	case "peer":
@@ -681,11 +1156,14 @@ func (w *walk29) step(s step29) {
 		r := rand.New(rand.NewPCG(uint64(s.n), 7))
 		w.n++
 		files := map[string]string{"z.md": fmt.Sprintf("z%d\n", w.n)}
-		if r.IntN(6) > 0 {
+		if r.IntN(6) > 0 && s.a != "q none" || s.a == "q other" {
 			files["q.md"] = "Q!\n"
 		}
+		if s.a == "q other" {
+			files["q.md"] = fmt.Sprintf("Q! peer%d\n", w.n)
+		}
 		for i, g := range names29 {
-			if r.IntN(2) == 0 || i == 4 && s.b != "with x" {
+			if r.IntN(2) == 0 || i == 4 && s.b != "with x" || s.a == "none" {
 				continue
 			}
 			if (i == 2 || i == 3) && s.b == "without k" {
@@ -721,34 +1199,76 @@ func (w *walk29) step(s step29) {
 	case "restart":
 		w.restart()
 		w.say("restart")
-		if w.seen, w.anew = false, false; !w.said {
-			w.moved = false
-		}
+		w.starts()
 	case "add":
 		waits, named := w.shown()
 		var names []string
 		if s.a != "all" {
-			p := pickOf(waits, s.n)
-			if s.n >= 45 {
-				p = all29[s.n%len(all29)]
+			p := pickOf(waits, s.n%100)
+			if s.n%100 >= 45 {
+				p = all29[s.n%100%len(all29)]
 			}
 			if s.a == "that" {
 				p = w.that
+			} else if s.a == "m" || s.a == "d" {
+				p = s.a
 			}
 			if p == "" {
 				return
 			}
-			names = []string{p}
+			if names = []string{p}; s.a == "class" { // all that is there by that name, in any case
+				for q := range w.disk() {
+					if q != p && strings.EqualFold(p, q) {
+						names = append(names, q)
+					}
+				}
+				slices.Sort(names)
+			}
 		}
-		a, err := Add(context.Background(), w.stateDir, names, names == nil)
-		w.say("add %v: %v, %v", names, a.Paths, err)
-		w.lets(a.Paths, names == nil, named)
+		was, linked, asked := w.record(), w.linked(), names
+		if names == nil {
+			asked = inOrder(was.Held)
+		}
+		for q := range was.Held {
+			if slices.ContainsFunc(names, func(p string) bool { return strings.HasPrefix(q, p+"/") }) {
+				asked = append(asked, q)
+			}
+		}
+		var a Added
+		var err error
+		if s.b == "" {
+			a, err = Add(context.Background(), w.stateDir, names, names == nil)
+		} else {
+			err = w.command(s.b, s.n, func(d *desk) (err error) { a, err = d.add(names, names == nil); return err })
+		}
+		w.say("add %v %s %d: %v, %v", names, s.b, s.n/100, a.Paths, err)
+		let := w.after(asked, a.Paths, err, was, linked, "")
+		w.lets(let, names == nil, named)
+		if !w.news {
+			for _, p := range let {
+				w.told = append(w.told, strings.TrimSuffix(p, "/"))
+			}
+		}
+		w.then, _ = w.shown()
 		w.judge(false)
 	case "mine", "theirs":
 		waits, _ := w.shown()
-		p := pickOf(waits, s.n)
+		p := pickOf(waits, s.n%100)
 		if s.a == "that" {
 			p = w.that
+		} else if s.a == "conflict" { // something that is to be decided, and not only held
+			rec := w.record()
+			p = pickOf(keys(maps.Collect(func(yield func(string, json.RawMessage) bool) {
+				for _, of := range []map[string]json.RawMessage{rec.Conflicts, rec.Uncertain} {
+					for q, c := range of {
+						if !yield(q, c) {
+							return
+						}
+					}
+				}
+			})), s.n%100)
+		} else if s.a != "" {
+			p = s.a
 		}
 		if p == "" {
 			return
@@ -760,30 +1280,64 @@ func (w *walk29) step(s step29) {
 				return // its user would give it away
 			}
 		}
-		if gives, any := holds(p); any && s.do == "theirs" {
+		gives, any := holds(p)
+		if any && s.do == "theirs" {
 			w.safe[gives] = true
 		}
-		did, err := ResolveIn(context.Background(), w.stateDir, ScopePersonal, p, s.do == "mine")
-		w.say("resolve --%s %s: %v, beside %q", s.do, p, err, did.Beside)
-		if err == nil && s.do == "mine" {
-			if did.Beside == "" {
+		was, linked, theirs, file := w.record(), w.linked(), "", inode29(in(p))
+		if s.do == "theirs" {
+			theirs = p
+		}
+		var did Resolved
+		var err error
+		if s.b == "" {
+			did, err = ResolveIn(context.Background(), w.stateDir, ScopePersonal, p, s.do == "mine")
+		} else {
+			err = w.command(s.b, s.n, func(d *desk) (err error) {
+				_, conflicting := d.l.Conflicts[p]
+				waits := d.l.marks(p)
+				if !waits && d.l.waits(p) {
+					return errors.New("it is below a path that waits for a decision") // as ResolveIn has it
+				}
+				did, err = d.resolve(context.Background(), p, s.do == "mine", conflicting, waits)
+				return err
+			})
+		}
+		w.say("resolve --%s %s %s %d: %v, beside %q", s.do, p, s.b, s.n/100, err, did.Beside)
+		done := err == nil || len(w.after([]string{p}, nil, err, was, linked, theirs)) > 0
+		if done && s.do == "mine" {
+			if beside := did.Beside != "" || err != nil && w.record().Held[p]; !beside {
 				w.lets([]string{p}, false, nil)
 				if !w.news { // what another PC removed in the meantime is held
-					w.told = p
+					w.told = []string{p}
 				}
 			} else if waits, _ := w.shown(); !waits[p] {
 				w.wrong("not told", "%s waits, as --mine says, and the status does not show it", p)
 			}
 		}
-		if err == nil && p == "q.md" {
-			w.free["Q!"] = true
+		if done && p == "q.md" {
+			// What is there goes out: said of the file, and not of that it is gone.
+			keeps := s.do == "mine" && any && strings.Contains(gives, "Q!")
+			if w.free["Q!"] = !keeps; keeps {
+				w.moved, w.said = false, false
+				w.seen = w.seen && inode29(in(p)) == file // the command may have put another
+			}
 		}
+		w.then, _ = w.shown()
 		w.judge(false)
 	}
 }
 
-// ends opens everything, lets the Worker look, and takes away what kept a text from going
-// out; then its user answers whatever the status asks.
+func (w *walk29) light() {
+	w.open(func() {
+		for p := range w.below("") {
+			if w.isDark(p) {
+				w.say("chmod 644 %s: %v", p, os.Chmod(w.path("personal/"+p), 0o644))
+			}
+		}
+	})
+}
+
 // swap: what is at a is at b, and what was there is at a.
 func (w *walk29) swap(a, b string) {
 	a, b, by := w.path("personal/"+a), w.path("personal/"+b), w.path("x")
@@ -794,11 +1348,28 @@ func (w *walk29) swap(a, b string) {
 	w.say("%s and %s have each other's names: %v, %v", a, b, first, second)
 }
 
+// gives has a directory get its other name, or the two each other's.
+func (w *walk29) gives(d string) {
+	if !w.one {
+		w.swap(d, strings.ToUpper(d))
+		return
+	}
+	names, _ := os.ReadDir(w.path("personal"))
+	for _, e := range names {
+		if to := map[string]string{d: strings.ToUpper(d), strings.ToUpper(d): d}[e.Name()]; to != "" {
+			w.say("%s is %s: %v", e.Name(), to, os.Rename(w.path("personal/"+e.Name()), w.path("personal/"+to)))
+		}
+	}
+}
+
+// ends opens everything, lets the Worker look, and takes away what kept a text from going
+// out; then its user answers whatever the status asks.
 func (w *walk29) ends() {
 	w.t.Helper()
 	for _, d := range dirs29 {
 		_ = os.Chmod(w.path("personal/"+d), 0o755)
 	}
+	w.light()
 	w.say("everything can be listed")
 	for range 4 {
 		w.look("", 0)
@@ -823,14 +1394,14 @@ func (w *walk29) ends() {
 			break
 		}
 		for _, d := range give {
-			w.swap(d, strings.ToUpper(d))
+			w.gives(d)
 		}
 		for range 6 {
 			w.look("", 0)
 		}
 		if w.journalLeft(w.personal) {
 			for _, d := range give {
-				w.swap(d, strings.ToUpper(d))
+				w.gives(d)
 			}
 		} else {
 			w.counts["a directory was given its name back"]++
@@ -842,7 +1413,7 @@ func (w *walk29) ends() {
 		lower[strings.ToLower(p)] = true
 	}
 	for p, want := range w.rev { // what keeps it out is shown, or it is itself
-		if on[p] != want && p != "q.md" && !slices.ContainsFunc(upTo(p), func(d string) bool { return lower[strings.ToLower(d)] }) {
+		if on[w.as(p, on)] != want && p != "q.md" && !slices.ContainsFunc(upTo(p), func(d string) bool { return lower[strings.ToLower(d)] }) {
 			w.wrong("not here", "%s of the revision, and nothing says so", p)
 		}
 	}
@@ -852,7 +1423,7 @@ func (w *walk29) ends() {
 			w.say("rm %s", p)
 		}
 	}
-	for _, p := range all29 {
+	for _, p := range slices.Concat([]string{"m/s.md", "m/S.md"}, all29) {
 		if info, err := os.Lstat(w.path("personal/" + p)); err == nil && info.IsDir() {
 			_ = os.Remove(w.path("personal/" + p))
 		}
@@ -865,6 +1436,7 @@ func (w *walk29) ends() {
 		w.look("", 0)
 	}
 	// Whatever waits, its user can end it: what the status shows is answered, and the rest added.
+	said := ""
 	for range 5 {
 		waits, _ := w.shown()
 		if len(waits) == 0 {
@@ -879,15 +1451,37 @@ func (w *walk29) ends() {
 		}
 		a, err := Add(context.Background(), w.stateDir, nil, true)
 		w.say("add --all: %v, %v", a.Paths, err)
+		said = fmt.Sprint(err)
 		for _, text := range append([]string{"Q!"}, texts29...) {
 			w.free[text] = true
 		}
 		w.look("", 0)
 		w.look("", 0)
 	}
+	// Of two names that a revision cannot both hold, and of one at which another PC has a file
+	// and something else than a file is here, the commands say: move it out of the directory.
+	if waits, _ := w.shown(); len(waits) > 0 {
+		w.counts["moved out by hand, as the commands say"]++
+		for i, p := range inOrder(waits) {
+			if saysMove(said, p) {
+				w.say("%s is moved out: %v", p, os.Rename(w.path("personal/"+p), w.path(fmt.Sprintf("out%d", i))))
+			}
+		}
+		for range 4 {
+			w.look("", 0)
+		}
+	}
 	if waits, _ := w.shown(); len(waits) > 0 {
 		w.wrong("no way out", "%v", inOrder(waits))
 	}
+}
+
+// saysMove says that 'add --all' left p out and told its user to move something out of the
+// directory (said): no look and no command ends that.
+func saysMove(said, p string) bool {
+	return slices.ContainsFunc(strings.Split(said, "\n"), func(line string) bool {
+		return strings.HasPrefix(line, "configsync: "+p+" is not added: ") && strings.Contains(line, "move ")
+	})
 }
 
 func run29(t *testing.T, steps []step29) (w *walk29) {
@@ -902,7 +1496,7 @@ func run29(t *testing.T, steps []step29) (w *walk29) {
 // start29 is a PC with what its user had there before the Worker, and the first revision
 // followed; in a directory m that nobody can list, if m says so.
 func start29(t *testing.T, m bool) (w *walk29) {
-	w = &walk29{env: newEnv(t), waits: map[string]bool{"S1!": true, "S2!": true}, free: map[string]bool{}, gone: map[string]bool{}, near: map[string]string{}, links: map[string]string{}, safe: map[string]bool{"Q!\n": true, "k\n": true, "dk\n": true, "z\n": true}, whole: map[string]bool{}, asked: map[string]bool{}, counts: map[string]int{}}
+	w = &walk29{env: newEnv(t), waits: map[string]bool{"S1!": true, "S2!": true}, free: map[string]bool{}, gone: map[string]bool{}, near: map[string]string{}, links: map[string]string{}, renamed: map[string]string{}, safe: map[string]bool{"Q!\n": true, "k\n": true, "dk\n": true, "z\n": true}, whole: map[string]bool{}, asked: map[string]bool{}, counts: map[string]int{}, dark: map[uint64]string{}, one: insensitive(t)}
 	w.plane.scopes = []*Scope{w.personal}
 	t.Cleanup(func() {
 		for _, d := range dirs29 {
@@ -931,7 +1525,7 @@ func kind29(line string) string { k, _, _ := strings.Cut(line, ":"); return k }
 // shorter, of each kind or of those that begin with AEOS_KIND.
 func TestWalkOfNamesInEveryCase(t *testing.T) {
 	t.Parallel()
-	caseCounts(t)
+	mayListAll(t)
 	from, count, short, only := rand.Uint64()>>16, 24, 0, os.Getenv("AEOS_KIND")
 	if v, err := strconv.ParseUint(os.Getenv("AEOS_WALK"), 10, 64); err == nil {
 		from = v

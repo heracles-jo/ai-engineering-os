@@ -17,7 +17,7 @@ import (
 // what the question leaves out, with the walk that showed it.
 func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 	t.Parallel()
-	caseCounts(t)
+	mayListAll(t)
 	is := func(do, a, b string, n int) step29 { return step29{do, a, b, n} }
 	looks := func(w *walk29, n int) {
 		for range n {
@@ -52,7 +52,10 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 	longHeld := func(p string) func(w *walk29) {
 		return func(w *walk29) { record(w, func(l *ledger) { l.Held[p], l.Why[p] = true, whyHeld }) }
 	}
+	// What these histories begin with is that a name waits by another case of it.
+	apart := []string{"another case of one", "marked name", "a word of its own", "held itself", "(1145)", "(1778)", "(5256)", "(60935)", "(108999)"}
 	nothing := func(*walk29) {}
+	forgetsAll := func(w *walk29) { w.restart() } // and the walk is not told
 	link := []step29{is("start", "m", "", 0), is("ln", "S3!", "", 0), is("mv", "Q!", "m/s.md", 0), is("look", "", "", 0), is("look", "", "", 0),
 		is("mv", "S3!", "m/S.md", 0), is("theirs", "that", "", 0), is("chmod", "m", "", 0o755), is("look", "", "", 0), is("look", "", "", 0)}
 	for _, c := range []struct {
@@ -86,6 +89,8 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 			longHeld("k.md"), func(w *walk29) { w.judge(false) }, "both: k.md waits"},
 		{"a text that got a wholly different name", []step29{is("start", "", "", 0), is("mv", "S1!", "H.md", 0), is("look", "", "", 0)},
 			forgets("h.md", "H.md"), func(w *walk29) { looks(w, 3) }, "published: S1! at H.md"},
+		{"a text that waited in a directory of its own name, and moved out of it (5256)", []step29{is("start", "m", "", 0), is("mv", "S3!", "m/s.md/s.md", 0), is("chmod", "m", "", 0o755), is("look", "", "", 0)},
+			forgets("m/s.md/s.md"), func(w *walk29) { w.step(is("mv", "S3!", "m/S.md", 0)); looks(w, 3) }, "published: S3! at m/S.md"},
 		{"an edit of a file that the revision has", []step29{is("start", "", "", 0), is("edit", "", "", 0), is("peer", "", "without k", 1), is("look", "", "", 0)},
 			forgets("k.md"), func(w *walk29) { looks(w, 3) }, "published: E1! at k.md"},
 		{"what was named in a command before 'add --all' lets go of it", []step29{is("start", "", "", 0)},
@@ -98,6 +103,52 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 			}, func(w *walk29) { looks(w, 1) }, "put below: M/x.md"},
 		{"what another PC did between --mine and the look (30920)", []step29{is("start", "", "", 0), is("edit", "", "", 0), is("peer", "", "without k", 1), is("look", "", "", 0), is("mine", "", "", 2)},
 			longHeld("k.md"), func(w *walk29) { looks(w, 1) }, "not told: k.md is held"},
+		{"a name of whose class another is to be decided since the command (1778)", []step29{is("start", "", "", 0), is("edit", "", "", 0), is("peer", "", "without k", 536879), is("look", "", "", 0), is("mkdir", "H.md", "new", 0), is("mine", "conflict", "", 25), is("look", "", "", 0), is("ln", "S1!", "D/h.md", 0), is("add", "class", "", 6)},
+			func(w *walk29) { w.told = append(w.told, "d/h.md") }, func(w *walk29) { looks(w, 1) }, "not told: d/h.md is held"},
+		{"a file put beside another name of what waits in a directory that nobody listed (1145)", []step29{is("start", "m", "", 0), is("ln", "S3!", "d/l.md", 0), is("peer", "q other", "", 45571)},
+			func(w *walk29) {
+				w.syncer.observe = func(string, string) error {
+					return errors.Join(os.MkdirAll(w.path("personal/M"), 0o755), os.WriteFile(w.path("personal/M/x.md"), []byte("peer\n"), 0o644))
+				}
+			}, func(w *walk29) { looks(w, 1) }, "put below: M/x.md"},
+		{"a name in another case than the command has it, where the volume takes the two for one (183)", []step29{is("start", "", "", 0), is("peer", "", "without k", 195429), is("look", "", "", 0), is("mv", "S1!", "H.md", 0), is("mine", "conflict", "", 34)},
+			func(w *walk29) { clear(w.free) }, func(w *walk29) { looks(w, 3) }, "published"},
+		{"what is new in a directory that a look has listed, and 'add --all' of that (216)", []step29{is("start", "", "", 0), is("mv", "S1!", "h.md/s.md", 0), is("look", "", "", 0), is("mv", "Q!", "h.md/q.md", 0), is("add", "all", "", 0)},
+			func(w *walk29) {
+				w.listed = nil
+				w.lets([]string{"h.md"}, true, nil)
+			}, nothing, "unshown: add --all let go of h.md, and h.md/q.md is there"},
+		{"a file that cannot be read, where nothing waits", []step29{is("start", "", "", 0), is("mv", "Q!", "h.md", 0), is("look", "", "", 0), is("dark", "Q!", "", 0)},
+			forgets("q.md"), func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
+		{"a file moved below a marked name, where the look before saw nothing", []step29{is("start", "", "", 0), is("rm", "k.md", "", 0), is("put", "d/H.md", "new", 0), is("look", "", "", 0), is("look", "", "", 0), is("put", "k.md/n.md", "new", 0), is("look", "", "", 0), is("mv", "Q!", "k.md/q.md", 0), is("save", "Q!", "by rename", 0)},
+			forgetsAll, func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
+		{"a file moved into a directory that can be listed again", []step29{is("start", "m", "", 0), is("chmod", "m", "", 0o755), is("mv", "Q!", "m/q.md", 0), is("save", "Q!", "by rename", 0)},
+			func(w *walk29) { longHeld("m/q.md")(w); longHeld("m/s.md")(w) }, func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
+		{"a file resolved and moved before a look", []step29{is("start", "", "", 0), is("save", "Q!", "in place", 0), is("peer", "q other", "", 7), is("look", "", "", 0), is("mine", "q.md", "", 0), is("mv", "Q!", "h.md", 0)},
+			forgetsAll, func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
+		{"a command that failed, and changed nothing", []step29{is("start", "", "", 0), is("ln", "S1!", "d/l.md", 0), is("look", "", "", 0), is("add", "", "fails", 301), is("look", "", "", 0)},
+			func(w *walk29) {
+				was := w.record()
+				forgets("d/h.md")(w)
+				w.after([]string{"h.md"}, nil, errors.New("the disk said no"), was, nil, "")
+			}, nothing, "failed: the command failed"},
+		{"a command that is done", []step29{is("start", "", "", 0), is("add", "class", "", 0)},
+			func(w *walk29) { w.after([]string{"h.md"}, []string{"h.md"}, nil, w.record(), nil, "") }, nothing, "said done: h.md"},
+		{"two names of a file, and a command that failed", []step29{is("start", "", "", 0), is("ln", "S1!", "d/l.md", 0), is("look", "", "", 0), is("add", "", "fails", 301)},
+			func(w *walk29) {
+				linked := w.linked()
+				saveByRename(w.t, w.path("personal/d/l.md"), "S1!\n")
+				w.split(linked, "")
+			}, nothing, "split: d/l.md waits"},
+		{"the path of a --theirs that failed", []step29{is("start", "", "", 0), is("ln", "S1!", "d/l.md", 0), is("look", "", "", 0)},
+			func(w *walk29) {
+				linked := w.linked()
+				saveByRename(w.t, w.path("personal/h.md"), "S1!\n")
+				if w.split(linked, "h.md"); len(w.found) > 0 {
+					w.t.Errorf("it was told: %q", w.found)
+				}
+				w.split(linked, "d/l.md")
+			}, nothing, "split: h.md waits"},
 		{"a file at the name of a directory of a stopped application (60935)", nil,
 			func(w *walk29) { w.plane.listErr = errors.New("the plane does not answer") }, (*walk29).ends, "not here:"},
 	} {
@@ -108,6 +159,9 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 			}
 			t.Run(name, func(t *testing.T) {
 				t.Parallel()
+				if one := strings.Contains(c.asks, "takes the two for one"); one != insensitive(t) && (one || slices.ContainsFunc(apart, func(says string) bool { return strings.Contains(c.asks, says) })) {
+					t.Skip("the history needs the other kind of volume")
+				}
 				w := &walk29{}
 				if c.steps == nil {
 					w = stopped29(t)
@@ -138,7 +192,7 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 // the save was in place: where the Worker forgets that one, the walk says that q.md went.
 func TestTheWalksAskOfAFileThatALookHasSeen(t *testing.T) {
 	t.Parallel()
-	caseCounts(t)
+	mayListAll(t)
 	saved, inPlace, moved, look := step29{"save", "Q!", "by rename", 0}, step29{"save", "Q!", "in place", 0}, step29{"mv", "Q!", "h.md", 0}, step29{"look", "", "", 0}
 	for _, c := range []struct {
 		name  string
@@ -180,6 +234,65 @@ func TestTheWalksAskOfAFileThatALookHasSeen(t *testing.T) {
 	}
 }
 
+// Something else may stand for a while where Q! was moved from. If a look ends in between and
+// has not asked about q.md by then, the removal can go alone, in two forms: limit 28 (h) and (i)
+// of ADR-037, of which the owner was asked. The walks leave out these and no more. In every other
+// order they ask: where the Worker forgets, they say that q.md went.
+func TestTheWalksAskWhereSomethingElseStoodAtTheOldName(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	moved, look := step29{"mv", "Q!", "h.md", 0}, step29{"look", "", "", 0}
+	file, dir, gone := step29{"put", "q.md", "new", 0}, step29{"mkdir", "q.md", "", 0}, step29{"rm", "q.md", "", 0}
+	saved, again := step29{"save", "Q!", "by rename", 0}, step29{"restart", "", "", 0}
+	for _, c := range []struct {
+		name  string
+		steps []step29
+		let   string
+	}{
+		{"(h) another file, and a look", []step29{moved, file, look, gone}, letH29},
+		{"(h) another file, a look, and saved", []step29{moved, file, look, saved, gone}, letH29},
+		{"(i) a directory, a look, and saved by a rename", []step29{moved, dir, look, saved, gone}, letI29},
+		{"(i) a directory, a look, and another Worker", []step29{moved, dir, look, again, gone}, letI29},
+		{"another file, and no look", []step29{moved, file, gone}, ""},
+		{"a directory, and no look", []step29{moved, dir, gone}, ""},
+		{"a directory, and a look", []step29{moved, dir, look, gone}, ""},
+		{"a directory, a look, and saved by a rename when it is gone and seen to be", []step29{moved, dir, look, gone, look, look, saved}, ""},
+		{"asked about, and then another file", []step29{moved, look, look, file, look, gone}, ""},
+		{"asked about, and then a directory, a save and another Worker", []step29{moved, look, look, dir, look, saved, again, gone}, ""},
+	} {
+		for _, forgets := range []bool{false, true} {
+			t.Run(flat(c.name)+map[bool]string{false: "", true: ", and the Worker forgets"}[forgets], func(t *testing.T) {
+				t.Parallel()
+				w := start29(t, false)
+				for _, s := range c.steps {
+					w.step(s)
+				}
+				if forgets { // and the walk is not told
+					l := w.ledger(w.personal)
+					delete(l.Uncertain, "q.md")
+					must23(t, l.save(w.recordsOf(w.personal)))
+					w.restart()
+				}
+				for range 4 {
+					w.look("", 0)
+				}
+				went := w.sentOf() != nil && w.sentOf()["q.md"] == ""
+				if went != (forgets || c.let != "") {
+					t.Errorf("q.md went from the other PCs: %v; %s", went, w.statusLines())
+				}
+				if said := slices.ContainsFunc(w.found, func(line string) bool { return strings.HasPrefix(line, "removed: q.md went") }); said != (went && c.let == "") || len(w.found) > 0 && !said {
+					t.Errorf("found %q\n%s", w.found, strings.Join(w.log, "\n"))
+				}
+				for _, let := range []string{letH29, letI29} {
+					if n := w.counts[let]; n != map[bool]int{true: 1}[let == c.let] {
+						t.Errorf("%d times: %s", n, let)
+					}
+				}
+			})
+		}
+	}
+}
+
 // stopped29 is a walk in which an application stopped while the directory M/s.md was gone,
 // and its user made a file of that name then: the undoing waits until that is taken away.
 func stopped29(t *testing.T) *walk29 {
@@ -201,4 +314,17 @@ func stopped29(t *testing.T) *walk29 {
 	}
 	t.Fatal("no step after which the directory is gone and the application waits")
 	return nil
+}
+
+// At its end a walk takes out of the directory only what 'add --all' said is to be moved: of
+// anything else that waits then, there is no way out.
+func TestTheWalksMoveOutWhatTheCommandSays(t *testing.T) {
+	t.Parallel()
+	const said = "configsync: h.md is not added: H.md waits by the same name but for its case: 'config add h.md H.md' names both, or move one of them out of the directory\n" +
+		"configsync: d/h.md is not added: d/H.md is there too, and the Worker has not looked at it yet: let it look"
+	for p, moves := range map[string]bool{"h.md": true, "H.md": false, "d/h.md": false, "k.md": false} {
+		if saysMove(said, p) != moves {
+			t.Errorf("%s: %v", p, !moves)
+		}
+	}
 }
