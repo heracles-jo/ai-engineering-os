@@ -132,6 +132,54 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 	}
 }
 
+// A file that its editor saved by a rename, and that was moved before a look came by, is not the
+// file any look saw: its removal goes, which is limit 28 of ADR-037 (walk 409369), and the walks
+// do not ask. They do of the one a look has seen, whether by a look between the two or because
+// the save was in place: where the Worker forgets that one, the walk says that q.md went.
+func TestTheWalksAskOfAFileThatALookHasSeen(t *testing.T) {
+	t.Parallel()
+	caseCounts(t)
+	saved, inPlace, moved, look := step29{"save", "Q!", "by rename", 0}, step29{"save", "Q!", "in place", 0}, step29{"mv", "Q!", "h.md", 0}, step29{"look", "", "", 0}
+	for _, c := range []struct {
+		name  string
+		steps []step29
+		asks  bool
+	}{
+		{"saved by a rename, and moved", []step29{saved, moved}, false},
+		{"saved by a rename twice, and moved", []step29{saved, look, saved, moved}, false},
+		{"saved by a rename, a look, and moved", []step29{saved, look, moved}, true},
+		{"moved", []step29{moved}, true},
+		{"saved in place, and moved", []step29{inPlace, moved}, true},
+		{"moved, and saved in place", []step29{moved, inPlace}, true},
+	} {
+		for _, forgets := range []bool{false, true} {
+			t.Run(flat(c.name)+map[bool]string{false: "", true: ", and the Worker forgets"}[forgets], func(t *testing.T) {
+				t.Parallel()
+				w := start29(t, false)
+				for _, s := range c.steps {
+					w.step(s)
+				}
+				if forgets {
+					w.restart() // and the walk is not told
+				}
+				for range 4 {
+					w.look("", 0)
+				}
+				went := w.sentOf() != nil && w.sentOf()["q.md"] == ""
+				if went != (forgets || !c.asks) {
+					t.Errorf("q.md went from the other PCs: %v; %s", went, w.statusLines())
+				}
+				if said := slices.ContainsFunc(w.found, func(line string) bool { return strings.HasPrefix(line, "removed: q.md went") }); said != (went && c.asks) || len(w.found) > 0 && !said {
+					t.Errorf("found %q\n%s", w.found, strings.Join(w.log, "\n"))
+				}
+				if n := w.counts["not asked: a file saved by a rename, and moved before a look"]; (n == 1) == c.asks {
+					t.Errorf("%d let off", n)
+				}
+			})
+		}
+	}
+}
+
 // stopped29 is a walk in which an application stopped while the directory M/s.md was gone,
 // and its user made a file of that name then: the undoing waits until that is taken away.
 func stopped29(t *testing.T) *walk29 {

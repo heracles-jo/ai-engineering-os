@@ -147,6 +147,7 @@ type walk29 struct {
 	safe  map[string]bool   // contents that were in a revision, or that the user gave away
 	// Q! : seen in place by the look before, moved from there, and a look has written that
 	seen, moved, said bool
+	anew              bool            // Q! was seen in place, and is another file since: saved by a rename
 	asked             map[string]bool // ordinary files that wait for a command
 	counts            map[string]int
 }
@@ -470,12 +471,12 @@ func (w *walk29) look(how string, n int) {
 		}
 	}
 	if stopped {
-		w.seen = false // it is another Worker now
+		w.seen, w.anew = false, false // it is another Worker now
 		if !w.said {
 			w.moved = false
 		}
 	} else if ended {
-		w.seen = inQ && strings.Contains(after["q.md"], "Q!") && w.inPlace("q.md")
+		w.seen, w.anew = inQ && strings.Contains(after["q.md"], "Q!") && w.inPlace("q.md"), false
 		// (Not of a file that this look could not come by: limit 28 is of what no look saw.)
 		w.said = w.moved && (w.said || slices.ContainsFunc(w.at("Q!"), func(p string) bool { return !w.shut(p) }))
 	}
@@ -567,6 +568,8 @@ func (w *walk29) step(s step29) {
 					w.moved, w.said = true, true
 				} else if w.seen && own && !w.inPlace(s.b) {
 					w.moved, w.said = true, false
+				} else if w.anew && own && !w.inPlace(s.b) {
+					w.counts["not asked: a file saved by a rename, and moved before a look"]++
 				}
 			}
 			if w.inPlace(s.b) && w.record().Uncertain[s.b] == nil { // of the revision: an edit of that file
@@ -657,8 +660,9 @@ func (w *walk29) step(s step29) {
 				saveByRename(w.t, in(at[0]), text)
 			}
 			w.say("save %s %s", at[0], s.b)
-			if s.a == "Q!" && !w.said { // ADR-037, limit 28: not the file a look saw
-				w.moved = false
+			if s.a == "Q!" && s.b != "in place" { // ADR-037, limit 28: not the file a look saw
+				w.moved = w.moved && w.said
+				w.anew, w.seen = w.anew || w.seen, false // until a look sees this one in place
 			}
 		})
 	case "ln":
@@ -717,7 +721,7 @@ func (w *walk29) step(s step29) {
 	case "restart":
 		w.restart()
 		w.say("restart")
-		if w.seen = false; !w.said {
+		if w.seen, w.anew = false, false; !w.said {
 			w.moved = false
 		}
 	case "add":
