@@ -158,7 +158,7 @@ func TestR21AHeldNameInAnotherCase(t *testing.T) {
 		"another file under both names": {was: "h.md", do: func(e *env) {
 			e.write("personal/H.md", "2\n")
 			e.write("personal/h.md", "3\n")
-		}, held: []string{"h.md"}, apart: true},
+		}, held: []string{"H.md", "h.md"}, apart: true},
 		"two of them": {was: "h.md", do: func(e *env) {
 			e.recase("h.md", "H.md")
 			e.write("personal/h.MD", "2\n")
@@ -275,8 +275,8 @@ func TestR21AHeldNameThatIsFilledInTheLookOfItsRename(t *testing.T) {
 				e.looks(between)
 				e.plane.publish(e.personal, with(base, c.was, "theirs\n"))
 				e.looks(3)
-				if l := e.ledger(e.personal); !caseBlind(t) && (!l.Held[c.now] || fileHoldsOrNone(e.path("personal"), c.was) != "theirs\n") {
-					t.Errorf("held %v, want %s beside the revision's file", l.Held, c.now)
+				if l := e.ledger(e.personal); !l.Held[c.now] || !l.Unplaced[c.was] || !caseBlind(t) && fileHoldsOrNone(e.path("personal"), c.was) != "" {
+					t.Errorf("held %v, want %s, and the revision's file not put beside it", l.Held, c.now)
 				}
 				e.plane.publish(e.personal, base)
 				e.looks(4)

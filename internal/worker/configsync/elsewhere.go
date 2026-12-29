@@ -15,7 +15,7 @@ import (
 // removal. A hard link is the file itself. What was written under one name is in
 // all of them, so nobody can say of which name it is.
 //
-// What waits is a name that is held back (ledger.holdsBack) or in conflict, and
+// What waits is a name that is held back (ledger.holding) or in conflict, and
 // everything in the kept directory but what a revision removed (removedDir). This is
 // the one place that says of a file whether it has such a name. The survey asks it of
 // all it is to send, and merge of what it is to join, each of the very object it
@@ -27,15 +27,11 @@ import (
 type waiting func() (names map[string][]string, err error)
 
 // whoWaits is waiting for the record l, asked once. It goes over the names that are
-// on the disk, and puts the one question to each: more waits by the names of the
-// record than has one of its own there. The question is put to the record as it is once
-// what it says went over to the names that are there now (goesOver), so nobody can ask
-// too early: a revision is applied, and a command runs, before a look has seen that a
-// directory which waits can be listed, or that what waits has its name in another case
-// (R19-H1). Then it asks of the names of the record it did not come by: one in conflict,
-// and one that is there in another case, or not at all. Where the way to one is no way
-// now (a link, a file), or a directory that is such a name, or is above or below one,
-// cannot be listed, nobody can tell.
+// on the disk, and puts the one question to each (ledger.holding): more waits by the names
+// of the record than has one of its own there, also before a look has given it one. Then it
+// asks of the names of the record it did not come by: one in conflict, and one that is there
+// in another case, or not at all. Where the way to one is no way now (a link, a file), or a
+// directory that is such a name, or is above or below one, cannot be listed, nobody can tell.
 func (t tree) whoWaits(l *ledger) waiting {
 	return sync.OnceValues(func() (map[string][]string, error) {
 		names, come := map[string][]string{}, map[string]bool{}
@@ -52,11 +48,9 @@ func (t tree) whoWaits(l *ledger) waiting {
 				untold(name, err)
 			}
 		}
-		files, kept, dirs, shut := t.names()
-		now := *l
-		now.Held = maps.Clone(l.Held)
-		now.goesOver(files, dirs, t.distinct)
-		of := []map[string]bool{now.Held, keys(l.Conflicts), l.waiting()}
+		files, kept, _, shut := t.names()
+		holds := l.holding()
+		of := []map[string]bool{l.Held, keys(l.Conflicts), l.waiting()}
 		for _, name := range slices.Sorted(maps.Keys(shut)) {
 			if errors.Is(shut[name], fs.ErrNotExist) {
 				continue
@@ -66,7 +60,7 @@ func (t tree) whoWaits(l *ledger) waiting {
 			}
 		}
 		for _, name := range slices.Sorted(maps.Keys(files)) {
-			if files[name] && now.holdsBack(name) {
+			if files[name] && holds(name) {
 				add(name)
 			}
 		}
@@ -112,6 +106,27 @@ func (t tree) names() (files map[string]bool, kept []string, dirs map[string]boo
 		return nil
 	})
 	return files, kept, dirs, shut
+}
+
+// aliases are the files of the revision in l that are in their place and wait, and are
+// spelled otherwise there: the volume takes two cases for one name, and that is the file.
+func (t tree) aliases(l ledger) (map[string]bool, error) {
+	out, sp := map[string]bool{}, t.spellings()
+	for p := range l.Files {
+		if !l.inPlace(p) || !l.undecided(p) {
+			continue
+		}
+		if _, err := t.lstat(p); err != nil {
+			continue // nothing is there, or nobody can tell
+		}
+		how, err := sp.of(p)
+		if err != nil {
+			return nil, err
+		}
+		out[p] = how == aliased
+	}
+	maps.DeleteFunc(out, func(_ string, is bool) bool { return !is })
+	return out, nil
 }
 
 func inKept(name string) bool { return name == asideDir || strings.HasPrefix(name, asideDir+"/") }

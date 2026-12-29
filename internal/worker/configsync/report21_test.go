@@ -320,9 +320,8 @@ func TestReport21WhatIsHeldWaitsByItsNameNow(t *testing.T) {
 		{"d/h.md", "D/h.md", ""}, {"d/h.md", "D/h.md", "D"},
 	} {
 		for _, says := range []word{saysHeld, saysConflict} {
-			// The first time is in the application of the revision, which leaves the name alone;
-			// the second where the look, which found what waits, puts the file there.
-			for _, step := range []string{"", "after", "record", "recorded", "unlink", "2 stage", "2 after", "2 held"} {
+			// The application of the revision leaves the name alone, and so does every look.
+			for _, step := range []string{"", "after", "record", "recorded", "unlink"} {
 				t.Run(fmt.Sprintf("%+v, the record says %04b, stopped at %q", c, says, step), func(t *testing.T) {
 					t.Parallel()
 					e := newEnv(t)
@@ -348,16 +347,11 @@ func TestReport21WhatIsHeldWaitsByItsNameNow(t *testing.T) {
 					}
 					shut(0o300)
 					t.Cleanup(func() { _ = os.Chmod(e.path("personal/"+c.shut), 0o755) })
-					hit, times := step == "", 1
-					if at, second := strings.CutPrefix(step, "2 "); second {
-						step, times = at, 2
-					}
+					hit := step == ""
 					e.syncer.fault = func(s, p string) error {
 						if s == step && !hit {
-							if times--; times == 0 {
-								hit = true
-								panic(crash{})
-							}
+							hit = true
+							panic(crash{})
 						}
 						return nil
 					}
@@ -380,11 +374,11 @@ func TestReport21WhatIsHeldWaitsByItsNameNow(t *testing.T) {
 					e.recordIsRight(e.ledger(e.personal), false)
 					there := fileHoldsOrNone(e.path("personal"), c.from)
 					e.someLooks(2) // shut still
-					if now := fileHoldsOrNone(e.path("personal"), c.from); c.shut != "" && there+now != "" {
-						t.Errorf("%s was filled with %q before a look had found what waits by that name", c.from, there+now)
-					}
 					shut(0o755)
 					e.someLooks(5)
+					if now := fileHoldsOrNone(e.path("personal"), c.from); there+now != "" {
+						t.Errorf("%s was filled with %q beside what waits by that name", c.from, there+now)
+					}
 					between := e.heldNow()
 					if !slices.Equal(between, []string{c.to}) {
 						t.Errorf("held %v", between)

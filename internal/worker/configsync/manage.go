@@ -3,6 +3,7 @@ package configsync
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -381,9 +382,9 @@ type Added struct {
 // One of which another name waits too, that is not added with it, is made a file
 // of its own (release): what the user says of one path is said of no other.
 // One that cannot be looked at, or is uncertain or in conflict too, or below a path that is,
-// is not added, nor one of which nobody can say that it is what waits by this name
-// (elsewhere): with all the others are, and the error says which are not. Any other error is
-// one of a command that added nothing.
+// is not added, nor one beside which another waits that is not added with it, or may, where
+// nobody can look (lets): with all the others are, and the error says which are not. Any other
+// error is one of a command that added nothing.
 func Add(ctx context.Context, stateDir string, paths []string, all bool) (Added, error) {
 	d, err := openDesk(ctx, stateDir)
 	if err != nil {
@@ -395,6 +396,8 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) (Added,
 
 // add is Add at the desk d.
 func (d *desk) add(paths []string, all bool) (Added, error) {
+	files, _, dirs, _ := d.t.names()
+	holds := d.l.holding()
 	var added []string
 	if all {
 		for p := range d.l.Held {
@@ -406,17 +409,18 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 		if err != nil {
 			return Added{}, err
 		}
-		if !d.l.Held[p] {
+		if _, there := files[p]; !d.l.Held[p] && !(there && holds(p)) {
 			return Added{}, fmt.Errorf("configsync: %s is not a file that is held back", p)
 		}
 		added = append(added, p)
-		// Of a directory: what is in it. Not where a file has that name now:
-		// what was held in a directory there waits for it to come back, and
-		// nobody named it (Codex R17-H3).
-		info, err := d.t.lstat(p)
-		for q := range d.l.Held {
-			if err == nil && info.IsDir() && strings.HasPrefix(q, p+"/") {
-				added = append(added, q)
+		// Of a directory: what is in it, also what no look has seen there yet. Not where
+		// a file has that name now: what was held in a directory there waits for it to
+		// come back, and nobody named it (Codex R17-H3).
+		for _, names := range []map[string]bool{files, d.l.Held} {
+			for q := range names {
+				if dirs[p] && strings.HasPrefix(q, p+"/") && !d.l.inPlace(q) {
+					added = append(added, q)
+				}
 			}
 		}
 	}
@@ -432,7 +436,6 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 	}
 	// That a path is held is one word on it, and that its user is to say which side stays
 	// another: this command answers the first only (R18-H2).
-	files, _, dirs, shut := d.t.names()
 	for _, p := range slices.Clone(added) {
 		_, conflicting := d.l.Conflicts[p]
 		why := ""
@@ -441,14 +444,28 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 			why = fmt.Sprintf("it also waits for a decision, which 'config resolve --mine %s' (what is here goes out) or 'config resolve --theirs %s' gives, and that lets go of it too", p, p)
 		case d.l.waits(p):
 			why = "it is below a path that waits for a decision, or is that path under another spelling: see 'config status', and resolve the path it shows first"
-		default:
-			why = d.l.elsewhere(p, files, dirs, shut)
+		case d.l.Unplaced[p]:
+			why = "a revision has a file by this name, and no look has said what that means for the one here: let the Worker look at it"
 		}
 		if why != "" {
 			if err := leave(p, fmt.Errorf("configsync: %s is not added: %s", p, why)); err != nil {
 				return Added{}, err
 			}
 		}
+	}
+	let, err := d.lets(added)
+	for ; err == nil && len(let.unseen)+len(let.beside)+len(let.unshown) > 0; let, err = d.lets(added) {
+		against := maps.Clone(let.beside)
+		maps.Copy(against, let.unshown)
+		maps.Copy(against, let.unseen)
+		for _, p := range slices.Sorted(maps.Keys(against)) {
+			if err := leave(p, fmt.Errorf("configsync: %s is not added: %s", p, against[p])); err != nil {
+				return Added{}, err
+			}
+		}
+	}
+	if err != nil {
+		return Added{}, err
 	}
 	along := map[string]bool{}
 	for _, p := range added {
@@ -475,12 +492,7 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 	if len(added) == 0 {
 		return Added{}, left
 	}
-	if err := d.release(shared, func(l *ledger) {
-		for _, p := range added {
-			delete(l.Held, p)
-			delete(l.Why, p)
-		}
-	}); err != nil {
+	if err := d.release(shared, func(l *ledger) { let.goes(l, added...) }); err != nil {
 		return Added{}, fmt.Errorf("configsync: nothing is added, and what was held back is still: %w", err)
 	}
 	for i, p := range added {
@@ -489,6 +501,60 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 		}
 	}
 	return Added{Paths: added, Own: slices.Sorted(maps.Keys(shared))}, left
+}
+
+// letting is what it takes to let go of some names of a record (desk.lets).
+type letting struct {
+	// goes ends the words at the names it is given. What waits by one may have any other case
+	// of it by now, or be in a directory of that name: all else that is there and waits by one
+	// of them has a word of its own from then on, in the same save.
+	goes func(l *ledger, names ...string)
+	// The names with something against it, and what. unseen: what waits by it may be in a
+	// directory that cannot be listed, or something is there by another case of it that no
+	// look has seen yet: a file of the scope may have got that name, and the look has to see
+	// where it went (survey). beside: something waits on by another name of its
+	// class, of which a revision holds one. unshown: no look has said yet what is in it.
+	unseen, beside, unshown map[string]string
+}
+
+// lets is what a command does that ends that something waits by names, and the one place that
+// says it (ledger.words).
+func (d *desk) lets(names []string) (letting, error) {
+	files, _, dirs, shut := d.t.names()
+	alias, err := d.t.aliases(d.l)
+	out := letting{unseen: map[string]string{}, beside: map[string]string{}, unshown: map[string]string{}}
+	out.goes = func(l *ledger, names ...string) {
+		l.goesOver(files, dirs, alias)
+		for _, p := range names {
+			l.settled(p)
+		}
+	}
+	next, again := loadLedger(d.dir, d.l.ScopeID, d.l.Kind) // d.l, and nothing shared with it
+	if err = errors.Join(err, again); err != nil {
+		return letting{}, err
+	}
+	out.goes(&next, names...)
+	left, anew := next.words(), slices.Sorted(maps.Keys(next.Held))
+	anew = slices.DeleteFunc(anew, func(q string) bool { return d.l.Held[q] })
+	for _, p := range names {
+		for at := range shut {
+			if at == "." || covers(at, p) {
+				out.unseen[p] = "what waits by this name may be in " + at + ", which cannot be listed"
+			}
+		}
+		if other := left.over(p); other != "" && !next.inPlace(p) {
+			out.beside[p] = fmt.Sprintf("%s waits by the same name but for its case, or is the directory it is in, and a revision holds one of them: 'config add %s %s' names both, or move one of them out of the directory", other, p, other)
+		}
+		for _, q := range anew {
+			if covers(p, q) && !strings.HasPrefix(q+"/", p+"/") {
+				out.unseen[p] = q + " is there too, the same name but for its case, and the Worker has not looked at it yet: let it look, see 'config status', then try again"
+			}
+			if strings.HasPrefix(q, p+"/") {
+				out.unshown[p] = "it can be listed again, and nobody was shown " + q + ", which is in it: let the Worker look at it, or name the directory"
+			}
+		}
+	}
+	return out, nil
 }
 
 // Resolve is ResolveIn for a path given without its scope.
@@ -503,6 +569,9 @@ type Resolved struct {
 	Scope string
 	// Own says that the file was made one of its own (release).
 	Own bool
+	// Beside is why the file of --mine is not sent all the same, "" where nothing keeps it:
+	// another name of its class waits, and until that ends too this one is held (desk.lets).
+	Beside string
 }
 
 // ResolveIn ends the conflict at name, or what is uncertain there (ADR-037
@@ -560,11 +629,12 @@ func ResolveIn(ctx context.Context, stateDir, scope, name string, mine bool) (Re
 	if kind == "tenant" && !waits {
 		return Resolved{}, fmt.Errorf("configsync: %s is not uncertain in the shared directory, and nothing else is resolved there: the shared configuration is only received", p)
 	}
-	own, err := d.resolve(ctx, p, mine, conflicting, waits)
+	did, err := d.resolve(ctx, p, mine, conflicting, waits)
+	did.Scope = kindDirs[kind]
 	if err != nil {
 		return Resolved{}, err
 	}
-	return Resolved{Scope: kindDirs[kind], Own: own}, nil
+	return did, nil
 }
 
 // scopeOf says which scope a path given without one is of, from what the
@@ -652,11 +722,10 @@ func (d *desk) asFound(p string, mine, waits bool) (now string, err error) {
 }
 
 // resolve is Resolve at the desk d, of the path p, which is in conflict
-// (conflicting) or uncertain (waits) there, or neither; own says that the file was
-// made one of its own (release).
-func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits bool) (own bool, err error) {
+// (conflicting) or uncertain (waits) there, or neither.
+func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits bool) (did Resolved, err error) {
 	if err := d.t.foundHere(d.l, p, waits); err != nil {
-		return false, err
+		return Resolved{}, err
 	}
 	// What the path holds is read once, and that is what is decided on: the
 	// writing below finds it there, or changes nothing (Codex R17-H1).
@@ -667,14 +736,27 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		now, err = d.t.here(p)
 	}
 	if err != nil {
-		return false, err
+		return Resolved{}, err
+	}
+	goes := func(l *ledger, _ ...string) { l.settled(p) }
+	if d.l.Kind == "user" && (conflicting || waits) {
+		let, err := d.lets([]string{p})
+		if err != nil {
+			return Resolved{}, err
+		}
+		if why := let.unseen[p]; why != "" {
+			return Resolved{}, fmt.Errorf("configsync: %s is not resolved, and nothing is changed: %s", p, why)
+		}
+		if goes = let.goes; mine && now != absent {
+			did.Beside = let.beside[p]
+		}
 	}
 	if mine {
 		if !conflicting && !waits {
 			if d.l.Held[p] {
-				return false, fmt.Errorf("configsync: %s is not in conflict, it is held back: 'config add' publishes it", p)
+				return Resolved{}, fmt.Errorf("configsync: %s is not in conflict, it is held back: 'config add' publishes it", p)
 			}
-			return false, fmt.Errorf("configsync: %s is not in conflict, and nothing is changed: 'config status' says whether what is here is sent, and why not", p)
+			return Resolved{}, fmt.Errorf("configsync: %s is not in conflict, and nothing is changed: 'config status' says whether what is here is sent, and why not", p)
 		}
 		if d.l.Kind == "tenant" && d.l.Files[p] != absent {
 			// The shared directory is only received: a file of the
@@ -683,32 +765,38 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 			// leave as it is, and the mark is not ended on a promise the
 			// next look breaks (pre-review S5-shared-mine-absent).
 			if now == absent {
-				return false, fmt.Errorf("configsync: %s in the shared directory holds no file here, and the shared configuration has one: a shared file that is not there is written again, so there is no file of this PC to keep; it is left as it is (still uncertain); use --theirs to have the shared configuration's file written", p)
+				return Resolved{}, fmt.Errorf("configsync: %s in the shared directory holds no file here, and the shared configuration has one: a shared file that is not there is written again, so there is no file of this PC to keep; it is left as it is (still uncertain); use --theirs to have the shared configuration's file written", p)
 			}
 		}
 		shared := map[string]string{}
 		if d.l.Kind == "user" {
 			_, name, err := d.t.besides(p, nil, d.t.whoWaits(&d.l))
 			if err != nil {
-				return false, fmt.Errorf("configsync: %s is not resolved, and nothing is changed: whether it is another name of a file that waits cannot be told: %w", p, err)
+				return Resolved{}, fmt.Errorf("configsync: %s is not resolved, and nothing is changed: whether it is another name of a file that waits cannot be told: %w", p, err)
 			}
-			if own = name != ""; own {
+			if did.Own = name != "" && did.Beside == ""; did.Own {
 				shared[p] = now
 			}
 		}
-		if err := d.release(shared, func(l *ledger) { l.settled(p) }); err != nil {
-			return false, unresolved(p, err)
+		let := func(l *ledger) {
+			goes(l, p)
+			if did.Beside != "" {
+				l.hold(p) // the conflict is over, and the file waits with the other
+			}
 		}
-		return own, nil
+		if err := d.release(shared, let); err != nil {
+			return Resolved{}, unresolved(p, err)
+		}
+		return did, nil
 	}
 	want, known := d.l.Files[p]
 	switch {
-	case d.l.Held[p] && !conflicting && !waits:
-		return false, fmt.Errorf("configsync: %s is not in conflict, it is held back: 'config add' publishes it", p)
+	case d.l.holding()(p) && !conflicting && !waits:
+		return Resolved{}, fmt.Errorf("configsync: %s is not in conflict, it is held back: 'config add' publishes it", p)
 	case !known && !conflicting && !waits:
-		return false, fmt.Errorf("configsync: the scope has no file at %s, and none is in conflict there", p)
+		return Resolved{}, fmt.Errorf("configsync: the scope has no file at %s, and none is in conflict there", p)
 	case now == unsafe:
-		return false, fmt.Errorf("configsync: %s is a link, a directory, something that cannot be read, or there under another spelling of its name: it is left as it is", p)
+		return Resolved{}, fmt.Errorf("configsync: %s is a link, a directory, something that cannot be read, or there under another spelling of its name: it is left as it is", p)
 	}
 	if now != want {
 		c := []change{{Path: p, Before: now, After: want}}
@@ -716,7 +804,7 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 		if want != absent {
 			data, err := d.theirs(ctx, p)
 			if err != nil {
-				return false, err
+				return Resolved{}, err
 			}
 			content = func(sum string) ([]byte, bool) { return data, sum == want }
 		}
@@ -724,14 +812,33 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 			// Also where the path holds what the scope has by now: whose file that is, and
 			// what became of the one that was there, the record says, not what it holds
 			// (R21-H1).
-			return false, unresolved(p, err)
+			return Resolved{}, unresolved(p, err)
 		}
 	}
 	if conflicting || waits {
-		d.l.settled(p)
-		return false, d.l.save(d.dir)
+		goes(&d.l, p)
+		return Resolved{}, d.save(d.l)
 	}
-	return false, nil
+	return Resolved{}, nil
+}
+
+// save writes l as the record, and says whether that is done: what the record on the disk
+// says (as of an application: Codex R5-H4). The names of its directory are flushed after it is
+// there, and where only that fails the command has ended what waits: said to have failed, it
+// would have changed what is held all the same (owner decision 38). A machine that stops
+// before the names are down has the record of before, and what waited waits again.
+func (d *desk) save(l ledger) error {
+	err := l.save(d.dir)
+	if err == nil {
+		return nil
+	}
+	now, unread := loadLedger(d.dir, l.ScopeID, l.Kind)
+	is, bad := json.Marshal(now)
+	want, worse := json.Marshal(l)
+	if errors.Join(unread, bad, worse) != nil || !bytes.Equal(is, want) {
+		return err
+	}
+	return nil
 }
 
 // release has let take out of the record what the user let go of. The file at each path
@@ -754,9 +861,8 @@ func (d *desk) release(files map[string]string, let func(l *ledger)) error {
 		return err
 	}
 	let(&next)
-	record := func() error { return next.save(d.dir) }
 	if len(files) == 0 {
-		return record()
+		return d.save(next)
 	}
 	var c []change
 	of := map[string]string{}
@@ -774,7 +880,7 @@ func (d *desk) release(files map[string]string, let func(l *ledger)) error {
 		c, of[now] = append(c, change{Path: p, Before: now, After: now}), p
 	}
 	j := &journal{Version: journalVersion, Kind: "put", FromCommit: d.l.GitCommit, ToCommit: d.l.GitCommit, ToRevision: d.l.RevisionID, Changes: c}
-	err = d.t.apply(application{dir: d.dir, l: &d.l, record: record, undo: (*placer).undo, content: func(sum string) ([]byte, bool) {
+	err = d.t.apply(application{dir: d.dir, l: &d.l, record: func() error { return next.save(d.dir) }, undo: (*placer).undo, content: func(sum string) ([]byte, bool) {
 		data, now, err := d.t.read(of[sum])
 		return data, err == nil && now == sum
 	}}, j)

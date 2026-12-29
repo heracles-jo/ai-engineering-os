@@ -5,7 +5,6 @@ package configsync
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"math/rand/v2"
 	"os"
@@ -257,60 +256,12 @@ func TestR26WhoWaitsIsAskedOfEveryName(t *testing.T) {
 		if r.IntN(5) == 0 {
 			l.Files["l"] = "of the revision" // and a link is there
 		}
-		stands := map[string]fs.FileMode{} // by the very name
-		if err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
-			stands[strings.TrimPrefix(p, dir+"/")] = d.Type()
-			return err
-		}); err != nil {
-			t.Fatal(err)
-		}
-		for p := range l.Held {
-			if stands[p].IsDir() && r.IntN(2) == 0 {
-				l.Why[p] = whyCase // a look has listed it
-			}
-		}
-		// What the last look saw at some of the names it held, and beside them: the same as
-		// is there now, or others.
-		tr.ids, tr.last = map[string]string{}, map[string]sighting{}
-		maps.Copy(tr.ids, files)
-		for p := range l.Held {
-			was := sighting{ids: map[string]string{}}
-			for q, id := range files {
-				if was.ids[q] = id; r.IntN(3) == 0 {
-					was.ids[q] = "another"
-				}
-			}
-			switch r.IntN(4) {
-			case 0:
-				continue // nothing is remembered
-			case 1:
-				was.ids[p] = "another"
-			}
-			tr.last[p] = was
-		}
-		other := func(p, q string) bool { // q is not what waits by p, though both are there
-			was, any := tr.last[p]
-			if any && (was.ids[p] == files[p] || was.ids[q] == files[q]) {
-				found["another file than the one that waits"]++
-				return true
-			}
-			return false
-		}
 		waits := func(q string) string {
 			below := func(p string) bool {
 				return same(p, q) || len(q) > len(p) && q[len(p)] == '/' && same(p, q[:len(p)])
 			}
-			for p := range l.Held {
-				is, any := stands[p]
-				if p == q || below(p) && (strings.Count(q, "/") >= configspec.MaxDepth || l.Files[q] == "" && (!any || is.IsDir() && l.Why[p] != whyCase || !is.IsDir() && (l.Files[p] != "" || !other(p, q)))) {
-					return "held"
-				}
-			}
-			for p := range l.Conflicts {
-				if is, any := stands[p]; !is.IsDir() && below(p) && p != q && l.Files[p]+l.Files[q] == "" && (!any || !other(p, q)) {
-					found["another name than the one in conflict"]++
-					return "held"
-				}
+			if l.Held[q] {
+				return "held"
 			}
 			for p := range l.Uncertain {
 				if same(p, q) || len(q) > len(p) && q[len(p)] == '/' && same(p, q[:len(p)]) {
@@ -319,6 +270,15 @@ func TestR26WhoWaitsIsAskedOfEveryName(t *testing.T) {
 			}
 			if _, conflicting := l.Conflicts[q]; conflicting {
 				return "in conflict"
+			}
+			// By the word of another name: what is no file of the revision.
+			for _, words := range []map[string]bool{l.Held, keys(l.Conflicts)} {
+				for p := range words {
+					if below(p) && l.Files[q] == "" {
+						found["by the name of another"]++
+						return "held"
+					}
+				}
 			}
 			if strings.HasPrefix(q, asideDir+"/") && !strings.HasPrefix(q, removedDir+"/") {
 				return "kept"
@@ -360,10 +320,7 @@ func TestR26WhoWaitsIsAskedOfEveryName(t *testing.T) {
 		}
 		root.Close()
 	}
-	want := []string{"", "held", "uncertain", "in conflict", "another name than the one in conflict", "kept", "nobody can tell"}
-	if !insensitive(t) {
-		want = append(want, "another file than the one that waits")
-	}
+	want := []string{"", "held", "uncertain", "in conflict", "by the name of another", "kept", "nobody can tell"}
 	for _, why := range want {
 		if found[why] == 0 {
 			t.Errorf("no file is there for %q: %v", why, found)

@@ -9,8 +9,6 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
 
 // A path that waits for the user (ledger.Uncertain: ADR-037 A 2, owner
@@ -59,26 +57,6 @@ func (l ledger) waits(p string) bool {
 	return false
 }
 
-// holdsBack says whether the name p, of something that is there, is held back in l:
-// it waits for the user (waits), or it is held. In a held directory each name the
-// survey comes by has a word of its own; what lies too deep for it has that of the
-// directory. It is the one question of who keeps a file from going out (whoWaits) and
-// of where a file went that is gone from its path (survey).
-func (l ledger) holdsBack(p string) bool {
-	if l.Held[p] || l.waits(p) {
-		return true
-	}
-	if strings.Count(p, "/") < configspec.MaxDepth {
-		return false
-	}
-	for at := range l.Held {
-		if covers(at, p) {
-			return true
-		}
-	}
-	return false
-}
-
 // undecided says whether the record says of the path p itself, by whatever word of it,
 // that it waits: held, in conflict or marked. A command that lets go of a path takes
 // all of that out of the record (add, settled), so that one that made the path a file of
@@ -88,105 +66,105 @@ func (l ledger) undecided(p string) bool {
 	return l.Held[p] || conflicting || l.marks(p)
 }
 
-// taken says whether something of the user's waits by the name p, held or in conflict with
-// its removal: nothing of a revision is put at p before a look said where that is (plan).
-func (l ledger) taken(p string) bool {
-	_, conflicting := l.Conflicts[p]
+// inPlace says that p is a file of the revision that was put here: what is at that name is
+// that file, whatever its user made of it.
+func (l ledger) inPlace(p string) bool {
 	_, platform := l.Files[p]
-	return l.Held[p] || conflicting && !platform
+	return platform && !l.Unplaced[p]
 }
 
-// elsewhere says why nobody can say what is let go of with the name p, which is held, ""
-// where one can. files, dirs and shut are the names on the disk (tree.names). What waits by
-// p may be in a directory that cannot be listed, or has its name in another case, and no
-// look has said so yet: the Worker published that as a new file, which nobody named.
-func (l ledger) elsewhere(p string, files, dirs map[string]bool, shut map[string]error) string {
-	if at := mayBeIn(shut, p); at != "" {
-		return "what waits by this name may be in " + at + ", which cannot be listed"
+// speaks says whether p is a name by which something waits that nobody agreed to send: held,
+// marked, or in conflict where no revision had what is here, or another PC removed it. A
+// conflict of two changes of one file is none: that is a file of the scope, and renamed to
+// another case it is as any other that is (the old name is resolved, and the whole goes).
+func (l ledger) speaks(p string) bool {
+	c, conflicting := l.Conflicts[p]
+	_, platform := l.Files[p]
+	return l.Held[p] || l.marks(p) || conflicting && (!platform || c.Base == absent)
+}
+
+// words are the names that speak in a record (speaks), by what they are but for their case.
+// Such a word is said of its name in every case, and of all that is below it: a revision holds
+// one of those names at most, and which of them what waits has by now, nobody can say (review
+// round 23). Not of what is in the directory of that very name once a look has listed it
+// (listed): all that was in it has a word of its own since, and what comes later is as any new
+// file (ADR-016, 2026-12-28, 4).
+type words struct {
+	names  map[string][]string
+	listed map[string]bool
+}
+
+func (l ledger) words() words {
+	out := words{map[string][]string{}, map[string]bool{}}
+	for _, names := range []map[string]bool{l.Held, keys(l.Conflicts), l.waiting()} {
+		for _, p := range slices.Sorted(maps.Keys(names)) {
+			if !l.speaks(p) {
+				continue
+			}
+			out.names[fold(p)] = append(out.names[fold(p)], p)
+			out.listed[p] = !l.marks(p) && l.Why[p] == whyCase
+		}
 	}
-	next := l
-	next.Held = maps.Clone(l.Held)
-	next.goesOver(files, dirs, func(_, _ string) bool { return false })
-	for _, q := range slices.Sorted(maps.Keys(next.Held)) {
-		_, conflicting := l.Conflicts[q] // has a word of its own, as what is marked
-		if !l.Held[q] && l.Why[q] == "" && !conflicting && !l.marks(q) && covers(p, q) && !strings.HasPrefix(q, p+"/") {
-			return q + " is there, and may be what waits by this name: let the Worker look at it, then see 'config status'"
+	return out
+}
+
+// over is a name, but p itself, by which what is at p waits, "" for none.
+func (w words) over(p string) string {
+	if len(w.names) == 0 {
+		return ""
+	}
+	for _, at := range append(levels(p), p) {
+		for _, other := range w.names[fold(at)] {
+			if other != p && !(other == at && w.listed[other]) {
+				return other
+			}
 		}
 	}
 	return ""
 }
 
-// goesOver has the record say of what is there now what it says of a name that is held,
-// or in conflict with its removal from the scope, and is not there as itself any more:
-// what was there has its name in another case now (ADR-016 decision 6; ADR-037 item 17),
-// also where a revision has a file for the name since (Codex R16-M3), or
-// the name is a directory that could not be listed before. Nobody asked to publish
-// that. All that is there, under that name in any case or below it, is held but for the
-// files of the revision (Codex round 14, R15-H4). The name itself then says nothing more,
-// and that the look decides, which ends a hold where it could see that (survey); but for
-// a directory at that very name, which stays held, as behind anything else that stands
-// there: what waits may come back (a branch with a directory of that name, and back).
-// What the first look that listed the directory found in it has a word of its own from
-// then on, and what comes later is as any new file (whyCase).
-//
-// With something at the name itself, what else is there in another case is held too, unless
-// distinct says that it is another file than the one that waits: the user may have given
-// that one the other case, and put another at the name before any look (review round 22).
-//
-// files are the names of what is no directory, dirs the directories that were listed. It
-// is written down by the look alone, together with what it means for the files that are
-// gone (wentTo): a record that said first that a name waits, and was stopped there, let the
-// removal of the file that was moved to it go out as if it had waited before (M21-1).
-func (l *ledger) goesOver(files, dirs map[string]bool, distinct func(p, q string) bool) (changed bool) {
-	names := maps.Clone(l.Held)
-	for p := range l.Conflicts {
-		if _, platform := l.Files[p]; !platform {
-			if names == nil {
-				names = map[string]bool{}
-			}
-			names[p] = true
+// holding says of a name of what is there whether that waits in l: by a word of its own,
+// or by one of another name (words), but for a file of the revision in its place, which
+// waits by another's only below a mark. It is the one question of who keeps a file from
+// going out (survey, whoWaits), of where a file went that is gone from its path (survey), and
+// of where nothing of a revision is put (plan).
+func (l ledger) holding() func(p string) bool {
+	w := l.words()
+	return func(p string) bool { return l.speaks(p) || l.waits(p) || !l.inPlace(p) && w.over(p) != "" }
+}
+
+// hold has the file at p wait for its user's word ('config add').
+func (l *ledger) hold(p string) {
+	if l.Held == nil {
+		l.Held = map[string]bool{}
+	}
+	l.Held[p] = true
+}
+
+// goesOver gives everything that is there and waits by another name's word one of its own:
+// it is held. files are the names of what is no directory, dirs the directories that were
+// listed. A directory has one where nothing is at the name any more by which it waits: it may
+// have been renamed. alias are names whose own file is there, under another case: the volume
+// takes the two for one, and there is no other file (tree.aliases).
+func (l *ledger) goesOver(files, dirs, alias map[string]bool) (changed bool) {
+	w := l.words()
+	for p := range alias {
+		w.names[fold(p)] = slices.DeleteFunc(w.names[fold(p)], func(q string) bool { return q == p })
+	}
+	hold := func(q string) { // (what is below a marked path is named with that)
+		if !l.undecided(q) && !slices.ContainsFunc(levels(q), l.marks) {
+			l.hold(q)
+			changed = true
 		}
 	}
-	by := map[string][]string{} // those that say anything, by all their spellings
-	for p := range names {
-		if !dirs[p] || l.Held[p] && l.Why[p] != whyCase {
-			by[fold(p)] = append(by[fold(p)], p)
-		}
-	}
-	if len(by) == 0 {
-		return false
-	}
-	there := func(p string) bool {
-		_, platform := l.Files[p]
-		_, any := files[p]
-		return any && !platform
-	}
-	var over []string
 	for q := range files {
-		if _, platform := l.Files[q]; platform {
-			continue
-		}
-		for _, at := range append(levels(q), q) {
-			for _, p := range by[fold(at)] {
-				if !there(p) || p != q && !distinct(p, q) {
-					over = append(over, q)
-				}
-			}
+		if !l.inPlace(q) && w.over(q) != "" {
+			hold(q)
 		}
 	}
 	for q := range dirs {
-		for _, p := range by[fold(q)] {
-			if l.Held[p] && !there(p) && p != q {
-				over = append(over, q)
-			}
-		}
-	}
-	for _, q := range over {
-		if l.Held == nil {
-			l.Held = map[string]bool{}
-		}
-		if !l.Held[q] {
-			l.Held[q], changed = true, true
+		if slices.ContainsFunc(w.names[fold(q)], func(p string) bool { _, file := files[p]; return p != q && !file && !dirs[p] }) {
+			hold(q)
 		}
 	}
 	return changed
@@ -239,7 +217,7 @@ func (l ledger) lastFound(p string) string {
 	if c, waits := l.Uncertain[p]; waits {
 		return c.Mine
 	}
-	if l.Why[p] == whyUnsafe {
+	if why := l.Why[p]; why == whyUnsafe || why == whyCase { // the latter: a directory is there
 		return unsafe
 	}
 	return l.Conflicts[p].Mine
@@ -340,7 +318,7 @@ func pathsIn(changes map[string]string) []string {
 // target, the paths that wait for the user in l left as they are. It is
 // the one way a Syncer plans.
 func (t tree) planFor(l ledger, applied, target map[string]string, own bool, unplaced map[string]bool) (outcome, error) {
-	return t.plan(applied, target, own, unplaced, l.waits, l.marks, l.taken)
+	return t.plan(applied, target, own, unplaced, l.waits, l.marks, l.holding())
 }
 
 // sees records what each path that waits for the user holds at this look,

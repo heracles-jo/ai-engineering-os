@@ -1,0 +1,225 @@
+//go:build darwin || linux
+
+package configsync
+
+import (
+	"errors"
+	"maps"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+// What this build still does that it should not, one row for each history: the forms of
+// limits 28 and 39 of ADR-037, and a waiting file that gets a wholly different name. Owner
+// decision 38 accepts three of them for a time, in their exact form, in places of development
+// with data that can be thrown away; "by" says which, or that no decision does. Each row
+// names the backlog entry that is to end it: there it fails, and its want is turned round.
+//
+// Of every row: what the user has is on this PC, by the name it has now.
+func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
+	t.Parallel()
+	const (
+		renamed1 = "decision 38, 2 (1)" // a waiting file has a wholly different name: it goes out as a new one
+		removal2 = "decision 38, 2 (2)" // moved to a waiting name, and the removal of the old name goes out before the Worker saw it there
+		theirs3  = "decision 38, 2 (3)" // both changed it, its case is changed, --theirs, another PC removes it: it goes out
+		nobody   = "no decision"
+		closed   = "closed"
+	)
+	type files = map[string]string
+	held := func(r *row23) { r.wr("h.md", "HELD\n"); r.peer("q.md", "Q\n"); r.looks(3) }
+	appendTo := func(r *row23, p, more string) {
+		f, err := os.OpenFile(r.path("personal/"+p), os.O_APPEND|os.O_WRONLY, 0)
+		must23(r.t, err)
+		_, err = f.WriteString(more)
+		must23(r.t, errors.Join(err, f.Close()))
+	}
+	rm := func(r *row23, p string) { r.t.Helper(); must23(r.t, os.Remove(r.path("personal/"+p))) }
+	link := func(r *row23, p, to string) {
+		r.t.Helper()
+		must23(r.t, os.Link(r.path("personal/"+p), r.path("personal/"+to)))
+	}
+	both := func(r *row23) { // both changed a.md, and here it is A.md by now
+		r.peer("a.md", "BASE\n")
+		r.looks(3)
+		r.wr("a.md", "MINE\n")
+		r.peer("a.md", "THEIRS\n")
+		r.looks(2)
+		r.conflicting(r.personal, "a.md")
+		r.mv("a.md", "A.md")
+		r.looks(2)
+	}
+	waited := func(r *row23) { // what waits at a.md met one of a revision, and it is A.md by now
+		r.held("a.md")
+		r.peer("a.md", "THEIRS\n")
+		r.looks(3)
+		r.mv("a.md", "A.md")
+		r.looks(2)
+	}
+	for _, c := range []struct {
+		name, by, backlog string
+		apart             bool // a volume that tells cases apart
+		do                func(r *row23)
+		sent              files // but for z.md; nil: nothing was
+		here              files
+	}{
+		// (1)
+		{"h.md is renamed", renamed1, "BL-296", false, func(r *row23) { held(r); r.mv("h.md", "x.md") }, files{"q.md": "Q\n", "x.md": "HELD\n"}, files{"x.md": "HELD\n"}},
+		{"h.md is renamed while the Worker is off", renamed1, "BL-296", false, func(r *row23) { held(r); r.mv("h.md", "x.md"); r.restart() }, files{"q.md": "Q\n", "x.md": "HELD\n"}, files{"x.md": "HELD\n"}},
+		{"the directory of h.md is renamed", nobody, "BL-296", false, func(r *row23) { r.wr("d/h.md", "HELD\n"); r.peer("q.md", "Q\n"); r.looks(3); r.mv("d", "e") }, files{"q.md": "Q\n", "e/h.md": "HELD\n"}, files{"e/h.md": "HELD\n"}},
+		{"a directory nobody can list is renamed, and can be listed then", nobody, "BL-296", false, func(r *row23) {
+			r.wr("m/s.md", "HELD\n")
+			r.sh("m", 0o300)
+			r.peer("q.md", "Q\n")
+			r.looks(3)
+			r.mv("m", "e")
+			r.looks(2)
+			r.sh("e", 0o755)
+		}, files{"q.md": "Q\n", "e/s.md": "HELD\n"}, files{"e/s.md": "HELD\n"}},
+		{"h.md gets a second name, and another file is put at the first", nobody, "BL-296", false, func(r *row23) { held(r); link(r, "h.md", "x.md"); rm(r, "h.md"); r.wr("h.md", "ANOTHER\n") }, files{"q.md": "Q\n", "x.md": "HELD\n"}, files{"x.md": "HELD\n", "h.md": "ANOTHER\n"}},
+		{"the same, and a look saw both names", closed, "", false, func(r *row23) {
+			held(r)
+			link(r, "h.md", "x.md")
+			r.looks(2)
+			rm(r, "h.md")
+			r.wr("h.md", "ANOTHER\n")
+		}, nil, files{"x.md": "HELD\n", "h.md": "ANOTHER\n"}},
+
+		// (2), limit 28
+		{"28 (a): moved and saved by a rename, between two looks", removal2, "BL-318", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "h.md")
+			saveByRename(r.t, r.path("personal/h.md"), "Q\nmore\n")
+		}, files{}, files{"h.md": "Q\nmore\n"}},
+		{"28 (a): moved and written in place, between two looks", closed, "", false, func(r *row23) { held(r); r.mv("q.md", "h.md"); appendTo(r, "h.md", "more\n") }, nil, files{"h.md": "Q\nmore\n"}},
+		{"28 (a): moved and written, while the Worker is off", removal2, "BL-318", false, func(r *row23) { held(r); r.mv("q.md", "h.md"); appendTo(r, "h.md", "more\n"); r.restart() }, files{}, files{"h.md": "Q\nmore\n"}},
+		{"28 (b): moved to a name that waited before, while the Worker is off", removal2, "BL-318", false, func(r *row23) { held(r); r.mv("q.md", "h.md"); r.restart() }, files{}, files{"h.md": "Q\n"}},
+		{"28 (b): the same while it runs", closed, "", false, func(r *row23) { held(r); r.mv("q.md", "h.md") }, nil, files{"h.md": "Q\n"}},
+		{"28 (c): saved by a rename and moved, between two looks", removal2, "BL-318", false, func(r *row23) {
+			held(r)
+			saveByRename(r.t, r.path("personal/q.md"), "Q\nmore\n")
+			r.mv("q.md", "h.md")
+		}, files{}, files{"h.md": "Q\nmore\n"}},
+		{"28 (d): moved into a directory that waits, for nobody can list it", nobody, "BL-318", false, func(r *row23) {
+			r.wr("m/s.md", "HELD\n")
+			r.sh("m", 0o300)
+			r.peer("q.md", "Q\n")
+			r.looks(3)
+			r.mv("q.md", "m/q.md")
+		}, files{}, files{"m/q.md": "Q\n", "m/s.md": "HELD\n"}},
+		{"28 (d): moved into a directory that nobody can list and that does not wait", nobody, "BL-318", false, func(r *row23) {
+			r.peer("q.md", "Q\n", "m/k.md", "K\n")
+			r.looks(3)
+			r.sh("m", 0o300)
+			r.looks(2)
+			r.mv("q.md", "m/q.md")
+		}, files{"m/k.md": "K\n"}, files{"m/q.md": "Q\n", "m/k.md": "K\n"}},
+		{"28 (e): copied over h.md, and then removed", nobody, "BL-318", false, func(r *row23) { held(r); r.wr("h.md", "Q\n"); rm(r, "q.md") }, files{}, files{"h.md": "Q\n"}},
+		{"28 (f): moved right after the Worker put it, before any look saw it", removal2, "BL-318", false, func(r *row23) {
+			r.wr("h.md", "HELD\n")
+			r.peer()
+			r.looks(3)
+			moved := false
+			r.syncer.fault = func(step, _ string) error {
+				if step == "recorded" && !moved {
+					moved = true
+					r.mv("q.md", "h.md")
+				}
+				return nil
+			}
+			r.peer("q.md", "Q\n")
+			r.looks(1)
+			if !moved {
+				r.t.Error("the moment was not met")
+			}
+		}, files{}, files{"h.md": "Q\n"}},
+
+		// (3), limit 39
+		{"39: both changed it, A.md, --theirs, another PC removes it", theirs3, "BL-296", true, func(r *row23) { both(r); r.cmd("theirs", "a.md"); r.looks(3); r.peer() }, files{"A.md": "MINE\n"}, files{"A.md": "MINE\n"}},
+		{"39: the same, and it is removed on this PC", nobody, "BL-296", true, func(r *row23) { both(r); r.cmd("theirs", "a.md"); r.looks(3); rm(r, "a.md") }, files{"A.md": "MINE\n"}, files{"A.md": "MINE\n"}},
+		{"39: both changed it, A.md, --mine of the old name", nobody, "BL-296", true, func(r *row23) { both(r); r.cmd("mine", "a.md") }, files{"A.md": "MINE\n"}, files{"A.md": "MINE\n"}},
+		{"39: both changed it, A.md, and that gets a second name", nobody, "BL-296", true, func(r *row23) { both(r); link(r, "A.md", "l.md") }, files{"a.md": "THEIRS\n", "l.md": "MINE\n"}, files{"A.md": "MINE\n", "l.md": "MINE\n"}},
+		{"39: both changed it, A.md, another PC removes it", closed, "", true, func(r *row23) { both(r); r.peer() }, nil, files{"A.md": "MINE\n"}},
+		{"39: what waited met theirs, A.md, --theirs, another PC removes it", closed, "", true, func(r *row23) { waited(r); r.cmd("theirs", "a.md"); r.looks(3); r.peer() }, nil, files{"A.md": "SECRET\n"}},
+		{"39: what waited met theirs, A.md, --mine of the old name", closed, "", true, func(r *row23) { waited(r); r.cmd("mine", "a.md") }, nil, files{"A.md": "SECRET\n"}},
+		{"39: what waited met theirs, A.md, and that gets a second name", closed, "", true, func(r *row23) { waited(r); link(r, "A.md", "l.md") }, nil, files{"A.md": "SECRET\n", "l.md": "SECRET\n"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			mayListAll(t)
+			if c.apart {
+				caseCounts(t)
+			}
+			if (c.by == closed) != (c.backlog == "") {
+				t.Fatal("a row that is open has its entry in the backlog")
+			}
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			t.Cleanup(func() { _ = os.Chmod(r.path("personal/m"), 0o755) })
+			c.do(r)
+			r.syncer.fault = nil
+			r.someLooks(6)
+			status := r.statusLines()
+			sent := r.sentOf()
+			delete(sent, "z.md")
+			if (sent == nil) != (c.sent == nil) || !maps.Equal(sent, c.sent) {
+				t.Errorf("(%s, %s) sent %v, not %v; %v; %s", c.by, c.backlog, sent, c.sent, r.errs, status)
+			}
+			_ = os.Chmod(r.path("personal/m"), 0o755)
+			here := filesBelow(t, r.path("personal"))
+			for p, text := range c.here {
+				if here[p] != text {
+					t.Errorf("%s holds %q here, not %q", p, here[p], text)
+				}
+			}
+		})
+	}
+}
+
+// Whatever waits beside it, a file that is saved goes out at the very look it goes out at with
+// nothing beside it: after the twelve seconds, and a removal after the two (owner decision 38,
+// 1, the conditions on ordinary saves and on time).
+func TestDecision38WhatWaitsCostsAnOrdinarySaveNothing(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	when := func(beside bool, act func(q *quietEnv)) (looks int) {
+		q := newQuietEnv(t)
+		if beside {
+			l := q.ledger(q.personal)
+			l.Conflicts = map[string]conflict{"c.md": {Base: sha256Hex([]byte("WAS\n")), Mine: sha256Hex([]byte("C\n"))}}
+			l.hold("h.md")
+			l.hold("d/h.md")
+			l.hold("m")
+			must23(t, l.save(q.recordsOf(q.personal)))
+			for _, p := range []string{"c.md", "h.md", "d/h.md", "m/s.md"} {
+				q.write("personal/"+p, strings.ToUpper(p[:1])+"\n")
+			}
+			q.does(q.shuts("m", 0o300))
+			t.Cleanup(func() { _ = os.Chmod(q.path("personal/m"), 0o755) })
+			q.after(time.Second)
+		}
+		act(q)
+		for looks = 1; looks < 60 && len(q.plane.published) == 0; looks++ {
+			q.after(time.Second)
+		}
+		if held := q.heldNow(); beside && len(held) != 3 {
+			t.Errorf("held are %v", held)
+		}
+		return looks
+	}
+	for name, act := range map[string]func(q *quietEnv){
+		"a save in place":        func(q *quietEnv) { q.write("personal/notes.md", "v2\n") },
+		"a save by a rename":     func(q *quietEnv) { saveByRename(t, q.path("personal/notes.md"), "v2\n") },
+		"a new file":             func(q *quietEnv) { q.write("personal/new.md", "new\n") },
+		"a new file beside h.md": func(q *quietEnv) { q.write("personal/d/new.md", "new\n") },
+		"a rename":               func(q *quietEnv) { q.does(renamed("notes.md", "other.md")) },
+		"a removal":              func(q *quietEnv) { q.remove("personal/notes.md") },
+	} {
+		alone, with := when(false, act), when(true, act)
+		t.Logf("%s: at look %d, one a second; with much that waits at %d", name, alone, with)
+		if alone != with || alone >= 30 {
+			t.Errorf("%s goes out at look %d, and at look %d where something waits", name, alone, with)
+		}
+	}
+}

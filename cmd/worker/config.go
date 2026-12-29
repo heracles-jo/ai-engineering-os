@@ -51,6 +51,9 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"<sync-dir> first if it may be wanted. The Worker never does --theirs by itself.\n" +
 			"--theirs also takes back a change of this PC that conflicts with nothing.\n" +
 			"With no file here, --mine REMOVES the file for the other PCs too.\n" +
+			"While another file waits whose name differs in case only, --mine ends the\n" +
+			"conflict and the file is held back with the other: the answer names the\n" +
+			"command that publishes.\n" +
 			"With --mine a file that is another name (a hard link) of one that still waits is\n" +
 			"made a file of its own. Its permission bits come with it; its access control\n" +
 			"list, extended attributes, owner and group do not.\n\n" +
@@ -98,7 +101,7 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintln(cmd.OutOrStdout(), resolved(in.Scope, args[0], mine))
+			fmt.Fprintln(cmd.OutOrStdout(), resolved(in, args[0], mine))
 			if in.Own {
 				describeOwn(cmd.OutOrStdout(), args[0])
 			}
@@ -123,9 +126,16 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"command that ends with an error has added nothing; with --all, it names the\n" +
 			"files it left out. A path that is also in conflict or uncertain is not added:\n" +
 			"'config resolve' says which side of it stays, and lets go of it too. Nor is a\n" +
-			"path below one that is uncertain, which is to be resolved first; nor one whose\n" +
-			"file may have the name in another case by now, or be in a directory that cannot\n" +
-			"be listed: 'config status' shows it once the Worker has seen where it is.",
+			"path below one that is uncertain, which is to be resolved first; nor one that\n" +
+			"may be in a directory that cannot be listed; nor a directory with something in\n" +
+			"it that the Worker has not shown yet.\n\n" +
+			"Files whose names differ in case only wait together, and one alone is not\n" +
+			"added: a revision holds one of them. Name both (the first by name is published,\n" +
+			"'config status' shows the other with path.case_conflict), or move one of them\n" +
+			"out of <sync-dir> first.\n\n" +
+			"A file that is held back and gets a wholly different name is a new file, and\n" +
+			"the Worker publishes it at its next look. To keep it to this PC, move it out\n" +
+			"of <sync-dir>.",
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := requireDir(); err != nil {
@@ -364,13 +374,15 @@ const whenPublished = "when it can be read, has not been changed for some second
 // what a message that sends a person there quotes.
 const saidOfHeld = "held back; 'config add' publishes it"
 
-// resolved says what 'config resolve' did at the path p of the scope it
-// was resolved in.
-func resolved(scope, p string, mine bool) string {
+// resolved says what 'config resolve' did at the path p, where in is the
+// scope it was resolved in.
+func resolved(in configsync.Resolved, p string, mine bool) string {
 	switch {
-	case scope == configsync.ScopeShared && mine:
+	case in.Beside != "":
+		return fmt.Sprintf("%s: what this PC has stays, and is held back, not published: %s.", p, in.Beside)
+	case in.Scope == configsync.ScopeShared && mine:
 		return fmt.Sprintf("shared/%s: this PC's file stays as it is. The shared configuration is only received: nothing is published.", p)
-	case scope == configsync.ScopeShared:
+	case in.Scope == configsync.ScopeShared:
 		return fmt.Sprintf("shared/%s: now as the shared configuration has it.", p)
 	case mine:
 		// A file the Worker holds is not published by --mine: its owner's
@@ -457,9 +469,8 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			if why == configsync.Held {
 				why = saidOfHeld
 			} else if at := configsync.MovedTo(why); at != "" {
-				// What is known, and no more: that the user moved the file is
-				// what it looks like (ADR-037).
-				why = fmt.Sprintf("gone here, and %s, which waits, looks like that file: it is removed on the other PCs only together with a new file that holds the same; else, if it is still gone at the Worker's next look, it is uncertain, and nothing is removed there before you say so", at)
+				// What is known, and no more: the user may have moved the file (ADR-037).
+				why = fmt.Sprintf("gone here, and %s, which waits, may be that file: it is removed on the other PCs only together with a new file that holds the same; else, if it is still gone at the Worker's next look, it is uncertain, and nothing is removed there before you say so", at)
 			}
 			fmt.Fprintf(out, "  not sent: %s (%s)\n", p, why)
 		}

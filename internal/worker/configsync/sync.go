@@ -800,12 +800,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	// counts for the status included (Codex R11-M3).
 	//
 	// What is remembered of a look is no more than the record has of it: ahead says that
-	// a survey found more, and a look that ends so is forgotten (Syncer.last). The next one
-	// would take for seen and said what is nowhere written.
-	ahead := false
+	// a survey found more, and after a look that ends so what is remembered is what was
+	// before it (Syncer.last). The next one would take for said what is nowhere written, and
+	// with nothing remembered it would not know where a file went (M23-1).
+	ahead, before := false, maps.Clone(s.last[sc.ID])
 	defer func() {
 		if ahead {
-			delete(s.last, sc.ID)
+			s.last[sc.ID] = before
 		}
 	}()
 	keep := func() (stop bool, err error) {
@@ -943,6 +944,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			return err
 		}
 		delete(s.ages, sc.ID)
+		clear(t.last) // of the files that were there (R23-L1)
+		before = nil
 	}
 	if own && !l.Surveyed {
 		// The first look at this directory with a record of this form.
@@ -2481,8 +2484,8 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		// What was changed here and there (ADR-016, decisions 6 and 7).
 		// What is held stays held: a revision does not say what is here.
 		// The look that follows ends it where it read the file (survey).
-		// Its file may have another name by now: the revision's is not put at the old
-		// one (plan). What has it now the look says, in the save that also says what
+		// Its file may have another name by now: the revision's is put at none of them
+		// (plan). What has it now the look says, in the save that also says what
 		// that means for the files that are gone (goesOver; M21-1, review round 22).
 		next.Held, next.Conflicts, next.Unplaced = map[string]bool{}, map[string]conflict{}, map[string]bool{}
 		maps.Copy(next.Held, l.Held)
@@ -2506,8 +2509,8 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		// look that follows, which ends one that is over (survey), may fail,
 		// and a person decides by what the record says (Codex R16-H1).
 		for p, c := range l.Conflicts {
-			if found.blocked[p] && l.taken(p) {
-				next.Held[p] = true // no longer in conflict with a removal, and not seen here
+			if found.blocked[p] && l.speaks(p) {
+				next.Held[p] = true // no longer in conflict with a removal: the look says with what
 				continue
 			}
 			c.Theirs = next.Files[p]

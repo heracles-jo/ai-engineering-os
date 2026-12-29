@@ -51,18 +51,20 @@ func TestDescribeChangesNamesTheScopeOfWhatIsUncertain(t *testing.T) {
 
 func TestResolveSaysWhichScopeItResolvedIn(t *testing.T) {
 	for _, c := range []struct {
-		scope string
-		mine  bool
-		want  string
+		scope  string
+		mine   bool
+		beside string
+		want   string
 	}{
 		// Codex round 6 §9: a file the Worker holds (there before it kept
 		// a record) is not published by --mine; the answer says so.
-		{configsync.ScopePersonal, true, "a.md: what this PC has stays (with no file here, the removal of it). The Worker publishes it when it can be read, has not been changed for some seconds, and passes the rules for configuration; until then 'config status' says why not. One of which it says \"held back; 'config add' publishes it\" is published only after 'config add a.md'."},
-		{configsync.ScopePersonal, false, "a.md: now as the configuration has it."},
-		{configsync.ScopeShared, true, "shared/a.md: this PC's file stays as it is. The shared configuration is only received: nothing is published."},
-		{configsync.ScopeShared, false, "shared/a.md: now as the shared configuration has it."},
+		{configsync.ScopePersonal, true, "", "a.md: what this PC has stays (with no file here, the removal of it). The Worker publishes it when it can be read, has not been changed for some seconds, and passes the rules for configuration; until then 'config status' says why not. One of which it says \"held back; 'config add' publishes it\" is published only after 'config add a.md'."},
+		{configsync.ScopePersonal, true, "A.md waits", "a.md: what this PC has stays, and is held back, not published: A.md waits."},
+		{configsync.ScopePersonal, false, "", "a.md: now as the configuration has it."},
+		{configsync.ScopeShared, true, "", "shared/a.md: this PC's file stays as it is. The shared configuration is only received: nothing is published."},
+		{configsync.ScopeShared, false, "", "shared/a.md: now as the shared configuration has it."},
 	} {
-		if got := resolved(c.scope, "a.md", c.mine); got != c.want {
+		if got := resolved(configsync.Resolved{Scope: c.scope, Beside: c.beside}, "a.md", c.mine); got != c.want {
 			t.Errorf("%s, mine=%v: %q", c.scope, c.mine, got)
 		}
 	}
@@ -135,7 +137,7 @@ func TestTheStatusOfAFileThatIsGone(t *testing.T) {
 		{Name: configsync.ScopeShared, Conflicts: []configsync.Conflict{gone}, Uncertain: []configsync.UncertainPath{{Path: "q.md"}}}})
 	want := "  uncertain, in personal: q.md (no file here, the configuration has one)\n" +
 		"  not sent: h/q.md (held back; 'config add' publishes it)\n" +
-		"  not sent: p.md (gone here, and h/q.md, which waits, looks like that file: it is removed on the other PCs only together with a new file that holds the same; else, if it is still gone at the Worker's next look, it is uncertain, and nothing is removed there before you say so)\n" +
+		"  not sent: p.md (gone here, and h/q.md, which waits, may be that file: it is removed on the other PCs only together with a new file that holds the same; else, if it is still gone at the Worker's next look, it is uncertain, and nothing is removed there before you say so)\n" +
 		"  What is uncertain is neither published nor written over. Say which stays with 'config resolve --personal --mine|--theirs <path>'.\n" +
 		"  Of one that is not here, --mine removes it on the other PCs too, and --theirs writes it here again. If you moved it to a name that is held back, that name is published only by 'config add'.\n" +
 		"  uncertain, in shared: q.md (no file here, the configuration has one)\n" +

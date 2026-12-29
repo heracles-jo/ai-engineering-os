@@ -364,10 +364,9 @@ func TestAHeldFilePutBackWhereTheRevisionHadOne(t *testing.T) {
 }
 
 // The same limit where the file system has room for a name in two cases. The
-// file that waited is away while W.md is there, and is back after that or beside
-// it: it goes out. (On main too after a W.md of a revision. Beside a W.md that
-// was made here main sends that one, and what waited stays for its name; here it
-// is the other way round, for W.md may be what waited, in another case.)
+// file that waited is away while a W.md of a revision is there, and is back after
+// that: it goes out (on main too). Beside a W.md that was made here both wait, for
+// W.md may be what waited, in another case.
 func TestAHeldFileThatWasAwayWhileAnotherCaseOfItWasThere(t *testing.T) {
 	t.Parallel()
 	if caseBlind(t) {
@@ -386,21 +385,21 @@ func TestAHeldFileThatWasAwayWhileAnotherCaseOfItWasThere(t *testing.T) {
 			if err := os.Rename(at, away); err != nil {
 				t.Fatal(err)
 			}
-			want := map[string]string{}
+			want, sent := map[string]string{}, with(base, "w.md", "mine\n")
 			if revision {
 				e.plane.publish(e.personal, with(base, "W.md", "theirs\n"))
 				e.looks(2)
 				e.plane.publish(e.personal, base)
 			} else {
 				e.write("personal/W.md", "new\n")
-				want["W.md"] = whyHeld
+				want["W.md"], want["w.md"], sent = whyHeld, whyHeld, nil
 			}
 			e.looks(2)
 			if err := os.Rename(away, at); err != nil {
 				t.Fatal(err)
 			}
 			e.looks(4)
-			if got := e.sentOf(); !maps.Equal(got, with(base, "w.md", "mine\n")) || !maps.Equal(e.unsynced(), want) {
+			if got := e.sentOf(); !maps.Equal(got, sent) || !maps.Equal(e.unsynced(), want) {
 				t.Errorf("published %v, the status says %v, want %v", got, e.unsynced(), want)
 			}
 		})

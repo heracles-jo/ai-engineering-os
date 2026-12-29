@@ -612,7 +612,9 @@ func TestR27WhatIsHeldIsHeldByTheNameItHas(t *testing.T) {
 				case fills && insensitive(t):
 					want = []string{"H.md", "h.md"} // H.md is in the way of the revision's file
 				case fills:
-					e.holds("personal/h.md", "of another PC\n")
+					if l := e.ledger(e.personal); !l.Unplaced["h.md"] || fileHoldsOrNone(e.path("personal"), "h.md") != "" {
+						t.Error("the revision's file is put beside what waits by its name")
+					}
 				}
 				if held := e.heldNow(); !slices.Equal(held, want) {
 					t.Errorf("held %v", held)

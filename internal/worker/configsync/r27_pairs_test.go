@@ -494,7 +494,8 @@ func (e *pairs) command(c pairCell, all bool) {
 				e.t.Errorf("%+v: %s is another file, and the command says %v", c, name, err)
 			}
 			a, b := wordOf(was, name), wordOf(now, name)
-			if a != b && !((saved || e.run.does == "theirs" && name == p) && b == a&^saysLook|saysApp) && !(all && s.all) {
+			// (What is there and waits by another's name has a word of its own by now.)
+			if a != b && !(a == 0 && b == saysHeld && (c.other == "another case" || c.other == "listed late")) && !((saved || e.run.does == "theirs" && name == p) && b == a&^saysLook|saysApp) && !(all && s.all) {
 				e.t.Errorf("%+v: the record said %04b of %s, and says %04b; the command says %v", c, a, name, b, err)
 			}
 		}

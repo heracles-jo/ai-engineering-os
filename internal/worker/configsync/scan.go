@@ -2,6 +2,7 @@ package configsync
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -300,8 +301,7 @@ const (
 	whyUnsafe = "file.unsafe"
 	// whyCase: its name, or one above it, is in the revision in another
 	// case, or as a file where this path has a directory. Of a held name: a
-	// directory is in the place of what waits, and what the first look that
-	// listed it found in it is held (goesOver).
+	// directory is in the place of what waits.
 	whyCase = "path.case_conflict"
 	// whyMoving: it changed while it was read. The next look reads it
 	// again.
@@ -391,15 +391,18 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	//
 	// So is one with a directory in its place, which was listed: the file is
 	// gone, and the files in the directory are new ones. Unless the name is
-	// held: what is held, or in conflict with its removal, and has another name
-	// now is held by that one before anything is asked of it (goesOver). (One that
+	// held: something is there, and what waits by the name may come back (a branch with a
+	// directory of that name, and back). (One that
 	// cannot be listed is listed as such by the walk, and says nothing; Codex R15-H4
 	// in round 16.) A name of the revision, or one the user is to resolve, says that a
 	// directory stands there.
-	if err := t.bearings(*l, found); err != nil {
+	//
+	// First everything that is there has a word of its own where it waits by another's.
+	alias, err := t.aliases(*l)
+	if err != nil {
 		return local{}, false, err
 	}
-	changed = l.goesOver(keys(found), dirs, t.distinct)
+	changed = l.goesOver(keys(found), dirs, alias)
 	respelled := map[string]string{}                     // what the other files hold that have a name of the revision in another case
 	cased := make(map[string]bool, len(found)+len(dirs)) // the names the walk came by, but for their case
 	for _, names := range []map[string]bool{keys(found), dirs} {
@@ -409,7 +412,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	for _, known := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts), l.waiting(), keys(l.RefusedFiles)} {
 		for p := range known {
-			if _, platform := l.Files[p]; platform && l.Held[p] && hiddenBy(unseen, p) {
+			if l.speaks(p) && hiddenBy(unseen, p) {
 				found[p] = unsafe // what waits may be there: whose this is, nobody can say
 			}
 			if _, listed := found[p]; listed {
@@ -476,9 +479,36 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 	}
 
+	// A name that waits since the last survey (which says of each why, but of what is below a
+	// mark) only for the word of one in another case, at which there is something too. It may
+	// be a file of the scope that got that name, and was saved before any look saw it: with no
+	// such word it would have gone out as a new file, together with the removal (wentTo, below).
+	came, by := "", l.words()
+	for _, p := range slices.Sorted(maps.Keys(found)) {
+		if !l.Held[p] || l.waits(p) || found[p] == absent || slices.Contains([]string{whyHeld, whyCase, whyUnsafe}, l.Why[p]) {
+			continue
+		}
+		if other := by.over(p); found[other] != absent && !strings.HasPrefix(p, other+"/") {
+			came = p
+			break
+		}
+	}
+
+	// A held file that is gone is no longer held, nor is one that is read at a
+	// name the revision has a file for: it is in place, or in conflict. Neither is said of
+	// one that may be, in another case, in a directory that this look did not see. This is
+	// where a hold ends, by what was seen; else the user ends it (Add).
+	for p := range l.Held {
+		if _, platform := l.Files[p]; found[p] == absent || platform && found[p] != unsafe {
+			delete(l.Held, p)
+			changed = true
+		}
+	}
 	// A file of the revision that was never put here: with nothing in
 	// its place it is still to be written; with the revision's content
-	// it is in place; with another, the two were made apart.
+	// it is in place; with another, the two were made apart. Not while something waits by
+	// that name in another case, or by one above it: nothing is put there.
+	by = l.words()
 	for p := range l.Unplaced {
 		if l.waits(p) {
 			continue
@@ -488,6 +518,8 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		case !has || now == want:
 			delete(l.Unplaced, p)
 			changed = true
+		case now == absent && by.over(p) != "":
+			found[p] = unsafe
 		case now == absent:
 			lc.missing = append(lc.missing, p)
 		case now == unsafe:
@@ -504,17 +536,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	sort.Strings(lc.missing)
 
-	// A held file that is gone is no longer held, nor is one that is read at a
-	// name the revision has a file for: it is in place, or in conflict. Neither is said of
-	// one that may be, in another case, in a directory that this look did not see. This is
-	// where a hold ends, by what was seen; else the user ends it (Add). A
-	// conflict is over when the file is what the revision has for it.
-	for p := range l.Held {
-		if _, platform := l.Files[p]; found[p] == absent || platform && found[p] != unsafe {
-			delete(l.Held, p)
-			changed = true
-		}
-	}
+	// A conflict is over when the file is what the revision has for it.
 	for p, c := range l.Conflicts {
 		// This side is what the file is now, unless something that is
 		// no file is there, or it cannot be read: then it is what was
@@ -584,10 +606,8 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			l.mark(map[string]conflict{p: {Base: has, Mine: now, Theirs: has}}, in)
 			changed = true
 		default:
-			if l.Held == nil {
-				l.Held = map[string]bool{}
-			}
-			l.Held[p], changed = true, true
+			l.hold(p)
+			changed = true
 		}
 	}
 
@@ -610,8 +630,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	var wait []string
 	since, moved := map[string]string{}, map[string]string{}
 	lc.needs = map[string][]need{}
+	waits := l.holding()
 	for _, p := range slices.Sorted(maps.Keys(found)) {
-		if found[p] == absent || !l.holdsBack(p) {
+		if _, conflicting := l.Conflicts[p]; found[p] == absent || !waits(p) && !conflicting {
 			continue
 		}
 		if wait = append(wait, p); l.Why[p] != whyHeld && since[found[p]] == "" {
@@ -647,6 +668,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			if now == unsafe {
 				lc.unsynced[p] = whyUnsafe
 			}
+			if dirs[p] && l.speaks(p) {
+				lc.unsynced[p] = whyCase // a directory, and this look listed it (words)
+			}
 			continue
 		}
 		if l.waits(p) {
@@ -668,7 +692,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			// waits (moved). It goes only with what they have it by instead.
 			at := MovedTo(l.Why[p])
 			if at == "" {
-				at = t.wentTo(p, wait, since[was])
+				at = cmp.Or(t.wentTo(p, wait, since[was]), came)
 			}
 			if at != "" {
 				moved[p] = at
@@ -774,18 +798,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 
 	if t.last != nil {
-		for _, names := range []map[string]bool{keys(l.Files), l.Held, keys(l.Conflicts)} {
-			for p := range names {
-				// Not while what waits by p may be where nobody can look: what is at p
-				// now is then not known to be that. What was seen before stays.
-				_, conflicting := l.Conflicts[p]
-				seen := !l.Held[p] && !conflicting || mayBeIn(unseen, p) == ""
-				if id := t.ids[p]; id != "" && found[p] != absent && seen {
-					t.last[p] = sighting{id, t.ids, t.made}
-				}
+		for p := range l.Files {
+			if id := t.ids[p]; id != "" && found[p] != absent && !l.speaks(p) {
+				t.last[p] = sighting{id, t.ids}
 			}
 		}
-		maps.DeleteFunc(t.last, func(p string, _ sighting) bool { return l.Files[p] == absent && !l.taken(p) })
+		maps.DeleteFunc(t.last, func(p string, _ sighting) bool { return l.Files[p] == absent })
 	}
 
 	if l.Drift != lc.drift || l.Pending != len(lc.changes) || l.Unsynced != len(lc.unsynced) || !sameText(l.Why, lc.unsynced) {
@@ -806,66 +824,12 @@ func hiddenBy(unseen map[string]bool, p string) bool {
 	return false
 }
 
-// mayBeIn is a directory of shut, none of which could be listed, in which what has the
-// name p may be under another case of it, "" for none.
-func mayBeIn[V any](shut map[string]V, p string) string {
-	for _, at := range slices.Sorted(maps.Keys(shut)) {
-		if at == "." || at != p && covers(at, p) {
-			return at
-		}
-	}
-	return ""
-}
-
-// sighting is what the surveys remember of a file of the revision, or of what waits by a
-// name: its identity in the last one that found it there, and those of all files there
-// were then, by name, and when some were made (one map for all: tree.ids, tree.made).
+// sighting is what the surveys remember of a file of the revision: its identity in the
+// last one that found it there, and those of all files there were then, by name (one map for
+// all: tree.ids).
 type sighting struct {
-	id        string
-	ids, made map[string]string
-}
-
-// bearings reads which objects stand at the names by which something waits in l, and beside
-// them in another case, of what the walk found (tree.ids, tree.made). An identity alone is
-// not enough to tell one from another: Linux gives it at once to the next file that is made.
-func (t *tree) bearings(l ledger, found map[string]string) error {
-	names := map[string]bool{} // but for their case
-	for _, of := range []map[string]bool{l.Held, keys(l.Conflicts)} {
-		for p := range of {
-			if l.taken(p) {
-				names[fold(p)] = true
-			}
-		}
-	}
-	t.made = map[string]string{}
-	for p := range found {
-		if len(names) == 0 {
-			return nil
-		}
-		if !slices.ContainsFunc(append(levels(p), p), func(at string) bool { return names[fold(at)] }) {
-			continue
-		}
-		switch o, err := t.entry(p); {
-		case err == nil:
-			if t.made[p] = o.Born; t.ids[p] == "" {
-				t.ids[p] = o.ID // of no file: the walk has those
-			}
-		case !errors.Is(err, fs.ErrNotExist): // the walk could look at it just now
-			return fmt.Errorf("configsync: look at %s: %w", p, err)
-		}
-	}
-	return nil
-}
-
-// distinct says that q, another case of the name p by which something waits, is another file
-// than that, where both stand: p has the very object the last look saw there, or q has. It
-// says no where nothing is remembered: in the first look after a start, and outside a survey.
-func (t tree) distinct(p, q string) bool {
-	was := t.last[p]
-	same := func(at string) bool {
-		return was.ids[at] != "" && t.ids[at] == was.ids[at] && t.made[at] == was.made[at]
-	}
-	return same(p) || same(q)
+	id  string
+	ids map[string]string
 }
 
 // wentTo is a name that waits (of wait: held or uncertain, and something is there)

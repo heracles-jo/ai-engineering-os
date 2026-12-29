@@ -208,11 +208,18 @@ func TestR21AddOfADirectorySaysThatItIsOne(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.looks(2)
-	added, err := Add(context.Background(), e.stateDir, nil, true)
-	if err := errors.Join(err, os.Chmod(at, 0o755)); err != nil {
+	// Not before it can be listed: nobody knows what is in it.
+	if added, err := Add(context.Background(), e.stateDir, []string{"a.md", "d"}, false); err == nil {
+		t.Errorf("added %v", added)
+	}
+	if err := os.Chmod(at, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(added.Paths, []string{"a.md", "d/"}) {
+	added, err := Add(context.Background(), e.stateDir, []string{"a.md", "d"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(added.Paths, []string{"a.md", "d/", "d/x.md", "d/y.md"}) {
 		t.Errorf("added %v", added)
 	}
 	e.looks(3)

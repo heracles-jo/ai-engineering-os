@@ -131,10 +131,10 @@ func TestReport22HiddenAndFilled(t *testing.T) {
 				}
 				e.does(e.shuts(c.shut, 0o755))
 				e.looks(2)
-				if got := fileHoldsOrNone(e.path("personal"), "d/h.md"); !strings.HasPrefix(does, "edited") && got != "PEER\n" {
-					t.Errorf("now that all can be listed d/h.md holds %q", got)
+				if got := fileHoldsOrNone(e.path("personal"), "d/h.md"); !strings.HasPrefix(does, "edited") && c.shut != "d" && got != "" {
+					t.Errorf("beside what waits d/h.md holds %q", got)
 				}
-				e.does(func(*env) error { return os.Remove(e.path("personal/d/h.md")) })
+				_ = os.Remove(e.path("personal/d/h.md"))
 				e.someLooks(5)
 				if e.publishes("SECRET") {
 					t.Errorf("published at %v, and nobody asked", e.sentWith("SECRET"))
@@ -196,11 +196,9 @@ func TestReport22BetweenTheRecordAndTheLook(t *testing.T) {
 						t.Errorf("the command let go of h.md: %s", e.statusLines())
 					}
 					e.looks(1)
-					e.holds("personal/h.md", theirs)
-					if held := e.heldNow(); !slices.Equal(held, []string{"H.md"}) {
-						t.Errorf("held %v", held)
+					if held, got := e.heldNow(), fileHoldsOrNone(e.path("personal"), "h.md"); !slices.Equal(held, []string{"H.md"}) || got != "" {
+						t.Errorf("held %v; h.md holds %q", held, got)
 					}
-					e.remove("personal/h.md")
 					e.someLooks(5)
 					if e.publishes("SECRET", "H.md") {
 						t.Error("H.md is published, and nobody asked")
@@ -211,8 +209,8 @@ func TestReport22BetweenTheRecordAndTheLook(t *testing.T) {
 	}
 }
 
-// A revision that has a file for the name what is held had costs one look, as any: the
-// file is there then, and the other waits by the name it has.
+// A revision that has a file for the name what is held had costs one look, as any: the rest
+// is there then, and the file is as soon as nothing waits by its name in any case.
 func TestReport22AFilledNameTakesOneLook(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -228,13 +226,13 @@ func TestReport22AFilledNameTakesOneLook(t *testing.T) {
 	e.looks(1)
 	e.holds("personal/g.md", "PEER G\n")
 	e.holds("personal/z.md", "z2\n")
-	want := []string{"H.md"}
-	if insensitive(t) {
-		want = []string{"H.md", "h.md"} // its user's file is in the way of h.md, and stays
-	} else {
-		e.holds("personal/h.md", "PEER\n")
+	if l, held := e.ledger(e.personal), e.heldNow(); !slices.Contains(held, "H.md") || len(l.Unplaced) != 1 || e.statusOf(e.personal).Unsynced["h.md"] == "" {
+		t.Errorf("held %v; not in place %v; %s", held, l.Unplaced, e.statusLines())
 	}
-	if l, held := e.ledger(e.personal), e.heldNow(); !slices.Equal(held, want) || len(l.Unplaced) != len(want)-1 {
+	e.does(renamed("H.md", "../mine.md"))
+	e.looks(1)
+	e.holds("personal/h.md", "PEER\n")
+	if l, held := e.ledger(e.personal), e.heldNow(); len(held)+len(l.Unplaced) != 0 {
 		t.Errorf("held %v; not in place %v", held, l.Unplaced)
 	}
 }
@@ -542,7 +540,7 @@ func TestReport22AddOfWhatIsElsewhere(t *testing.T) {
 		e.looks(2)
 		e.does(e.shuts("m", 0o755))
 		// With it goes what is in it, which no look has seen.
-		if a, err := Add(context.Background(), e.stateDir, []string{"m"}, false); err != nil || !slices.Equal(a.Paths, []string{"m/"}) {
+		if a, err := Add(context.Background(), e.stateDir, []string{"m"}, false); err != nil || !slices.Equal(a.Paths, []string{"m/", "m/s.md"}) {
 			t.Errorf("the command says %v, %v", a, err)
 		}
 		e.looks(3)
@@ -637,7 +635,9 @@ func TestReport22BelowAHeldDirectory(t *testing.T) {
 				}
 				e.does(e.shuts("m", 0o755))
 				e.someLooks(1)
-				e.holds("personal/M/x.md", "PEER\n")
+				if got := filesBelow(t, e.path("personal")); got["M/x.md"]+got["m/x.md"] != "" {
+					t.Errorf("a revision's file is put below what waits: %v", got)
+				}
 				if held := e.heldNow(); !slices.Equal(held, []string{"m", "m/s.md"}) {
 					t.Errorf("held %v", held)
 				}
@@ -653,9 +653,8 @@ func TestReport22BelowAHeldDirectory(t *testing.T) {
 }
 
 // Another file of the user's is at a held name, and something is there in another case of
-// it. Where the last look saw that very file at the name, or knew the other one, the other
-// is a file as any. Else nobody can tell which of the two waits, and both do. So it is where
-// what is at the name is in conflict with its removal from the scope.
+// it. Whatever it is and whoever knew it, both wait. So it is where what is at the name is in
+// conflict with its removal from the scope. One command that names both lets go of both.
 func TestReport22AnotherFileAtAHeldName(t *testing.T) {
 	t.Parallel()
 	caseCounts(t)
@@ -675,13 +674,13 @@ func TestReport22AnotherFileAtAHeldName(t *testing.T) {
 		held  []string
 		goes  string // what goes out, and no command was given
 	}{
-		"a new one":                                     {nil, []func(e *env) error{write("H.md", "NEW\n")}, []string{"h.md"}, "H.md"},
-		"a new one, what is held is edited":             {nil, []func(e *env) error{write("H.md", "NEW\n"), write("h.md", "more\n")}, []string{"h.md"}, "H.md"},
+		"a new one":                                     {nil, []func(e *env) error{write("H.md", "NEW\n")}, both, ""},
+		"a new one, what is held is edited":             {nil, []func(e *env) error{write("H.md", "NEW\n"), write("h.md", "more\n")}, both, ""},
 		"what is held is saved as an editor does":       {nil, []func(e *env) error{saved("h.md", "more\n")}, []string{"h.md"}, ""},
-		"a new one, a look, and what is held is saved":  {nil, []func(e *env) error{write("H.md", "NEW\n"), look, saved("h.md", "more\n")}, []string{"h.md"}, "H.md"},
+		"a new one, a look, and what is held is saved":  {nil, []func(e *env) error{write("H.md", "NEW\n"), look, saved("h.md", "more\n")}, both, ""},
 		"a new one, and what is held is saved":          {nil, []func(e *env) error{write("H.md", "NEW\n"), saved("h.md", "more\n")}, both, ""},
-		"a new one that is no text":                     {nil, []func(e *env) error{write("H.md", "\x00NEW\n")}, []string{"h.md"}, ""},
-		"a copy of it":                                  {nil, []func(e *env) error{write("H.md", "SECRET\n")}, []string{"h.md"}, "H.md"},
+		"a new one that is no text":                     {nil, []func(e *env) error{write("H.md", "\x00NEW\n")}, both, ""},
+		"a copy of it":                                  {nil, []func(e *env) error{write("H.md", "SECRET\n")}, both, ""},
 		"a hard link of it":                             {nil, []func(e *env) error{linked("h.md", "H.md")}, both, ""},
 		"it was renamed":                                {nil, []func(e *env) error{renamed("h.md", "H.md"), write("h.md", "NEW\n")}, both, ""},
 		"it was renamed, and a file of the scope moved": {nil, []func(e *env) error{renamed("h.md", "H.md"), renamed("q.md", "h.md")}, both, ""},
@@ -692,9 +691,9 @@ func TestReport22AnotherFileAtAHeldName(t *testing.T) {
 		"a new one, the Worker was off":                     {nil, []func(e *env) error{write("H.md", "NEW\n"), start}, both, ""},
 		"it was renamed, the Worker was off":                {nil, []func(e *env) error{renamed("h.md", "H.md"), write("h.md", "NEW\n"), start}, both, ""},
 		"a link, and a new file": {func(e *env) error { return os.Symlink("nowhere", e.path("personal/s.md")) },
-			[]func(e *env) error{write("S.md", "NEW\n")}, []string{"h.md", "s.md"}, "S.md"},
+			[]func(e *env) error{write("S.md", "NEW\n")}, []string{"S.md", "h.md", "s.md"}, ""},
 		"a directory nobody can list, and a new one": {func(e *env) error { e.write("personal/m/s.md", "SECRET\n"); return e.shuts("m", 0)(e) },
-			[]func(e *env) error{write("M/n.md", "NEW\n")}, []string{"h.md", "m"}, "M/n.md"},
+			[]func(e *env) error{write("M/n.md", "NEW\n")}, []string{"M/n.md", "h.md", "m"}, ""},
 		"a directory nobody can list was renamed, and a new one": {func(e *env) error { e.write("personal/m/s.md", "SECRET\n"); return e.shuts("m", 0)(e) },
 			[]func(e *env) error{renamed("m", "M"), write("m/n.md", "NEW\n"), func(e *env) error { return e.shuts("M", 0)(e) }}, []string{"M", "h.md", "m", "m/n.md"}, ""},
 	} {
@@ -725,8 +724,8 @@ func TestReport22AnotherFileAtAHeldName(t *testing.T) {
 				e.does(c.does...)
 				if name == "a new one" {
 					e.looks(1)
-					// A command remembers no look: it cannot tell the two apart, and says so.
-					if a, err := Add(context.Background(), e.stateDir, []string{"h.md"}, false); err == nil || !strings.Contains(err.Error(), "H.md is there") {
+					// One of the two alone cannot be let go of: a revision holds one of them.
+					if a, err := Add(context.Background(), e.stateDir, []string{"h.md"}, false); err == nil || !strings.Contains(err.Error(), "H.md waits") {
 						t.Errorf("the command says %v, %v", a, err)
 					}
 				}
@@ -748,16 +747,15 @@ func TestReport22AnotherFileAtAHeldName(t *testing.T) {
 				case len(e.plane.published) == 0 || e.sentOf()[c.goes] == "":
 					t.Errorf("%s does not go out: %s", c.goes, e.statusLines())
 				}
-				// What waits for nothing but that nobody could tell needs one command, once.
-				if strings.Contains(name, "the Worker was off") {
-					e.addOnly("H.md")
-					e.looks(3)
-					if slices.Contains(e.heldNow(), "H.md") || e.sentOf()["H.md"] == "" {
-						t.Errorf("H.md was added: %s", e.statusLines())
-					}
+				if !slices.Equal(held, both) {
+					return
 				}
-				if name == "a new one that is no text" { // a look said of it what it is
-					e.addOnly("h.md")
+				if a, err := Add(context.Background(), e.stateDir, both, false); err != nil || !slices.Equal(a.Paths, both) {
+					t.Errorf("added %v, %v", a, err)
+				}
+				e.looks(3)
+				if len(e.heldNow()) > 0 || len(e.plane.published) == 0 {
+					t.Errorf("both were added: %s", e.statusLines())
 				}
 			})
 		}
@@ -798,79 +796,9 @@ func TestReport22AHeldNameBelowADirectoryWithNoRights(t *testing.T) {
 	}
 }
 
-// What is there in another case of a name that is held, and has a word of its own, waits by
-// that word: it does not keep the user from letting go of the name.
-func TestReport22WhatHasAWordOfItsOwnIsNotElsewhere(t *testing.T) {
-	t.Parallel()
-	there, held := map[string]bool{"h.md": true, "H.md": true}, map[string]bool{"H.md": true}
-	word := map[string]conflict{"h.md": {}}
-	for name, c := range map[string]struct {
-		l    ledger
-		free bool
-	}{
-		"no word":        {ledger{Held: held}, false},
-		"held":           {ledger{Held: there}, true},
-		"in conflict":    {ledger{Held: held, Conflicts: word}, true},
-		"marked":         {ledger{Held: held, Uncertain: word}, true},
-		"a look said it": {ledger{Held: held, Why: map[string]string{"h.md": whyUnsafe}}, true},
-	} {
-		if why := c.l.elsewhere("H.md", there, nil, nil); (why == "") != c.free {
-			t.Errorf("%s: %q", name, why)
-		}
-	}
-}
-
-// A look remembers which objects stood at a name that waits and beside it, each by its
-// number and its birth: Linux gives the number of a file that is gone to the next one.
-func TestReport22WhichFileALookSaw(t *testing.T) {
-	t.Parallel()
-	caseCounts(t)
-	e := newEnv(t)
-	e.plane.scopes = []*Scope{e.personal}
-	e.plane.publish(e.personal, map[string]string{"z.md": "z\n", "c.md": "C\n"})
-	e.looks(2)
-	e.write("personal/c.md", "MINE\n")
-	e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
-	e.looks(2)
-	e.write("personal/C.md", "NEW\n")
-	e.looks(1)
-	last := e.syncer.last[e.personal.ID]
-	saw := last["c.md"]
-	for _, at := range []string{"c.md", "C.md"} {
-		if saw.ids[at] == "" || saw.made[at] == "" {
-			t.Errorf("of %s: number %q, birth %q", at, saw.ids[at], saw.made[at])
-		}
-	}
-	// Of a name the scope has no more, and of which the record says nothing, nothing.
-	e.plane.publish(e.personal, map[string]string{"y.md": "y\n"})
-	e.looks(2)
-	if _, seen := last["z.md"]; seen || last["y.md"].id == "" {
-		t.Errorf("remembered are %v", slices.Sorted(maps.Keys(last)))
-	}
-	was := sighting{ids: map[string]string{"h": "1", "H": "2"}, made: map[string]string{"h": "a", "H": "b"}}
-	for name, c := range map[string]struct {
-		ids, made map[string]string
-		last      map[string]sighting
-		want      bool
-	}{
-		"as it was":                   {was.ids, was.made, map[string]sighting{"h": was}, true},
-		"another number at both":      {map[string]string{"h": "3", "H": "4"}, was.made, map[string]sighting{"h": was}, false},
-		"another birth at both":       {was.ids, map[string]string{"h": "c", "H": "d"}, map[string]sighting{"h": was}, false},
-		"the name is as it was":       {map[string]string{"h": "1", "H": "4"}, map[string]string{"h": "a", "H": "d"}, map[string]sighting{"h": was}, true},
-		"the other one is as it was":  {map[string]string{"h": "3", "H": "2"}, map[string]string{"h": "c", "H": "b"}, map[string]sighting{"h": was}, true},
-		"each has the other's number": {map[string]string{"h": "2", "H": "1"}, map[string]string{"h": "b", "H": "a"}, map[string]sighting{"h": was}, false},
-		"nothing is remembered":       {was.ids, was.made, nil, false},
-		"nothing is there":            {nil, nil, map[string]sighting{"h": {}}, false},
-	} {
-		if got := (tree{ids: c.ids, made: c.made, last: c.last}).distinct("h", "H"); got != c.want {
-			t.Errorf("%s: %v", name, got)
-		}
-	}
-}
-
 // What is held and is there, by its own name, is in conflict with the file a revision has
-// for the name as soon as the record has that revision: 'config add' would send it over the
-// other PC's, and does not.
+// for the name, or not looked at yet, as soon as the record has that revision: 'config add'
+// would send it over the other PC's, and does not.
 func TestReport22WhatIsHeldAndThereIsInConflict(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -879,7 +807,7 @@ func TestReport22WhatIsHeldAndThereIsInConflict(t *testing.T) {
 	e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
 	e.looks(2)
 	e.endsAfterTheRecord(e.plane.publish(e.personal, map[string]string{"z.md": "z\n", "h.md": "PEER\n"}).ID, "it stops")
-	if l := e.ledger(e.personal); len(l.Conflicts) != 1 || l.Unplaced["h.md"] {
+	if l := e.ledger(e.personal); len(l.Conflicts) == 1 == l.Unplaced["h.md"] {
 		t.Errorf("%v in conflict, %v not put there", l.Conflicts, l.Unplaced)
 	}
 	if a, err := Add(context.Background(), e.stateDir, []string{"h.md"}, false); err == nil {

@@ -573,7 +573,7 @@ func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 		},
 		"conflict, removed there": {
 			"", "conflict w.md", "conflict w.md", "conflict w.md; w.md: file.unsafe", "conflict w.md; w.md: file.unsafe",
-			"conflict w.md; sent w.md/x.md; w.md: file.unsafe", "conflict w.md; w.md: file.unsafe", "W.md: held; held W.md",
+			"conflict w.md; held w.md/x.md; w.md/x.md: held; w.md: path.case_conflict", "conflict w.md; w.md: file.unsafe", "W.md: held; held W.md",
 		},
 		"conflict, changed there": {
 			"conflict w.md", "conflict w.md", "conflict w.md", "conflict w.md; w.md: file.unsafe", "conflict w.md; w.md: file.unsafe",
@@ -594,6 +594,8 @@ func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 	if !caseBlind(t) {
 		// The revision's file has a place of its own there, and is written.
 		want["unplaced"][len(stands)-1] = "W.md: path.case_conflict"
+		// What is there by another case of a marked name has a word of its own.
+		want["waiting"][len(stands)-1] = "held W.md; waiting w.md"
 	}
 	for _, w := range words {
 		for i, s := range stands {
