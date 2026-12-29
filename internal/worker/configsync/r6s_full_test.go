@@ -3,7 +3,9 @@
 package configsync
 
 import (
+	"bytes"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -42,9 +44,7 @@ fi
 exec %q "$@"
 `, flag, inCheck, first, git.Path)
 	wrapper := filepath.Join(dir, "git")
-	if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
-		e.t.Fatal(err)
-	}
+	writeProgram(e.t, wrapper, script)
 	if err := os.WriteFile(flag, nil, 0o600); err != nil {
 		e.t.Fatal(err)
 	}
@@ -162,10 +162,12 @@ func TestR6S7ABytesGitDoesNotTakeAreStillRefused(t *testing.T) {
 			e.looks(2)
 			e.plane.publish(e.shared, map[string]string{"a.md": "B\n"})
 			e.fullDiskGit(bad, bad)
-			_ = e.once()
+			var said bytes.Buffer
+			e.syncer.log = slog.New(slog.NewTextHandler(&said, nil))
+			err := e.once()
 			l := e.ledger(e.shared)
 			if l.Refused == nil || l.Refused.Reason != "pack.invalid" {
-				t.Fatalf("refused = %+v, want pack.invalid", l.Refused)
+				t.Fatalf("refused = %+v, want pack.invalid; the look: %v\n%s", l.Refused, err, said.String())
 			}
 		})
 	}

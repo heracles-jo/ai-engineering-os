@@ -44,9 +44,7 @@ fi
 exec %q "$@"
 `, flag, " "+args+" ", git.Path, git.Path)
 	wrapper := filepath.Join(dir, "git")
-	if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
-		e.t.Fatal(err)
-	}
+	writeProgram(e.t, wrapper, script)
 	if err := os.WriteFile(flag, nil, 0o600); err != nil {
 		e.t.Fatal(err)
 	}

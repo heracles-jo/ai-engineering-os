@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -790,4 +791,18 @@ func sha256Sum(s string) [32]byte {
 	raw, _ := hex.DecodeString(sha256Hex([]byte(s)))
 	copy(out[:], raw)
 	return out
+}
+
+// writeProgram writes a script that is run right after. No other test starts a program while
+// the file is open for writing: one that was started then has it open too until it is what it
+// was started for, and Linux runs no file that is open for writing (ETXTBSY, "text file
+// busy"). The Worker then says what is true, that git could not be asked, and the test that
+// asked for git's answer fails, or passes without having asked.
+func writeProgram(t testing.TB, path, script string) {
+	t.Helper()
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
+	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
 }

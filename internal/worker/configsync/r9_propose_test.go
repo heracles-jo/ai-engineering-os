@@ -78,9 +78,7 @@ early) head -n 2 "$marks" > "$marks.part" && mv "$marks.part" "$marks" ;;
 esac
 `
 	path := filepath.Join(dir, "git")
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	writeProgram(t, path, script)
 	s.git = gitexec.Git{Path: path, Timeout: deadline}
 	return how, calls
 }
