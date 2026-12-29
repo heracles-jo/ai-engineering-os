@@ -122,7 +122,10 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"it; its access control list, extended attributes, owner and group do not. A\n" +
 			"command that ends with an error has added nothing; with --all, it names the\n" +
 			"files it left out. A path that is also in conflict or uncertain is not added:\n" +
-			"'config resolve' says which side of it stays, and lets go of it too.",
+			"'config resolve' says which side of it stays, and lets go of it too. Nor is a\n" +
+			"path below one that is uncertain, which is to be resolved first; nor one whose\n" +
+			"file may have the name in another case by now, or be in a directory that cannot\n" +
+			"be listed: 'config status' shows it once the Worker has seen where it is.",
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := requireDir(); err != nil {

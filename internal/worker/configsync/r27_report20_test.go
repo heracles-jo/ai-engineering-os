@@ -570,34 +570,58 @@ func TestR27AReleaseThatLeavesAWordIsNone(t *testing.T) {
 	}
 }
 
-// What goes over to the name a file has now does not stay with the one it had: also after a
-// stop in the application of a revision one name is held, which is there.
+// What goes over to the name a file has now does not stay with the one it had. A revision
+// that is applied says nothing of either: after a stop in it the record has the word it had,
+// and at that name is nothing of the revision (review round 22). One look has it right.
 func TestR27WhatIsHeldIsHeldByTheNameItHas(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t)
-	e.plane.scopes = []*Scope{e.personal}
-	e.write("personal/h.md", "held\n")
-	e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
-	e.looks(2)
-	e.recase("h.md", "H.md")
-	e.plane.publish(e.personal, map[string]string{"z.md": "z2\n"})
-	e.syncer.fault = func(step, _ string) error {
-		if step == "journal" {
-			panic(crash{})
+	for _, step := range []string{"journal", "after", "record", "recorded", "unlink"} {
+		for _, fills := range []bool{false, true} {
+			t.Run(fmt.Sprintf("stopped at %q, the revision has the name %v", step, fills), func(t *testing.T) {
+				t.Parallel()
+				e := newEnv(t)
+				e.plane.scopes = []*Scope{e.personal}
+				e.write("personal/h.md", "held\n")
+				e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
+				e.looks(2)
+				e.recase("h.md", "H.md")
+				next := map[string]string{"z.md": "z2\n"}
+				if fills {
+					next["h.md"] = "of another PC\n"
+				}
+				e.plane.publish(e.personal, next)
+				if !e.stopAt(func(at, _ string) error {
+					if at == step {
+						panic(crash{})
+					}
+					return nil
+				}) {
+					t.Fatal("not stopped")
+				}
+				e.restart()
+				if held := e.heldNow(); !slices.Equal(held, []string{"h.md"}) {
+					t.Errorf("held %v after the stop", held)
+				}
+				if at := filesBelow(t, e.path("personal"))["h.md"]; at != "" {
+					t.Errorf("h.md holds %q after the stop", at)
+				}
+				e.recordIsRight(e.ledger(e.personal), false)
+				e.looks(1)
+				want := []string{"H.md"}
+				switch {
+				case fills && insensitive(t):
+					want = []string{"H.md", "h.md"} // H.md is in the way of the revision's file
+				case fills:
+					e.holds("personal/h.md", "of another PC\n")
+				}
+				if held := e.heldNow(); !slices.Equal(held, want) {
+					t.Errorf("held %v", held)
+				}
+				e.looks(4)
+				e.nothingPublished()
+			})
 		}
-		return nil
 	}
-	func() {
-		defer func() { _ = recover() }()
-		_ = e.once()
-	}()
-	e.syncer.fault = nil
-	e.restart()
-	e.looks(2)
-	if held := e.heldNow(); !slices.Equal(held, []string{"H.md"}) {
-		t.Errorf("held %v", held)
-	}
-	e.nothingPublished()
 }
 
 // Which marks a look may take back: those it made, of a file the revision has, once the

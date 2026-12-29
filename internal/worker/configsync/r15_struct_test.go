@@ -108,7 +108,9 @@ func TestR15AFunctionThatCannotFailAsksNothingThatCan(t *testing.T) {
 	found := map[string]bool{}
 	// The form it is to find is in the sample.
 	for _, p := range typed(t, "func (t tree) zz(p string) bool { _, err := t.lstat(p); return err == nil }\n"+
-		"func (t tree) zzz() int { files, _, _, _ := t.names(); return len(files) }") {
+		"func (t tree) zzz() int { files, _, _, _ := t.names(); return len(files) }\n"+
+		"type zz struct { of []zz; in map[string]struct{ of []zz; why error } }\n"+
+		"func (t tree) zzzz() (n int) { n, _ = len(zzOf().of), 0; return n }\nfunc zzOf() zz { return zz{} }") {
 		p.each(func(at string, fn *ast.FuncDecl) {
 			if p.command {
 				at = "cmd/worker"
@@ -118,7 +120,7 @@ func TestR15AFunctionThatCannotFailAsksNothingThatCan(t *testing.T) {
 			}
 		})
 	}
-	for _, form := range []string{"sample.go zz t.lstat", "sample.go zzz t.names"} {
+	for _, form := range []string{"sample.go zz t.lstat", "sample.go zzz t.names", "sample.go zzzz zzOf"} {
 		if !found[form] {
 			t.Errorf("the form it is to find is not found: %s", form)
 		}
@@ -278,26 +280,33 @@ func notHere(info *types.Info, call ast.Expr) bool {
 }
 
 // fails says whether an error is among the results of, or in one: as what a map or a list
-// holds, or as a field (R21-M1).
+// holds, or as a field (R21-M1). A type that holds itself is asked once.
 func fails(of types.Type) bool {
-	if of == nil {
+	asked := map[types.Type]bool{}
+	var in func(of types.Type) bool
+	one := func(v *types.Var) bool { return in(v.Type()) }
+	in = func(of types.Type) bool {
+		if of == nil || asked[of] {
+			return false
+		}
+		asked[of] = true
+		if tuple, ok := of.(*types.Tuple); ok {
+			return slices.ContainsFunc(slices.Collect(tuple.Variables()), one)
+		}
+		if types.Identical(of, types.Universe.Lookup("error").Type()) {
+			return true
+		}
+		switch t := of.Underlying().(type) {
+		case *types.Map:
+			return in(t.Elem())
+		case *types.Slice:
+			return in(t.Elem())
+		case *types.Struct:
+			return slices.ContainsFunc(slices.Collect(t.Fields()), one)
+		}
 		return false
 	}
-	if tuple, ok := of.(*types.Tuple); ok {
-		return slices.ContainsFunc(slices.Collect(tuple.Variables()), func(v *types.Var) bool { return fails(v.Type()) })
-	}
-	if types.Identical(of, types.Universe.Lookup("error").Type()) {
-		return true
-	}
-	switch t := of.Underlying().(type) {
-	case *types.Map:
-		return fails(t.Elem())
-	case *types.Slice:
-		return fails(t.Elem())
-	case *types.Struct:
-		return slices.ContainsFunc(slices.Collect(t.Fields()), func(v *types.Var) bool { return fails(v.Type()) })
-	}
-	return false
+	return in(of)
 }
 
 // The tests leave out the drive for a directory by naming it in unsyncedDirs,

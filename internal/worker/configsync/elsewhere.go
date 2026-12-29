@@ -55,7 +55,7 @@ func (t tree) whoWaits(l *ledger) waiting {
 		files, kept, dirs, shut := t.names()
 		now := *l
 		now.Held = maps.Clone(l.Held)
-		now.goesOver(files, dirs)
+		now.goesOver(files, dirs, t.distinct)
 		of := []map[string]bool{now.Held, keys(l.Conflicts), l.waiting()}
 		for _, name := range slices.Sorted(maps.Keys(shut)) {
 			if errors.Is(shut[name], fs.ErrNotExist) {

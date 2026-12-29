@@ -599,7 +599,7 @@ func TestR15APathThatWaitsIsNotTakenForOneNeverPutHere(t *testing.T) {
 		{"as it was, never put here", was, map[string]bool{"a.md": true}, no, true},
 		{"removed", nil, nil, no, false},
 	} {
-		out, err := tree{root: root}.plan(was, c.target, true, c.unplaced, yes, c.marks)
+		out, err := tree{root: root}.plan(was, c.target, true, c.unplaced, yes, c.marks, func(string) bool { return false })
 		if err != nil || out.blocked["a.md"] != c.want || !out.kept["a.md"] || len(out.changes) != 0 {
 			t.Errorf("%s: %+v, %v; want blocked %v", c.name, out, err, c.want)
 		}

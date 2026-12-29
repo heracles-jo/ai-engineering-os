@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -541,7 +542,17 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 		}
 		st.Conflicts, st.Uncertain = l.shown()
 		if l.Kind == "user" {
-			st.Pending, st.Unsynced = l.Pending, l.Why
+			st.Pending, st.Unsynced = l.Pending, maps.Clone(l.Why)
+			for p := range l.Held {
+				// Also where no look has said it yet, or it is below a path that waits:
+				// 'config add --all' lets go of nothing that is not shown.
+				if _, conflicting := l.Conflicts[p]; l.Why[p] == "" && !conflicting && !l.marks(p) {
+					if st.Unsynced == nil {
+						st.Unsynced = map[string]string{}
+					}
+					st.Unsynced[p] = whyHeld
+				}
+			}
 			if l.RefusedProposal != nil {
 				st.ProposalRefused = l.RefusedProposal.Rule
 			}

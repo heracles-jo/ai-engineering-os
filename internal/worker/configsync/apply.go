@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -73,11 +74,15 @@ type tree struct {
 	listed func(t tree, dir string, entries []fs.DirEntry, err error)
 	// ids, in a survey, are the identities of the files it looked at, by name.
 	ids map[string]string
+	// made, in a survey, says when that was made which stands at a name by which something
+	// waits, or beside one in another case (distinct).
+	made map[string]string
 	// unseen is what the first walk of the scope listed and could not see
 	// (walk), for the survey of the same look.
 	unseen map[string]bool
 	// last, when set, is what the surveys before remember of each file of the
-	// revision (wentTo), and what this one adds to it.
+	// revision (wentTo) and of what waits by a name (distinct), and what this one adds
+	// to it.
 	last map[string]sighting
 	// why is what the look before said of the files that are not sent (survey).
 	why map[string]string
@@ -700,7 +705,13 @@ type outcome struct {
 // the look that follows writes it where nothing is, and finds a conflict
 // where something else is (ledger.Unplaced). Without that it would be
 // taken for a file the user removed.
-func (t tree) plan(applied, target map[string]string, own bool, unplaced map[string]bool, waits, marks func(p string) bool) (outcome, error) {
+//
+// So is a file for a name by which something of the user's waits that is not seen there,
+// and one below such a name (taken; review round 22). The Worker puts nothing at such a
+// name, and no directory: the record would say of the revision's file what it says of the
+// user's, which is elsewhere. The look that follows finds where that is, and the file is
+// put there in that look.
+func (t tree) plan(applied, target map[string]string, own bool, unplaced map[string]bool, waits, marks, taken func(p string) bool) (outcome, error) {
 	out := outcome{kept: map[string]bool{}, blocked: map[string]bool{}, stray: map[string]bool{}}
 	paths := make([]string, 0, len(target)+len(applied))
 	for p := range target {
@@ -759,6 +770,9 @@ func (t tree) plan(applied, target map[string]string, own bool, unplaced map[str
 				// directory cannot be listed.
 				now = unsafe
 			}
+		}
+		if own && want != absent && (now == absent || unplaced[p]) && slices.ContainsFunc(append(levels(p), p), taken) {
+			now = unsafe
 		}
 		if unplaced[p] && now != unsafe && now != was {
 			// What is here is not what applied had, changed or

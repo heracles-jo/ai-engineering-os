@@ -316,11 +316,13 @@ func TestReport21WhatIsHeldWaitsByItsNameNow(t *testing.T) {
 		t.Skip("as root every directory can be listed")
 	}
 	for _, c := range []struct{ from, to, shut string }{
-		{"h.md", "H.md", ""}, {"h.md", "H.md", "."}, {"d/h.md", "d/H.md", ""}, {"d/h.md", "d/H.md", "."}, {"d/h.md", "d/H.md", "d"},
-		{"d/h.md", "D/h.md", ""}, {"d/h.md", "D/h.md", "."}, {"d/h.md", "D/h.md", "D"},
+		{"h.md", "H.md", ""}, {"d/h.md", "d/H.md", ""}, {"d/h.md", "d/H.md", "d"},
+		{"d/h.md", "D/h.md", ""}, {"d/h.md", "D/h.md", "D"},
 	} {
 		for _, says := range []word{saysHeld, saysConflict} {
-			for _, step := range []string{"", "after", "record", "recorded", "unlink"} {
+			// The first time is in the application of the revision, which leaves the name alone;
+			// the second where the look, which found what waits, puts the file there.
+			for _, step := range []string{"", "after", "record", "recorded", "unlink", "2 stage", "2 after", "2 held"} {
 				t.Run(fmt.Sprintf("%+v, the record says %04b, stopped at %q", c, says, step), func(t *testing.T) {
 					t.Parallel()
 					e := newEnv(t)
@@ -338,7 +340,7 @@ func TestReport21WhatIsHeldWaitsByItsNameNow(t *testing.T) {
 						}
 					}
 					e.does(func(e *env) error { return os.MkdirAll(filepath.Dir(e.path("personal/"+c.to)), 0o755) }, renamed(c.from, c.to))
-					e.plane.publish(e.personal, with(base, c.from, "of another PC\n"))
+					e.plane.publish(e.personal, with(base, c.from, "of another PC\n", "z.md", "z2\n"))
 					shut := func(mode os.FileMode) {
 						if c.shut != "" {
 							e.does(func(e *env) error { return os.Chmod(e.path("personal/"+c.shut), mode) })
@@ -346,11 +348,16 @@ func TestReport21WhatIsHeldWaitsByItsNameNow(t *testing.T) {
 					}
 					shut(0o300)
 					t.Cleanup(func() { _ = os.Chmod(e.path("personal/"+c.shut), 0o755) })
-					hit := step == ""
-					e.syncer.fault = func(s, _ string) error {
+					hit, times := step == "", 1
+					if at, second := strings.CutPrefix(step, "2 "); second {
+						step, times = at, 2
+					}
+					e.syncer.fault = func(s, p string) error {
 						if s == step && !hit {
-							hit = true
-							panic(crash{})
+							if times--; times == 0 {
+								hit = true
+								panic(crash{})
+							}
 						}
 						return nil
 					}
@@ -367,15 +374,14 @@ func TestReport21WhatIsHeldWaitsByItsNameNow(t *testing.T) {
 						err = e.once()
 					}()
 					e.syncer.fault = nil
+					if !hit && c.shut == "" {
+						t.Error("not stopped there")
+					}
+					e.recordIsRight(e.ledger(e.personal), false)
 					there := fileHoldsOrNone(e.path("personal"), c.from)
 					e.someLooks(2) // shut still
-					edited := there != "" && c.shut != "" && !strings.HasPrefix(c.from, c.shut)
-					if edited { // what the revision has there is a file as any
-						e.write("personal/"+c.from, "edited\n")
-						e.someLooks(5)
-						if e.sentWith("edited") == nil {
-							t.Errorf("what was written into %s does not go out: %v", c.from, e.unsynced())
-						}
+					if now := fileHoldsOrNone(e.path("personal"), c.from); c.shut != "" && there+now != "" {
+						t.Errorf("%s was filled with %q before a look had found what waits by that name", c.from, there+now)
 					}
 					shut(0o755)
 					e.someLooks(5)

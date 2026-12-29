@@ -380,9 +380,10 @@ type Added struct {
 //
 // One of which another name waits too, that is not added with it, is made a file
 // of its own (release): what the user says of one path is said of no other.
-// One that cannot be looked at, or is uncertain or in conflict too, is not added: with
-// all the others are, and the error says which are not. Any other error is one of a
-// command that added nothing.
+// One that cannot be looked at, or is uncertain or in conflict too, or below a path that is,
+// is not added, nor one of which nobody can say that it is what waits by this name
+// (elsewhere): with all the others are, and the error says which are not. Any other error is
+// one of a command that added nothing.
 func Add(ctx context.Context, stateDir string, paths []string, all bool) (Added, error) {
 	d, err := openDesk(ctx, stateDir)
 	if err != nil {
@@ -431,9 +432,20 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 	}
 	// That a path is held is one word on it, and that its user is to say which side stays
 	// another: this command answers the first only (R18-H2).
+	files, _, dirs, shut := d.t.names()
 	for _, p := range slices.Clone(added) {
-		if _, conflicting := d.l.Conflicts[p]; conflicting || d.l.marks(p) {
-			if err := leave(p, fmt.Errorf("configsync: %s is not added: it also waits for a decision, which 'config resolve --mine %s' (what is here goes out) or 'config resolve --theirs %s' gives, and that lets go of it too", p, p, p)); err != nil {
+		_, conflicting := d.l.Conflicts[p]
+		why := ""
+		switch {
+		case conflicting || d.l.marks(p):
+			why = fmt.Sprintf("it also waits for a decision, which 'config resolve --mine %s' (what is here goes out) or 'config resolve --theirs %s' gives, and that lets go of it too", p, p)
+		case d.l.waits(p):
+			why = "it is below a path that waits for a decision, or is that path under another spelling: see 'config status', and resolve the path it shows first"
+		default:
+			why = d.l.elsewhere(p, files, dirs, shut)
+		}
+		if why != "" {
+			if err := leave(p, fmt.Errorf("configsync: %s is not added: %s", p, why)); err != nil {
 				return Added{}, err
 			}
 		}
@@ -466,6 +478,7 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 	if err := d.release(shared, func(l *ledger) {
 		for _, p := range added {
 			delete(l.Held, p)
+			delete(l.Why, p)
 		}
 	}); err != nil {
 		return Added{}, fmt.Errorf("configsync: nothing is added, and what was held back is still: %w", err)
@@ -690,6 +703,8 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 	}
 	want, known := d.l.Files[p]
 	switch {
+	case d.l.Held[p] && !conflicting && !waits:
+		return false, fmt.Errorf("configsync: %s is not in conflict, it is held back: 'config add' publishes it", p)
 	case !known && !conflicting && !waits:
 		return false, fmt.Errorf("configsync: the scope has no file at %s, and none is in conflict there", p)
 	case now == unsafe:

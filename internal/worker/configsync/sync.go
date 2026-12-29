@@ -798,11 +798,22 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	// keep writes the record, asked for as anything else this look does: a
 	// scope that is refused keeps what is stored of it as it is, the
 	// counts for the status included (Codex R11-M3).
+	//
+	// What is remembered of a look is no more than the record has of it: ahead says that
+	// a survey found more, and a look that ends so is forgotten (Syncer.last). The next one
+	// would take for seen and said what is nowhere written.
+	ahead := false
+	defer func() {
+		if ahead {
+			delete(s.last, sc.ID)
+		}
+	}()
 	keep := func() (stop bool, err error) {
 		if stop, err := allowed(); stop {
 			return true, err
 		}
 		err = l.save(dir)
+		ahead = ahead && err != nil
 		return err != nil, err
 	}
 	// The journal is judged once for all this look does before it takes it
@@ -847,7 +858,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		return true
 	}
 	t := s.tree(sc.ID, root)
-	t.modes, t.flushed, t.wrote, t.why = map[string]uint32{}, s.flushed, wrote, l.Why
+	t.modes, t.flushed, t.wrote, t.why = map[string]uint32{}, s.flushed, wrote, nil
 	t.kept = func(n int) {
 		s.log.Warn("files that were saved while a revision was applied, and could not be put back, are kept in "+asideDir, "scope", sc.ID, "files", n)
 	}
@@ -1051,8 +1062,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		//
 		// Every survey begins the ages of what it is the first to find
 		// (aged): another may follow in the same look.
+		t.why = l.Why // of the look before, in this directory
 		survey := func() (local, bool, error) {
 			lc, changed, err := t.survey(&l)
+			ahead = ahead || changed
 			if err == nil {
 				s.aged(sc.ID, lc)
 			}
@@ -1072,6 +1085,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			// Files of the revision that were never put here.
 			if stop, err := allowed(); stop {
 				return err
+			}
+			if changed {
+				// Where what waited by their names is now: written down before they
+				// are filled, or a stop left the old word on the revision's file.
+				if stop, err := keep(); stop {
+					return err
+				}
 			}
 			if err := s.place(ctx, dir, t, r, &l, lc.missing); err != nil {
 				if stale(err, l.RevisionID, "apply.failed") {
@@ -2461,9 +2481,9 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		// What was changed here and there (ADR-016, decisions 6 and 7).
 		// What is held stays held: a revision does not say what is here.
 		// The look that follows ends it where it read the file (survey).
-		// Its file may have another name by now, and the revision fill the old one:
-		// what has it in another case the look says, in the save that also says what
-		// that means for the files that are gone (goesOver, M21-1; Codex R16-M3).
+		// Its file may have another name by now: the revision's is not put at the old
+		// one (plan). What has it now the look says, in the save that also says what
+		// that means for the files that are gone (goesOver; M21-1, review round 22).
 		next.Held, next.Conflicts, next.Unplaced = map[string]bool{}, map[string]conflict{}, map[string]bool{}
 		maps.Copy(next.Held, l.Held)
 		// A file that cannot be put in place is not in the directory:
@@ -2486,11 +2506,12 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 		// look that follows, which ends one that is over (survey), may fail,
 		// and a person decides by what the record says (Codex R16-H1).
 		for p, c := range l.Conflicts {
+			if found.blocked[p] && l.taken(p) {
+				next.Held[p] = true // no longer in conflict with a removal, and not seen here
+				continue
+			}
 			c.Theirs = next.Files[p]
 			next.Conflicts[p] = c
-			if _, platform := l.Files[p]; !platform && c.Theirs != absent {
-				next.Held[p] = true // so does what is in conflict with its removal
-			}
 		}
 		who := t.whoWaits(l)
 		for _, b := range found.both {
