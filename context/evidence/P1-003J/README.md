@@ -156,6 +156,376 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 리뷰 23차 (`72c3912`, 2026-12-29–30)
+
+구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. 이 수정(`72c3912` 위의 commit 열: `8e11090`, `cb4d53c`, `92e9df7`, `3efc883`, `7fb3e25`, `d21d76b`, `0d760ff`, `3fa99d9`, `dcd822e`, `cde06fe`. 제품 code는 `d21d76b`에서 끝났고 뒤의 넷은 시험만 바꾼다)을 본 reviewer는 아직 없고, 여기서 닫은 finding도 없다.
+
+| reviewer | 판정 | 무엇 |
+|---|---|---|
+| Antigravity CLI | `72c3912`에 **FAIL** | 새 지적 R23-H1, R23-H2, R23-H3(high), R23-M1, R23-M2(medium), R23-L1, R23-L2(low). 열린 채인 것: R12-M1 (b), R17-M2, R9-M4 |
+| Claude(새 문맥) | `72c3912`에 **FAIL** | 새 지적 M23-1, M23-2(medium), L23-1, L23-2(low). 열린 채인 것: R9-M4 |
+
+심각도는 그 보고의 것이고 고치지 않았다. 그 commit의 CI는 통과했다(run 52449683193. macOS에서 이 package의 두 `go test`는 307초와 245초, Linux job에서 166초).
+
+(2026-12-29 더함) **20–23차의 reviewer.** 이 파일의 20–22차와 PR은 Antigravity CLI의 근거로 소유자 결정 36을 적었는데, 그 결정은 19차 하나의 것이었고 따로 받은 승인은 없었다. [소유자 결정 38](../../audits/2026-12-29_OWNER_DECISION_38.md) ■ 4가 PR #50의 20–23차 증거를 인정하고 #50이 끝날 때까지 쓰는 것을 조건을 붙여 승인했다. 다른 PR에는 미치지 않는다. 앞의 기록과 판정은 그대로 둔다.
+
+규칙과 까닭, 버린 길, 값은 [ADR-037](../../../docs/adr/ADR-037.md) "23차 리뷰의 지적과 규칙"에 있다. 한계 28·39·41에서 소유자가 받아들인 것과 아닌 것은 거기와 결정 38의 기록에 있다.
+
+### 적힌 순서를 먼저 재현했다
+
+아래의 시험은 새것이거나 이번에 더한 것이다. 마지막 시험 file을 `72c3912`의 제품 code에 넣어 Linux container(arm64, root 아님, 대소문자를 가른다)에서 돌렸다. 거기 없는 이름 둘(`Resolved.Beside`, `ledger.hold`)만 바꿔 적었다.
+
+| 시험 | 이 build에서 통과한 줄 | `72c3912`에서 실패 | `72c3912`에서 통과 |
+|---|---|---|---|
+| `TestDecision38ACommandEndsNoOtherHold` | 32 | 1 | 31 |
+| `TestDecision38ACommandThatFailsChangesNoHold` | 413 | 37 | 379 |
+| `TestDecision38WhatWaitsCostsAnOrdinarySaveNothing` | 1 | 0 | 1 |
+| `TestReport23` | 25 | 23 | 2 |
+| `TestReport23AConflictOfTwoNewFilesHasTheOtherSideOfItsRevision` | 1 | 0 | 1 |
+| `TestReport23AFreedNumberIsNoFileThatWaited` | 1 | 1 | 0 |
+| `TestReport23AHoldAndTheReasonOfTheLook` | 1 | 1 | 0 |
+| `TestReport23ALinkAndALookThatFails` | 1 | 1 | 0 |
+| `TestReport23AMoveAndALookThatFails` | 142 | 12 | 128 |
+| `TestReport23AMoveToAnotherCaseOfWhatWaits` | 580 | 376 | 204 |
+| `TestReport23ARemovalBesideWhatWaitsIsARemoval` | 36 | 3 | 33 |
+| `TestReport23ARemovalInTheLookThatListsADirectoryAgain` | 1 | 0 | 1 |
+| `TestReport23ARenameInTheLookOfANewTwin` | 2 | 2 | 0 |
+| `TestReport23AddADirectoryWithLinks` | 1 | 1 | 0 |
+| `TestReport23AddOfDirectoriesThatCanBeListedAgain` | 2 | 1 | 1 |
+| `TestReport23AnotherDirectoryIsAnotherMemory` | 1 | 1 | 0 |
+| `TestReport23AnotherDirectoryIsAnotherMemoryAfterItsSurvey` | 1 | 1 | 0 |
+| `TestReport23BesideWhatWaits` | 2 | 1 | 1 |
+| `TestReport23MineBelowAMarkThatWasListed` | 1 | 1 | 0 |
+| `TestReport23MineOfAConflictWhereADirectoryIs` | 1 | 1 | 0 |
+| `TestReport23MineOfADirectory` | 1 | 1 | 0 |
+| `TestReport23MineOfANameWhoseFileWaitsByAnother` | 1 | 1 | 0 |
+| `TestReport23OneOfTwoNamesAlone` | 1 | 1 | 0 |
+| `TestReport23ResolveBesideWhatWaits` | 36 | 22 | 14 |
+| `TestReport23WhatACommandNames` | 3 | 2 | 1 |
+| `TestReport23WhatAnActCosts` | 28 | 10 | 18 |
+| `TestReport23WhatIsMovedOntoANameThatIsMarkedAndHeld` | 1 | 0 | 1 |
+| `TestReport23WhatWaitsBesideAMarkKeepsItsWord` | 2 | 2 | 0 |
+| `TestReport23WhatWaitsGetsAnotherCaseItself` | 24 | 12 | 12 |
+| `TestReport23WhatWaitsInOneOfThreeCases` | 2 | 0 | 2 |
+| `TestReport23WhenAFileWasMadeIsAskedOnce` | 1 | 0 | 1 |
+| `TestTheLimitsOfDecision38AsTheyAre` | 30 | 5 | 25 |
+
+`72c3912`에서도 통과하는 줄은 달라지지 않아야 하는 이웃이거나 지금의 동작을 적은 것이다. `TestReport23AMoveToAnotherCaseOfWhatWaits`의 135줄은 두 build에서 똑같이 건너뛴다(그 줄에 없는 조합).
+
+`TestTheLimitsOfDecision38AsTheyAre`의 나가는 줄은 `72c3912`에서도 모두 똑같이 나간다: 받아들인 셋도, 받아들이지 않은 것도 이 변경이 만든 것이 아니다.
+
+걸음(`TestWalkOfNamesInEveryCase`, `r29_walk_test.go`)은 규칙을 만들기 전에 만들었고 제품의 함수를 쓰지 않는다. 마지막 걸음의 씨 300001–303000을 `72c3912`에서 돌리면 3,000 가운데 541개가 실패한다. 이 code에서는 실패가 없다.
+
+### 만드는 동안 더 찾은 것
+
+설계와 시제품에 없던 것이다. 모두 고쳤고 이름 있는 시험이 있다.
+
+| 무엇 | 어떻게 찾았나 | 시험 |
+|---|---|---|
+| **규칙이 만든 구멍**: `q.md`를 기다리는 `h.md` 곁의 `H.md`로 바꾸고 저장하면 `q.md`의 지움만 나갔다(`72c3912`에서는 둘 다 나갔다) | ADR-037 "승인을 기다리는 것" 23의 글과 대어 보았다. 시제품의 걸음 12,000개는 못 보았다: 묻지 않았다 | `TestReport23AMoveToAnotherCaseOfWhatWaits`. 걸음도 이제 묻는다 |
+| 그것을 막은 첫 code가 좁았다: 같은 look에서 다른 PC의 파일이 기다리던 이름에 놓이면 지움이 나갔다 | 걸음 2,500개(씨 30001–32500) 가운데 둘 | 같은 시험의 "another PC has the name that waits" |
+| 또 넓었다: 기다리는 이름에 directory가 서 있으면 그 뒤의 **모든** 지움과 이름 바꾸기가 물었다 | 걸음 4,000개(씨 30001–34000) 가운데 하나. 다른 물음에 걸려 나왔다: 걸음은 값을 묻지 않는다 | `TestReport23ARemovalBesideWhatWaitsIsARemoval`(고치기 전 code에서 30줄 가운데 15가 실패) |
+| 또 좁았다: 옮긴 새 이름에 앞의 look이 까닭을 적어 두었으면(거기 놓지 못한 다른 PC의 파일이 있었고, 그것이 지워졌다) 지움이 나갔다 | 걸음(씨 41833) | 같은 시험의 "another PC had the new name". 이제 보류를 적는 자리가 그 까닭을 지운다(`ledger.hold`) |
+| 또 좁았다: 옮긴 뒤 그 directory의 대소문자까지 바꾸면 처음 만나는 다른 철자에는 파일이 없어, 지움이 나갔다 | 걸음(씨 101019) | 같은 시험의 "its directory gets another case". 이제 같은 이름의 모든 철자에 묻는다 |
+| 또 좁았다: 표시(`uncertain`)가 있는 이름은 빼고 물었다. 새 `d/H.md`를 만든 look에 지운 `k.md`가 한 번 묻는데(한계 29 (다)), 그 자리의 `K.md`나 `k.md`로 `q.md`를 옮기고 저장하면 지움만 나갔다. **`72c3912`와 main에서는 둘 다 나갔다** | 걸음(씨 80762)이 `K.md`를, 그 이력을 세 build에서 돌려 본 것이 `k.md`를 찾았다. 걸음은 뒤의 것을 못 보았다: revision의 이름 위로 옮긴 것을 모두 그 파일의 고침으로 쳤다. 이제 묻는다 | 같은 시험의 "marked" 줄. `TestTheLimitsOfDecision38AsTheyAre` |
+| 또 좁았다(아래 "늦게 실패한 걸음"의 X2): 기다리던 `h.md`가 그 사이 없어졌으면 `H.md`에 온 것이 그것일 수 있다며 묻지 않았다. `h.md`를 지우고 `q.md`를 `H.md`로 옮겨 저장하면 지움만 나갔다(`72c3912`도 같다. main은 둘 다 보낸다) | 늦게 나온 걸음들을 함께 따지다가. 처음에는 결정 38의 ②로 읽었는데, 소유자의 글은 "보류 중인 이름"이고 `H.md`는 그 이름이 아니어서 닫았다 | `TestReport23WhatWaitsGetsAnotherCaseItself`, `TestReport23AFreedNumberIsNoFileThatWaited`, 앞 시험의 "gone" 줄. 걸음도 묻는다 |
+| 그것을 닫은 첫 code가 느렸다: 보류된 파일 6,000개의 directory를 대소문자만 바꾸고 모두 고친 look에 900개를 지우면 look 하나가 46초였다(파일을 만든 시각을 짝마다 다시 물었다) | 넣기 전에 재었다 | `TestReport23WhenAFileWasMadeIsAskedOnce`. 파일마다 한 번만 묻는다: 1.7초 |
+| 넓었다: 다른 파일이 새로 기다리게 된 바로 그 look에 **상관없는 directory의 이름을 바꾸면** 그 안의 파일마다 물었다 | 앞의 build와 나란히 돌린 여느 일의 이력(아래) | `TestReport23ARenameInTheLookOfANewTwin` |
+| **나가는 길이 없었다**: `H.md`에 표시가 있고 `h.md`가 기다리는데 다른 PC의 revision에 `h.md`가 오면, 보류가 끝나고 충돌은 생기지 않아 status가 `h.md`를 말하지 않았고 `--mine H.md`는 "look이 아직 보지 못한 파일이 있다"며 늘 거절했다(`72c3912`는 말하지 않지만 거절하지도 않는다) | 걸음(씨 70073) | `TestReport23WhatWaitsBesideAMarkKeepsItsWord`. 표시가 있는 동안에는 보류가 끝나지 않는다 |
+| 승인받지 않은 것까지 했다: 옮긴 새 자리가 **충돌**이어도 지움이 기다렸다("승인을 기다리는 것" 20의 (가). BL-318이 물을 것이다) | 걸음의 물음을 좁히기 전에, 같은 이력을 두 build에서 돌려 대어 보았다 | 거두었다. `TestTheLimitsOfDecision38AsTheyAre`의 "20:" 네 줄 |
+| directory의 이름을 disk에 내리는 것만 실패하면 명령은 실패했다고 했는데 보류는 끝나 있었다 | 결정 38의 조건을 옮긴 시험 | `TestDecision38ACommandThatFailsChangesNoHold` |
+| 충돌하던 이름에 directory가 서면 look이 본 뒤에 만든 파일도 기다렸다(어느 volume에서나. RECOVERY의 글과 어긋났다) | 값의 표 | `TestReport23WhatAnActCosts`, `TestR15WhatStandsAtANameTheRecordKnows` |
+
+### 늦게 실패한 걸음을 함께 따진 것
+
+`3efc8833` 뒤에 실패한 걸음을 하나씩 고치지 않고 모아 놓고 따졌다. 씨마다 가장 짧은 걸음을 손으로 적어 세 build(main `603b33a`, `72c3912`, 이 code)에서 돌렸다. look이 중간에 끊기는 걸음은 끊기는 자리를 모두 해 보았다. (가) 규칙이 덮었어야 하는 제품의 결함, (나) 결정 38이 받아들인 정확한 한계 안, (다) 받아들이지 않은 열린 한계, (라) 물음이 틀렸다. (다)는 없었다.
+
+| 씨 | 가장 짧은 걸음 | 사람이 잃거나 보는 것 | `72c3912` | main | |
+|---|---|---|---|---|---|
+| 80762 | `d/h.md`가 기다린다. 새 `d/H.md`를 만들고 `k.md`를 지운다, look 둘(하나는 실패), `mv q.md K.md`, rename으로 저장 | `q.md`가 다른 PC에서 혼자 지워졌다. 내용은 여기 `K.md`에만 있고 보류로 보인다 | 둘 다 나간다 | 둘 다 나간다 | (가). 이 build가 만든 것이었다 |
+| 101019 | `d/h.md`가 기다린다. `mv d D`, 쓰지 못한 look, look, `mv q.md D/H.md`, rename으로 저장, `mv D d` | `d/H.md`로 같다 | 지움만 나간다 | 둘 다 나간다 | (가) |
+| 70073 | `d/H.md`에 표시가 있고 `d/h.md`가 곁에서 기다리는데 다른 PC가 `d/h.md`를 보낸다 | 잃지 않는다. status가 `d/h.md`를 말하지 않고 `--mine d/H.md`가 늘 거절된다 | 끝난다 | 끝난다 | (가). 이 build가 만든 것이었다 |
+| X1 (걸음이 아니라 따지다가 찾았다) | 80762와 같고 `mv q.md k.md`: 지워져 답을 기다리는 바로 그 이름 | `q.md`가 혼자 지워졌다. 내용은 `k.md`에 있다 | 둘 다 나간다. 거기서는 `k.md`에 표시가 없다 | 둘 다 나간다 | (가). 걸음은 이것을 고침으로 쳐서 보지 못했다 |
+| X2 (따지다가 찾았다) | `h.md`가 기다린다. 지우고, look 앞에 `mv q.md H.md`, rename으로 저장 | `q.md`가 혼자 지워졌다. 내용은 `H.md`에 있고 보류다 | 지움만 나간다 | `H.md`가 나간다 | (가). 처음에는 (나)로 읽었다 |
+| 108170 | `d/H.md`가 보류이고 `d`를 나열할 수 없을 때 `mv q.md d/H.md`, rename으로 저장 | `q.md`가 혼자 지워진다. 내용은 `d/H.md`에 있다 | 같다 | 같다 | (나) ②. 물음도 틀렸다: status는 거기서 보류를 말할 수 없다 |
+| 106325 | `D/H.md`가 보류다. `mv q.md D/H.md`, `D`를 읽을 수 없게 하고 look, 다시 연 뒤 rename으로 저장 | 같다. 고치기 전에 거기서 본 look이 없다 | 같다 | 같다 | (나) ②. 물음도 틀렸다: 볼 수 없던 look을 세었다 |
+| 108999 | 둘째 이름 `ls3.md`로 이미 나간 내용(①)을 `m/S.md`로 옮기고 `--theirs ls3.md` | 아무것도 잃지 않고 나가지 않는다 | 같다 | `m/S.md`도 나간다 | (라) |
+| 80729 | revision의 `d/h.md`를 옮기고 그 이름에 directory를 만든다 | 아무것도 잃지 않는다. status가 말한다 | 같다 | `file.unsafe`로 보인다 | (라) |
+| 60935 | Worker가 `M/s.md/x.md`의 지움을 적용하다 멈추고, 사용자가 **파일** `M/s.md`를 만든다 | 잃지 않는다. 그 파일을 치울 때까지 scope가 기다린다 | 같다 | 저절로 이어 간다 | (라). RECOVERY가 말하는 길을 걸음의 끝이 밟지 않았다. 기다림은 W4이고 23차보다 앞이다 |
+| 409369 | `d/h.md`가 기다린다. `mv d/h.md D/h.md`, look, `q.md`를 rename으로 저장, look 없이 `mv q.md D/h.md` | `q.md`가 다른 PC에서 혼자 지워진다. 내용은 여기 `D/h.md`에 있고 보류로 보인다 | 같다 | 같다. `D/h.md`는 `path.case_conflict`로 보인다 | (나) ②, 한계 28 (다)의 글 그대로다. 물음도 틀렸다: 아래 |
+
+**409369는 끝으로 정해 둔 걸음 12,000개에서 나왔다.** 제품 code가 끝난 뒤 새 씨 400001–412000을 `3fa99d9`에서 돌렸고, 11,999개가 통과하고 하나가 실패했다. 따로 세 번 되풀이해도 실패했다. 그 다섯 걸음과 이웃 일곱을 세 build에서 손으로 되풀이했다.
+
+| 이웃 | 이 code와 `72c3912` | main |
+|---|---|---|
+| rename으로 저장, **look**, 옮긴다 | 기다린다 | 지움만 나간다 |
+| 제자리에서 저장, 옮긴다 | 기다린다 | 지움만 나간다 |
+| 옮긴다, 제자리에서 저장 | 기다린다 | 지움만 나간다 |
+| 옮긴다, rename으로 저장(한계 28 (가)) | 지움만 나간다 | 지움만 나간다 |
+| Worker가 멈춘 동안 옮긴다(나). 옮기고 고친다(가) | 지움만 나간다 | 지움만 나간다 |
+| Worker가 방금 놓은 것을 옮긴다(바) | 지움만 나간다 | 그 순간을 만들지 못했다 |
+
+지움이 나간 줄마다 look을 세었다. **옮긴 뒤의 첫 look은 새 이름의 파일을 보고 지나가며 `q.md`에 대해 아무 말도 하지 않고, 지움은 둘째 look에 나간다.** 그래서 "Worker가 거기서 보기 전에"라는 앞의 글은 정확하지 않다: 보지만 옮긴 파일임을 알 수 없다. ADR-037 한계 28의 표, 결정 38의 기록, BL-318, 시험의 주석을 고쳤다. 소유자의 글은 고치지 않았고 이 다름은 조정 agent가 소유자에게 알린다.
+
+걸음의 물음이 틀린 까닭: 물음은 "지난 look이 제자리의 `q.md`를 보았다"를 기억하는데, 그 뒤 rename으로 저장해 look이 본 그 파일이 없어져도 기억을 지우지 않았다. 고친 것은 아래 "실패를 본 뒤 고친 걸음의 물음" 13이고, 같은 씨와 새 씨를 마지막 commit에서 다시 돌렸다(아래 "마지막 code에서 돌린 것").
+
+(가)는 모두 한 문장이다: 규칙 1의 "기다리는 이름"은 보류 **와 표시** 둘 다이고 **모든 철자**다. look의 물음 둘(무엇이 기다리는 자리로 왔는가, 보류가 끝나는가)이 그 일부만 물었다. 새 규칙도 새 저장 형식도 없다.
+
+**X2를 닫은 방법.** "기다리던 `h.md`가 `H.md`가 되었고 `q.md`는 지웠다"(`TestR21ARemovalWaitsForNoOtherHeldFile`: 지움이 나간다)와 X2는 disk의 끝이 같다. 지난 look의 기억(process 안의 것)이 `h.md`가 어느 파일이었는지 아는 동안은 가를 수 있다.
+
+| `h.md`가 기다리고, 두 look 사이에 | `q.md`의 지움 |
+|---|---|
+| `mv h.md H.md`, `rm q.md` | 나간다 |
+| 같고, `H.md`를 제자리에서 고쳤다 | 나간다 |
+| 같고, `H.md`를 rename으로 저장했다 | 한 번 묻는다(한계 29 (다)) |
+| Worker가 멈춘 동안 `mv h.md H.md`, `rm q.md` | 한 번 묻는다 |
+| `rm h.md`, `mv q.md H.md`, 어느 꼴로든 저장(X2) | `H.md`의 이름을 대며 기다린다 |
+| 둘의 내용이 같았다: `mv h.md H.md`, `rm q.md` | 나간다. 그 내용은 여기 `H.md`에 있다 |
+| 둘의 내용이 같았다: `rm h.md`, `mv q.md H.md`, 저장했든 아니든 | 기다린다 |
+| 둘의 내용이 같았고, Worker가 멈춘 동안 | 한 번 묻는다 |
+
+내용이 같다는 것만으로는 빼지 않는다. 그래서 여기 없고 이름도 대지 않은 내용을 다른 PC가 잃는 줄은 없다. 줄마다 `TestReport23WhatWaitsGetsAnotherCaseItself`에 있다(보류와 표시 둘 다).
+
+### 설계와 다른 것
+
+- `resolve`는 `Resolved.Beside`로 "나가지 않는다"를 말하고 같은 저장에서 보류로 적는다. 설계는 `beside`를 버렸다: `--mine h.md`가 끝났다고 말하고 다음 look이 다시 붙들었다(확인했다).
+- `desk.save`: 명령의 답은 disk의 기록이 말한다. 설계에 없었다.
+- look이 나열한 directory는 충돌하던 이름에서도 그 안을 놓아 준다.
+- 지난 look 뒤에 기다리는 이름의 철자들 가운데 하나로 온 것이 있으면 그 look이 본 지움이 함께 기다린다(`came`). 온 것이 거기서 기다리던 바로 그 파일임을 **알 때**와, 없어진 파일이 다른 이름에 있음을 알 때만 빼고 묻지 않는다. 그런 것을 look이 보기 전의 명령은 거절된다. 값은 ADR-037 한계 29 (다)다: 새 `H.md`를 만든(또는 기다리던 것의 이름을 `H.md`로 바꾸고 rename으로 저장한) 바로 그 사이의 지움은 한 번 묻는다.
+- status의 글 "looks like that file"은 "may be that file"이 되었다: 이제 닮지 않은 것도 말한다.
+- 설계는 "충돌 중인 이름 위로 옮긴 파일의 지움이 혼자 나간다"도 같은 규칙이 닫는다고 적었다. **닫지 않는다.** 그것은 "승인을 기다리는 것" 20의 남은 것이고, 소유자 결정 36이 한시적으로 받아들이고 (가)를 따로 승인할 것으로 갈랐다. `72c3912`의 동작 그대로다.
+- 22차의 걸음(`r28_walk_test.go`)은 새 걸음 곁에 그대로 둔다. 다른 것을 묻는다(장부의 꼴).
+
+### 여느 일은 달라지지 않는다: 두 build를 나란히 돌린 것
+
+결정 38의 조건("일반적인 파일 저장의 기존 사용성 유지", "보류와 무관한 이름 변경 및 폴더 이동의 기존 동작 유지")을 있는 시험만으로 말하지 않으려고, 같은 이력을 `72c3912`와 이 code에서 돌려 look마다 게시한 것, disk, status를 대었다([`twobuilds/`](twobuilds)). 이력은 제자리 저장, rename 저장, 새 파일, 지움, 파일과 directory의 이름 바꾸기(대소문자만 바꾸는 것도), 다른 PC의 revision, 다시 시작이다. 이름 몇 개에 몰아 부딪치게 했다. 둘에 하나는 손대지 않는 이름에서 기다리는 파일이 곁에 있다. 
+
+이력 3,000개, 이력마다 일 14가지, `72c3912`와 마지막 code:
+
+- 아무것도 기다린 적이 없는 이력 1,946개: **1,946개가 똑같다.**
+- 모두 2,861개가 똑같다. 다른 139개 가운데 61개는 기다리는 이름의 것만 다르다(규칙이 바꾼 것이다). 78개는 기다리는 것과 이름이 상관없는 파일에서도 다르다.
+- 그 78개 가운데 75개는 지움을 한 번 묻는 것이다(한계 29 (다)의 값). 둘(씨 819, 1059)은 같은 값이다: `a.md`의 이름을 `A.md`로 바꾸고 rename으로 저장한 것이라, 답할 때까지 `A.md`도 `path.case_conflict`로 기다린다.
+- 하나(씨 1580)는 지움이 **더 일찍** 나간다: `d/b.md`를 다른 PC도 만든 `d/A.md`로 옮겼다("승인을 기다리는 것" 20, 소유자 결정 36 ■ 2-2의 한시적 예외. 그것만 있는 이력은 세 build가 같다). `72c3912`에서는 상관없는 새 `D/a.md`가 `path.case_conflict`여서 우연히 기다렸는데, 이제 `D/a.md`는 보류라 그 까닭이 없다. 같은 꼴이 씨 1962에도 있다: 거기서는 `72c3912`가 보류된 `d/A.md`를 `d/a.md`로 잘못 알아 기다렸다.
+
+옮긴 파일의 지움이 혼자 나간 것(내용은 이 PC의 새 이름에 있고, 그 이름은 나가지 않았다)을 이력 모두에서 세었다(`twobuilds/alone.py`): `72c3912` 856번, 이 code 823번. 그 가운데 새 이름이 **보류**인 것은 13번에서 2번이 되었고, 그 둘은 세는 방식의 것이다(씨 609와 517: 사용자가 옛 이름에 다른 파일을 다시 두고 그것도 옮겼다. 손으로 읽었다). 나머지는 모두 새 이름이 `path.case_conflict`이거나 충돌인 것이고, "승인을 기다리는 것" 20의 (1)과 (2)다: main에서부터 있었고 이 변경이 닫지 않는다(BL-301, BL-318). `72c3912`에 없고 이 code에만 있는 것은 없다.
+
+### 시제품의 결과 (마지막 code의 것이 아니다)
+
+설계를 고를 때 시제품으로 돌린 것이다. 뒤의 "마지막 code에서 돌린 것"과 섞지 않는다: configsync 전체, Linux container 6,532 통과, 87 건너뜀, 실패 0. `cmd/worker` 80 통과. 걸음 12,000개(씨 1–12000) 통과. 14–23차의 시험, macOS 2,823 통과, 165 건너뜀, 실패 0. 새 시험의 줄은 `72c3912`에서 106 가운데 68이 실패했다. 걸음은 `72c3912`에서 씨 1–3000 가운데 457개가 실패했다. **시제품에는 위의 "만드는 동안 더 찾은 것"의 첫째 구멍이 그대로 있었다**: 그것을 막는 code(`came`)가 없었다.
+
+### 실패를 본 뒤 고친 걸음의 물음
+
+걸음이 실패했을 때 code가 아니라 물음을 고친 것 모두다. reviewer가 하나씩 따질 수 있게 적는다. 좁힌 물음마다 **바로 곁의 진짜 결함을 아직 찾는지**를 `TestWhatTheWalksLeaveOutHidesNoFaultNextToIt`(`r29_judge_test.go`)가 본다: 장부를 Worker 몰래 고쳐 그 결함을 심으면 걸음이 말해야 하고, 심지 않은 같은 이력에서는 아무 말도 없어야 한다. 처음에 "표시가 있는 이름의 다른 철자는 모두 한계 28"이라고 넓혔던 것은 거두었다: 제품의 결함(씨 80762)을 가렸다.
+
+1. 기다리던 파일이 **완전히 다른 이름**으로 나간 것은 세지 않는다(`aWhollyDifferentName`: 대소문자만 다른 이름, 그 아래, 읽을 수 없는 곳은 들지 않는다). ADR-016 결정 2의 21·22행이고 한계 41이다.
+2. 멈춘 적용 뒤의 끝 단계에서, 적용이 되돌리지 못한 directory에 제 이름을 준다(`apply.not_undone`은 사람이 이름을 되돌려야 풀린다). 처음에는 다른 directory에 주었고, 그다음 `d`, `m`, 둘 다로 넓혔다. 적용이 멈춘 사이에 directory의 자리에 **파일**이 섰으면 그것도 치운다(씨 60935). RECOVERY의 "윗 directory가 바뀌어 기다리는 경로"대로이고, `72c3912`에서도 같은 말로 기다린다.
+3. `add --all`이 "아직 보이지 않은 것"을 올렸다고 묻지 않는 때: 그 내용의 이름을 사용자가 이미 명령에 적었다.
+4. 기다리는 것의 아래에 revision의 파일을 놓은 것은, 기다리는 파일에 아직 제 말이 없을 때만 잘못이다.
+5. scope의 파일을 고친 내용(E1!, E2!)은 revision에 그 파일이 있는 동안 기다리는 내용이 아니다.
+6. "나가지 않는데 말하지 않는다"는, 마지막 look 뒤에 다른 PC의 revision이 왔으면 묻지 않는다(씨 30920: `--mine h.md` 뒤에 다른 PC가 `H.md`를 지웠고, look은 `h.md`를 보류로 적고 status가 보인다).
+7. 옮긴 파일의 지움이 먼저 나간 것은, 옮긴 새 이름에서 다른 PC의 파일과 **충돌할 때** 묻지 않는다(씨 30895). 옮긴 새 이름이 **양쪽이 고친** 파일의 다른 철자여서 `path.case_conflict`일 때도 그렇다(씨 52170: 그런 충돌은 다른 철자로 말하지 않는다). 둘 다 "승인을 기다리는 것" 20의 남은 것이고 소유자 결정 36 ■ 2-2의 한시적 예외다. `72c3912`도 같다.
+8. revision이 **바로 그 이름에 바로 그 내용**으로 지니고 있던 파일은 기다리는 내용이 아니다(씨 108999: 한계 41의 둘째 이름으로 이미 나간 내용을 `--theirs`가 되돌려 놓았다).
+9. `q.md`를 기다리는 이름으로 옮긴 것과 다른 철자로만 기다리는 이름으로 옮긴 것을 가를 때, 장부가 보류라고 적은 이름은 앞의 것이다. 볼 수 없는 directory에 있어 status가 `file.unsafe`라고만 하는 이름도 그렇다(씨 108170: 한계 28 (가)이고 결정 38의 ②다). (한때 "다른 철자이고 거기 있던 파일이 그 사이 없어졌으면 그것도 앞의 것"이라고도 좁혔다. 거두었다: 위의 X2다.)
+10. 옮긴 `q.md`를 "look이 거기서 보았다"고 치는 것은, 그 look이 그 directory를 볼 수 있었을 때만이다(씨 106325: 옮긴 뒤 look 앞에 directory를 읽을 수 없게 했고, 연 뒤에는 내용이 바뀌어 있었다. 어느 look도 보지 못했으니 한계 28 (가)다).
+11. "보류인데 revision의 파일이 제자리에 있다"는 그 이름에 **파일**이 있을 때의 물음이다(씨 80729: revision의 파일을 옮기고 그 이름에 directory를 만들었다. 보류는 그 directory의 것이다).
+12. (엄하게) 표시된 이름 위로 옮긴 것은 revision의 파일의 고침이 아니다. 지난 look에 비어 있던 표시된 이름으로 옮긴 것은 다른 철자로 옮긴 것처럼 묻는다.
+13. 옮긴 `q.md`가 "look이 본 파일"인 것은 그 뒤 **rename으로 저장하지 않았을 때**다. rename으로 저장했으면 새 파일을 look이 제자리에서 볼 때까지 묻지 않는다(씨 409369: 한계 28 (다)). (엄하게) 옮긴 뒤 **제자리에서** 저장한 것은 전에는 물음을 거두었는데 이제 거두지 않는다: look이 본 그 파일이고 Worker가 안다. 이웃의 결함은 `TestTheWalksAskOfAFileThatALookHasSeen`이 본다: 저장과 옮기기의 순서 여섯을 그대로, 그리고 Worker가 본 것을 잊게 하고(장부는 그대로 두고 걸음 몰래 다시 시작한다) 돌린다. look이 본 파일인 넷에서 걸음이 `removed: q.md went`라고 말해야 하고, 나머지 둘에서는 말이 없어야 한다. 고치기 전의 물음은 이 시험의 열두 줄 가운데 다섯에서 틀린다: 앞의 둘은 두 꼴 다, "옮기고 제자리에서 저장"은 심은 결함을 찾지 못한다. 그렇게 새로 묻지 않게 된 걸음은 씨 400001–412000에서 4개다(걸음이 스스로 센다: `COUNT not asked: a file saved by a rename, and moved before a look`): 401542, 402748, 403526, 409369. 그 가운데 고치기 전에 실패한 것은 409369 하나다. 나머지는 고치기 전의 물음으로도 통과했다. 새 씨 500001–512000에서는 2개다.
+14. 그 앞의 것(걸음을 만들면서): 장부의 자리, 첫 look 앞에는 장부가 없다, 끝 단계가 지운 파일, "잃었다"는 look마다 똑같은 내용으로 묻는다, 사용자가 다시 채운 `q.md`는 고침이다, 아무도 볼 수 없는 곳으로 옮긴 `q.md`는 지운 것과 같다, "여기 없다"는 다른 철자도 받는다, 보이지 않은 것이 든 directory의 `add --all`.
+
+### 기대를 바꾼 있던 시험 아홉
+
+"문장"은 ADR-037 23차의 규칙 다섯이다.
+
+| file | 전의 기대 | 지금 | 문장 |
+|---|---|---|---|
+| `held_place_test.go` (`TestAHeldFileThatWasAwayWhileAnotherCaseOfItWasThere`) | 자리를 비운 사이 이 PC에서 `W.md`를 만들었으면 돌아온 `w.md`가 나가고 `W.md`가 보류된다 | 둘 다 기다리고 아무것도 나가지 않는다 | 2 |
+| `r15_seen_test.go` (`TestR15WhatStandsAtANameTheRecordKnows`) | 충돌하던 `w.md`에 선 directory 안의 파일이 look 앞에 나간다(`file.unsafe`). 표시된 이름의 다른 철자에는 말이 없다 | 안의 것이 제 말을 받고 기다린다(`path.case_conflict`). 다른 철자의 것도 보류다 | 1, 2 |
+| `r21_said_test.go` (`TestR21AddOfADirectorySaysThatItIsOne`) | 읽을 수 없는 `d`를 `add --all`이 더한다 | 읽을 수 있을 때까지 거절하고, 그 뒤 `add d`가 안의 파일을 하나씩 말한다(R23-M2, R23-L2) | 4 |
+| `r21_words_test.go` (`TestR21AHeldNameInAnotherCase`, `…ThatIsFilledInTheLookOfItsRename`) | 전의 철자만 보류다. revision의 파일이 그 곁에 놓인다 | 두 철자 다 보류다. 놓지 않는다 | 2, 3 |
+| `r26_release_test.go` (`TestR26WhoWaitsIsAskedOfEveryName`) | 규칙을 따로 적은 것에 "기다리는 그 파일이 아닌 다른 파일"의 예외가 있다 | 예외가 없다: 다른 이름의 말로도 기다린다 | 2 |
+| `r27_pairs_test.go` | 명령은 이름한 것의 말만 바꾼다 | 그 철자들의 나머지에 보류가 **생길** 수 있다. 끝나는 것은 없다 | 4 |
+| `r27_report20_test.go` (`TestR27WhatIsHeldIsHeldByTheNameItHas`) | revision의 `h.md`가 기다리는 `H.md` 곁에 놓인다 | 놓이지 않고 `file.unsafe`로 나온다 | 3 |
+| `report21_test.go` (`TestReport21WhatIsHeldWaitsByItsNameNow`) | 첫 look 뒤에 놓으므로 그 놓기에서도 멈춰 본다(세 걸음) | 놓지 않으므로 그 걸음이 없다. 어느 줄에서도 채우지 않는지 본다 | 3 |
+| `report22_test.go` | 기다리는 `h.md` 곁의 새 `H.md`가 나간다. revision의 파일이 곁에 놓인다. `tree.distinct`와 `ledger.elsewhere`의 시험 둘 | 둘 다 기다리고, 한 명령에 둘을 적으면 함께 놓인다. 놓지 않는다. 그 함수가 없어져 시험 둘을 뺐다 | 2, 3, 5 |
+
+### 한 번 실패했던 `TestR6S7A…`
+
+붐비는 run 하나에서 `refused = nil`로 실패했고, 열두 번 되풀이로는 나오지 않았다. **까닭을 찾았고, 시험의 것이다.** 이 시험은 `git`을 대신하는 script를 써 놓고 바로 실행한다. 같은 process의 다른 시험이 그 순간에 fork하면 자식이 쓰려고 연 그 파일을 exec할 때까지 쥐고 있고, Linux는 그런 파일의 실행을 `text file busy`(ETXTBSY)로 거절한다. 적용은 `git.failed`로 실패하고 다음 look이 다시 한다: 제품의 답은 맞고, 시험이 기다린 답(거절)은 그 look에 없다.
+
+- 이 시험만 붐비게 돌린 run: 고치기 전 1,160 가운데 2가 실패했고, 까닭을 찍은 run에서 `text file busy`가 21줄이었다.
+- 같은 꼴만 떼어 낸 program(script를 쓰고 실행하기를 12,000번, 곁에서 fork): `ForkLock` 없이 1,458번과 1,460번, 있으면 두 번 다 0번.
+- 고침: script를 쓰는 동안 `syscall.ForkLock`을 쥔다(`helpers_test.go`의 `writeProgram`. 이 package에서 그렇게 쓰는 시험 넷이 쓴다. `8e11090`의 commit 글은 "다섯 곳"이라고 잘못 적었다). 고친 뒤 붐비는 run 여덟: 9,280 통과, 실패 0.
+- 같은 꼴이 다른 package의 시험에도 있다(`internal/gitexec/version_test.go`, `internal/configrepo`의 scan·hardening·restore·seventh_review 시험, `internal/backup`, `cmd/controlplane/main_test.go`). 이 PR의 범위가 아니라 고치지 않았다.
+
+### 깨 본 것
+
+바꾼 자리마다 code를 하나씩 틀리게 한 것 94개를 `0d760ff`에서 돌렸다(Linux, 걸음 150개와 함께). **71개만 이름 있는 시험에 잡혔다.** 4개는 compile되지 않아 고쳐 다시 돌렸고 잡혔다. 19개는 살아남았다. 그 19개를 하나씩 보았다.
+
+- 둘(`goes-over-alias`, `alias-never`)은 대소문자를 가르지 않는 volume에서만 뜻이 있다. macOS에서 돌리면 잡힌다.
+- 하나(`add-once`)는 틀리게 한 방법이 잘못이어서 code와 같은 일을 했다. 고쳐 다시 돌렸다.
+- 하나(`waits-by-its-own-word`)는 남는다. 그 자리의 물음은 look이 있는 것마다 제 말을 적은 뒤라 "다른 이름의 말로 기다리는가"까지 물을 것이 없다. 하나 다른 것은 revision의 파일을 놓지 않은 빈 이름인데, 거기에는 견줄 파일이 없어 아무 답도 바꾸지 않는다. 잡는 시험을 만들 수 없고, code를 고치지도 않았다.
+- 나머지 열다섯과 고친 `add-once`에는 시험이 없었다. `3fa99d9`가 더했다(`report23_rest_test.go`, `TestReport23MineBelowAMarkThatWasListed`). **그 가운데 하나는 결정 38의 조건을 본다던 시험의 빈틈이었다**(`save-never-fails`): 저장이 말없이 실패해도 `TestDecision38ACommandThatFailsChangesNoHold`가 통과했다. 이제 "했다고 말한 명령은 정말 했다"도 묻는다. 제품은 어느 것에서도 고칠 것이 없었다.
+
+<details><summary>변이마다 실패한 시험</summary>
+
+| 변이 | 실패한 시험 |
+|---|---|
+| `speaks-every-conflict` | `TestTheLimitsOfDecision38AsTheyAre` |
+| `speaks-not-new-here` | `TestReport23MineOfANameWhoseFileWaitsByAnother`, `TestTheLimitsOfDecision38AsTheyAre` |
+| `speaks-not-removed` | `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23ARemovalBesideWhatWaitsIsARemoval`, `TestReport23WhatAnActCosts`, `TestTheLimitsOfDecision38AsTheyAre` |
+| `speaks-no-mark` | `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23MineOfADirectory`, `TestReport23ResolveBesideWhatWaits`, `TestTheLimitsOfDecision38AsTheyAre` |
+| `listed-never` | `TestReport23`, `TestReport23WhatAnActCosts` |
+| `listed-of-a-mark` | `TestReport23MineBelowAMarkThatWasListed` (뒤에 더한 시험) |
+| `listed-always` | `TestReport23ARemovalInTheLookThatListsADirectoryAgain`, `TestReport23WhatAnActCosts` |
+| `listed-in-every-case` | `TestReport23`, `TestReport23WhatAnActCosts` |
+| `over-this-case-only` | `TestReport23`, `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23ARemovalInTheLookThatListsADirectoryAgain`, `TestReport23BesideWhatWaits`, `TestReport23MineOfANameWhoseFileWaitsByAnother`, `TestReport23OneOfTwoNamesAlone`, `TestReport23ResolveBesideWhatWaits`, `TestReport23WhatAnActCosts`, `TestReport23WhatWaitsGetsAnotherCaseItself`, `TestTheLimitsOfDecision38AsTheyAre`, `TestWhatTheWalksLeaveOutHidesNoFaultNextToIt` |
+| `over-not-below` | `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23ARemovalInTheLookThatListsADirectoryAgain`, `TestReport23MineOfADirectory`, `TestReport23WhatAnActCosts` |
+| `holding-own-word-only` | `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23WhatAnActCosts` |
+| `holding-what-is-in-place-too` | `TestR21NoStopLeavesAHeadWithoutItsLog`, `TestR22AStopWhileTheNameIsKept`, `TestR26WhoWaitsIsAskedOfEveryName` |
+| `holding-not-below-a-mark` | `TestR21NoStopLeavesAHeadWithoutItsLog`, `TestR22AStopWhileTheNameIsKept`, `TestR26WhoWaitsIsAskedOfEveryName` |
+| `goes-over-no-file` | `TestDecision38ACommandEndsNoOtherHold`, `TestReport23`, `TestReport23AFreedNumberIsNoFileThatWaited`, `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23ARemovalBesideWhatWaitsIsARemoval`, `TestReport23ARemovalInTheLookThatListsADirectoryAgain`, `TestReport23ARenameInTheLookOfANewTwin`, `TestReport23BesideWhatWaits`, `TestReport23MineOfADirectory`, `TestReport23MineOfANameWhoseFileWaitsByAnother`, `TestReport23OneOfTwoNamesAlone`, `TestReport23ResolveBesideWhatWaits`, `TestReport23WhatAnActCosts`, `TestReport23WhatWaitsGetsAnotherCaseItself`, `TestReport23WhatWaitsInOneOfThreeCases`, `TestTheLimitsOfDecision38AsTheyAre`, `TestWhatTheWalksLeaveOutHidesNoFaultNextToIt` |
+| `goes-over-in-place-too` | `TestWalkOfNamesInEveryCase` |
+| `goes-over-no-directory` | `TestR15WhatIsHeldIsHeldInAnyCase`, `TestR21AnUnlistedDirectoryIsHeldThroughRevisions`, `TestReport22BelowAHeldDirectory` |
+| `goes-over-a-directory-beside` | `TestReport23MineOfADirectory` |
+| `goes-over-alias` | macOS에서 `TestR15WhatStandsAtANameTheRecordKnows` |
+| `goes-over-below-a-mark` | `TestReport23MineOfADirectory` |
+| `settled-leaves-the-why` | `TestR22AStopWhileTheNameIsKept`, `TestReport22SettledIsAllOfIt` |
+| `found-a-directory-is-its-file` | `TestReport23MineOfAConflictWhereADirectoryIs` (뒤에 더한 시험) |
+| `survey-gives-no-word` | `TestReport23AFreedNumberIsNoFileThatWaited`, `TestReport23ARemovalInTheLookThatListsADirectoryAgain`, `TestReport23MineOfADirectory`, `TestReport23MineOfANameWhoseFileWaitsByAnother`, `TestReport23OneOfTwoNamesAlone`, `TestReport23WhatAnActCosts`, `TestReport23WhatWaitsGetsAnotherCaseItself`, `TestTheLimitsOfDecision38AsTheyAre` |
+| `survey-not-shut` | `TestR21NoStopLeavesAHeadWithoutItsLog`, `TestR22AStopWhileTheNameIsKept`, `TestR25AStopWhileAMovedVersionIsTakenBack`, `TestReport22ARenameOntoTheFilledName`, `TestReport22HiddenAndFilled` |
+| `came-never` | `TestReport23AFreedNumberIsNoFileThatWaited`, `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23ARenameInTheLookOfANewTwin`, `TestReport23WhatWaitsGetsAnotherCaseItself`, `TestTheLimitsOfDecision38AsTheyAre`, `TestWhatTheWalksLeaveOutHidesNoFaultNextToIt` |
+| `came-not-at-a-marked-name` | `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestWhatTheWalksLeaveOutHidesNoFaultNextToIt` |
+| `came-at-any-marked-name` | `TestReport23ARemovalBesideWhatWaitsIsARemoval`, `TestWhatTheWalksLeaveOutHidesNoFaultNextToIt` |
+| `came-at-every-look` | `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23ARemovalBesideWhatWaitsIsARemoval`, `TestReport23WhatWaitsInOneOfThreeCases`, `TestWhatTheWalksLeaveOutHidesNoFaultNextToIt` |
+| `came-of-a-mark-at-every-look` | `TestReport23ARemovalBesideWhatWaitsIsARemoval` |
+| `came-not-what-cannot-be-read` | `TestReport23AMoveToAnotherCaseOfWhatWaits` |
+| `came-beside-nothing` | `TestReport23ARemovalInTheLookThatListsADirectoryAgain` |
+| `came-from-below` | `TestReport23ARemovalInTheLookThatListsADirectoryAgain` |
+| `came-not-by-a-directory-in-another-case` | `TestReport23AMoveToAnotherCaseOfWhatWaits` |
+| `came-by-one-other-name-only` | `TestReport23WhatWaitsInOneOfThreeCases` |
+| `came-though-it-may-have-been-renamed` | `TestReport23AFreedNumberIsNoFileThatWaited`, `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23WhatWaitsGetsAnotherCaseItself`, `TestTheLimitsOfDecision38AsTheyAre` |
+| `came-though-it-is-known` | `TestReport23WhatWaitsGetsAnotherCaseItself`, `TestReport23WhatWaitsInOneOfThreeCases` |
+| `came-for-a-file-known-elsewhere` | `TestReport23ARenameInTheLookOfANewTwin`, `TestReport23WhatWaitsGetsAnotherCaseItself` |
+| `came-not-for-a-file-of-two-names` | `TestReport23WhatWaitsGetsAnotherCaseItself` |
+| `known-by-the-number` | `TestReport23AFreedNumberIsNoFileThatWaited`, `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23WhatWaitsGetsAnotherCaseItself` |
+| `known-unwritten-only` | `TestReport23WhatWaitsGetsAnotherCaseItself` |
+| `known-though-made-later` | `TestReport23AFreedNumberIsNoFileThatWaited`, `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23WhatWaitsGetsAnotherCaseItself` |
+| `made-asked-at-every-question` | `TestReport23WhenAFileWasMadeIsAskedOnce` |
+| `came-after-the-holds-ended` | `TestReport23AFreedNumberIsNoFileThatWaited`, `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23WhatWaitsBesideAMarkKeepsItsWord`, `TestReport23WhatWaitsGetsAnotherCaseItself`, `TestReport23WhatWaitsInOneOfThreeCases`, `TestTheLimitsOfDecision38AsTheyAre` |
+| `conflict-is-where-a-file-went` | `TestTheLimitsOfDecision38AsTheyAre` |
+| `conflict-held-is-not-where-a-file-went` | `TestTheLimitsOfDecision38AsTheyAre` |
+| `hold-ends-below-a-mark` | `TestReport23WhatWaitsBesideAMarkKeepsItsWord` |
+| `reason-not-below-a-mark` | `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23ARemovalBesideWhatWaitsIsARemoval`, `TestReport23WhatWaitsGetsAnotherCaseItself` |
+| `reason-of-a-marked-name-too` | `TestReport23WhatIsMovedOntoANameThatIsMarkedAndHeld` |
+| `hold-keeps-the-reason` | `TestReport23AMoveToAnotherCaseOfWhatWaits` |
+| `hold-again-clears-the-reason` | `TestReport23AHoldAndTheReasonOfTheLook` (뒤에 더한 시험) |
+| `stray-keeps-the-reason` | `TestReport23AMoveToAnotherCaseOfWhatWaits` |
+| `carry-shares-the-reasons` | `TestReport23AHoldAndTheReasonOfTheLook` (뒤에 더한 시험) |
+| `missing-beside-what-waits` | `TestReport23`, `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23WhatACommandNames`, `TestReport23WhatAnActCosts` |
+| `waits-by-its-own-word` | 없다. 결과가 달라지지 않는다(위) |
+| `conflict-directory-unlisted` | `TestReport23WhatAnActCosts` |
+| `last-of-what-speaks` | `TestReport23MineOfANameWhoseFileWaitsByAnother` |
+| `last-for-ever` | `TestR21NoStopLeavesAHeadWithoutItsLog`, `TestR21WhereAFileWasSeenIsForgottenWithIt`, `TestR22AStopWhileTheNameIsKept`, `TestR25AStopWhileAMovedVersionIsTakenBack` |
+| `plan-puts-beside` | `TestReport23`, `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23WhatAnActCosts` |
+| `plan-not-what-was-never-put` | `TestReport23` |
+| `plan-though-in-place` | `TestReport23AConflictOfTwoNewFilesHasTheOtherSideOfItsRevision` (뒤에 더한 시험) |
+| `who-by-its-own-word` | `TestR21NoStopLeavesAHeadWithoutItsLog`, `TestR22AStopWhileTheNameIsKept`, `TestR25NothingGoesOutOfADirectoryThatWaitsByItsName`, `TestR26ReportALinkToWhatWaitsBelowAMark`, `TestR26WhoWaitsIsAskedOfEveryName`, `TestR27ReportWhatWaitsHasANameTheRecordDoesNot` |
+| `who-asks-no-name-of-the-record` | `TestR21NoStopLeavesAHeadWithoutItsLog`, `TestR22AStopWhileTheNameIsKept`, `TestR25NothingOfAFileGoesOutWhileAnotherNameOfItWaits`, `TestR26ReportALinkOnTheWayToWhatWaits`, `TestR26ReportWhatWaitsBelowAMarkHidesNoMove`, `TestR26WhoWaitsIsAskedOfEveryName` |
+| `alias-never` | macOS에서 `TestR15WhatStandsAtANameTheRecordKnows` |
+| `memory-not-given-back` | `TestReport23ALinkAndALookThatFails` (뒤에 더한 시험) |
+| `memory-of-another-directory` | `TestReport23AnotherDirectoryIsAnotherMemory` |
+| `memory-of-before-in-another-directory` | `TestReport23AnotherDirectoryIsAnotherMemoryAfterItsSurvey` (뒤에 더한 시험) |
+| `conflict-blocked-not-held` | `TestReport23`, `TestReport23AMoveToAnotherCaseOfWhatWaits` |
+| `conflict-of-two-changes-held` | `TestR15AConflictIsNotOverWhileItsFileIsNotSeen`, `TestR21AnUnreadConflictHasTheOtherSideOfNow`, `TestR22ARevisionIsRecordedWithTheOtherSideOfItsConflicts` |
+| `lets-no-word-to-the-rest` | `TestDecision38ACommandEndsNoOtherHold`, `TestReport23AMoveToAnotherCaseOfWhatWaits`, `TestReport23AddOfDirectoriesThatCanBeListedAgain`, `TestReport23MineOfAConflictWhereADirectoryIs` |
+| `lets-though-shut` | `TestReport23`, `TestReport23WhatAnActCosts` |
+| `lets-shut-above-only` | `TestReport23`, `TestReport23WhatAnActCosts` |
+| `lets-shut-root` | `TestReport22AddOfWhatIsElsewhere` |
+| `lets-beside` | `TestReport23ResolveBesideWhatWaits`, `TestReport23WhatAnActCosts` |
+| `lets-beside-in-place` | `TestReport23ResolveBesideWhatWaits` |
+| `lets-before-a-look` | `TestReport23AMoveToAnotherCaseOfWhatWaits` |
+| `lets-before-a-look-below-too` | `TestReport23AddOfDirectoriesThatCanBeListedAgain`, `TestReport23MineOfAConflictWhereADirectoryIs` (뒤에 더한 시험) |
+| `lets-unshown` | `TestReport23AddOfDirectoriesThatCanBeListedAgain` (뒤에 더한 시험) |
+| `lets-says-all-that-waits` | `TestReport23MineOfADirectory`, `TestReport23MineOfANameWhoseFileWaitsByAnother`, `TestReport23ResolveBesideWhatWaits`, `TestReport23WhatWaitsBesideAMarkKeepsItsWord` |
+| `add-only-the-record` | `TestReport23WhatACommandNames` (뒤에 더한 시험) |
+| `add-directory-only-the-record` | `TestReport23AddADirectoryWithLinks` |
+| `add-directory-in-place-too` | `TestReport23AddOfDirectoriesThatCanBeListedAgain` (뒤에 더한 시험) |
+| `add-though-a-file` | `TestR22AddOfAFileAddsNothingOfTheDirectoryThatWasThere` |
+| `add-unplaced` | `TestR21NoStopLeavesAHeadWithoutItsLog`, `TestReport22WhatIsHeldAndThereIsInConflict` |
+| `add-once` | `TestReport23AddOfDirectoriesThatCanBeListedAgain` |
+| `resolve-though-unseen` | `TestReport23`, `TestReport23AMoveToAnotherCaseOfWhatWaits` |
+| `resolve-says-nothing-of-beside` | `TestReport23ResolveBesideWhatWaits` |
+| `resolve-beside-though-gone` | `TestReport23WhatACommandNames` (뒤에 더한 시험) |
+| `resolve-beside-not-held` | `TestReport23ResolveBesideWhatWaits` |
+| `resolve-beside-is-its-own` | `TestReport23ResolveBesideWhatWaits` |
+| `resolve-ends-this-name-only` | `TestReport23MineOfAConflictWhereADirectoryIs` (뒤에 더한 시험) |
+| `resolve-theirs-of-what-is-held` | `TestReport23WhatACommandNames` (뒤에 더한 시험) |
+| `save-by-the-error` | `TestDecision38ACommandThatFailsChangesNoHold` |
+| `save-never-fails` | `TestDecision38ACommandThatFailsChangesNoHold` (뒤에 더한 시험) |
+| `release-by-the-error` | `TestDecision38ACommandThatFailsChangesNoHold` |
+| `theirs-by-the-error` | `TestDecision38ACommandThatFailsChangesNoHold` |
+
+</details>
+
+### 앞 build로 돌아가기
+
+저장 형식은 바뀌지 않았다(장부 version 3, journal version 5). 필요한 확인은 넷이고 마지막 code로 돌렸다([`xbuild/`](xbuild)). macOS는 이 Mac에서, Linux는 container에서다.
+
+| 절 | 무엇 | 결과 |
+|---|---|---|
+| K | 이 build로 모두 풀기, 옆으로 옮기기, main(`603b33a`)의 build가 처음부터 받아 일하기, 다시 이 build로 | macOS 84, Linux 84 실행 모두 통과. 기대와 다른 것 0 |
+| L | 이 branch의 그 앞 build(`72c3912`)와 이 build가 두 방향으로 이어받는다: 쉬는 PC와 적용의 일곱 걸음에서 멈춘 PC | macOS 66, Linux 66 실행 모두 통과. 기대와 다른 것 0. 앞 build가 적은 보류는 이 build에서도 보류이고 거꾸로도 그렇다. 보류된 것은 어느 방향에서도 나가지 않고, 여느 고침은 나간다 |
+| A | main의 장부를 이 build가 이어받는다 | 통과. main이 이어 간 것과 파일과 head가 같다 |
+| D | 풀지 않고 main으로 되돌린다 | main이 거절하고 아무것도 바꾸지 않는다. 이 build로 돌아오면 이어 간다. 장부를 버리고 main을 띄우면 `.aeos-tmp`에 둔 사용자의 파일을 잃는 것은 전과 같다(RECOVERY가 하지 말라고 적은 길이다) |
+
+절 L의 분석(`analyse_l.py`)은 앞의 commit에서 틀렸다: 게시된 내용을 commit의 이름만 있는 목록에서 찾아, "여느 고침이 나간다"는 언제나 실패했고 **"보류된 것이 나가지 않았다"는 언제나 통과했다**. 게시된 head의 blob으로 견주게 고쳤고, 글을 일부러 바꾸면 두 물음이 실제로 실패하는 것을 보았다. 쌍둥이를 Worker가 멈춘 동안 만들므로 앞 build도 둘 다 보류한다: 그 기대도 고쳤다.
+
+### 값
+
+`TestReport23WhatAnActCosts`가 하는 일마다 두 volume에서 나가는지, 기다리는지, 거절하는지를 본다(표는 ADR-037). `TestDecision38WhatWaitsCostsAnOrdinarySaveNothing`: look을 1초마다 할 때 제자리 저장, rename 저장, 새 파일, 이름 바꾸기는 열네 번째 look에, 지움은 네 번째에 나가고, 곁에 많은 것이 기다려도 같다(12초 규칙과 30초 목표는 그대로다). 걸음은 값을 세기도 한다. 걸음 12,000개(씨 400001–412000. 여느 일보다 부딪침이 훨씬 많다)에서 다른 PC의 파일이 놓이지 않은 것이 22,581번(걸음 10,292개), 새 파일이 기다린 것이 6,045번(걸음 4,743개)이다. 씨 300001–303000만 견주면 앞의 것은 `72c3912`에서 2,571번(걸음 1,788개), 이 code에서 5,760번(걸음 2,571개)이고, 뒤의 것은 1,021번(걸음 837개)과 1,477번(걸음 1,170개)이다: **더 많이 기다린다.** 여느 일의 이력에서 어떤지는 위의 "두 build를 나란히 돌린 것"이다. 보류가 6,000개일 때의 `add --all`은 시제품에서 44초에서 0.1–0.2초가 되었다.
+
+**CI의 시간.** 새 시험은 CI의 "macos arm64 (configsync)" job에 든다(이름이 `TestR[0-9]`로 시작하지 않는다). 그 job의 선택(`-skip`)을 이 Mac에서 processor 셋으로 `72c3912`와 `cde06fe`를 번갈아 두 번씩 돌렸다: 308초와 288초, 363초와 355초다. CPU 시간으로도 약 1.2배다. 그 job은 `72c3912`에서 307초였으므로 370–380초쯤으로 본다(Go의 한도는 600초). CI에서 잰 것은 아니다. 이 네 번에서 `TestTheStoreTakesWhatAWorkerSends` 하나가 두 build 모두에서 실패했다: 시간을 재려고 시험 binary를 직접 돌려, `gitleaks`가 이 Mac의 도구 관리자의 대리 실행 파일로 잡혔고 그것이 끝나지 못했다. 진짜 `gitleaks`를 앞에 두면 같은 binary가 통과하고(5.8초), 위의 전체 run에서도 통과했다.
+
+### 앞의 기록을 고친 것
+
+22차의 표에 "macOS에서 조합 전부를 넣은 `5f6dee0`의 run"은 돌고 있다고 적었다. **그 run은 끝나지 않았다**: 총괄 agent가 14:24에 멈추었다(2시간 44분. 그때까지 통과 14,279줄, 실패 0). 통과로 세지 않는다. 마지막 code에서 다시 돌린다.
+
+`context/BACKLOG.yaml`의 BL-306에 채우지 않은 자리표시가 하나 있었다(L23-1). 채웠고, `context`와 `docs`의 글에서 같은 꼴을 찾아 더 없음을 보았다.
+
+### 하지 않은 것, 남은 것
+
+- 두 Mac의 측정(R9-M4, 결정 38 ■ 5의 "두 Mac 최종 동기화 실측"). **이 code로 재야 한다.**
+- 받아들여지지 않은 채 남은 것: ADR-037 한계 28 (라)·(마), 한계 39의 셋, 한계 41의 비슷한 셋. backlog BL-318과 BL-296.
+- 대소문자를 가르는 volume의 줄과 걸음은 이 Mac에서 돌지 않는다. Linux에서만 보았다. 대소문자를 가르는 macOS volume, Windows, FreeBSD에서는 돌리지 않았다(Windows는 `go vet`뿐이다).
+- `make check`와 통합 시험(CI가 한다).
+
+### 마지막 code에서 돌린 것
+
+세 commit에서 돌렸고 **제품 code는 셋이 같다**(`git diff 0d760ff cde06fe`는 시험 file뿐이다). `3fa99d9`는 변이가 찾은 빈틈의 시험을 더한 것이라 전체를 거기서 다시 돌렸다. `cde06fe`(와 `dcd822e`)는 걸음의 물음과 그 시험, 주석을 고친 것이라 Linux의 전체와 걸음을 다시 돌렸다. 언제나 `git archive`로 꺼낸 tree에서다. 그 뒤의 commit은 글과 증거의 script뿐이다. 이 Mac에는 그동안 다른 일의 부하가 컸다(load 14–115).
+
+| 무엇 | 어디 | `cde06fe` | `3fa99d9` | `0d760ff` |
+|---|---|---|---|---|
+| configsync 전체 | Linux container(arm64, root 아님) | 7,859 통과, 실패 0, 222 건너뜀(맨 위 시험 819, 0, 5) | 7,846, 0, 222(818, 0, 5) | 7,832, 0, 223(810, 0, 5) |
+| `cmd/worker` 전체 | 같은 곳 | | 80 통과, 실패 0 | 80 통과, 실패 0 |
+| 걸음 12,000개, 씨 300001–312000 | 같은 곳 | | | 모두 통과 |
+| **걸음 12,000개, 씨 400001–412000** | 같은 곳 | 모두 통과 | **11,999 통과, 하나 실패(409369)**. 위의 "늦게 실패한 걸음" | |
+| **걸음 12,000개, 새 씨 500001–512000** | 같은 곳 | 모두 통과 | | |
+| 걸음 12,000개, 씨 600001–612000. 옮긴 `q.md`의 저장 절반을 제자리 저장으로 바꾼 사본(commit의 것이 아니다) | 같은 곳 | 모두 통과 | | |
+| configsync 전체 | macOS(대소문자를 가르지 않는 APFS) | 돌리지 않았다: 다른 것은 걸음(macOS에서는 건너뛴다)과 그 물음의 시험뿐이다 | 6,817 통과, 실패 0, 243 건너뜀(797, 0, 25) | 6,808, 0, 242(790, 0, 24) |
+| `cmd/worker`, `internal/worker` | macOS | | 275 통과, 실패 0 | 275 통과, 실패 0 |
+| `-race`, 새것이거나 고친 시험 | macOS | | 2,036 통과, 실패 0, 166 건너뜀. data race 0 | 2,028 통과, 실패 0, 165 건너뜀(두 번에 나눠). data race 0 |
+| `go vet` darwin, linux, windows, freebsd. `gofmt` | macOS | 통과(`gofmt`는 commit 앞의 worktree에서) | 통과 | 통과 |
+| 늦게 실패한 걸음의 이력을 세 build에서 다시 | Linux container | | 409369와 이웃 | 나머지. 위의 표와 같다 |
+| 두 build의 여느 이력 3,000개 | Linux container | | | 위에 적었다 |
+| 변이 94개 | Linux container, 둘은 macOS | | 살아남은 것과 compile되지 않은 것 | 모두 |
+| 앞 build로 돌아가기 K, L, A, D | macOS와 Linux(A, D는 macOS) | | | 위에 적었다 |
+
+글까지 넣은 tree에서: `make docs-check` 통과(66), `registry_rules_check.py`와 `conservation_check.py` 0으로 끝남, `git diff --check 72c3912e` 지적 없음, `gitleaks`로 `72c3912` 뒤의 commit 모두를 보아 찾은 것 0.
+
+앞의 중간 code에서 `TestR9TheCommandsOfAProposalDoNotGrowWithItsFiles`, `TestR9TheFilesOfAProposalAreNamedByGitOrNotAtAll`, `TestR9AProposalHoldsOnlyWhatItsLookRead`가 container에서 실패한 적이 있다. 까닭은 환경이다: worktree를 그대로 mount하면 그 `.git` file이 container에 없는 경로를 가리켜 `git hash-object`가 128로 끝난다. `git archive`로 꺼낸 tree에서는 셋 다 통과한다(위의 전체 run에 들어 있다).
+
+조합을 모두 넣은 run(`AEOS_PAIRS=all`)은 `cde06fe`에서 Linux와 macOS로 마지막에 시작한다. 끝난 결과는 PR에 적는다: 여기에 통과로 적지 않는다.
+
 ## 리뷰 22차 (`3a0dbbf`, 2026-12-29)
 
 구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. 이 수정(`efc2469`와 `5f6dee0`)을 본 reviewer는 아직 없고, 여기서 닫은 finding도 없다.
