@@ -1,22 +1,22 @@
-옛 id	새 id	commit의 제목
-8962859007b7e3a1bcb25cbf96bcdadd12e3533b	1fcbde5a730396b310aa04753ecb4615490612e9	P1-004B: close the review's findings — tamper tests, log classes, exit status, runbook
-d40578b38594002a6213a6f671c48a8fcb171b4d	e9350520036a5d682f4a385f33274f2067c635de	P1-004B: evidence for the review fixes — mutation results and check outputs
-f3fc4f1b1c11b1a06ea8b9a7b460bba7da1321b0	2a0ad78c67afa10e232414a1183c28330d9ff535	P1-004B: close the second review's findings — ids a Worker is told, a store that cannot be read, a recovery that runs
-cb279846eac76c9a2b03a540f793edbcb98bddfa	ee6dafe72599a0d803456b31ceccaf763870a1e4	P1-004B: evidence for the second round of review fixes, and the context documents
-4070a6be08cd42c2e0eb572b087b1f91080690bd	38e828f096f8b43fb1fd0671a9079f8e20e7a9c8	P1-004B: close the third review's findings — a pack and its index, a scope without a repository, a key that --replace left
-31f43ece3dd3848408df8d9b8f5a825c8d578e81	bb0bae4d7a85625c030d39744ee4d56a3fe43599	P1-004B: evidence for the third round of review fixes
-e225fb98f538a20036f0f2538d3ee43565c14b37	dabaeba05718b69ab6e8311dabb8d2f27299c112	P1-004B: 넷째 리뷰의 결함을 고친다 — 한 번 읽은 기록으로만 지우는 등록, 환경을 물려받지 않는 복구 명령, 짝이 깨진 pack
-47465ad97fde4f6fd2775380370edc03fe2c3753	1430599b7f3393e4779c1e30b758f4f969a09c72	P1-004B: 넷째 리뷰의 결함에 대한 조치의 증거
-0e1121bee6f935b0f91e5a9978b5643d164e135e	9ee1bb0e9c475ce18c1558dad8671032a80efdb6	P1-004B: 다섯째 리뷰의 결함을 고친다 — state directory의 lock, 지우지 못한 자격 증명의 보고, server의 글을 싣지 않는 출력, 대상을 확인하는 복구 명령
-cef4515ace62807285cfdc3c48aa5234ff5d2311	b85629ca56b7398d31975cf5ecd0f558c624bfd1	P1-004B: 지우지 못한 옛 인증서와 rollback 거절의 출력을 test가 본다
-31bae6461e47ce0072dd91477db088ba815730b7	df0bed08ddb76e8715c5f32fffb9e500ed8923b6	P1-004B: ADR-024 결정 25에 run이 출력하는 gateway version을 더한다
-003687c8f95af58c44cbd9202e8fbcb06b69038b	3ec8c8b2d148626ab94b31b19d455019ef039bae	P1-004B: lock test의 run에 기한을 둔다
-2702c8afafbf3dca3e8467618d42221092bda0be	447606de33c730450630e94fa2e4ae07c107150a	P1-004B: 다섯째 리뷰에 낼 증거 — 세 검사, 변형 25건, 결함마다의 조치
-2d56542d26d76bb086b3744f023349c4b93e3096	a9aed9123e5c578362312b39cbe19f6eef02ecf6	P1-004B: 여섯째 리뷰의 결함을 고치기 전에 나누고, 이 task에서 뺄 것을 적는다
-7d9d751396b1839e1315cc765daeeefae35fb93a	c7e7e06af3cdc1c5d7028b2c826625c8c0537241	P1-004B: 5차 수정의 Worker 강화를 이 task에서 뺀다 — lock, 지우지 못한 자격 증명의 보고, CLI 출력의 가림
-ab3a8e693c644e6b92b33582a111e55aaf4d51ed	7a662e5ce44c04ecbe8fc00bc32a91e654c035c5	P1-004B: 설정 저장소 복구 runbook의 명령과 그 test runner를 이 task에서 빼고, 00011 되돌리기의 전제를 적는다
-6bec2bada7567a39a4a88ef259467786a2f23bea	5c168bb2789858f15da7c6eb419b29727fc7a21c	P1-004B: 5차 증거를 받은 출력 그대로 다시 쓴다 — 줄 끝의 t를 지운 정리와 남은 줄 끝 공백 (L-28, L-29, R6-3)
-2001ded7392fd8e0d781907d1089483fcd2cf4a4	5ee31cb599306121a5d0c0e93cdbf7937fb6c526	P1-004B: 여섯째 round의 증거 — 줄인 범위에서의 세 검사, L-32의 변형, 분류표의 수를 바로잡음
-9fe5057af2c06abc30936e4b98a4816fde379303	edd588225fa079d5efca57333dd3ab2ae1e2bfe3	P1-004B: 일곱째 리뷰 — pack 확인이 FIFO에서 멈추지 않게, 검사 시간 초과의 test, 남긴 결정의 test, runbook의 순서
-df140e71aa10590d634f6ba388993b1e4bb26266	8eb0afc18a02563c1940cb1c70ecb58955ec8d93	P1-004B: 일곱째 리뷰 — symlink인 pack의 test가 git의 불평이 아니라 저장소의 확인을 보게
-076edb996bd820d74af4cfd011de5356ca276457	81f58e3a180c9a193f40d784878b3c2baf19bf60	P1-004B: 일곱째 round의 증거 — 결함마다의 조치, 세 검사, 변형 31개, B-M10의 재현
+옛 id	새 id	옛 commit의 tree	새 commit의 tree	commit의 제목
+8962859007b7e3a1bcb25cbf96bcdadd12e3533b	1fcbde5a730396b310aa04753ecb4615490612e9	c3dc8a9467201a8aacadfab6ef50d332e46c82d5	c3dc8a9467201a8aacadfab6ef50d332e46c82d5	P1-004B: close the review's findings — tamper tests, log classes, exit status, runbook
+d40578b38594002a6213a6f671c48a8fcb171b4d	e9350520036a5d682f4a385f33274f2067c635de	21c2a5597babeae0e19cd3951491b3400416f538	21c2a5597babeae0e19cd3951491b3400416f538	P1-004B: evidence for the review fixes — mutation results and check outputs
+f3fc4f1b1c11b1a06ea8b9a7b460bba7da1321b0	2a0ad78c67afa10e232414a1183c28330d9ff535	7509aed237e27686ad622458a6a513a3e2ef2e60	7509aed237e27686ad622458a6a513a3e2ef2e60	P1-004B: close the second review's findings — ids a Worker is told, a store that cannot be read, a recovery that runs
+cb279846eac76c9a2b03a540f793edbcb98bddfa	ee6dafe72599a0d803456b31ceccaf763870a1e4	0d2378cddeb19d0b04cc4e28459f5ec3de83222f	0d2378cddeb19d0b04cc4e28459f5ec3de83222f	P1-004B: evidence for the second round of review fixes, and the context documents
+4070a6be08cd42c2e0eb572b087b1f91080690bd	38e828f096f8b43fb1fd0671a9079f8e20e7a9c8	b22399d54ac493df8907e6725ce5e048655c566d	b22399d54ac493df8907e6725ce5e048655c566d	P1-004B: close the third review's findings — a pack and its index, a scope without a repository, a key that --replace left
+31f43ece3dd3848408df8d9b8f5a825c8d578e81	bb0bae4d7a85625c030d39744ee4d56a3fe43599	93d9d0a9e2ecd01c6144d66e9a11a0aff489c0b2	93d9d0a9e2ecd01c6144d66e9a11a0aff489c0b2	P1-004B: evidence for the third round of review fixes
+e225fb98f538a20036f0f2538d3ee43565c14b37	dabaeba05718b69ab6e8311dabb8d2f27299c112	7ff118a8bd06fb2bc480bf60713cc6a0953b1388	7ff118a8bd06fb2bc480bf60713cc6a0953b1388	P1-004B: 넷째 리뷰의 결함을 고친다 — 한 번 읽은 기록으로만 지우는 등록, 환경을 물려받지 않는 복구 명령, 짝이 깨진 pack
+47465ad97fde4f6fd2775380370edc03fe2c3753	1430599b7f3393e4779c1e30b758f4f969a09c72	ef7d038382a28fb321dc1c81c1020cf928467301	ef7d038382a28fb321dc1c81c1020cf928467301	P1-004B: 넷째 리뷰의 결함에 대한 조치의 증거
+0e1121bee6f935b0f91e5a9978b5643d164e135e	9ee1bb0e9c475ce18c1558dad8671032a80efdb6	1d16cca2174246e328b14b21098ab7919c053355	1d16cca2174246e328b14b21098ab7919c053355	P1-004B: 다섯째 리뷰의 결함을 고친다 — state directory의 lock, 지우지 못한 자격 증명의 보고, server의 글을 싣지 않는 출력, 대상을 확인하는 복구 명령
+cef4515ace62807285cfdc3c48aa5234ff5d2311	b85629ca56b7398d31975cf5ecd0f558c624bfd1	58d35a4c36274fb86f47dd55138283274ddf577b	58d35a4c36274fb86f47dd55138283274ddf577b	P1-004B: 지우지 못한 옛 인증서와 rollback 거절의 출력을 test가 본다
+31bae6461e47ce0072dd91477db088ba815730b7	df0bed08ddb76e8715c5f32fffb9e500ed8923b6	a87aef767c15b97df32704ab7f3db5350853d38c	a87aef767c15b97df32704ab7f3db5350853d38c	P1-004B: ADR-024 결정 25에 run이 출력하는 gateway version을 더한다
+003687c8f95af58c44cbd9202e8fbcb06b69038b	3ec8c8b2d148626ab94b31b19d455019ef039bae	da56bfca8db00a30f595007e69bc7aef73120fc4	da56bfca8db00a30f595007e69bc7aef73120fc4	P1-004B: lock test의 run에 기한을 둔다
+2702c8afafbf3dca3e8467618d42221092bda0be	447606de33c730450630e94fa2e4ae07c107150a	90750f1076de68f40315590c290dfc1001d592d7	90750f1076de68f40315590c290dfc1001d592d7	P1-004B: 다섯째 리뷰에 낼 증거 — 세 검사, 변형 25건, 결함마다의 조치
+2d56542d26d76bb086b3744f023349c4b93e3096	a9aed9123e5c578362312b39cbe19f6eef02ecf6	43329b372465081992987a91ab042111654815c2	43329b372465081992987a91ab042111654815c2	P1-004B: 여섯째 리뷰의 결함을 고치기 전에 나누고, 이 task에서 뺄 것을 적는다
+7d9d751396b1839e1315cc765daeeefae35fb93a	c7e7e06af3cdc1c5d7028b2c826625c8c0537241	197fc51cfa87044568d4a585eedd1c5c5c59f5f0	197fc51cfa87044568d4a585eedd1c5c5c59f5f0	P1-004B: 5차 수정의 Worker 강화를 이 task에서 뺀다 — lock, 지우지 못한 자격 증명의 보고, CLI 출력의 가림
+ab3a8e693c644e6b92b33582a111e55aaf4d51ed	7a662e5ce44c04ecbe8fc00bc32a91e654c035c5	7dbd6f3b7cb42ef2b02324db0a235abf6bbfb152	7dbd6f3b7cb42ef2b02324db0a235abf6bbfb152	P1-004B: 설정 저장소 복구 runbook의 명령과 그 test runner를 이 task에서 빼고, 00011 되돌리기의 전제를 적는다
+6bec2bada7567a39a4a88ef259467786a2f23bea	5c168bb2789858f15da7c6eb419b29727fc7a21c	049e3ada395859ab3edafb4b8174da584fffcf74	049e3ada395859ab3edafb4b8174da584fffcf74	P1-004B: 5차 증거를 받은 출력 그대로 다시 쓴다 — 줄 끝의 t를 지운 정리와 남은 줄 끝 공백 (L-28, L-29, R6-3)
+2001ded7392fd8e0d781907d1089483fcd2cf4a4	5ee31cb599306121a5d0c0e93cdbf7937fb6c526	42b3550805b04fc3a4b40ecd614fbbf237508109	42b3550805b04fc3a4b40ecd614fbbf237508109	P1-004B: 여섯째 round의 증거 — 줄인 범위에서의 세 검사, L-32의 변형, 분류표의 수를 바로잡음
+9fe5057af2c06abc30936e4b98a4816fde379303	edd588225fa079d5efca57333dd3ab2ae1e2bfe3	c5495d3e967727f1d8edf2c3711826b3f8259107	c5495d3e967727f1d8edf2c3711826b3f8259107	P1-004B: 일곱째 리뷰 — pack 확인이 FIFO에서 멈추지 않게, 검사 시간 초과의 test, 남긴 결정의 test, runbook의 순서
+df140e71aa10590d634f6ba388993b1e4bb26266	8eb0afc18a02563c1940cb1c70ecb58955ec8d93	f4780dc301d212e356eb6ee7105e926daddde0df	f4780dc301d212e356eb6ee7105e926daddde0df	P1-004B: 일곱째 리뷰 — symlink인 pack의 test가 git의 불평이 아니라 저장소의 확인을 보게
+076edb996bd820d74af4cfd011de5356ca276457	81f58e3a180c9a193f40d784878b3c2baf19bf60	ed26c605fff80a2f02bf35bf55c0b713b62a6e1a	ed26c605fff80a2f02bf35bf55c0b713b62a6e1a	P1-004B: 일곱째 round의 증거 — 결함마다의 조치, 세 검사, 변형 31개, B-M10의 재현

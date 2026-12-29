@@ -1384,7 +1384,7 @@ PR #58의 재확인이 `cfc2512`에서 났다(Codex CLI: PASS, 새 low 2. 새 �
 | BL-231 | Medium | P2 | 게시된 revision의 파일 목록 읽기에 사람·tenant별 요청 수 제한을 둘지: 위협 모델의 열린 위험 58 가운데 읽기와 pack의 자리를 갈라도 남는 것 | 요청 수 제한이라는 보안 통제의 도입이고 한도를 넘은 요청의 답(429)은 공개 계약의 추가다(지시 23 §6). 두지 않기로 하면 위협 모델이 열어 둔 위험을 받아들이는 것이고 그것은 소유자만 정한다(registry 규칙 4) | (가). 한도의 값은 BL-030의 결정과 한 ADR로 정할 수 있다: 위협 모델이 "함께 정할 일"이라고 적고, 같은 종류의 한도를 경로마다 따로 정하면 답(429)과 측정의 방법이 갈린다. 다만 그 항목의 목표는 P3다: 함께 내려면 그 물음을 P2로 당겨 묻고, 그러지 않으면 이 경로만 먼저 정한다. 권장은 agent의 의견이다. 2026-12-24(6차): 등록했다(독립 리뷰 5차의 M24). 우선순위와 승인 필요 여부를 이 물음만으로 다시 판단했다. Medium: 출처의 지적이 medium이고, BL-118이 자리를 가른 뒤에 남는 것은 다른 tenant의 Worker가 아니라 읽기끼리의 지연과 서버의 일이다(그 전의 위험은 BL-118이 High로 맡는다). 결정 필요: 보안 통제와 계약의 답을 더하는 일이고, 두지 않는 것은 열린 위험을 받아들이는 일이다. 목표 P2: 출처의 후보가 P2에서 위험 58을 닫는다고 적었고, 묻는 데에는 BL-118의 측정만 있으면 된다. BL-030(Medium, P3)에 더하지 않은 까닭: 그 항목은 다른 경로 셋을 묻고, 이 물음은 P2에서 닫으려던 위험의 남은 부분이다. BL-030은 이 경로를 묻지 않는다(그 note를 고쳤다): 이 한도의 자리는 이 항목 하나다. 2026-12-24(OPS-014: OPS-013의 backlog 변경 목록의 반영): 변경 없음(목록 3절). 요청 수 제한은 task catalog의 P2-012의 새 REST에도 같은 물음이 될 수 있다. |
 | BL-256 | Medium | P2 | PC 밖으로 나가는 event의 내용의 범위가 정해져 있지 않다: 종류마다 내용을 실어도 되는가 | 사용자의 작업 내용이 장비 밖으로 나가는 범위를 정하는 일이다(보안 경계의 결정: 지시 28 §12가 "보안 경계 변경"을 별도 승인으로 남겼고 ADR-039 "별도 승인으로 남는 것" 15가 이것을 든다) | P2에서는 metadata만 싣는 기본을 그대로 두고, 내용은 사용자가 그 run에서 명시로 켠 종류만 싣는 것을 P2-012의 구현이 나온 뒤에 묻는다. 권장은 agent의 의견이다. 2026-12-24: 등록했다(OPS-014). 답 전의 경계(종류마다 어느 field가 metadata인지가 계약에 있다, metadata만 싣는 것을 보는 test)는 task catalog의 P2-001·P2-012 줄의 수용 기준이고 이 항목의 것이 아니다. 2026-12-24(OPS-014, 독립 리뷰 2차 뒤): 활성화 조건이 "P2-001이 event 종류마다 schema와 구분을 정한 뒤에 그 표와 함께 묻는다"고 적는데 dependencies가 비어 있었다(독립 리뷰 2차의 Codex CLI M11: 1차 뒤의 훑기가 쓴 도구는 task의 id 바로 뒤에 한글이 오면 그 id를 찾지 못했다). 물음을 내는 때의 선행이다. 승인 구분과 상태는 그대로다. 2026-12-24(OPS-014, 독립 리뷰 3차 뒤): dependencies에 task catalog의 P2-012를 더했다(독립 리뷰 3차 뒤에 모든 칸의 순서 문장을 훑은 결과): note의 권장이 "P2-012의 구현이 나온 뒤에 묻는다"고 적는데 dependencies에는 P2-001만 있었다. 승인 구분과 상태는 그대로다. |
 | BL-259 | Medium | P2 | terminal을 다루는 library가 없고 어느 승인된 ADR에도 없다: Go의 PTY library, Windows의 ConPTY를 쓰는 library, 브라우저의 terminal 화면 … | 새 외부 의존성의 도입이다(지시 23 §6, 지시 28 §12 "신규 외부 의존성 도입"은 별도 승인 대상). ADR-039 "별도 승인으로 남는 것" 2가 이것을 든다 | P2-001의 OS 경계 분석이 후보(Go의 PTY library 하나, ConPTY는 표준 library와 system call로 되는지 먼저 확인, 브라우저는 ADR-004의 후보)를 version·license·유지 상태와 함께 견준 뒤에 BL-024와 한 번에 묻는다. 권장은 agent의 의견이다. 2026-12-24: 등록했다(OPS-014). PR #52의 4차 독립 리뷰 뒤에 목록의 N-03에서 나눈 줄이다(process tree의 종료는 BL-237). |
-| BL-267 | Medium | P2 | P1-004B의 리뷰받은 head와 제안 task의 출처 commit 21개: 다시 만들어 원격에 두었다. 올리기 전의 확인이 놓친 네 줄이 결정 35의 잔여 위험에 드는지 소유자에게 묻는다 | 소유자 결정 35 ■ 3의 나는 올리기 전의 확인을 조건으로 두었고, 그 확인이 한 종류(계정별 임시 directory)를 찾지 않았다. 이미 공개된 네 줄이 같은 결정의 가가 적은 잔여 위험에 드는지는 소유자만 정한다 | 결정 35의 잔여 위험에 든다고 답한다. 같은 줄이 먼저 공개되어 있었고 다른 조치는 force push나 branch 삭제인데 결정 35가 승인하지 않았기 때문이다. 권장은 agent의 의견이다. |
+| BL-267 | Medium | P2 | P1-004B의 리뷰받은 head와 제안 task의 출처 commit 21개: 다시 만들어 원격에 두었다. 올리기 전에 찾은 임시 directory 네 줄과 session link를 소유자에게 묻지 않고 올렸다: 결정 35의 잔여 위험에 드는지 묻는다 | 소유자 결정 35 ■ 3의 나는 올리기 전에 개인정보와 민감한 정보가 남아 있지 않은지 확인하라고 적었다. 확인은 임시 directory 네 줄과 message 19개의 session link를 찾았고, 소유자에게 먼저 묻지 않고 올렸다. 같은 결정의 가가 적은 잔여 위험에 드는지는 소유자만 정한다 | 결정 35의 잔여 위험에 든다고 답한다. 같은 줄과 같은 종류의 link가 먼저 공개되어 있었고 다른 조치는 force push나 branch 삭제인데 결정 35가 승인하지 않았기 때문이다. 권장은 agent의 의견이다. |
 | BL-322 | Medium | P2 | 이미 공개된 이력에 남은 개인 환경 정보를 뒤에 따로 정리할 것인가: P1에서는 그대로 두었고 잔여 위험은 열려 있다 (소유자 결정 35 ■ 3의 가) | 이력의 재작성, force push, 기존 branch 삭제는 소유자 결정 35 ■ 3이 승인하지 않았고 되돌리기 어렵다. 할지와 범위는 소유자만 정한다 | 정리하지 않는다. 다시 써도 GitHub의 PR ref와 이미 받아 간 사본에는 남고, 증거가 가리키는 commit id가 바뀌기 때문이다. 권장은 agent의 의견이다. 2026-12-30: BL-055를 닫으며 등록했다. 줄 셋은 그 항목에서 왔고 심각도는 그대로다. 우선순위도 그 항목의 것(Medium)을 이었다. 같은 종류의 네 줄이 새 branch로 다시 올라간 일은 BL-267이 묻는다. |
 | BL-016 | Low | P2 | AI 지침 파일(AGENTS.md·CLAUDE.md·GEMINI.md)의 동기화를 검증하는 수단이 없다 | 검증 script와 AGENTS.md·CLAUDE.md·GEMINI.md·prompts/의 변경 | 검사 도구를 만들지 않고, 지침 문서를 바꾸는 PR의 독립 리뷰가 세 파일의 정합을 본다. GEMINI.md의 이름과 P2 prompt의 "Gemini CLI"는 ADR-020 C1의 답이 main에 들어온 뒤 한 번에 고친다(`prompts/`는 gate 파일). |
 | BL-028 | Low | P2 | POLICY_REGISTRY의 implementation이 30개 모두 not_started다 | policies/의 변경 | `policies/`는 사용자 결정의 원본이라 agent가 고치지 않는다. 구현 상태는 `evals/CASES.json`과 TRACEABILITY가 말하므로 이 필드를 지우거나 "TRACEABILITY를 본다"로 바꾸는 것을 소유자가 정한다. 2026-12-24(main 병합과 ADR-038 맞춤): 활성화 조건의 "gate 승인 때"를 고쳤다(소유자 지시 31, docs/adr/ADR-038.md). 정책 원본을 고치는 것은 계속 소유자의 승인이다(지시 31 §6 "핵심 아키텍처 및 확정 정책의 변경"): 보고 뒤에 답이 없다는 것은 승인이 아니다(ADR-038 한계 8). |
@@ -1858,7 +1858,7 @@ SCHEDULED 82개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼�
 | BL-264 | P1 | 장비 대기(Intel Mac, Linux arm64 실장비, arm64의 Windows 장비가 없다): 그 architecture의 실장비에서의 Worker와 console | Low | BLOCKED | P7 | 아니오 |
 | BL-265 | P1 | task catalog와 차이 분석이 backlog 항목을 목록 안의 이름(N-번호)으로 가리킨다: registry의 id로 고친다 | Low | SCHEDULED | P2 | 아니오 |
 | BL-266 | P1 | 소유자 지시 11–18의 기록은 한 파일의 요지다: 번호마다의 파일과 전문이 저장소에 없다 | Low | NEEDS_APPROVAL | P1 | 결정 필요 |
-| BL-267 | P1 | P1-004B의 리뷰받은 head와 제안 task의 출처 commit 21개: 다시 만들어 원격에 두었다. 올리기 전의 확인이 놓친 네 줄이 결정 35의 잔여 위험에 드는지 소유자에게 묻는다 | Medium | NEEDS_APPROVAL | P2 | 결정 필요 |
+| BL-267 | P1 | P1-004B의 리뷰받은 head와 제안 task의 출처 commit 21개: 다시 만들어 원격에 두었다. 올리기 전에 찾은 임시 directory 네 줄과 session link를 소유자에게 묻지 않고 올렸다: 결정 35의 잔여 위험에 드는지 묻는다 | Medium | NEEDS_APPROVAL | P2 | 결정 필요 |
 | BL-268 | P1 | P1-004B·P1-004C의 열린 low 가운데 읽을 리뷰 보고서가 저장소에 없는 셋: 증거 README의 일곱째 round 출처(A-L10), ADR-026 한계 26의 fixture 비밀번호(A7), 복구 … | Low | BLOCKED | P2 | merge 때 |
 | BL-269 | P1 | internal/enrollment의 통합 test의 주석 둘이 없앤 rollback 분류를 가리킨다 (P1-001D 8차의 low R8-L2 가운데 code 주석의 몫) | Low | SCHEDULED | 관련 모듈 변경 시 | merge 때 |
 | BL-270 | P1 | HANDOFF의 미병합·승인 대기 PR의 지금 상태(BL-156에서 옮겼다)는 GitHub의 PR 기록을 소유자의 로그인으로 읽어야 적을 수 있다: 오늘 시작할 수 있는 항목이 읽는 것을 정한 글(registry … | Low | NEEDS_APPROVAL | P1 | 결정 필요 |
@@ -1885,7 +1885,7 @@ SCHEDULED 82개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼�
 | BL-322 | P1 | 이미 공개된 이력에 남은 개인 환경 정보를 뒤에 따로 정리할 것인가: P1에서는 그대로 두었고 잔여 위험은 열려 있다 (소유자 결정 35 ■ 3의 가) | Medium | NEEDS_APPROVAL | P2 | 결정 필요 |
 | BL-323 | P1 | P1-001D의 증거에서 도구가 자른 출력 넷이, 경로를 가린 뒤에 잘린 것으로 보이지 않는다 | Low | READY | P2 | 아니오 |
 | BL-324 | P1 | 고쳤거나 답한 문서의 low 넷을 낸 reviewer가 다시 보고 닫는 것 (OPS-018의 L3, OPS-019의 L1·L3·L5) | Low | BLOCKED | P2 | 아니오 |
-| BL-325 | P0 | 개발 장비의 PATH 기본 node가 금지된 도구(Hermes)의 번들이다: 프로젝트의 명령은 mise의 것을 쓴다 | Low | SCHEDULED | P2 | 아니오 |
+| BL-325 | P0 | 둘째 개발 장비의 PATH 기본 node가 금지된 도구(Hermes)의 번들이다(첫째 장비의 것은 출처를 확인하지 않았다): 프로젝트의 명령은 mise의 것을 쓴다 | Low | SCHEDULED | P2 | 아니오 |
 
 ## 감사를 어떻게 했는가
 
@@ -1963,7 +1963,7 @@ SCHEDULED 82개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼�
 
 [소유자 결정 37](2026-12-28_OWNER_DECISION_37.md)과 [소유자 지시 41](2026-12-28_OWNER_INSTRUCTION_41.md). 둘이 닿는 항목만 보았다. 결정 36은 PR #50의 branch가 기록한다.
 
-- **BL-029**: 닫는 조건의 범위를 AEOS의 개발·실행 환경으로 고쳤다. 두 장비의 확인(20:04–20:17 KST)에서 AEOS의 자리에 우회가 없었다. 조정 session은 16:30:50 KST까지 우회 모드였다. **BLOCKED, Critical 그대로다**: 기다리는 것이 소유자의 조치에서 이 기록의 `main` 반영으로 바뀌었다(ADR-036 적용 세부 6·8). merge 뒤의 확인이 있어야 닫는다(2026-12-30에 고친 조건: 아래 "PR #67의 독립 리뷰 1차 뒤"). 다른 프로젝트의 session은 위협 모델의 열린 위험 1의 (나)에 잔여 위험으로 적었다.
+- **BL-029**: 닫는 조건의 범위를 AEOS의 개발·실행 환경으로 고쳤다. 두 장비의 확인(20:04–20:17 KST)에서 AEOS의 자리에 우회가 없었다. 조정 session은 16:30:50 KST까지 우회 모드였다. **BLOCKED, Critical 그대로다**: 기다리는 것이 소유자의 조치에서 이 기록의 `main` 반영으로 바뀌었다(ADR-036 적용 세부 6·8). merge 뒤의 확인이 있어야 닫는다(2026-12-30에 고친 조건: 아래 "PR #67의 독립 리뷰 1차 뒤"). 프로젝트 밖의 실행 환경은 위협 모델의 열린 위험 1의 (나)에 잔여 위험으로 적었다.
 - **BL-102**: PR #30의 승인의 읽기와 PRD 목표값의 측정이 답을 받았다. 알려진 제한사항의 수용 하나가 남아 NEEDS_APPROVAL 그대로다.
 - **BL-210**: 기준과 범위를 줄이지 않는다는 답을 적었다. BLOCKED 그대로이고 재지 않았다.
 - **BL-088**: ADR-024의 상태 줄에 PR #30의 승인 대상 여섯의 확인을 날짜와 함께 적었다. 나머지 물음은 그대로다.
@@ -1975,13 +1975,15 @@ SCHEDULED 82개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼�
 위의 세 절을 싣는 PR #67의 독립 리뷰 1차는 둘 다 FAIL이다(Codex CLI: high 1, medium 6, low 4. 새 문맥의 Claude reviewer: medium 3, low 6). 지적과 `main` a4ff399의 CI의 결과가 닿는 항목만 보았다. 낸 reviewer는 고친 것을 아직 보지 않았다.
 
 - **BL-055**: READY → VERIFIED_DONE. task OPS-018이 DONE이다(PR #66, main a4ff399의 CI run 52630726348: 1차 시도는 Docker Hub가 image를 거부해 시험 전에 실패했고 2차 시도가 성공했다). 이력에 관한 줄 셋은 ACCEPTED_LIMITATION이 아니다: 새 항목 BL-322로 옮겼다.
-- **BL-267**: VERIFIED_DONE → NEEDS_APPROVAL. 올리기 전의 확인이 계정별 임시 directory를 찾지 않았고 그런 줄 넷이 올라갔다. 같은 줄이 그 전에 `main`의 이력에 공개되어 있었다. 결정 35의 잔여 위험에 드는지를 소유자에게 묻는다. BL-084, BL-120, BL-121, BL-122의 상태는 그대로다: 기다리던 commit은 원격에 있다.
+- **BL-267**: VERIFIED_DONE → NEEDS_APPROVAL. 올리기 전의 확인이 임시 directory 네 줄과 message의 session link를 찾았는데 소유자에게 먼저 묻지 않고 올렸고 기록에서 빠뜨렸다. 같은 줄이 그 전에 `main`의 이력에 공개되어 있었다. 결정 35의 잔여 위험에 드는지를 소유자에게 묻는다. BL-084, BL-120, BL-121, BL-122의 상태는 그대로다: 기다리던 commit은 원격에 있다.
 - **BL-029**: 닫는 조건을 결정 37의 말로 한 벌로 맞췄다. merge만으로는 닫지 않고 그 뒤의 날짜 있는 확인이 있어야 한다. 두 장비를 2026-12-30에 다시 보았다. BLOCKED, Critical 그대로다. 줄 "PATH의 node"는 BL-325로 옮겼다.
 - **BL-116**: BL-113의 선행을 적었다. 상태는 그대로다.
-- **새 항목 넷**: BL-322(NEEDS_APPROVAL, Medium, P2: 이미 공개된 이력에 남은 개인 환경 정보를 뒤에 정리할지), BL-323(READY, Low, P2, task OPS-010: PR #66의 low L5), BL-324(BLOCKED, Low, P2: PR #64와 PR #66의 고쳤거나 답한 low 넷을 낸 reviewer가 닫는 것), BL-325(SCHEDULED, Low, P2: 개발 장비의 PATH의 node). 겹치는 항목을 먼저 찾았다(registry에서 그 task와 PR, 낱말로).
+- **새 항목 넷**: BL-322(NEEDS_APPROVAL, Medium, P2: 이미 공개된 이력에 남은 개인 환경 정보를 뒤에 정리할지), BL-323(READY, Low, P2, task OPS-010: PR #66의 low L5), BL-324(BLOCKED, Low, P2: PR #64와 PR #66의 고쳤거나 답한 low 넷을 낸 reviewer가 닫는 것), BL-325(SCHEDULED, Low, P2: 둘째 개발 장비의 PATH의 node). 겹치는 항목을 먼저 찾았다(registry에서 그 task와 PR, 낱말로).
 - 이 문서의 수를 고쳤다: 위의 통계 표의 task 구성, 열린 `merge`와 `authorization_reading`의 지난 수와 지금 수를 갈랐다.
 
-수의 변화: 항목 290 → 294, 열린 것 240 → 244, VERIFIED_DONE 21 그대로(하나가 나가고 하나가 들어왔다), READY 29 그대로, SCHEDULED 81 → 82, BLOCKED 24 → 25, NEEDS_APPROVAL 102 → 104, 열린 Medium 86 → 87, 열린 Low 98 → 101, 목표 P2 111 → 115, 열린 `merge` 74 → 73, 열린 `no` 64 → 67, 개발 task를 가리키는 열린 항목 45 그대로(task 26 → 25), 묶인 줄 1466 → 1470. 번호 315–321은 아직 `main`에 없는 branch가 쓴다: 규칙 검사의 예외(R01) 넷을 더했다.
+수의 변화: 항목 290 → 294, 열린 것 240 → 244, VERIFIED_DONE 21 그대로(하나가 나가고 하나가 들어왔다), READY 29 그대로, SCHEDULED 81 → 82, BLOCKED 24 → 25, NEEDS_APPROVAL 102 → 104, 열린 Medium 86 → 87, 열린 Low 98 → 101, 목표 P2 111 → 115, 열린 `merge` 74 → 73, 열린 `no` 64 → 67, 개발 task를 가리키는 열린 항목 45 그대로(task 26 → 25), 묶인 줄 1466 → 1470. 번호 315–318은 원격의 PR #50의 branch의 registry에, 319는 아직 올리지 않은 local branch의 commit에 있다. 320과 321은 어느 commit에도 없고 조정 agent가 잡아 둔 번호다. 규칙 검사의 예외(R01) 넷을 더했다.
+
+2차(같은 날)는 Claude reviewer가 PASS(low 1), Codex CLI가 FAIL(열려 있던 high 1, 새 medium 3, 새 low 2)이다. 고친 것: 프로젝트 밖의 실행 환경의 글을 모든 공개 사본에서 한 문장으로 줄였다(H1). BL-267의 대응표에 tree의 값을, 증거 README에 확인한 명령과 결과를 때로 갈라 적었다(M7). 그러면서 1차 수정의 틀린 문장을 고쳤다: 올리기 전의 확인은 네 줄을 찾았다. BL-055와 BL-322의 구절과 후보의 자리를 적었다(M8). BL-324에서 다른 reviewer가 닫는 길을 뺐다(M9). task OPS-010에 BL-323의 다시 읽기를 적었다(L5). 예외의 번호를 commit에서 본 것과 잡아 둔 것으로 갈랐다(L6). BL-325를 확인한 장비로 좁혔다(N1). 상태와 수는 바뀌지 않았다.
 
 ## 이 뒤에 하는 일
 
