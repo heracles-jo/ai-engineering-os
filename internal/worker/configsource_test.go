@@ -38,6 +38,8 @@ type fakeConfigClient struct {
 	// sendErr ends the sending after that many messages, as a gateway
 	// that answered early does.
 	sendEnds int
+	// once is what the first of the next answers is, when it is an error.
+	once error
 	// What a wait was asked with, and its answer.
 	awaited *workerv1.AwaitConfigRequest
 	changed bool
@@ -80,6 +82,10 @@ func (s *fakePublishStream) CloseAndRecv() (*workerv1.PublishConfigResponse, err
 	if s.f.hangs {
 		<-s.ctx.Done()
 		return nil, status.FromContextError(s.ctx.Err()).Err()
+	}
+	if err := s.f.once; err != nil {
+		s.f.once = nil
+		return nil, err
 	}
 	if s.f.recvErr != nil {
 		return nil, s.f.recvErr
@@ -349,6 +355,50 @@ func TestConfigSourcePublish(t *testing.T) {
 	client.recvErr, client.err = nil, status.Error(codes.Unavailable, "later")
 	if _, err := source.Publish(ctx, "s1", "r2", bundle); status.Code(err) != codes.Unavailable {
 		t.Fatalf("a call that could not start: %v", err)
+	}
+}
+
+// The Control Plane keeps a commit that was sent waiting for an hour. When
+// that hour ends within a call that sends the commit again, the answer is that
+// there is no such commit: the changes are not held back for it, but sent once
+// more. A scope that is gone answers so twice, and "not yours" is asked once.
+func TestConfigSourcePublishWhenTheCommitWasForgottenMeanwhile(t *testing.T) {
+	bundle := bytes.Repeat([]byte("0123456789abcdef"), 5000)
+	revision := &workerv1.PublishConfigResponse{Outcome: &workerv1.PublishConfigResponse_Revision{Revision: &workerv1.ConfigRevision{RevisionId: "r3", GitCommit: "c"}}}
+	forbidden := configsync.Published{Violations: []configsync.Violation{{Rule: "publish.forbidden"}}}
+	published := configsync.Published{Revision: &configsync.Revision{ID: "r3", GitCommit: "c"}}
+	for _, c := range []struct {
+		name       string
+		once, then codes.Code
+		want       configsync.Published
+		sent       int
+	}{
+		{"forgotten within the call", codes.NotFound, codes.OK, published, 2},
+		{"the scope is gone", codes.NotFound, codes.NotFound, forbidden, 2},
+		{"forgotten, and then the owner may not", codes.NotFound, codes.PermissionDenied, forbidden, 2},
+		{"the owner may not", codes.PermissionDenied, codes.OK, forbidden, 1},
+	} {
+		client := &fakeConfigClient{published: revision, once: status.Error(c.once, "no"), recvErr: status.Error(c.then, "no")}
+		got, err := configSource{client: client, scope: sourceScope}.Publish(ctx, "s1", "r2", bundle)
+		if err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %+v, %v", c.name, got, err)
+		}
+		var sent [][]byte
+		for _, m := range client.sent {
+			if m.GetStart() != nil {
+				sent = append(sent, nil)
+			} else {
+				sent[len(sent)-1] = append(sent[len(sent)-1], m.GetBundle()...)
+			}
+		}
+		if len(sent) != c.sent || !bytes.Equal(sent[len(sent)-1], bundle) {
+			t.Errorf("%s: sent %d times, and not %d, or not whole", c.name, len(sent), c.sent)
+		}
+	}
+	// A call that failed the second time is a call that failed.
+	client := &fakeConfigClient{published: revision, once: status.Error(codes.NotFound, "no"), recvErr: status.Error(codes.Unavailable, "later")}
+	if got, err := (configSource{client: client, scope: sourceScope}).Publish(ctx, "s1", "r2", bundle); status.Code(err) != codes.Unavailable || len(got.Violations) != 0 {
+		t.Errorf("%+v, %v", got, err)
 	}
 }
 
