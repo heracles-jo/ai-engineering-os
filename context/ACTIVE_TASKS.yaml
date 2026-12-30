@@ -1187,12 +1187,12 @@
       "delivery": {
         "implemented": "YES 444a90a. branch agent/OPS-020-1",
         "tested": "YES PR의 본문이 적은 것: make docs-check와 새 commit의 gitleaks. 이 기록의 작성자가 다시 돌리지는 않았다",
-        "pr": "YES #68 (agent/OPS-020-1 → main). 2026-12-30에 OPEN이다: merge되지 않았다",
-        "ci": "PENDING 444a90a의 run 52641100965: 읽은 때(2026-12-30) job 일곱 가운데 다섯이 성공했고 둘이 돌고 있었다",
+        "pr": "YES #68 (agent/OPS-020-1 → main). 2026-12-30에 squash merge했다",
+        "ci": "YES 444a90a의 run 52641100965: job 일곱 모두 성공",
         "review": "YES 1차(444a90a): Codex CLI PASS(low 1), 새 문맥의 Claude reviewer PASS(low 3). low 셋은 BL-327이 잡는다. 나머지 하나(이 task 항목이 없다)는 이 항목이 답했고, 낸 reviewer는 아직 보지 않았다",
-        "approval": "YES 2026-12-30 소유자 지시 42가 이 규칙을 공통 개발 지침에 넣으라고 했다. 원문의 기록은 PR #68에 있다: 아직 main에 없다",
-        "merged": "PENDING",
-        "main_verified": "PENDING"
+        "approval": "YES 2026-12-30 소유자 지시 42가 이 규칙을 공통 개발 지침에 넣으라고 했다. 원문의 기록은 context/audits/2026-12-30_OWNER_INSTRUCTION_42.md다",
+        "merged": "YES c3fff406",
+        "main_verified": "PENDING c3fff406의 main CI가 돌고 있다: 그 결과를 적는 기록 변경이 이 task를 DONE으로 바꾼다"
       },
       "note": "AGENTS.md는 gate 파일이다(approval). 자동 검사는 없다: 올리기 전에 찾아본다. 이 항목은 PR #67이 싣는다: 두 PR이 같은 파일을 고치지 않게 했다."
     },
