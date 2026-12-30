@@ -179,6 +179,68 @@ func TestWhatCannotGoBackIsNotRemoved(t *testing.T) {
 	}
 }
 
+// What came is harmed, and one of its files cannot go away again: it stays beside
+// what was there, all of which is back. The log is told, and the next upload has
+// the commit whole.
+func TestWhatCameAndCannotGoIsTold(t *testing.T) {
+	t.Parallel()
+	w := aWaitingScope(t)
+	for _, form := range []string{"loose", "v1 index", "a .keep", "no pack"} {
+		for _, ext := range []string{".pack", ".idx"} {
+			t.Run(form+", "+ext, func(t *testing.T) {
+				t.Parallel()
+				s := w.inForm(t, form, false)
+				was := looksLike(w.placeIn(s))
+				var stays string
+				when(t, s, "synced", "", func(string) {
+					files, _ := filepath.Glob(filepath.Join(w.placeIn(s), "pack", "*"))
+					for _, file := range files {
+						if _, old := was[file[len(w.placeIn(s)):]]; old {
+							continue
+						}
+						if filepath.Ext(file) == ext {
+							stays = file
+							refused.Store(file, true)
+						}
+						if filepath.Ext(file) == ".pack" {
+							if err := errors.Join(os.Chmod(file, 0o600), os.WriteFile(file, []byte("PACK"), 0o600)); err != nil {
+								t.Error(err)
+							}
+						}
+					}
+				})
+				var log bytes.Buffer
+				service := &Service{store: s, log: slog.New(slog.NewTextHandler(&log, nil))}
+				again := func() error {
+					_, err := service.receive(context.Background(), tenant.Scope{TenantID: testKey.TenantID}, testKey.ScopeID, w.head.Commit, bytes.NewReader(w.bundle))
+					return err
+				}
+				if err := again(); err == nil || violationsOf(err) != nil || stays == "" {
+					t.Fatalf("answered %v, %q stays", err, stays)
+				}
+				still(s).step = func(string, string) {}
+				if said := log.String(); strings.Count(said, "level=ERROR") != 1 || strings.Count(said, "\n") != 1 || !strings.Contains(said, " count=1\n") {
+					t.Errorf("said: %s", said)
+				}
+				now := looksLike(w.placeIn(s))
+				for name, is := range was {
+					if now[name] != is && name != "" && name != "/pack" {
+						t.Errorf("%q is not as it was", name)
+					}
+				}
+				log.Reset()
+				refused.Delete(stays)
+				if err := again(); err != nil || inFiles(t, w.placeIn(s)) != inFiles(t, w.objects()) || log.Len() > 0 {
+					t.Errorf("sent again: %v, and said: %s", err, log.String())
+				}
+				if err := w.publishes(s); err != nil {
+					t.Errorf("published: %v", err)
+				}
+			})
+		}
+	}
+}
+
 // The process ends while everything goes back. What waits is then what was there,
 // what came, harmed, or some of both: it can be published or the server says that
 // this is its fault, and one more upload makes it whole.

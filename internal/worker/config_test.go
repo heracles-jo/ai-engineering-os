@@ -7,10 +7,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -48,6 +50,9 @@ type configStore struct {
 	// refuse, when set, is what a publication or a rollback is answered
 	// with.
 	refuse error
+	// during, when set, is told how far a publication is: "asked", "received"
+	// or "published". An error is its answer.
+	during func(is string) error
 	// history holds every revision of a scope, the oldest first, and
 	// rollbacks how often a rollback was asked for.
 	history   map[tenant.ID][]configrepo.Revision
@@ -194,6 +199,15 @@ func (c *configStore) WorkerPublish(_ context.Context, p configrepo.WorkerPeer, 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.peers[p] = true
+	during := func(is string) error {
+		if c.during == nil {
+			return nil
+		}
+		return c.during(is)
+	}
+	if err := during("asked"); err != nil {
+		return configrepo.Revision{}, err
+	}
 	raw, err := io.ReadAll(bundle)
 	if err != nil {
 		return configrepo.Revision{}, err
@@ -202,6 +216,9 @@ func (c *configStore) WorkerPublish(_ context.Context, p configrepo.WorkerPeer, 
 	lines := strings.Split(string(header), "\n")
 	commit, _, _ := strings.Cut(lines[len(lines)-1], " ")
 	c.received = append(c.received, commit)
+	if err := during("received"); err != nil {
+		return configrepo.Revision{}, err
+	}
 	if c.refuse != nil {
 		return configrepo.Revision{}, c.refuse
 	}
@@ -239,7 +256,7 @@ func (c *configStore) WorkerPublish(_ context.Context, p configrepo.WorkerPeer, 
 		c.packs[commit] = c.author.Pack(commit)
 		c.publications = append(c.publications, commit)
 		c.keep(sc, &rev)
-		return rev, nil
+		return rev, during("published")
 	}
 	return configrepo.Revision{}, authz.ErrForbidden
 }
@@ -607,6 +624,150 @@ func TestRunSendsTheSameCommitAfterReconnecting(t *testing.T) {
 	})
 	if sent := slices.Compact(received()); len(sent) != 1 || store.publications[0] != sent[0] {
 		t.Errorf("sent %v, published %v", sent, store.publications)
+	}
+	r.stop()
+}
+
+// The gateway goes in each of the first publications: when it is asked, when it has
+// the commit, or when that is published and the answer is under way. The Worker
+// sends the same commit on each new stream, until one is published, and nothing
+// again that was. What is changed next is published too.
+func TestRunSendsTheSameCommitWhenItIsCutOff(t *testing.T) {
+	for _, at := range []string{"asked", "received", "published"} {
+		t.Run(at, func(t *testing.T) {
+			t.Parallel()
+			store := newConfigStore(t)
+			p := startConfigPlaneWithLease(t, store, 2*time.Minute)
+			base := store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
+			dir := filepath.Join(t.TempDir(), "sync")
+			r := start(t, p.enroll(), followWithoutHeartbeats(dir, 400*time.Millisecond))
+			waitForLogged(t, r, "the first revision reported", func() bool {
+				return store.said(func(st configrepo.WorkerState) bool {
+					return st.AppliedRevisionID == base.ID && st.Status == configrepo.StateApplied
+				})
+			})
+			const times = 4
+			var cut []time.Time // under store.mu
+			store.mu.Lock()
+			store.during = func(is string) error {
+				if is != at || len(cut) == times {
+					return nil
+				}
+				cut = append(cut, time.Now())
+				p.stop()
+				return errors.New("the gateway is gone")
+			}
+			store.mu.Unlock()
+			cuts := func() []time.Time {
+				store.mu.Lock()
+				defer store.mu.Unlock()
+				return slices.Clone(cut)
+			}
+			published := func() []string {
+				store.mu.Lock()
+				defer store.mu.Unlock()
+				return slices.Clone(store.publications)
+			}
+			change := func(to string) {
+				t.Helper()
+				if err := os.WriteFile(filepath.Join(dir, "personal", "notes.md"), []byte(to), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			change("v2\n")
+			want := times
+			if at == "published" {
+				want = 1 // and it is at the head
+			}
+			for n := range want {
+				waitForLogged(t, r, fmt.Sprintf("publication %d", n+1), func() bool { return len(cuts()) > n })
+				waitForLogged(t, r, "the Worker to notice", func() bool { return strings.Count(r.logs.String(), "connecting again") > n })
+				time.Sleep(time.Until(cuts()[n].Add(1100 * time.Millisecond))) // a commit made now has another date
+				p.serveSame()
+			}
+			waitForLogged(t, r, "its publication", func() bool { return len(published()) == 1 })
+			first := published()[0]
+			if at == "published" {
+				waitForLogged(t, r, "its own revision reported", func() bool {
+					return store.said(func(st configrepo.WorkerState) bool {
+						return st.AppliedRevisionID != base.ID && st.Status == configrepo.StateApplied
+					})
+				})
+			}
+			store.mu.Lock()
+			sent := slices.Compact(slices.Clone(store.received))
+			made, err := strconv.ParseInt(store.author.Git(nil, "show", "-s", "--format=%ct", first), 10, 64)
+			store.during = nil
+			store.mu.Unlock()
+			if len(sent) != 1 || sent[0] != first {
+				t.Errorf("sent %v, published %s", sent, first)
+			}
+			if late := time.Unix(made, 0).Sub(cuts()[0]); err != nil || late > 0 {
+				t.Errorf("it was made %s after the first try: %v", late, err)
+			}
+			change("v3\n")
+			waitForLogged(t, r, "the next publication", func() bool { return len(published()) == 2 })
+			r.stop()
+		})
+	}
+}
+
+// What failed at one Control Plane is nothing that another one was sent: a Worker
+// that is enrolled there while it runs sends its changes at once, as a commit of
+// now. So it is when that happens while a publication is under way.
+func TestRunStartsAnewAtAnotherControlPlane(t *testing.T) {
+	t.Run("it failed", func(t *testing.T) { startsAnew(t, false) })
+	t.Run("it was cut off", func(t *testing.T) { startsAnew(t, true) })
+}
+
+func startsAnew(t *testing.T, cut bool) {
+	t.Parallel()
+	store := newConfigStore(t)
+	p, other := startConfigPlaneWithLease(t, store, 2*time.Minute), startConfigPlaneWithLease(t, store, 2*time.Minute)
+	base := store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
+	dir, state := filepath.Join(t.TempDir(), "sync"), p.enroll()
+	r := start(t, state, followWithoutHeartbeats(dir, 400*time.Millisecond))
+	waitForLogged(t, r, "the first revision reported", func() bool {
+		return store.said(func(st configrepo.WorkerState) bool {
+			return st.AppliedRevisionID == base.ID && st.Status == configrepo.StateApplied
+		})
+	})
+	received := func() []string {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		return slices.Clone(store.received)
+	}
+	moves := func() {
+		first := time.Now()
+		if _, err := Enroll(ctx, EnrollOptions{StateDir: state, Server: other.addr, ServerPin: other.pin, Code: testCode, KeyStorage: StorageFile, Replace: true}); err != nil {
+			t.Error(err)
+		}
+		time.Sleep(time.Until(first.Add(1100 * time.Millisecond))) // a commit made now has another date
+	}
+	store.mu.Lock()
+	store.refuse = errors.New("the store cannot be read")
+	if once := new(sync.Once); cut {
+		store.during = func(is string) error {
+			if is == "received" {
+				once.Do(func() { moves(); p.stop() })
+			}
+			return nil
+		}
+	}
+	store.mu.Unlock()
+	if err := os.WriteFile(filepath.Join(dir, "personal", "notes.md"), []byte("v2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitForLogged(t, r, "a publication that fails", func() bool { return len(received()) > 0 })
+	n := 1
+	if !cut {
+		moves()
+		n = len(received())
+		p.stop()
+	}
+	waitForLogged(t, r, "another try", func() bool { return len(received()) > n })
+	if sent := slices.Compact(received()); len(sent) != 2 {
+		t.Errorf("sent %v", sent)
 	}
 	r.stop()
 }

@@ -468,7 +468,7 @@ database가 있어야 하는 `TestWhatTheRepositoryLostIsNotPublished`와 `TestW
 
 **독립 리뷰 16차.** 본 것은 제품 code와 test가 `f72d220`과 같은 `35c2112`다. *새 문맥의 Claude*: 통과, 열린 지적이 없다. *Antigravity*: 통과, 읽기만 했다. low 하나(R16-1): `mutations.py`가 그냥 돌릴 때 고르는 test에 `TestWhatIsLeft…`와 `TestContents…`가 없어, 그것만 보는 변형이 남는다. 고쳤고, 같은 빠짐을 하나 더 찾아 `TestARestored…`도 넣었다. Antigravity는 Codex가 14차에 낸 지적에 의견도 냈다(16차의 둘째). 읽은 것이고, 그것으로 닫히지 않는다. 거기서 나온 low 하나는 BL-321이다.
 
-**Codex의 지적은 닫히지 않았다.** Codex가 끝까지 본 마지막은 14차다. 그 뒤의 것은 공급자의 정책에 막혔고 되풀이하거나 돌아가지 않았다. 16차 뒤에 형식으로 열려 있던 것: medium R7-M1, R11-M1, R12-M3, R14-M1, R14-M2, low R7-L1, R14-L1, R14-L2. 소유자는 2026-12-30에 그 medium 다섯만, 이 수정에서만, Antigravity가 하나씩 다시 판정하게 했다. Codex의 지적과 심각도는 그대로 두고, 확인하지 못한 것은 BLOCKED로 남는다. 그 판정은 17차와 함께 왔다: R12-M3, R14-M1, R14-M2는 닫혔고 **R7-M1과 R11-M1은 BLOCKED다**(아래 "리뷰 17차와 macOS 15").
+**Codex의 지적은 닫히지 않았다.** Codex가 끝까지 본 마지막은 14차다. 그 뒤의 것은 공급자의 정책에 막혔고 되풀이하거나 돌아가지 않았다. 16차 뒤에 형식으로 열려 있던 것: medium R7-M1, R11-M1, R12-M3, R14-M1, R14-M2, low R7-L1, R14-L1, R14-L2. 소유자는 2026-12-30에 그 medium 다섯만, 이 수정에서만, Antigravity가 하나씩 다시 판정하게 했다. Codex의 지적과 심각도는 그대로 두고, 확인하지 못한 것은 BLOCKED로 남는다. 그 판정은 17차와 함께 왔다: R12-M3, R14-M1, R14-M2는 닫혔고 R7-M1과 R11-M1은 BLOCKED였다(아래 "리뷰 17차와 macOS 15"). 고친 `793577b`에서 다섯 모두 닫혔다(아래 "리뷰 18차"). 열린 것은 low 셋이다.
 
 **리뷰 16차 뒤에 바뀐 제품 code 둘(17차가 보았다).** 하나는 Worker가 실패한 게시를 다시 보내는 규칙이다(아래 "게시가 거듭 실패할 때"). 다른 하나: 게시하거나 게시할 때 다시 검사하는 동안 기다리던 commit이 치워지면 422 `unknown_commit`이었다. Worker는 그것을 거부로 알고 한 시간 동안 다시 보내지 않는다. main은 503이었다. 지금은 main처럼 5xx이고, 그다음에 물으면 422 `unknown_commit`이다(`store.go`의 `fault`). 먼저 test로 보았다: `TestWhatIsSentAgainIsPublishedOnce`의 "it is taken away as it is published"가 console과 Worker 둘 다 고치기 전의 code에서 실패한다. 앞의 답을 적어 두었던 test 둘(`TestAWaitingCommitIsTakenAwayDuringItsPublication`, `TestAWaitingCommitIsTakenAwayDuringItsCheck`)과 변형 셋을 고치고 변형 하나를 더했다. 고친 뒤에 변형 하나("a check does not say that the commit cannot be read")가 두 번 살아남아 빠진 물음을 찾았다: 다른 까닭(검사기의 실패)으로 재검사가 끝날 때에도 기다리던 commit을 열 수 없다고 말하는지를 아무도 보지 않았다. `TestAPublicationOfWhatCannotBeOpened`에 더했고 이제 검출된다.
 
@@ -607,14 +607,14 @@ main의 Worker는 실패한 게시를 끝까지 간격마다, 시도마다 새 c
 
 ### 리뷰 17차와 macOS 15 (2026-12-30)
 
-**독립 리뷰 17차.** 본 것은 `ef664b2`(PR #70의 둘째 commit)다. *새 문맥의 Claude*: 통과, low 넷(L29–L32). *Antigravity*: FAIL, 읽기만 했다. medium 넷(R17-1–R17-4), low 둘(R17-5, R17-6). *Codex의 medium 다섯을 다시 판정한 reviewer*(소유자의 결정, Antigravity CLI, 읽기만 했다): R12-M3, R14-M1, R14-M2 닫힘, **R7-M1과 R11-M1 BLOCKED**. 같은 commit의 CI는 `macos arm64 (go)`가 실패했다. 아래는 그 뒤에 고친 것이고 **아직 아무도 리뷰하지 않았다**. R7-M1과 R11-M1은 고쳤지만 열려 있다.
+**독립 리뷰 17차.** 본 것은 `ef664b2`(PR #70의 둘째 commit)다. *새 문맥의 Claude*: 통과, low 넷(L29–L32). *Antigravity*: FAIL, 읽기만 했다. medium 넷(R17-1–R17-4), low 둘(R17-5, R17-6). *Codex의 medium 다섯을 다시 판정한 reviewer*(소유자의 결정, Antigravity CLI, 읽기만 했다): R12-M3, R14-M1, R14-M2 닫힘, **R7-M1과 R11-M1 BLOCKED**. 같은 commit의 CI는 `macos arm64 (go)`가 실패했다. 아래는 그 뒤에 고친 것이고(`793577b`) 18차가 보았다: 그 판정은 다음 절에 있다. 이 절의 표는 `793577b`의 것이다.
 
 | 무엇 | 고친 것 | 보는 test |
 |---|---|---|
 | R7-M1, R11-M1 | 먼저 `ef664b2`에서 다시 나타나게 했다: 객체의 꼴 37 가운데 28에서 어긋났다. 쓸 수 있던 commit이 없어지거나(고치기 시작한 때부터 마지막 확인까지의 모든 걸음), 온전하지 않은 pack이나 index를 두고 올리기가 성공을 답했다(25꼴). 고치는 차례를 하나로 했다: 넣고, 그 자리에서 보고, 내놓고, 다시 본다. 기준은 게시해 볼 때 정한 것뿐이다. 온전하지 않으면 옮긴 것을 거꾸로 되돌린다 | `TestWhatIsHarmedOnItsWayTakesNothingAway`(망가뜨리는 넷 × 모든 걸음 × 게시할 수 있는 꼴마다: 520번), `TestWhatCannotGoBackIsNotRemoved`, `TestTheNewOnesStayBesideWhatCannotGo` |
 | 고치는 도중에 process가 끝나면 | 옮길 때마다 끝내 보았다. 아무도 망가뜨리지 않으면 새것과 있던 것이 섞인 채로 언제나 게시된다. 망가진 것을 되돌리는 도중에 끝나면 게시가 5xx일 수 있고 다시 올리기 한 번으로 고쳐진다 | `TestNothingIsTakenAwayWhileItIsMended`(꼴 37, 저장소에 객체가 있을 때와 없을 때), `TestTheProcessEndsWhileItGoesBack` |
 | 함께 온 게시와 올리기 | 고치는 것은 `staging/`의 잠금(`internal/dirlock`) 아래에서다. 둘째 올리기는 그 잠금을 기다리고, 게시는 기다리지 않고 섞인 것을 읽는다 | `TestTwoUploadsMendOneAfterTheOther`, `TestHowItIsMended`, `TestItIsMendedWhileItIsPublished`, `TestTheLockOfStagingIsHeld` |
-| macOS 15의 CI | 쓰기 권한이 없는 directory의 이름을 macOS 15는 같은 자리 안에서도 바꾸지 않는다. macOS 26.5와 Linux는 다른 directory로 옮길 때만 거절한다(둘은 재었고, 15는 CI의 실패가 말한다). 그래서 시간이 지난 commit을 치우지 못했고 여덟의 자리를 차지했다: main보다 나빴다. 제 것이면 mode를 돌려놓고 옮기고, 그래도 안 되면 여덟 옆에 남긴다. 이 package의 test는 이제 어느 system에서나 15의 규칙으로 이름을 바꾼다 | `TestWhatBecomesOfAWaitingCommit`(그대로), `TestWhatCannotBeMovedKeepsNobodyOut`, `TestWhatIsOverAndStuckIsMendedInItsPlace`, `TestOnlyItsOwnIsMadeWritable`, `TestASweepTellsWhatIsStuck` |
+| macOS 15의 CI | 쓰기 권한이 없는 directory의 이름을 macOS 15는 같은 자리 안에서도 바꾸지 않는다. macOS 26.5와 Linux는 다른 directory로 옮길 때만 거절한다(둘은 재었고, 15는 CI의 실패가 말한다). 그래서 시간이 지난 commit을 치우지 못했고 여덟의 자리를 차지했다: main보다 나빴다. 제 것이면 mode를 돌려놓고 옮기고, 그래도 안 되면 여덟 옆에 남긴다. 이 package의 test는 이제 어느 system에서나 15의 규칙으로 이름을 바꾼다 | `TestWhatBecomesOfAWaitingCommit`(그대로), `TestWhatCannotBeMovedKeepsNobodyOut`, `TestOnlyItsOwnIsMadeWritable`, `TestASweepTellsWhatIsStuck` |
 | R17-1, L32 | 50분을 시계 둘로 잰다 | `TestTheSameCommitIsNotSentForAnHour` |
 | L29 | 다시 보내는 기억을 다음 연결에 넘긴다. 저장하지 않는다 | `TestAFailingWorkerTakesOnePlace`, `TestAfterAFault`, `TestRunSendsTheSameCommitAfterReconnecting` |
 | R17-2 | gateway의 시간을 바로 적었다. 다시 세는 호출은 받기(`FetchConfig`)와 게시뿐이고, 되돌리기와 나머지는 2분이다 | `TestTheStoreStopsWithTheCall`의 "upload", `TestTheCheckHasItsOwnTime` |
@@ -624,7 +624,7 @@ main의 Worker는 실패한 게시를 끝까지 간격마다, 시도마다 새 c
 
 **값.** 고칠 때 잠금 아래에서 읽는 것은 있던 것 한 번과 새것 두 번이고, 온 것과 같으면 있던 것 한 번이다. 파일 1,900개로 잰 시간(세 번, Mac 1, load 13–24): 온 것과 같으면 7.1–7.9ms, index가 version 1이면 32.5–39.7ms, 객체마다 파일 하나면 178.4–189.3ms([mending.txt](mending.txt)). 앞의 판은 load 19에서 16.4, 55.9, 215.7ms까지였다.
 
-**돌린 것.** 이 수정의 tree에서다. Mac 1은 macOS 26.5.2, Mac 2는 macOS 27.0.1이고, Linux는 Mac 1의 container(Compose stack의 image)다. `internal/configrepo`의 test는 어디서나 macOS 15의 규칙으로 이름을 바꾼다. 진짜 macOS 15에서 돌리는 것은 CI뿐이고 **아직이다**. 단위 test와 `-race`는 Mac 2에서 돌린 뒤 `TestANewFileDoesNotCome`의 물음 하나가 엄해졌다(왜 실패했는지도 묻는다). 그 판은 Mac 1의 통합 실행과 Linux의 실행이 돌렸다. `TestTheNewOnesStayBesideWhatCannotGo`는 마지막에 더했고 Mac 1에서 혼자서만 돌렸다(`-race`로도): 위의 수에 들어 있지 않다.
+**돌린 것.** 이 수정의 tree에서다. Mac 1은 macOS 26.5.2, Mac 2는 macOS 27.0.1이고, Linux는 Mac 1의 container(Compose stack의 image)다. `internal/configrepo`의 test는 어디서나 macOS 15의 규칙으로 이름을 바꾼다. 진짜 macOS 15에서 돌리는 것은 CI뿐이다. 단위 test와 `-race`는 Mac 2에서 돌린 뒤 `TestANewFileDoesNotCome`의 물음 하나가 엄해졌다(왜 실패했는지도 묻는다). 그 판은 Mac 1의 통합 실행과 Linux의 실행이 돌렸다. `TestTheNewOnesStayBesideWhatCannotGo`는 마지막에 더했고 Mac 1에서 혼자서만 돌렸다(`-race`로도): 위의 수에 들어 있지 않다.
 
 | 무엇 | 어디 | 결과 |
 |---|---|---|
@@ -638,19 +638,72 @@ main의 Worker는 실패한 게시를 끝까지 간격마다, 시도마다 새 c
 | `cmd/controlplane`, `gatesmoke`, `backup`의 통합 test | Mac 1 | 55개 통과(36, 1, 18), 0개 실패 |
 | 위의 여덟 package(`cmd/worker` 대신 `configrepo`) | Linux | 689개 통과, 16개 건너뜀, 0개 실패. `configrepo`는 81초 |
 | `configrepo`의 통합 test(PostgreSQL을 옆에, `TestBackupRestore` 없이) | Linux | 298개 통과, 11개 건너뜀, 0개 실패, 177초 |
-| 변형 | Mac 1, Mac 2, Linux | 바뀐 code에 닿는 116개 가운데 99개를 test가 잡는다. **17개는 이 commit을 만들 때 아직 끝나지 않았다**(아래) |
+| 변형 | Mac 1, Mac 2, Linux | 바뀐 code에 닿는 116개를 test가 모두 잡는다. 17개는 commit을 만든 뒤에 끝났다 |
 | `make docs-check`, `contract-check`, `contract-breaking`, backlog의 검사 둘 | Mac 1 | 통과 |
 
-**test의 시간.** 이 판에서 `configrepo` 하나가 더 걸리는 시간은 아직 견주어 재지 않았다. 앞 판(`ef664b2`)은 CI의 macOS에서 296초(실패한 그 실행), Linux에서 106초(통합은 292초)였고, 한 package의 한도는 10분이다.
+**test의 시간.** `configrepo` 하나를 Mac 2에서 번갈아 두 번씩, 옆에 다른 일 없이 쟀다: 앞 판(`ef664b2`) 182.3초와 181.8초, 이 판 197.8초와 196.4초(8% 는다). CI에서는 macOS 15.8.3이 280.5초(앞 판의 실패한 실행은 296초), Linux가 111.8초다. 한 package의 한도는 10분이다.
 
-**돌리지 않은 것.** CI(진짜 macOS 15 포함), Windows에서의 실행(`NOT_VERIFIED`), 전원이 꺼지는 것(`NOT_VERIFIED`), 장비 두 대 사이, 나머지 통합 test(CI가 돌린다), 바뀌지 않은 code의 변형 291개(모두 아직 들어맞고 build된다).
+**CI**(`793577b`): 일곱 모두 통과했고, 진짜 macOS 15가 그 안에 있다.
+
+**돌리지 않은 것.** Windows에서의 실행(`NOT_VERIFIED`), 전원이 꺼지는 것(`NOT_VERIFIED`), 장비 두 대 사이, 나머지 통합 test(CI가 돌린다), 바뀌지 않은 code의 변형 291개(모두 아직 들어맞고 build된다).
 
 **변형이 보인 것.** test의 빈틈 둘이었고 물음을 더했다: 새 파일을 옮기지 못한 까닭이 답에 있는가(`TestANewFileDoesNotCome`), 게시할 수 없던 것에서 치울 수 없는 것이 나왔을 때 새것이 남는가(`TestTheNewOnesStayBesideWhatCannotGo`). 바뀐 code에 맞지 않아 build되지 않던 셋은 변형의 글을 고쳤다. "what another user owns is made writable"는 root만 볼 수 있어 Linux container에서 root로 돌렸다: CI는 이것을 보지 못한다. 출력은 [mutations.txt](mutations.txt).
 
-**아직 끝나지 않은 변형 17개.**
-- 줄인 test 목록에서 살아남아 모든 test로 다시 돌리는 것: "a directory in the record's place does not come back", "what went for the limit is said again", "what is left with a date ahead stays", "nobody counts what goes for the limit". 앞의 실행에서는 넷 모두 그 목록에 없는 test가 잡았다.
-- build되지 않아 글을 고치고 다시 돌리는 것: "a commit is the same for ever", "a clock that was set back keeps the commit".
-- 차례가 오지 않은 것: "what is behind a link at objects/pack gets a mode", "the index comes first", "that the new files came is not written to the disk", "a directory that cannot be written to stops it", "the trial is a publication", "the trial does not say how it ended", "a time without a network counts", "a fault of the PC counts as the server's", "how long it lasts is forgotten at the time", "other changes wait too", "an answer leaves the wait behind".
+### 리뷰 18차 (2026-12-30)
+
+**독립 리뷰 18차.** 본 것은 `793577b`(PR #70의 셋째 commit)다. *새 문맥의 Claude*: 통과, low 하나(L33). 17차의 L30–L32를 닫았고 L29는 일부만 닫았다: 남은 것이 L33이다. *Antigravity*: FAIL, 읽기만 했다. medium 하나(R18-1), low 셋(R18-2–R18-4). 17차의 R17-1, 2, 3, 5, 6을 닫았고 R17-4는 소유자의 답을 기다린다. *Codex의 medium 다섯을 다시 판정한 reviewer*: **R7-M1, R11-M1, R12-M3, R14-M1, R14-M2 모두 닫힘**. 아래는 그 뒤에 고친 것이고 아직 아무도 보지 않았다.
+
+| 무엇 | 고친 것 | 보는 test |
+|---|---|---|
+| R18-1 | `793577b`에서 다시 나타나게 했다. 기다리기 시작하는 길을 하나로 했다(`place`): 쓸모없는 것이 제자리에서 새 한 시간을 얻는 것도 새것과 같이 센다. 가장 오래된 것이 나가지 못하면 있던 기록이 시각까지 돌아온다. 나갈 것을 못 치운다고 더 젊은 것을 치우지 않는다: 치우는 함수가 하나(`makeRoom`)다 | `TestAtMostEightWaitWhateverIsSentAgain`(54), `TestNoYoungerOneGoesForAnOlder`(6), `TestARenewalThatDoesNotEndWell`(78), `TestWhatIsOfNoUseIsRenewedInOneUpload`(64), `TestWhatIsOverAndStuckIsMendedInItsPlace`(그대로), `TestNothingIsPlacedBesideWhatDoesNotGo`(엄해졌다) |
+| R18-2 | log가 세는 것은 나가야 하는데 남아 있는 것 모두다. 말도 그렇게 고쳤다 | `TestASweepCountsWhatIsStillThere`, `TestASweepCountsWhatCannotBeRemoved`(macOS), `TestASweepTellsWhatIsStuck` |
+| R18-3 (a) | 되돌리지 못한 것이 하나라도 있으면 log에 적는다 | `TestWhatCameAndCannotGoIsTold` |
+| R18-3 (b) | 온 것이 그것만으로 온전한 pack 하나이고 그 안에 그 commit이 있는지 먼저 본다(`onePack`) | `TestTheTrialAsksWhatCameByItself`, `TestTheFormsGitWrites` |
+| R18-4 (a) | 다른 Control Plane에 등록하거나 새로 등록하면 빈 기억으로 시작한다. (b)는 ADR-034에 한계로 적었다 | `TestRunStartsAnewAtAnotherControlPlane` |
+| L33 | 보내는 도중에 연결이 끝나도 첫 시도의 시각과 기다림을 둔다. 되었는데 답만 못 받은 게시는 그다음 변경을 붙들지 않는다 | `TestAFailingWorkerTakesOnePlace`, `TestABrokenConnectionWaitsForTheInterval`, `TestAfterAFault`, `TestWhatWasPublishedAsTheConnectionBrokeHoldsNothingBack`, `TestRunSendsTheSameCommitWhenItIsCutOff` |
+| R17-4 | ADR-034의 글에도 50행이 미결이라고 적었다 | — |
+
+**고치기 전에 규칙 여섯을 적고, `staging/`을 바꾸는 곳을 하나씩 대었다**([self_check.md](self_check.md)). 그 표에서 스스로 찾은 것이 하나, 고치다 찾은 것이 하나다. 둘 다 `793577b`에 있었다: (1) 새것을 놓을 때도 넘는 것이 둘이고 첫째를 옮길 수 없으면 둘째를 치웠다. (2) 치운 것 안에 쓰거나 읽을 수 없는 directory가 있으면 끝내 지우지 못했다(정리의 여섯 꼴 가운데 넷).
+
+**R18-1의 첫 고침은 버렸다.** 쓸모없는 것을 먼저 비키게 하고 온 것을 새것으로 놓았다. 새 test는 모두 통과했지만 전체를 돌리자 있던 test 다섯이 깨졌다(top-level로 243개 통과, 5개 실패). 새것이 서기 전에 자리가 비므로, 그 사이에 실패하거나 process가 죽으면 있던 것을 잃는다. 시계가 틀린 server에게는 성한 commit이 쓸모없어 보이므로 성한 것도 그렇게 잃는다. test는 고치지 않았고 고침을 바꿨다. 버린 고침은 이제 변형 하나다("what is of no use gives way first").
+
+**앞의 code에서 새 물음을 돌린 것**(`793577b`, Mac 1). `TestAtMostEightWaitWhateverIsSentAgain`은 54 가운데 51 실패. 통과한 셋은 "하나가 쓸모없고, 가장 오래된 것은 옮길 수 있고, 이것이 먼저, 동시에"의 세 가지(시간이 지난 것, 다른 정책, 망가진 것)다: 누가 보기 전에 둘째 올리기가 수를 바로잡는다. `TestNoYoungerOneGoesForAnOlder` 6 가운데 3, `TestARenewalThatDoesNotEndWell` 78 가운데 36 실패. `TestWhatIsOfNoUseIsRenewedInOneUpload`는 64 모두 통과한다: 그 동작은 그대로다. `TestWhatCameAndCannotGoIsTold`는 8 모두, `TestASweepRemovesWhatIsClosed`는 6 가운데 4 실패. Worker의 것은 보내는 도중에 끊으면 2초마다 다른 commit을 보냈고(5분에 150번), 지금은 주기의 80%를 지키고 commit은 하나다.
+
+**같은 물음을 처음 돌린 수는 일정하지 않았다**: 그때의 36 가운데 34가 실패했고 다시 돌리자 36이었다. 달랐던 둘은 "하나가 망가졌다"와 "하나가 시간이 지났다"를 동시에 올리는 것으로, 어느 쪽이 먼저 잠금을 얻는지에 달렸다. 지금은 차례를 정해 준다. 그 뒤 `-race`가 이 test의 잘못 하나를 더 찾았다: 나란히 도는 물음 셋이 변수 하나를 함께 썼다. 제품 code의 것은 아니다. 위의 수는 이 commit의 test로 다시 잰 것이다.
+
+**main에서 잰 것**(`59e8d3e`, macOS 26.5.2, 시간이 지난 commit의 directory를 system이 옮기지 못하게 했다). 같은 commit을 다시 올리면 거절한다. 다른 commit은 받는다. 옮길 수 있게 하면 같은 commit도 받는다. 이 변경은 옮길 수 없는 동안에도 자리가 있으면 받는다.
+
+**온 것만의 시험의 값.** git의 `verify-pack`은 파일 1,999개에서 366–819ms라 쓰지 않았다(1,000개 116–188ms, 1개 38–80ms). `onePack`은 10–21ms, 10–12ms, 0.1ms다(Mac 1, 다른 일과 함께, 세 번씩). 시간의 한도는 바뀌지 않았다.
+Mac 2에서 옆에 다른 일 없이 세 번씩 다시 쟀다([mending.txt](mending.txt)): 1,999개에서 `onePack` 5.2–5.3ms(`verify-pack` 124ms), 그것이 든 시험 전체 235–237ms, 올리기 전체 1.44–1.47초. 1,000개에서 2.6–2.7ms, 1개에서 0.1ms 아래다. 고칠 때 잠금 아래의 시간(파일 1,900개)은 온 것과 같으면 4.0–4.4ms, index가 version 1이면 19.3–20.4ms, 객체마다 파일 하나면 129–138ms다.
+
+**test의 시간.** `configrepo` 하나를 Mac 2에서 번갈아 두 번씩, 옆에 다른 일 없이 쟀다: 앞 판(`793577b`) 205.1초와 195.8초, 이 판 220.8초와 229.4초(12% 는다). CI의 macOS 15에서 앞 판은 280.5초였다. 한 package의 한도는 10분이고 그대로다.
+
+**돌린 것.** 모두 이 commit의 Go file 그대로다(checksum을 두 Mac에서 대었다). Mac 1은 macOS 26.5.2, Mac 2는 macOS 27.0.1, Linux는 Mac 1의 container(Compose stack의 image, git 2.49.1)다. 진짜 macOS 15는 CI에만 있다.
+
+| 무엇 | 어디 | 결과 |
+|---|---|---|
+| gofmt. `go vet` darwin/arm64, linux/amd64, linux/arm64, windows/amd64를 `integration` 없이와 있이 | Mac 1 | 통과 |
+| `configrepo`의 단위 test | Mac 2 | 250개 통과, 10개 건너뜀, 0개 실패 |
+| 같은 것을 `-race`로 | Mac 2 | 250개 통과, 10개 건너뜀, 0개 실패 |
+| `cmd/worker`, `configspec`, `controlplane`, `dirlock`, `gateway`, `gitexec`, `worker`, `worker/configsync` | Mac 2 | 472개 통과, 0개 실패 |
+| `controlplane`, `gateway`, `worker`, `worker/configsync`를 `-race`로 | Mac 2 | 439개 통과, 0개 실패 |
+| `configrepo`의 통합 test | Mac 1 | 309개 통과, 10개 건너뜀, 0개 실패, 1,251초(시작할 때 load 46: 다른 agent의 일과 함께) |
+| `controlplane`의 통합 test | Mac 1 | 101개 통과, 0개 실패 |
+| `cmd/controlplane`, `gatesmoke`, `backup`의 통합 test | Mac 1 | 55개 통과(36, 1, 18), 0개 실패 |
+| 위의 여덟 package(`cmd/worker` 대신 `configrepo`) | Linux | 702개 통과, 18개 건너뜀, 0개 실패. `configrepo`는 58초 |
+| `configrepo`의 통합 test(PostgreSQL을 옆에, `TestBackupRestore` 없이) | Linux | 307개 통과, 13개 건너뜀, 0개 실패 |
+| 바뀐 함수에 닿는 변형 136개 | Mac 2 | 모두 잡는다 |
+| `make docs-check`, `contract-check`, `contract-breaking`, backlog의 검사 둘 | Mac 1 | 통과 |
+
+**변형이 보인 것.** 136개를 처음 돌렸을 때 둘이 살아남았고, 하나는 그것을 보라고 둔 test가 보지 못했다(다른 test가 보았다). code의 잘못이 아니라 물음의 빈틈이었다.
+
+- 잠겼는지 물을 수 없는 directory: test가 쓰는 macOS 15의 규칙이 그 directory(mode 0)를 어차피 옮기지 않아, 묻지 않아도 통과했다. 쓸 수는 있고 읽을 수는 없는 것을 더했다(`TestARequestKeepsItsDirectory`).
+- 넘는 것을 못 치웠는데 하나를 더 놓는 것: 이제 더 젊은 것이 나가지 않으므로 끝의 모습이 같다. 한순간 열이 되는지를 본다. 시간이 지난 것을 다시 올릴 때도 본다(`TestNothingIsPlacedBesideWhatDoesNotGo`).
+- 치우는 것 안의 link를 따라가는 것: link가 바깥 directory에만 있어 먼저 지워졌다. 닫힌 directory마다 두었다(`TestASweepRemovesWhatIsClosed`).
+
+그 뒤 test만 바뀐 tree에서 위의 것을 모두, 변형 136개도 다시 돌렸다. 변형마다 그것을 보라고 둔 test를 돌렸고 모두 잡혔다. 전체 test가 필요한 것은 없었다. 나머지 295개는 바뀌지 않은 code의 것이고 다시 돌리지 않았다. 출력은 [mutations.txt](mutations.txt).
+
+**돌리지 않은 것.** 이 commit의 CI, Windows에서의 실행(`NOT_VERIFIED`), 전원이 꺼지는 것(`NOT_VERIFIED`), 장비 두 대 사이, 나머지 package의 통합 test(CI가 돌린다), 바뀌지 않은 code의 변형 295개.
 
 ### 임시 directory의 자리
 [worst_space.py](worst_space.py)가 한도에서 셈한 가장 큰 값과 [linux.txt](linux.txt)의 잰 값(넷을 동시에, MiB):

@@ -22,13 +22,13 @@ REST = "internal/controlplane/config.go"
 GIT = "internal/gitexec/gitexec.go"
 RESEND, SYNC, CLIENT = "internal/worker/configsync/resend.go", "internal/worker/configsync/sync.go", "internal/worker/client.go"
 LOCK, LOCK_UNIX = "internal/dirlock/dirlock.go", "internal/dirlock/dirlock_unix.go"
-RUN = "TestTheNewOnes|TestARemoval|TestTheScan|TestAFull|TestAStart|TestTheSweep|TestOpen|TestTheTemporary|TestTheSelfTest|TestTheOwner|TestARecord|TestALink|TestASweep|TestALayout|TestNoSecret|TestAnError|TestWaiting|TestLayouts|TestNoDescriptor|TestATaken|TestOnlyTheDirectory|TestWhoStopped|TestRemoveEmpty|TestLock|TestNothingIsWritten|TestTheRoot|TestAFileGitleaks|TestTheLockIs|TestAText|TestManySuch|TestAFile|TestARule|TestASecret|TestTheLine|TestPieces|TestTheEnd|TestNames|TestAGitleaks|TestAPlace|TestWhatWas|TestTheTestKeys|TestWhatIsFound|TestNoOrdinary|TestOutOfTime|TestAFailedQuestion|TestWhatCannot|TestAWaiting|TestTheSameCommitSent|TestWhatWasChecked|TestWhatWaits|TestOneThat|TestACheck|TestWhatBecomes|TestTry|TestRestoreTwice|TestTheLockOf|TestARequest|TestAGitThat|TestALock|TestWhatIsSet|TestStagingIs|TestStagedCommits|TestTheRecord|TestWhatCould|TestAFailedPublication|TestTheSameCommitAgain|TestFailuresDo|TestAPublicationOf|TestAReadThat|TestADirectoryOfAnOlder|TestAFailureTakes|TestAGoodOne|TestANewerOne|TestAPack|TestARepositoryThat|TestASmallPack|TestAnother|TestTheAnswer|TestTheLargestDir|TestTheNextUpload|TestWhatIsPlaced|TestARecordOfAnother|TestNothingCan|TestNothingIsPlaced|TestAnAnswer|TestTheOldest|TestAnotherPolicy|TestARoom|TestReceiveRefuses|TestAMalformed|TestAFaultHere|TestWhatTheRepository|TestAQuestion|TestADamaged|TestRestoreChecks|TestOneUploadMends|TestNothingIsTaken|TestHowItIs|TestANewFile|TestTheTrial|TestAnAnswerAbout|TestACommitWith|TestItIsMended|TestWhatIsMended|TestNoGitRuns|TestAPublicationReads|TestAPublicationThat|TestWhatIsRefused|TestTheReader|TestWhatAnOlder|TestAReader|TestTheWorst|TestADelta|TestReadPack|TestTheEdges|TestWhatIsLeft|TestContents|TestARestored|TestWhatIsHarmed|TestOnlyItsOwn|TestTheProcessEnds|TestTwoUploadsMend"
+RUN = "TestTheNewOnes|TestARemoval|TestTheScan|TestAFull|TestAStart|TestTheSweep|TestOpen|TestTheTemporary|TestTheSelfTest|TestTheOwner|TestARecord|TestALink|TestASweep|TestALayout|TestNoSecret|TestAnError|TestWaiting|TestLayouts|TestNoDescriptor|TestATaken|TestOnlyTheDirectory|TestWhoStopped|TestRemoveEmpty|TestLock|TestNothingIsWritten|TestTheRoot|TestAFileGitleaks|TestTheLockIs|TestAText|TestManySuch|TestAFile|TestARule|TestASecret|TestTheLine|TestPieces|TestTheEnd|TestNames|TestAGitleaks|TestAPlace|TestWhatWas|TestTheTestKeys|TestWhatIsFound|TestNoOrdinary|TestOutOfTime|TestAFailedQuestion|TestWhatCannot|TestAWaiting|TestTheSameCommitSent|TestWhatWasChecked|TestWhatWaits|TestOneThat|TestACheck|TestWhatBecomes|TestTry|TestRestoreTwice|TestTheLockOf|TestARequest|TestAGitThat|TestALock|TestWhatIsSet|TestStagingIs|TestStagedCommits|TestTheRecord|TestWhatCould|TestAFailedPublication|TestTheSameCommitAgain|TestFailuresDo|TestAPublicationOf|TestAReadThat|TestADirectoryOfAnOlder|TestAFailureTakes|TestAGoodOne|TestANewerOne|TestAPack|TestARepositoryThat|TestASmallPack|TestAnother|TestTheAnswer|TestTheLargestDir|TestTheNextUpload|TestWhatIsPlaced|TestARecordOfAnother|TestNothingCan|TestNothingIsPlaced|TestAnAnswer|TestTheOldest|TestAnotherPolicy|TestARoom|TestReceiveRefuses|TestAMalformed|TestAFaultHere|TestWhatTheRepository|TestAQuestion|TestADamaged|TestRestoreChecks|TestOneUploadMends|TestNothingIsTaken|TestHowItIs|TestANewFile|TestTheTrial|TestAnAnswerAbout|TestACommitWith|TestItIsMended|TestWhatIsMended|TestNoGitRuns|TestAPublicationReads|TestAPublicationThat|TestWhatIsRefused|TestTheReader|TestWhatAnOlder|TestAReader|TestTheWorst|TestADelta|TestReadPack|TestTheEdges|TestWhatIsLeft|TestContents|TestARestored|TestWhatIsHarmed|TestOnlyItsOwn|TestTheProcessEnds|TestTwoUploadsMend|TestAtMostEight|TestNoYounger|TestWhatIsOfNoUse|TestWhatIsOver|TestARenewal|TestWhatCame|TestTheForms"
 # Of the packages that say why a scan could not be done, and that end it with the call.
 SAID = "TestPublishConfig|TestAFailureIsLogged|TestTheStoreStopsWithTheCall|TestTheCheckHasItsOwnTime|TestAPublicationWithoutItsClient|TestTheAnswerWaitsForTheCheck"
 # Of git, and of the Worker, which asks it too.
 ASKED = "TestHowGitFailed|TestAGitThatIsKilled|TestAConflictStays"
 # Of what a Worker does when its publication fails.
-AGAIN = "TestAFaultOfTheServer|TestAFaultAfterARefusal|TestAfterAFault|TestAFailingWorker|TestTheSameCommit|TestWhatWasPublishedWithout"
+AGAIN = "TestAFaultOfTheServer|TestAFaultAfterARefusal|TestAfterAFault|TestAFailingWorker|TestTheSameCommit|TestWhatWasPublished|TestABrokenConnection"
 
 MUTANTS = [
     # Which directory, and that it is decided once.
@@ -214,16 +214,16 @@ MUTANTS = [
     ("what cannot be read is not one of the eight", STORE, "			since[e.Name()] = there.since\n", "			if err != nil {\n				continue\n			}\n			since[e.Name()] = there.since\n"),
     ("what is of no use is not one of the eight", STORE, "			since[e.Name()] = there.since\n", "			if err == nil && !there.waits {\n				continue\n			}\n			since[e.Name()] = there.since\n"),
     ("the newest goes", STORE, "cmp.Or(of[b]-of[a], since[a].Compare(since[b]), strings.Compare(a, b))", "cmp.Or(of[b]-of[a], since[b].Compare(since[a]), strings.Compare(a, b))"),
-    ("nine wait", STORE, "\tif added != \"\" {\n\t\tover++\n\t}\n", ""),
-    ("the new one stays though it does not wait", STORE, "		back, failed := aside(staging, staged.Commit)\n", "		back, failed := aside(staging)\n"),
-    ("the oldest stays and nobody is told", STORE, "\t\tdirs, err = makeRoom(staging, surplus, useless)\n", "\t\tdirs, _ = makeRoom(staging, surplus, useless)\n"),
-    ("the oldest stays when one is added", STORE, "		gone = append(gone, dirs...)\n	}\n	if err != nil {\n		back", "		gone = append(gone, dirs...)\n		for _, dir := range dirs {\n			_ = os.Rename(dir, filepath.Join(staging, surplus[0]))\n		}\n	}\n	if err != nil {\n		back"),
-    ("the oldest goes before the new one has its place", STORE, "	own.free()\n	s.step(\"place\"", "	_, _ = aside(staging, surplus...)\n	surplus = nil\n	own.free()\n	s.step(\"place\""),
+    ("nine wait", STORE, "\t\tsurplus, useless, err = s.beyondTheLimit(staging, staged.Commit, maxStaged-1)\n", "\t\tsurplus, useless, err = s.beyondTheLimit(staging, staged.Commit, maxStaged)\n"),
+    ("the new one stays though it does not wait", STORE, "{ return goes(staged.Commit) }", "{ return goes() }"),
+    ("the oldest stays and nobody is told", STORE, "\t\tdirs, failed := makeRoom(staging, surplus, useless)\n\t\tgone, err = append(gone, dirs...), failed\n", "\t\tdirs, _ := makeRoom(staging, surplus, useless)\n\t\tgone = append(gone, dirs...)\n"),
+    ("the oldest stays when one is added", STORE, "\t\tgone, err = append(gone, dirs...), failed\n", "\t\tgone, err = append(gone, dirs...), failed\n\t\tfor _, dir := range dirs {\n\t\t\t_ = os.Rename(dir, filepath.Join(staging, surplus[0]))\n\t\t}\n"),
+    ("the oldest goes before the new one has its place", STORE, "\t\town.free()\n\t\ts.step(\"place\"", "\t\t_, _ = aside(staging, surplus...)\n\t\tsurplus = nil\n\t\town.free()\n\t\ts.step(\"place\""),
     ("a room is renamed without its lock", STORE, "	if err != nil && runtime.GOOS == \"windows\" {\n", "	if err != nil && runtime.GOOS != \"\" {\n"),
     ("a missing object says so whatever git complains of", STORE, "	if complained {\n		err = errors.New(\"git found", "	if false {\n		err = errors.New(\"git found"),
     ("what cannot be read waits for the date it was written with", STORE, "slices.MaxFunc(changes, time.Time.Compare); e.over", "slices.MaxFunc(append(dates, changes...), time.Time.Compare); e.over"),
     ("what is good goes by the date of its directory", STORE, "		if e.waits {\n			e.since = at\n		}\n", ""),
-    ("another policy version waits its turn", STORE, "(!there.waits || there.record.PolicyVersion != PolicyVersion)", "!there.waits"),
+    ("another policy version waits its turn", STORE, " || there.waits && there.record.PolicyVersion == PolicyVersion\n", " || there.waits\n"),
     ("a record may be later than its directory", STORE, " && !later(at, e.last) && ", " && "),
     ("what cannot be read goes by the dates a copy gave it", STORE, "slices.MaxFunc(changes, time.Time.Compare); e.over", "slices.MaxFunc(dates, time.Time.Compare); e.over"),
     ("the directory is not given the record's date", STORE, ", os.Chtimes(work, at, at))", ")"),
@@ -231,15 +231,15 @@ MUTANTS = [
     ("the time of the record's file does not count", STORE, "[]string{filepath.Join(dir, stagedFile), dir}", "[]string{dir}"),
     ("the record's own time does not count", STORE, "		if at.After(e.last) {\n			e.last = at\n		}\n", ""),
     ("what is of no use goes by its age", STORE, "cmp.Or(of[b]-of[a], since[a].Compare(since[b]), strings.Compare(a, b))", "cmp.Or(since[a].Compare(since[b]), strings.Compare(a, b))"),
-    ("what cannot be read goes first", STORE, "if err == nil && (!there.waits || there.record.PolicyVersion", "if err != nil || (!there.waits || there.record.PolicyVersion"),
-    ("a sweep leaves nine", STORE, "\tover := len(names) - maxStaged\n", "\tover := len(names) - maxStaged\n\tif added == \"\" {\n\t\tover--\n\t}\n"),
-    ("a sweep does not look at the limit", STORE, "\tsurplus, _, _ := s.beyondTheLimit(staging, \"\")\n", "\tvar surplus []string\n"),
+    ("what cannot be read goes first", STORE, "return unread != nil || there.waits", "return unread == nil && there.waits"),
+    ("a sweep leaves nine", STORE, "s.beyondTheLimit(staging, \"\", maxStaged)", "s.beyondTheLimit(staging, \"\", maxStaged+1)"),
+    ("a sweep does not look at the limit", STORE, "\tsurplus, useless, _ := s.beyondTheLimit(staging, \"\", maxStaged)\n", "\tvar surplus []string\n\tvar useless int\n"),
     ("a request does not hold its directory", STORE, "		free, err = dirlock.Try(r.work, stagingLock)\n", "		free = func() {}\n"),
     ("a request does not look whether its directory is there", STORE, "		_, err = os.Lstat(r.work)\n", ""),
-    ("the lock is free before the directory has another name", STORE, "	dirs, err := aside(staging, name)\n	free()\n", "	free()\n	dirs, err := aside(staging, name)\n"),
-    ("a lock that cannot be asked for is nobody's", STORE, "		if free, err = dirlock.Try(filepath.Join(staging, name), stagingLock); err != nil {\n			return nil\n		}\n", "		if free, err = dirlock.Try(filepath.Join(staging, name), stagingLock); errors.Is(err, dirlock.ErrBusy) {\n			return nil\n		} else if err != nil {\n			free = func() {}\n		}\n"),
+    ("the lock is free before the directory has another name", STORE, "\tdirs, err = aside(staging, name)\n\tfree()\n", "\tfree()\n\tdirs, err = aside(staging, name)\n"),
+    ("a lock that cannot be asked for is nobody's", STORE, "\t\t} else if err != nil {\n\t\t\treturn nil, err\n\t\t}\n\t}\n\tdirs, err = aside", "\t\t} else if err != nil {\n\t\t\tfree = func() {}\n\t\t}\n\t}\n\tdirs, err = aside"),
     ("what is behind a link is asked for its lock", STORE, "err != nil || info.IsDir() {\n		if free, err", "err != nil || info != nil {\n		if free, err"),
-    ("a sweep takes the directory of a request that goes on", STORE, "		if free, err = dirlock.Try(filepath.Join(staging, name), stagingLock); err != nil {\n			return nil\n		}\n", "		if free, err = dirlock.Try(filepath.Join(staging, name), stagingLock); err != nil {\n			free = func() {}\n		}\n"),
+    ("a sweep takes the directory of a request that goes on", STORE, "errors.Is(err, dirlock.ErrBusy) {\n\t\t\treturn nil, nil\n", "errors.Is(err, dirlock.ErrBusy) {\n\t\t\tfree = func() {}\n"),
     ("what is left with a date ahead stays", STORE, "Sub(info.ModTime()).Abs() > unfinished", "Sub(info.ModTime()) > unfinished"),
     ("opening a record waits", STORE, "os.O_RDONLY|syscall.O_NONBLOCK, 0)", "os.O_RDONLY|0*syscall.O_NONBLOCK, 0)"),
     ("a record that is no file cannot be read", STORE, " && !errors.Is(err, errNotAFile) {", " {"),
@@ -265,7 +265,7 @@ MUTANTS = [
     ("git is asked under the lock", STORE, "	there, err := s.stands(final, final)\n", "	_, _ = s.tried(ctx, view{gitDir: s.repoDir(k)}, own.work, staged)\n	there, err := s.stands(final, final)\n"),
     ("what is mended is not tried", STORE, "	if err != nil {\n		return Staged{}, errors.Join(errNotAsChecked, err)\n", "	if false {\n		return Staged{}, errors.Join(errNotAsChecked, err)\n"),
     ("the lock is free before anything has its place", STORE, "	there, err := s.stands(final, final)\n", "	release()\n	release = func() {}\n	there, err := s.stands(final, final)\n"),
-    ("what waits is always placed anew", STORE, "	if err == nil && there {\n		if err = s.mend(", "	if err == nil && there && false {\n		if err = s.mend("),
+    ("what waits is always placed anew", STORE, "\tif err == nil && there && hasPlace(s.look(staging, staged.Commit)) { // it waits, and goes on to\n\t\tif err = s.mend(final, own, is); err == nil {\n\t\t\terr = s.renew(final, own, &staged)\n\t\t}\n\t} else if err == nil {\n\t\tgone, err = s.place(final, own, &staged, is, there)\n", "\tif err == nil {\n\t\tgone, err = s.place(final, own, &staged, is, there && false)\n"),
     ("what waits is not mended", STORE, "		if err = s.mend(final, own, is); err == nil {\n", "		if err == nil {\n"),
     ("a failed mending ends with a new record", STORE, "		if err = s.mend(final, own, is); err == nil {\n", "		if err = s.mend(final, own, is); true {\n"),
     ("a link is followed", STORE, "\tif info.Mode()&fs.ModeSymlink != 0 {\n\t\tif there, err := s.look(", "\tif info.Mode()&fs.ModeSymlink != 0 {\n\t\treturn true, nil\n\t}\n\tif false {\n\t\tif there, err := s.look("),
@@ -318,11 +318,11 @@ MUTANTS = [
     ("what the trial wrote stays", STORE, "	return is, errors.Join(err, os.RemoveAll(to.quarantine))\n", "	return is, err\n"),
     ("the objects of what was placed are not looked at", STORE, "!maps.Equal(now, is) || !s.takes(final, staged) {", "!maps.Equal(now, is) && false || !s.takes(final, staged) {"),
     ("the record of what was placed is not looked at", STORE, "!maps.Equal(now, is) || !s.takes(final, staged) {", "!maps.Equal(now, is) {"),
-    ("the new one stays though something failed", STORE, "	if err != nil {\n		back, failed := aside(", "	if err != nil && false {\n		back, failed := aside("),
-    ("failures add up", STORE, "\t\tgone, err = makeRoom(staging, surplus, useless)\n\t}\n\tif _, none", "\t}\n\tif _, none"),
-    ("what is beyond the limit stays and one more is placed", STORE, "\t\tgone, err = makeRoom(staging, surplus, useless)\n\t}\n\tif _, none", "\t\tgone, _ = makeRoom(staging, surplus, useless)\n\t}\n\tif _, none"),
+    ("the new one stays though something failed", STORE, "\t\terr = errors.Join(err, back())\n", "\t\t_ = back\n"),
+    ("failures add up", STORE, "\t\tgone, err = makeRoom(staging, surplus, useless)\n\t}\n\tif err == nil {\n\t\ts.step(\"list\", final)", "\t}\n\tif err == nil {\n\t\ts.step(\"list\", final)"),
+    ("what is beyond the limit stays and one more is placed", STORE, "\t\tgone, err = makeRoom(staging, surplus, useless)\n\t}\n\tif err == nil {\n\t\ts.step(\"list\", final)", "\t\tgone, _ = makeRoom(staging, surplus, useless)\n\t}\n\tif err == nil {\n\t\ts.step(\"list\", final)"),
     ("what is of no use and does not go keeps the next out", STORE, "\tgone, _ = aside(staging, surplus[:useless]...)\n", "\tif gone, err = aside(staging, surplus[:useless]...); err != nil {\n\t\treturn gone, err\n\t}\n"),
-    ("one that waits and does not go is passed over", STORE, "\tdirs, err := aside(staging, surplus[useless:]...)\n\treturn append(gone, dirs...), err\n", "\tdirs, _ := aside(staging, surplus[useless:]...)\n\treturn append(gone, dirs...), nil\n"),
+    ("one that waits and does not go is passed over", STORE, "\t\tif err != nil {\n\t\t\treturn gone, err\n\t\t}\n\t\tgone = append(gone, dirs...)\n\t}\n\treturn gone, nil\n", "\t\tif err != nil {\n\t\t\tcontinue\n\t\t}\n\t\tgone = append(gone, dirs...)\n\t}\n\treturn gone, nil\n"),
     ("a directory that may not be written to is not made writable", STORE, "\t\t\twritable(from)\n", "\t\t\t_ = writable\n"),
     ("nor a directory in the record's place", STORE, "\t\twritable(record)\n", ""),
     ("what is not the store's is made writable", STORE, "\t\tif isObjectID(name) || strings.HasPrefix(name, incomingPrefix) {\n\t\t\twritable", "\t\tif true {\n\t\t\twritable"),
@@ -331,9 +331,9 @@ MUTANTS = [
     ("it becomes writable to others", UNIX, "dir.Chmod(0o700)", "dir.Chmod(0o770)"),
     ("every mode is changed", UNIX, " && info.Mode().Perm()&0o200 == 0 {", " {"),
     ("nobody hears what is stuck", STORE, "\t\t\t\ts.stuck[sc.Name()] = stuck\n", "\t\t\t\t_ = stuck\n"),
-    ("each upload says what is stuck", STORE, "\tremove(slices.Concat(gone, dirs, more)...)\n\treturn len(stay)\n", "\tremove(slices.Concat(gone, dirs, more)...)\n\ts.mu.Lock()\n\tif len(stay) > 0 {\n\t\ts.stuck[filepath.Base(staging)] = len(stay)\n\t}\n\ts.mu.Unlock()\n\treturn len(stay)\n"),
+    ("each upload says what is stuck", STORE, "\treturn len(stay) + remove(slices.Concat(gone, dirs, more)...)\n", "\tstuck = len(stay) + remove(slices.Concat(gone, dirs, more)...)\n\ts.mu.Lock()\n\tif stuck > 0 {\n\t\ts.stuck[filepath.Base(staging)] = stuck\n\t}\n\ts.mu.Unlock()\n\treturn stuck\n"),
     ("what is stuck is said again", SERVICE, "\tclear(s.store.stuck)\n", ""),
-    ("what is no directory keeps the commit's name", STORE, "err == nil && none == nil { // no directory", "err == nil && none == nil && false { // no directory"),
+    ("what gives way keeps the commit's name", STORE, "none == nil { // no directory: nothing waits in it", "none == nil && false { // no directory: nothing waits in it"),
     ("a failed publication takes away what waits", STORE, "	if _, closed := contents(s.stagedObjects(k, commit)); closed != nil", "	defer s.Discard(k, commit)\n	if _, closed := contents(s.stagedObjects(k, commit)); closed != nil"),
     ("a failed publication forgets the check", STORE, "	if _, closed := contents(s.stagedObjects(k, commit)); closed != nil", "	s.mu.Lock()\n	delete(s.checked, scopedCommit{k, commit})\n	s.mu.Unlock()\n	if _, closed := contents(s.stagedObjects(k, commit)); closed != nil"),
     ("objects that cannot be opened are a fault of git", STORE, "contents(s.stagedObjects(k, commit)); closed != nil {", "contents(s.stagedObjects(k, commit)); closed != nil && false {"),
@@ -462,6 +462,33 @@ MUTANTS = [
     ("how long it lasts is forgotten at the time", SYNC, "(len(lc.changes) == 0 && !lc.moving) {", "(len(lc.changes) == 0 && !lc.moving) || !s.began.Before(s.failed[sc.ID].until) {"),
     ("other changes wait too", SYNC, "(len(sub.changes) > 0 && s.failed[sc.ID].said != said) || ", ""),
     ("an answer leaves the wait behind", SYNC, "			} else {\n				delete(s.failed, sc.ID)\n", "			} else {\n"),
+    # One way to begin to wait, and nobody younger goes for one that cannot.
+    ("what is of no use waits anew and nobody counts", STORE, "\tif err == nil && there && hasPlace(s.look(staging, staged.Commit)) {", "\tif err == nil && there {"),
+    ("what is of no use gives way first", STORE, "is, there)\n", "is, false)\n"),
+    ("the oldest goes before what is of no use has its record", STORE, "\tif there {\n\t\tback, err", "\tif there {\n\t\tdirs, _ := makeRoom(staging, surplus, useless)\n\t\tgone, surplus = append(gone, dirs...), nil\n\t\tback, err"),
+    ("the old record does not come back", STORE, "\t\t\treturn rename(was, record)\n", "\t\t\treturn nil\n"),
+    ("the new record stays where there was none", STORE, "\t\treturn os.Remove(record)\n", "\t\treturn nil\n"),
+    ("the old record comes back as if it were new", STORE, ", os.Chtimes(was, info.ModTime(), info.ModTime())", ""),
+    ("nothing is renewed where no file has two names", STORE, "\tif had && link(record, was) != nil { // not every file system can\n", "\tif had && link(record, was) != nil {\n\t\treturn back, errNotAsChecked\n\t}\n\tif false {\n"),
+    ("the commit counts beside itself", STORE, " && e.Name() != but", ""),
+    ("a younger one goes for the oldest", STORE, "\t\tdirs, err := aside(staging, name)\n\t\tif err != nil {\n\t\t\treturn gone, err\n\t\t}\n\t\tgone = append(gone, dirs...)\n\t}\n\treturn gone, nil\n", "\t\tdirs, failed := aside(staging, name)\n\t\terr = errors.Join(err, failed)\n\t\tgone = append(gone, dirs...)\n\t}\n\treturn gone, err\n"),
+    ("a sweep takes a younger one for the oldest", STORE, "\tmore, _ := makeRoom(staging, surplus, useless)\n", "\tmore, _ := aside(staging, surplus...)\n\t_ = useless\n"),
+    # What is left is counted, and what is closed is removed.
+    ("a request's directory that is stuck is not counted", STORE, "held = append(held, e.Name())", "held = nil"),
+    ("what cannot be removed is not counted", STORE, "\t\tleft++\n", "\t\tleft += 0\n"),
+    ("what is closed is never removed", STORE, "\t\t\t_ = staging.Chmod(path, 0o700)\n", "\t\t\t_ = path\n"),
+    ("a link in what is removed is followed", STORE, "\t\tif err == nil && d.IsDir() {\n\t\t\t_ = staging.Chmod(path, 0o700)\n", "\t\tif err == nil {\n\t\t\t_ = os.Chmod(filepath.Join(filepath.Dir(dir), path), 0o700)\n"),
+    ("what came and cannot go is not told", STORE, "\tif stuck != nil {\n", "\tif old, _ := os.ReadDir(filepath.Join(own.work, \"out\")); len(old) > 0 {\n"),
+    # What was checked is asked by itself, whatever the repository has.
+    ("the repository answers for what came", STORE, "\tif err := onePack(from.quarantine, is, staged.Commit); err != nil {", "\tif err := onePack(from.quarantine, is, staged.Commit); err != nil && false {"),
+    ("a pack that was cut will do", STORE, " || sha1.Sum(raw[:end]) != [sha1.Size]byte(raw[end:])", ""),
+    ("a form nobody knows is read", STORE, " || !bytes.HasPrefix(raw, []byte(heads[kind]))", ""),
+    ("two packs are one", STORE, "if files[kind] != nil || end", "if end"),
+    ("another pack than the index names will do", STORE, "if !same || len(index)", "if (false && same) || len(index)"),
+    ("the pack of another commit will do", STORE, " || !bytes.Contains(index[names:end], id) {", " || len(id) == 0 {"),
+    ("a connection that breaks takes the date with it", SYNC, "\t\t\tif err != nil && became.ID == \"\" {\n", "\t\t\tif err != nil && became.ID == \"\" && ctx.Err() == nil {\n"),
+    ("what was published holds the next change back", SYNC, "if (len(sub.changes) > 0 && s.failed[sc.ID].said != said) || (len(lc.changes) == 0 && !lc.moving) {", "if false {"),
+    ("another Control Plane gets the commit that failed here", CLIENT, "; now != of {", "; now != of && of == [3]string{} {"),
 ]
 
 
@@ -475,7 +502,7 @@ def what(source):
     if source in (RESEND, SYNC):
         return AGAIN, "./internal/worker/configsync"
     if source == CLIENT:
-        return "TestRunSendsTheSameCommit", "./internal/worker"
+        return "TestRunSendsTheSameCommit|TestRunStartsAnew", "./internal/worker"
     return SAID, "./internal/gateway", "./internal/controlplane"
 
 

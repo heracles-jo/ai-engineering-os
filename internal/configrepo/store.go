@@ -160,8 +160,8 @@ type Store struct {
 	// trimmed is how many commits the sweeps set aside for the limit, by
 	// scope. The next upload, or the start, tells the log (logTrimmed).
 	trimmed map[string]int
-	// stuck is how many entries the last sweep of all scopes could not move
-	// away, by scope. It is told as trimmed is, once for each such sweep: an
+	// stuck is how many entries the last sweep of all scopes left though they
+	// have to go, by scope. It is told as trimmed is, once for each such sweep: an
 	// upload sweeps its own scope too, and says nothing.
 	stuck map[string]int
 	// kept is how often what waited could not be put back (undo), by scope.
@@ -541,8 +541,8 @@ func (s *Store) own(ctx context.Context, staging string) (release func(), err er
 	return release, nil
 }
 
-// rename is os.Rename. Tests have it refuse what a system refuses.
-var rename = os.Rename
+// rename and link are those of os. Tests have them refuse what a system refuses.
+var rename, link = os.Rename, os.Link
 
 // aside takes what stands under these names in staging away from them, whole,
 // and returns where it is now: among what requests left unfinished, where
@@ -563,26 +563,51 @@ func aside(staging string, names ...string) (dirs []string, err error) {
 	return dirs, err
 }
 
-// remove removes what was put aside. What cannot be removed now is dated
-// back, so that the next sweep tries again, whatever date it had. Not a link:
-// it is what is behind it that would get the date.
-func remove(dirs ...string) {
+// remove removes what was put aside, and what is in it whatever its modes are.
+// What cannot be removed now is dated back, so that the next sweep tries again,
+// whatever date it had. Not a link: it is what is behind it that would get the
+// date. left is how many are still there.
+func remove(dirs ...string) (left int) {
 	for _, dir := range dirs {
 		if os.RemoveAll(dir) == nil {
 			continue
 		}
 		if info, err := os.Lstat(dir); err == nil && info.IsDir() {
+			madeWritable(dir)
+			if os.RemoveAll(dir) == nil {
+				continue
+			}
 			_ = os.Chtimes(dir, time.Unix(0, 0), time.Unix(0, 0))
 		}
+		left++
 	}
+	return left
+}
+
+// madeWritable gives the directories of what was put aside the mode this store makes
+// its own with. No link leads it out of staging: that is where it is held.
+func madeWritable(dir string) {
+	staging, err := os.OpenRoot(filepath.Dir(dir))
+	if err != nil {
+		return
+	}
+	defer func() { _ = staging.Close() }()
+	_ = fs.WalkDir(staging.FS(), filepath.Base(dir), func(path string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() {
+			_ = staging.Chmod(path, 0o700)
+		}
+		return nil // what cannot be read is not removed either
+	})
 }
 
 // wait keeps a commit that passed the checks waiting to be published. own
 // holds the objects the commit adds, just checked.
 //
-// The same commit may stand there already, in any state. It is not asked in
-// which: what was just checked and tried goes in (mend), and takes nothing away
-// that a publication may need, at no moment.
+// The same commit may stand there already, in any state. What was just checked and
+// tried goes in (mend), and takes nothing away that a publication may need, at no
+// moment: also when what is there is of no use. By another clock it may be good.
+// But then it begins to wait, as one that is new, and there is one way to: that
+// one counts (place).
 //
 // What is answered is what this check found, and since when it waits.
 func (s *Store) wait(ctx context.Context, k RepoKey, own *room, staged Staged) (Staged, error) {
@@ -609,12 +634,12 @@ func (s *Store) goesIn(ctx context.Context, k RepoKey, own *room, staged Staged,
 	}()
 
 	there, err := s.stands(final, final)
-	if err == nil && there {
+	if err == nil && there && hasPlace(s.look(staging, staged.Commit)) { // it waits, and goes on to
 		if err = s.mend(final, own, is); err == nil {
 			err = s.renew(final, own, &staged)
 		}
 	} else if err == nil {
-		gone, err = s.place(final, own, &staged, is)
+		gone, err = s.place(final, own, &staged, is, there)
 	}
 	if err != nil {
 		return Staged{}, fmt.Errorf("configrepo: keep the staged commit: %w", err)
@@ -660,68 +685,124 @@ func (s *Store) renew(final string, own *room, staged *Staged) error {
 	return nil
 }
 
-// place gives what own holds the name final, which nothing has that waits. When
-// this does not end well the new one goes again: when it does not have every
-// object and a good record at its place, or when what has to go for the limit
-// does not go.
+// place has a commit begin to wait at final, where nothing waits. there says that
+// a directory is there, of no use: it stays, and gets what own holds (anew). Else
+// what own holds gets the name. When this does not end well the commit does not
+// wait: when it does not have every object and a good record at its place, or when
+// what has to go for the limit does not go.
 //
-// For a moment, after a crash in it, or when the new one does not go either,
+// For a moment, after a crash in it, or when it cannot be taken back either,
 // there is one more than maxStaged until the next sweep or upload. Never two:
 // that one goes first, or nothing is placed. gone is for the caller to remove,
 // without the lock.
-func (s *Store) place(final string, own *room, staged *Staged, is map[string]string) (gone []string, err error) {
+func (s *Store) place(final string, own *room, staged *Staged, is map[string]string, there bool) (gone []string, err error) {
 	staging := filepath.Dir(final)
-	surplus, useless, err := s.beyondTheLimit(staging, "")
+	s.step("list", staging)
+	surplus, useless, err := s.beyondTheLimit(staging, staged.Commit, maxStaged)
 	if err == nil {
 		gone, err = makeRoom(staging, surplus, useless)
 	}
-	if _, none := os.Lstat(final); err == nil && none == nil { // no directory: nothing waits in it
-		var dirs []string
-		dirs, err = aside(staging, staged.Commit)
-		gone = append(gone, dirs...)
-	}
 	if err == nil {
-		surplus, useless, err = s.beyondTheLimit(staging, staged.Commit)
-	}
-	if err == nil {
-		staged.StagedAt = s.now().UTC().Truncate(time.Second)
-		err = writeRecord(own.work, *staged)
+		s.step("list", final)
+		surplus, useless, err = s.beyondTheLimit(staging, staged.Commit, maxStaged-1)
 	}
 	if err != nil {
 		return gone, err
 	}
-	// Windows renames nothing in which a file is open, as the lock's is. No
-	// sweep takes it: that needs the lock of staging.
-	own.free()
-	s.step("place", own.work)
-	if err := rename(own.work, final); err != nil {
-		return gone, err
+	goes := func(names ...string) error {
+		dirs, err := aside(staging, names...)
+		gone = append(gone, dirs...)
+		return err
 	}
-	s.step("placed", staging)
-	if now, _ := contents(filepath.Join(final, "objects")); !maps.Equal(now, is) || !s.takes(final, staged) {
-		err = errNotAsChecked
+	back := func() error { return goes(staged.Commit) }
+	if there {
+		back, err = s.anew(final, own, staged, is)
+	} else {
+		if _, none := os.Lstat(final); none == nil { // no directory: nothing waits in it
+			err = goes(staged.Commit)
+		}
+		if err == nil {
+			staged.StagedAt = s.now().UTC().Truncate(time.Second)
+			err = writeRecord(own.work, *staged)
+		}
+		if err != nil {
+			return gone, err
+		}
+		// Windows renames nothing in which a file is open, as the lock's is. No
+		// sweep takes it: that needs the lock of staging.
+		own.free()
+		s.step("place", own.work)
+		if err := rename(own.work, final); err != nil {
+			return gone, err
+		}
+		s.step("placed", staging)
+		if now, _ := contents(filepath.Join(final, "objects")); !maps.Equal(now, is) || !s.takes(final, staged) {
+			err = errNotAsChecked
+		}
 	}
 	if err == nil {
-		var dirs []string
-		dirs, err = makeRoom(staging, surplus, useless)
-		gone = append(gone, dirs...)
+		dirs, failed := makeRoom(staging, surplus, useless)
+		gone, err = append(gone, dirs...), failed
 	}
 	if err != nil {
-		back, failed := aside(staging, staged.Commit)
-		gone, err = append(gone, back...), errors.Join(err, failed)
+		err = errors.Join(err, back())
 	}
 	return gone, err
 }
 
+// anew gives what is of no use at final the objects own holds, and a record of
+// now. It stays at its place all the while. back gives it the record it had, by one
+// rename, or none when there was none. The objects stay: they are whole.
+func (s *Store) anew(final string, own *room, staged *Staged, is map[string]string) (back func() error, err error) {
+	back = func() error { return nil }
+	if err := s.mend(final, own, is); err != nil {
+		return back, err
+	}
+	record, was := filepath.Join(final, stagedFile), filepath.Join(own.work, "was")
+	info, err := os.Lstat(record)
+	had := err == nil && info.Mode().IsRegular()
+	if had && link(record, was) != nil { // not every file system can
+		raw, err := readSmall(record)
+		if err := errors.Join(err, os.WriteFile(was, raw, 0o600), os.Chtimes(was, info.ModTime(), info.ModTime())); err != nil {
+			return back, err
+		}
+	}
+	back = func() error {
+		s.step("back", own.work)
+		if had {
+			return rename(was, record)
+		}
+		if info, err := os.Lstat(record); err != nil || !info.Mode().IsRegular() {
+			return nil // the new one did not come
+		}
+		return os.Remove(record)
+	}
+	return back, s.renew(final, own, staged)
+}
+
 // makeRoom takes the surplus of beyondTheLimit away. An error: one that waits is
-// still there. What is of no use and cannot be moved stays, beside the eight: it
-// would keep everybody out for good. No upload makes such a one, only what
-// changes the store from outside, and while it waits it has one of the places.
+// still there, and so are those that are younger: none goes for an older one that
+// cannot. What is of no use and cannot be moved stays, beside the eight: it would
+// keep everybody out for good. No upload makes such a one, only what changes the
+// store from outside, and while it waits it has one of the places.
 func makeRoom(staging string, surplus []string, useless int) (gone []string, err error) {
 	useless = min(useless, len(surplus))
 	gone, _ = aside(staging, surplus[:useless]...)
-	dirs, err := aside(staging, surplus[useless:]...)
-	return append(gone, dirs...), err
+	for _, name := range surplus[useless:] {
+		dirs, err := aside(staging, name)
+		if err != nil {
+			return gone, err
+		}
+		gone = append(gone, dirs...)
+	}
+	return gone, nil
+}
+
+// hasPlace says of an answer of look whether what stands there has one of the
+// eight places: a publication would take it, or it cannot be read, and may be
+// such a one. Anything else is of no use, by the clock there is.
+func hasPlace(there entry, unread error) bool {
+	return unread != nil || there.waits && there.record.PolicyVersion == PolicyVersion
 }
 
 // stands reports whether a directory is at path, in the commit that waits at
@@ -859,21 +940,25 @@ func (m *moves) move(from, to string) error {
 
 // undo has everything back where it was, the last that was moved first: so what
 // was there is back before the new ones go. When some of it does not go back, the
-// room stays with it (out), until the sweep finds its time over, and the log is
-// told (kept).
+// log is told (kept): something of the old is missing, or something of the new is
+// beside it. The old that did not go back (out) stays with the room, until the
+// sweep finds its time over.
 func (s *Store) undo(own *room, done moves, err error) error {
+	var stuck error
 	for _, m := range slices.Backward(done) {
 		s.step("undo", m.to)
-		err = errors.Join(err, rename(m.to, m.from))
+		stuck = errors.Join(stuck, rename(m.to, m.from))
 	}
-	if os.Remove(filepath.Join(own.work, "out")) != nil {
+	if stuck != nil {
 		s.mu.Lock()
 		s.kept[filepath.Base(filepath.Dir(own.work))]++
 		s.mu.Unlock()
+	}
+	if os.Remove(filepath.Join(own.work, "out")) != nil {
 		own.free()
 		own.work = ""
 	}
-	return err
+	return errors.Join(err, stuck)
 }
 
 // freeNames gives each file that was tried its name in to. When one of the pack's
@@ -924,10 +1009,15 @@ func rewritten(final, work string) error {
 
 // tried publishes what was just checked to a directory that is removed again,
 // after it read all of it as a check does. So any server can publish it. is
-// names what was tried (contents).
+// names what was tried (contents). The repository may have the commit already,
+// from a publication that was given up, and git would read it there: that what
+// was tried is one whole pack with the commit in it is asked first.
 func (s *Store) tried(ctx context.Context, repo view, work string, staged Staged) (is map[string]string, err error) {
 	from, to := view{gitDir: repo.gitDir, quarantine: filepath.Join(work, "objects")}, repo
 	if is, err = contents(from.quarantine); err != nil {
+		return nil, err
+	}
+	if err := onePack(from.quarantine, is, staged.Commit); err != nil {
 		return nil, err
 	}
 	if err := s.readWhole(ctx, from, staged.Commit); err != nil {
@@ -939,6 +1029,54 @@ func (s *Store) tried(ctx context.Context, repo view, work string, staged Staged
 	}
 	err = s.carry(ctx, from, to, staged, "--local")
 	return is, errors.Join(err, os.RemoveAll(to.quarantine))
+}
+
+var errNotOnePack = errors.New("configrepo: what was checked is not one whole pack with the commit in it")
+
+// How the forms begin that onePack knows: a pack of version 2, and its index of
+// version 2.
+const packHead, indexHead = "PACK\x00\x00\x00\x02", "\xfftOc\x00\x00\x00\x02"
+
+// onePack says whether what is in dir is one pack with the commit in it, as git
+// wrote it, for names that are SHA-1. A pack and its index each end with the sum
+// of all that is before it, and the index has the pack's just before its own.
+// Where the index says that an object is (in 32 bits or 64) and a reverse index
+// (.rev) beside it are not read. Any other form, of a git to come, is an error:
+// for who uploads that is a fault of the server, and never a refusal.
+//
+// It finds damage. Who writes a pack anew, with its sums, is not found here.
+func onePack(dir string, is map[string]string, commit string) error {
+	files, heads := map[string][]byte{}, map[string]string{".pack": packHead, ".idx": indexHead}
+	for name := range is {
+		kind := filepath.Ext(name)
+		if heads[kind] == "" {
+			continue
+		}
+		raw, err := readUpTo(filepath.Join(dir, name), gitOutputLimit)
+		if err != nil {
+			return err
+		}
+		end := len(raw) - sha1.Size
+		if files[kind] != nil || end < sha1.Size || !bytes.HasPrefix(raw, []byte(heads[kind])) || sha1.Sum(raw[:end]) != [sha1.Size]byte(raw[end:]) {
+			return errNotOnePack
+		}
+		files[kind] = raw
+	}
+	id, err := hex.DecodeString(commit)
+	if err != nil || len(files) != 2 {
+		return errNotOnePack
+	}
+	pack, index := files[".pack"], files[".idx"]
+	index, same := bytes.CutSuffix(index[:len(index)-sha1.Size], pack[len(pack)-sha1.Size:])
+	const names = len(indexHead) + 256*4 // where they begin: after a table whose last number is how many there are
+	if !same || len(index) < names {
+		return errNotOnePack
+	}
+	end := names + sha1.Size*int(binary.BigEndian.Uint32(index[names-4:]))
+	if end > len(index) || !bytes.Contains(index[names:end], id) {
+		return errNotOnePack
+	}
+	return nil
 }
 
 // contents is what is under a directory of objects: every name in it, and the
@@ -1453,25 +1591,23 @@ func (s *Store) keepWhatTheCommitAdds(ctx context.Context, repo view, work strin
 	return nil
 }
 
-// beyondTheLimit names what has to go from staging so that maxStaged are
-// left, with the commit that is added when there is one, which has no place
-// there yet: first what is known to be of no use, then what has waited
-// longest. Everything with a commit's name counts, whatever can be read of
-// it. A directory that cannot be listed is an error: nobody knows how many
-// wait. The caller holds the lock. useless is how many of them, the first, are of
-// no use.
-func (s *Store) beyondTheLimit(staging, added string) (names []string, useless int, err error) {
-	s.step("list", filepath.Join(staging, added))
+// beyondTheLimit names what has to go from staging so that no more than limit are
+// left beside the commit but, when there is one: first what is known to be of no
+// use, then what has waited longest. Everything with a commit's name counts,
+// whatever can be read of it. A directory that cannot be listed is an error:
+// nobody knows how many wait. The caller holds the lock. useless is how many of
+// all that count are of no use.
+func (s *Store) beyondTheLimit(staging, but string, limit int) (names []string, useless int, err error) {
 	entries, err := os.ReadDir(staging)
 	if err != nil {
 		return nil, 0, fmt.Errorf("configrepo: list staging: %w", err)
 	}
 	since, of := map[string]time.Time{}, map[string]int{}
 	for _, e := range entries {
-		if isObjectID(e.Name()) {
+		if isObjectID(e.Name()) && e.Name() != but {
 			there, err := s.look(staging, e.Name())
 			since[e.Name()] = there.since
-			if err == nil && (!there.waits || there.record.PolicyVersion != PolicyVersion) {
+			if !hasPlace(there, err) {
 				of[e.Name()] = 1
 			}
 		}
@@ -1479,11 +1615,7 @@ func (s *Store) beyondTheLimit(staging, added string) (names []string, useless i
 	names = slices.SortedFunc(maps.Keys(since), func(a, b string) int {
 		return cmp.Or(of[b]-of[a], since[a].Compare(since[b]), strings.Compare(a, b))
 	})
-	over := len(names) - maxStaged
-	if added != "" {
-		over++
-	}
-	return names[:max(0, over)], len(of), nil
+	return names[:max(0, len(names)-limit)], len(of), nil
 }
 
 // limitedReader reads up to a limit. When there is more it fails with
@@ -2185,7 +2317,8 @@ func (s *Store) Discard(k RepoKey, commit string) {
 // sweep removes what no longer waits in one staging directory: commits
 // past their time (look), those beyond the limit, and what requests left
 // unfinished. It waits for nobody: a directory whose lock is not free is left
-// for the next sweep. stuck is how many of them could not be moved away.
+// for the next sweep. stuck is how many have to go and are still there: they
+// cannot be moved or removed, or wait behind an older one that cannot.
 func (s *Store) sweep(staging string) (stuck int) {
 	release, err := dirlock.Try(staging, stagingLock)
 	if err != nil {
@@ -2193,13 +2326,16 @@ func (s *Store) sweep(staging string) (stuck int) {
 	}
 	entries, _ := os.ReadDir(staging)
 	now := s.now()
-	var gone, over []string
+	var gone, over, held []string
 	for _, e := range entries {
 		switch {
 		case e.Name() == stagingLock:
 		case strings.HasPrefix(e.Name(), incomingPrefix):
 			if info, err := e.Info(); err == nil && now.Sub(info.ModTime()).Abs() > unfinished {
-				gone = append(gone, s.left(staging, e.Name())...)
+				dirs, err := s.left(staging, e.Name())
+				if gone = append(gone, dirs...); err != nil {
+					held = append(held, e.Name())
+				}
 			}
 		default:
 			if there, _ := s.look(staging, e.Name()); there.over(now) {
@@ -2211,10 +2347,11 @@ func (s *Store) sweep(staging string) (stuck int) {
 		s.step("over", staging)
 	}
 	dirs, _ := aside(staging, over...)
-	surplus, _, _ := s.beyondTheLimit(staging, "")
-	more, _ := aside(staging, surplus...)
+	s.step("list", staging)
+	surplus, useless, _ := s.beyondTheLimit(staging, "", maxStaged)
+	more, _ := makeRoom(staging, surplus, useless)
 	stay := map[string]bool{}
-	for _, name := range slices.Concat(over, surplus) {
+	for _, name := range slices.Concat(held, over, surplus) {
 		if _, err := os.Lstat(filepath.Join(staging, name)); err == nil {
 			stay[name] = true
 		}
@@ -2225,31 +2362,32 @@ func (s *Store) sweep(staging string) (stuck int) {
 		s.trimmed[filepath.Base(staging)] += len(more)
 		s.mu.Unlock()
 	}
-	remove(slices.Concat(gone, dirs, more)...)
-	return len(stay)
+	return len(stay) + remove(slices.Concat(gone, dirs, more)...)
 }
 
 // left sets the directory of a request that does not go on aside. It has
 // another name before its lock is free again, so that a request that takes the
 // lock after that sees it (newRoom). One whose lock is not free, or cannot be
 // asked for, stays. What is no directory is no request's, and is not asked: a
-// link would be followed.
-func (s *Store) left(staging, name string) []string {
+// link would be followed. An error: it stays, and not because somebody has it.
+func (s *Store) left(staging, name string) (dirs []string, err error) {
 	free := func() {}
 	if info, err := os.Lstat(filepath.Join(staging, name)); err != nil || info.IsDir() {
-		if free, err = dirlock.Try(filepath.Join(staging, name), stagingLock); err != nil {
-			return nil
+		if free, err = dirlock.Try(filepath.Join(staging, name), stagingLock); errors.Is(err, dirlock.ErrBusy) {
+			return nil, nil
+		} else if err != nil {
+			return nil, err
 		}
 	}
-	dirs, err := aside(staging, name)
+	dirs, err = aside(staging, name)
 	free()
 	s.step("left", filepath.Join(staging, name))
 	// The lock is an open file in it there, this one's. Another's keeps it from
 	// being renamed. Elsewhere the lock is what says that nobody has it.
 	if err != nil && runtime.GOOS == "windows" {
-		dirs, _ = aside(staging, name)
+		dirs, err = aside(staging, name)
 	}
-	return dirs
+	return dirs, err
 }
 
 // sweepDue sweeps every scope when that was last done long enough ago. A

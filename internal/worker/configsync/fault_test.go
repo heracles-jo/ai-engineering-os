@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 	memory "unsafe" // the package has something else of that name
@@ -23,6 +25,9 @@ type tries struct {
 	at      []time.Time
 	commits []string
 	judge   func(bundle []byte) error
+	// cut ends the connection, and with it the look that goes on. The next look
+	// is another Syncer's, which is handed what this one remembers.
+	cut context.CancelFunc
 }
 
 func (p *tries) Publish(ctx context.Context, scopeID, parentID string, bundle []byte) (Published, error) {
@@ -48,7 +53,13 @@ func (e *env) tried(every time.Duration) (p *tries, pass func(time.Duration)) {
 	return p, func(d time.Duration) {
 		for end := c.at.Add(d); !c.at.Add(every).After(end); {
 			c.pass(every)
-			_ = e.once()
+			ctx, cut := context.WithCancel(context.Background())
+			p.cut = cut
+			_ = e.syncer.Once(ctx)
+			if ctx.Err() != nil {
+				e.nextSyncer(e.syncer.failed)
+			}
+			cut()
 		}
 	}
 }
@@ -154,6 +165,9 @@ func TestAfterAFault(t *testing.T) {
 				return errServerFault
 			}
 		}, 3 * DefaultInterval},
+		"the connection breaks each time it is sent": {20 * time.Minute, func(_ *env, p *tries) {
+			p.judge = func([]byte) error { p.cut(); return errServerFault }
+		}, nil, 5 * time.Minute},
 		"twenty minutes of a git that is killed on the PC": {20 * time.Minute, func(e *env, _ *tries) {
 			e.syncer.git.Path, _ = killedWhenAsked(e.t, e.syncer.git.Path)
 		}, nil, DefaultInterval},
@@ -189,6 +203,66 @@ func TestAfterAFault(t *testing.T) {
 	}
 }
 
+// A connection that breaks while a change is sent is no reason to send it again
+// before the interval is over, whatever has the next connection look.
+func TestABrokenConnectionWaitsForTheInterval(t *testing.T) {
+	t.Parallel()
+	e, _ := changed(t)
+	p, pass := e.tried(time.Second)
+	e.syncer.retryAfter = DefaultInterval * 4 / 5
+	p.judge = func([]byte) error { p.cut(); return errServerFault }
+	pass(5 * time.Minute)
+	if len(p.at) < 30 {
+		t.Fatalf("sent %d times", len(p.at))
+	}
+	for i := 1; i < len(p.at); i++ {
+		if gap := p.at[i].Sub(p.at[i-1]); gap < DefaultInterval*4/5 || p.commits[i] != p.commits[0] {
+			t.Errorf("try %d came %s after the one before, with %s", i+1, gap, p.commits[i])
+		}
+	}
+}
+
+// The changes were published, and the connection broke before the answer: also
+// after a long fault, when they would wait for minutes. They are not sent again,
+// and what is changed next does not wait for them, whether that is before the
+// Worker is connected again or later.
+func TestWhatWasPublishedAsTheConnectionBrokeHoldsNothingBack(t *testing.T) {
+	t.Parallel()
+	for _, faulty := range []time.Duration{0, 20 * time.Minute} {
+		for _, later := range []time.Duration{0, DefaultInterval, 10 * time.Minute} {
+			t.Run(fmt.Sprintf("after a fault of %s, the next change %s later", faulty, later), func(t *testing.T) {
+				t.Parallel()
+				e, _ := changed(t)
+				seq := e.personal.Head.Seq
+				p, pass := e.tried(DefaultInterval)
+				p.judge = always(errServerFault)
+				pass(faulty)
+				p.judge, p.loseAnswer = func([]byte) error { p.cut(); return nil }, true
+				for range 40 {
+					if pass(DefaultInterval); e.personal.Head.Seq != seq {
+						break
+					}
+				}
+				p.judge, p.loseAnswer = nil, false
+				n := len(p.commits)
+				if e.personal.Head.Seq != seq+1 || e.personal.Head.GitCommit != p.commits[n-1] {
+					t.Fatalf("sent %d times, the head is %+v", n, e.personal.Head)
+				}
+				pass(later)
+				e.write("personal/notes.md", "next\n")
+				pass(2 * DefaultInterval)
+				if len(p.commits) != n+1 || e.personal.Head.Seq != seq+2 {
+					t.Errorf("sent %d times more, the head is %+v", len(p.commits)-n, e.personal.Head)
+				}
+				if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || len(e.syncer.failed) != 0 {
+					t.Errorf("the record: %+v, and %v is remembered", l, e.syncer.failed)
+				}
+				e.wantFiles(map[string]string{"personal/notes.md": "next\n"})
+			})
+		}
+	}
+}
+
 // A refusal is an answer: the server was there. When the changes are sent again
 // an hour later, a fault that meets them begins at the interval, however long
 // the one before the refusal had lasted.
@@ -217,17 +291,19 @@ func TestAFaultAfterARefusal(t *testing.T) {
 // Plane. Another PC's upload, which has waited longer, still waits after ten
 // minutes in which a store took the commit each time and the publication
 // failed. What is published in the end is that commit. So it is when the
-// connection breaks each minute.
+// connection breaks each minute, or in each publication: before the commit came
+// or after.
 func TestAFailingWorkerTakesOnePlace(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("gitleaks"); err != nil {
 		t.Skip("gitleaks is not installed")
 	}
-	t.Run("one connection", func(t *testing.T) { takesOnePlace(t, false) })
-	t.Run("a new one each minute", func(t *testing.T) { takesOnePlace(t, true) })
+	for _, breaks := range []string{"never", "each minute", "before the upload", "after the upload"} {
+		t.Run("the connection breaks "+breaks, func(t *testing.T) { takesOnePlace(t, breaks) })
+	}
 }
 
-func takesOnePlace(t *testing.T, breaks bool) {
+func takesOnePlace(t *testing.T, breaks string) {
 	t.Parallel()
 	store, err := configrepo.Open(context.Background(), t.TempDir())
 	if err != nil {
@@ -252,10 +328,19 @@ func takesOnePlace(t *testing.T, breaks bool) {
 	look(20 * time.Second)
 
 	mine, pass := e.tried(20 * time.Second)
-	mine.judge = receive
+	mine.judge = func(bundle []byte) error {
+		err := errServerFault
+		if breaks != "before the upload" {
+			err = receive(bundle)
+		}
+		if strings.HasSuffix(breaks, "the upload") {
+			mine.cut()
+		}
+		return err
+	}
 	for range 10 {
 		pass(time.Minute)
-		if breaks {
+		if breaks == "each minute" {
 			e.nextSyncer(e.syncer.failed)
 		}
 	}
@@ -268,7 +353,11 @@ func takesOnePlace(t *testing.T, breaks bool) {
 			t.Fatalf("try %d is another commit than the first", i+1)
 		}
 	}
-	for whose, commit := range map[string]string{"the other PC's": theirs.commits[0], "the Worker's": commit} {
+	waits := map[string]string{"the other PC's": theirs.commits[0]}
+	if breaks != "before the upload" {
+		waits["the Worker's"] = commit
+	}
+	for whose, commit := range waits {
 		if _, err := store.Staged(key, commit); err != nil {
 			t.Errorf("%s does not wait: %v", whose, err)
 		}

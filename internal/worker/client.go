@@ -216,7 +216,8 @@ func Run(ctx context.Context, o RunOptions) error {
 	// does not make this Worker connect without end (the third review's
 	// B-M12).
 	quick := 0
-	unpublished := configsync.Unpublished{}
+	var unpublished configsync.Unpublished
+	var of [3]string // whose it is
 	for {
 		// Read for every stream: a renewal, a pin, trust-server or another
 		// enrollment changes it.
@@ -226,6 +227,10 @@ func Run(ctx context.Context, o RunOptions) error {
 		}
 		if err != nil {
 			return err
+		}
+		if now := [...]string{state.Server, state.TenantID, state.WorkerID}; now != of {
+			// Another Control Plane, or another Worker of it, was sent nothing yet.
+			of, unpublished = now, configsync.Unpublished{}
 		}
 		log := o.Logger.With("workerId", state.WorkerID, "server", state.Server, "transport", string(attempt))
 		w := &session{

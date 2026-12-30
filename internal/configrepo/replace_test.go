@@ -884,27 +884,46 @@ func TestFailuresDoNotAddUp(t *testing.T) {
 }
 
 // Nine are there already, and the one that has to go first cannot be renamed:
-// no other is placed beside them.
+// no other is placed beside them, not for a moment, nor does one that is over
+// begin to wait again.
 func TestNothingIsPlacedBesideWhatDoesNotGo(t *testing.T) {
-	s := newStore(t)
-	staging := s.stagingDir(testKey)
-	at := time.Now().UTC().Truncate(time.Second)
-	name := func(n int) string { return strings.Repeat(fmt.Sprint(n), 40) }
-	for n := range maxStaged + 1 {
-		dir := filepath.Join(staging, name(n))
-		if err := errors.Join(os.MkdirAll(dir, 0o700), writeRecord(dir, Staged{Commit: name(n), PolicyVersion: PolicyVersion, StagedAt: at.Add(time.Duration(n) * time.Second)})); err != nil {
-			t.Fatal(err)
-		}
-	}
-	refused.Store(filepath.Join(staging, name(0)), true)
-	s.now = fixedClock(at.Add(time.Minute))
-	work := filepath.Join(t.TempDir(), "work")
-	other := aCommit(t, s, work, 1)
-	if st, err := s.wait(context.Background(), testKey, &room{work: work, free: func() {}}, Staged{Commit: other, PolicyVersion: PolicyVersion}); err == nil {
-		t.Errorf("it waits as %+v", st)
-	}
-	if names := waiting(t, s); len(names) != maxStaged+1 || strings.Contains(fmt.Sprint(names), other) {
-		t.Errorf("there are %v", names)
+	for name, over := range map[string]bool{"a new one": false, "one that is over": true} {
+		t.Run(name, func(t *testing.T) {
+			s := newStore(t)
+			staging := s.stagingDir(testKey)
+			at := time.Now().UTC().Truncate(time.Second)
+			wait := func(commit string, since time.Time) {
+				dir := filepath.Join(staging, commit)
+				if err := errors.Join(os.MkdirAll(dir, 0o700), writeRecord(dir, Staged{Commit: commit, PolicyVersion: PolicyVersion, StagedAt: since})); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for n := range maxStaged + 1 {
+				wait(strings.Repeat(fmt.Sprint(n), 40), at.Add(time.Duration(n)*time.Second))
+			}
+			refused.Store(filepath.Join(staging, strings.Repeat("0", 40)), true)
+			s.now = fixedClock(at.Add(time.Minute))
+			work := filepath.Join(t.TempDir(), "work")
+			other := aCommit(t, s, work, 1)
+			if over {
+				wait(other, at.Add(-2*StagingTTL))
+			}
+			were := waiting(t, s)
+			still(s).step = func(step, _ string) {
+				if step == "place" {
+					t.Error("one more has a place")
+				}
+			}
+			if st, err := s.wait(context.Background(), testKey, &room{work: work, free: func() {}}, Staged{Commit: other, PolicyVersion: PolicyVersion}); err == nil {
+				t.Errorf("it waits as %+v", st)
+			}
+			if names := waiting(t, s); !slices.Equal(names, were) {
+				t.Errorf("there are %v, and were %v", names, were)
+			}
+			if there, err := s.look(staging, other); err != nil || there.waits {
+				t.Errorf("it waits: %+v, %v", there, err)
+			}
+		})
 	}
 }
 

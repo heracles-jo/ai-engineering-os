@@ -3,6 +3,7 @@ package configrepo
 import (
 	"bytes"
 	"context"
+	"crypto/sha1"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -1059,6 +1060,126 @@ func TestTheTrialLeavesNothing(t *testing.T) {
 	}
 }
 
+// The repository may have the commit already, from a publication that was given
+// up. What was just checked is asked by itself all the same: when it is not one
+// whole pack with the commit in it, nothing takes its place.
+func TestTheTrialAsksWhatCameByItself(t *testing.T) {
+	t.Parallel()
+	w := aWaitingScope(t)
+	// packs are the forms the others do not have: what they start from, and the
+	// objects of one pack more.
+	packs := map[string]struct{ form, holds string }{
+		"an empty pack":                    {"neither", ""},
+		"the pack of another commit":       {"neither", w.first.Commit},
+		"two packs":                        {"as it is", w.first.Commit},
+		"another pack than its index says": {"as it is", w.staged.Commit + "\n" + w.first.Commit},
+	}
+	for _, held := range []bool{false, true} {
+		for _, is := range []string{"as it is", "v1 index", "loose", "pack, half", "pack, a letter", "index, a letter", "index, half", "index of another pack", "no index", "no pack", "neither", "an empty pack", "the pack of another commit", "two packs", "another pack than its index says"} {
+			t.Run(fmt.Sprintf("%s, held %v", is, held), func(t *testing.T) {
+				t.Parallel()
+				form, more := is, false
+				if packs[is].form != "" {
+					form, more = packs[is].form, true
+				}
+				s, work := w.inForm(t, form, held), t.TempDir()
+				if more {
+					cmd := exec.Command("git", "-C", s.repoDir(testKey), "pack-objects", "-q", filepath.Join(w.placeIn(s), "pack", "pack"))
+					cmd.Env = append(os.Environ(), "GIT_ALTERNATE_OBJECT_DIRECTORIES="+w.objects())
+					if cmd.Stdin = strings.NewReader(packs[is].holds); packs[is].holds != "" {
+						cmd.Stdin = strings.NewReader(packs[is].holds + "\n")
+					}
+					out, err := cmd.CombinedOutput()
+					if err != nil {
+						t.Fatalf("%v: %s", err, out)
+					}
+					if is == "another pack than its index says" {
+						one := filepath.Join(w.placeIn(s), "pack", "pack-"+strings.TrimSpace(string(out)))
+						was, _ := filepath.Glob(filepath.Join(w.objects(), "pack", "*.idx"))
+						raw, err := os.ReadFile(was[0])
+						if err := errors.Join(err, os.Remove(one+".idx"), os.WriteFile(one+".idx", raw, 0o600)); err != nil {
+							t.Fatal(err)
+						}
+						for _, ext := range []string{".pack", ".idx", ".rev"} {
+							_ = os.Remove(filepath.Join(w.placeIn(s), "pack", strings.TrimSuffix(filepath.Base(was[0]), ".idx")+ext))
+						}
+					}
+				}
+				if err := os.CopyFS(filepath.Join(work, "objects"), os.DirFS(w.placeIn(s))); err != nil {
+					t.Fatal(err)
+				}
+				_, err := s.tried(context.Background(), view{gitDir: s.repoDir(testKey)}, work, w.staged)
+				if (err == nil) != (is == "as it is") || violationsOf(err) != nil {
+					t.Errorf("answered %v", err)
+				}
+			})
+		}
+	}
+}
+
+// The store reads how git writes a pack and its index. A git that writes them in
+// another form by itself fails here, and not at the first upload. Of those it can
+// be told to write, the store knows some; any other is an error, and no refusal.
+func TestTheFormsGitWrites(t *testing.T) {
+	t.Parallel()
+	w := aWaitingScope(t)
+	sealed := func(raw []byte) []byte {
+		sum := sha1.Sum(raw)
+		return append(raw, sum[:]...)
+	}
+	version, _ := exec.Command("git", "--version").Output()
+	for name, c := range map[string]struct {
+		knows bool
+		args  []string // of git index-pack
+		pack  byte     // the version of the pack
+	}{
+		"by itself":              {true, nil, 2},
+		"offsets of 64 bits":     {true, []string{"--index-version=2,0x10"}, 2},
+		"with a reverse index":   {true, []string{"--rev-index"}, 2},
+		"an index of version 1":  {false, []string{"--index-version=1"}, 2},
+		"a pack of version 3":    {false, nil, 3},
+		"a pack of version four": {false, nil, 4},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			packs, err := filepath.Glob(filepath.Join(w.objects(), "pack", "*.pack"))
+			if err != nil || len(packs) != 1 {
+				t.Fatal(packs, err)
+			}
+			raw, err := os.ReadFile(packs[0])
+			pack, index := filepath.Join(dir, "a.pack"), filepath.Join(dir, "a.idx")
+			if err := errors.Join(err, os.WriteFile(pack, raw, 0o600)); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := exec.Command("git", append(append([]string{"index-pack"}, c.args...), "-o", index, pack)...).CombinedOutput(); err != nil {
+				t.Skipf("this git does not write it: %s", out)
+			}
+			if c.pack != raw[7] { // the same but for that, and the sums are right
+				was, err := os.ReadFile(index)
+				raw[7] = c.pack
+				raw = sealed(raw[:len(raw)-sha1.Size])
+				was = append(was[:len(was)-2*sha1.Size], raw[len(raw)-sha1.Size:]...)
+				if err := errors.Join(err, os.Remove(index), os.WriteFile(index, sealed(was), 0o600), os.WriteFile(pack, raw, 0o600)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			is, err := contents(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := onePack(dir, is, w.staged.Commit); (err == nil) != c.knows || violationsOf(err) != nil {
+				t.Errorf("%s: %v", bytes.TrimSpace(version), err)
+			}
+		})
+	}
+	// And what an upload is, from git to the store.
+	is, err := contents(w.objects())
+	if err := errors.Join(err, onePack(w.objects(), is, w.staged.Commit)); err != nil {
+		t.Errorf("%s: %v", bytes.TrimSpace(version), err)
+	}
+}
+
 // asItStands is looksLike with the dates of everything, dir itself included. When
 // it is the same nobody wrote there, nor gave a mode or a date.
 func asItStands(dir string) string {
@@ -1422,5 +1543,57 @@ func TestTheTimeOfMending(t *testing.T) {
 		t.Logf("reading the revision alone: %v", clock(func() error {
 			return s.readWhole(ctx, view{gitDir: s.repoDir(testKey)}, w.staged.Commit)
 		}))
+	}
+}
+
+// How long an upload, the trial in it, and what that asks of the one pack take: a
+// measurement, not a rule. The last revision is the largest there is.
+func TestTheTimeOfTheTrial(t *testing.T) {
+	if os.Getenv("AEOS_TEST_TIME") == "" {
+		t.Skip("a measurement: set AEOS_TEST_TIME")
+	}
+	ctx, noise := context.Background(), rand.New(rand.NewPCG(3, 4))
+	clock := func(do func() error) time.Duration {
+		t.Helper()
+		began := time.Now()
+		if err := do(); err != nil {
+			t.Fatal(err)
+		}
+		return time.Since(began).Round(100 * time.Microsecond)
+	}
+	for _, n := range []int{1, 1000, maxFiles - 1} { // and the manifest
+		files := map[string]string{}
+		for i := range n {
+			raw := make([]byte, 4000)
+			for j := range raw {
+				raw[j] = byte(noise.Uint32())
+			}
+			files[fmt.Sprintf("d%02d/f%04d.md", i/40, i)] = hex.EncodeToString(raw)
+		}
+		for range 3 {
+			s, c := newStoreOn(t, t.TempDir(), &fakeScanner{}), newClient(t)
+			c.revision(files)
+			bundle := bytes.NewReader(c.bundle(""))
+			var staged Staged
+			whole := clock(func() (err error) { staged, err = s.Receive(ctx, testKey, "", bundle); return err })
+			work := t.TempDir()
+			if err := os.CopyFS(filepath.Join(work, "objects"), os.DirFS(s.stagedObjects(testKey, staged.Commit))); err != nil {
+				t.Fatal(err)
+			}
+			repo := view{gitDir: s.repoDir(testKey)}
+			trial := clock(func() error { _, err := s.tried(ctx, repo, work, staged); return err })
+			objects := filepath.Join(work, "objects")
+			is, err := contents(objects)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pack := clock(func() error { return onePack(objects, is, staged.Commit) })
+			index, _ := filepath.Glob(filepath.Join(objects, "pack", "*.idx"))
+			git := clock(func() error {
+				_, err := s.git.run(ctx, view{gitDir: repo.gitDir, quarantine: objects}, nil, "verify-pack", "-v", index[0])
+				return err
+			})
+			t.Logf("%d files: an upload %v, the trial in it %v, its one pack %v (git verify-pack: %v)", n, whole, trial, pack, git)
+		}
 	}
 }

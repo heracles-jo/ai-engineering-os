@@ -1280,20 +1280,23 @@ func TestARequestKeepsItsDirectory(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		// Whether somebody has its lock cannot be asked: that is not a no.
-		left, err := os.MkdirTemp(s.stagingDir(testKey), incomingPrefix)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Chmod(left, 0); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := os.ReadDir(left); err == nil {
-			anyway(t)
-		}
-		sweeps(t, s, time.Hour)
-		if _, err := os.Lstat(left); err != nil {
-			t.Errorf("its lock could not be asked for: %v", err)
+		// Whether somebody has its lock cannot be asked: that is not a no. One
+		// that may be written to could be renamed on every system.
+		for _, mode := range []os.FileMode{0, 0o300} {
+			left, err := os.MkdirTemp(s.stagingDir(testKey), incomingPrefix)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(left, mode); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.ReadDir(left); err == nil {
+				anyway(t)
+			}
+			sweeps(t, s, time.Hour)
+			if _, err := os.Lstat(left); err != nil {
+				t.Errorf("%v: its lock could not be asked for: %v", mode, err)
+			}
 		}
 	})
 }

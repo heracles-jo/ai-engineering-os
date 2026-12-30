@@ -693,11 +693,12 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 		if current && len(sub.changes) > 0 && !s.began.Before(s.failed[sc.ID].until) {
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
-			if err != nil && became.ID == "" && ctx.Err() == nil {
+			if err != nil && became.ID == "" {
 				// Not sent: the Control Plane could not be reached, or an
-				// operation of this look ran out of its own time (its
-				// deadline, not the Worker's). Not before the interval
-				// again.
+				// operation of this look ran out of its own time. Not
+				// before the interval again. So it is when ctx is over: that
+				// is the connection's, and the next one's Syncer is handed
+				// this. When the Worker itself ends, nobody is.
 				s.sendLater(sc.ID, said)
 			} else {
 				delete(s.failed, sc.ID)
