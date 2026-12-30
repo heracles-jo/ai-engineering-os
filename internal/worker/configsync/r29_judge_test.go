@@ -4,6 +4,7 @@ package configsync
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -322,6 +323,95 @@ func TestTheWalksAskWhereSomethingElseStoodAtTheOldName(t *testing.T) {
 				}
 				if said := slices.ContainsFunc(w.found, func(line string) bool { return strings.HasPrefix(line, "removed: q.md went") }); said != went || len(w.found) > 0 && !said {
 					t.Errorf("found %q\n%s", w.found, strings.Join(w.log, "\n"))
+				}
+			})
+		}
+	}
+}
+
+// A directory m that waits is listed by a look, and m/x in it is not. What is in m/x was there all
+// along, and nobody was shown it: that it is new is not known. 'add --all' lets go of m, and m/x
+// waits on. A Worker that let go of m/x too is found, whether it says so or not: what waited, a
+// second name of that, and one of q.md. Where the look has listed m/x and the second names came
+// after it, they are new, and are not asked about.
+func TestTheWalksCallNothingNewThatNoLookCouldSee(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	if up := upTo("/a/b"); !slices.Equal(up, []string{"/a/b", "/a"}) {
+		t.Errorf("above /a/b are %q", up)
+	}
+	const isNew = "not asked: it is new in a directory that was listed"
+	names := []string{"m/x/l.md", "m/x/q.md", "m/x/s.md"}
+	for _, mode := range []os.FileMode{0, 0o300, 0o755} {
+		for _, lets := range [][]string{nil, {"m"}, {"m", "m/x"}} { // nil: what the Worker does
+			t.Run(fmt.Sprintf("%o, let go of %v", mode, lets), func(t *testing.T) {
+				t.Parallel()
+				w := start29(t, true)
+				link := func() {
+					must23(t, errors.Join(os.Link(w.path("personal/q.md"), w.path("personal/m/x/q.md")), os.Link(w.path("personal/"+w.at("S3!")[0]), w.path("personal/m/x/l.md"))))
+				}
+				t.Cleanup(func() { _ = os.Chmod(w.path("personal/m/x"), 0o755) })
+				w.open(func() {
+					must23(t, errors.Join(os.Mkdir(w.path("personal/m/x"), 0o755), os.Rename(w.path("personal/m/s.md"), w.path("personal/m/x/s.md"))))
+					if mode != 0o755 {
+						link()
+					}
+					must23(t, os.Chmod(w.path("personal/m/x"), mode))
+				})
+				must23(t, os.Chmod(w.path("personal/m"), 0o755))
+				w.look("", 0)
+				for d := range w.listed {
+					if strings.HasPrefix(d, "/") {
+						t.Errorf("listed is %s", d)
+					}
+				}
+				if !w.listed["m"] || w.listed["m/x"] != (mode == 0o755) || w.closed["m/x"] != (mode != 0o755) || !w.record().Held["m"] || w.record().Held["m/x"] != (mode != 0o755) {
+					t.Fatalf("listed are %v, closed %v, held %v", w.listed, w.closed, w.record().Held)
+				}
+				if mode == 0o755 {
+					link()
+				}
+				var want []string
+				if lets == nil {
+					w.step(step29{"add", "all", "", 0})
+				} else {
+					l := w.ledger(w.personal)
+					delete(l.Held, "m")
+					delete(l.Held, "m/x")
+					must23(t, l.save(w.recordsOf(w.personal)))
+					clear(w.free)
+					w.lets(lets, true, map[string]bool{"m/x/s.md": mode == 0o755})
+				}
+				news := 0
+				for _, p := range lets {
+					for _, at := range names {
+						if mode != 0o755 {
+							want = append(want, "unshown: add --all let go of "+p+", and "+at+" is there, which nothing showed")
+						}
+					}
+				}
+				if mode == 0o755 {
+					news = 2 * max(1, len(lets))
+				}
+				if slices.Sort(w.found); !slices.Equal(w.found, want) || w.counts[isNew] != news {
+					t.Errorf("found %q, and %d are new\n%s", w.found, w.counts[isNew], strings.Join(w.log, "\n"))
+				}
+				if lets != nil || mode == 0o755 {
+					return
+				}
+				must23(t, os.Chmod(w.path("personal/m/x"), 0o755))
+				for range 3 {
+					w.look("", 0)
+				}
+				if held := w.record().Held; held["m"] || !held["m/x"] || len(w.found) > 0 {
+					t.Errorf("m/x can be listed again: held are %v, found %q", held, w.found)
+				}
+				for i := range w.plane.published {
+					for at := range w.plane.sentFiles(t, i) {
+						if strings.HasPrefix(at, "m/x/") {
+							t.Errorf("%s was sent", at)
+						}
+					}
 				}
 			})
 		}

@@ -346,7 +346,7 @@ type walk29 struct {
 	one               bool            // the volume takes names that differ in case for one
 	asked             map[string]bool // ordinary files that wait for a command
 	counts            map[string]int
-	listed            map[string]bool   // the directories that the last look could list
+	listed, closed    map[string]bool   // the directories that the last look could list, and those that it could not
 	had               map[string]bool   // the names there were then
 	dark              map[uint64]string // what the files hold that cannot be read
 	owed              map[string]uint64 // the files with more than one name, and a command was stopped
@@ -518,16 +518,21 @@ func (w *walk29) bothChanged(p string) bool {
 }
 
 func (w *walk29) open(do func()) {
+	var shut []string // the outer before the inner
 	was := map[string]fs.FileMode{}
-	for _, d := range dirs29 {
-		if info, err := os.Lstat(w.path("personal/" + d)); err == nil && info.IsDir() && info.Mode().Perm() != 0o755 {
-			was[d] = info.Mode().Perm()
-			_ = os.Chmod(w.path("personal/"+d), 0o755)
+	_ = filepath.WalkDir(w.path("personal"), func(p string, e fs.DirEntry, err error) error { // (it is told of a directory before that is read)
+		if err != nil || !e.IsDir() {
+			return nil
 		}
-	}
+		if info, err := os.Lstat(p); err == nil && info.Mode().Perm()&0o700 != 0o700 { // (the Worker's own directories are not touched)
+			shut, was[p] = append(shut, p), info.Mode().Perm()
+			_ = os.Chmod(p, 0o755)
+		}
+		return nil
+	})
 	do()
-	for d, m := range was {
-		_ = os.Chmod(w.path("personal/"+d), m)
+	for _, p := range slices.Backward(shut) {
+		_ = os.Chmod(p, was[p])
 	}
 }
 
@@ -624,13 +629,10 @@ func (w *walk29) at(text string) (out []string) {
 }
 
 func (w *walk29) shut(p string) bool { // nobody can list the directory p is in
-	for _, d := range dirs29 {
-		if strings.HasPrefix(p, d+"/") {
-			info, err := os.Lstat(w.path("personal/" + d))
-			return err == nil && info.Mode().Perm()&0o400 == 0
-		}
-	}
-	return false
+	return slices.ContainsFunc(upTo(p)[1:], func(d string) bool {
+		info, err := os.Lstat(w.path("personal/" + d))
+		return err == nil && info.IsDir() && info.Mode().Perm()&0o400 == 0
+	})
 }
 
 func ofUser29(holds string) bool {
@@ -658,7 +660,7 @@ func (w *walk29) shown() (waits, named map[string]bool) {
 // upTo are p and the directories it is in.
 func upTo(p string) []string {
 	out := []string{p}
-	for d := filepath.Dir(p); d != "."; d = filepath.Dir(d) {
+	for d := filepath.Dir(p); d != filepath.Dir(d); d = filepath.Dir(d) { // (up to "." or "/")
 		out = append(out, d)
 	}
 	return out
@@ -880,13 +882,13 @@ func (w *walk29) look(how string, n int) {
 		w.starts()
 	} else if ended {
 		w.seen, w.anew = inQ && strings.Contains(after["q.md"], "Q!") && w.inPlace("q.md"), false
-		w.listed, w.had = map[string]bool{}, map[string]bool{}
+		w.listed, w.closed, w.had = map[string]bool{}, map[string]bool{}, map[string]bool{}
 		for p := range after {
 			w.had[p] = !w.shut(p)
 		}
 		w.open(func() {
 			_ = filepath.WalkDir(w.path("personal"), func(p string, e fs.DirEntry, err error) error {
-				if d := strings.TrimPrefix(p, w.path("personal")+"/"); err == nil && e.IsDir() {
+				if d, below := strings.CutPrefix(p, w.path("personal")+"/"); err == nil && e.IsDir() && below {
 					w.listed[d] = true
 				}
 				return nil
@@ -898,7 +900,12 @@ func (w *walk29) look(how string, n int) {
 			w.counts["asked about: over what waited, saved by a rename, and another at the old name"]++
 		}
 		w.said, w.fresh, w.unseen = w.moved, false, ""
-		maps.DeleteFunc(w.listed, func(d string, _ bool) bool { return w.shut(d + "/x") })
+		maps.DeleteFunc(w.listed, func(d string, _ bool) bool {
+			if w.shut(d + "/x") {
+				w.closed[d] = true
+			}
+			return w.closed[d]
+		})
 	}
 	w.judge(ended)
 }
@@ -961,6 +968,10 @@ func (w *walk29) moves(b string, any, shut bool) {
 
 func (w *walk29) lets(paths []string, all bool, named map[string]bool) {
 	w.t.Helper()
+	held := w.record().Held
+	below := func(p, at string, is func(d string) bool) bool { // one of the directories between the two is so
+		return slices.ContainsFunc(upTo(at)[1:], func(d string) bool { return strings.HasPrefix(d, p+"/") && is(d) })
+	}
 	for _, text := range append([]string{"Q!"}, texts29...) {
 		for _, at := range w.at(text) {
 			for _, p := range paths {
@@ -975,7 +986,10 @@ func (w *walk29) lets(paths []string, all bool, named map[string]bool) {
 					w.free[text] = true
 				case strings.HasPrefix(at, p+"/") && !all && !w.shut(at):
 					w.free[text] = true
-				case all && at != p && w.listed[p] && (text == "Q!" || !w.had[at]): // goes out by itself: it is new in a directory that a look has listed (a second name: 873975, 880527)
+				case all && below(p, at, func(d string) bool { return w.closed[d] && held[d] }): // that directory waits by its own name, and still does
+				case all && strings.HasPrefix(at, p+"/") && w.listed[p] && !below(p, at, func(d string) bool { return w.closed[d] }) && (text == "Q!" || !w.had[at]):
+					// It goes out by itself: it is new in a directory that a look has listed (a second name:
+					// 873975, 880527). In one below that, which the look could not list, it may have been.
 					w.counts["not asked: it is new in a directory that was listed"]++
 				case all && !w.free[text] && !named[at] && (at == p || strings.HasPrefix(at, p+"/")):
 					w.wrong("unshown", "add --all let go of %s, and %s is there, which nothing showed", p, at)
