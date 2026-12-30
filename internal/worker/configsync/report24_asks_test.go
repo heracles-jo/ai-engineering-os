@@ -958,8 +958,8 @@ func TestReport25ASecondNameThatIsNotThereToReadStays(t *testing.T) {
 		then func(second string) error
 		says string
 	}{
-		"it is gone":                       {os.Remove, "it cannot be read as a file of this name"},
-		"nobody can read it":               {func(second string) error { return os.Chmod(second, 0) }, "it cannot be read as a file of this name"},
+		"it is gone":                       {os.Remove, "it cannot be read as a file of this name: " + saysMakeIt + ", " + saysAgain},
+		"nobody can read it":               {func(second string) error { return os.Chmod(second, 0) }, "it cannot be read as a file of this name: " + saysMakeIt + ", " + saysAgain},
 		"what waits cannot be looked at":   {func(string) error { return errors.New("the disk said no") }, "the disk said no"},
 		"nothing happens, and it goes out": {func(string) error { return nil }, ""},
 	} {

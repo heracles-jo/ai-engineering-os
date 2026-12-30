@@ -53,6 +53,7 @@ type step29 struct {
 	n    int
 }
 
+// (Zeros at the end of n are not in it: 805970 is shown as 80597.)
 func (s step29) String() string {
 	return strings.TrimRight(fmt.Sprintf("%s %s %s %d", s.do, s.a, s.b, s.n), " 0")
 }
@@ -411,6 +412,7 @@ type name29 struct{ at, as, too string }
 const (
 	letBoth = "a name waits, and is the revision's file in place: below the mark of another case of it, which --mine and add --all end" // limit 29, a price of P1-003J
 	letCase = "a file that waits for a decision by another case of its name got that name back, as --mine says"                         // limits 29 and 42
+	letIn   = "a directory got the name it has in the path that waits, as --mine says"                                                  // limit 42
 	letDir  = "a directory on the way was removed while an application was stopped: the scope was set aside, as the runbook says"       // ADR-037, W4
 	letFile = "a file at the name of a directory was moved out, as --mine says, and came back"                                          // limit 42
 	as38    = "a file that waited has a wholly different name"                                                                          // decision 38, 2 (1)
@@ -1728,8 +1730,10 @@ func (w *walk29) answers() string {
 			if _, at, is := strings.Cut(err.Error(), p+" would be in "); is {
 				at, _, _ = strings.Cut(at, ", which is a file here")
 				w.takesOut(p, at)
+			} else if strings.Contains(err.Error(), "a directory it would be in is here under another spelling of its name: give that directory the name it has in this path") {
+				w.respells(p, w.as(p, w.disk()), true)
 			} else if at := w.as(p, w.disk()); at != p && strings.Contains(err.Error(), "or there under another spelling of its name: nothing is changed; make it a file that can be read, under this name") {
-				w.respells(p, at)
+				w.respells(p, at, false)
 			}
 		}
 	}
@@ -1776,22 +1780,36 @@ func (w *walk29) letGo(p string) {
 }
 
 // respells does what --mine of p said, for the file is there as at, another case of p: it gets
-// the name p, the Worker looks, and p is decided. Then p waits no more, and the file is what it
-// was (780874, 781291, 781690).
-func (w *walk29) respells(p, at string) {
-	w.counts[letCase]++
-	was, err := read29(w.path("personal/" + at))
-	must23(w.t, errors.Join(err, os.Rename(w.path("personal/"+at), w.path("personal/"+p))))
-	w.say("%s is %s", at, p)
+// the name p (780874, 781291, 781690), or the directories do that it is in and nothing else, where
+// that was said (in: 820165, 820924; nothing need be in them). The Worker looks, and p is decided.
+// Then p waits no more, and what was there is what it was.
+func (w *walk29) respells(p, at string, in bool) {
+	was, none := read29(w.path("personal/" + at))
+	if in {
+		w.counts[letIn]++
+		for _, d := range levels(p) {
+			names, err := os.ReadDir(w.path("personal/" + filepath.Dir(d)))
+			must23(w.t, err)
+			for _, e := range names {
+				if is := filepath.Join(filepath.Dir(d), e.Name()); is != d && strings.EqualFold(is, d) {
+					w.say("%s is %s: %v", is, d, os.Rename(w.path("personal/"+is), w.path("personal/"+d)))
+				}
+			}
+		}
+	} else {
+		w.counts[letCase]++
+		must23(w.t, errors.Join(none, os.Rename(w.path("personal/"+at), w.path("personal/"+p))))
+		w.say("%s is %s", at, p)
+	}
 	w.look("", 0)
-	err = Resolve(context.Background(), w.stateDir, p, true)
+	err := Resolve(context.Background(), w.stateDir, p, true)
 	if w.say("resolve --mine %s: %v", p, err); err == nil {
 		w.letGo(p)
 	}
 	w.look("", 0)
 	w.look("", 0)
 	w.spoils("respelled")
-	if now, err := read29(w.path("personal/" + p)); err != nil || string(now) != string(was) {
+	if now, err := read29(w.path("personal/" + p)); (err == nil) != (none == nil) || string(now) != string(was) {
 		w.wrong("respelled", "%s was %q, and is %q: %v", p, was, now, err)
 	}
 	if rec := w.record(); rec.Uncertain[p] != nil || rec.Conflicts[p] != nil {

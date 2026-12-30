@@ -520,7 +520,7 @@ func (d *desk) shared(names []string, who waiting) (holds, against map[string]st
 		_, name, err := d.t.besides(p, along, who)
 		if err == nil && name != "" {
 			if holds[p], err = d.t.here(p); err == nil && (holds[p] == unsafe || holds[p] == absent) {
-				err = errors.New("it cannot be read as a file of this name")
+				err = errors.New("it cannot be read as a file of this name: " + saysMakeIt + ", " + saysAgain)
 			}
 		}
 		if err != nil {
@@ -579,7 +579,11 @@ func (d *desk) lets(names []string) (letting, error) {
 			}
 		}
 		if other := left.over(p); other != "" && !next.inPlace(p) {
-			out.beside[p] = fmt.Sprintf("%s waits by the same name but for its case, or is the directory it is in, and a revision holds one of them: 'config add %s %s' names both, or move one of them out of the directory", other, p, other)
+			move := "one of them"
+			if _, conflicting := next.Conflicts[other]; conflicting {
+				move = p // (a conflict waits on when nothing is there; a mark has said so before this)
+			}
+			out.beside[p] = fmt.Sprintf("%s waits by the same name but for its case, or is the directory it is in, and a revision holds one of them: 'config add %s %s' names both, or move %s out of the directory", other, p, other, move)
 		}
 		for _, q := range anew {
 			if covers(p, q) && !strings.HasPrefix(q+"/", p+"/") {
@@ -612,10 +616,33 @@ func (d *desk) hindered(p string) (as, why string, err error) {
 		return as, why, nil
 	}
 	let, err := d.lets([]string{p})
-	if why = let.unseen[p]; why == "" && now == absent && as == unsafe {
-		why = "nothing is here, and a directory it would be in is here under another spelling of its name: give that directory the name it has in this path, or move it out of the directory, " + saysAgain
+	if why = let.unseen[p]; why == "" && err == nil && now != unsafe && as == unsafe {
+		why, err = d.inOther(p, now)
 	}
 	return as, why, err
+}
+
+// inOther says that a directory p would be in is here under another spelling of its name, and what
+// to do about it: "" where none is. now is what look found at p. That directory gets the name: a
+// volume that takes the two for one leaves a file in it that is given the name p (walk 820165).
+func (d *desk) inOther(p, now string) (string, error) {
+	how, err := d.t.spelling().way(p)
+	if err != nil || how != aliased {
+		return "", err
+	}
+	why := "a directory it would be in is here under another spelling of its name: give that directory the name it has in this path, or move it out of the directory, " + saysAgain
+	if now == absent {
+		return "nothing is here, and " + why, nil
+	}
+	return why + d.hint(p), nil
+}
+
+// hint is for whoever moves the file at p away: he is at a removal with --mine.
+func (d *desk) hint(p string) string {
+	if d.l.Kind != "user" || d.l.Files[p] == absent {
+		return ""
+	}
+	return ". While nothing is here, --mine removes the file for the other PCs too, and --theirs writes what the configuration has"
 }
 
 // Resolve is ResolveIn for a path given without its scope.
@@ -801,9 +828,8 @@ func (d *desk) asFound(p string, mine, waits bool) (now string, err error) {
 			}
 		}
 	}
-	if d.l.Kind == "user" && d.l.Files[p] != absent && (now == unsafe || now == absent) {
-		// Whoever moves the file away is at a removal with --mine.
-		hint = ". While nothing is here, --mine removes the file for the other PCs too, and --theirs writes what the configuration has"
+	if now == unsafe || now == absent {
+		hint = d.hint(p)
 	}
 	return "", fmt.Errorf("configsync: %s %s: nothing is changed; %s, see 'config status', then try again%s%s", p, why, do, hint, back)
 }
@@ -868,7 +894,12 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 				if as, err := d.t.here(p); err != nil {
 					return Resolved{}, err
 				} else if as == unsafe { // (release makes a file at this very name only)
-					return Resolved{}, fmt.Errorf("configsync: %s %s: nothing is changed; %s, %s", p, saysUnfit, saysMakeIt, saysAgain)
+					if why, err := d.inOther(p, now); err != nil {
+						return Resolved{}, err
+					} else if why != "" {
+						return Resolved{}, fmt.Errorf("configsync: %s is not resolved, and nothing is changed: %s", p, why)
+					}
+					return Resolved{}, fmt.Errorf("configsync: %s %s: nothing is changed; %s, %s%s", p, saysUnfit, saysMakeIt, saysAgain, d.hint(p))
 				}
 				shared[p] = now
 			}

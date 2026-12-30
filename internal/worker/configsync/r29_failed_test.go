@@ -25,7 +25,9 @@ import (
 //     failed29, and the same walks run again;
 //   - a walk that finds a fault: it is corrected, its number goes into failed29, the same walks run
 //     again, and once those kept for it: Linux 860001 to 872000, macOS 890001 to 892000. If one of
-//     these finds another, the structure is looked at anew, and no further condition is added;
+//     these finds another, the structure is looked at anew, and no further condition is added (820165
+//     and 820924 did, of the sentence of a refusal: the owner's walks and both kept ranges run again on
+//     what corrects it, and Linux 900001 to 912000 and macOS 920001 to 922000 are kept now);
 //   - no others are run for this change. What has passed runs again only where a change reaches it.
 
 // Of whom a walk that failed says something. (The five of the instruction, and what was no commit.)
@@ -99,12 +101,13 @@ var failed29 = []struct {
 	{"25", []uint64{873975}, "Linux, b0c4ed92 and each build since: a new second name in a directory that a look has listed, and 'add --all'", []string{misjudged}},
 	{"25", []uint64{880527}, "macOS, b0c4ed92 and each build since: the same", []string{misjudged}},
 	{"25", []uint64{810013}, "Linux, 20c558c4: the walk itself read a name at which a pipe was, and waited for one who writes", []string{misjudged}},
+	{"25", []uint64{820165, 820924}, "macOS, 801dfeaa: a refusal that says to give a file its name where its directory has another", []string{candidate}},
 	{"25", []uint64{762280}, "macOS, a draft after 02c7279c: q.md is moved to a name that a command let go of, and that another PC has in another case: main does the same", []string{misjudged, newLimit}},
 }
 
 // The steps of failed29, all of them. A walk is what its steps are: if what makes them
 // changes, a number is another walk, and the old way of making them has to stay (steps23).
-const stepsOfFailed29 = "77a87c77c0dc1dc0694288b2e179ff796ca21bff1433fd4bc65bf637376f87e6"
+const stepsOfFailed29 = "fe2418a29c75828c7ff6e954abc153ae55cf8239936842d489dd322f5c1b0df3"
 
 func TestTheWalksThatFailedPass(t *testing.T) {
 	t.Parallel()

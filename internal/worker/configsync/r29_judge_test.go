@@ -607,7 +607,8 @@ func TestTheWalksDoWhatTheCommandsSayAndThenAsk(t *testing.T) {
 }
 
 // What the walks of 26c6e9b1 came to: a file renamed twice before a look (762643), a decision
-// that is refused because the file has another case of its name (780874, 781690), a second name of
+// that is refused because the file has another case of its name (780874, 781690) or its directory
+// has (820165), a second name of
 // a file of the scope that waited and was renamed, while the first is there (780614), and a directory
 // removed under an application that was stopped (760865). The walks do what the refusal or the
 // runbook says, count it, and ask then; the fault next to each is found.
@@ -620,6 +621,7 @@ func TestTheWalksFollowTwoRenamesARefusalAndTheRunbook(t *testing.T) {
 	mine := is("mine", "conflict", "", 1100)
 	twice := []step29{is("mv", "S2!", "D/h.md", 0), is("mv", "S2!", "d/H.md", 0)}
 	cannot := []step29{start, is("ln", "S1!", "", 0), is("dark", "h.md", "", 0), is("peer", "", "", 770122), look, look, is("mv", "S1!", "H.md", 0)}
+	inOther := []step29{start, is("peer", "", "", 805970), look, is("ln", "S2!", "", 0), is("mvdir", "d", "", 0)}
 	second := []step29{start, is("edit", "", "", 1), look, look, is("ln", "E2!", "d/H.md", 0), look} // of a file of the scope
 	again := []step29{start, is("peer", "", "with x", 533316), look, is("chmod", "M", "", 192), is("peer", "q other", "", 30249), look, is("mv", "S1!", "H.md", 0), is("look", "stops", "", 67), is("mine", "conflict", "", 19)}
 	change := func(does func(w *walk29, l *ledger)) func(w *walk29) {
@@ -636,9 +638,11 @@ func TestTheWalksFollowTwoRenamesARefusalAndTheRunbook(t *testing.T) {
 		w.look("", 0)
 	}
 	forgotten := change(func(_ *walk29, l *ledger) { delete(l.Held, "d/H.md"); delete(l.Why, "d/H.md") })
-	remark := func(w *walk29) {
-		l := w.ledger(w.personal)
-		must23(w.t, w.mark(w.personal, map[string]conflict{"h.md": {}}, &l))
+	remarks := func(p string) func(w *walk29) {
+		return func(w *walk29) {
+			l := w.ledger(w.personal)
+			must23(w.t, w.mark(w.personal, map[string]conflict{p: {}}, &l))
+		}
 	}
 	for _, c := range []struct {
 		name    string
@@ -660,8 +664,12 @@ func TestTheWalksFollowTwoRenamesARefusalAndTheRunbook(t *testing.T) {
 		{"780614, not renamed, and that word is lost", false, second, func(w *walk29) { alone(w); forgotten(w) }, []step29{look, look}, "", nil, "", "published: E2! at d/H.md"},
 		{"781690", true, cannot, nil, nil, "", nil, letCase, ""},
 		{"780874, which is asked nothing any more: h.md has not left, it is H.md", true, again, nil, nil, "", nil, "", ""},
-		{"781690, and it waits when all that was done", true, cannot, nil, nil, "respelled", remark, letCase, "no way out: h.md waits after what its command said was done"},
+		{"781690, and it waits when all that was done", true, cannot, nil, nil, "respelled", remarks("h.md"), letCase, "no way out: h.md waits after what its command said was done"},
 		{"781690, and the file is another then", true, cannot, nil, nil, "respelled", func(w *walk29) { w.write("personal/h.md", "LESS") }, letCase, "respelled: h.md was"},
+		{"820165", true, inOther, nil, nil, "", nil, letIn, ""},
+		{"820165, and it waits when all that was done", true, inOther, nil, nil, "respelled", remarks("d/h.md"), letIn, "no way out: d/h.md waits after what its command said was done"},
+		{"820165, and the file is another then", true, inOther, nil, nil, "respelled", func(w *walk29) { w.write("personal/d/h.md", "LESS") }, letIn, "respelled: d/h.md was"},
+		{"820165, and the file is gone then", true, inOther, nil, nil, "respelled", func(w *walk29) { must23(w.t, os.Remove(w.path("personal/d/h.md"))) }, letIn, "respelled: d/h.md was"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -686,7 +694,7 @@ func TestTheWalksFollowTwoRenamesARefusalAndTheRunbook(t *testing.T) {
 				w.step(s)
 			}
 			w.ends()
-			w.saysOnly(c.let, c.finds, as38, letCase, letDir)
+			w.saysOnly(c.let, c.finds, as38, letCase, letIn, letDir)
 		})
 	}
 	n := waysLost29(t)

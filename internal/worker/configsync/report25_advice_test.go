@@ -4,6 +4,7 @@ package configsync
 
 import (
 	"context"
+	"errors"
 	"os"
 	"reflect"
 	"slices"
@@ -53,6 +54,11 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 		r.looks(2)
 		r.rm(p)
 	}
+	type next struct {
+		says string
+		do   func(r *row23)
+	}
+	const inOther = "a directory it would be in is here under another spelling of its name: give that directory the name it has in this path, or move it out of the directory"
 	both, sides := []string{"mine", "theirs"}, []string{"add", "all"}
 	for _, c := range []struct {
 		name string
@@ -62,19 +68,22 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 		make func(r *row23)
 		says string
 		not  string // and what it does not say
+		// Each way does what the words say and nothing besides, also where its user would see what
+		// else is wrong. What is left is named by the refusal after that one, and done then.
 		ways map[string]func(r *row23)
-		put  bool   // the scope's file is there at the end, whatever way was taken
-		by   string // what waits and keeps it out, as the status says it
+		then map[string]next // by way, where there is another refusal
+		put  bool            // the scope's file is there at the end, whatever way was taken
+		by   string          // what waits and keeps it out, as the status says it
 	}{
 		{"another name waits, held", []bool{false}, "H.md", both, func(r *row23) {
 			notPut(r, "H.md", func() { must23(r.t, os.Link(in(r, "x.md"), in(r, "h.md"))) })
 		}, "it is not put while h.md waits, which is the same name but for its case, or a directory it would be in. Move h.md out of the directory, and the Worker puts it at its next look. So it does once 'config add h.md' lets that one be sent", "let the Worker look",
-			map[string]func(r *row23){"moved out": out("h.md"), "the command": command("add", "h.md")}, true, "h.md"},
+			map[string]func(r *row23){"moved out": out("h.md"), "the command": command("add", "h.md")}, nil, true, "h.md"},
 		{"another name waits, and a link is there", []bool{false}, "H.md", both, func(r *row23) {
 			notPut(r, "H.md", func() { must23(r.t, os.Link(in(r, "x.md"), in(r, "h.md"))) })
 			must23(r.t, os.Symlink("z.md", in(r, "H.md")))
 		}, "nothing is changed; make it a file that can be read, under this name", "h.md",
-			map[string]func(r *row23){"a file": func(r *row23) { r.rm("H.md"); r.wr("H.md", "MADE\n") }}, false, "h.md"},
+			map[string]func(r *row23){"a file": func(r *row23) { r.rm("H.md"); r.wr("H.md", "MADE\n") }}, nil, false, "h.md"},
 		{"the directory above waits in another case", []bool{false}, "d/H.md", both, func(r *row23) {
 			r.mkdir("d")
 			notPut(r, "d/H.md", func() {
@@ -83,7 +92,7 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 				l.hold("D")
 				must23(r.t, l.save(r.recordsOf(r.personal)))
 			})
-		}, "So it does once 'config add D' lets that one be sent", "", map[string]func(r *row23){"moved out": out("D"), "the command": command("add", "D")}, true, "D"},
+		}, "So it does once 'config add D' lets that one be sent", "", map[string]func(r *row23){"moved out": out("D"), "the command": command("add", "D")}, nil, true, "D"},
 		{"a directory in which it may be cannot be listed", []bool{false, true}, "d/H.md", both, func(r *row23) {
 			r.mkdir("d")
 			r.peer("d/H.md", "BASE\n")
@@ -96,13 +105,13 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			}
 			r.sh(shut(r), 0o300)
 		}, ", which cannot be listed: make it a directory that can be, or move it out of the directory", "nothing is here",
-			map[string]func(r *row23){"it can be": func(r *row23) { r.sh(shut(r), 0o755) }, "moved out": func(r *row23) { out(shut(r))(r) }}, false, ""},
+			map[string]func(r *row23){"it can be": func(r *row23) { r.sh(shut(r), 0o755) }, "moved out": func(r *row23) { out(shut(r))(r) }}, nil, false, ""},
 		{"its directory has another case", []bool{true}, "d/H.md", both, func(r *row23) {
 			r.mkdir("d")
 			notPut(r, "d/H.md", func() {})
 			respell("d", "D")(r)
-		}, "nothing is here, and a directory it would be in is here under another spelling of its name: give that directory the name it has in this path, or move it out of the directory", "",
-			map[string]func(r *row23){"its name": respell("D", "d"), "moved out": out("D")}, true, ""},
+		}, "nothing is here, and " + inOther, "",
+			map[string]func(r *row23){"its name": respell("D", "d"), "moved out": out("D")}, nil, true, ""},
 		{"its directory has another case, and one in it cannot be listed", []bool{true}, "d/e/H.md", both, func(r *row23) {
 			r.mkdir("d")
 			r.mkdir("d/e")
@@ -110,7 +119,7 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			respell("d", "D")(r)
 			r.sh("D/e", 0o300)
 		}, "what waits by this name may be in D/e, which cannot be listed", "nothing is here",
-			map[string]func(r *row23){"it can be, and its name": func(r *row23) { r.sh("D/e", 0o755); respell("D", "d")(r) }}, true, ""},
+			map[string]func(r *row23){"it can be": func(r *row23) { r.sh("D/e", 0o755) }}, map[string]next{"it can be": {"nothing is here, and " + inOther, respell("D", "d")}}, true, ""},
 		{"a directory above its own has another case, and cannot be listed", []bool{true}, "d/e/H.md", both, func(r *row23) {
 			r.mkdir("d")
 			r.mkdir("d/e")
@@ -118,7 +127,7 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			respell("d", "D")(r)
 			r.sh("D", 0o300)
 		}, "what waits by this name may be in D, which cannot be listed", "nothing is here",
-			map[string]func(r *row23){"it can be, and its name": func(r *row23) { r.sh("D", 0o755); respell("D", "d")(r) }}, true, ""},
+			map[string]func(r *row23){"it can be": func(r *row23) { r.sh("D", 0o755) }}, map[string]next{"it can be": {"nothing is here, and " + inOther, respell("D", "d")}}, true, ""},
 		{"its directory has another case, and it was put", []bool{true}, "d/H.md", []string{"theirs"}, func(r *row23) {
 			r.mkdir("d")
 			r.peer("d/H.md", "BASE\n")
@@ -127,8 +136,8 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			r.peer("d/H.md", "AGAIN\n")
 			r.looks(2)
 			respell("d", "D")(r)
-		}, "nothing is here, and a directory it would be in is here under another spelling of its name", "",
-			map[string]func(r *row23){"its name": respell("D", "d"), "moved out": out("D")}, true, ""},
+		}, "nothing is here, and a directory it would be in is here under another spelling of its name", "While nothing is here, --mine",
+			map[string]func(r *row23){"its name": respell("D", "d"), "moved out": out("D")}, nil, true, ""},
 		{"its directory has another case, and waits", []bool{true}, "d/H.md", both, func(r *row23) {
 			r.mkdir("d")
 			notPut(r, "d/H.md", func() {})
@@ -136,7 +145,7 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			l := r.ledger(r.personal)
 			l.hold("D")
 			must23(r.t, l.save(r.recordsOf(r.personal)))
-		}, "it is not put while D waits", "config add", map[string]func(r *row23){"moved out": out("D")}, true, "D"},
+		}, "it is not put while D waits", "config add", map[string]func(r *row23){"moved out": out("D")}, nil, true, "D"},
 		{"it is here, and its directory cannot be listed", []bool{false, true}, "d/H.md", both, func(r *row23) {
 			r.mkdir("d")
 			r.peer("d/H.md", "BASE\n")
@@ -146,7 +155,7 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			r.looks(2)
 			r.sh("d", 0o300)
 		}, "what waits by this name may be in d, which cannot be listed", "",
-			map[string]func(r *row23){"it can be": func(r *row23) { r.sh("d", 0o755) }, "moved out": out("d")}, false, ""},
+			map[string]func(r *row23){"it can be": func(r *row23) { r.sh("d", 0o755) }, "moved out": out("d")}, nil, false, ""},
 		{"it is here and nobody has it, and it may be in one that cannot be listed", []bool{false}, "d/H.md", both, func(r *row23) {
 			r.mkdir("d")
 			r.peer("d/H.md", "BASE\n")
@@ -157,7 +166,7 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			r.mkdir("D")
 			r.sh("D", 0o300)
 		}, "what waits by this name may be in D, which cannot be listed", "",
-			map[string]func(r *row23){"it can be": func(r *row23) { r.sh("D", 0o755) }, "moved out": out("D")}, false, ""},
+			map[string]func(r *row23){"it can be": func(r *row23) { r.sh("D", 0o755) }, "moved out": out("D")}, nil, false, ""},
 		{"it is here, and it may be in another that cannot be listed", []bool{false}, "d/H.md", both, func(r *row23) {
 			r.mkdir("d")
 			r.peer("d/H.md", "BASE\n")
@@ -168,7 +177,7 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			r.mkdir("D")
 			r.sh("D", 0o300)
 		}, "what waits by this name may be in D, which cannot be listed: make it a directory that can be", "",
-			map[string]func(r *row23){"it can be": func(r *row23) { r.sh("D", 0o755) }, "moved out": out("D")}, false, ""},
+			map[string]func(r *row23){"it can be": func(r *row23) { r.sh("D", 0o755) }, "moved out": out("D")}, nil, false, ""},
 		{"it is here in a directory of another case, which could not be listed", []bool{true}, "d/H.md", both, func(r *row23) {
 			r.mkdir("d")
 			r.peer("d/H.md", "BASE\n")
@@ -182,13 +191,44 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			r.peer("d/H.md", "AGAIN\n")
 			r.looks(3)
 			r.sh("D", 0o755)
-		}, "or there under another spelling of its name: nothing is changed; make it a file that can be read, under this name, or move it out of the directory", "is not what the Worker found",
-			map[string]func(r *row23){"its name": respell("D", "d"), "moved out": out("D")}, false, ""},
+		}, "nothing is changed: " + inOther + ", let the Worker look at it, see 'config status', then try again. While nothing is here, --mine removes the file for the other PCs too, and --theirs writes what the configuration has", "make it a file",
+			map[string]func(r *row23){"its name": respell("D", "d"), "moved out": out("D")}, nil, false, ""},
+		{"it is here in a directory of another case", []bool{true}, "d/H.md", []string{"theirs"}, func(r *row23) {
+			r.mkdir("d")
+			r.peer("d/H.md", "BASE\n")
+			r.looks(3)
+			r.wr("d/H.md", "MINE\n")
+			r.peer("d/H.md", "PEER\n")
+			r.looks(2)
+			respell("d", "D")(r)
+		}, "nothing is changed: " + inOther + ", let the Worker look at it, see 'config status', then try again. While nothing is here, --mine removes the file for the other PCs too, and --theirs writes what the configuration has", "make it a file",
+			map[string]func(r *row23){"its name": respell("D", "d"), "moved out": out("D")}, nil, false, ""},
+		{"a link is there, and its directory has another case", []bool{true}, "d/H.md", []string{"theirs"}, func(r *row23) {
+			r.mkdir("d")
+			r.peer("d/H.md", "BASE\n")
+			r.looks(3)
+			r.wr("d/H.md", "MINE\n")
+			r.peer("d/H.md", "PEER\n")
+			r.looks(2)
+			r.rm("d/H.md")
+			must23(r.t, os.Symlink("z.md", in(r, "d/H.md")))
+			respell("d", "D")(r)
+		}, "make it a file that can be read, under this name", "a directory it would be in", map[string]func(r *row23){"moved out": out("d/H.md"), "a file": func(r *row23) { r.rm("d/H.md"); r.wr("d/H.md", "MADE\n") }},
+			map[string]next{"moved out": {"nothing is here, and " + inOther, respell("D", "d")}, "a file": {"nothing is changed: " + inOther, respell("D", "d")}}, false, ""},
+		{"it has a second name, which waits, and its directory has another case", []bool{true}, "d/H.md", both, func(r *row23) { // 820165, 820924
+			r.mkdir("d")
+			r.wr("d/H.md", "MINE\n")
+			r.peer("d/H.md", "PEER\n")
+			r.looks(2)
+			must23(r.t, os.Link(in(r, "d/H.md"), in(r, "second.md")))
+			respell("d", "D")(r)
+		}, "nothing is changed: " + inOther + ", let the Worker look at it, see 'config status', then try again. While nothing is here, --mine removes the file for the other PCs too, and --theirs writes what the configuration has", "make it a file",
+			map[string]func(r *row23){"its name": respell("D", "d"), "moved out": out("D")}, nil, false, ""},
 		{"not put, and another file is there in another case", []bool{true}, "H.md", both, func(r *row23) {
 			notPut(r, "H.md", func() {})
 			must23(r.t, os.Link(in(r, "x.md"), in(r, "h.md")))
 		}, "it is not put while h.md waits, which is the same name but for its case, or a directory it would be in. Move h.md out of the directory", "config add",
-			map[string]func(r *row23){"moved out": out("h.md")}, true, "h.md"},
+			map[string]func(r *row23){"moved out": out("h.md")}, nil, true, "h.md"},
 		{"held, and a link is where a revision has a file", []bool{false, true}, "h.md", sides, func(r *row23) {
 			must23(r.t, os.Link(in(r, "x.md"), in(r, "h.md")))
 			r.looks(2)
@@ -196,7 +236,7 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			must23(r.t, os.Symlink("z.md", in(r, "h.md")))
 			r.peer("h.md", "PEER\n")
 		}, "it is a link, a directory, a file that is too large, something that cannot be read, or there under another spelling of its name: make it a file that can be read, under this name, or move it out of the directory", "no look has said",
-			map[string]func(r *row23){"moved out": out("h.md"), "a file": func(r *row23) { r.rm("h.md"); r.wr("h.md", "MADE\n") }}, false, ""},
+			map[string]func(r *row23){"moved out": out("h.md"), "a file": func(r *row23) { r.rm("h.md"); r.wr("h.md", "MADE\n") }}, nil, false, ""},
 		{"held, and a link is there, and its directory cannot be listed", []bool{false, true}, "d/h.md", sides, func(r *row23) {
 			r.mkdir("d")
 			must23(r.t, os.Link(in(r, "x.md"), in(r, "d/h.md")))
@@ -207,7 +247,29 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			r.looks(2)
 			r.sh("d", 0o300)
 		}, "what waits by this name may be in d, which cannot be listed", "no look has said",
-			map[string]func(r *row23){"moved out": out("d"), "it can be, and a file": func(r *row23) { r.sh("d", 0o755); r.rm("d/h.md"); r.wr("d/h.md", "MADE\n") }}, false, ""},
+			map[string]func(r *row23){"moved out": out("d"), "it can be": func(r *row23) { r.sh("d", 0o755) }}, map[string]next{"it can be": {"it is a link, a directory", func(r *row23) { r.rm("d/h.md"); r.wr("d/h.md", "MADE\n") }}}, false, ""},
+		{"held beside one in conflict", []bool{false}, "h.md", sides, func(r *row23) {
+			r.wr("H.md", "MINE\n")
+			r.peer("H.md", "PEER\n")
+			r.looks(2)
+			must23(r.t, os.Link(in(r, "x.md"), in(r, "h.md")))
+		}, "'config add h.md H.md' names both, or move h.md out of the directory", "one of them out",
+			map[string]func(r *row23){"moved out": out("h.md")}, nil, false, ""},
+		{"held beside one that is held", []bool{false}, "h.md", []string{"add"}, func(r *row23) {
+			must23(r.t, os.Link(in(r, "x.md"), in(r, "h.md")))
+			must23(r.t, os.Link(in(r, "x.md"), in(r, "H.md")))
+			r.looks(2)
+		}, "'config add h.md H.md' names both, or move one of them out of the directory", "move h.md out",
+			map[string]func(r *row23){"this one moved out": out("h.md"), "the other moved out": out("H.md")}, nil, false, ""},
+		{"a second name of one in conflict, and nobody can read it", []bool{false, true}, "second.md", sides, func(r *row23) {
+			r.wr("H.md", "MINE\n")
+			r.peer("H.md", "PEER\n")
+			r.looks(2)
+			must23(r.t, os.Link(in(r, "H.md"), in(r, "second.md")))
+			r.looks(2)
+			must23(r.t, os.Chmod(in(r, "second.md"), 0))
+		}, "it cannot be read as a file of this name: make it a file that can be read, under this name, or move it out of the directory, let the Worker look at it", "",
+			map[string]func(r *row23){"it can be read": func(r *row23) { must23(r.t, os.Chmod(in(r, "second.md"), 0o644)) }, "moved out": out("second.md")}, nil, false, ""},
 		{"it is there in another case, and is another name of a held file", []bool{true}, "H.md", []string{"mine"}, func(r *row23) {
 			r.peer("H.md", "BASE\n")
 			r.looks(3)
@@ -215,8 +277,8 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			r.peer("H.md", "PEER\n")
 			r.looks(2)
 			must23(r.t, os.Link(in(r, "x.md"), in(r, "h.md")))
-		}, "or there under another spelling of its name: nothing is changed; make it a file that can be read, under this name, or move it out of the directory", "the writing failed",
-			map[string]func(r *row23){"its name": respell("h.md", "H.md"), "moved out": out("h.md")}, false, ""},
+		}, "or there under another spelling of its name: nothing is changed; make it a file that can be read, under this name, or move it out of the directory, let the Worker look at it, see 'config status', then try again. While nothing is here, --mine removes the file", "the writing failed",
+			map[string]func(r *row23){"its name": respell("h.md", "H.md"), "moved out": out("h.md")}, nil, false, ""},
 	} {
 		for _, does := range c.does {
 			for way, do := range c.ways {
@@ -269,6 +331,14 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 						t.Fatalf("the way it names is refused: %q", r.errs)
 					}
 					r.looks(3)
+					if next, is := c.then[way]; is {
+						if said := asks(); !strings.Contains(said, next.says) {
+							t.Errorf("then it says %q", said)
+						}
+						r.errs = nil
+						next.do(r)
+						r.looks(3)
+					}
 					// It is decided now, or nothing is left to decide.
 					if r.cmd(does, c.p); len(r.errs) > 0 && !strings.Contains(r.errs[0], "is not in conflict") && !strings.Contains(r.errs[0], "is not a file that is held back") && !strings.Contains(r.errs[0], "'config resolve --mine "+c.p+"'") {
 						t.Errorf("after that it says %q; %s", r.errs, r.statusLines())
@@ -406,4 +476,38 @@ func TestReport25ACommandSaysWhereAnApplicationLeftIsExplained(t *testing.T) {
 		t.Errorf("after the looks a command says %v", err)
 	}
 	e.wantFiles(map[string]string{"personal/a.md": "A2\n"})
+}
+
+// What --mine and --theirs do while nothing is there is said to whom it concerns: nothing is there, or
+// what is there is to be moved away, in the user's own scope. Not of a file that is there to be
+// read, and not in the scope that is only received, where --mine removes nothing for anybody.
+func TestReport25WhatIsSaidOfNothingBeingThere(t *testing.T) {
+	t.Parallel()
+	const hint = "While nothing is here, --mine removes the file for the other PCs too"
+	for name, c := range map[string]struct {
+		shared, said bool
+		then         func(at string) error
+	}{
+		"removed since":                     {false, true, os.Remove},
+		"saved since":                       {false, false, func(at string) error { return os.WriteFile(at, []byte("SAVED\n"), 0o644) }},
+		"a directory now":                   {false, true, func(at string) error { return errors.Join(os.Remove(at), os.Mkdir(at, 0o755)) }},
+		"a directory now, in the other one": {true, false, func(at string) error { return errors.Join(os.Remove(at), os.Mkdir(at, 0o755)) }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			scope, dir := e.personal, ScopePersonal
+			if c.shared {
+				scope, dir = e.shared, ScopeShared
+			}
+			e.plane.scopes = []*Scope{scope}
+			e.plane.publish(scope, map[string]string{"a.md": "A\n", "z.md": "z\n"})
+			e.looks(2)
+			e.uncertainAt(scope, "a.md", "MINE\n")
+			must23(t, c.then(e.path(dir+"/a.md")))
+			if err := Resolve(context.Background(), e.stateDir, "a.md", false); err == nil || strings.Contains(err.Error(), hint) != c.said {
+				t.Errorf("--theirs says %v", err)
+			}
+		})
+	}
 }
