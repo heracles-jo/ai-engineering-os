@@ -22,9 +22,10 @@ import (
 func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 	t.Parallel()
 	const (
-		renamed1 = "decision 38, 2 (1)"                   // a waiting file has a wholly different name: it goes out as a new one
-		removal2 = "decision 38, 2 (2), and 39, 1"        // moved to a waiting name: the removal of the old name goes out
-		item20   = "decision 36, 2-2"                     // moved to a name that is in conflict: the same
+		renamed1 = "decision 38, 2 (1)"            // a waiting file has a wholly different name: it goes out as a new one
+		removal2 = "decision 38, 2 (2), and 39, 1" // moved to a waiting name: the removal of the old name goes out
+		item20   = "decision 36, 2-2"              // moved to a name that is in conflict: the same
+		open20   = "found on 2026-12-30 (walk 762280), the same on main, and not decided by the owner"
 		theirs3  = "decision 38, 2 (3)"                   // both changed it, its case is changed, --theirs, another PC removes it: it goes out
 		copied2  = "decision 39, row 2"                   // copied over a waiting name, and removed: the removal goes out
 		off3     = "decision 39, row 3"                   // moved below a marked directory and written while the Worker is off: the same
@@ -353,6 +354,13 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.mv("q.md", "C.md")
 		}, files{"c.md": "THEIRS\n"}, files{"C.md": "Q\n", "c.md": "MINE\n"}},
 
+		{"20: moved to a name that another PC has in another case", open20, "BL-318", false, func(r *row23) {
+			r.peer("q.md", "Q\n", "d/k.md", "K\n")
+			r.looks(3)
+			r.peer("q.md", "Q\n", "d/k.md", "K\n", "d/H.md", "PEER\n")
+			r.mv("q.md", "d/h.md")
+		}, files{"d/k.md": "K\n", "d/H.md": "PEER\n"}, files{"d/h.md": "Q\n"}},
+
 		// (3), limit 39
 		{"39: both changed it, A.md, --theirs, another PC removes it", theirs3, "BL-296", true, func(r *row23) { both(r); r.cmd("theirs", "a.md"); r.looks(3); r.peer() }, files{"A.md": "MINE\n"}, files{"A.md": "MINE\n"}},
 		{"39: the same, and it is removed on this PC", here5, "BL-296", true, func(r *row23) { both(r); r.cmd("theirs", "a.md"); r.looks(3); rm(r, "a.md") }, files{"A.md": "MINE\n"}, files{"A.md": "MINE\n"}},
@@ -393,6 +401,32 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The last row of item 20 above, and how its user ends it: the status names the file, and a name
+// that is free brings it to the other PCs, with no command.
+func TestAFreeNameEndsTheHalfOfAMove(t *testing.T) {
+	t.Parallel()
+	for _, to := range []string{"q.md", "o.md"} {
+		r := &row23{env: newEnv(t)}
+		r.plane.scopes = []*Scope{r.personal}
+		r.peer("q.md", "Q\n", "d/k.md", "K\n")
+		r.looks(3)
+		r.peer("q.md", "Q\n", "d/k.md", "K\n", "d/H.md", "PEER\n")
+		r.mv("q.md", "d/h.md")
+		r.looks(4)
+		if why := r.statusOf(r.personal).Unsynced["d/h.md"]; why != whyCase {
+			t.Errorf("the status says %q of d/h.md; %s", why, r.statusLines())
+		}
+		r.mv("d/h.md", to)
+		r.looks(4)
+		if sent := r.sentOf(); sent[to] != "Q\n" || sent["d/H.md"] != "PEER\n" || len(r.statusOf(r.personal).Unsynced) > 0 {
+			t.Errorf("back at %s: sent %v; %s", to, sent, r.statusLines())
+		}
+		if text := filesBelow(t, r.path("personal"))["d/H.md"]; text != "PEER\n" {
+			t.Errorf("the other PC's file is %q here", text)
+		}
 	}
 }
 

@@ -167,7 +167,7 @@ func (t tree) walk() (found map[string]string, sizes map[string]int64, dirs, uns
 	found, sizes, dirs, unseen = map[string]string{}, map[string]int64{}, map[string]bool{}, map[string]bool{}
 	var walk func(dir string, depth int) error
 	walk = func(dir string, depth int) error {
-		entries, err := fs.ReadDir(t.root.FS(), dir)
+		entries, err := t.list(dir)
 		if t.listed != nil {
 			t.listed(t, dir, entries, err)
 		}
@@ -828,6 +828,8 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 
 	if t.last != nil {
+		before := t.last[everyName].past
+		look := before.number() + 1
 		for p := range l.Files {
 			was, id := t.last[p], t.ids[p].id
 			_, conflicting := l.Conflicts[p]
@@ -839,20 +841,22 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				was.decided = true
 				t.last[p] = was
 			case id != "" && found[p] != absent:
-				now := sighting{id: id, ids: t.ids, agreed: was.agreed}
+				now := sighting{id: id, look: look, agreed: was.agreed}
 				if found[p] == l.Files[p] {
-					now.agreed = &sighting{id: id, ids: t.ids}
+					now.agreed = &sighting{id: id, look: look}
 				}
 				t.last[p] = now
 			}
 		}
 		maps.DeleteFunc(t.last, func(p string, _ sighting) bool { return l.Files[p] == absent })
-		if len(shut) > 0 {
-			t.last[shutNames] = sighting{ids: map[string]fileStamp{}}
+		asked := map[int]bool{}
+		for _, s := range t.last {
+			asked[s.look] = true
+			if s.agreed != nil {
+				asked[s.agreed.look] = true
+			}
 		}
-		for _, d := range shut {
-			t.last[shutNames].ids[d] = fileStamp{}
-		}
+		t.last[everyName] = sighting{past: before.next(t.ids, shut, asked)}
 	}
 
 	if l.Drift != lc.drift || l.Pending != len(lc.changes) || l.Unsynced != len(lc.unsynced) || !sameText(l.Why, lc.unsynced) {
@@ -874,36 +878,118 @@ func hiddenBy(unseen map[string]bool, p string) bool {
 }
 
 // sighting is what the surveys remember of a file of the revision: its identity in the
-// last one that found it there, and the stamps of all files there were then, by name (one map
-// for all: tree.ids).
+// last one that found it there, and which survey that was (past tells of every other name then).
 type sighting struct {
-	id  string
-	ids map[string]fileStamp
+	id   string
+	look int
 	// decided: it was in conflict or marked, or below a mark, while nothing was there. The
 	// user's word is the last on that: what comes elsewhere since is not this file (cameTo).
 	decided bool
 	// agreed is that of the last survey that found there what the revision has: the file the
 	// other PCs have. It may have gone while another was put at its name.
 	agreed *sighting
+	// past is what is remembered of no single file (everyName).
+	past *past
 }
+
+// everyName is where past is remembered: it is no path.
+const everyName = "/"
+
+// past is what the surveys before found at every name. All of it is kept of the last one only.
+// Of an older one a sighting may be, as long as a file is gone, or other than the revision, and
+// nothing goes out: with this PC offline that may be days, and many such files. So of these
+// surveys only that is kept which was other at the next one.
+type past struct {
+	look int                  // the number of the last survey
+	ids  map[string]fileStamp // what it found (tree.ids)
+	shut []string             // the directories it could not list
+	was  map[string][]until   // what the names had before, the oldest first
+}
+
+// until says that a name had stamp (none: nothing was there) up to the survey look.
+type until struct {
+	look  int
+	stamp fileStamp
+}
+
+// number is that of the last survey, 0 where none is remembered.
+func (h *past) number() int {
+	if h == nil {
+		return 0
+	}
+	return h.look
+}
+
+// at is what the name q had at the survey look, which a sighting is of.
+func (h *past) at(q string, look int) fileStamp {
+	if h == nil || look == 0 {
+		return fileStamp{}
+	}
+	for _, u := range h.was[q] {
+		if look <= u.look {
+			return u.stamp
+		}
+	}
+	return h.ids[q]
+}
+
+// next is the past with one survey more, which found ids and could not list shut. Of those before
+// it tells what they found where asked says that a sighting is of them. h stays as it is: a look
+// that fails goes back to it.
+func (h *past) next(ids map[string]fileStamp, shut []string, asked map[int]bool) *past {
+	out := &past{look: h.number() + 1, ids: ids, shut: shut}
+	looks := slices.Sorted(maps.Keys(asked))
+	looks = slices.DeleteFunc(looks, func(n int) bool { return n == 0 || n >= out.look })
+	if h == nil || len(looks) == 0 {
+		return out
+	}
+	out.was = map[string][]until{}
+	add := func(q string) {
+		if out.was[q] != nil {
+			return
+		}
+		all, since := h.was[q], 0
+		if h.ids[q] != ids[q] {
+			all = append(slices.Clone(all), until{h.look, h.ids[q]})
+		}
+		for _, u := range all {
+			if i, _ := slices.BinarySearch(looks, since+1); i < len(looks) && looks[i] <= u.look {
+				out.was[q] = append(out.was[q], u)
+			}
+			since = u.look
+		}
+	}
+	for q := range h.was {
+		add(q)
+	}
+	for q := range h.ids {
+		add(q)
+	}
+	for q := range ids {
+		add(q)
+	}
+	return out
+}
+
+// then is what the name q had when a survey last found p as s says.
+func (t tree) then(s sighting, q string) fileStamp { return t.last[everyName].past.at(q, s.look) }
 
 // isAnother says that what is at p is not known to be the file the revision has there, or that
 // one changed in place (stays, where it can be asked: born).
 func (t tree) isAnother(p string, born map[string]string) bool {
 	was := t.last[p].agreed
-	return was == nil || was.id != t.ids[p].id || born != nil && !t.stays(was.ids[p], p, born)
+	return was == nil || was.id != t.ids[p].id || !t.stays(t.then(*was, p), p, born)
 }
-
-// shutNames is where the surveys remember the names of the directories they could not list
-// (arrivals.shut): no file of a scope has it for a path.
-const shutNames = "/"
 
 // beforeReading remembers each directory that the look before could not list as it is before this
 // one reads anything: what comes to it later shows at the next look (arrivals.shut). Of one below
 // which the record knows a directory nothing is remembered: what comes to that one shows nowhere.
 // (Its mode does not say that nobody can enter it: an access list may let them in.)
 func (t tree) beforeReading(l *ledger) error {
-	for d := range t.last[shutNames].ids {
+	if t.last[everyName].past == nil {
+		return nil
+	}
+	for _, d := range t.last[everyName].past.shut {
 		way, err := t.onTheWay(d)
 		if err == nil && way == there {
 			var info fs.FileInfo
@@ -953,7 +1039,7 @@ func (t tree) wentTo(p string, wait []string, alike string) string {
 	}
 	for _, was := range []*sighting{&last, last.agreed} {
 		for _, q := range wait {
-			if id := t.ids[q].id; was != nil && id != "" && id == was.id && was.ids[q].id != id {
+			if id := t.ids[q].id; was != nil && id != "" && id == was.id && t.then(*was, q).id != id {
 				return q
 			}
 		}
@@ -998,8 +1084,9 @@ func (t tree) arrivals(l *ledger, found map[string]string, shut []string) (came 
 			came.at = append(came.at, arrival{p, by.inOtherCases(p), below})
 		}
 	}
+	came.born = map[string]string{}
 	if came.shut = shut; len(came.at)+len(shut) > 0 {
-		came.names, came.born = map[string][]string{}, map[string]string{}
+		came.names = map[string][]string{}
 		for p, s := range t.ids {
 			came.names[s.id] = append(came.names[s.id], p)
 		}
@@ -1012,22 +1099,23 @@ func (t tree) arrivals(l *ledger, found map[string]string, shut []string) (came 
 // Nor is it one that is known to have waited in another case of the name: that was renamed.
 // The first look after a start knows nothing of either.
 func (t tree) cameTo(p string, came arrivals) string {
-	then := t.last[p].ids
-	if len(came.at)+len(came.shut) == 0 || t.last[p].decided || slices.ContainsFunc(came.names[then[p].id], func(q string) bool {
-		return then[q].id != then[p].id && t.stays(then[p], q, came.born)
+	last := t.last[p]
+	then := func(q string) fileStamp { return t.then(last, q) }
+	if len(came.at)+len(came.shut) == 0 || last.decided || slices.ContainsFunc(came.names[then(p).id], func(q string) bool {
+		return then(q).id != then(p).id && t.stays(then(p), q, came.born)
 	}) {
 		return ""
 	}
 	for _, c := range came.at {
-		if c.below && (then == nil || then[c.at].id != "") {
+		if c.below && (last.look == 0 || then(c.at).id != "") {
 			continue // it was there, or nobody knows: asked then, it would be at every look
 		}
-		if !slices.ContainsFunc(c.others, func(q string) bool { return t.stays(then[q], c.at, came.born) }) {
+		if !slices.ContainsFunc(c.others, func(q string) bool { return t.stays(then(q), c.at, came.born) }) {
 			return c.at
 		}
 	}
 	for _, d := range came.shut {
-		if was := then[d+"/"].all; was == "" || was != t.ids[d+"/"].all {
+		if was := then(d + "/").all; was == "" || was != t.ids[d+"/"].all {
 			return d
 		}
 	}

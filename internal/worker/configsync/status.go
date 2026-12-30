@@ -285,7 +285,7 @@ func refusedDir(scopeID, kind, dir, target string) (waiting string, err error) {
 	case !info.IsDir():
 		return waitingFor(dir, target, "is no directory (a link or a file stands there)"), notDirectory{target, info.Mode()}
 	}
-	opened, err := os.OpenRoot(target)
+	opened, err := openRoot(target)
 	if err != nil {
 		return "", fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
 	}
@@ -326,7 +326,7 @@ func waitingIn(scopeID, kind, dir, target string, root *os.Root) (string, error)
 	j, err := t.ownJournal(dir)
 	switch {
 	case errors.Is(err, errOtherDirectory):
-		return fmt.Sprintf("%s (the directory given is %s)", err, root.Name()), nil
+		return fmt.Sprintf("%s (the directory given is %s)", err, rootName(root)), nil
 	case errors.Is(err, errBirthUnasked):
 		return "", fmt.Errorf("%w (%s: %w)", ErrUnasked, target, err)
 	case err != nil:

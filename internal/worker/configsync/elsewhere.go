@@ -85,7 +85,7 @@ func (t tree) whoWaits(l *ledger) waiting {
 // were not (also in the kept directory).
 func (t tree) names() (files map[string]bool, kept []string, dirs map[string]bool, shut map[string]error) {
 	files, dirs, shut = map[string]bool{}, map[string]bool{}, map[string]error{}
-	_ = fs.WalkDir(t.root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+	_ = fs.WalkDir(scopeFS{t}, ".", func(name string, d fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
 			delete(dirs, name)
@@ -242,7 +242,7 @@ func (t tree) nameless(j *journal, d *staging) ([]takenAlias, error) {
 	}
 	var shut error
 	at := ""
-	err := fs.WalkDir(t.root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(scopeFS{t}, ".", func(name string, d fs.DirEntry, err error) error {
 		if !search {
 			return fs.SkipAll
 		}

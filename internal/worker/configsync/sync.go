@@ -763,7 +763,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err := realDir(target); err != nil {
 		return err
 	}
-	root, err := os.OpenRoot(target)
+	root, err := openRoot(target)
 	if err != nil {
 		return fmt.Errorf("configsync: open %s: %w", target, err)
 	}

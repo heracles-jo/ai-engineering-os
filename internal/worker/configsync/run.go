@@ -10,6 +10,7 @@ import (
 	"maps"
 	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -773,9 +774,9 @@ func (s *Syncer) glance() (out glimpse) {
 // is a directory and no link, and is the very directory that was looked
 // at. Otherwise it returns nil and why.
 func openReal(parent *os.Root, dir string) (*os.Root, error) {
-	lstat, open := os.Lstat, os.OpenRoot
+	at, lstat := dir, os.Lstat
 	if parent != nil {
-		lstat, open = parent.Lstat, parent.OpenRoot
+		at, lstat = filepath.Join(parent.Name(), dir), parent.Lstat
 	}
 	info, err := lstat(dir)
 	if err != nil {
@@ -784,7 +785,7 @@ func openReal(parent *os.Root, dir string) (*os.Root, error) {
 	if !info.IsDir() {
 		return nil, errors.New("configsync: not a directory")
 	}
-	root, err := open(dir)
+	root, err := openRoot(at)
 	if err != nil {
 		return nil, err
 	}
@@ -808,7 +809,7 @@ func glanceScope(emit func(key, value string), v *view, top *os.Root, name strin
 	n := 0
 	var walk func(dir string) bool
 	walk = func(dir string) bool {
-		entries, err := fs.ReadDir(root.FS(), dir)
+		entries, err := tree{root: root}.list(dir)
 		if err != nil {
 			emit(notPath+"unlisted "+dir, "")
 			return true

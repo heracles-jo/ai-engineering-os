@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -167,7 +168,7 @@ var bornOther sync.Map
 // tests, as the test says it does): "" where it has none, errBirthUnasked
 // where asking failed (err).
 func (t tree) told(born string, err error) (string, error) {
-	if as, other := bornOther.Load(t.root.Name()); other && err == nil {
+	if as, other := bornOther.Load(rootName(t.root)); other && err == nil {
 		if asks, ok := as.(func(string) (string, error)); ok {
 			born, err = asks(born)
 		} else {
@@ -224,7 +225,7 @@ func (t tree) proves(dir string) *way {
 // flush makes what was written to f last on the disk (fsync), unless t
 // is unsynced.
 func (t tree) flush(f *os.File) error {
-	if t.unsynced || !synced(t.root.Name()) {
+	if t.unsynced || !synced(rootName(t.root)) {
 		return nil
 	}
 	return f.Sync()
@@ -233,7 +234,7 @@ func (t tree) flush(f *os.File) error {
 // flushThese is flushAll, unless a test left the drive out for the directory
 // of t (unsyncedDirs).
 func (t tree) flushThese(files []*os.File) error {
-	if !synced(t.root.Name()) {
+	if !synced(rootName(t.root)) {
 		return nil
 	}
 	return t.flushAll(files)
@@ -277,9 +278,21 @@ func (t tree) stat(p string, f *os.File) (info fs.FileInfo, err error) {
 	return info, err
 }
 
-// open opens the file at the path p to read it.
+// rootName is the name that root was opened by (openRoot).
+func rootName(root *os.Root) string { return path.Clean(filepath.ToSlash(root.Name())) }
+
+// scopeFS is the directory of a scope for fs.WalkDir, which only lists (tree.list).
+type scopeFS struct{ tree }
+
+func (f scopeFS) Open(name string) (fs.File, error) {
+	return nil, &fs.PathError{Op: "open", Path: name, Err: fs.ErrInvalid}
+}
+func (f scopeFS) Stat(name string) (fs.FileInfo, error)      { return f.root.Lstat(name) }
+func (f scopeFS) ReadDir(name string) ([]fs.DirEntry, error) { return f.list(name) }
+
+// open opens the file at the path p to read it, whatever that is by now (readOpen).
 func (t tree) open(p string) (*os.File, error) {
-	f, err := t.root.Open(p)
+	f, err := t.root.OpenFile(p, os.O_RDONLY|noWait, 0)
 	if err != nil {
 		t.sighted(p, sight{}, err)
 	}
@@ -594,9 +607,11 @@ func (s *spelling) list(dir string) (map[string]bool, error) {
 		return names, nil
 	}
 	var names map[string]bool
-	entries, err := fs.ReadDir(s.t.root.FS(), dir)
+	entries, err := s.t.list(dir)
 	switch {
-	case errors.Is(err, fs.ErrPermission):
+	case errors.Is(err, fs.ErrPermission), errors.Is(err, errUnsafePath):
+		// Nobody can list it, or something else is there, also a link, wherever that leads. How
+		// a name below it is spelled nobody can say then, and not that it is here in another case.
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
 		// Gone since it was looked at: nothing is spelled in it.
 		names = map[string]bool{}
@@ -885,7 +900,7 @@ var probeFaults sync.Map
 // probeFault is what a test makes the question to the file system of the
 // tree's directory return, nil in the Worker.
 func (t tree) probeFault() error {
-	if f, ok := probeFaults.Load(t.root.Name()); ok {
+	if f, ok := probeFaults.Load(rootName(t.root)); ok {
 		return f.(func() error)()
 	}
 	return nil
@@ -907,7 +922,7 @@ var probeSteps sync.Map
 // probeStep asks the test's seam of the tree's directory at step, nil in
 // the Worker.
 func (t tree) probeStep(step string) error {
-	if f, ok := probeSteps.Load(t.root.Name()); ok {
+	if f, ok := probeSteps.Load(rootName(t.root)); ok {
 		return f.(func(string) error)(step)
 	}
 	return nil

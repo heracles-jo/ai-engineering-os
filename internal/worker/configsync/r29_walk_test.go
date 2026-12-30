@@ -15,8 +15,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // Walks of random steps over names that differ in case only: files, directories, files
@@ -295,6 +297,21 @@ func steps29(r *rand.Rand) []step29 {
 	return out
 }
 
+// besides29 are the steps of a walk now: those of steps29, and between them what is no file and no
+// directory at the name of a directory, which was there or has just got its other case. (They come
+// of numbers of their own, so that the walks of failed29 stay what they were.)
+func besides29(walk uint64) []step29 {
+	steps, r := steps29(rand.New(rand.NewPCG(walk, 23))), rand.New(rand.NewPCG(walk, 25))
+	for range r.IntN(4) {
+		d, at := dirs29[r.IntN(len(dirs29))], 1+r.IntN(len(steps))
+		if r.IntN(3) == 0 {
+			steps = slices.Insert(steps, min(at+1+r.IntN(8), len(steps)), step29{do: "clears", a: d})
+		}
+		steps = slices.Insert(steps, at, step29{do: "mvdir", a: d}, step29{do: "stands", a: d, b: []string{"pipe", "pipe", "link to itself", "link to nothing"}[r.IntN(4)]})
+	}
+	return steps
+}
+
 type walk29 struct {
 	*env
 	log   []string
@@ -324,6 +341,7 @@ type walk29 struct {
 	seen, moved, said bool
 	anew              bool            // Q! was seen in place, and is another file since: saved by a rename
 	fresh             bool            // Q! is at a name below a marked one, where the look before saw nothing
+	dim               bool            // asked about only for the directory it is in, which nobody can list, and no look has found so yet
 	one               bool            // the volume takes names that differ in case for one
 	asked             map[string]bool // ordinary files that wait for a command
 	counts            map[string]int
@@ -331,6 +349,48 @@ type walk29 struct {
 	had               map[string]bool   // the names there were then
 	dark              map[uint64]string // what the files hold that cannot be read
 	owed              map[string]uint64 // the files with more than one name, and a command was stopped
+	// what each survey found, all of it, by its number (remembers)
+	whole29 map[int]map[string]fileStamp
+	hung    atomic.Bool
+}
+
+// remembers holds what the Worker remembers of the older surveys (past) against all that they
+// found, name by name: a map for each survey is what it was before, and is too much to keep. Every
+// question that asks where a file went or came from is put to it by then.
+func (w *walk29) remembers() {
+	last := w.syncer.last[w.personal.ID]
+	h := last[everyName].past
+	if h == nil {
+		return
+	}
+	if h.look == 1 {
+		w.whole29 = map[int]map[string]fileStamp{} // a start, or another directory
+	}
+	w.whole29[h.look] = h.ids
+	of := func(p string, s sighting) {
+		all, known := w.whole29[s.look]
+		if s.look == 0 {
+			return
+		}
+		if !known {
+			w.wrong("the memory", "%s was seen by survey %d, and that is not known", p, s.look)
+		}
+		names := maps.Clone(all)
+		maps.Copy(names, h.ids)
+		for q := range h.was {
+			names[q] = fileStamp{}
+		}
+		for q := range names {
+			if got := h.at(q, s.look); got != all[q] {
+				w.wrong("the memory", "%s at survey %d was %+v, and is said to have been %+v (for %s)", q, s.look, all[q], got, p)
+			}
+		}
+	}
+	for p, s := range last {
+		if of(p, s); s.agreed != nil {
+			of(p, *s.agreed)
+		}
+	}
 }
 
 func (w *walk29) say(f string, a ...any) { w.log = append(w.log, fmt.Sprintf(f, a...)) }
@@ -746,8 +806,32 @@ func (w *walk29) look(how string, n int) {
 		w.syncer.fault, w.syncer.observe = at, at
 	}
 	before := w.disk()
+	if at := w.at("Q!"); w.dim && len(at) > 0 && !w.shut(at[0]) {
+		w.moved, w.said = false, false // it can be listed again, and no look has found it otherwise
+	}
+	w.dim = false
 	inQ := strings.Contains(before["q.md"], "Q!")
 	ended, stopped := false, true
+	defer w.remembers()
+	over := make(chan struct{})
+	defer func() {
+		if close(over); w.hung.Load() {
+			w.wrong("a look hangs", "until the pipe is opened")
+		}
+	}()
+	go func() {
+		for late := time.After(time.Minute); ; late = time.After(time.Second) { // (longer than any look here takes)
+			select {
+			case <-over:
+				return
+			case <-late:
+				w.hung.Store(true)
+				for _, d := range dirs29 {
+					letGo(w.path("personal/" + d))
+				}
+			}
+		}
+	}()
 	w.stoppable(func() {
 		err := w.once()
 		if ended, stopped = err == nil && !hit, false; err != nil {
@@ -829,11 +913,14 @@ func (w *walk29) starts() {
 // look has listed yet as a directory: the record says so, and no removal goes alone, whatever
 // becomes of the file, and whoever looks. Below a marked name the record says nothing, and only
 // a Worker that has seen that there was nothing can tell (fresh). In a directory that nobody can
-// list nobody sees it, and whoever looks says so. Else it is limit 28 of ADR-037, and nobody can
+// list nobody sees it, and whoever looks while that is so says it. Else it is limit 28 of ADR-037, and nobody can
 // tell but by the file, where a look has seen it.
 func (w *walk29) moves(b string, any, shut bool) {
 	waits, _ := w.shown()
 	why, rec := w.statusOf(w.personal).Unsynced, w.record()
+	maps.DeleteFunc(waits, func(q string, _ bool) bool { // a command let go of it since the last look: an ordinary name
+		return !rec.Held[q] && rec.Uncertain[q] == nil && rec.Conflicts[q] == nil
+	})
 	own := waits[b] || rec.Held[b] // also one that nobody could look at
 	known, marked := false, false
 	for _, at := range upTo(b) {
@@ -850,8 +937,10 @@ func (w *walk29) moves(b string, any, shut bool) {
 		}
 	}
 	switch own = (own || marked) && !w.inPlace(b); {
-	case known, shut && (w.seen || w.anew):
+	case known:
 		w.moved, w.said = true, true
+	case shut && (w.seen || w.anew):
+		w.moved, w.said, w.dim = true, true, !(w.seen && own)
 	case marked && !any && !w.had[b] && w.had != nil:
 		w.moved, w.said, w.fresh = true, false, true
 	case w.seen && own:
@@ -1121,6 +1210,23 @@ func (w *walk29) step(s step29) {
 				w.say("rm %s", s.a)
 			}
 		})
+	case "stands": // what is no file and no directory, at the name of a directory
+		if _, err := os.Lstat(in(s.a)); err == nil {
+			return
+		}
+		put := func(at string) error { return os.Symlink(s.a, at) }
+		switch s.b {
+		case "pipe":
+			put = func(at string) error { return syscall.Mkfifo(at, 0o600) }
+		case "link to nothing":
+			put = func(at string) error { return os.Symlink("nothing", at) }
+		}
+		if put(in(s.a)) == nil {
+			w.counts["a "+s.b+" at the name of a directory"]++
+			w.say("a %s at %s", s.b, s.a)
+		}
+	case "clears":
+		w.clears(s.a)
 	case "chmod":
 		if info, err := os.Lstat(in(s.a)); err == nil && info.IsDir() && os.Chmod(in(s.a), fs.FileMode(s.n)) == nil {
 			w.say("chmod %o %s", s.n, s.a)
@@ -1408,11 +1514,19 @@ func (w *walk29) gives(d string) {
 	}
 }
 
+// clears takes away what is no file and no directory at the name d.
+func (w *walk29) clears(d string) {
+	if info, err := os.Lstat(w.path("personal/" + d)); err == nil && !info.IsDir() && !info.Mode().IsRegular() {
+		w.say("%s at %s is taken away: %v", info.Mode().Type(), d, os.Remove(w.path("personal/"+d)))
+	}
+}
+
 // ends opens everything, lets the Worker look, and takes away what kept a text from going
 // out; then its user answers whatever the status asks.
 func (w *walk29) ends() {
 	w.t.Helper()
 	for _, d := range dirs29 {
+		w.clears(d)
 		_ = os.Chmod(w.path("personal/"+d), 0o755)
 	}
 	w.light()
@@ -1707,7 +1821,7 @@ func TestWalkOfNamesInEveryCase(t *testing.T) {
 	for walk := from; walk < from+uint64(count); walk++ {
 		t.Run(strconv.FormatUint(walk, 10), func(t *testing.T) {
 			t.Parallel()
-			steps := steps29(rand.New(rand.NewPCG(walk, 23)))
+			steps := besides29(walk)
 			w := run29(t, steps)
 			for _, k := range slices.Sorted(maps.Keys(w.counts)) {
 				t.Logf("COUNT %s: %d", k, w.counts[k])

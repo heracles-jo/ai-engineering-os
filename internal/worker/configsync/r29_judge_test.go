@@ -58,6 +58,7 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 	forgetsAll := func(w *walk29) { w.restart() } // and the walk is not told
 	link := []step29{is("start", "m", "", 0), is("ln", "S3!", "", 0), is("mv", "Q!", "m/s.md", 0), is("look", "", "", 0), is("look", "", "", 0),
 		is("mv", "S3!", "m/S.md", 0), is("theirs", "that", "", 0), is("chmod", "m", "", 0o755), is("look", "", "", 0), is("look", "", "", 0)}
+	taken, over := is("peer", "", "", 709292), is("mv", "Q!", "d/h.md", 0) // d/H.md, and q.md as it was
 	for _, c := range []struct {
 		asks  string
 		steps []step29
@@ -85,6 +86,12 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 			forgets("q.md"), func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
 		{"a file moved to another case of one that both changed (52170)", []step29{is("start", "", "", 0), is("edit", "", "", 0), is("peer", "", "without k", 1), is("look", "", "", 0), is("mv", "Q!", "K.md", 0), is("save", "Q!", "by rename", 0)},
 			longHeld("K.md"), func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
+		{"a file moved to a name that a command has let go of, and that another PC has in another case (762280)", []step29{is("start", "", "", 0), is("add", "all", "", 0), taken, over},
+			func(w *walk29) { w.moved = true }, func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
+		{"a file moved into a directory that nobody could list, and that can be listed before a look (762280)", []step29{is("start", "", "", 0), is("add", "all", "", 0), is("chmod", "d", "", 0o300), taken, over, is("chmod", "d", "", 0o755)},
+			func(w *walk29) { w.dim = false }, func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
+		{"the same, where no command has let go of it", []step29{is("start", "", "", 0), taken, over},
+			forgets("d/h.md"), func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
 		{"a directory that waits where the revision has a file (80729)", []step29{is("start", "", "", 0)},
 			longHeld("k.md"), func(w *walk29) { w.judge(false) }, "both: k.md waits"},
 		{"a text that got a wholly different name", []step29{is("start", "", "", 0), is("mv", "S1!", "H.md", 0), is("look", "", "", 0)},
@@ -211,6 +218,11 @@ func TestTheWalksAskOfAFileThatALookHasSeen(t *testing.T) {
 				t.Parallel()
 				w := start29(t, false)
 				for _, s := range c.steps {
+					// The files that a save replaces stay open, so that none gets the number of one
+					// before it: a removal then waits for the file with that number.
+					if f, err := os.Open(w.path("personal/q.md")); err == nil {
+						defer func() { _ = f.Close() }()
+					}
 					w.step(s)
 				}
 				if forgets {
@@ -497,7 +509,7 @@ func TestTheWalksFollowTwoRenamesARefusalAndTheRunbook(t *testing.T) {
 		{"no command: it waits by the class of d/h.md", false, into, nil, twice, "", nil, "", ""},
 		{"no command, and that word is lost", false, append(append(slices.Clone(into), twice...), look), change(func(_ *walk29, l *ledger) { delete(l.Held, "d/H.md"); delete(l.Conflicts, "d/h.md") }), nil, "", nil, "", "published: S2! at d/H.md"},
 		{"781690", true, cannot, nil, nil, "", nil, letCase, ""},
-		{"780874", true, again, nil, nil, "", nil, letCase, ""},
+		{"780874, which is asked nothing any more: h.md has not left, it is H.md", true, again, nil, nil, "", nil, "", ""},
 		{"781690, and it waits when all that was done", true, cannot, nil, nil, "respelled", remark, letCase, "no way out: h.md waits after what its command said was done"},
 		{"781690, and the file is another then", true, cannot, nil, nil, "respelled", func(w *walk29) { w.write("personal/h.md", "LESS") }, letCase, "respelled: h.md was"},
 	} {

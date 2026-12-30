@@ -175,10 +175,7 @@ func TestReport23AnotherDirectoryIsAnotherMemoryAfterItsSurvey(t *testing.T) {
 		e.plane.scopes = []*Scope{e.personal}
 		e.plane.publish(e.personal, map[string]string{"z.md": "z\n", "q.md": "Q\n"})
 		e.looks(3)
-		old := map[string]bool{}
-		for _, s := range e.syncer.last[e.personal.ID] {
-			old[s.id] = true
-		}
+		old := e.remembered()
 		must23(t, os.Rename(e.path("personal"), e.path("old")))
 		was, dir := e.ledger(e.personal).Dir, e.recordsOf(e.personal)
 		calls, hit := 0, false
@@ -203,8 +200,8 @@ func TestReport23AnotherDirectoryIsAnotherMemoryAfterItsSurvey(t *testing.T) {
 			continue // it is a new directory to the next look too
 		}
 		surveyed = true
-		for p, s := range e.syncer.last[e.personal.ID] {
-			if old[s.id] {
+		for id, p := range e.remembered() {
+			if old[id] != "" {
 				t.Errorf("flush %d: of %s the file of the old directory is remembered", n, p)
 			}
 		}

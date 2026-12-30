@@ -567,8 +567,11 @@ func TestR21WhereAFileWasSeenIsForgottenWithIt(t *testing.T) {
 	e.plane.publish(e.personal, map[string]string{"z.md": "z\n"})
 	e.looks(3)
 	for _, last := range e.syncer.last {
-		if got := slices.Sorted(maps.Keys(last)); !slices.Equal(got, []string{"z.md"}) {
+		if got := slices.Sorted(maps.Keys(last)); !slices.Equal(got, []string{everyName, "z.md"}) {
 			t.Errorf("remembered: %v", got)
+		}
+		if past := last[everyName].past; past.ids["q.md"].id != "" || len(past.was) > 0 {
+			t.Errorf("remembered of other names: %+v", past)
 		}
 	}
 	if len(e.syncer.last) == 0 {

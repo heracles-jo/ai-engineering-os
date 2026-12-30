@@ -4,6 +4,7 @@ package configsync
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -794,5 +795,235 @@ func TestReport25ItWasBelowAMarkedDirectory(t *testing.T) {
 				t.Logf("COMMANDS %d", commands)
 			})
 		}
+	}
+}
+
+// What the surveys remember does not grow with their number. However many files are gone or other
+// than the revision, and for however long nothing goes out, there is one whole map of the names,
+// and of the older surveys only what changed after them. (A map for each held 672 MB, with 200
+// files that left in 200 looks, in a scope of 10,000.)
+func TestReport25WhatIsRememberedDoesNotGrowWithTheLooks(t *testing.T) {
+	t.Parallel()
+	const each = 12
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.held("h.md")
+	name := func(kind string, i int) string { return fmt.Sprintf("%s/%02d.md", kind, i) }
+	files, theirs := []string{}, []string{}
+	for i := range each {
+		for _, kind := range []string{"refused", "conflict", "offline"} {
+			files, theirs = append(files, name(kind, i), "Q\n"), append(theirs, name(kind, i), map[bool]string{true: "PEER\n", false: "Q\n"}[kind == "conflict"])
+		}
+	}
+	r.peer(files...)
+	r.looks(3)
+	for i := range each {
+		r.wr(name("conflict", i), "MINE\n")
+	}
+	r.peer(theirs...)
+	r.looks(2)
+	r.plane.publishErr = errors.New("this PC is offline")
+	looks := map[int]bool{}
+	for i := range each {
+		r.wr(name("refused", i), "\x00bin\n")
+		r.wr("log.md", fmt.Sprintf("%d\n", i)) // and one file that is another at every look
+		_ = r.once()
+		r.rm(name("conflict", i))
+		_ = r.once()
+		r.rm(name("offline", i))
+		_ = r.once()
+	}
+	last := r.syncer.last[r.personal.ID]
+	past, kept := last[everyName].past, 0
+	for p, s := range last {
+		if p != everyName && s.past != nil || s.agreed != nil && s.agreed.past != nil {
+			t.Errorf("%s has a past of its own", p)
+		}
+		if looks[s.look] = true; s.agreed != nil {
+			looks[s.agreed.look] = true
+		}
+	}
+	for _, all := range past.was {
+		kept += len(all)
+	}
+	// Each file that left has one entry, and the log not more than one for each look asked about.
+	if len(looks) < 2*each || kept > 3*each+len(looks) {
+		t.Errorf("of %d surveys that are asked about %d entries are kept, beside %d names", len(looks), kept, len(past.ids))
+	}
+	// All of it has gone out, or is as in the revision: nothing older is kept.
+	r.plane.publishErr = nil
+	for i := range each {
+		r.wr(name("refused", i), "Q\n")
+		r.wr(name("conflict", i), "PEER\n")
+	}
+	r.looks(4)
+	if past = r.syncer.last[r.personal.ID][everyName].past; len(past.was) > 0 {
+		t.Errorf("still kept: %v; %s", past.was, r.statusLines())
+	}
+}
+
+// Something else is where the directory of a changed file was, also a link to that directory in
+// another case: the look asks nothing of what is behind it, and does not fail.
+func TestReport25WhatStandsWhereTheDirectoryWas(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for name, puts := range map[string]func(r *row23) error{
+		"a link to it in another case": func(r *row23) error { return os.Symlink("D", r.path("personal/d")) },
+		"a link that leads out":        func(r *row23) error { return os.Symlink("../..", r.path("personal/d")) },
+		"a link to itself":             func(r *row23) error { return os.Symlink("d", r.path("personal/d")) },
+		"a file":                       func(r *row23) error { return os.WriteFile(r.path("personal/d"), []byte("F\n"), 0o644) },
+		"a pipe":                       func(r *row23) error { return syscall.Mkfifo(r.path("personal/d"), 0o600) },
+	} {
+		for _, shut := range []bool{false, true} { // nobody can list another directory
+			for _, text := range []string{"Q\n", "OTHER\n"} {
+				t.Run(name+map[bool]string{false: "", true: ", beside m"}[shut]+"/"+strings.TrimSpace(text), func(t *testing.T) {
+					t.Parallel()
+					caseCounts(t)
+					r := &row23{env: newEnv(t)}
+					r.plane.scopes = []*Scope{r.personal}
+					t.Cleanup(func() { _ = os.Chmod(r.path("personal/m"), 0o755) })
+					if shut {
+						r.wr("m/s.md", "HELD\n")
+						r.sh("m", 0o300)
+					}
+					r.peer("d/q.md", "Q\n")
+					r.looks(3)
+					r.mv("d", "D")
+					must23(t, puts(r))
+					r.wr("D/q.md", text)
+					for n := range 6 {
+						if err := r.once(); err != nil {
+							t.Fatalf("look %d: %v", n+1, err)
+						}
+					}
+					if sent, at := r.sentOf(), r.removes("d/q.md"); at && sent["D/q.md"] != text {
+						t.Errorf("the removal went alone: sent %v; %s", sent, r.statusLines())
+					}
+				})
+			}
+		}
+	}
+}
+
+// After a start nobody knows whether what is at a name is the file that was there. Beside a
+// directory that nobody can list the status says so of each file that was changed, also of one
+// that is about to be sent. It goes away with the sending, and nothing is asked.
+func TestReport25TheWordGoesWithTheFile(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	t.Cleanup(func() { _ = os.Chmod(r.path("personal/m"), 0o755) })
+	r.wr("m/s.md", "HELD\n")
+	r.sh("m", 0o300)
+	r.peer("q.md", "Q\n", "d/k.md", "K\n", "x.md", "X\n")
+	r.looks(3)
+	r.restart()
+	r.wr("q.md", "MINE\n")
+	saveByRename(t, r.path("personal/d/k.md"), "MINE 2\n")
+	r.looks(1)
+	st := r.statusOf(r.personal).Unsynced
+	if MovedTo(st["q.md"]) != "m" || MovedTo(st["d/k.md"]) != "m" || st["x.md"] != "" {
+		t.Errorf("the first look says %v", st)
+	}
+	r.looks(3)
+	st = r.statusOf(r.personal).Unsynced
+	if sent := r.sentOf(); st["q.md"]+st["d/k.md"] != "" || sent["q.md"] != "MINE\n" || sent["d/k.md"] != "MINE 2\n" || r.asks("q.md") || r.asks("d/k.md") {
+		t.Errorf("sent %v; the status says %v; %s", sent, st, r.statusLines())
+	}
+}
+
+// The file went to a waiting name, and something else is where its directory was: when that is
+// taken away too, the removal waits as it does without it.
+func TestReport25SomethingElseWasWhereTheDirectoryWas(t *testing.T) {
+	t.Parallel()
+	for name, put := range map[string]func(r *row23) error{
+		"nothing": func(r *row23) error { return nil },
+		"a file":  func(r *row23) error { return os.WriteFile(r.path("personal/d"), []byte("F\n"), 0o644) },
+		"a pipe":  func(r *row23) error { return syscall.Mkfifo(r.path("personal/d"), 0o600) },
+		"a link":  func(r *row23) error { return os.Symlink("../..", r.path("personal/d")) },
+	} {
+		for i := range 4 {
+			another, saved := i&1 != 0, i&2 != 0 // the name is there in another case too; h.md is saved then
+			t.Run(name+map[bool]string{false: "", true: ", and D"}[another]+map[bool]string{false: "", true: ", saved"}[saved], func(t *testing.T) {
+				t.Parallel()
+				if another {
+					caseCounts(t)
+				}
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				r.wr("h.md", "HELD\n")
+				r.peer("d/q.md", "Q\n", "k.md", "K\n")
+				r.looks(3)
+				r.mv("d/q.md", "h.md")
+				r.rm("d")
+				if another {
+					r.wr("D/q.md", "ELSE\n")
+				}
+				must23(t, put(r))
+				r.looks(3)
+				if saved {
+					saveByRename(t, r.path("personal/h.md"), "Q, and more\n")
+					r.looks(1)
+				}
+				if name != "nothing" {
+					r.rm("d")
+				}
+				r.looks(4)
+				if r.removes("d/q.md") || !r.asks("d/q.md") {
+					t.Errorf("removed %v, asked %v; %s", r.removes("d/q.md"), r.asks("d/q.md"), r.statusLines())
+				}
+			})
+		}
+	}
+}
+
+// withNumber puts a new file with text at p that has the file number id, and says whether the file
+// system gave that again (it does on most of Linux, and not on APFS).
+func (r *row23) withNumber(p, id, text string) bool {
+	r.t.Helper()
+	var others []string
+	defer func() {
+		for _, at := range others {
+			_ = os.Remove(at)
+		}
+	}()
+	for i := range 4000 {
+		at := r.path(fmt.Sprintf("personal/.~%d", i))
+		must23(r.t, os.WriteFile(at, []byte(text), 0o644))
+		info, err := os.Lstat(at)
+		must23(r.t, err)
+		if fileID(info) == id {
+			must23(r.t, os.Rename(at, r.path("personal/"+p)))
+			return true
+		}
+		others = append(others, at)
+	}
+	return false
+}
+
+// What is put at the name has the number that the file of the revision had before it was saved by
+// a rename: it is another file all the same, which its time of making says, also where nothing has
+// come to where it waits. (Found by chance, once in a whole suite.)
+func TestReport25AnotherFileWithTheNumberOfTheFirst(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("h.md", "HELD\n")
+	r.peer("q.md", "Q\n", "k.md", "K\n")
+	r.looks(3)
+	info, err := os.Lstat(r.path("personal/q.md"))
+	must23(t, err)
+	saveByRename(t, r.path("personal/q.md"), "Q2\n")
+	r.looks(1)
+	r.mv("q.md", "h.md")
+	if !r.withNumber("q.md", fileID(info), "\x00bin\n") {
+		t.Skip("this file system does not give a number again")
+	}
+	r.looks(1)
+	r.rm("q.md")
+	r.looks(6)
+	if r.removes("q.md") || !r.asks("q.md") {
+		t.Errorf("removed: %v, asked: %v; %s", r.removes("q.md"), r.asks("q.md"), r.statusLines())
 	}
 }

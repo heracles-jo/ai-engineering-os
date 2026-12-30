@@ -287,7 +287,7 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 	}
 	var opened *os.Root
 	if realDir(target) == nil {
-		if opened, err = os.OpenRoot(target); err != nil {
+		if opened, err = openRoot(target); err != nil {
 			return nil, fmt.Errorf("configsync: open %s: %w", target, err)
 		}
 		if err := refusedRoot(l.ScopeID, l.Kind, dir, target, opened); err != nil {

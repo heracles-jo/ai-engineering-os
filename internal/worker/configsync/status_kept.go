@@ -281,7 +281,7 @@ func (t tree) hindered(j *journal, undone bool) string {
 		files, err = t.nameless(j, d)
 	}
 	if err != nil {
-		return strings.TrimPrefix(err.Error(), "configsync: ") + " (in " + t.root.Name() + "). The Worker publishes nothing before it can tell: let its user list that directory, or move it out"
+		return strings.TrimPrefix(err.Error(), "configsync: ") + " (in " + rootName(t.root) + "). The Worker publishes nothing before it can tell: let its user list that directory, or move it out"
 	}
 	var names []string
 	for _, f := range files {
@@ -312,7 +312,7 @@ func keptOf(dir, target string) ([]KeptItem, Taken, error) {
 	if dir == "" {
 		return items, taken, nil
 	}
-	root, err := os.OpenRoot(target)
+	root, err := openRoot(target)
 	if err != nil {
 		return items, taken, err
 	}

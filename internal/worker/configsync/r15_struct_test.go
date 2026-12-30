@@ -62,7 +62,7 @@ var mayFail = map[string]string{
 	"sync.go stamp t.lstat":                       "\"\", which equals nothing (holds)",
 	"run.go glance openReal":                      "a glance only says when to look",
 	"run.go glanceScope openReal":                 "a glance only says when to look",
-	"run.go glanceScope· fs.ReadDir":              "a glance only says when to look",
+	"run.go glanceScope· tree{…}.list":            "a glance only says when to look",
 	"run.go glanceScope· e.Info":                  "a glance only says when to look",
 	"scan.go stays t.entry":                       "no: the file is not known to be the one that was there, and the removal waits",
 	"dirfd_unix.go removeLevel· unix.Fstatat":     "no: the directory is not removed",

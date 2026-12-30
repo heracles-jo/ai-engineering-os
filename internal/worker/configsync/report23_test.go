@@ -350,8 +350,9 @@ func TestReport23AnotherDirectoryIsAnotherMemory(t *testing.T) {
 	e.plane.scopes = []*Scope{e.personal}
 	e.plane.publish(e.personal, map[string]string{"z.md": "z\n", "q.md": "Q\n"})
 	e.looks(3)
-	if len(e.syncer.last[e.personal.ID]) == 0 {
-		t.Fatal("nothing is remembered")
+	old := e.remembered()
+	if len(old) < 2 {
+		t.Fatalf("remembered is %v", old)
 	}
 	if err := os.Rename(e.path("personal"), e.path("old")); err != nil {
 		t.Fatal(err)
@@ -366,9 +367,39 @@ func TestReport23AnotherDirectoryIsAnotherMemory(t *testing.T) {
 	}
 	t.Log(e.once())
 	e.syncer.fault = nil
-	if !hit || len(e.syncer.last[e.personal.ID]) > 0 {
-		t.Errorf("a look came to the new directory: %v; remembered are %v", hit, e.syncer.last[e.personal.ID])
+	now := e.remembered()
+	maps.DeleteFunc(now, func(id string, _ string) bool { return old[id] == "" })
+	if _, q := e.syncer.last[e.personal.ID]["q.md"]; !hit || q || len(now) > 0 {
+		t.Errorf("a look came to the new directory: %v; of q.md: %v; remembered of the old one are %v", hit, q, now)
 	}
+}
+
+// remembered are the files that the memory of the looks has, of the revision (sighting) and at any
+// name (past), each with a name it had.
+func (e *env) remembered() map[string]string {
+	out := map[string]string{}
+	add := func(p, id string) {
+		if id != "" {
+			out[id] = p
+		}
+	}
+	for p, s := range e.syncer.last[e.personal.ID] {
+		if add(p, s.id); s.agreed != nil {
+			add(p, s.agreed.id)
+		}
+		if s.past == nil {
+			continue
+		}
+		for q, stamp := range s.past.ids {
+			add(q, stamp.id)
+		}
+		for q, all := range s.past.was {
+			for _, u := range all {
+				add(q, u.stamp.id)
+			}
+		}
+	}
+	return out
 }
 
 // A directory that was held as one nobody could list is added when it can be: what is in it

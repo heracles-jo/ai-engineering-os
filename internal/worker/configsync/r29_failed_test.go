@@ -91,11 +91,13 @@ var failed29 = []struct {
 	{"24", []uint64{762643}, "Linux, 26c6e9b1: what waited below a decided name is renamed to a wholly different name", []string{misjudged, accepted}},
 	{"24", []uint64{780874, 781291, 781690}, "macOS, 26c6e9b1: a refusal that says which name to give the file first", []string{misjudged, newLimit}},
 	{"24", []uint64{145866592843621}, "macOS, a draft of another for the removals of owner decision 39, not this one: asked about a file that is here by another case and cannot be read, and no command ends it", []string{candidate}},
+
+	{"25", []uint64{762280}, "macOS, a draft after 02c7279c: q.md is moved to a name that a command let go of, and that another PC has in another case: main does the same", []string{misjudged, newLimit}},
 }
 
 // The steps of failed29, all of them. A walk is what its steps are: if what makes them
 // changes, a number is another walk, and the old way of making them has to stay (steps23).
-const stepsOfFailed29 = "30eca1ee931d63dc79fe1a1acdcdb1c688445d1c94bc4b7a621fec5fb8cd727b"
+const stepsOfFailed29 = "d6dfc9134ef089dd636c899ee525746ccd623ddfaae7f28e61f45781f1878146"
 
 func TestTheWalksThatFailedPass(t *testing.T) {
 	t.Parallel()
@@ -123,6 +125,8 @@ func TestTheWalksThatFailedPass(t *testing.T) {
 			switch r := rand.New(rand.NewPCG(walk, 23)); f.steps {
 			case "24":
 				steps = steps29(r)
+			case "25":
+				steps = besides29(walk)
 			default:
 				steps = steps23(r, f.steps == "23 early")
 			}

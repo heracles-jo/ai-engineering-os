@@ -18,6 +18,13 @@ import (
 // in it (probe; owner decision 29, item 4): what follows is what the
 // package needs to build, and nothing of it moves a file.
 
+// noWait, list and openRoot: see dirfd_unix.go. To open a name waits for nobody here.
+const noWait = 0
+
+func (t tree) list(dir string) ([]fs.DirEntry, error) { return fs.ReadDir(t.root.FS(), dir) }
+
+func openRoot(dir string) (*os.Root, error) { return os.OpenRoot(dir) }
+
 // pathErr leaves the error as it is: the os.Root follows a link inside
 // the scope, so no error here says that a directory on the way is one.
 func pathErr(err error) error { return err }
@@ -133,7 +140,7 @@ func (t tree) removeLevel(level string, intent func(id, born string) error, outc
 	if err != nil {
 		return false, err
 	}
-	if entries, err := fs.ReadDir(t.root.FS(), level); err != nil || len(entries) > 0 {
+	if entries, err := t.list(level); err != nil || len(entries) > 0 {
 		return false, err
 	}
 	named := func() bool {

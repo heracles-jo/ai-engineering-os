@@ -26,6 +26,33 @@ import (
 // looked at stops the operation (errUnsafePath): it does not lead it to
 // another directory, inside the scope or out of it.
 
+// Whatever has a name may be a pipe by the time it is opened, and to open one waits until somebody
+// writes to it, which stops the Worker without a word. So a file is opened with noWait and judged
+// by its handle (readOpen), and a directory as one and nothing else (list, openRoot, dirAt).
+const noWait = unix.O_NONBLOCK
+
+// list is what is in the directory dir of the scope ("." for the top), by name. No link leads to
+// it; where something else has the name, that is errUnsafePath.
+func (t tree) list(dir string) ([]fs.DirEntry, error) {
+	if !fs.ValidPath(dir) {
+		return nil, &fs.PathError{Op: "readdir", Path: dir, Err: fs.ErrInvalid}
+	}
+	t.way = nil // this looks, and changes nothing
+	fd, err := t.dirAt(dir)
+	if err != nil {
+		return nil, pathErr(err)
+	}
+	f := os.NewFile(uintptr(fd), path.Join(t.root.Name(), dir))
+	defer f.Close()
+	entries, err := f.ReadDir(-1)
+	slices.SortFunc(entries, func(a, b fs.DirEntry) int { return strings.Compare(a.Name(), b.Name()) })
+	return entries, err
+}
+
+// openRoot is os.OpenRoot of a directory and of nothing else: with a slash at the end the system
+// refuses whatever is none, and does not wait for a pipe. The root's name has it too (rootName).
+func openRoot(dir string) (*os.Root, error) { return os.OpenRoot(dir + "/") }
+
 // dirAt opens the directory dir of the scope ("." for the top) and
 // returns its handle. Where t proves the way to dir (through), each level
 // is judged on the handle it was opened by, from the handle of the level
@@ -578,7 +605,7 @@ func (t tree) probe() (err error) {
 		err = unix.Mkdirat(top, name, 0o700)
 	}
 	if err != nil {
-		return &noWorkspace{t.root.Name() + "/" + tmpDir, err}
+		return &noWorkspace{rootName(t.root) + "/" + tmpDir, err}
 	}
 	fd, err := unix.Openat(top, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
