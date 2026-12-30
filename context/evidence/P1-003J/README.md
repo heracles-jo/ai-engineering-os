@@ -156,6 +156,412 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 리뷰 24차 (`b0c4ed9`, 2026-12-30)
+
+구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. 이 수정(`3e3a5fc`, `4994638`, `06e4036`, `c20f26b`, `26c6e9b`, `a4cd381`, `02c7279`, `644beed`, `b0310fd`, `91f076e`)을 본 reviewer는 아직 없고, 여기서 닫은 finding도 없다.
+
+| reviewer | 판정 | 무엇 |
+|---|---|---|
+| Antigravity CLI | `b0c4ed9`에 **FAIL** | 새 지적 R24-H1(high), R24-M1, R24-M2(medium), R24-L1, R24-L2, R24-L3(low). 열린 채인 것: R12-M1 (b), R17-M2, R9-M4. 닫은 것: R23-H1, R23-H2, R23-H3, R23-M1, R23-M2, R23-L1, R23-L2 |
+| Claude(새 문맥) | `b0c4ed9`에 **FAIL** | 새 지적 M24-1, M24-2(medium), L24-1, L24-2(low). 열린 채인 것: R9-M4. 닫은 것: M23-1, M23-2, L23-1, L23-2 |
+
+심각도는 그 보고의 것이고 고치지 않았다. 무엇을 왜 고쳤는지, 23차가 바꾼 전제와 그것에 기대는 자리의 표, 버린 길, 값은 [ADR-037](../../../docs/adr/ADR-037.md) "24차 리뷰의 지적과 규칙"에 있다.
+
+### 고치기 전에: 걸음을 넓히고 어느 씨가 무엇을 찾는지 보았다
+
+23차의 걸음은 네 지적 가운데 하나도 찾지 못했다. 묻지 않았거나 만들지 않은 것이 있었다. 제품 code를 고치기 앞에 걸음에 넣은 것: 기다리는 이름의 **아래**로 옮긴다(목록을 다시 읽을 수 있게 된 directory, 표시된 directory), 풀고 나서 look 없이 옮긴다, 명령이 어느 걸음에서 실패하거나 멈추거나 기록을 쓰지 못한다(hard link가 있는 채로), 읽을 수 없는 여느 파일, **대소문자를 가르지 않는 volume**(전에는 Linux에서만 돌았다). 같은 씨가 전의 걸음과 다른 이력이 되었다.
+
+그 걸음 4,000개(씨 1–4000, Linux)를 `b0c4ed9`의 제품 code, 고침을 모두 넣은 것, 고침을 하나씩 뺀 것에서 돌렸다. 여기의 고침은 **시제품**(저장소 밖의 사본)이다. 어느 씨가 결함을 찾았다는 것은 셋이 다 참이라는 뜻이다: `b0c4ed9`에서 실패하고, 고침을 모두 넣으면 통과하고, 그 고침만 빼면 다시 실패한다.
+
+| 결함 | 찾은 씨 |
+|---|---|
+| R24-H1 | Linux에서는 나올 수 없다(대소문자를 가르지 않는 volume이 든다). macOS에서 `b0c4ed9`의 걸음 700개(씨 1–700)를 돌렸고 이것을 찾은 씨는 없다. 표 시험 `TestR24ADirectoryAtANameIsNotItsFile`이 찾는다 |
+| R24-M1 | 1524 |
+| M24-1 | 스물아홉: 196, 234, 269, 700, 742, 767, 795, 803, 931, 1146, 1454, 1709, 1826, 2057, 2145, 2472, 2528, 2577, 2717, 2811, 2849, 3050, 3126, 3243, 3440, 3512, 3519, 3674, 3677 |
+| M24-2 | 열여섯: 34, 337, 367, 864, 908, 1162, 1164, 1495, 1575, 2040, 2042, 2257, 3061, 3605, 3693, 3999 |
+| R24-L1 | 스물: 119, 422, 816, 945, 1204, 1823, 1873, 2003, 2130, 2567, 2672, 2766, 2963, 3052, 3254, 3270, 3337, 3703, 3879, 3949 |
+| 표시된 directory 아래(고친 agent가 찾았다) | 걸음은 찾지 못했다: Linux의 씨 1–8000에 없다. 표 시험 `TestReport24WhereAFileOfTheScopeMayBeMoved`와 `TestReport24ARemovalIsAskedAboutOnce`가 찾는다 |
+| 읽을 수 없는 둘째 이름(고친 agent가 찾았다) | 3358, 3508. 시제품에는 이 고침이 없어 거기서도 실패했다. 마지막 code에서는 둘 다 통과한다 |
+
+`b0c4ed9`에서는 4,000개 가운데 68개가 실패했다. 하나씩 빼어 갈라 보면 예순여섯이 위의 표에 있고(1 + 29 + 16 + 20), 나머지 둘이 3358과 3508이다.
+
+### 더 찾은 것
+
+어느 reviewer도 보고하지 않은 것이다. 고친 agent가 찾았다.
+
+| 무엇 | 어떻게 찾았나 | `72c3912` | main | 시험 |
+|---|---|---|---|---|
+| 표시(`uncertain`)가 있는 directory 아래로 옮기고 rename으로 저장하면, Worker가 도는 동안에도 지움만 나갔다 | "파일이 어디로 갈 수 있는가"를 자리 29 × 이력 16으로 만든 표 | 같다 | 표시가 없다. 가장 가까운 이력에서는 둘 다 나간다 | `TestReport24WhereAFileOfTheScopeMayBeMoved`, `TestReport24ARemovalIsAskedAboutOnce`. 걸음은 찾지 못했다(위의 표) |
+| 보류된 파일의 둘째 이름을 look이 읽지 못하는 동안 첫 이름을 지우고, 다시 읽을 수 있게 하면 보류되던 내용이 나갔다 | 넓힌 걸음(씨 3358, 3508). 고침을 모두 넣은 시제품에서도 실패했다 | 같다 | 나간다 | `TestReport24AnotherNameThatCannotBeRead` |
+
+첫째의 남은 것, 곧 Worker가 **멈춘 동안** 옮기고 고친 것은 닫지 못했다(ADR-037 한계 28 (사)). 닫으려면 표시가 붙을 때 그 아래에 무엇이 있었는지를 장부에 적어야 하고, 그것은 새 저장 형식이다. 2026-12-30에 소유자에게 물었다 (그 뒤의 답: [소유자 결정 39](../../audits/2026-12-30_OWNER_DECISION_39.md)와 보충). `TestTheLimitsOfDecision38AsTheyAre`에 "no decision"으로 지금의 동작 그대로 있다.
+
+셋째는 고치지 않고 적었다. 도는 동안 `q.md`를 기다리는 이름으로 옮기고, look이 지나갈 때 `q.md`에 다른 것이 있었고, 그것을 치우면 지움만 나간다. 두 꼴이다(ADR-037 한계 28 (아)와 (자)). 보류된 이름 위로 옮긴 것은 main `603b33a`도 지움만 내보낸다. 그 다른 철자나 그 아래로 옮긴 것은 main에서 지움과 새 파일이 함께 나가고 **이 PR에서 지움만 나간다**: 옮긴 자리마다의 표가 ADR에 있다. 고친 agent는 처음에 보류된 이름 위로 옮긴 것만 재고 "이 PR이 만든 것이 아니다"고 조정 agent에게 보고했고, 나머지 자리를 재고 고쳐 보고했다. 조정 agent가 (아)를 닫는 조건 하나를 넣으라고 했고, 사본에서 그가 든 해를 먼저 시험하자 여느 지움 둘을 물었다. 그래서 그가 정한 대로 넣지 않았다. (자)에는 새 규칙이 든다. 둘 다 BL-318에 있다. 2026-12-30에 소유자에게 물었다 (그 뒤의 답: [소유자 결정 39](../../audits/2026-12-30_OWNER_DECISION_39.md)와 보충).
+
+걸음은 이 이력을 전부터 만들었지만 묻지 않았다: `q.md`에 무엇이든 놓이면 그 물음을 통째로 거두었다. 이제 look이 지나간 그 두 꼴만 거두고 이름을 붙여 센다. look이 지나가지 않았거나, 이미 물은 뒤이거나, directory만 있다 없어진 것은 묻는다(`TestTheWalksAskWhereSomethingElseStoodAtTheOldName`: 꼴마다 Worker가 잊게 하면 걸음이 잡는다).
+
+고치다가 만들고 고친 것도 있다. 둘째의 첫 고침은 대소문자를 가르지 않는 volume에서, 다른 이름이 하나 더 있는 기다리는 `d/H.md`를 revision의 `d/h.md`의 "둘째 이름"으로도 읽었다: `d/h.md`가 `uncertain`이 되고 어느 명령도 끝내지 못했다. commit하기 앞의 전체 실행(macOS)에서 걸음이 찾았다(씨 184186038454288, `b0c4ed9`는 통과한다). 기다리는 파일 자신이므로 묻지 않는다: `TestReport24AnotherCaseOfAWaitingFileIsNoSecondName`(고침이 없으면 macOS에서 여섯 줄이 모두 실패한다). 그 고침이 또 하나를 만들었다: revision의 directory 자리에 symbolic link가 있으면 철자를 물을 수 없고, 그 look 전체가 실패했다. commit `4994638`의 전체 실행(Linux)에서 있던 시험 셋이 잡았다(`TestNothingIsDoneThroughALink`, `TestR17AKnownNameBelowWhatIsNoDirectory`, `TestR19AFileRemovedElsewhereIsHeldWhateverHidesIt`: 28줄 실패). `06e4036`이 고쳤다: 다른 철자임을 **아는** 때만 뺀다. `4994638`의 실행은 결과로 세지 않는다.
+
+둘째에 따라 status의 글 하나를 고쳤다: 읽을 수 없는 동안 그 이름은 `uncertain`으로 보이는데 "no plain file"이라고만 했다. 이제 "no plain file or cannot be read"다. 다시 읽을 수 있고 내용이 revision의 것이면 표시가 저절로 끝난다.
+
+### 새 시험을 앞의 code에 넣어 본 것
+
+새 시험을 `b0c4ed9`와 `72c3912`의 제품 code에 넣어 돌렸다. 거기 없는 이름만 바꿔 적었다.
+
+칸은 통과한 줄 / 실패한 줄이다(가장 안쪽의 줄만 센다). 아래의 표는 `06e4036`의 시험이고 거기서는 모두 통과한다: Linux 969, macOS 465. `c20f26b`와 `26c6e9b`에서 더하거나 줄이 는 시험은 다음 표에 있다.
+
+| 시험 | `b0c4ed9`, Linux | `72c3912`, Linux | `b0c4ed9`, macOS | `72c3912`, macOS |
+|---|---|---|---|---|
+| `TestDecision38ACommandEndsNoOtherHold` | 32 / 0 | 31 / 1 | - | - |
+| `TestDecision38ACommandThatFailsChangesNoHold` | 348 / 72 | 299 / 27 | - | - |
+| `TestReport23ARemovalInTheLookThatListsADirectoryAgain`(고친 기대) | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| `TestReport23AddADirectoryWithLinks`(고친 시험) | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| `TestReport23WhatACommandNames`(고친 글) | 2 / 1 | 1 / 2 | 건너뜀 | 건너뜀 |
+| `TestR24ADirectoryAtANameIsNotItsFile`(R24-H1) | 30 / 0 | 8 / 22 | 22 / 8 | 16 / 14 |
+| `TestReport24ADirectoryWhereAFileWasInConflict`(R12-M1 (b)) | 3 / 0 | 1 / 2 | 3 / 0 | 1 / 2 |
+| `TestReport24ARemovalIsAskedAboutOnce`(M24-2) | 0 / 3 | 0 / 3 | 0 / 3 | 0 / 3 |
+| `TestReport24AddAllAsksAgainOfWhatIsLeft`(R24-L1) | 0 / 1 | 0 / 1 | 건너뜀 | 건너뜀 |
+| `TestReport24AddOfAnotherNameThatNoLookHasSeen`(R24-M1) | 3 / 9 | 6 / 6 | 2 / 6 | 2 / 6 |
+| `TestReport24AnotherCaseOfAWaitingFileIsNoSecondName`(이웃) | 6 / 0 | 6 / 0 | 6 / 0 | 6 / 0 |
+| `TestReport24AnotherNameThatCannotBeRead` | 0 / 4 | 0 / 4 | 0 / 4 | 0 / 4 |
+| `TestReport24ResolvedAndMoved`(M24-1) | 16 / 4 | 20 / 0 | 16 / 4 | 20 / 0 |
+| `TestReport24TwoNamesThatCannotBeReadForAWhile`(이웃) | 4 / 0 | 4 / 0 | 4 / 0 | 4 / 0 |
+| `TestReport24WhatIsNotAskedAbout`(이웃) | 14 / 0 | 14 / 0 | 14 / 0 | 14 / 0 |
+| `TestReport24WhatIsNotHereIsSaidToBeNotHere`(L24-2) | 0 / 1 | 0 / 1 | 0 / 1 | 0 / 1 |
+| `TestReport24WhereAFileOfTheScopeMayBeMoved`(M24-2, 표시된 directory 아래) | 386 / 78 | 291 / 173 | 258 / 78 | 238 / 98 |
+| `TestTheLimitsOfDecision38AsTheyAre` | 44 / 2 | 37 / 7 | 32 / 2 | 31 / 2 |
+
+`TestDecision38ACommandThatFailsChangesNoHold`의 줄 수가 build마다 다른 것은 실패시킬 걸음의 수가 다르기 때문이다.
+
+`c20f26b`의 새 시험과 줄이 는 시험이다. `c20f26b`에서는 모두 통과한다: Linux 322, macOS 217.
+
+| 시험 | `b0c4ed9`, Linux | `72c3912`, Linux | `b0c4ed9`, macOS | `72c3912`, macOS |
+|---|---|---|---|---|
+| `TestReport24ADecidedRemovalAndWhatComes` | 24 / 12 | 29 / 7 | - | - |
+| `TestReport24ADecidedRemovalGoesWithTheNewName`(705599) | 0 / 1 | 1 / 0 | - | - |
+| `TestReport24MineOfOneOfTwoDirectories` | 1 / 0 | 0 / 1 | - | - |
+| `TestReport24MineWhereNothingIs` | 20 / 0 | 15 / 5 | 17 / 1 | 17 / 1 |
+| `TestReport24MineWhereNothingIsInTheSharedDirectory` | - | - | 1 / 0 | 1 / 0 |
+| `TestReport24MineWhereNothingIsThatFails` | 1 / 0 | 1 / 0 | 0 / 1 | 0 / 1 |
+| `TestR24WhatIsKnownOfAFileThatIsGone` | 154 / 54 | 102 / 106 | 114 / 42 | 108 / 48 |
+| `TestTheLimitsOfDecision38AsTheyAre` | 53 / 2 | 47 / 8 | 39 / 2 | 39 / 2 |
+
+통과하는 줄은 달라지지 않아야 하는 이웃이거나 한계를 지금대로 적은 것이다.
+
+### 기대를 바꾼 있던 시험
+
+- `TestReport23ARemovalInTheLookThatListsADirectoryAgain`은 M24-2가 적는 것을 **옳은 것으로** 적고 있었다: 목록을 다시 읽을 수 있게 된 바로 그 look에 지운 `k.md`는 묻지 않고 나간다. 그때의 까닭은 "directory가 다시 읽힌 것은 아무것도 온 것이 아니다"였다. 틀렸다. 그 look은 안의 파일을 모두 처음 보고, 그 가운데 어느 것이 옮겨 온 `k.md`인지 가를 것이 없다. 지움을 보내면 다른 PC가 내용을 잃을 수 있고, 한 번 묻는 것은 명령 하나의 값이다. 그래서 이제 `k.md`를 한 번 묻고, `--mine` 하나로 나가며, **그다음 look에서 지운 `l.md`는 묻지 않고 나간다**를 본다.
+- `TestReport23AddADirectoryWithLinks`(R24-L3)는 link가 기다리는 파일의 것이 아니어서 R23-L2를 보지 않았다. 이제 기다리는 파일의 link다: look 앞에는 거절되고 아무것도 바뀌지 않으며, look 뒤에는 그 이름만 제 파일이 된다.
+- `TestReport23WhatACommandNames`의 `--theirs H.md` 줄: 거절인 것은 같고 글이 달라졌다. 전에는 "it is held back"이었고 이제 놓지 않는 까닭과 기다리는 이름(`h.md`)을 말한다. 보류가 그대로인지도 본다.
+- `TestDecision38ACommandThatFailsChangesNoHold`에 look이 아직 보지 않은 hard link와 명령 둘을 더했고, 실패한 명령 뒤에 link가 그대로인지도 본다.
+
+### 고친 걸음의 물음
+
+걸음의 물음(`r29_walk_test.go`)을 바꾼 것과 까닭이다. 덜 묻게 된 것마다, 바로 곁의 진짜 결함을 심으면 그래도 잡는다는 시험이 `r29_judge_test.go`에 있다.
+
+| 무엇 | 까닭 | 곁의 결함을 심은 시험 |
+|---|---|---|
+| 덜: 명령 뒤에 같은 이름의 다른 철자가 새로 정할 것이 되었으면 "나간다"를 묻지 않는다(씨 1778) | 명령이 끝낸 뒤에 생긴 일이다 | 새로 정할 것이 없을 때 |
+| 덜: 다른 곳의 둘째 이름은 목록을 읽을 수 없는 directory 안의 것에 대해 아무 말도 하지 않는다(1145) | status는 거기서 보류를 말할 수 없다 | 그 directory를 읽을 수 있을 때 |
+| 덜: 읽을 수 없는 파일을 새 이름으로 옮겼고 그 이름에서 아무것도 기다리지 않으면 지움이 나간다 | "승인을 기다리는 것" 20의 (b)이고 소유자 결정 36 ■ 2-2의 것이다 | 그 이름이 보류일 때. **처음 고친 물음은 이것을 숨겼고 심은 시험이 잡았다** |
+| 덜: 이미 나열한 directory에 새로 생긴 파일은 `add --all`이 놓는다(216, macOS) | 여느 새 파일이다 | 나열하지 못한 directory일 때 |
+| 덜: 대소문자를 가르지 않는 volume에서 `h.md`를 적은 명령은 `H.md`로 있는 그 파일도 놓는다(183, 192, macOS) | 한 파일이다 | 가르는 volume일 때 |
+| 덜: 걸음의 끝에 기다리는 것을 손으로 밖에 옮기는 것은 `add --all`이 "옮기라"고 한 때만이다(1246, 1198, 1724) | 명령이 말하는 길을 그대로 밟는다 | `TestTheWalksMoveOutWhatTheCommandSays` |
+| 덜: directory의 목록을 읽을 수 없는 동안에도 그 안의 hard link를 안다. 멈춘 명령은 다음 look 뒤에 판정한다. `--theirs`가 다루는 이름의 link는 갈라져도 된다 | 그 순간에는 볼 수 없거나 아직 끝나지 않았다 | link가 갈라진 채 남을 때 |
+| 묻지 않는다: Worker를 다시 시작한 뒤 표시된 directory 아래의 것 | 한계 28 (사)다. 닫지 못했고 물었다 | 도는 동안일 때 |
+| 묻지 않는다: rename으로 저장하고 look 전에 옮긴 것 | 한계 28 (다)다. 23차부터 그랬다 | look이 보았을 때 |
+| **더**: `q.md`에 다른 것이 놓여도 묻는다. 거두는 것은 한계 28 (아)·(자)의 두 꼴뿐이다 | 전에는 무엇이든 놓이면 묻지 않았다. 그래서 (아)·(자)를 걸음이 아니라 손으로 찾았다 | `TestTheWalksAskWhereSomethingElseStoodAtTheOldName` |
+| 덜: 제 이름으로 기다리던 파일을 완전히 다른 이름으로 옮기면 나간다(5256): `m/s.md/s.md`에서 `m/S.md`로. 전에는 둘째 이름(hard link)만 그렇게 보았다 | 결정 38 ■ 2의 ①이다. status가 옛 이름을 기다린다고 말했고, 기다리는 어느 이름도 새 이름을 덮지 않을 때만이다. `72c3912`와 `b0c4ed9`도 같다 | 옛 이름의 말을 Worker가 앞서 잃었을 때 |
+| 덜: `q.md`에 새로 둔 파일이 나간 것은 지움이 아니다(255 등 열여덟) | 여느 저장이다. 앞의 줄을 고치다가 물음이 넓어져 드러났다 | `TestTheWalksAskWhereSomethingElseStoodAtTheOldName` |
+| **더**: 됐다고 말한 명령이 정말 했는가, 실패한 명령이 보류나 link를 바꾸었는가, 멈춘 뒤 link가 갈라졌는가, 양쪽이 고친 내용이 어디로 갔는가, `--mine q.md`가 `q.md`를 옮긴 것까지 놓지 않는가 | R24-M1과 M24-1이 걸렸어야 하는 물음이다 | 저마다 있다 |
+
+### 마지막 걸음의 열
+
+`06e4036`에서 쓴 적이 없는 씨로 걸음을 돌렸다: Linux 700001–712000에서 11,996 통과 4 실패, macOS 720001–722000에서 1,994 통과 6 실패. 그 위의 전체 실행은 통과했다(Linux configsync 8,538, macOS 7,402). **그 실행들은 이 PR의 결과로 세지 않는다**: 뒤에 제품 code가 바뀌었다. `-race`와 mutation은 그때 돌리기 전에 멈췄다. 열을 모두 모은 뒤에 가르고 한 번에 고쳤다. 어느 reviewer도 이것을 보고하지 않았다.
+
+| 씨 | volume | 가장 짧은 이력 | 무엇인가 | 다른 build |
+|---|---|---|---|---|
+| 705599 | Linux | `h.md`에서 양쪽이 만나 충돌한다. `H.md`로 옮긴다. look. `--mine h.md`. 그 파일에 `d/H.md`라는 둘째 이름을 준다. look. `add --all` | **이 PR의 회귀**, 잃는 것은 없다. 이미 정한 지움을 또 묻고, 그래서 뒤의 명령이 끝나지 않는다. ADR의 (a) | `b0c4ed9`도 같다. `72c3912`와 main은 묻지 않는다 |
+| 720481, 720848, 720901, 721524, 721860 | macOS | 예(721524): `h.md`를 `H.md`로. 다시 시작. `k.md`를 고치고 `K.md`로 | **이 PR의 회귀**, 잃는 것은 없다. 고친 파일이 대소문자만 다른 이름으로 여기 있는데 지움으로 묻고, `--mine`도 받지 않아 나갈 길이 없다. ADR의 (b) | `b0c4ed9`는 셋(720901, 721524, 721860)에서 그렇고 둘은 통과한다(24차의 수정이 넓혔다). `72c3912`와 main은 묻지 않는다 |
+| 720419 | macOS | `d`를 `D`로. look이 멈춘다. `D/k.md`를 지운다 | 묻는 것은 한계 29의 값이다. **물어 놓고 `--mine`을 거절하는 것이 회귀**다. ADR의 (c) | `b0c4ed9`도 같다. `72c3912`와 main은 묻지 않는다 |
+| 705797 | Linux | 충돌한 `h.md`를 `H.md`로, look, 다시 `h.md/s.md`로 옮긴다. `--mine h.md` | 걸음의 물음이 틀렸다. 충돌한 이름에 생긴 directory에 `--mine`은 지움만 말하고 안의 것은 놓지 않는다: status가 그 이름을 계속 보인다 | 넷 다 같다 |
+| 706180 | Linux | `d/h.md`를 `D/H.md`로. `d/h.md`에 directory를 만든다. `D`를 나열할 수 없게 한다. look. `D/H.md`를 `d/h.md/s.md`로 | 기다리던 내용이 나간다. **받아들여지지 않은 이웃**이고 한계 41의 새 줄이다. 2026-12-30에 소유자에게 물었다 (그 뒤의 답: [소유자 결정 39](../../audits/2026-12-30_OWNER_DECISION_39.md)와 보충) | 넷 다 나간다 |
+| 707327 | Linux | `d/h.md`에 둘째 이름 `d/l.md`를 준다. `q.md`를 `d/h.md`로 옮긴다. `d`를 `D`로 | 걸음의 물음이 이름의 대소문자를 따라가지 않았다. 이력은 한계 41의 "둘째 이름을 주고 첫 이름에 다른 파일을 두었다"이고, 소유자에게 물은 것이다. 받아들여진 것이 아니다 | 넷 다 나간다 |
+
+세 고침을 넣은 **시제품**에서 걸음을 다시 돌렸다: Linux 700001–712000 12,000 통과, macOS 720001–722000 2,000 통과, Linux 1–4000에서 3,999 통과 1 실패(씨 1619). 이것은 시제품의 것이고 마지막 code의 것은 아래에 있다. 1619의 가장 짧은 이력은 이렇다: 기다리는 `h.md`에 둘째 이름 `x.md`를 주고, look이 보기 전에 `h.md`를 `y.md`로 바꾼다. 둘 다 나간다. 제품의 결함이 새로 생긴 것이 아니라, 705797의 물음을 고치며 걸음이 더 묻게 되어 드러났다. 네 build가 두 volume에서 같다. 새 이름만 보면 결정 38 ■ 2의 ①이지만 둘째 이름은 이름 바꾸기가 아니다. 한계 41의 새 줄 둘(첫 이름을 지운 것과 바꾼 것)이고, 2026-12-30에 소유자에게 물었다 (그 뒤의 답: [소유자 결정 39](../../audits/2026-12-30_OWNER_DECISION_39.md)와 보충). 제품은 고치지 않았다.
+
+세 고침과, 묻기 전에 알아야 하는 것의 목록과 표, `--mine`이 지움이 되는 때의 표는 ADR-037 "24차 리뷰의 지적과 규칙"에 있다. 새 시험은 `report24_asks_test.go`다. 회귀 일곱의 뿌리는 하나다: 지움을 묻는 때를 넓히면서, 묻지 않아도 되는 까닭을 모두 적지 않았고, 물음에 답할 수 있는지를 두 volume에서 보지 않았다. 그래서 이번에는 까닭을 표로 적고 줄마다 시험했다.
+
+걸음의 물음도 넷 바꿨다. 저마다 바로 그 이력만 거두고 제 이름으로 세며, 바로 곁의 결함을 심은 시험이 있다(`TestTheWalksLetOffASecondNameAHiddenOneAndADirectoryThatCame`).
+
+| 무엇 | 까닭 | 곁의 결함을 심은 시험 |
+|---|---|---|
+| 덜: 둘째 이름이나 완전히 다른 이름은 그 directory의 대소문자가 바뀌어도 그 이름이다(707327) | 한계 41의 줄이다. "asked of the owner"로 따로 센다 | look이 두 이름을 다 보았는데 Worker가 둘째의 말을 잃었을 때 |
+| 덜: 나열할 수 없는 directory의 `D/H.md`에서, 나열된 `d/h.md/` 안으로 옮긴 것은 나간다(706180). 옮길 때 `d/h.md`가 장부에서 기다리고 있을 때만이다 | 한계 41의 새 줄이다. 따로 센다 | 그 이름의 말을 Worker가 잃었을 때. `D`를 나열할 수 있었을 때 |
+| 덜: 둘째 이름을 주고, look이 보기 전에 첫 이름을 완전히 다른 이름으로 바꿨으면 두 이름이 다 나간다(1619) | 한계 41의 새 줄이다. 따로 센다 | look이 둘째 이름을 보았는데 Worker가 그것을 잃었을 때. 아무도 주지 않은 셋째 이름이 있을 때 |
+| 덜: directory가 생긴 충돌한 이름에 `--mine`을 하면 아무것도 나간다고 기대하지 않는다(705797). **그리고 더**: 안의 것을 놓은 것으로 치지 않는다 | ADR-037의 `--mine` 표다 | 안의 것이 나갈 때 |
+
+### 그다음 걸음의 셋
+
+`c20f26b`에서 쓴 적이 없는 씨로 다시 돌렸다: Linux 730001–742000에서 11,997 통과 3 실패(730172, 731922, 732875), macOS 750001–752000에서 2,000 통과. **이것도 이 PR의 결과로 세지 않는다**: 뒤에 제품 code가 바뀌었다. 전체 실행, `-race`, mutation은 그 commit에서 돌리지 않았다. 어느 reviewer도 셋을 보고하지 않았다.
+
+| 씨 | 가장 짧은 이력 | 무엇인가 | 다른 build |
+|---|---|---|---|
+| 732875 | `h.md`가 기다린다. `q.md`를 `H.md/q.md`로 옮기고 rename으로 저장한다. 다른 파일의 `--mine`. `add h.md` | **이 PR의 회귀. `q.md`의 지움만 묻지 않고 나갔다**(내용은 이 PC의 `H.md/q.md`에 있다). 먼저 한 명령이 준 보류를 다음 명령이 look이 본 것으로 읽었다. ADR의 (d). 고쳤다 | `b0c4ed9`도 같다: 23차가 만들었다. `72c3912`는 `add`를 거절한다. main은 둘 다 내보낸다 |
+| 730172 | 충돌한 `k.md`. `K.md`를 손으로 만든다. 다른 PC들도 같은 내용의 `K.md`를 갖는다. 읽을 수 없는 `k.md`에 둘째 이름 `H.md`를 준다 | 나가는 것도 잃는 것도 없다. 제자리에 있는 `K.md`가 보류로 보이고 명령이 하나 더 든다. **이 PR이 만든 값**이다: 한계 29 (사). 고치지 않았다. 2026-12-30에 소유자에게 알렸다 | `b0c4ed9`, `72c3912`: `add --all` 하나. main: `--mine k.md` 하나 |
+| 731922 | `d/h.md/s.md`에 표시가 있다. `d/h.md/`를 치우고 파일 `d/h.md`를 둔다 | 전부터의 것이다. 끝내는 길이 있는데 거절하는 글이 다른 것을 가리켰다. 글만 고쳤다. 한계 42 (가) | `b0c4ed9`, `72c3912`가 같다. main은 표시가 없지만 물음이 없는 꼴에서 같이 갇힌다 |
+
+732875를 고치기 앞에 표를 만들었다(`TestR24TwoCommandsBeforeALook`): Linux 120줄에서 `c20f26b`와 `b0c4ed9`가 같은 스무 줄에서 실패하고 고친 사본은 하나도 실패하지 않는다. macOS의 60줄은 고치기 앞뒤에 다 통과한다: 곁의 `H.md`가 그 volume에서는 `h.md` 자신이다.
+
+730172는 읽을 수 없는 둘째 이름의 고침(위의 "더 찾은 것" 둘째)이 만들었다. 그 고침을 거두면 무엇이 되는지 사본에서 돌려 견주었다.
+
+| 사본 | 730172 | 3358, 3508 | `TestReport24AnotherNameThatCannotBeRead` |
+|---|---|---|---|
+| 고침을 둔다 | 명령 하나가 더 든다 | 통과 | 통과 |
+| 고침을 거둔다 | 통과 | 둘 다 실패: 보류되던 내용이 나갔고 status가 보이지 않는다 | 넷이 모두 실패(두 volume) |
+
+그래서 고침을 두고 730172를 값으로 적었다.
+
+걸음의 물음을 둘 더 바꿨다. 시험은 `TestTheWalksDoWhatTheCommandsSayAndThenAsk`다.
+
+| 무엇 | 까닭 | 곁의 결함을 심은 시험 |
+|---|---|---|
+| 덜: 다른 철자에 표시가 있는 이름은 revision의 파일로 제자리에 있으면서 보류로 보여도 된다(730172). **그 대신** 걸음의 끝에 `--mine`과 `add --all`을 하고, 그 뒤에는 묻는다 | 한계 29 (사)다. 제 이름으로 센다 | 두 명령이 끝내지 않을 때. 어느 철자에도 표시가 없을 때 |
+| 덜: 명령이 "`<이름>`은 여기 파일이다"라고 거절하면 걸음의 끝에 그 글을 그대로 따라 한다(731922). **그 대신** 기다리는 것이 없고 옮긴 파일의 byte가 그대로인지 묻는다 | 한계 42 (가)다. 제 이름으로 센다 | 따라 했는데 기다리는 것이 남을 때. 옮긴 파일의 내용이 바뀌었을 때 |
+
+`26c6e9b`의 새 시험을 앞의 code에 넣어 본 것이다(통과한 줄 / 실패한 줄). `26c6e9b`에서는 모두 통과한다: Linux 133, macOS 72.
+
+| 시험 | `b0c4ed9`, Linux | `72c3912`, Linux | `b0c4ed9`, macOS | `72c3912`, macOS |
+|---|---|---|---|---|
+| `TestR24TwoCommandsBeforeALook`(732875) | 100 / 20 | 75 / 45 | 60 / 0 | 10 / 50 |
+| `TestReport24AddAllBeforeALook`(한계 42 (나)) | 4 / 0 | 3 / 1 | 4 / 0 | 3 / 1 |
+| `TestReport24MineBesideAnotherIsAskedAboutOnce`(한계 29 (바)) | 1 / 0 | 0 / 1 | - | - |
+| `TestReport24AFileAtTheNameOfADirectory`(731922) | 0 / 8 | 0 / 8 | 0 / 8 | 0 / 8 |
+
+마지막 줄은 글을 그대로 보므로 앞의 build에서 모두 실패한다. 갇히는 상태 자체는 네 build에 있고 한계 42에 build마다 적었다. `72c3912`가 첫 줄에서 더 실패하는 것은 732875가 아니라 제자리의 것(M24-2의 꼴)이다: 24차의 규칙이 없다. "마지막 걸음의 열"의 표들은 `26c6e9b`에서 다시 돌렸고 줄마다 같다.
+
+### `26c6e9b`의 걸음의 다섯
+
+쓴 적이 없는 씨로 다시 돌렸다: Linux 760001–772000에서 11,998 통과 2 실패, macOS 780001–782000에서 1,997 통과 3 실패. 고치기 앞에 다섯을 모두 가렸다. **제품 code는 고치지 않았다.** 어느 reviewer도 이것을 보고하지 않았다. 여느 이력으로 만들어 네 build에서 돌렸다(762643과 760865는 `c20f26b`에서도: 같다. macOS의 셋은 `c20f26b`에서 돌리지 않았다).
+
+| 씨 | 가장 짧은 이력 | `26c6e9b`, `b0c4ed9`, `72c3912` | main | 무엇인가 |
+|---|---|---|---|---|
+| 762643 (Linux) | 충돌한 `d/h.md`를 `d/h.md/s.md`로. look. `--mine d/h.md`. `D/h.md`로, 이어서 `d/H.md`로 | 나간다. 한 번에 바꿔도 같다 | 나간다 | 결정 38 ■ 2의 ①. 걸음의 물음은 look 사이의 이름 바꾸기를 하나만 알았다 |
+| 〃, `--mine` 없이 | 같다 | 기다린다 | 기다린다 | 그 class의 말이 서 있다 |
+| 〃, 충돌이 아니라 보류만 | `d/h.md/s.md`를 `d/H.md`로 | `26c6e9b`와 `b0c4ed9`는 기다린다. `72c3912`는 나간다 | 나간다 | 23차의 규칙이다 |
+| 760865 (Linux) | `M/s.md/x.md`의 지움을 적용하다 멈췄고, 사용자가 `M/s.md`를 지웠다 | scope가 기다린다(멈춘 자리 38곳 가운데 같은 10곳) | 저절로 끝난다(7곳 모두) | W4다(ADR-037). RECOVERY의 "scope를 옆으로 옮기고 새로 받는다"가 기다리는 10곳에서 끝낸다(나머지 28곳은 저절로 끝나 따라 할 것이 없다. 앞 판의 "38곳 모두에서"는 정확하지 않았다). 걸음의 끝이 그 길을 밟지 않았다. 60935와 같은 꼴이다. 소유자 결정 39 ■ 4가 결정 36의 항목 13에 든다고 확인했다 |
+| 781291, 781690 (macOS) | 읽을 수 없는 보류된 `h.md`. 다른 PC의 `h.md`가 온다. `H.md`로 바꾸고 읽을 수 있게 한다 | `h.md`로 되돌려야 나간다 | 같다 | 한계 42 (다). 거절하는 글이 말하는 길을 걸음이 밟지 않았다. 24차의 표시는 어느 글이 보이는지만 바꾼다 |
+| 780874 (macOS) | 충돌한 `h.md`를 `H.md`로. 다시 시작. `--mine h.md`. 같은 내용의 `m/s.md`가 새로 기다린다 | 다시 묻고, `h.md`로 되돌려야 `--mine`이 된다 | 묻지 않고 `H.md`를 보낸다 | 한계 29 (아). 이 PR이 만들었고 `72c3912`부터다. 2026-12-30에 소유자에게 알렸다 |
+
+걸음의 물음을 셋 고쳤다. 저마다 제 이름으로 세고, 심은 결함의 시험은 `TestTheWalksFollowTwoRenamesARefusalAndTheRunbook`이다. 고친 물음으로 그 다섯 씨가 모두 통과한다.
+
+| 무엇 | 까닭 | 곁의 결함을 심은 시험 |
+|---|---|---|
+| 덜: 완전히 다른 이름을 받은 파일이 look 앞에 또 이름이 바뀌면 마지막 이름으로 본다(762643) | ①이다 | 옮기기 앞에 `d/h.md/s.md`의 말을 Worker가 잃었을 때. `--mine` 없이 기다리던 `d/H.md`의 말을 잃었을 때. 그리고 `--mine` 없이는 거두지 않는다 |
+| 덜: `--mine`이 "이 이름으로 읽을 수 있는 파일로 만들라"고 거절했고 그 파일이 다른 대소문자로 있으면, 걸음의 끝에 이름을 되돌리고 look 뒤에 다시 한다(780874, 781291, 781690). **그 대신** 더 기다리지 않는지, byte가 그대로인지 묻는다 | 글이 말하는 길이다 | 따라 했는데 기다릴 때. 내용이 바뀌었을 때 |
+| 덜: 멈춘 적용의 directory가 지워졌으면 걸음의 끝에 runbook대로 scope를 옆으로 옮긴다(760865). **그 대신** head가 그대로 여기 있는지, 기다리는 것과 journal이 없는지, 보낸 것이 없는지 묻는다 | RECOVERY의 길이다 | 기다리는 것이 있을 때. revision의 파일이 없을 때. 무엇이 나갔을 때. directory가 그대로 있으면 옮기지 않는다 |
+
+**이번 회차에 쓴 적이 없는 씨로 돌린 걸음의 셈.** commit마다 Linux 12,000과 macOS 2,000이다. 걸음을 만드는 code는 세 실행에서 같다.
+
+| commit | 씨 | 실패 | (i) 이 PR의 결함이나 값 | (ii) `72c3912`나 main에도 있는 이웃 | (iii) 걸음의 물음이 틀렸다 |
+|---|---|---|---|---|---|
+| `06e4036` | 14,000 | 10 | 7 (Linux 1, macOS 6. 까닭 셋) | 1 | 2 |
+| `c20f26b` | 14,000 | 3 | 2 (Linux 2. 까닭 둘) | 1 | 0 |
+| `26c6e9b` | 14,000 | 5 | 0 | 1 (780874) | 4 |
+
+이 셈이 말하지 못하는 것: 780874는 `72c3912`에도 있어 (ii)로 셌지만 main에는 없다. main에 견주면 셋째 줄의 (i)은 1이다. 14,000개에서 하나도 없다는 것은 4,700에 하나까지의 비율을 배제하지 못한다(95%). Linux만 보면 1, 2, 0이어서 줄었다고 말하기에는 적다. macOS는 6, 0, 0이고 그 여섯 가운데 다섯은 까닭이 하나다. 걸음의 물음은 실행 사이에 고쳐졌고, 걸음은 묻는 것만 찾는다. 세 실행에서 묻지 않고 나간 지움은 하나다(732875, `c20f26b`. `b0c4ed9`에도 있었다).
+
+### 소유자 결정 39와 40을 적용한 것
+
+앞의 절들은 `a4cd381`까지의 code의 것이다. 그 뒤에 소유자가 표의 열셋에 답했고(`context/audits/2026-12-30_OWNER_DECISION_39.md`), 1번, 4번, 12번을 고쳤다. 까닭, 규칙, 값은 ADR-037 "소유자 결정 39와 40 뒤의 규칙 둘"에 있다.
+
+**설계.** 이 문맥을 받지 않은 agent 하나가 같은 세 줄을 따로 설계하고 시제품과 시험을 만들었다. 까닭, 불변조건, 저장하는 글이 같았다. 두 설계가 다른 곳은 이렇게 정했다.
+
+| | 정한 것 |
+|---|---|
+| 장부가 아는 directory가 목록을 읽을 수 없는 directory 아래에 있을 때 | 그 agent의 것을 넣었다: 묻는다. 여느 지움을 요구하는 시험 셋은 그대로 통과한다 |
+| 앞 revision의 내용을 마지막으로 본 파일의 기억 | 그 agent의 것을 넣었다: 그것이 없으면 그의 줄 7과 8(밖에 있던 동안 look이 지나간 파일)이 실패했다 |
+| 장부의 새 값(사용자가 지움을 정했다) | 넣지 않았다. 값: `--mine` 뒤 지움이 나가기 전에 다시 시작하면 한 번 더 묻는다. 그의 공격 열여덟 가운데 이 줄(4)만 결과가 다르다 |
+| directory의 mode로 들어갈 수 있는지를 가르는 것 | 두 판 뒤에 뺐다: mode 000이어도 ACL이 들어가게 할 수 있음을 macOS에서 보았다 |
+
+그의 공격 15(`--mine` 뒤 다른 PC가 그 파일을 바꾼다)에서 다른 PC들은 제 것을 지니고, 이 PC는 충돌을 보이고 아무것도 놓지 않는다. 어느 명령이든 하나로 끝난다(`TestReport25RemovedHereAndChangedThere`).
+
+**고치다가 난 실패와 까닭.**
+
+| 실패 | 까닭 | 고친 것 |
+|---|---|---|
+| 고정 목록의 씨 3698 (Linux) | 옮긴 파일을 rename으로 저장하자 비게 된 파일 번호를 옛 이름의 새 파일이 받았다. 번호만 보면 같은 파일이다 | 만들어진 시각까지 본다 |
+| 그 agent의 걸음의 씨 145866592843621 (macOS) | 그의 시제품에서, 목록을 읽을 수 없는 directory 곁에서 `h.md`를 읽을 수 없는 `H.md`로 바꾸면 `--mine`이 거절하는 표시가 붙었다 | 다른 대소문자로 여기 있는 파일은 떠난 것이 아니다. 씨는 고정 목록에 있다 |
+| 표시된 directory 아래로 옮긴 파일의 지움을 `--mine` 뒤에도 묻는다 (`26c6e9b`, `b0c4ed9`, `72c3912`) | 사용자가 정한 것을 내용이 같은 사본이 덮었다. 어느 reviewer도 보고하지 않았다 | 정한 이름은 다시 묻지 않는다 |
+| 있던 시험 둘의 장면 | 이 변경의 값이다: 첫 look 둘 안의 지움을 묻는다 | 장면 앞에 look을 더했다. 전의 장면은 "price" 줄로 남겼다 |
+| 새 시험의 기대 둘 | 시험이 틀렸다: `--mine` 뒤 다른 PC의 변경은 이 PC에서 충돌이다. 표의 3번을 되찾는 길은 `mine u` 하나다 | 기대를 고쳤다 |
+
+**걸음의 물음을 바꾼 것.** 한계 28 (아)와 (자)를 빼 주던 물음(`letH29`, `letI29`와 그것이 기대던 셈)을 **없앴다**: 이제 결함으로 친다. 목록을 읽을 수 없는 directory에서도 그 파일을 보았다고 친다. 그러자 씨 3698이 실패했다(위). 심은 결함의 시험 `TestTheWalksAskWhereSomethingElseStoodAtTheOldName`은 이력 열넷마다 Worker가 그 말을 잊게 하고 걸음이 잡는지 본다. 느슨하게 한 것은 없다.
+
+**표의 13번(760865)의 수.** `TestDecision39TheScopeThatWaits`가 멈출 수 있는 자리마다 돌리고 센다(Linux와 macOS가 같다).
+
+| 장면 | 멈추는 꼴 | 멈출 수 있는 자리 | 그 가운데 journal이 있는 것 | directory를 지우면 저절로 끝난다 | 기다린다 | 지우지 않으면 기다린다 |
+|---|---|---|---|---|---|---|
+| `m/x.md` 하나 | 쓰기의 걸음만 | 38 | 36 | 28 | 10 | 0 |
+| 〃 | 읽기까지 | 71 | 47 | 58 | 13 | 0 |
+| `M/s.md/x.md`와 보류된 파일 둘 | 쓰기의 걸음만 | 75 | 70 | 44 | 31 | 0 |
+| 〃 | 읽기까지 | 136 | 91 | 93 | 43 | 0 |
+
+앞의 기록이 말한 38과 91·43은 서로 다른 장면과 꼴의 수였다: 38은 첫 줄의 모든 자리이고, 91은 넷째 줄에서 journal이 있는 자리, 43은 그 줄에서 기다리는 자리다. 기다리는 자리마다 `config status`가 까닭과 길을 말하고, 묻지 않고 나간 것이 없고, runbook대로 하면 끝난다.
+
+**762643**은 제품이 아니라 걸음의 물음이 틀린 것이었고, 결정 38 ■ 2의 ①의 정확한 조건 안이다: 충돌의 말은 사용자의 `--mine`이 끝냈고, 기다리던 이름과 완전히 다른 이름을 받았다. `--mine` 없이는 네 build 모두 기다린다.
+
+### `02c7279`를 돌려 보고 찾은 것: push한 `b0c4ed9`에도 있던 정지
+
+소유자 결정을 적용한 commit(`02c7279`)의 전체 시험이 Linux에서 실패했다: 9,955 통과, 22 실패, 247 건너뜀(`TestR19…` 18줄, `TestR17…` 2줄과 그것을 담은 시험 둘). 까닭을 보다가 넷을 찾았다. **그 commit의 실행은 아무것도 결과로 세지 않는다.** macOS의 것은 돌리지 않고 멈췄다.
+
+**look이 끝나지 않는 것은 push한 head(`b0c4ed9`)에 있었고, 리뷰 23차(`72c3912`)와 24차(`b0c4ed9`)의 두 reviewer 모두와 고친 agent의 전체 시험이 지나쳤다.** directory의 이름을 대소문자만 바꾸고 옛 이름에 pipe를 두면 Worker가 그것을 열고 기다린다. 동기화가 아무 말 없이 멈춘다.
+
+| | main `603b33a` | `72c3912`, `b0c4ed9` | `26c6e9b`, `02c7279` |
+|---|---|---|---|
+| 이름을 대소문자만 바꾼 뒤, 옛 이름에 pipe | 끝난다 | **끝나지 않는다**(6번에 6번) | 끝나지 않는다 |
+| 다른 이름으로 바꾼 뒤, 옛 이름에 pipe | 끝난다 | 끝난다 | **끝나지 않는다** |
+| 옛 이름에 밖이나 저 자신을 가리키는 link | 끝난다 | look마다 실패한다 | look마다 실패한다 |
+
+이 PR의 `be5acb7`이 만들었다. 넷의 까닭, 규칙, 값은 ADR-037 "소유자 결정 39와 40 뒤의 규칙 둘"의 (e)–(h)에 있다.
+
+| | 무엇 | 어떻게 찾았나 | 시험 |
+|---|---|---|---|
+| (e) | look이 pipe에서 기다린다. link가 look을 실패시킨다 | 위의 22줄의 까닭을 보다가 | `TestReport25NothingWaitsToOpenAPipe`, `TestReport25APipeKeepsNoLookAndNoCommand`(이름의 종류마다, look과 명령마다), `TestReport25WhateverOpensANameSaysWhyItDoesNotWait` |
+| (f) | directory 자리에 파일이 놓인 사이에 지움이 묻지 않고 나간다 | 같은 자리의 이웃을 만들다가 | `TestReport25SomethingElseWasWhereTheDirectoryWas` |
+| (g) | 새 파일이 처음 파일의 번호(inode)를 받으면 지움이 묻지 않고 나간다 | 전체 시험에서 5,392 가운데 한 번 우연히 실패했다. 번호를 정해 돌리면 `26c6e9b`와 `02c7279`에서 열 번에 열 번이다 | `TestReport25AnotherFileWithTheNumberOfTheFirst` |
+| (h) | 기억이 look의 수만큼 자란다 | 조정 agent가 diff를 읽고 물었다 | `TestReport25WhatIsRememberedDoesNotGrowWithTheLooks`, 걸음의 `remembers` |
+
+`26c6e9b`에서 쟀다: 이 PC가 offline인 동안 지움 200개가 look 200번에 668 MB를 더 쥔다. push한 `b0c4ed9`도 **code로 보아** 같은 표를 쥔다. 거기서 재지는 않았다.
+
+**scope의 이름을 여는 자리 모두.** 이 package와 `cmd/worker`에서 이름을 여는 함수(`os.Root`, `io/fs`, `os`, `path/filepath`, `unix`, `syscall`의 여는 것)를 부르는 자리를 type 정보로 모두 찾고(darwin과 linux의 파일 둘 다) 까닭을 대었다. 시험이 이 목록을 그대로 지닌다: 까닭 없는 새 자리는 실패한다.
+
+| 왜 기다리지 않는가 | 자리 |
+|---|---|
+| `O_NONBLOCK`으로, link를 따르지 않고 열고, 연 handle로 가린다(`readOpen`, `objectOf`) | `apply.go` `open`. `dirfd_unix.go` `openFile`, `open` |
+| 위 directory의 handle에서 `O_DIRECTORY`와 `O_NOFOLLOW`로 연다 | `dirfd_unix.go` `dirAt`, `emptyDirAt`, `makeDirs`, `probe`, `stagingAt` |
+| handle 자신이다(`.`) | `dirfd_unix.go` `names` |
+| `/`로 끝나는 이름은 directory의 것뿐이다 | `dirfd_unix.go` `openRoot` |
+| `O_EXCL`: 방금 만든 것만 연다 | `apply.go` `write`. `dirfd_unix.go` `create` |
+| `fs.WalkDir`가 `tree.list`로 목록을 읽고 아무것도 열지 않는다(`scopeFS`) | `elsewhere.go` `nameless`, `names` |
+| `os.ReadDir`와 `filepath.WalkDir`는 `O_DIRECTORY`로 연다 | `status_kept.go` `keptIn`. `manage.go` `records`. `propose.go` `dropCrashReports`. `repo.go` `keepOnly`, `unheld` |
+| Worker 자신의 기록 directory(0700)와 그 아래의 git: 거기에 이름을 만드는 것은 Worker뿐이다 | `ledger.go` `createLog`, `loadJournal`, `openLog`, `syncDir`. `lock_unix.go` `lockDir`. `propose.go` `store`. `repo.go` `indexed` |
+
+**그 commit들의 앞에서 난 실패와 까닭.** 아래는 모두 commit하기 전의 code에서 난 것이고, 통과한 실행만 적지 않는다.
+
+| 실패 | 까닭 | 무엇을 했나 |
+|---|---|---|
+| `TestR15AFunctionThatCannotFailAsksNothingThatCan` 한 줄(두 system) | 시험이 부르는 함수의 이름이 바뀌었다 | 시험의 이름을 고쳤다 |
+| 걸음의 씨 762280 (macOS의 여느 volume. "removed") | **걸음의 물음 둘이 틀렸다.** 하나: 지난 look 뒤에 `add --all`이 놓은 이름을 아직 기다리는 것으로 쳤다. 둘: look이 한 번도 읽지 못한 directory로 옮긴 것을 물었는데, 그 directory는 look 앞에 다시 읽을 수 있게 되었다 | 물음 둘을 고치고 이웃한 결함 셋을 심었다. 씨는 고정 목록에 있다 |
+| 〃 | 고치는 도중에 판정에 예외 하나(다른 PC의 이름과 대소문자만 다른 이름)를 넣었다가 **뺐다**: 위의 둘을 고치자 필요가 없었다 | 남은 것이 없다 |
+| 780874의 표 줄 (macOS의 여느 volume) | 제품이 `02c7279`부터 그 이력에서 묻지 않는다. 시험은 아직 묻는다고 적고 있었다 | 줄과 한계 29 (아)를 고쳤다 |
+| `TestTheWalksAskOfAFileThatALookHasSeen/saved_by_a_rename_twice,_and_moved` (Linux에서 한 번) | 시험의 새 파일이 버린 파일의 번호를 받았다. Worker는 지움을 보내는 대신 **기다린다**: 물음 하나이고 안전한 쪽이다. 그 동작은 그대로 두었다 | 시험이 버린 파일을 열어 두어 번호가 다시 쓰이지 않는다 |
+
+**762280이 만난 제품의 동작**은 그것과 따로다. 새 이름이 다른 PC의 파일과 대소문자만 다르면 옛 이름의 지움이 나가고 새 이름은 이 PC에 남는다. main을 포함한 다섯 build가 두 종류의 volume에서 같다. ADR-037 항목 20에 있고, **소유자가 정하지 않았다**. 2026-12-30에 소유자에게 물었다.
+
+**call 안에서 잊힌 commit** (`b0310fd`). 게시가 두 번째로 보내질 때, Control Plane이 처음 받은 때부터 한 시간을 지닌 commit을 그 call의 도중에 잊을 수 있었다. 답은 "그런 scope나 revision이 없다"이고, Worker는 그것을 "허락되지 않는다"로 읽어 한 시간 동안 보류했다. 이제 같은 call의 남은 시간 안에서 한 번 더 보낸다(ADR-037 B, 항목 8). Worker 쪽은 `TestConfigSourcePublishWhenTheCommitWasForgottenMeanwhile`이, 실제 저장소와 PostgreSQL은 저장소의 시계를 옮기는 `TestACommitForgottenWhileAWorkerSendsItAgain`이 본다. gateway를 거쳐 실제로 한 시간이 끝나게 해 보지는 않았다. **둘째 게시에 그 call의 시간과 따로 제 시간을 주는 mutant가 `b0310fd`의 시험에서 살아남았다**: 조건은 code에 있었고 지키는 시험이 없었다. `91f076e`가 두 게시의 끝나는 때가 같은지 본다. 그 조건의 mutant 여섯(보내지 않는다, 거절도 다시 묻는다, 끝없이 되풀이한다, 제 시간을 준다, 여느 시간을 다시 준다, 내용 없이 보낸다)이 이제 모두 잡힌다. 끝없이 되풀이하는 것은 시험의 제한 시간 15분이 잡았다.
+
+**전체 시험을 통과한 적이 없는 commit 둘.** `644beed`는 scope의 root를 이름 끝에 `/`를 붙여 연다. 시험 둘(`TestR9NothingIsDoneWhereTheFileSystemCouldNotBeAsked`, `TestD29ACommandChangesNothingInARefusedScope`)은 제 고리를 root가 열린 이름으로 걸었고, 제품은 `/`가 없는 이름으로 찾는다. 그래서 `644beed`와 `b0310fd`에서 둘은 늘 실패한다. 그 두 commit의 앞에 돌린 것은 건드린 시험만이었고 이 둘을 고르지 않았다. CI의 시간을 재려고 전체를 돌리다가 나왔다. 제품의 결함이 아니다. `91f076e`가 제품과 같은 이름(`rootName`)으로 건다.
+
+**걸음과 판정을 바꾼 것 모두 (`26c6e9b` 뒤).**
+
+| 바꾼 것 | 더 묻는가, 덜 묻는가 | 까닭 | 이웃한 진짜 결함을 아직 잡는가 |
+|---|---|---|---|
+| `letH29`, `letI29`를 없앴다 | 더 묻는다 | 결정 39의 4번을 고쳤다 | `TestTheWalksAskWhereSomethingElseStoodAtTheOldName` |
+| `besides29`: 걸음 사이에 directory의 이름에 pipe와 link를 둔다. 걸음의 번호와 따로 난 번호로 정해서 앞의 씨들의 걸음은 그대로다 | 더 묻는다 | 위의 (e) | 앞의 code에서 look이 끝나지 않는다 |
+| 1분을 넘긴 look을 놓아주고 실패로 친다 | 더 묻는다 | 멈춘 look이 실행 전체를 멈추지 않게 한다 | 같다 |
+| `remembers`: look마다 옛 꼴의 기억과 새 꼴의 답을 이름 하나하나 대어 본다 | 더 묻는다 | 위의 (h) | mutant `H-…` 여덟 |
+| 지난 look 뒤에 명령이 놓은 이름은 기다리는 이름으로 치지 않는다 | 덜 묻는다 | 762280 | `TestWhatTheWalksLeaveOutHidesNoFaultNextToIt`의 줄 "a file moved to a name that a command has let go of, and that another PC has in another case (762280)" |
+| 아무도 읽지 못한 directory로 옮긴 것은 look이 그것을 읽지 못한 때에만 묻는다 | 덜 묻는다 | 762280 | 줄 "a file moved into a directory that nobody could list, and that can be listed before a look (762280)"과 "the same, where no command has let go of it" |
+
+### 걸음과 표가 하지 않는 것
+
+걸음은 두 PC의 시계, 두 사용자의 동시 명령, 새 이름이 다른 directory의 표시와 겹치는 셋 이상의 조합을 만들지 않는다. 자리의 표는 한 파일을 한 번 옮긴다. R24-L2의 넷(I/O 실패와 거친 시각)은 어느 쪽도 만들지 않는다: backlog BL-320이다.
+
+### CI의 시간 (24차 뒤의 시험)
+
+Go는 package 하나에 10분을 준다. macOS의 CI는 이 package를 job 둘로 나눈다. 새 시험의 값을 이 Mac에서 processor 셋으로, 한 번에 하나씩 쟀다. 다른 일이 함께 돌아 시계의 시간은 흔들리므로 processor의 시간을 함께 적는다.
+
+| 부분 | `b0c4ed9`의 CI (run 52561569793) | 여기서 `b0c4ed9` | 여기서 `b0310fd` |
+|---|---|---|---|
+| macOS, `TestR`와 숫자로 시작하지 않는 것 | 397초 | 558초, 1,151 CPU초 | 976초, 3,098 CPU초 |
+| macOS, `TestR`와 숫자로 시작하는 것 | 375초 | 507초, 995 CPU초 | 698초, 1,023 CPU초 |
+| Linux, 전체 | 186초와 233초 | 337초 | `91f076e`로 쟀다: 337초(build를 넣은 것). 부하가 달라 processor의 시간으로 다시 잰다 |
+
+첫 부분은 그대로면 CI에서 1,000초를 넘는다고 본다. 이름을 바꿔 두 job에 고르게 나누어도 680–750초로 본다. 시험이 함께 쓰는 준비를 늘려 줄이는 길도 보았다: 표본에서 processor의 시간의 3분의 2가 git process이고 그 3분의 2를 제품이 띄운다. 줄인 것은 하나다: `TestDecision39TheScopeThatWaits`의 줄 넷이 다른 넷의 멈추는 자리를 되풀이하고 있었다. 합쳤고 수는 같다(38과 71, 75와 136 자리. 기다리는 것 10과 13, 31과 43). 시험을 빼지 않았고, 시험 안에서 Go의 제한 시간을 늘리지도 않았다. 셋째 job을 더하는 변경은 **소유자의 승인을 기다린다**: commit 하나에 따로 있고 그것만 되돌릴 수 있다.
+
+`91f076e`의 전체를 그 세 부분으로 돌려 잰 것(이 Mac, processor 셋, 한 번에 하나씩, 부하 38–63):
+
+| 부분 | 잰 것 | 고르게 한 뒤 | CI에서의 어림 |
+|---|---|---|---|
+| reviews | 405초, 1,157 CPU초 | 1,228 CPU초 | 424–463초 |
+| walks | 484초, 1,205 CPU초 | 1,205 CPU초 | 416–454초 |
+| 나머지 모두 | 603초, 1,331 CPU초 | 1,260 CPU초 | 435–475초 |
+
+고르게 한 것: `TestReport22`와 `TestReport23`으로 시작하는 시험 43개(71 CPU초쯤, 줄마다의 시간으로 나눈 어림)를 reviews의 pattern에 더했다. 리뷰의 지적에서 나온 시험이라 그 job의 규칙에 든다. 이름은 바꾸지 않았다. 어림은 `b0c4ed9`에서 CPU초 하나가 CI의 0.345초와 0.377초였던 것으로 셈했다. 다른 일이 도는 Mac에서 잰 CPU초라 높게 나왔을 수 있고, 실제 시간은 그 job의 첫 run에서 안다. 모든 시험이 정확히 한 job에서 도는 것은 Go의 test runner로 보았다: workflow에서 읽은 명령 셋을 package의 시험 873개의 이름과 어느 것에도 들지 않거나 둘에 드는 지어낸 이름 15개에 돌렸고, 빠진 것도 겹친 것도 없다(359, 467, 47개). 겹치게 만든 workflow는 그 확인이 잡는다. 새 job을 뺀 workflow는 `scripts/validate_bundle.py`가 거부한다.
+
+### 시제품의 결과 (마지막 code의 것이 아니다)
+
+위의 씨의 표와, 고침을 모두 넣은 시제품에서 걸음 4,000개(3,998 통과, 둘 실패: 3358과 3508, 위의 "더 찾은 것")와, "마지막 걸음의 열" 뒤의 시제품의 걸음 18,000개(하나 실패: 1619)가 시제품의 것이다. 마지막 code의 것은 아래에 따로 있다.
+
+### 마지막 code에서 돌린 것
+
+전체 시험은 제품 code의 마지막 commit `b0310fd` 위의 시험만의 commit `91f076e`를 export한 것에서 돌렸다. 그 뒤의 commit에는 `.go`, `go.mod`, `go.sum`의 변경이 없다(main의 병합, macOS의 셋째 job, 기록).
+
+| 무엇 | Linux container | macOS (세 부분으로) |
+|---|---|---|
+| configsync 전체 | 10,051 통과, 0 실패, 246 건너뜀 | 8,627 통과, 0 실패, 552 건너뜀 |
+| 그 가운데 고정 목록(22–24차의 실패 사례) | 192 통과 | 184 통과, 8 건너뜀(대소문자를 가르는 volume의 것) |
+| internal/worker | 196 통과 | 196 통과 |
+| cmd/worker | 80 통과 | 80 통과 |
+
+**아직 끝나지 않은 것**(이 글을 적을 때): `-race`, 조건을 깨는 변이, 마지막 걸음(Linux 800001–812000, macOS 820001–822000), 모든 조합, 쓸 수 없는 directory의 이름을 바꾸지 못하는 system을 흉내 낸 실행. 결과는 여기에 더한다.
+
+### 건너뛴 줄
+
+`91f076e`의 configsync 전체에서 건너뛴 줄은 Linux 246, macOS 552다. 까닭은 모두 시험이 말한다(까닭을 말하지 않은 줄 0).
+
+| | 줄 | 무엇 |
+|---|---|---|
+| macOS에서만 건너뛰고 Linux에서 돈다 | 479 | 대소문자를 가르는 volume이 있어야 하는 것 473, 지운 inode 번호를 다시 주는 volume이 있어야 하는 것 6. 479 모두 Linux에서 통과했다 |
+| Linux에서만 건너뛰고 macOS에서 돈다 | 38 | 두 이름을 하나로 보는 volume이나 만든 때를 바꿀 수 있는 volume이 있어야 하는 것, container에 gitleaks가 없는 것 하나. 38 모두 macOS에서 통과했다 |
+| **어디서도 돌지 않는다** | 208 | 아래. 73은 두 곳에서 모두 건너뛰고, 135는 Linux에서 건너뛰고 macOS에서는 시험 전체를 건너뛴다(대소문자를 가르는 volume의 것이다) |
+
+| 어디서도 돌지 않는 208줄 | 줄 | 까닭 |
+|---|---|---|
+| `TestReport23AMoveToAnotherCaseOfWhatWaits` | 135 | 그런 경우가 없다: 충돌하거나 표시된 것이 아니라 보류된 것에는 `--mine`과 `--theirs`가 할 일이 없고(80), 두 이름이 대소문자를 바꿀 directory 아래에 있지 않다(55) |
+| `TestWhatAGlanceSaysOfAPath` | 30 | 그런 경우가 없다: 없는 directory나 directory가 아닌 것의 아래에는 아무것도 있을 수 없다 |
+| `TestTheWayInvariants`의 `remove … undo after` | 12 | 그 순서가 그 경계를 지나지 않는다 |
+| `TestR10ADirectoryAtThePathOfAFileToBeTakenOutIsNeverLost` | 9 | 바꿔치기 뒤에 그 경계가 없다(5). 멈춘 뒤의 디스크가 앞 경계의 것과 같고 그것은 돈다(4) |
+| `TestR15WhatIsHeldIsHeldInAnyCase` | 2 | 아무도 들어갈 수 없는 directory 안의 이름은 바꿀 수 없다 |
+| `TestR26OnceTheRecordSaysItTheCommandIsDone/the_journal,_stopped_true` | 1 | 닫힌 directory는 오류를 내지 process를 멈추지 않는다. 다른 두 자리의 멈춤은 돈다 |
+| **`TestReport25AFileThatLeftItsNameIsNotRemovedElsewhere`** | **16** | 한계 28 (가)의 정확한 조건이다: 기다리는 이름 위로 옮기고 look 앞에 rename으로 저장했다. 받아들인 동작은 `TestTheLimitsOfDecision38AsTheyAre`가 보인다. 거기 있는 것은 옛 이름에 아무것도 없고 Worker가 도는 때와, 꺼져 있는 동안 옮기고 고친 때다. **옛 이름에 다른 것이 있는 일곱 가지와 다시 시작한 때의 그 조합은 줄로 보인 적이 없다** |
+| **`TestR27ReportWhatIsLeftOutHidesNoMove/zz.md,_it_goes_false`** | **2** | 값 때문에 뺐다: 담을 수 있는 가장 많은 파일의 revision은 한 번만 돈다(그 줄은 돈다). 같은 두 이음(사본을 지운다, 고친다)은 작은 revision에서 돈다 |
+| **`TestARemovalWithoutItsOutcomeUnderAnIdentityGivenAgain/the_inode_given_again`** | **1** | container의 volume도 APFS도 그 자리에서 같은 inode 번호를 다시 주지 않았다. 번호가 같은 것처럼 읽게 한 짝 `the_birth_told`는 두 곳에서 돈다 |
+
+굵은 19줄이 실제로 있을 수 있는데 돌지 않은 것이다. 나머지 189는 만들 수 없는 조합이다. 만들 수 없다는 것은 시험의 까닭을 읽은 것이고 따로 증명하지 않았다.
+
+### 깨 본 것
+
+둘째 게시의 조건 여섯은 모두 잡혔다(위). 나머지 조건의 변이는 이 글을 적을 때 돌고 있거나 아직 돌리지 않았다.
+
+### `AEOS_PAIRS=all`
+
+이 code의 것은 이 글을 적을 때 돌고 있거나 아직 돌리지 않았다. 앞의 두 실행(4 GB container에서 memory가 모자라 끝난 것, `b0c4ed9`에서 끝나지 않은 macOS의 것)은 통과로 세지 않는다.
+
+### 글을 고친 것
+
+- 결정 38의 기록: ②의 범위(한계 28의 (가)·(나)·(다)·(바))를 "든다"에서 "물었다"로, "이 변경이 만든 것은 없다"는 문장을 거두고 M24-1과 R24-M1을 적었다. 조건 여섯 가운데 실패한 명령과 두 volume의 줄을 고쳤다. **소유자의 글은 고치지 않았다.**
+- ADR-037: 23차의 절에 날짜 있는 주를 달았고, 한계 28·29·39·41을 고쳤다.
+- RECOVERY와 명령의 도움말(R12-M1 (b)): 충돌하던 파일의 자리에 만든 directory 안의 파일이 기다리는 때, `add`가 더하지 않는 것 둘, `--all`만의 거절, `--mine`이 바로 게시하는 때.
+- 이 파일의 23차 절: `TestReport23AddADirectoryWithLinks`가 R23-L2를 보인다는 문장은 그때 틀렸다(위). 23차의 `-race`는 전체가 아니라 새로 쓰거나 고친 시험만이었다.
+- registry: BL-320(새 항목, R24-L2), BL-328(새 항목), BL-296, BL-301, BL-305, BL-318. 두 번호는 임시다.
+
+### 하지 않은 것, 남은 것
+
+- 두 Mac의 측정(R9-M4). 이 code로 재야 한다.
+- Windows에서의 실행, 전원을 끊는 시험. 대소문자를 가르는 macOS volume에서는 전체가 아니라 아래 "소유자 결정 39와 40"의 표만 돌렸다.
+
 ## 리뷰 23차 (`72c3912`, 2026-12-29–30)
 
 구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. 이 수정(`72c3912` 위의 commit 열: `8e11090`, `cb4d53c`, `92e9df7`, `3efc883`, `7fb3e25`, `d21d76b`, `0d760ff`, `3fa99d9`, `dcd822e`, `cde06fe`. 제품 code는 `d21d76b`에서 끝났고 뒤의 넷은 시험만 바꾼다)을 본 reviewer는 아직 없고, 여기서 닫은 finding도 없다.

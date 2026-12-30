@@ -1,0 +1,5764 @@
+{
+ "note": "PR #50(P1-003J, branch agent/P1-003J-1, 구현: Claude Code)의 독립 리뷰 1–24차의 장부다(ADR-036 적용 세부 5의 끝). 회차, reviewer, 번호, 심각도, 필수인지의 분류(\"required\"는 보고서의 말 그대로)는 두 reviewer의 보고서에서 옮겼고 심각도와 판정을 고치지 않았다. \"about\"은 작성자 쪽의 짧은 말이다. 이 장부는 24차 뒤에 subagent가 보고서에서 옮겨 만든 것이다. 회차마다 그때 적은 것이 아니다. 첫 reviewer는 18차까지 Codex CLI이고 19차부터는 소유자 결정 36과 38이 그 자리에 둔 Antigravity CLI다: 19차 뒤에 Codex의 번호를 닫은 것은 Antigravity다. Codex CLI의 version과 model은 17차와 18차의 실행 기록에서, Antigravity의 model은 실행 명령에서 읽었다. Claude reviewer의 model은 조정 agent의 기록에서 받았다. 1–7차의 Claude 보고서는 조정 agent가 2026-12-30에 찾았고, 그 줄은 그 보고서에서 옮겼다. 보고서는 저장소에 없다: 여기서 대어 볼 수 있는 것은 이 장부, PR의 댓글과 commit이다. 번호는 reviewer마다 따로다: 같은 번호라도 reviewer가 다르면 다른 지적이다. 1–3차의 Codex는 같은 번호를 이어 썼으므로 한 줄로 적고 \"open_in\"에 열려 있던 회차를 적었다. \"low-a\"처럼 적은 것은 reviewer가 번호를 매기지 않은 low다. 목록으로만 적힌 low는 observations에 있다. 작성자가 스스로 찾은 것도 거기 있고 reviewer의 칸에 그렇게 적었다. \"closed_by_reviewer\"는 낸 reviewer(19차부터는 대신한 reviewer)가 그 회차에 닫은 것이다. \"through\"가 있으면 reviewer가 그 지적을 다른 번호로 이었고 닫는 말은 그 번호에 대한 것이다. \"fixed\"는 작성자가 고쳤거나 답했고 reviewer가 아직 보지 않은 것이다: 열려 있다. \"open\"은 고치거나 재지 않은 것, \"backlog\"는 낸 reviewer나 증거 README가 backlog로 둔 low, \"unknown\"은 닫은 말이 보고서에 없는 것이다. reviewer가 \"Moot\", \"Superseded\", \"Corrected\"처럼 적은 것은 그 낱말대로 옮기고 닫은 것으로 두었다. \"state\"는 ADR-035 보완의 일곱 상태 가운데 하나이고 심각도를 바꾸지 않는다. \"fixed_where\"의 commit은 ADR-037, 증거 README와 commit의 말에서 옮겼다. R3의 N5와 R4-M8은 R9-M4와, \"기록의 정정\"은 R17-M2와 같은 것이다: 열린 medium의 수를 셀 때 한 번만 센다.",
+ "rounds": [
+  {
+   "round": 1,
+   "head": "1f49f26f",
+   "range": "cb37a8b..1f49f26f",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-fable-5-2: 조정 agent의 기록. 1–3차가 한 문맥이다)"
+  },
+  {
+   "round": 2,
+   "head": "0cc14e88",
+   "range": "1053caa..0cc14e88",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-fable-5-2: 조정 agent의 기록. 1–3차가 한 문맥이다)"
+  },
+  {
+   "round": 3,
+   "head": "b5593be2",
+   "range": "0cc14e88..b5593be2",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-fable-5-2: 조정 agent의 기록. 1–3차가 한 문맥이다)"
+  },
+  {
+   "round": 4,
+   "head": "d02c806c",
+   "range": "b5593be2..d02c806c",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-fable-5-2: 조정 agent의 기록. 4차와 5차가 한 문맥이고 앞의 reviewer를 이어받았다)"
+  },
+  {
+   "round": 5,
+   "head": "a47726af",
+   "range": "d02c806c..a47726af",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-fable-5-2: 조정 agent의 기록. 4차와 5차가 한 문맥이고 앞의 reviewer를 이어받았다)"
+  },
+  {
+   "round": 6,
+   "head": "ad319a72",
+   "range": "a47726af..ad319a72",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-opus-5-5: 조정 agent의 기록. 6–17차가 한 문맥이다)"
+  },
+  {
+   "round": 7,
+   "head": "ea325843",
+   "range": "ad319a72..ea325843",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-opus-5-5: 조정 agent의 기록. 6–17차가 한 문맥이다)"
+  },
+  {
+   "round": 8,
+   "head": "851c5370",
+   "range": "ea325843..851c5370",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-opus-5-5: 조정 agent의 기록. 6–17차가 한 문맥이다)"
+  },
+  {
+   "round": 9,
+   "head": "670fd6e3",
+   "range": "851c5370..670fd6e3",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-opus-5-5: 조정 agent의 기록. 6–17차가 한 문맥이다)"
+  },
+  {
+   "round": 10,
+   "head": "dc5d2001",
+   "range": "670fd6e3..dc5d2001",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-opus-5-5: 조정 agent의 기록. 6–17차가 한 문맥이다)"
+  },
+  {
+   "round": 11,
+   "head": "e15f5621",
+   "range": "dc5d2001..e15f5621",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-opus-5-5: 조정 agent의 기록. 6–17차가 한 문맥이다)"
+  },
+  {
+   "round": 12,
+   "head": "8c88db33",
+   "range": "e15f5621..8c88db33",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-opus-5-5: 조정 agent의 기록. 6–17차가 한 문맥이다)"
+  },
+  {
+   "round": 13,
+   "head": "be3d6b72",
+   "range": "8c88db33..be3d6b72",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-opus-5-5: 조정 agent의 기록. 6–17차가 한 문맥이다)"
+  },
+  {
+   "round": 14,
+   "head": "f56faae8",
+   "range": "be3d6b72..f56faae8",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-opus-5-5: 조정 agent의 기록. 6–17차가 한 문맥이다)"
+  },
+  {
+   "round": 15,
+   "head": "9c755cb1",
+   "range": "f56faae8..9c755cb1",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-opus-5-5: 조정 agent의 기록. 6–17차가 한 문맥이다)"
+  },
+  {
+   "round": 16,
+   "head": "7dacec43",
+   "range": "9c755cb1..7dacec43",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Codex CLI(version과 model은 보고서에 없다)와 새 문맥의 Claude reviewer(model claude-opus-5-5: 조정 agent의 기록. 6–17차가 한 문맥이다)"
+  },
+  {
+   "round": 17,
+   "head": "391b2a3f",
+   "range": "7dacec43..391b2a3f",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI 0.179.0, gpt-6.3-astra, effort high(실행 기록의 머리)와 새 문맥의 Claude reviewer(model claude-opus-5-5: 조정 agent의 기록. 6–17차가 한 문맥이다)"
+  },
+  {
+   "round": 18,
+   "head": "a5324619",
+   "range": "391b2a3f..a5324619",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Codex CLI 0.179.0, gpt-6.3-astra, effort high(실행 기록의 머리)와 새 문맥의 Claude reviewer(model claude-opus-5-6: 조정 agent의 기록. 보고서는 17차의 reviewer를 이어받았고 그 보고서만 읽었다고 적었다)"
+  },
+  {
+   "round": 19,
+   "head": "6fc05c80",
+   "range": "a5324619..6fc05c80",
+   "verdicts": {
+    "Antigravity CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI의 실행은 공급자의 콘텐츠 필터가 막아 판정이 없다. 소유자 결정 36 ■ 1이 첫 reviewer를 대신하게 한 Antigravity CLI(실행 명령의 model gemini-4-neon-xhigh, version은 기록에서 찾지 않았다)와 새 문맥의 Claude reviewer(model claude-opus-5-6: 조정 agent의 기록. 19–24차가 한 문맥이다)"
+  },
+  {
+   "round": 20,
+   "head": "37678c01",
+   "range": "6fc05c80..37678c01",
+   "verdicts": {
+    "Antigravity CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Antigravity CLI(실행 명령의 model gemini-4-neon-xhigh, version은 기록에서 찾지 않았다. 근거는 소유자 결정 38 ■ 4)와 새 문맥의 Claude reviewer(model claude-opus-5-6: 조정 agent의 기록. 19–24차가 한 문맥이다)"
+  },
+  {
+   "round": 21,
+   "head": "3adbff43",
+   "range": "37678c01..3adbff43",
+   "verdicts": {
+    "Antigravity CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Antigravity CLI(실행 명령의 model gemini-4-neon-xhigh, version은 기록에서 찾지 않았다. 근거는 소유자 결정 38 ■ 4)와 새 문맥의 Claude reviewer(model claude-opus-5-6: 조정 agent의 기록. 19–24차가 한 문맥이다)"
+  },
+  {
+   "round": 22,
+   "head": "3a0dbbfb",
+   "range": "3adbff43..3a0dbbfb",
+   "verdicts": {
+    "Antigravity CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Antigravity CLI(실행 명령의 model gemini-4-neon-xhigh, version은 기록에서 찾지 않았다. 근거는 소유자 결정 38 ■ 4)와 새 문맥의 Claude reviewer(model claude-opus-5-6: 조정 agent의 기록. 19–24차가 한 문맥이다)"
+  },
+  {
+   "round": 23,
+   "head": "72c3912e",
+   "range": "3a0dbbfb..72c3912e",
+   "verdicts": {
+    "Antigravity CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Antigravity CLI(실행 명령의 model gemini-4-neon-xhigh, version은 기록에서 찾지 않았다. 근거는 소유자 결정 38 ■ 4)와 새 문맥의 Claude reviewer(model claude-opus-5-6: 조정 agent의 기록. 19–24차가 한 문맥이다)"
+  },
+  {
+   "round": 24,
+   "head": "b0c4ed92",
+   "range": "72c3912e..b0c4ed92",
+   "verdicts": {
+    "Antigravity CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Antigravity CLI(실행 명령의 model gemini-4-neon-xhigh, version은 기록에서 찾지 않았다. 근거는 소유자 결정 38 ■ 4)와 새 문맥의 Claude reviewer(model claude-opus-5-6: 조정 agent의 기록. 19–24차가 한 문맥이다)"
+  }
+ ],
+ "findings": [
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "H1",
+   "severity": "high",
+   "about": "중단되거나 실패한 뒤의 복구가 staging에 잡아 둔 사용자의 저장을 지운다. 2차와 3차에 모습이 바뀌었다(되돌림이 복구의 증거를 지운다, 중단된 지움이 게시된다)",
+   "required": "Required",
+   "open_in": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "b534fda5, 2e77e777, 57780dac, 8336f217",
+    "through": [
+     "R4-H2"
+    ],
+    "reviewer_said": "5차 보고서: CLOSED for the reported case (R4-H2에 대해). 4차 보고서가 H1을 \"OPEN — changed\"로 적고 R4-H2로 이었다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "H2",
+   "severity": "high",
+   "about": "마지막으로 놓거나 되돌려 놓는 틈에서 사용자의 마지막 저장이 없어지거나 밀려난다. 3차에 H2a와 H2b로 나뉘었다",
+   "required": "Required",
+   "open_in": [
+    1,
+    2,
+    3,
+    4
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "b534fda5, 2e77e777, 57780dac, 8336f217",
+    "through": [
+     "H2a (4차)",
+     "R4-H3"
+    ],
+    "reviewer_said": "5차 보고서: CLOSED for the three reported sequences (H2a (4차), R4-H3에 대해). H2a는 4차 보고서가 \"CLOSED for the reported cases\"로 닫았다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "H3",
+   "severity": "high",
+   "about": "지움과 되돌림이 사용자가 지우거나 바꾼 것을 되살리거나 지운다. 3차에는 결정 28의 충돌이 사용자의 말 없이 없어지는 것이었다",
+   "required": "Required",
+   "open_in": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "fixed_where": "b534fda5, 2e77e777, 57780dac, 43ab464b, 66279ec1, 27447666, 89579922, 1ed3754e, 1cf52a90",
+    "through": [
+     "R4-M1",
+     "R4-H6",
+     "R4-H5",
+     "R5-H7A",
+     "R5-H7B"
+    ],
+    "reviewer_said": "8차 보고서: CLOSED on identity-bearing systems (R4-M1, R4-H6, R4-H5, R5-H7A, R5-H7B에 대해). 4차 보고서가 H3을 \"OPEN — changed\"로 적고 보임, 해소, 다시 보냄의 셋으로 나누었다. R4-M1과 R4-H6은 5차, R5-H7A는 6차에 닫혔다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "H4",
+   "severity": "high",
+   "about": "확인과 놓기 사이에 윗 directory가 symbolic link로 바뀌면 상관없는 파일이 바뀐다",
+   "required": "Required",
+   "open_in": [
+    1,
+    2
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "b534fda5, 2e77e777",
+    "reviewer_said": "3차 보고서: CLOSED for the original Unix write-through defect"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "H5",
+   "severity": "high",
+   "about": "staging의 파일이 확인 뒤에 바뀐 것을 사용자의 저장으로 보고 남긴다. 3차에 H5a와 H5b로 나뉘었다",
+   "required": "Required",
+   "open_in": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "b534fda5, 2e77e777, 57780dac, 8336f217, 8cbf8bf4, 01ebf91a, 57665888, b931f546",
+    "through": [
+     "R4-H7",
+     "R4-H9",
+     "R4-H1",
+     "R9-H1"
+    ],
+    "reviewer_said": "11차 보고서: CLOSED (R4-H7, R4-H9, R4-H1, R9-H1에 대해). R4-H7과 R4-H9는 5차에 닫혔다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "H6",
+   "severity": "high",
+   "about": "답을 잃은 제안 위에 다른 PC가 게시하면 이 PC가 되돌린 것이 충돌 없이 지워진다",
+   "required": "Required",
+   "open_in": [
+    1,
+    2
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "b534fda5, 52a31c84, 2e77e777",
+    "reviewer_said": "3차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "H7",
+   "severity": "high",
+   "about": "거절된 제안이 다른 PC가 지운 파일을 되살린다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "b534fda5",
+    "reviewer_said": "2차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M1",
+   "severity": "medium",
+   "about": "잘린 glance가 hard link를 끝난 이름 바꾸기로 본다. 2차와 3차에는 쓰다 만 내용이 짧은 기다림을 물려받는 것이었다",
+   "required": "Required",
+   "open_in": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "b534fda5, 2e77e777, d1b48e77, c85cace0, 79ecf220, a3e5f73c, 7c32d36c, e3c0c25f, 6c2fedd0, da868f36, 1b13100c, de7b4c17, 41bdb9e6, fb86cbff, 3e7783c7",
+    "through": [
+     "R4-M5",
+     "R9-M3"
+    ],
+    "reviewer_said": "18차 보고서: CLOSED (R4-M5, R9-M3에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M2",
+   "severity": "medium",
+   "about": "먼저 기다리던 파일이 있으면 함께 찾은 변경의 묶음이 갈라진다",
+   "required": "Required",
+   "open_in": [
+    1,
+    2
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "b534fda5, 2e77e777",
+    "reviewer_said": "3차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M3",
+   "severity": "medium",
+   "about": "N26과 N27 밖의 조합이 30초를 넘는다. 2차부터는 답 없는 제안의 한도가 새 저장을 막는 것이었다",
+   "required": "Required",
+   "open_in": [
+    1,
+    2,
+    3
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "b534fda5, 2e77e777, d1b48e77",
+    "reviewer_said": "4차 보고서: CLOSED for the reported bundle-write failure"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M4",
+   "severity": "medium",
+   "about": "속도의 시험이 적용이 끝나기 전에 시계를 멈춘다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "b534fda5",
+    "reviewer_said": "2차 보고서: Closed for acceptance evidence"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L1",
+   "severity": "low",
+   "about": "파일의 정체를 말하지 않는 OS에서 시험이 2초를 기대하고 panic이 난다",
+   "required": "Backlog",
+   "open_in": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "5차 보고서까지 OPEN · Low backlog. 증거 README가 backlog로 적었다. 6차부터는 번호 없이 목록에만 있다",
+    "last_seen_round": 5
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L2",
+   "severity": "low",
+   "about": "옛 기록과 전달 기록의 글이 지금의 변경과 어긋난다",
+   "required": "Backlog",
+   "open_in": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "disposition": {
+    "kind": "open",
+    "where": "5차 보고서까지 PARTIALLY CLOSED · Low. 그 뒤 이 번호로 다시 적은 보고서가 없다",
+    "last_seen_round": 5
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M1",
+   "severity": "medium",
+   "about": "한계의 표가 기다리는 경로를 다시 저장한 때를 빠뜨려 셋째 조합이 31.6초가 된다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "b534fda5",
+    "reviewer_said": "2차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M2",
+   "severity": "medium",
+   "about": "30초를 넘는 조합을 소유자가 받아들인 적이 없다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "b534fda5",
+    "reviewer_said": "2차 보고서: Closed. 같은 줄: \"No row is over 30 s any more\", \"But see N1: a new delay over 30 s\""
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M3",
+   "severity": "medium",
+   "about": "runbook 둘이 옛 2초 규칙과 25.2초를 그대로 말한다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "1fa03548",
+    "reviewer_said": "2차 보고서: Closed. 같은 줄: \"One new error in the added text (N2)\""
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L1",
+   "severity": "low",
+   "about": "staging directory가 없으면 하지 않은 삭제를 했다고 적는다",
+   "required": "Not blocking; small enough to fix here, otherwise backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "b534fda5",
+    "reviewer_said": "2차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L2",
+   "severity": "low",
+   "about": "whole 표시가 게시한 뒤에 지워지지 않는다",
+   "required": "Backlog, or delete the flag when the change is published",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "b534fda5",
+    "reviewer_said": "2차 보고서: Closed in code. 같은 줄: \"No test fails if the fix is removed (N6)\""
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L3",
+   "severity": "low",
+   "about": "다시 저장한 경로의 확인을 지워도 실패하는 시험이 없다",
+   "required": "Add with the fix of M1",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "b534fda5",
+    "reviewer_said": "2차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L4",
+   "severity": "low",
+   "about": "A의 한계 가운데 적지 않은 것이 있다",
+   "required": "Backlog (wording)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "b534fda5",
+    "reviewer_said": "2차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L5",
+   "severity": "low",
+   "about": "ADR-015, 증거와 task 기록의 글이 실제와 다르다",
+   "required": "Fix with M1–M3",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "1fa03548",
+    "reviewer_said": "2차 보고서: Closed, with leftovers in N4"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "H8",
+   "severity": "high",
+   "about": "하지 않은 작업을 복구가 되돌려 사용자의 저장을 덮는다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "2e77e777",
+    "reviewer_said": "3차 보고서: CLOSED for the original reproduction"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "H9",
+   "severity": "high",
+   "about": "Worker가 만들지 않은 staging의 파일을 치우기가 지운다",
+   "required": "Required",
+   "open_in": [
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "2e77e777, 57780dac, 8336f217, 5b85ce8f",
+    "through": [
+     "R4-H8"
+    ],
+    "reviewer_said": "9차 보고서: CLOSED for the final operation on an identified object (R4-H8에 대해). 같은 줄: \"Decision 29 item 2 settles that boundary\""
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M5",
+   "severity": "medium",
+   "about": "맞바꾸기가 없는 길이 치우는 동안 나아가지 못한다",
+   "required": "Required",
+   "open_in": [
+    2,
+    4
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "2e77e777, 57780dac, 8336f217",
+    "through": [
+     "R4-M4"
+    ],
+    "reviewer_said": "5차 보고서: CLOSED for the reported case (R4-M4에 대해). 3차에 \"CLOSED for the reported failure\", 4차에 \"OPEN — changed\"로 다시 열렸다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M6",
+   "severity": "medium",
+   "about": "잃을 수 있는 대체 작업 가운데 경고하지 않는 것이 있다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "2e77e777",
+    "reviewer_said": "3차 보고서: CLOSED for the reported operations"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "L3",
+   "severity": "low",
+   "about": "unix.Linkat이 없는 unix에서 build되지 않는다",
+   "required": "Backlog",
+   "open_in": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "5차 보고서까지 OPEN · Low backlog. 증거 README가 backlog로 적었다",
+    "last_seen_round": 5
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N1",
+   "severity": "medium",
+   "about": "답 없는 제안이 아홉이면 다시 보내지 않아 저장이 막힌다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "2e77e777",
+    "reviewer_said": "3차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N2",
+   "severity": "low",
+   "about": "남긴 파일의 이름이 어느 파일인지 말하지 않는다",
+   "required": "Fix the name or the runbook in this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "2e77e777",
+    "reviewer_said": "3차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N3",
+   "severity": "low",
+   "about": "맞바꾼 직후의 제자리 쓰기를 손상으로 본다",
+   "required": "State it there and in the gate report; a different treatment is backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "2e77e777과 소유자 결정 28",
+    "reviewer_said": "3차 보고서: Closed by decision 28"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N4",
+   "severity": "low",
+   "about": "ADR, code의 주석과 증거의 글이 실제와 다르다",
+   "required": "Fix with N1",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "95de0119",
+    "reviewer_said": "3차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N5",
+   "severity": "low",
+   "about": "되돌림이 사용자의 삭제를 되살린다",
+   "required": "Backlog, or a one-line change here",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "2e77e777",
+    "reviewer_said": "3차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N6",
+   "severity": "low",
+   "about": "고친 것을 빼도 실패하지 않는 시험의 빈 곳",
+   "required": "보고서가 적지 않았다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "af2f789e",
+    "reviewer_said": "3차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N7",
+   "severity": "low",
+   "about": "solaris, illumos와 aix에서 build되지 않고, unix가 아닌 OS에서 staging의 정체가 맞지 않는다(P1 밖의 platform)",
+   "required": "backlog",
+   "open_in": [
+    2,
+    3,
+    4,
+    5
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "고치지 않았다. 증거 README가 backlog로 적었다",
+    "last_seen_round": 5,
+    "reviewer_said": "5차 보고서: unchanged. 같은 줄: \"Neither is one of the seven targets; low, backlog\""
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N8",
+   "severity": "low",
+   "about": "조상을 찾는 fetch가 revision마다 한 번이다",
+   "required": "backlog",
+   "open_in": [
+    2,
+    3
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "고치지 않았다. 증거 README가 backlog로 적었다",
+    "last_seen_round": 3,
+    "reviewer_said": "3차 보고서: Open, backlog. 4차와 5차는 다시 보지 않았다(\"Not rechecked\")"
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "H2a",
+   "severity": "high",
+   "about": "옮기기 바로 전의 rename 저장이 보관 directory에만 남는다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "57780dac",
+    "reviewer_said": "4차 보고서: CLOSED for the reported cases"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "H2b",
+   "severity": "high",
+   "about": "끊긴 바로잡는 맞바꾸기가 틀린 저장을 그 자리에 남긴다",
+   "required": "Required",
+   "open_in": [
+    3,
+    4
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "57780dac, 8336f217",
+    "through": [
+     "R4-H3"
+    ],
+    "reviewer_said": "5차 보고서: CLOSED for the three reported sequences (R4-H3에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "H5a",
+   "severity": "high",
+   "about": "확인하지 않은 내용이 되돌려 놓이고 저절로 게시된다",
+   "required": "Required",
+   "open_in": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "57780dac, 8336f217, 8cbf8bf4, 01ebf91a, 57665888, b931f546",
+    "through": [
+     "R4-H9",
+     "R4-H1",
+     "R9-H1"
+    ],
+    "reviewer_said": "11차 보고서: CLOSED (R4-H9, R4-H1, R9-H1에 대해). R4-H9는 5차에 닫혔다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "H5b",
+   "severity": "high",
+   "about": "충돌의 표시가 치우기와 명령의 복구에서 빠진다",
+   "required": "Required",
+   "open_in": [
+    3,
+    4
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "57780dac, 8336f217",
+    "through": [
+     "R4-H7"
+    ],
+    "reviewer_said": "5차 보고서: CLOSED for the reported cases (R4-H7에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "N1",
+   "severity": "medium",
+   "about": "바르게 돌려 놓은 저장에 거짓 충돌이 영구히 붙는다",
+   "required": "Required",
+   "open_in": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "57780dac, 8336f217, e5a2926f, 1f4966aa",
+    "through": [
+     "R4-M3",
+     "R9-M1"
+    ],
+    "reviewer_said": "11차 보고서: CLOSED (R4-M3, R9-M1에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "N2",
+   "severity": "medium",
+   "about": "바뀐 윗 directory가 성공한 지움으로 받아들여진다",
+   "required": "Required",
+   "open_in": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "57780dac, 8336f217, 0076f8a5, 377fe555, 9d6c40bb, b32142e1, f6283964, 2164a116, c242fa16, 983b7845, 2d4a68d1, 2323c310, 1295eedc, e5164a2c, a7f09774, a1577617, 3336a6a6, 4e1f1137",
+    "through": [
+     "R4-M2",
+     "R5-M2",
+     "R9-H3"
+    ],
+    "reviewer_said": "19차 보고서 (Antigravity CLI): CLOSED (R4-M2, R5-M2, R9-H3에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "N3",
+   "severity": "medium",
+   "about": "권한 거절 뒤의 기다림이 상관없는 새 변경까지 막는다",
+   "required": "Required",
+   "open_in": [
+    3,
+    4
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "d1b48e77, 43ab464b",
+    "through": [
+     "R4-M7"
+    ],
+    "reviewer_said": "5차 보고서: CLOSED (R4-M7에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "N4",
+   "severity": "medium",
+   "about": "안정화 도중 Syncer를 다시 만들면 30초를 넘는다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "d1b48e77",
+    "reviewer_said": "4차 보고서: CLOSED for same-process reconstruction"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "N5",
+   "severity": "medium",
+   "about": "여느 여러 파일의 revision을 적용하는 것만으로 30초를 넘는다. R4-M8을 거쳐 R9-M4로 이어졌다",
+   "required": "Required",
+   "open_in": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+   ],
+   "disposition": {
+    "kind": "open",
+    "where": "57780dac이 journal의 비용을 줄였다. 남은 것은 R9-M4다: 두 Mac의 실측이 없다. 30초 안임을 최종 후보에서 재야 닫힌다",
+    "last_seen_round": 24
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "N6",
+   "severity": "medium",
+   "about": "끼어드는 일의 조합 시험이 주장하는 불변식을 세우지 못한다",
+   "required": "Required",
+   "open_in": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "4481fbbc, b4c5996e, 28e14527, 54d833f3, ed0d666d, dd9b89a9, e40dff74",
+    "through": [
+     "R4-M10",
+     "R5-M5"
+    ],
+    "reviewer_said": "9차 보고서: CLOSED for the reported inversions (R4-M10, R5-M5에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "N8",
+   "severity": "low",
+   "about": "오래 떨어져 있던 뒤 조상을 찾는 fetch가 revision마다 한 번이다",
+   "required": "Backlog",
+   "open_in": [
+    3,
+    4,
+    5
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "5차 보고서까지 OPEN · Low backlog(\"Extended-offline ancestry traversal cost\"). 증거 README가 backlog로 적었다",
+    "last_seen_round": 5
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "low-a",
+   "severity": "low",
+   "about": "unix가 아닌 OS의 staging 정체와 놓기(번호 없는 low)",
+   "required": "Backlog",
+   "open_in": [
+    3,
+    4,
+    5
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "BL-035와 함께 P2로 둔다고 증거 README가 적었다",
+    "last_seen_round": 5
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R3-M1",
+   "severity": "medium",
+   "about": "맞바꾸기나 지움 직전의 rename 저장이 보관 directory에만 남는다(2차에 대한 회귀)",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "57780dac",
+    "reviewer_said": "4차 보고서: Closed — verified by the successor in the seat"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R3-L1",
+   "severity": "low",
+   "about": "충돌의 기록보다 journal을 먼저 지운다",
+   "required": "Fix here",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "57780dac",
+    "reviewer_said": "4차 보고서: Closed — verified by the successor in the seat"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R3-L2",
+   "severity": "low",
+   "about": "적용의 비용이 2차의 4배에서 8배다",
+   "required": "Record the cost here; the optimisation can go to the backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "57780dac",
+    "reviewer_said": "4차 보고서: Closed — verified by the successor in the seat"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R3-L3",
+   "severity": "low",
+   "about": "package의 시험이 10분 한도에 닿는다",
+   "required": "Risk to CI",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "b5593be2..d02c806c 사이의 commit(대응은 출처에 없다)",
+    "reviewer_said": "4차 보고서: Closed — verified by the successor in the seat"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R3-L4",
+   "severity": "low",
+   "about": "조합 시험의 판정이 약하다",
+   "required": "Fix the conflict assertion with R3-M1; the rest backlog",
+   "disposition": {
+    "kind": "backlog",
+    "where": "4481fbbc가 판정을 바꿨다. 남은 것은 R4-L4다",
+    "last_seen_round": 4,
+    "reviewer_said": "4차 보고서: what is left is R4-L4 (low, backlog)"
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R3-L5",
+   "severity": "low",
+   "about": "unix가 아닌 build는 파일을 놓지 못한다",
+   "required": "Say so in ADR-037; the fix belongs with Windows in P2 (BL-035)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "ADR-037 A 7의 글(d02c806c). code는 BL-035와 함께 P2다",
+    "reviewer_said": "4차 보고서: Closed as a record"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R3-L6",
+   "severity": "low",
+   "about": "되돌리기에도 결정 28을 쓴다",
+   "required": "No change",
+   "open_in": [
+    3,
+    4
+   ],
+   "disposition": {
+    "kind": "unknown",
+    "reviewer_said": "5차 보고서: changed, consistent now. 4차 보고서는 \"Unchanged, low\"였다. 5차는 뒤바뀐 시험에 \"I agree with the reversal\"이라고 적었으나 닫았다는 낱말은 어느 보고서에도 없다. 처음부터 고침을 요구하지 않은 지적이다"
+   },
+   "state": "REVIEW_INCOMPLETE"
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R3-L7",
+   "severity": "low",
+   "about": "권한 거절 뒤의 한 시간 기다림이 다른 변경을 막는다",
+   "required": "Record here; a shorter hold is backlog",
+   "disposition": {
+    "kind": "backlog",
+    "where": "d1b48e77이 다른 변경을 막지 않게 했다. 한 시간을 줄이는 것은 증거 README가 backlog로 적었다",
+    "last_seen_round": 4,
+    "reviewer_said": "4차 보고서: Changed: other changes are no longer held. 같은 줄: \"New regression R4-L1\""
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R3-L8",
+   "severity": "low",
+   "about": "안정화 도중 Syncer를 다시 만들면 나이를 잃는다",
+   "required": "One line in ADR-037 C",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "d1b48e77",
+    "reviewer_said": "4차 보고서: Closed — verified by the successor in the seat, by reading"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R3-L9",
+   "severity": "low",
+   "about": "작은 것들: 남는 bundle, link를 지우는 치우기, link의 둘째 이름, 안전하지 않은 윗 directory, 모르는 journal version",
+   "required": "Backlog",
+   "open_in": [
+    3,
+    4
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "57780dac, d1b48e77이 다섯 가운데 셋을 고쳤다",
+    "last_seen_round": 5,
+    "reviewer_said": "4차 보고서: Three of five parts closed by reading. 같은 줄: \"Open, backlog: a symlink's second name in .aeos-kept; an unknown journal version stops the scope\". 5차: 앞의 것은 \"not rechecked\", 뒤의 것은 \"changed\""
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-H1",
+   "severity": "high",
+   "about": "옮긴 직후 staging에 심은 파일이 사용자의 저장으로 게시된다",
+   "required": "Required",
+   "open_in": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "8cbf8bf4, 01ebf91a, 57665888, b931f546",
+    "through": [
+     "R9-H1"
+    ],
+    "reviewer_said": "11차 보고서: CLOSED (R9-H1에 대해). 9차 보고서가 \"CHANGED · HIGH OPEN\"으로 적고 R9-H1로 이었다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-H2",
+   "severity": "high",
+   "about": "적용 중의 지움에서 아무도 하지 않은 삭제가 게시된다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "8336f217",
+    "reviewer_said": "5차 보고서: CLOSED for the reported case"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-H3",
+   "severity": "high",
+   "about": "복구가 사용자의 지움을 되살리고 뒤의 저장을 밀어낸다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "8336f217",
+    "reviewer_said": "5차 보고서: CLOSED for the three reported sequences"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-H4",
+   "severity": "high",
+   "about": "실패한 되돌림이 revision의 내용을 게시될 수 있게 남긴다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "8336f217",
+    "reviewer_said": "5차 보고서: CLOSED for the reported case"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-H5",
+   "severity": "high",
+   "about": "shared의 충돌을 푸는 명령이 상관없는 personal의 고침을 덮는다",
+   "required": "Required",
+   "open_in": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "fixed_where": "43ab464b, 66279ec1, 27447666, 89579922, 1ed3754e, 1cf52a90",
+    "through": [
+     "R5-H7A",
+     "R5-H7B"
+    ],
+    "reviewer_said": "8차 보고서: CLOSED on identity-bearing systems (R5-H7A, R5-H7B에 대해). R5-H7A는 6차에 닫혔다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-H6",
+   "severity": "high",
+   "about": "답 없는 제안이 불확실한 경로를 다시 보낸다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "43ab464b",
+    "reviewer_said": "5차 보고서: CLOSED for the reported case"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-H7",
+   "severity": "high",
+   "about": "명령의 journal 오류가 끝나지 않은 되돌려 놓기를 버린다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "8336f217",
+    "reviewer_said": "5차 보고서: CLOSED for the reported cases"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-H8",
+   "severity": "high",
+   "about": "마지막 치우기가 알아보지 못한 객체를 지운다",
+   "required": "Required",
+   "open_in": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "8336f217, 5b85ce8f",
+    "reviewer_said": "9차 보고서: CLOSED for the final operation on an identified object. 같은 줄: \"Decision 29 item 2 settles that boundary\""
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-H9",
+   "severity": "high",
+   "about": "맞바꾸기 없는 되돌림이 확인하지 않은 내용을 게시한다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "8336f217",
+    "reviewer_said": "5차 보고서: CLOSED for the reported case"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-H10",
+   "severity": "high",
+   "about": "잘린 journal 기록이 그 뒤의 기록을 가린다",
+   "required": "Required",
+   "open_in": [
+    4,
+    5
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "8336f217, 1c87466b",
+    "through": [
+     "R5-H3A",
+     "R5-H3B"
+    ],
+    "reviewer_said": "6차 보고서: CLOSED (R5-H3A, R5-H3B에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-M1",
+   "severity": "medium",
+   "about": "오래 가는 불확실의 표시가 보이지 않게 되어 영영 남는다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "43ab464b",
+    "reviewer_said": "5차 보고서: CLOSED for local visibility"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-M2",
+   "severity": "medium",
+   "about": "윗 directory가 옮겨져도 지움이 성공한다",
+   "required": "Required",
+   "open_in": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "8336f217, 0076f8a5, 377fe555, 9d6c40bb, b32142e1, f6283964, 2164a116, c242fa16, 983b7845, 2d4a68d1, 2323c310, 1295eedc, e5164a2c, a7f09774, a1577617, 3336a6a6, 4e1f1137",
+    "through": [
+     "R5-M2",
+     "R9-H3"
+    ],
+    "reviewer_said": "19차 보고서 (Antigravity CLI): CLOSED (R5-M2, R9-H3에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-M3",
+   "severity": "medium",
+   "about": "여느 저장과 지움에 되돌림이나 복구가 거짓 불확실을 붙인다",
+   "required": "Required",
+   "open_in": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "8336f217, e5a2926f, 1f4966aa",
+    "through": [
+     "R9-M1"
+    ],
+    "reviewer_said": "11차 보고서: CLOSED (R9-M1에 대해). 둘째 관찰은 5차에 닫혔다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-M4",
+   "severity": "medium",
+   "about": "맞바꾸기도 link도 없는 file system에서 치우기가 끝나지 않는다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "8336f217",
+    "reviewer_said": "5차 보고서: CLOSED for the reported case"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-M5",
+   "severity": "medium",
+   "about": "조용한 시간의 두 순서가 쓰다 만 내용을 게시한다",
+   "required": "Required",
+   "open_in": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "79ecf220, a3e5f73c, c85cace0, 7c32d36c, e3c0c25f, 6c2fedd0, da868f36, 1b13100c, de7b4c17, 41bdb9e6, fb86cbff, 3e7783c7",
+    "through": [
+     "R9-M3"
+    ],
+    "reviewer_said": "18차 보고서: CLOSED (R9-M3에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-M6",
+   "severity": "medium",
+   "about": "시각만 바뀌는 일이 이어지면 끝난 저장의 게시가 영영 미뤄진다",
+   "required": "Required",
+   "open_in": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "고치지 않았다: 소유자 결정 29의 6번이 그 규칙을 그대로 두었다",
+    "reviewer_said": "9차 보고서: CLOSED BY DECISION"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-M7",
+   "severity": "medium",
+   "about": "여느 forbidden 게시가 거절 뒤의 기다림을 지나친다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "43ab464b",
+    "reviewer_said": "5차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-M8",
+   "severity": "medium",
+   "about": "30초의 주장에 맞는 한계가 없다. 9차부터 R9-M4다",
+   "required": "Required",
+   "open_in": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+   ],
+   "disposition": {
+    "kind": "open",
+    "where": "소유자 결정 29가 재시작과 실제 장애를 뺐다. 남은 것은 R9-M4다: 두 Mac의 실측이 없다. 30초 안임을 최종 후보에서 재야 닫힌다",
+    "last_seen_round": 24
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-M9",
+   "severity": "medium",
+   "about": "git의 일시 실패가 한 시간의 거절이 된다",
+   "required": "Required",
+   "open_in": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "fixed_where": "43ab464b, e609c5c2, 6fb5c3dd, 22c1d5af, d820682e",
+    "through": [
+     "R5-M4"
+    ],
+    "reviewer_said": "8차 보고서: CLOSED for the reported cases (R5-M4에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "R4-M10",
+   "severity": "medium",
+   "about": "조합 시험의 판정이 계약을 어긴 결과를 통과시킨다",
+   "required": "Required",
+   "open_in": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "b4c5996e, 28e14527, 54d833f3, ed0d666d, dd9b89a9, e40dff74",
+    "through": [
+     "R5-M5"
+    ],
+    "reviewer_said": "9차 보고서: CLOSED for the reported inversions (R5-M5에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "Durability",
+   "severity": "medium",
+   "about": "journal과 directory를 disk에 내리는 순서와 오류가 빠졌다(보고서 4절, 번호 없음)",
+   "required": "Required",
+   "open_in": [
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "8336f217, 392b86a5, 31b4f37e, 93420883, 972baaaa",
+    "through": [
+     "R5-M1"
+    ],
+    "reviewer_said": "9차 보고서: CLOSED (R5-M1에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "low-a",
+   "severity": "low",
+   "about": "개발 build의 journal version 2를 옮겨 주지 않는다",
+   "required": "Backlog or explicit upgrade prerequisite",
+   "open_in": [
+    4,
+    5,
+    6,
+    7
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "7차 보고서까지 조건부 backlog로 남았다. 손으로 다루는 길은 RECOVERY에 있다",
+    "last_seen_round": 7
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "low-b",
+   "severity": "low",
+   "about": "까닭을 모르는 시간 관찰 하나와 재는 장치",
+   "required": "Backlog",
+   "open_in": [
+    4,
+    5,
+    6
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "6차 보고서까지 Low · Backlog",
+    "last_seen_round": 6
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "low-c",
+   "severity": "low",
+   "about": "끝난 제안의 bundle이 남는다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "d02c806c..a47726af 사이의 commit(대응은 출처에 없다)",
+    "reviewer_said": "5차 보고서: CLOSED for normal completion"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "low-d",
+   "severity": "low",
+   "about": "macOS에서 묶어 내리는 것을 장비에서 확인하지 않았다",
+   "required": "Backlog",
+   "open_in": [
+    4,
+    5,
+    6
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "6차 보고서까지 Low · Backlog",
+    "last_seen_round": 6
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R4-M1",
+   "severity": "medium",
+   "about": "shared의 불확실을 풀 수 없다(자기 lock을 기다린다)",
+   "required": "required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "43ab464b",
+    "reviewer_said": "5차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R4-M2",
+   "severity": "medium",
+   "about": "표시가 보이지 않은 채 게시와 적용을 막는다",
+   "required": "required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "43ab464b",
+    "reviewer_said": "5차 보고서: Closed for the status. 같은 줄: \"the Control Plane report is ADR-037 limit 12\". 그 한계를 같은 보고서가 \"Backlog (row 7), low\"로 두었다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R4-L1",
+   "severity": "low",
+   "about": "forbidden으로 거절된 첫 제안을 look마다 다시 보낸다(회귀)",
+   "required": "required here or to be recorded as a limit",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "43ab464b",
+    "reviewer_said": "5차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R4-L2",
+   "severity": "low",
+   "about": "P1_GATE_SMOKE.md가 모든 경우 28초 이하라고 적는다",
+   "required": "one sentence, required with the records",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "a47726af (글)",
+    "reviewer_said": "5차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R4-L3",
+   "severity": "low",
+   "about": "journal의 log가 머리에 묶여 있지 않다",
+   "required": "backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "8336f217",
+    "reviewer_said": "5차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R4-L4",
+   "severity": "low",
+   "about": "조합 시험과 fixture가 가르지 못하는 것 넷",
+   "required": "backlog",
+   "open_in": [
+    4,
+    5
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "일부를 고쳤다(28e14527). 증거 README가 하지 않은 셋을 backlog로 적었다",
+    "last_seen_round": 5,
+    "reviewer_said": "5차 보고서: Changed, partly open (low, backlog)"
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R4-L5",
+   "severity": "low",
+   "about": "git의 뒤처리를 기다리는 시간 1초",
+   "required": "backlog, outside the task's diff",
+   "open_in": [
+    4,
+    5
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "읽는 쪽만 고쳤다(43ab464b). 증거 README가 값 자체를 backlog로 적었다",
+    "last_seen_round": 5,
+    "reviewer_said": "5차 보고서: Changed (low, backlog). 같은 줄에서 reviewer가 4차의 자기 문장 하나를 바로잡았다: \"was wrong\", \"The other reviewer's reading of that was right\"(Codex R4-M9)"
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R4-L6",
+   "severity": "low",
+   "about": "표시가 치우기보다 먼저라는 문장이 실제와 다르다",
+   "required": "wording only",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "8336f217",
+    "reviewer_said": "5차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-H1",
+   "severity": "high",
+   "about": "빈 자리로 옮기는 것에서 나온 남의 파일을 저장으로 게시한다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "ccfd3b66",
+    "reviewer_said": "6차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-H2",
+   "severity": "high",
+   "about": "두 번째 중단이 불확실의 표시를 떨어뜨린다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "ae17ff55",
+    "reviewer_said": "6차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-H3A",
+   "severity": "high",
+   "about": "짧게 끊긴 기록 뒤에 이어 적은 것이 읽히지 않는다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "1c87466b",
+    "reviewer_said": "6차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-H3B",
+   "severity": "high",
+   "about": "다른 journal의 첫 기록이 지금의 기록을 가린다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "1c87466b",
+    "reviewer_said": "6차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-H4A",
+   "severity": "high",
+   "about": "장부는 놓였는데 directory를 내리다 실패하면 되돌린다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "1c87466b",
+    "reviewer_said": "6차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-H4B",
+   "severity": "high",
+   "about": "journal을 지운 뒤의 오류에서 낡은 장부를 쓴다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "1c87466b",
+    "reviewer_said": "6차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-H5",
+   "severity": "high",
+   "about": "맞바꾸기가 없는 file system의 복사가 출처를 잃고 저장을 자를 수 있다",
+   "required": "Required",
+   "open_in": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "5b85ce8f (소유자 결정 29의 4번: 그 길을 없앴다)",
+    "reviewer_said": "9차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-H6",
+   "severity": "high",
+   "about": "보관이 같은 객체에 새로 쓴 저장을 지운다",
+   "required": "Required",
+   "open_in": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "5b85ce8f (소유자 결정 29의 4번: 그 길을 없앴다)",
+    "reviewer_said": "9차 보고서: CLOSED for the fallback"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-H7A",
+   "severity": "high",
+   "about": "틀린 장부를 \"장부가 없다\"로 읽어 다른 scope의 파일을 덮는다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "66279ec1",
+    "reviewer_said": "6차 보고서: CLOSED for the reported cases"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-H7B",
+   "severity": "high",
+   "about": "shared의 장부를 다른 directory에 쓴다",
+   "required": "Required",
+   "open_in": [
+    5,
+    6,
+    7
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "fixed_where": "27447666, 89579922, 1ed3754e, 1cf52a90",
+    "reviewer_said": "8차 보고서: CLOSED on identity-bearing systems"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-H8",
+   "severity": "high",
+   "about": "resolve --mine이 사용자가 정한 것을 되돌릴 수 있다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "2c94788e",
+    "reviewer_said": "6차 보고서: CLOSED for the reported resolution cases"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-H9",
+   "severity": "high",
+   "about": "옛 build로 내려가면 게시를 막는 보호가 말없이 없어진다",
+   "required": "Required",
+   "open_in": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "4d6f3f78",
+    "reviewer_said": "9차 보고서: CLOSED. 6차부터 8차까지는 \"Technically closed by proposed v3, approval outstanding\"이었다. 소유자 결정 29의 5번이 형식을 승인했다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-M1",
+   "severity": "medium",
+   "about": "disk에 내리는 일의 오류가 남아 있다",
+   "required": "Required",
+   "open_in": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "392b86a5, 31b4f37e, 93420883, 972baaaa",
+    "reviewer_said": "9차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-M2",
+   "severity": "medium",
+   "about": "다시 만든 윗 directory가 지움의 확인을 지난다. 9차에 R9-H3(high)이 되었다",
+   "required": "Required",
+   "open_in": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "0076f8a5, 377fe555, 9d6c40bb, b32142e1, f6283964, 2164a116, c242fa16, 983b7845, 2d4a68d1, 2323c310, 1295eedc, e5164a2c, a7f09774, a1577617, 3336a6a6, 4e1f1137",
+    "through": [
+     "R9-H3"
+    ],
+    "reviewer_said": "19차 보고서 (Antigravity CLI): CLOSED (R9-H3에 대해). 9차 보고서가 \"CHANGED · HIGH OPEN\"으로 적고 R9-H3으로 이었다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-M3",
+   "severity": "medium",
+   "about": "기다리는 제안이 성한 장부의 한도를 채운다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "71445eb9, d6e35861, 9a5d1594",
+    "reviewer_said": "6차 보고서: CLOSED for the reported cases"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-M4",
+   "severity": "medium",
+   "about": "git의 exit 128이 틀린 revision이라는 거절이 된다",
+   "required": "Required",
+   "open_in": [
+    5,
+    6,
+    7
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "fixed_where": "e609c5c2, 6fb5c3dd, 22c1d5af, d820682e",
+    "reviewer_said": "8차 보고서: CLOSED for the reported cases"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-M5",
+   "severity": "medium",
+   "about": "조합 시험이 여전히 계약을 어긴 결과를 받아들인다",
+   "required": "Required",
+   "open_in": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "54d833f3, ed0d666d, dd9b89a9, e40dff74",
+    "reviewer_said": "9차 보고서: CLOSED for the reported inversions"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "R5-M6",
+   "severity": "medium",
+   "about": "거절된 journal을 다루는 절차가 안전하지 않다",
+   "required": "Required",
+   "open_in": [
+    5,
+    6,
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "a4acd4c8, b568ad58, de8c0d69, 1f7651f3",
+    "reviewer_said": "9차 보고서: CLOSED for the four reported errors"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R5-M1",
+   "severity": "medium",
+   "about": "gate의 smoke 시험이 바뀐 status 줄 때문에 실패해 CI가 빨갛다",
+   "required": "required here",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "6b1cd07c",
+    "reviewer_said": "6차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R5-L1",
+   "severity": "low",
+   "about": "두 번째 중단이 표시를 떨어뜨린다",
+   "required": "to be closed with the answer to Q-A, and the ADR sentence corrected until then",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "ae17ff55",
+    "reviewer_said": "6차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R5-L2",
+   "severity": "low",
+   "about": "중단 뒤의 표시를 보는 시험이 없다",
+   "required": "with R5-L1",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "ae17ff55",
+    "reviewer_said": "6차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 6,
+   "reviewer": "Codex CLI",
+   "id": "R6-H1",
+   "severity": "high",
+   "about": "끝나지 않은 journal을 다른 동기화 directory에서 이어 한다",
+   "required": "Required",
+   "open_in": [
+    6,
+    7
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "fixed_where": "db111c72, 747bac6d, 8e7f51a",
+    "through": [
+     "R7-H1"
+    ],
+    "reviewer_said": "8차 보고서: CLOSED (R7-H1에 대해). 같은 보고서: \"This also closes the reported R6-H1/R6-H2 continuation\""
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 6,
+   "reviewer": "Codex CLI",
+   "id": "R6-H2",
+   "severity": "high",
+   "about": "놓은 뒤에 사용자가 지운 파일이 되살아난다",
+   "required": "Required",
+   "open_in": [
+    6,
+    7
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "fixed_where": "7ecf8159, 747bac6d, 8e7f51a",
+    "through": [
+     "R7-H1"
+    ],
+    "reviewer_said": "8차 보고서: CLOSED (R7-H1에 대해). 같은 보고서: \"This also closes the reported R6-H1/R6-H2 continuation\""
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N1",
+   "severity": "low",
+   "about": "ADR의 \"판정은 하나다\"가 옮기기의 오류 갈래를 말하지 않는다",
+   "required": "none blocks merge; backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "fixed_where": "124f86aa (글)",
+    "reviewer_said": "7차 보고서: Closed (record)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N2",
+   "severity": "low",
+   "about": "바뀐 윗 directory의 거절이 지움에만 있고 놓기에는 없다",
+   "required": "none blocks merge; record",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "fixed_where": "9d6c40bb, b32142e1",
+    "reviewer_said": "7차 보고서: Closed on unix (code)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N3",
+   "severity": "low",
+   "about": "올린 직후 Worker의 첫 look 전에 명령이 옛 version의 장부에 표시를 적을 수 있다",
+   "required": "none blocks merge; backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "fixed_where": "f30f9cab (시험만)",
+    "reviewer_said": "7차 보고서: Closed (pinned)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N4",
+   "severity": "low",
+   "about": "scope를 말하지 않은 resolve가 어디서도 기다리지 않는 경로를 personal의 것으로 본다",
+   "required": "none blocks merge; documented, so it is not a defect",
+   "open_in": [
+    6,
+    7
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "고치지 않았다: ADR-037 한계 13. 5차 보고서가 그 한계를 \"Backlog (row 8), low\"로 두었다",
+    "last_seen_round": 7,
+    "reviewer_said": "7차 보고서: Unchanged, documented (ADR-037 limit 13). No action."
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N5",
+   "severity": "low",
+   "about": "task 기록의 ci가 낡았다",
+   "required": "none blocks merge; record",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "fixed_where": "124f86aa (기록)",
+    "reviewer_said": "7차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N6 (Y14)",
+   "severity": "low",
+   "about": "실패한 마무리 뒤에 표시하지 않아도 시험이 통과한다",
+   "required": "none blocks merge",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "fixed_where": "aa9055d (시험만)",
+    "reviewer_said": "7차 보고서: Y14 closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N6 (Y15)",
+   "severity": "low",
+   "about": "끝나지 않은 저장이 있을 때 끝내기를 거절하는 곳에 시험이 없다",
+   "required": "none blocks merge",
+   "open_in": [
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "disposition": {
+    "kind": "open",
+    "where": "하지 않았다: 새 이음매가 있어야 한다",
+    "last_seen_round": 14,
+    "reviewer_said": "14차 보고서: Unchanged. 7차 \"Y15 still unpinned\", 9차 \"Open, low test gap, unchanged\". 14차는 다시 보지 않았고 그 뒤 보고서는 말하지 않는다"
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N7",
+   "severity": "low",
+   "about": "고침 둘의 일부가 뒤의 확인과 겹친다(변형 Y7과 Y12가 살아남는다)",
+   "required": "none blocks merge; an observation, not a defect",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "fixed_where": "9d6c40bb, b32142e1, 6fb5c3dd",
+    "reviewer_said": "7차 보고서: Superseded"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N8",
+   "severity": "low",
+   "about": "ADR과 지시문의 줄 수와 시간이 서로 다른 commit의 것이다",
+   "required": "none blocks merge; note",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "fixed_where": "124f86aa (글)",
+    "reviewer_said": "7차 보고서: Corrected, with a stated commit"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "Row 14",
+   "severity": "low",
+   "about": "결함 모델 14번 행의 글이 한쪽 답으로 기운다",
+   "required": "none blocks merge; record",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 7,
+    "fixed_where": "124f86aa (글)",
+    "reviewer_said": "7차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 7,
+   "reviewer": "Codex CLI",
+   "id": "R7-H1",
+   "severity": "high",
+   "about": "멈춘 look이 journal의 directory 확인을 지나쳐 지운 파일을 되살린다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "fixed_where": "747bac6d, 8e7f51a",
+    "reviewer_said": "8차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 7,
+   "reviewer": "Codex CLI",
+   "id": "R7-H2",
+   "severity": "high",
+   "about": "적힌 shared의 directory가 다른 표시의 것일 수 있다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "fixed_where": "1cf52a90",
+    "reviewer_said": "8차 보고서: CLOSED on identity-bearing systems"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 7,
+   "reviewer": "Codex CLI",
+   "id": "R7-M1",
+   "severity": "medium",
+   "about": "directory 안의 directory가 있는 여느 revision이 영영 적용되지 않는다(회귀)",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "fixed_where": "f6283964",
+    "reviewer_said": "8차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N9",
+   "severity": "low",
+   "about": "device 번호가 바뀌면 journal의 root가 자기 directory를 거절한다",
+   "required": "record required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "fixed_where": "25ede480 (글과 오류의 말)",
+    "reviewer_said": "8차 보고서: Closed as a recorded limit"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N10",
+   "severity": "low",
+   "about": "Windows의 directory 확인이 이름, 시각, mode에만 기댄다",
+   "required": "backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 8,
+    "fixed_where": "883ff76",
+    "reviewer_said": "8차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "Z13",
+   "severity": "low",
+   "about": "맞바꾸기가 없는 길의 확인 하나에 시험이 없다",
+   "required": "None blocks merge",
+   "open_in": [
+    7,
+    8
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "5b85ce8f (소유자 결정 29의 4번이 그 길을 없앴다)",
+    "reviewer_said": "9차 보고서: Moot"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "Z14",
+   "severity": "low",
+   "about": "보이는 효과가 없는 조건 하나에 시험이 없다",
+   "required": "None blocks merge",
+   "open_in": [
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "disposition": {
+    "kind": "open",
+    "where": "고치지 않았다: 빼도 보이는 것이 같다",
+    "last_seen_round": 14,
+    "reviewer_said": "14차 보고서: Unchanged. 14차는 다시 보지 않았고 그 뒤 보고서는 말하지 않는다"
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 8,
+   "reviewer": "Codex CLI",
+   "id": "R8-H1",
+   "severity": "high",
+   "about": "실패한 적용이 Worker의 파일을 사용자의 저장으로 게시한다(회귀)",
+   "required": "required for P1-003J",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "2164a116",
+    "reviewer_said": "9차 보고서: CLOSED for the reported cases"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 8,
+   "reviewer": "Codex CLI",
+   "id": "R8-H2",
+   "severity": "high",
+   "about": "되돌리는 동안 directory가 바뀌면 실패한 되돌림이 삭제가 된다",
+   "required": "required for P1-003J",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "2164a116",
+    "reviewer_said": "9차 보고서: CLOSED for the reported case"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 8,
+   "reviewer": "Codex CLI",
+   "id": "R8-M1",
+   "severity": "medium",
+   "about": "directory의 기록이 실패해도 다음 놓기가 이어진다",
+   "required": "required for P1-003J",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "2164a116",
+    "reviewer_said": "9차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N11",
+   "severity": "low",
+   "about": "RECOVERY가 journal의 기록을 읽는 법을 잘못 말한다",
+   "required": "None of these is a required defect",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "1f7651f3 (글)",
+    "reviewer_said": "9차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N12",
+   "severity": "low",
+   "about": "윗 directory의 확인 둘을 빼도 시험이 통과한다",
+   "required": "None of these is a required defect",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "2164a116",
+    "reviewer_said": "9차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N13",
+   "severity": "low",
+   "about": "주석과 ADR의 J4가 실제의 되돌림과 다르다",
+   "required": "None of these is a required defect",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "2164a116, 397f4bdb (글)",
+    "reviewer_said": "9차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N14",
+   "severity": "low",
+   "about": "개발 build의 장부가 거절된다는 말이 없다",
+   "required": "None of these is a required defect",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "264a8c0d",
+    "reviewer_said": "9차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N15",
+   "severity": "low",
+   "about": "시계로 재는 시험이 package 전체의 race 실행에서 실패한다",
+   "required": "None of these is a required defect",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 9,
+    "fixed_where": "8b0ff785",
+    "reviewer_said": "9차 보고서: Closed for this run"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "task 기록의 ci",
+   "severity": "low",
+   "about": "task 기록의 ci가 다시 낡았다(번호 없음). 9차에 R9-5가 되었다",
+   "required": "None of these is a required defect",
+   "open_in": [
+    8,
+    9
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "65cb22dc (기록)",
+    "through": [
+     "R9-5"
+    ],
+    "reviewer_said": "10차 보고서: Closed (R9-5에 대해)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "R9-H1",
+   "severity": "high",
+   "about": "출처를 모르는 staging의 내용이 사용자의 저장으로 게시된다",
+   "required": "required for P1-003J",
+   "open_in": [
+    9,
+    10
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "8cbf8bf4, 01ebf91a, 57665888, b931f546",
+    "reviewer_said": "11차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "R9-H2",
+   "severity": "high",
+   "about": "내용이 있는 사용자의 directory가 scope를 떠난다",
+   "required": "required for P1-003J",
+   "open_in": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "1f4966aa, 4144263a, 646e0772, 980dcd28, 6441d312, 75b8eab2, 29d4851f, 95f92c5a, 2596c36a",
+    "reviewer_said": "19차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "R9-H3",
+   "severity": "high",
+   "about": "다시 쓰인 directory의 정체로 다른 directory에서 복구한다. 16차부터는 복구 뒤에 접근 권한이 넓어지는 것도 들었다",
+   "required": "required for P1-003J",
+   "open_in": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "c242fa16, 983b7845, 2d4a68d1, 2323c310, 1295eedc, e5164a2c, a7f09774, a1577617, 3336a6a6, 4e1f1137",
+    "reviewer_said": "19차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "R9-H4",
+   "severity": "high",
+   "about": "지원하지 않는 file system을 거절하기 전에 바꾼다",
+   "required": "required for P1-003J",
+   "open_in": [
+    9,
+    10
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "0dbd56fb, eb1b8dc3",
+    "reviewer_said": "11차 보고서: Original HIGH CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "R9-H5",
+   "severity": "high",
+   "about": "file system을 묻고 치우는 일이 모르는 내용을 지운다",
+   "required": "required for P1-003J",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "0dbd56fb",
+    "reviewer_said": "10차 보고서: CLOSED for the reproduced case"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "R9-H6",
+   "severity": "high",
+   "about": "표식을 만드는 일이 내용이 있는 directory를 지운다",
+   "required": "required for P1-003J",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "ccc0c29d",
+    "reviewer_said": "10차 보고서: CLOSED for recursive removal"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "R9-M1",
+   "severity": "medium",
+   "about": "편집기의 여느 저장이 손으로 풀어야 하는 표시를 받는다",
+   "required": "required for P1-003J",
+   "open_in": [
+    9,
+    10
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "e5a2926f, 1f4966aa",
+    "reviewer_said": "11차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "R9-M2",
+   "severity": "medium",
+   "about": "적용이 여는 descriptor의 수에 한도가 없다",
+   "required": "required for P1-003J",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "df5d8c35",
+    "reviewer_said": "10차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "R9-M3",
+   "severity": "medium",
+   "about": "끝나지 않은 쓰기의 내용이 게시되는 이력이 있다",
+   "required": "required for P1-003J",
+   "open_in": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "79ecf220, a3e5f73c, c85cace0, 7c32d36c, e3c0c25f, 6c2fedd0, da868f36, 1b13100c, de7b4c17, 41bdb9e6, fb86cbff, 3e7783c7",
+    "reviewer_said": "18차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "R9-M4",
+   "severity": "medium",
+   "about": "큰 변경이 30초 안에 가는지 두 Mac에서 재지 않았다. 21차부터는 Claude reviewer도 이 번호를 열린 medium으로 적는다",
+   "required": "required for P1-003J",
+   "open_in": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+   ],
+   "disposition": {
+    "kind": "open",
+    "where": "두 Mac의 실측이 없다. 30초 안임을 최종 후보에서 재야 닫힌다. ADR-037의 회차마다의 표가 \"하지 않았다\"로 적었다",
+    "last_seen_round": 24
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "R9-M5",
+   "severity": "medium",
+   "about": "disk에 내리지 않는 변형을 가르는 시험이 없다",
+   "required": "required for P1-003J",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "c5870981",
+    "reviewer_said": "10차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "low-a",
+   "severity": "low",
+   "about": "시험에서 흉내 낸 죽음이 directory의 descriptor를 남긴다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "670fd6e3..dc5d2001 사이의 commit(대응은 출처에 없다)",
+    "reviewer_said": "10차 보고서: Closed in the reproduced case"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "low-b",
+   "severity": "low",
+   "about": "낡은 log의 설명이 틀렸다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "670fd6e3..dc5d2001 사이의 commit(대응은 출처에 없다)",
+    "reviewer_said": "10차 보고서: Corrected in the evidence clarification"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "low-c",
+   "severity": "low",
+   "about": "RECOVERY의 표현 하나",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "670fd6e3..dc5d2001 사이의 commit(대응은 출처에 없다)",
+    "reviewer_said": "10차 보고서: Corrected in the dated runbook note"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "low-d",
+   "severity": "low",
+   "about": "부르는 곳이 없는 helper가 남아 있다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "219ec735",
+    "reviewer_said": "10차 보고서: Relevant identified helpers removed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "low-e",
+   "severity": "low",
+   "about": "명령이 shared의 표식을 까닭 없이 읽는다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "0dbd56fb",
+    "reviewer_said": "10차 보고서: Corrected in the examined command and application paths"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Codex CLI",
+   "id": "low-f",
+   "severity": "low",
+   "about": "바쁜 PC에서 흔들리는 시간의 단언(run_test.go). 13차부터는 셋 가운데 가장 짧은 것만 본다는 지적으로 이어졌다(뒤의 R18-L2)",
+   "required": "Backlog",
+   "open_in": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "18차 보고서: \"LOW · Backlog, unchanged\". 22차 보고서가 그대로라고 적었고 23차와 24차는 말하지 않는다",
+    "last_seen_round": 22
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 9,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R9-1",
+   "severity": "low",
+   "about": "ADR의 덧붙인 문장이 없어진 hard link의 길을 말한다",
+   "required": "Yes",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "65cb22dc (글)",
+    "reviewer_said": "10차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R9-2",
+   "severity": "low",
+   "about": "변형 X7과 X29가 살아남는다",
+   "required": "No. Backlog",
+   "open_in": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "disposition": {
+    "kind": "open",
+    "where": "10차: \"X7 moot, X29 unchanged\". 14차까지 \"Unchanged\"(14차는 다시 보지 않았다). 그 뒤 보고서는 말하지 않는다",
+    "last_seen_round": 14
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 9,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R9-3",
+   "severity": "low",
+   "about": "staging의 이름에 파일이 있으면 거절이 아니라 오류가 난다",
+   "required": "No. Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "0dbd56fb",
+    "reviewer_said": "10차 보고서: Closed (changed by design)"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 9,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R9-4",
+   "severity": "low",
+   "about": "scope 안에 mount point가 있으면 look마다 실패한다",
+   "required": "No. Backlog, together with BL-035",
+   "open_in": [
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+   ],
+   "disposition": {
+    "kind": "open",
+    "where": "고치지 않았다. 14차까지 \"Unchanged\"(14차는 다시 보지 않았다). 그 뒤 보고서는 말하지 않는다",
+    "last_seen_round": 14
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 9,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R9-5",
+   "severity": "low",
+   "about": "task 기록의 ci가 마지막 실행을 말하지 않는다",
+   "required": "Yes",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 10,
+    "fixed_where": "65cb22dc (기록)",
+    "reviewer_said": "10차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Codex CLI",
+   "id": "R10-H1",
+   "severity": "high",
+   "about": "결과를 잃은 지움의 기록이 삭제를 지어낸다",
+   "required": "required for P1-003J",
+   "open_in": [
+    10,
+    11,
+    12
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 13,
+    "fixed_where": "1f4966aa, 980dcd28",
+    "reviewer_said": "13차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Codex CLI",
+   "id": "R10-H2",
+   "severity": "high",
+   "about": "runbook대로 journal을 지우면 반쯤 적용된 revision이 게시된다",
+   "required": "required for P1-003J",
+   "open_in": [
+    10,
+    11
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "1181dfb4, 9650b562, 19593420",
+    "reviewer_said": "12차 보고서: Original procedure CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Codex CLI",
+   "id": "R10-H3",
+   "severity": "high",
+   "about": "표식을 알아보는 규칙이 남의 파일을 지운다",
+   "required": "required for P1-003J",
+   "open_in": [
+    10,
+    11
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "f59e8a32, 31b0c8b3",
+    "reviewer_said": "12차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Codex CLI",
+   "id": "R10-M1",
+   "severity": "medium",
+   "about": "기다리는 경로의 아래가 상관없는 변경을 모두 막는다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "b931f546",
+    "reviewer_said": "11차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Codex CLI",
+   "id": "R10-M2",
+   "severity": "medium",
+   "about": "복구가 왜 멈췄는지 status와 log가 말하지 않는다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "045585b1, eb1b8dc3",
+    "reviewer_said": "11차 보고서: Original cases CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Codex CLI",
+   "id": "R10-M3",
+   "severity": "medium",
+   "about": "지울 directory의 정체를 보지 않는 변형이 살아남는다",
+   "required": "Required",
+   "open_in": [
+    10,
+    11,
+    13
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 14,
+    "fixed_where": "b0dfb64f, 34c65f23, f43bc903 (시험만)",
+    "reviewer_said": "14차 보고서: CLOSED. 12차에 CLOSED, 13차에 \"REOPENED · MEDIUM\""
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Codex CLI",
+   "id": "low-a",
+   "severity": "low",
+   "about": "flush의 시험이 실제로 내리기 전에 센다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "dc5d2001..e15f5621 사이의 commit(대응은 출처에 없다)",
+    "reviewer_said": "11차 보고서: Closed for the identified gap"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Codex CLI",
+   "id": "low-b",
+   "severity": "low",
+   "about": "emptyDirAt에 바로 대는 시험이 없다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "dc5d2001..e15f5621 사이의 commit(대응은 출처에 없다)",
+    "reviewer_said": "11차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Codex CLI",
+   "id": "low-c",
+   "severity": "low",
+   "about": "git이 죽으며 남긴 보고 파일이 저장소에 남는다. 그 고침이 R11-H3(high)을 만들었다",
+   "required": "Backlog",
+   "open_in": [
+    10,
+    11
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "17a44625, 44ef1b64",
+    "through": [
+     "R11-H3"
+    ],
+    "reviewer_said": "12차 보고서: CLOSED (R11-H3에 대해). 11차 보고서가 \"Replaced by R11-H3\"으로 적었다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Codex CLI",
+   "id": "low-d",
+   "severity": "low",
+   "about": "runbook의 stat 명령이 초까지만 보여 준다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "fec3d7e0",
+    "reviewer_said": "11차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Codex CLI",
+   "id": "low-e",
+   "severity": "low",
+   "about": "descriptor 시험의 수가 ADR의 글과 다르다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "dc5d2001..e15f5621 사이의 commit(대응은 출처에 없다)",
+    "reviewer_said": "11차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R10-1",
+   "severity": "low",
+   "about": "git이 죽으며 남긴 보고 파일이 저장소에 남는다",
+   "required": "No. Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "17a44625",
+    "reviewer_said": "11차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 10,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "R10-2",
+   "severity": "low",
+   "about": "file system에 묻는 일의 셋째 답을 고정하는 시험이 없다",
+   "required": "No. Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 11,
+    "fixed_where": "b0dfb64f (시험만)",
+    "reviewer_said": "11차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 11,
+   "reviewer": "Codex CLI",
+   "id": "R11-H1",
+   "severity": "high",
+   "about": "마지막 rename의 틈에서 데이터를 잃거나 directory를 옮긴다",
+   "required": "HIGH · Required",
+   "open_in": [
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 17,
+    "fixed_where": "980dcd28, a8f96435, a1577617",
+    "reviewer_said": "17차 보고서: CLOSED for the original removal, withdrawal and undo cases. 놓는 쪽은 결정 27의 한계에 남는다고 같은 줄이 적었다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 11,
+   "reviewer": "Codex CLI",
+   "id": "R11-H2",
+   "severity": "high",
+   "about": "같은 version의 옛 build가 새 증거가 든 journal을 망가뜨린다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "843e70ce",
+    "reviewer_said": "12차 보고서: Technical defect CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 11,
+   "reviewer": "Codex CLI",
+   "id": "R11-H3",
+   "severity": "high",
+   "about": "git의 보고 파일을 지우는 일이 저장소 밖의 파일을 지운다(회귀)",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "44ef1b64",
+    "reviewer_said": "12차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 11,
+   "reviewer": "Codex CLI",
+   "id": "R11-M1",
+   "severity": "medium",
+   "about": "속성이 거듭 바뀌면 30초 안에 가지 않는다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "7c32d36c",
+    "reviewer_said": "12차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 11,
+   "reviewer": "Codex CLI",
+   "id": "R11-M2",
+   "severity": "medium",
+   "about": "만들어진 시각이 없는 shared를 다시 mount하면 적힌 대로 되지 않는다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "9650b562",
+    "reviewer_said": "12차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 11,
+   "reviewer": "Codex CLI",
+   "id": "R11-M3",
+   "severity": "medium",
+   "about": "file system의 답을 새로 받지 않고 장부를 바꾼다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "1110fa72",
+    "reviewer_said": "12차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 11,
+   "reviewer": "Codex CLI",
+   "id": "R11-M4",
+   "severity": "medium",
+   "about": "복구의 글이 명령이 줄 수 없는 것을 시킨다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "9650b562, 19593420",
+    "reviewer_said": "12차 보고서: Original cases CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 11,
+   "reviewer": "Codex CLI",
+   "id": "R11-M5",
+   "severity": "medium",
+   "about": "살아남은 변형 둘과 아무것도 잃지 않는 log 유실 시험",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "34c65f23 (시험만)",
+    "reviewer_said": "12차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 11,
+   "reviewer": "Codex CLI",
+   "id": "low-a",
+   "severity": "low",
+   "about": "빈 directory에 대한 설명이 틀렸다",
+   "required": "LOW · Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "e15f5621..8c88db33 사이의 commit(대응은 출처에 없다)",
+    "reviewer_said": "12차 보고서: The empty-directory description has been corrected"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 11,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N1",
+   "severity": "low",
+   "about": "돌아오지 않은 저장에 붙는 표시를 고정하는 시험이 없다",
+   "required": "No. Backlog, or a test in the next batch",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "9650b562",
+    "reviewer_said": "12차 보고서: Closed: the code is gone"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 11,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N2",
+   "severity": "low",
+   "about": "Worker의 파일을 기록 전에 내리는 것을 고정하는 시험이 없다",
+   "required": "No. Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "34c65f23 (시험만)",
+    "reviewer_said": "12차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 11,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N3",
+   "severity": "low",
+   "about": "macOS CI의 시험이 한도의 95%를 쓴다",
+   "required": "No, but it needs the coordinator's attention",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 12,
+    "fixed_where": "8fcc47e4, 03ad3197, 79cc5986, 5296e1ce (시험만)",
+    "reviewer_said": "12차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 12,
+   "reviewer": "Codex CLI",
+   "id": "R12-H1",
+   "severity": "high",
+   "about": "main의 build가 끝내지 못한 적용을 이어받아 반쯤 된 것을 게시한다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 13,
+    "fixed_where": "f6dab3cd",
+    "reviewer_said": "13차 보고서: Original HEAD defect CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 12,
+   "reviewer": "Codex CLI",
+   "id": "R12-H2",
+   "severity": "high",
+   "about": "표식의 이름에 있는 directory를 내용째로 옮긴다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 13,
+    "fixed_where": "35d86c5f",
+    "reviewer_said": "13차 보고서: Original static case CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 12,
+   "reviewer": "Codex CLI",
+   "id": "R12-M1",
+   "severity": "medium",
+   "about": "복구의 안내, status, 명령의 말이 실제와 다르다. 19차에 (a) 말없이 막히는 복구는 닫혔고 (b) 글과 명령의 어긋남이 남았다",
+   "required": "MEDIUM · Required",
+   "open_in": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+   ],
+   "disposition": {
+    "kind": "fixed",
+    "where": "회차마다의 것: 940e6213, 0471cdc7, fe05ecf1, 19088f19, ef41b928, 6a8ac002, 0618da2b, bdec17b2, c7e3b4dd, 592b05c3, 7cc0350e, 2596c36a, c947c439, 92e9df7a. 24차 뒤의 고침은 b0c4ed92 뒤의 RECOVERY.md와 도움말에 있다. RECOVERY.md의 것은 이 장부와 같은 commit에 든다",
+    "after_round": 24
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 12,
+   "reviewer": "Codex CLI",
+   "id": "R12-M2",
+   "severity": "medium",
+   "about": "긴 훑기가 서로 다른 disk를 같은 것으로 친다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 13,
+    "fixed_where": "f6277626 (시험만)",
+    "reviewer_said": "13차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 12,
+   "reviewer": "Codex CLI",
+   "id": "R12-M3",
+   "severity": "medium",
+   "about": "변형 P9와 P10이 살아남는다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 13,
+    "fixed_where": "ddce8a89 (시험만)",
+    "reviewer_said": "13차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 12,
+   "reviewer": "Codex CLI",
+   "id": "기록의 정정",
+   "severity": "medium",
+   "about": "ADR-037의 승인 목록과 증거의 글이 실제와 다르다(번호 없음). 17차부터 R17-M2다",
+   "required": "MEDIUM · Required",
+   "open_in": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+   ],
+   "disposition": {
+    "kind": "fixed",
+    "where": "R17-M2의 줄을 본다",
+    "after_round": 24
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 12,
+   "reviewer": "Codex CLI",
+   "id": "low-a",
+   "severity": "low",
+   "about": "저장소에 본래 있던 숫자 이름의 fast_import_crash_* 파일이 지워진다(뒤의 R18-L1)",
+   "required": "LOW · Backlog",
+   "open_in": [
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "18차 보고서: \"LOW · Backlog, unchanged\". 22차 보고서가 그대로라고 적었고 23차와 24차는 말하지 않는다",
+    "last_seen_round": 22
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 12,
+   "reviewer": "Codex CLI",
+   "id": "low-b",
+   "severity": "low",
+   "about": "시험의 도우미가 다른 goroutine에서 Fatal을 부른다",
+   "required": "LOW · Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 13,
+    "fixed_where": "7a3c63d4 (시험만)",
+    "reviewer_said": "13차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 12,
+   "reviewer": "Codex CLI",
+   "id": "low-c",
+   "severity": "low",
+   "about": "ACTIVE_TASKS의 전달 상태가 낡았다",
+   "required": "LOW · Backlog",
+   "open_in": [
+    12,
+    13,
+    14,
+    15
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "be3d6b72..7dacec43 사이의 기록 commit(대응은 출처에 없다)",
+    "reviewer_said": "16차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 12,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L12-1",
+   "severity": "low",
+   "about": "복구가 적은 증거를 바꾸는 변형이 살아남는다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 13,
+    "fixed_where": "a7f09774",
+    "reviewer_said": "13차 보고서: Closed: the mutant is now equivalent"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 12,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L12-2",
+   "severity": "low",
+   "about": "Worker의 staging 파일의 내용 확인을 고정하는 시험이 없다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 13,
+    "fixed_where": "980dcd28",
+    "reviewer_said": "13차 보고서: Closed: the code was removed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 12,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L12-3",
+   "severity": "low",
+   "about": "승인 목록의 12번이 되돌리는 값을 말하지 않는다",
+   "required": "Should be fixed in this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 13,
+    "fixed_where": "54fbd4d8 (글)",
+    "reviewer_said": "13차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 13,
+   "reviewer": "Codex CLI",
+   "id": "R13-H1",
+   "severity": "high",
+   "about": "끊긴 거두기 뒤에 만들어진 시각이 다르면 끝나지 않은 revision을 게시한다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 14,
+    "fixed_where": "39a09bf1",
+    "reviewer_said": "14차 보고서: CLOSED for the reported cases"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 13,
+   "reviewer": "Codex CLI",
+   "id": "R13-H2",
+   "severity": "high",
+   "about": "main의 build로 돌아가는 절차가 상관없는 파일을 없애거나 게시한다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 14,
+    "fixed_where": "fe05ecf1, fd9d5bf0 (글)",
+    "reviewer_said": "14차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 13,
+   "reviewer": "Codex CLI",
+   "id": "R13-M1",
+   "severity": "medium",
+   "about": "시각이 없는 파일의 거절이 수백 번 옮긴 뒤에 온다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 14,
+    "fixed_where": "b5be25f4",
+    "reviewer_said": "14차 보고서: Original finding CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 13,
+   "reviewer": "Codex CLI",
+   "id": "R13-M2",
+   "severity": "medium",
+   "about": "시각을 묻다 한 번 실패한 것이 다시 띄울 때까지 거절로 굳는다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 14,
+    "fixed_where": "308cb66d",
+    "reviewer_said": "14차 보고서: Original finding CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 13,
+   "reviewer": "Codex CLI",
+   "id": "R13-M3",
+   "severity": "medium",
+   "about": "scope의 시각이 없는 journal을 시작한다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 14,
+    "fixed_where": "4c10ee67",
+    "reviewer_said": "14차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 13,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L13-1",
+   "severity": "low",
+   "about": "다음 이름의 기록을 내리는 것에 시험이 없다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 14,
+    "fixed_where": "a6114b14 (시험만)",
+    "reviewer_said": "14차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 13,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L13-2",
+   "severity": "low",
+   "about": "경계 1의 글에 경우 하나가 빠졌다",
+   "required": "This task: one sentence in boundary 1",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 14,
+    "fixed_where": "fd9d5bf0 (글)",
+    "reviewer_said": "14차 보고서: Closed as text"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 13,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L13-3",
+   "severity": "low",
+   "about": "표식을 쓸 때의 둘째 directory 확인에 시험이 없다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 14,
+    "fixed_where": "c37cb26e (시험만)",
+    "reviewer_said": "14차 보고서: Closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 14,
+   "reviewer": "Codex CLI",
+   "id": "R14-H1",
+   "severity": "high",
+   "about": "한 번 읽지 못한 것이 끝나지 않은 revision을 게시하게 한다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 15,
+    "fixed_where": "6a3da367",
+    "reviewer_said": "15차 보고서: CLOSED for the reported reproductions"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 14,
+   "reviewer": "Codex CLI",
+   "id": "R14-H2",
+   "severity": "high",
+   "about": "한 파일의 hard link 둘이 남으면 거두기가 되지 않은 것으로 읽힌다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 15,
+    "fixed_where": "00bcda40",
+    "reviewer_said": "15차 보고서: CLOSED for the reported reproduction"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 14,
+   "reviewer": "Codex CLI",
+   "id": "R14-H3",
+   "severity": "high",
+   "about": "게시하지 않은 고침의 하나뿐인 사본을 버린다",
+   "required": "HIGH · Required",
+   "open_in": [
+    14,
+    15,
+    16,
+    17
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "dd349590, d6f48fca, 4e2de5ae, d81b7f2f, b5a2a6be",
+    "reviewer_said": "18차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 14,
+   "reviewer": "Codex CLI",
+   "id": "R14-H4",
+   "severity": "high",
+   "about": "directory의 대소문자를 바꾸고 파일을 지우면 틀린 파일이 게시된다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 15,
+    "fixed_where": "8be35c20",
+    "reviewer_said": "15차 보고서: CLOSED for the reported reproduction"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 14,
+   "reviewer": "Codex CLI",
+   "id": "R14-M1",
+   "severity": "medium",
+   "about": "준비한 뒤에 시각의 증거를 잃은 파일을 옮긴다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 15,
+    "fixed_where": "1a12bd56",
+    "reviewer_said": "15차 보고서: CLOSED for the original movement reproduction"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 14,
+   "reviewer": "Codex CLI",
+   "id": "R14-M2",
+   "severity": "medium",
+   "about": "묻는 일이 실패하면 status가 까닭을 말하지 않는다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 15,
+    "fixed_where": "ef41b928",
+    "reviewer_said": "15차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 14,
+   "reviewer": "Codex CLI",
+   "id": "Boundary 4",
+   "severity": "medium",
+   "about": "아무도 보지 못한 고쳐 쓰기가 게시된다. 받아들일지는 소유자의 결정이었다",
+   "required": "MEDIUM · Required",
+   "open_in": [
+    14,
+    15
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "고치지 않았다: 소유자 결정 31의 경계 4-나",
+    "reviewer_said": "16차 보고서: within decision 31"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 14,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L14-1",
+   "severity": "low",
+   "about": "거두기가 실패한 뒤의 판정 하나에 시험이 없다",
+   "required": "backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 15,
+    "fixed_where": "d569d46e (시험만)",
+    "reviewer_said": "15차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 14,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L14-2",
+   "severity": "low",
+   "about": "경계 1c의 \"내용은 이력에 있다\"에 예외가 빠졌다",
+   "required": "the task (text the owner decides on)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 15,
+    "fixed_where": "f56faae8..9c755cb1 사이의 글 commit(대응은 출처에 없다)",
+    "reviewer_said": "15차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Codex CLI",
+   "id": "R15-H1",
+   "severity": "high",
+   "about": "journal을 한 번 읽지 못하면 옛 build로 내려가는 것을 막는 보호가 풀린다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "1c686202",
+    "reviewer_said": "16차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Codex CLI",
+   "id": "R15-H2",
+   "severity": "high",
+   "about": "읽을 수 없는 파일이 충돌을 끝내고 삭제를 뒤집는다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "0c9d27e6",
+    "reviewer_said": "16차 보고서: CLOSED for unauthorized publication"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Codex CLI",
+   "id": "R15-H3",
+   "severity": "high",
+   "about": "파일의 정보를 묻다 실패하면 다른 PC의 삭제가 게시로 바뀐다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "1c686202",
+    "reviewer_said": "16차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Codex CLI",
+   "id": "R15-H4",
+   "severity": "high",
+   "about": "첫 look이 다 보지 못한 directory의 파일이 묻지 않고 게시된다",
+   "required": "HIGH · Required",
+   "open_in": [
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 20,
+    "fixed_where": "0c9d27e6, 34809d8b, be5acb73, 7de0588e, c40a34bd (글)",
+    "reviewer_said": "20차 보고서 (Antigravity CLI): CLOSED. 19차부터는 글과 결정의 기록만 남은 것으로 보았다(\"Round-19 documentation & decision-recording scope\"). code의 나머지는 소유자 결정 32대로 P2의 BL-296이다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Codex CLI",
+   "id": "R15-H5",
+   "severity": "high",
+   "about": "다른 이름이나 hard link가 끝나지 않은 revision을 게시한다. 19차에 (a) merge가 게시하는 것은 닫혔고 (b)가 남았다",
+   "required": "HIGH · Required",
+   "open_in": [
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 20,
+    "fixed_where": "35528ecc, f07b57ce, 6c84e2da, b86609ce",
+    "reviewer_said": "20차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Codex CLI",
+   "id": "R15-H6",
+   "severity": "high",
+   "about": "대소문자만 바꾸는 이름 바꾸기의 보호가 다른 PC의 파일을 지운다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "b1afe4b2",
+    "reviewer_said": "16차 보고서: CLOSED for the reported histories"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Codex CLI",
+   "id": "R15-H7",
+   "severity": "high",
+   "about": "이름의 철자를 되돌리면 다른 PC가 지운 파일이 되살아난다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "b1afe4b2",
+    "reviewer_said": "16차 보고서: CLOSED for the reported histories"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Codex CLI",
+   "id": "R15-H8",
+   "severity": "high",
+   "about": "staging을 보지 못하면 file system의 거절을 지나친다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "71de0ff0",
+    "reviewer_said": "16차 보고서: CLOSED for the staging and private-backup cases"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Codex CLI",
+   "id": "R15-H9",
+   "severity": "high",
+   "about": "옮겨 두는 절차가 하나뿐인 사본을 버리게 한다(글)",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "bdec17b2",
+    "reviewer_said": "16차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Codex CLI",
+   "id": "R15-M1",
+   "severity": "medium",
+   "about": "마지막에 보는 일이 실패하거나 윗 directory의 시각을 잃어도 이어 한다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "1b13100c, ae5c9e50",
+    "reviewer_said": "16차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Codex CLI",
+   "id": "R15-M2",
+   "severity": "medium",
+   "about": "이름의 대소문자를 많이 바꾸면 30초를 넘는다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "b1afe4b2",
+    "reviewer_said": "16차 보고서: CLOSED for the reproduced implementation problem"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L15-1",
+   "severity": "low",
+   "about": "ADR-034 결정 8이 새 규칙의 예외를 말하지 않는다",
+   "required": "No",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "9c755cb1..7dacec43 사이의 글 commit(대응은 출처에 없다)",
+    "reviewer_said": "16차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 15,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L15-2",
+   "severity": "low",
+   "about": "살아남는 변형 넷",
+   "required": "No",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 16,
+    "fixed_where": "7bb29d0d (시험만)",
+    "reviewer_said": "16차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 16,
+   "reviewer": "Codex CLI",
+   "id": "R16-H1",
+   "severity": "high",
+   "about": "낡은 충돌의 정보가 삭제를 고르게 한다",
+   "required": "HIGH · Required",
+   "open_in": [
+    16,
+    17
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "a5a7b90f, 926da6e8, ae6a22ec",
+    "reviewer_said": "18차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 16,
+   "reviewer": "Codex CLI",
+   "id": "R16-M1",
+   "severity": "medium",
+   "about": "file system에 묻는 일이 확실하지 않은데 된다고 답한다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 17,
+    "fixed_where": "bb2e0f15, f85fbf37",
+    "reviewer_said": "17차 보고서: CLOSED for the original capability determination"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 16,
+   "reviewer": "Codex CLI",
+   "id": "R16-M2",
+   "severity": "medium",
+   "about": "치우기와 첫 준비가 file system의 확인을 지나친다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 17,
+    "fixed_where": "086733a3",
+    "reviewer_said": "17차 보고서: CLOSED for the original cases"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 16,
+   "reviewer": "Codex CLI",
+   "id": "R16-M3",
+   "severity": "medium",
+   "about": "대소문자를 가르는 volume의 다름이 승인 목록에 없다",
+   "required": "MEDIUM · Required",
+   "open_in": [
+    16,
+    17
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "cdfe9a53, 9d0634db, bcda9a47, 7de0588e",
+    "reviewer_said": "18차 보고서: CLOSED for the original unavailable-directory distinction"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 16,
+   "reviewer": "Codex CLI",
+   "id": "R16-M4",
+   "severity": "medium",
+   "about": "runbook이 버려도 되는 파일을 너무 넓게 말한다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 17,
+    "fixed_where": "7dacec43..391b2a3f 사이에 RECOVERY.md를 고친 commit(대응은 출처에 없다)",
+    "reviewer_said": "17차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 16,
+   "reviewer": "Codex CLI",
+   "id": "low-a",
+   "severity": "low",
+   "about": "ß와 ss처럼 같은 이름으로 치는 글자에서 status에 낡은 줄이 남는다(뒤의 R18-L3)",
+   "required": "LOW · Backlog",
+   "open_in": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "18차 보고서: \"LOW · Backlog, unchanged\". 22차 보고서가 그대로라고 적었고 23차와 24차는 말하지 않는다",
+    "last_seen_round": 22
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 16,
+   "reviewer": "Codex CLI",
+   "id": "low-b",
+   "severity": "low",
+   "about": "놓이지 않은 다른 철자의 낡은 local hash가 보인다(뒤의 R18-L4)",
+   "required": "LOW · Backlog",
+   "open_in": [
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22
+   ],
+   "disposition": {
+    "kind": "backlog",
+    "where": "18차 보고서: \"LOW · Backlog, unchanged\". 22차 보고서가 그대로라고 적었고 23차와 24차는 말하지 않는다",
+    "last_seen_round": 22
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 16,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M16-1",
+   "severity": "medium",
+   "about": "0600인 파일이 바꾸어 놓은 뒤 0644가 되어 접근 권한이 넓어진다",
+   "required": "Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 17,
+    "fixed_where": "a1577617",
+    "reviewer_said": "17차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 16,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L16-1",
+   "severity": "low",
+   "about": "만들어진 시각의 시험이 Linux에서 흔들린다",
+   "required": "No",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 17,
+    "fixed_where": "bed4d353, 0931bae6 (시험만)",
+    "reviewer_said": "17차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 17,
+   "reviewer": "Codex CLI",
+   "id": "R17-H1",
+   "severity": "high",
+   "about": "resolve --theirs가 명령이 도는 동안의 저장을 덮는다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "e62ef402",
+    "reviewer_said": "18차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 17,
+   "reviewer": "Codex CLI",
+   "id": "R17-H2",
+   "severity": "high",
+   "about": "대소문자를 바꾼 directory가 안의 보류를 잃는다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "7de0588e",
+    "reviewer_said": "18차 보고서: CLOSED for the original reproduction"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 17,
+   "reviewer": "Codex CLI",
+   "id": "R17-H3",
+   "severity": "high",
+   "about": "파일 하나의 config add가 숨어 있던 아래의 파일을 놓아 준다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "1422af27",
+    "reviewer_said": "18차 보고서: CLOSED for the original reproduction"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 17,
+   "reviewer": "Codex CLI",
+   "id": "R17-H4",
+   "severity": "high",
+   "about": "옮긴 것을 보고도 삭제만 보낸다",
+   "required": "HIGH · Required",
+   "open_in": [
+    17,
+    18
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "2be9bc38, 6bb44e10, 6c84e2da",
+    "reviewer_said": "19차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 17,
+   "reviewer": "Codex CLI",
+   "id": "R17-H5",
+   "severity": "high",
+   "about": "file system을 묻고 치우는 일이 다른 객체를 지운다",
+   "required": "HIGH · Required",
+   "open_in": [
+    17,
+    18
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "e74f5d72, 6a5be4ca",
+    "reviewer_said": "19차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 17,
+   "reviewer": "Codex CLI",
+   "id": "R17-M1",
+   "severity": "medium",
+   "about": "config status가 panic으로 끝난다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "2c9ced42",
+    "reviewer_said": "18차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 17,
+   "reviewer": "Codex CLI",
+   "id": "R17-M2",
+   "severity": "medium",
+   "about": "승인 목록과 기록이 실제의 동작을 다 말하지 않는다. 24차에는 결정 38 ■ 2의 ②와 한계 28의 글이 다르다는 것이 더해졌다",
+   "required": "MEDIUM · Required",
+   "open_in": [
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+   ],
+   "disposition": {
+    "kind": "fixed",
+    "where": "회차마다의 것: 33ffc803, c947c439, c40a34bd, 3adbff43, 3a0dbbfb, 72c3912e, 92e9df7a, b28d4a83. 24차 뒤의 고침(ADR-037, 증거 README, 결정 39의 기록)은 이 장부와 같은 commit에 든다",
+    "after_round": 24
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 17,
+   "reviewer": "Codex CLI",
+   "id": "low-a",
+   "severity": "low",
+   "about": "특수 mode의 파일을 만드는 시험이 file system에 기댄다(d31_kept_test.go)",
+   "required": "LOW · Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "9858e1d7 (시험만)",
+    "reviewer_said": "18차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 17,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L17-1",
+   "severity": "low",
+   "about": "macOS CI의 시험이 600초에 가깝다",
+   "required": "backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "18d4cc66 (BL-306으로 등록)",
+    "reviewer_said": "18차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 17,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L17-2",
+   "severity": "low",
+   "about": "task 기록이 push 하나만큼 뒤에 있다",
+   "required": "not required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "33ffc803 (기록)",
+    "reviewer_said": "18차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 17,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L17-3",
+   "severity": "low",
+   "about": "merge로 밀려난 파일에 쓰는 것을 보고도 말없이 버린다",
+   "required": "not required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "fb86cbff, 3e7783c7",
+    "reviewer_said": "18차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 17,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L17-4",
+   "severity": "low",
+   "about": "새 시험들이 Linux에서 흔들린다",
+   "required": "not required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 18,
+    "fixed_where": "fb86cbff, 3e7783c7",
+    "reviewer_said": "18차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 18,
+   "reviewer": "Codex CLI",
+   "id": "R18-H1",
+   "severity": "high",
+   "about": "합의된 이름이 보류된 다른 파일의 내용을 게시한다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "6c84e2da",
+    "reviewer_said": "19차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 18,
+   "reviewer": "Codex CLI",
+   "id": "R18-H2",
+   "severity": "high",
+   "about": "실패한 놓아주기 명령이 내보내지 않는다고 한 파일을 게시한다",
+   "required": "HIGH · Required",
+   "open_in": [
+    18,
+    19,
+    20
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 21,
+    "fixed_where": "95f92c5a, b86609ce, 1710b535",
+    "reviewer_said": "21차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 18,
+   "reviewer": "Codex CLI",
+   "id": "R18-H3",
+   "severity": "high",
+   "about": "한 경로를 풀면 다른 경로의 보호가 풀린다",
+   "required": "HIGH · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "95f92c5a",
+    "reviewer_said": "19차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 18,
+   "reviewer": "Codex CLI",
+   "id": "R18-M1",
+   "severity": "medium",
+   "about": "merge 앞에 연 handle로 이어 쓰면 일부만 게시된다",
+   "required": "MEDIUM · Required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "a5324619..6fc05c80 사이의 commit(대응은 출처에 없다)",
+    "reviewer_said": "19차 보고서 (Antigravity CLI): CLOSED. 같은 줄: \"verified within Decision 27 & no worse than main\""
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 18,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M18-1",
+   "severity": "medium",
+   "about": "되돌린 파일이 같은 revision의 다른 경로에 있으면 묻지 않고 게시된다",
+   "required": "required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "6c84e2da",
+    "reviewer_said": "19차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 18,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L18-2",
+   "severity": "low",
+   "about": "삭제만 나가는 경우 둘이 ADR에 없다",
+   "required": "text required before the owner is asked; code with BL-296",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "6c84e2da",
+    "reviewer_said": "19차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 18,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L18-3",
+   "severity": "low",
+   "about": "RECOVERY의 한 줄이 낡았다",
+   "required": "required (one line)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "461cbfb5, 2596c36a (글)",
+    "reviewer_said": "19차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 18,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L18-4",
+   "severity": "low",
+   "about": "승인 목록의 17번이 예외를 다 말하지 않는다",
+   "required": "required (text of the request)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "461cbfb5 (글)",
+    "reviewer_said": "19차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 18,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L18-5",
+   "severity": "low",
+   "about": "보관 directory 안에 읽을 수 없는 것이 있으면 고침이 묶이고 까닭이 다르게 보인다",
+   "required": "backlog; text in i(보고서의 표에 이어진다)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "2596c36a",
+    "reviewer_said": "19차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 18,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L18-6",
+   "severity": "low",
+   "about": "시험 하나가 Linux에서 흔들린다",
+   "required": "backlog (BL-306 or its own)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "2596c36a",
+    "reviewer_said": "19차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 18,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L18-7",
+   "severity": "low",
+   "about": "놓아주는 code의 좁은 경우 둘",
+   "required": "backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 19,
+    "fixed_where": "95f92c5a",
+    "reviewer_said": "19차 보고서: closed"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 19,
+   "reviewer": "Antigravity CLI",
+   "id": "R19-H1",
+   "severity": "high",
+   "about": "기다리는 것을 묻는 규칙이 표시된 directory, 다른 대소문자, 목록을 읽을 수 없는 directory를 보지 않는다",
+   "required": "Required for this PR",
+   "open_in": [
+    19,
+    20
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 21,
+    "fixed_where": "b86609ce, 1710b535",
+    "reviewer_said": "21차 보고서 (Antigravity CLI): CLOSED. 이력 A와 C는 20차에 닫혔다"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 19,
+   "reviewer": "Antigravity CLI",
+   "id": "R19-M1",
+   "severity": "medium",
+   "about": "look의 규칙이 결정 28의 표시를 사용자의 말 없이 지운다",
+   "required": "Required for this PR",
+   "open_in": [
+    19,
+    20
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 21,
+    "fixed_where": "b86609ce, 1710b535",
+    "reviewer_said": "21차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 19,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L19-1",
+   "severity": "low",
+   "about": "목록을 읽을 수 없는 보류된 directory 안 파일의 hard link가 묻지 않고 나간다",
+   "required": "backlog, or one sentence in rule A",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 20,
+    "fixed_where": "71e516c7",
+    "reviewer_said": "20차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 19,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L19-2",
+   "severity": "low",
+   "about": "task 기록이 뒤에 있다",
+   "required": "with the next record change",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 20,
+    "fixed_where": "37678c01 (기록)",
+    "reviewer_said": "20차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 20,
+   "reviewer": "Antigravity CLI",
+   "id": "R20-M1",
+   "severity": "medium",
+   "about": "뒤에 빠지는 파일이 옮긴 것을 가려 삭제만 나간다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 21,
+    "fixed_where": "1710b535",
+    "reviewer_said": "21차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 20,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M20-1",
+   "severity": "medium",
+   "about": "이 package의 시험이 macOS CI에서 끝나지 않는다",
+   "required": "required here",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 21,
+    "fixed_where": "603b33a4 (OPS-019, #65)",
+    "reviewer_said": "21차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 20,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L20-1",
+   "severity": "low",
+   "about": "여느 저장이 왜 묶였는지 아무것도 말하지 않는다",
+   "required": "backlog, or one sentence",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 21,
+    "fixed_where": "1710b535, 3adbff43 가운데 하나(대응은 출처에 없다. RECOVERY.md의 글)",
+    "reviewer_said": "21차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 21,
+   "reviewer": "Antigravity CLI",
+   "id": "R21-H1",
+   "severity": "high",
+   "about": "resolve --theirs가 실패하고도 됐다고 말하고 새 표시를 지운다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 22,
+    "fixed_where": "326bd1c6",
+    "reviewer_said": "22차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 21,
+   "reviewer": "Antigravity CLI",
+   "id": "R21-M1",
+   "severity": "medium",
+   "about": "이름을 훑는 일이 목록의 오류를 삼킨다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 22,
+    "fixed_where": "326bd1c6",
+    "reviewer_said": "22차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 21,
+   "reviewer": "Antigravity CLI",
+   "id": "R21-L1",
+   "severity": "low",
+   "about": "Worker 자신의 이름이 scope의 파일로 들어간다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 22,
+    "fixed_where": "326bd1c6",
+    "reviewer_said": "22차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 21,
+   "reviewer": "Antigravity CLI",
+   "id": "R21-L2",
+   "severity": "low",
+   "about": "보류를 너무 일찍 끝내는 자리",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 22,
+    "fixed_where": "326bd1c6",
+    "reviewer_said": "22차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 21,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M21-1",
+   "severity": "medium",
+   "about": "적용이 도중에 멈추면 옮긴 파일의 삭제가 묻지 않고 나간다",
+   "required": "required for this PR",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 22,
+    "fixed_where": "326bd1c6",
+    "reviewer_said": "22차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 21,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L21-1",
+   "severity": "low",
+   "about": "--theirs가 저장을 치워 두고도 됐다고 말한다",
+   "required": "보고서가 적지 않았다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 22,
+    "fixed_where": "326bd1c6",
+    "reviewer_said": "22차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 22,
+   "reviewer": "Antigravity CLI",
+   "id": "R22-H1",
+   "severity": "high",
+   "about": "revision이 채운 이름에 보류가 남아 다른 대소문자의 파일이 묻지 않고 게시된다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 23,
+    "fixed_where": "efc24695",
+    "reviewer_said": "23차 보고서 (Antigravity CLI): CLOSED. 같은 줄: \"new sibling defects filed separately as R23-H1–R23-H3, R23-M1\""
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 22,
+   "reviewer": "Antigravity CLI",
+   "id": "R22-M1",
+   "severity": "medium",
+   "about": "config add가 기다리는지를 표시만으로 묻는다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 23,
+    "fixed_where": "efc24695",
+    "reviewer_said": "23차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 22,
+   "reviewer": "Antigravity CLI",
+   "id": "R22-M2",
+   "severity": "medium",
+   "about": "끝난 보류의 까닭이 남아 있는 것에 기댄다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 23,
+    "fixed_where": "efc24695",
+    "reviewer_said": "23차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 22,
+   "reviewer": "Antigravity CLI",
+   "id": "R22-L1",
+   "severity": "low",
+   "about": "다시 띄운 때 본래 불확실하던 경로가 지움을 붙잡는다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 23,
+    "fixed_where": "고치지 않았다: 한계로 적고 BL-305로 등록했다",
+    "reviewer_said": "23차 보고서 (Antigravity CLI): CLOSED for PR / Backlog"
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 22,
+   "reviewer": "Antigravity CLI",
+   "id": "R22-L2",
+   "severity": "low",
+   "about": "시험의 약한 곳 셋",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 23,
+    "fixed_where": "efc24695, 5f6dee0e",
+    "reviewer_said": "23차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 23,
+   "reviewer": "Antigravity CLI",
+   "id": "R23-H1",
+   "severity": "high",
+   "about": "까닭이 적힌 다른 대소문자의 파일을 지나쳐 config add가 놓아 준다. Claude M23-2(medium)와 같은 자리다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 24,
+    "fixed_where": "cb4d53ce",
+    "reviewer_said": "24차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 23,
+   "reviewer": "Antigravity CLI",
+   "id": "R23-H2",
+   "severity": "high",
+   "about": "삭제와의 충돌과 resolve가 보류를 지키지 않는다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 24,
+    "fixed_where": "cb4d53ce",
+    "reviewer_said": "24차 보고서 (Antigravity CLI): CLOSED. 같은 줄: \"new macOS directory-alias gap filed separately as R24-H1\""
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 23,
+   "reviewer": "Antigravity CLI",
+   "id": "R23-H3",
+   "severity": "high",
+   "about": "그 이름에 directory가 서면 다른 대소문자의 보류가 풀린다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 24,
+    "fixed_where": "cb4d53ce",
+    "reviewer_said": "24차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 23,
+   "reviewer": "Antigravity CLI",
+   "id": "R23-M1",
+   "severity": "medium",
+   "about": "기다리는 이름의 다른 대소문자 아래에 파일을 놓는다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 24,
+    "fixed_where": "cb4d53ce",
+    "reviewer_said": "24차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 23,
+   "reviewer": "Antigravity CLI",
+   "id": "R23-M2",
+   "severity": "medium",
+   "about": "목록을 읽을 수 없는 directory 자신의 이름을 지나친다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 24,
+    "fixed_where": "cb4d53ce",
+    "reviewer_said": "24차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 23,
+   "reviewer": "Antigravity CLI",
+   "id": "R23-L1",
+   "severity": "low",
+   "about": "다른 directory로 바뀌어도 앞 directory의 기억이 남는다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 24,
+    "fixed_where": "72c3912e..b0c4ed92 사이의 commit(대응은 출처에 없다)",
+    "reviewer_said": "24차 보고서 (Antigravity CLI): CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 23,
+   "reviewer": "Antigravity CLI",
+   "id": "R23-L2",
+   "severity": "low",
+   "about": "directory의 config add가 hard link를 나누지 않는다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 24,
+    "fixed_where": "cb4d53ce",
+    "reviewer_said": "24차 보고서 (Antigravity CLI): CLOSED. 같은 줄: \"new failure/crash bug ... filed as R24-M1; broken test filed as R24-L3\""
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 23,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M23-1",
+   "severity": "medium",
+   "about": "기록을 한 번 쓰지 못하면 파일이 간 곳을 잊어 삭제가 나간다(이 범위의 회귀)",
+   "required": "required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 24,
+    "fixed_where": "cb4d53ce",
+    "reviewer_said": "24차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 23,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M23-2",
+   "severity": "medium",
+   "about": "config add h.md가 다른 이름이 된 보류 파일을 놓아 준다. Antigravity R23-H1(high)과 같은 자리다",
+   "required": "required",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 24,
+    "fixed_where": "cb4d53ce",
+    "reviewer_said": "24차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 23,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L23-1",
+   "severity": "low",
+   "about": "기록에 채우지 않은 자리가 남았다",
+   "required": "보고서가 적지 않았다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 24,
+    "fixed_where": "92e9df7a (기록)",
+    "reviewer_said": "24차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 23,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L23-2",
+   "severity": "low",
+   "about": "ADR-037 한계 39를 아무도 받아들이지 않았다",
+   "required": "backlog",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 24,
+    "fixed_where": "cb4d53ce와 소유자 결정 38. 남은 경우는 L24-1이다",
+    "reviewer_said": "24차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 24,
+   "reviewer": "Antigravity CLI",
+   "id": "R24-H1",
+   "severity": "high",
+   "about": "대소문자를 가르지 않는 volume에서 충돌한 파일의 자리에 directory가 서면 그 안의 파일이 묻지 않고 나간다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "fixed",
+    "where": "3e3a5fc1: internal/worker/configsync/elsewhere.go",
+    "after_round": 24
+   },
+   "state": "OPEN_HIGH"
+  },
+  {
+   "round": 24,
+   "reviewer": "Antigravity CLI",
+   "id": "R24-M1",
+   "severity": "medium",
+   "about": "말이 없는 이름의 config add가 실패하고도 됐다고 말하고, 멈추면 hard link가 갈라진 채 남는다(이 범위의 회귀)",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "fixed",
+    "where": "3e3a5fc1: internal/worker/configsync/manage.go",
+    "after_round": 24
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 24,
+   "reviewer": "Antigravity CLI",
+   "id": "R24-M2",
+   "severity": "medium",
+   "about": "한계 28, 39, 41의 여덟 경우를 소유자가 받아들인 적이 없다. Claude L24-1(low)과 같은 것이다",
+   "required": "Required for this PR",
+   "disposition": {
+    "kind": "fixed",
+    "where": "소유자 결정 39(2026-12-30)가 열세 줄을 정했고 그 가운데 1, 4, 12를 02c7279c가 고쳤다. 결정의 기록은 이 장부와 같은 commit에 든다",
+    "after_round": 24
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 24,
+   "reviewer": "Antigravity CLI",
+   "id": "R24-L1",
+   "severity": "low",
+   "about": "config add --all이 둘 가운데 하나를 뺀 뒤 남은 것을 다시 묻지 않는다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "fixed",
+    "where": "3e3a5fc1: internal/worker/configsync/manage.go",
+    "after_round": 24
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 24,
+   "reviewer": "Antigravity CLI",
+   "id": "R24-L2",
+   "severity": "low",
+   "about": "앞의 기억이 남거나 오류를 지나치는 좁은 때 넷",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "backlog",
+    "where": "고치지 않았다. ADR-037의 표가 BL-320(임시 번호)으로 적었다",
+    "last_seen_round": 24
+   },
+   "state": "BACKLOG"
+  },
+  {
+   "round": 24,
+   "reviewer": "Antigravity CLI",
+   "id": "R24-L3",
+   "severity": "low",
+   "about": "R23-L2의 시험이 hard link를 나누는 것을 보지 않고, 무작위 시험 한 줄이 확인 없이 기다림을 지운다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "fixed",
+    "where": "3e3a5fc1: internal/worker/configsync/report23_test.go, 49946388: internal/worker/configsync/r29_walk_test.go",
+    "after_round": 24
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 24,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M24-1",
+   "severity": "medium",
+   "about": "충돌하거나 표시된 파일을 풀고 옮기면 삭제만 나간다(이 범위의 회귀)",
+   "required": "required",
+   "disposition": {
+    "kind": "fixed",
+    "where": "3e3a5fc1, c20f26b7, 26c6e9b1: internal/worker/configsync/scan.go",
+    "after_round": 24
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 24,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M24-2",
+   "severity": "medium",
+   "about": "기다리던 directory를 다시 읽을 수 있게 된 사이에 그 안으로 옮긴 파일의 삭제만 나간다",
+   "required": "required: close it, or have the owner accept it in words",
+   "disposition": {
+    "kind": "fixed",
+    "where": "3e3a5fc1, 02c7279c: internal/worker/configsync/scan.go",
+    "after_round": 24
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 24,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L24-1",
+   "severity": "low",
+   "about": "한계 28, 39, 41에 아무도 받아들이지 않은 경우가 여덟 있다. Antigravity R24-M2(medium)와 같은 것이다",
+   "required": "for the owner; no change of code asked",
+   "disposition": {
+    "kind": "fixed",
+    "where": "소유자 결정 39(2026-12-30)가 열세 줄을 정했고 그 가운데 1, 4, 12를 02c7279c가 고쳤다. 결정의 기록은 이 장부와 같은 commit에 든다",
+    "after_round": 24
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 24,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L24-2",
+   "severity": "low",
+   "about": "resolve와 add의 답이 서로를 가리킨다",
+   "required": "backlog",
+   "disposition": {
+    "kind": "fixed",
+    "where": "3e3a5fc1: internal/worker/configsync/manage.go",
+    "after_round": 24
+   },
+   "state": "NON_BLOCKING_LOW"
+  }
+ ],
+ "observations": [
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "수가 다르다",
+   "about": "PR 본문은 2차의 Codex를 high 9(H1–H9), medium 6으로 적었다. 보고서와 증거 README는 high 8(H7은 닫힘), medium 5(M4는 닫힘)다",
+   "disposition": {
+    "what": "보고서를 따랐다"
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "명확화 둘",
+   "about": "2차 뒤에 Q1–Q5의 답을 두 번 받았다(보고서 2q, 2r). 새 지적도 판정도 아니다",
+   "disposition": {
+    "what": "옮기지 않았다"
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "4절 version 1",
+   "about": "version 1 journal의 읽기 오류를 지나친다. 심각도를 따로 매기지 않았다",
+   "disposition": {
+    "what": "5차 보고서가 CLOSED로 적었다"
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "번호 없는 low",
+   "about": "구조 시험의 범위, 변형 M25, 하는 일이 없는 칸, ADR-037 한계 12·15·16, version 2·3 journal",
+   "disposition": {
+    "what": "Low · Backlog로 두었다. M25가 가리킨 제품의 결함은 R5-M2에 있다"
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Codex CLI",
+   "id": "번호 없는 low 목록",
+   "about": "보고서 9절의 열한 줄: --mine의 게시 문구, 중앙 보고, --theirs의 기본 scope, 거절의 열쇠, shared diff, 이식성, 조합 시험, 구조 시험, disk의 내구성, 시간의 장치, version 2·3 journal",
+   "disposition": {
+    "what": "Low · Backlog. --mine의 문구는 9bbd3e2b가 고쳤다"
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Codex CLI",
+   "id": "Row 5",
+   "about": "바로잡는 저장이 둘 이상일 때의 경계. 보고서가 심각도 없이 \"OPEN boundary\"로 적었고 8차 Claude 보고서는 medium 줄에 두었다",
+   "disposition": {
+    "what": "9차 보고서가 CLOSED로 적었다: 소유자 결정 29의 3번"
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Codex CLI",
+   "id": "번호 없는 low 목록",
+   "about": "보고서 9절의 열한 줄. 6차의 목록과 거의 같다",
+   "disposition": {
+    "what": "low · backlog"
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Codex CLI",
+   "id": "번호 없는 low 목록",
+   "about": "보고서 10절의 열네 줄. 앞의 목록과 거의 같고 구조 시험의 별명, 표식을 까닭 없이 읽는 것이 더해졌다",
+   "disposition": {
+    "what": "low · backlog. 별명은 3d882901, 표식은 7e8a4326이 고쳤다(commit의 말). 9차 보고서가 나머지는 backlog로 남는다고 적었다"
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "열린 물음의 분류",
+   "about": "보고서 3절이 작성자가 열어 둔 물음 열둘을 분류했다. 거의가 low나 backlog이고, 큰 revision의 적용이 2초를 넘는 것은 좁은 조합에서 30초 요구의 결함(low, backlog)이라고 적었다",
+   "disposition": {
+    "what": "번호가 없어 옮기지 않았다. 되돌림이 지움을 다루는 것은 R3-L6에 있다"
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "번호 없는 low 관찰",
+   "about": "\"Low observations (no action required here)\": scope를 말하지 않은 resolve, 한 곳에서 묻는지를 보는 구조 시험의 한계, 낡은 task 기록의 ci",
+   "disposition": {
+    "what": "6차 보고서: 첫째는 \"unchanged (still low, see N4)\", 둘째는 \"replaced by the go/types check S9\", 셋째는 \"stale again (N5)\""
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "FAIL의 까닭",
+   "about": "새 high와 medium은 없다. 소유자의 답을 기다리는 지적을 적힌 심각도대로 열린 것으로 세었기 때문에 FAIL이다",
+   "disposition": {
+    "what": "task 기록과 증거 README는 이 판정의 낱말 대신 \"행 밖의 high·medium 없음\"이라고 적었다. 소유자 결정 29가 답했다"
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "low의 수가 다르다",
+   "about": "task 기록은 6차의 low를 N1–N7로 적었다. 보고서에는 N8과 14번 행의 글이 더 있다",
+   "disposition": {
+    "what": "보고서를 따랐다"
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "FAIL의 까닭",
+   "about": "6차와 같다. 새 high와 medium은 없다",
+   "disposition": {
+    "what": "소유자 결정 29가 답했다"
+   }
+  },
+  {
+   "round": 7,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "번호 없는 low",
+   "about": "목록에 없는 git의 말로 거절된 pack을 look마다 다시 받는다(보고서 3.5절. ADR-037 한계 14). race 시험은 두 번 다 시각을 재는 시험 하나에서 실패했다",
+   "disposition": {
+    "what": "앞의 것은 \"a bandwidth cost, not a loss. Low.\"로 두었다. 뒤의 것은 8차의 N15가 되었다"
+   }
+  },
+  {
+   "round": 8,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "FAIL의 까닭",
+   "about": "새 high와 medium은 없다. 소유자의 답을 기다리는 지적을 적힌 심각도대로 열린 것으로 세었기 때문에 FAIL이다",
+   "disposition": {
+    "what": "소유자 결정 29가 답했다"
+   }
+  },
+  {
+   "round": 19,
+   "reviewer": "Codex CLI",
+   "id": "판정 없음",
+   "about": "실행이 약 네 분 뒤에 막혀 보고서가 비었다. 되풀이하지 않았고 지시문을 바꾸지 않았다",
+   "disposition": {
+    "what": "18차에 Codex가 낸 지적은 소유자가 정한 대체 reviewer가 판정했다"
+   }
+  },
+  {
+   "round": 20,
+   "reviewer": "Antigravity CLI",
+   "id": "근거의 정정",
+   "about": "20–23차의 기록은 근거로 소유자 결정 36을 들었으나 그 글은 19차에 한정되어 있다(PR의 2026-12-29 댓글)",
+   "disposition": {
+    "what": "소유자 결정 38 ■ 4가 20–23차의 증거를 인정하고 이 PR이 끝날 때까지의 사용을 조건부로 승인했다"
+   }
+  },
+  {
+   "round": 19,
+   "reviewer": "Antigravity CLI",
+   "id": "읽기만 했다",
+   "about": "19–24차의 Antigravity는 읽기만 했고 시험을 돌리지 않았다",
+   "disposition": {
+    "what": "돌린 시험은 Claude reviewer와 작성자의 것이다"
+   }
+  },
+  {
+   "round": 18,
+   "reviewer": "Codex CLI",
+   "id": "심각도가 다르다: R18-H2",
+   "about": "Codex는 high로 냈고, Claude는 19차에 알려진 경계로 보았다가 20차에 거두었다",
+   "disposition": {
+    "what": "Codex의 high를 따랐고 21차에 닫혔다"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "같은 것을 다르게 매긴 것",
+   "about": "H2a high와 R3-M1 medium, H5b high와 R3-L1 low, N3·N4·N5·N6 medium과 R3-L7·L8·L2·L4 low, H9와 N2의 일부와 R3-L9 low",
+   "disposition": {
+    "what": "둘 다 적었다"
+   }
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "같은 것을 다르게 매긴 것",
+   "about": "R4-H5 high와 R4-M1 medium, R4-H10 high와 R4-L3 low, R4-M7·M8·M9·M10 medium과 R4-L1·L2·L5·L4 low",
+   "disposition": {
+    "what": "둘 다 적었다"
+   }
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "같은 것을 다르게 매긴 것",
+   "about": "H3과 H5 high와 N5와 N3 low",
+   "disposition": {
+    "what": "둘 다 적었다"
+   }
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "같은 것을 다르게 매긴 것",
+   "about": "R5-H2 high와 R5-L1 low",
+   "disposition": {
+    "what": "둘 다 적었다"
+   }
+  },
+  {
+   "round": 6,
+   "reviewer": "Codex CLI",
+   "id": "같은 것을 다르게 매긴 것",
+   "about": "이어진 R5-M2 medium과 N2 low",
+   "disposition": {
+    "what": "둘 다 적었다"
+   }
+  },
+  {
+   "round": 23,
+   "reviewer": "Antigravity CLI",
+   "id": "같은 것을 다르게 매긴 것",
+   "about": "R23-H1 high와 M23-2 medium",
+   "disposition": {
+    "what": "둘 다 적었다"
+   }
+  },
+  {
+   "round": 24,
+   "reviewer": "Antigravity CLI",
+   "id": "같은 것을 다르게 매긴 것",
+   "about": "R24-M2 medium과 L24-1 low",
+   "disposition": {
+    "what": "둘 다 적었다"
+   }
+  },
+  {
+   "round": 24,
+   "reviewer": "작성자의 자체 검증 (reviewer의 지적이 아니다)",
+   "id": "look의 정지",
+   "about": "push한 b0c4ed92와 23차가 본 72c3912e에서, revision의 파일이 있던 directory의 이름을 대소문자만 바꾸고 옛 이름에 pipe를 두면 look이 끝나지 않는다. 23차와 24차의 두 reviewer 모두 말하지 않았다",
+   "disposition": {
+    "what": "644beed4가 고쳤다. reviewer가 아직 보지 않았다"
+   }
+  },
+  {
+   "round": 24,
+   "reviewer": "작성자의 자체 검증 (reviewer의 지적이 아니다)",
+   "id": "살아남은 mutant",
+   "about": "같은 call의 둘째 게시에 제 시간을 새로 주는 mutant가 시험을 통과했다: 조건은 code에 있었고 그것을 지키는 시험이 없었다",
+   "disposition": {
+    "what": "TestConfigSourcePublishWhenTheCommitWasForgottenMeanwhile이 두 게시의 끝나는 때가 같은지 본다. 제품은 그대로다. reviewer가 아직 보지 않았다"
+   }
+  },
+  {
+   "round": 24,
+   "reviewer": "작성자의 자체 검증 (reviewer의 지적이 아니다)",
+   "id": "시험 둘의 고리",
+   "about": "644beed4가 scope의 root를 여는 이름을 바꾼 뒤 시험 둘(TestR9NothingIsDoneWhereTheFileSystemCouldNotBeAsked, TestD29ACommandChangesNothingInARefusedScope)이 시험의 고리를 옛 이름으로 걸어 실패했다. 그 commit과 b0310fd9의 전체 시험은 그래서 통과가 아니다",
+   "disposition": {
+    "what": "시험이 제품과 같은 이름(rootName)으로 건다. 제품은 그대로다"
+   }
+  }
+ ]
+}
