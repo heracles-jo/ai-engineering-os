@@ -788,7 +788,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	for p, at := range moved {
 		if respelled[p] != "" {
-			continue // what is there goes out in its place, as at the name itself, or nothing does (whyCase)
+			continue // what is there goes out in its place, as at the name itself, or nothing does (whyCase; no revision has both: repo.go refuses it)
 		}
 		// A file with its identity is at a name that waits: nothing else is it. Where
 		// only the content tells, for this Worker has not seen the file since it

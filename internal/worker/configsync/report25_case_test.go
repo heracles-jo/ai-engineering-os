@@ -38,7 +38,7 @@ func (r *row23) puts(what, at string) {
 	}
 }
 
-func TestReport25WhatStandsAtTheOldNameInAnotherCase(t *testing.T) {
+func TestWhatStandsAtTheOldNameInAnotherCase(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	one := insensitive(t)
@@ -141,7 +141,7 @@ func TestReport25WhatStandsAtTheOldNameInAnotherCase(t *testing.T) {
 // Text at the other case goes out as text at the name itself does, and the removal of the old
 // spelling with it, in one publication: never alone, and never with a part of that text, however the
 // file came to be. What was moved stays where it waits. The other PCs have the new spelling.
-func TestReport25TheOtherCaseAndTheRemovalGoTogether(t *testing.T) {
+func TestTheOtherCaseAndTheRemovalGoTogether(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	if !insensitive(t) {
@@ -247,7 +247,7 @@ func TestReport25TheOtherCaseAndTheRemovalGoTogether(t *testing.T) {
 }
 
 // What goes with the removal is the file at that name. Another new one, in the same look, is not it.
-func TestReport25NoOtherNewFileTakesTheRemovalWithIt(t *testing.T) {
+func TestNoOtherNewFileTakesTheRemovalWithIt(t *testing.T) {
 	t.Parallel()
 	if !insensitive(t) {
 		t.Skip("there are two names")
@@ -283,7 +283,7 @@ func TestReport25NoOtherNewFileTakesTheRemovalWithIt(t *testing.T) {
 
 // The revision that comes of it, at a PC that has q.md as it was: it has Q.md with the new text and
 // nothing by the old name, whether its volume takes the two for one or not.
-func TestReport25AnotherPCTakesTheOtherCase(t *testing.T) {
+func TestAnotherPCTakesTheOtherCase(t *testing.T) {
 	t.Parallel()
 	r := &row23{env: newEnv(t)}
 	r.plane.scopes = []*Scope{r.personal}
@@ -300,7 +300,7 @@ func TestReport25AnotherPCTakesTheOtherCase(t *testing.T) {
 // waits beside it, no question. (One written anew is another file. It may be that the old one went
 // to what waits, where that changed in the same moment; it is not asked about while the new one is
 // there, as at the name itself.)
-func TestReport25AnotherCaseOfItsNameIsNoQuestion(t *testing.T) {
+func TestAnotherCaseOfItsNameIsNoQuestion(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	one := insensitive(t)

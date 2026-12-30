@@ -571,6 +571,32 @@ func TestReport24AddAllBeforeALook(t *testing.T) {
 	}
 }
 
+// Add takes names beside all of them (the command line does not). What is named is added, though no
+// look has shown it: then nothing is left out, and nothing is said of it.
+func TestReport25WhatIsNamedIsAddedWithAllToo(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("m/s.md", "HELD\n")
+	r.sh("m", 0o300)
+	r.peer("k.md", "K\n")
+	r.looks(2)
+	r.wr("k.md", "MINE\n")
+	r.peer("k.md", "THEIRS\n")
+	r.looks(1)
+	r.sh("m", 0o755)
+	r.cmd("mine", "k.md") // (holds what is in m, which nobody was shown)
+	if l := r.ledger(r.personal); !l.Held["m/s.md"] || !l.heldAnew("m/s.md") {
+		t.Fatalf("the row is not what it was: %s", r.statusLines())
+	}
+	r.cmd("all", "m", "m/s.md")
+	r.looks(2)
+	if r.sentOf()["m/s.md"] != "HELD\n" || len(r.errs) > 0 {
+		t.Errorf("named, and not added: %q; %s; sent %q", r.errs, r.statusLines(), r.sentOf())
+	}
+}
+
 // Limit 29 of ADR-037 as it is: --mine of a name beside which another waits holds what is there,
 // and the next look takes that for something that came. A file removed in that interval is asked
 // about once.
