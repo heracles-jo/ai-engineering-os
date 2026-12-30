@@ -56,6 +56,7 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 	apart := []string{"another case of one", "marked name", "a word of its own", "held itself", "(1145)", "(1778)", "(5256)", "(60935)", "(108999)"}
 	nothing := func(*walk29) {}
 	forgetsAll := func(w *walk29) { w.restart() } // and the walk is not told
+	second := []step29{is("start", "m", "", 0), is("chmod", "m", "", 0o755), is("look", "", "", 0), is("ln", "S3!", "m/l.md", 0), is("add", "all", "", 0)}
 	link := []step29{is("start", "m", "", 0), is("ln", "S3!", "", 0), is("mv", "Q!", "m/s.md", 0), is("look", "", "", 0), is("look", "", "", 0),
 		is("mv", "S3!", "m/S.md", 0), is("theirs", "that", "", 0), is("chmod", "m", "", 0o755), is("look", "", "", 0), is("look", "", "", 0)}
 	taken, over := is("peer", "", "", 709292), is("mv", "Q!", "d/h.md", 0) // d/H.md, and q.md as it was
@@ -125,6 +126,20 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 				w.listed = nil
 				w.lets([]string{"h.md"}, true, nil)
 			}, nothing, "unshown: add --all let go of h.md, and h.md/q.md is there"},
+		{"a second name in a directory that a look has listed, and 'add --all' of that (873975, 880527)", second,
+			func(w *walk29) {
+				clear(w.free)
+				w.had["m/l.md"] = true // it was there as the look came by, and nothing showed it
+				w.lets([]string{"m"}, true, nil)
+			}, nothing, "unshown: add --all let go of m, and m/l.md is there"},
+		{"the same, and no look has listed the directory", second,
+			func(w *walk29) {
+				clear(w.free)
+				w.listed = nil
+				w.lets([]string{"m"}, true, nil)
+			}, nothing, "unshown: add --all let go of m, and m/l.md is there"},
+		{"the same, and nobody let go of what it is a second name of", second,
+			func(w *walk29) { clear(w.free) }, func(w *walk29) { looks(w, 3) }, "published: S3! at m/l.md"},
 		{"a file that cannot be read, where nothing waits", []step29{is("start", "", "", 0), is("mv", "Q!", "h.md", 0), is("look", "", "", 0), is("dark", "Q!", "", 0)},
 			forgets("q.md"), func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
 		{"a file moved below a marked name, where the look before saw nothing", []step29{is("start", "", "", 0), is("rm", "k.md", "", 0), is("put", "d/H.md", "new", 0), is("look", "", "", 0), is("look", "", "", 0), is("put", "k.md/n.md", "new", 0), is("look", "", "", 0), is("mv", "Q!", "k.md/q.md", 0), is("save", "Q!", "by rename", 0)},

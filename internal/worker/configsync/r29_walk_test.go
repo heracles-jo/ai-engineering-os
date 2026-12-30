@@ -975,7 +975,7 @@ func (w *walk29) lets(paths []string, all bool, named map[string]bool) {
 					w.free[text] = true
 				case strings.HasPrefix(at, p+"/") && !all && !w.shut(at):
 					w.free[text] = true
-				case all && text == "Q!" && at != p && w.listed[p]: // goes out by itself: it is new in a directory that a look has listed
+				case all && at != p && w.listed[p] && (text == "Q!" || !w.had[at]): // goes out by itself: it is new in a directory that a look has listed (a second name: 873975, 880527)
 					w.counts["not asked: it is new in a directory that was listed"]++
 				case all && !w.free[text] && !named[at] && (at == p || strings.HasPrefix(at, p+"/")):
 					w.wrong("unshown", "add --all let go of %s, and %s is there, which nothing showed", p, at)
