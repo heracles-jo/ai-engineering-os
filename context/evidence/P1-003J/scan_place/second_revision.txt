@@ -1,0 +1,181 @@
+What stands between a second request and a second revision, once its upload is through: 2026-12-30, Mac 1, PostgreSQL.
+The protections are taken away one by one and together, with go test -overlay; the tree itself is not changed. In these runs
+every refusal says who gave it.
+  head      in.ExpectedParent is not compared with the head (service.go)
+  parent    the parent of the waiting commit is not compared with the head (service.go)
+  database  UNIQUE (tenant_id, scope_id, git_commit) is not in db/migrations/00006_config_revisions.sql
+  clean-up  a publication does not take away what waited (service.go)
+The stored answer of an Idempotency-Key is never taken away here: it is what answers where both ask with one key.
+Each run: TestASecondPublicationPastItsUpload (ten cases), TestPublishIsCompareAndSwap, TestConcurrentPublishHasOneWinner,
+TestConcurrentRollbacksHaveOneWinner, TestPublishIsIdempotent, TestRollbackIsIdempotent; "clean-up" alone with more tests.
+"ran" counts the top level tests. "the connection to the database was lost" is the lost answer that the test makes.
+
+== away: nothing; exit 0
+   failed: none; ran 6
+   two_answers_are_lost,_with_its_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_its_key | try 2: revision 4, <nil>
+   two_answers_are_lost,_with_its_key | try 3: revision 4, <nil>
+   two_answers_are_lost,_with_another_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_another_key | try 2: revision 0, [head] refused
+   two_answers_are_lost,_with_another_key | try 3: revision 0, [head] refused
+   both_at_once,_a_Worker's_rollback | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_one_key | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_two_keys | answers: [<nil> [head] refused]
+   both_at_once,_two_commits | answers: [<nil> [head] refused]
+   both_at_once,_one_commit_of_a_Worker | answers: [<nil> <nil>]
+   both_at_once,_two_commits_of_a_Worker | answers: [[head] refused <nil>]
+   both_at_once,_a_rollback,_one_key | answers: [<nil> <nil>]
+   both_at_once,_a_rollback,_two_keys | answers: [<nil> [head] refused]
+
+== away: head; exit 1
+   failed: TestPublishIsCompareAndSwap, TestPublishIsIdempotent; ran 6
+   two_answers_are_lost,_with_its_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_its_key | try 2: revision 4, <nil>
+   two_answers_are_lost,_with_its_key | try 3: revision 4, <nil>
+   two_answers_are_lost,_with_another_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_another_key | try 2: revision 0, [parent] refused
+   two_answers_are_lost,_with_another_key | try 3: revision 0, [parent] refused
+   both_at_once,_one_commit_of_a_Worker | answers: [<nil> <nil>]
+   both_at_once,_two_commits_of_a_Worker | answers: [[parent] refused <nil>]
+   both_at_once,_a_rollback,_one_key | answers: [<nil> <nil>]
+   both_at_once,_a_rollback,_two_keys | answers: [[parent] refused <nil>]
+   both_at_once,_a_Worker's_rollback | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_one_key | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_two_keys | answers: [<nil> [parent] refused]
+   both_at_once,_two_commits | answers: [<nil> [parent] refused]
+
+== away: parent; exit 1
+   failed: TestPublishIsCompareAndSwap; ran 6
+   two_answers_are_lost,_with_its_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_its_key | try 2: revision 4, <nil>
+   two_answers_are_lost,_with_its_key | try 3: revision 4, <nil>
+   two_answers_are_lost,_with_another_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_another_key | try 2: revision 0, [head] refused
+   two_answers_are_lost,_with_another_key | try 3: revision 0, [head] refused
+   both_at_once,_one_commit_of_a_Worker | answers: [<nil> <nil>]
+   both_at_once,_two_commits_of_a_Worker | answers: [[head] refused <nil>]
+   both_at_once,_a_rollback,_one_key | answers: [<nil> <nil>]
+   both_at_once,_a_rollback,_two_keys | answers: [<nil> [head] refused]
+   both_at_once,_a_Worker's_rollback | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_one_key | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_two_keys | answers: [<nil> [head] refused]
+   both_at_once,_two_commits | answers: [[head] refused <nil>]
+
+== away: database; exit 0
+   failed: none; ran 6
+   two_answers_are_lost,_with_another_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_another_key | try 2: revision 0, [head] refused
+   two_answers_are_lost,_with_another_key | try 3: revision 0, [head] refused
+   two_answers_are_lost,_with_its_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_its_key | try 2: revision 4, <nil>
+   two_answers_are_lost,_with_its_key | try 3: revision 4, <nil>
+   both_at_once,_two_commits_of_a_Worker | answers: [<nil> [head] refused]
+   both_at_once,_a_rollback,_one_key | answers: [<nil> <nil>]
+   both_at_once,_a_rollback,_two_keys | answers: [[head] refused <nil>]
+   both_at_once,_a_Worker's_rollback | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_one_key | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_two_keys | answers: [<nil> [head] refused]
+   both_at_once,_two_commits | answers: [[head] refused <nil>]
+   both_at_once,_one_commit_of_a_Worker | answers: [<nil> <nil>]
+
+== away: clean-up; exit 1
+   failed: TestConcurrentRollbacksHaveOneWinner, TestPublishSignsAndRecords, TestRollbackIsIdempotent; ran 14
+   two_answers_are_lost,_with_its_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_its_key | try 2: revision 4, <nil>
+   two_answers_are_lost,_with_its_key | try 3: revision 4, <nil>
+   two_answers_are_lost,_with_another_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_another_key | try 2: revision 0, [head] refused
+   two_answers_are_lost,_with_another_key | try 3: revision 0, [head] refused
+   both_at_once,_one_commit,_two_keys | answers: [[head] refused <nil>]
+   both_at_once,_two_commits | answers: [<nil> [head] refused]
+   both_at_once,_one_commit_of_a_Worker | answers: [<nil> <nil>]
+   both_at_once,_two_commits_of_a_Worker | answers: [[head] refused <nil>]
+   both_at_once,_a_rollback,_one_key | answers: [<nil> <nil>]
+   both_at_once,_a_rollback,_two_keys | answers: [<nil> [head] refused]
+   both_at_once,_a_Worker's_rollback | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_one_key | answers: [<nil> <nil>]
+
+== away: head, parent; exit 1
+   failed: TestASecondPublicationPastItsUpload, TestASecondPublicationPastItsUpload/both_at_once,_a_rollback,_two_keys, TestASecondPublicationPastItsUpload/both_at_once,_two_commits, TestASecondPublicationPastItsUpload/both_at_once,_two_commits_of_a_Worker, TestConcurrentPublishHasOneWinner, TestConcurrentRollbacksHaveOneWinner, TestPublishIsCompareAndSwap, TestPublishIsIdempotent; ran 6
+   two_answers_are_lost,_with_another_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_another_key | try 2: revision 0, [database config_revisions_tenant_id_scope_id_git_commit_key] refused
+   two_answers_are_lost,_with_another_key | try 3: revision 0, [database config_revisions_tenant_id_scope_id_git_commit_key] refused
+   two_answers_are_lost,_with_its_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_its_key | try 2: revision 4, <nil>
+   two_answers_are_lost,_with_its_key | try 3: revision 4, <nil>
+   both_at_once,_a_rollback,_two_keys | answers: [<nil> <nil>]
+   both_at_once,_a_rollback,_two_keys | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_a_Worker's_rollback | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_one_key | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_two_keys | answers: [<nil> [database config_revisions_tenant_id_scope_id_git_commit_key] refused]
+   both_at_once,_two_commits | answers: [<nil> <nil>]
+   both_at_once,_two_commits | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_one_commit_of_a_Worker | answers: [<nil> <nil>]
+   both_at_once,_two_commits_of_a_Worker | answers: [<nil> <nil>]
+   both_at_once,_two_commits_of_a_Worker | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_a_rollback,_one_key | answers: [<nil> <nil>]
+
+== away: head, parent, database; exit 1
+   failed: TestASecondPublicationPastItsUpload, TestASecondPublicationPastItsUpload/both_at_once,_a_rollback,_two_keys, TestASecondPublicationPastItsUpload/both_at_once,_one_commit,_two_keys, TestASecondPublicationPastItsUpload/both_at_once,_two_commits, TestASecondPublicationPastItsUpload/both_at_once,_two_commits_of_a_Worker, TestASecondPublicationPastItsUpload/two_answers_are_lost,_with_another_key, TestConcurrentPublishHasOneWinner, TestConcurrentRollbacksHaveOneWinner, TestPublishIsCompareAndSwap, TestPublishIsIdempotent; ran 6
+   two_answers_are_lost,_with_its_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_its_key | try 2: revision 4, <nil>
+   two_answers_are_lost,_with_its_key | try 3: revision 4, <nil>
+   two_answers_are_lost,_with_another_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_another_key | try 2: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_another_key | after try 2 there are [5 5] revisions and records; there were [3 3]
+   two_answers_are_lost,_with_another_key | try 3: revision 6, <nil>
+   two_answers_are_lost,_with_another_key | after try 3 there are [6 6] revisions and records; there were [3 3]
+   both_at_once,_a_rollback,_two_keys | answers: [<nil> <nil>]
+   both_at_once,_a_rollback,_two_keys | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_a_Worker's_rollback | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_one_key | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_two_keys | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_two_keys | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_two_commits | answers: [<nil> <nil>]
+   both_at_once,_two_commits | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_one_commit_of_a_Worker | answers: [<nil> <nil>]
+   both_at_once,_two_commits_of_a_Worker | answers: [<nil> <nil>]
+   both_at_once,_two_commits_of_a_Worker | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_a_rollback,_one_key | answers: [<nil> <nil>]
+
+== away: head, parent, clean-up; exit 1
+   failed: TestASecondPublicationPastItsUpload, TestASecondPublicationPastItsUpload/both_at_once,_two_commits, TestASecondPublicationPastItsUpload/both_at_once,_two_commits_of_a_Worker, TestConcurrentPublishHasOneWinner, TestConcurrentRollbacksHaveOneWinner, TestPublishIsCompareAndSwap, TestRollbackIsIdempotent; ran 6
+   two_answers_are_lost,_with_its_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_its_key | try 2: revision 4, <nil>
+   two_answers_are_lost,_with_its_key | try 3: revision 4, <nil>
+   two_answers_are_lost,_with_another_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_another_key | try 2: revision 0, [database config_revisions_tenant_id_scope_id_git_commit_key] refused
+   two_answers_are_lost,_with_another_key | try 3: revision 0, [database config_revisions_tenant_id_scope_id_git_commit_key] refused
+   both_at_once,_one_commit,_one_key | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_two_keys | answers: [<nil> [database config_revisions_tenant_id_scope_id_git_commit_key] refused]
+   both_at_once,_two_commits | answers: [<nil> <nil>]
+   both_at_once,_two_commits | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_one_commit_of_a_Worker | answers: [<nil> <nil>]
+   both_at_once,_two_commits_of_a_Worker | answers: [<nil> <nil>]
+   both_at_once,_two_commits_of_a_Worker | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_a_rollback,_one_key | answers: [<nil> <nil>]
+   both_at_once,_a_rollback,_two_keys | answers: [[database config_revisions_tenant_id_scope_id_git_commit_key] refused <nil>]
+   both_at_once,_a_Worker's_rollback | answers: [<nil> <nil>]
+
+== away: head, parent, database, clean-up; exit 1
+   failed: TestASecondPublicationPastItsUpload, TestASecondPublicationPastItsUpload/both_at_once,_a_rollback,_two_keys, TestASecondPublicationPastItsUpload/both_at_once,_one_commit,_two_keys, TestASecondPublicationPastItsUpload/both_at_once,_two_commits, TestASecondPublicationPastItsUpload/both_at_once,_two_commits_of_a_Worker, TestASecondPublicationPastItsUpload/two_answers_are_lost,_with_another_key, TestConcurrentPublishHasOneWinner, TestConcurrentRollbacksHaveOneWinner, TestPublishIsCompareAndSwap, TestPublishIsIdempotent, TestRollbackIsIdempotent; ran 6
+   two_answers_are_lost,_with_its_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_its_key | try 2: revision 4, <nil>
+   two_answers_are_lost,_with_its_key | try 3: revision 4, <nil>
+   two_answers_are_lost,_with_another_key | try 1: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_another_key | try 2: revision 0, the connection to the database was lost
+   two_answers_are_lost,_with_another_key | after try 2 there are [5 5] revisions and records; there were [3 3]
+   two_answers_are_lost,_with_another_key | try 3: revision 6, <nil>
+   two_answers_are_lost,_with_another_key | after try 3 there are [6 6] revisions and records; there were [3 3]
+   both_at_once,_one_commit,_one_key | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_two_keys | answers: [<nil> <nil>]
+   both_at_once,_one_commit,_two_keys | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_two_commits | answers: [<nil> <nil>]
+   both_at_once,_two_commits | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_one_commit_of_a_Worker | answers: [<nil> <nil>]
+   both_at_once,_two_commits_of_a_Worker | answers: [<nil> <nil>]
+   both_at_once,_two_commits_of_a_Worker | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_a_rollback,_one_key | answers: [<nil> <nil>]
+   both_at_once,_a_rollback,_two_keys | answers: [<nil> <nil>]
+   both_at_once,_a_rollback,_two_keys | there are [5 5] revisions and records; there were [3 3]
+   both_at_once,_a_Worker's_rollback | answers: [<nil> <nil>]

@@ -1,0 +1,48 @@
+== refused uploads, 014164f (old) and the code of bd030f1 (new), Mac 1. took: the median of five (the range); of processors: of git and the test together. "refused false": answered as a fault of the server
+== old, 74.06 58.54 43.49
+a small one                                    0.0 MiB:   51ms (40ms to 54ms), of processors   23ms; refused false
+as large as it may be, 15 files               15.0 MiB:  151ms (139ms to 163ms), of processors  119ms; refused false
+49,000 objects                                 6.5 MiB:  149ms (144ms to 160ms), of processors  123ms; refused false
+62 MiB when it is unpacked                     0.1 MiB:  230ms (226ms to 234ms), of processors  207ms; refused false
+as large as it may be, another checksum       15.0 MiB:  156ms (134ms to 169ms), of processors  122ms; refused false
+== new, 70.74 58.33 43.59
+a small one                                    0.0 MiB:  142ms (129ms to 172ms), of processors   96ms; refused true
+as large as it may be, 15 files               15.0 MiB:  633ms (520ms to 697ms), of processors  412ms; refused true
+49,000 objects                                 6.5 MiB:  473ms (457ms to 601ms), of processors  381ms; refused true
+62 MiB when it is unpacked                     0.1 MiB:  680ms (653ms to 728ms), of processors  587ms; refused true
+as large as it may be, another checksum       15.0 MiB:  433ms (385ms to 478ms), of processors  301ms; refused true
+== old, 60.28 56.83 43.47
+a small one                                    0.0 MiB:   33ms (27ms to 37ms), of processors   21ms; refused false
+as large as it may be, 15 files               15.0 MiB:  147ms (142ms to 186ms), of processors  121ms; refused false
+49,000 objects                                 6.5 MiB:  165ms (140ms to 210ms), of processors  118ms; refused false
+62 MiB when it is unpacked                     0.1 MiB:  234ms (219ms to 266ms), of processors  205ms; refused false
+as large as it may be, another checksum       15.0 MiB:  129ms (124ms to 164ms), of processors  119ms; refused false
+== new, 65.16 58.08 44.15
+a small one                                    0.0 MiB:  113ms (111ms to 158ms), of processors  103ms; refused true
+as large as it may be, 15 files               15.0 MiB:  594ms (437ms to 795ms), of processors  415ms; refused true
+49,000 objects                                 6.5 MiB:  494ms (454ms to 514ms), of processors  397ms; refused true
+62 MiB when it is unpacked                     0.1 MiB:  653ms (628ms to 671ms), of processors  594ms; refused true
+as large as it may be, another checksum       15.0 MiB:  396ms (370ms to 522ms), of processors  310ms; refused true
+
+== an upload that is accepted, the same again, and the question alone, 014164f (old) and 1803b82 (new), Mac 1, the secret scan is a stand-in. The old code has no such question: 0s
+== old, 67.03 81.39 88.84
+3 files: the first 282ms (261ms to 375ms), again 241ms (171ms to 320ms), the question 0s (0s to 0s)
+1900 files: the first 5.21s (4.628s to 6.698s), again 6.488s (5.312s to 7.154s), the question 0s (0s to 0s)
+== new, 69.87 78.84 87.05
+3 files: the first 498ms (247ms to 771ms), again 376ms (232ms to 447ms), the question 106ms (83ms to 256ms)
+1900 files: the first 5.774s (4.832s to 6.842s), again 6.964s (4.379s to 8.38s), the question 991ms (509ms to 2.389s)
+== old, 77.24 78.32 85.81
+3 files: the first 323ms (192ms to 481ms), again 215ms (180ms to 314ms), the question 0s (0s to 0s)
+1900 files: the first 5.358s (4.337s to 7.09s), again 5.691s (4.258s to 8.203s), the question 0s (0s to 0s)
+== new, 69.67 75.43 83.87
+3 files: the first 530ms (312ms to 773ms), again 440ms (211ms to 660ms), the question 174ms (122ms to 285ms)
+1900 files: the first 7.37s (4.774s to 9.099s), again 7.16s (4.311s to 8.606s), the question 712ms (561ms to 901ms)
+
+== every byte of a waiting pack of 742, two bits each: before 1803b82, and at it
+usable 1056, useless 405, published and not checked 23
+usable 1056, useless 428, published and not checked 0
+
+== Linux, the whole tests, 1803b82
+git version 2.49.1
+gitexec: exit 0, 3 s, passed 6, failed 0, skipped 0
+configrepo: exit 0, 85 s, passed 203, failed 0, skipped 10

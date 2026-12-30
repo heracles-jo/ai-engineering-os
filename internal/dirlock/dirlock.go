@@ -47,6 +47,23 @@ func Lock(ctx context.Context, dir, file string) (unlock func(), err error) {
 	return l.take(ctx)
 }
 
+// Try is Lock without waiting: a lock that is not free is ErrBusy at once.
+func Try(dir, file string) (unlock func(), err error) {
+	l, err := open(Dir(dir), file)
+	if err != nil {
+		return nil, err
+	}
+	ok, err := l.try()
+	if err == nil && ok {
+		return l.release, nil
+	}
+	l.close()
+	if err == nil {
+		err = ErrBusy
+	}
+	return nil, err
+}
+
 // LockOpen is Lock for a directory the caller has open. The lock is that of
 // d itself: no name is opened again, and what has d's name by now does not
 // matter. d stays open and the caller's, and is closed after unlock. On

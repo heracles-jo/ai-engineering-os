@@ -218,6 +218,12 @@
    "main": "a4ff399",
    "why": "PR #67(P1-GATE의 기록)의 독립 리뷰 1차가 낸 지적과 main a4ff399의 CI의 결과를 반영했다. BL-055는 task OPS-018이 DONE이 되어 VERIFIED_DONE이고 이미 공개된 이력에 남은 것은 새 항목 BL-322다. BL-267은 VERIFIED_DONE에서 NEEDS_APPROVAL로 거두었다. BL-029는 닫는 조건을 한 벌로 맞췄고 BLOCKED·Critical 그대로다. BL-116에 BL-113의 선행을 적었다. 새 항목 넷(BL-322, BL-323, BL-324, BL-325). 수의 변화: 항목 290 → 294, 열린 것 240 → 244, SCHEDULED 81 → 82, BLOCKED 24 → 25, NEEDS_APPROVAL 102 → 104, 열린 Medium 86 → 87, 열린 Low 98 → 101, 목표 P2 111 → 115, 열린 `merge` 74 → 73, 열린 `no` 64 → 67, 개발 task를 가리키는 열린 항목 45 그대로(task 26 → 25). 독립 리뷰 2차의 지적(BL-029, BL-055, BL-267, BL-322, BL-323, BL-324, BL-325의 글과 예외 넷)도 같은 날 반영했다: 수는 바뀌지 않았다. 독립 리뷰 3차의 지적과 소유자 결정 40 ■ 다도 같은 날 반영했다: BL-322에 다시 재는 기준, 네 줄, session link의 남는 위험을 두었고, BL-267에 지켜지지 않은 구절 하나의 물음을 두었고, 새 항목 BL-326과 BL-327(PR #68의 low 넷. 넷째 줄은 4차 뒤에 더했다)을 더했다. 그 뒤의 수: 항목 296, 열린 것 246, SCHEDULED 84, 열린 Low 103, 목표 P2 117, 열린 `merge` 75. 독립 리뷰 4차의 지적도 같은 날 반영했다: BL-267을 닫는 길을 명시적인 승낙으로 좁히고 시각을 적었고, 소유자의 결정을 줄여 적은 글을 원문의 행으로 바꿨다. 항목의 수는 그대로다. 독립 리뷰 6차의 지적도 같은 날 반영했다: BL-326에 규칙 검사 R22의 빈 곳을 더했다. 수는 그대로다",
    "record": "context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"PR #67의 독립 리뷰 1차 뒤 (2026-12-30)\""
+  },
+  {
+   "date": "2026-12-30",
+   "main": "59e8d3e",
+   "why": "task P1-003J의 비밀 검사 변경(branch agent/P1-003J-5)의 merge 전 등록이다(ADR-036 적용 세부 5). 새 항목 셋: BL-286(소유자 결정 31 §1이 후속 점검을 기록하라고 한 것: 이미 게시된 설정 revision을 지금의 비밀 검사로 다시 보는 읽기 전용 점검 도구. SCHEDULED, 목표 P2, High, merge. 쓰고 있는 저장소에서 돌리는 것은 이 항목에 없다), BL-319(비밀 검사가 전보다 느린 것을 조용한 장비에서 재고 줄이는 일. SCHEDULED, 목표 P2, Medium, merge), BL-321(git이 여기의 탈로 실패했을 때 규칙에도 어긋난 bundle의 답에 규칙과 경로가 없다. SCHEDULED, 목표 P2, Low, merge). 줄 여섯: BL-085 하나, BL-086 넷, BL-285 하나. 고친 것: BL-030의 description(gitleaks를 돌리는 횟수가 두 번에서 여섯 번이다), BL-086의 note(줄 수를 적은 문장), BL-090의 note. 번호 287–309, 315–318, 320은 PR #50의 것이다: 빈 자리의 예외(R01)를 모두 그렇게 고치고 BL-319와 BL-321에도 적었다. 닿는 항목만 보았다. 수의 변화(main 59e8d3e에서): 항목 296 → 299, 열린 것 246 → 249, SCHEDULED 84 → 87, 열린 `merge` 75 → 78, 열린 High 45 → 46, 열린 Medium 87 → 88, 열린 Low 103 → 104, 목표 P2 117 → 120, 묶인 줄 1476 → 1482",
+   "record": "context/audits/2026-12-23_BACKLOG_AUDIT.md의 \"비밀 검사 변경의 등록 (2026-12-30)\""
   }
  ],
  "rules": [
@@ -263,67 +269,79 @@
   {
    "rule": "R01",
    "record": "BL-310",
-   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 두 merge(PR #50과 agent/P1-003J-4의 PR) 가운데 뒤의 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
    "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-311",
-   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 두 merge(PR #50과 agent/P1-003J-4의 PR) 가운데 뒤의 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
    "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-312",
-   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 두 merge(PR #50과 agent/P1-003J-4의 PR) 가운데 뒤의 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
    "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-313",
-   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 두 merge(PR #50과 agent/P1-003J-4의 PR) 가운데 뒤의 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
    "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-314",
-   "reason": "번호 286–309는 아직 main에 없는 branch 둘이 쓴다: main에서만 비어 보인다. 그 항목들이 들어오는 두 merge(PR #50과 agent/P1-003J-4의 PR) 가운데 뒤의 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "tracked_by": "BL-069"
+  },
+  {
+   "rule": "R01",
+   "record": "BL-319",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "tracked_by": "BL-069"
+  },
+  {
+   "rule": "R01",
+   "record": "BL-321",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
    "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-322",
-   "reason": "main에서 비어 보이는 번호다. commit에서 본 것(2026-12-30): 287–309와 315–318은 원격의 branch agent/P1-003J-1(b0c4ed92)의 registry에, 286과 319는 아직 올리지 않은 local branch agent/P1-003J-4(35c21128)의 registry에 있다. 320과 321은 어느 commit에도 없다: 조정 agent가 아직 올리지 않은 일에 잡아 둔 번호다(320은 PR #50의 branch, 321은 비밀 검사 수정의 branch). 그 항목들이 들어오는 merge 가운데 마지막 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
    "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-323",
-   "reason": "main에서 비어 보이는 번호다. commit에서 본 것(2026-12-30): 287–309와 315–318은 원격의 branch agent/P1-003J-1(b0c4ed92)의 registry에, 286과 319는 아직 올리지 않은 local branch agent/P1-003J-4(35c21128)의 registry에 있다. 320과 321은 어느 commit에도 없다: 조정 agent가 아직 올리지 않은 일에 잡아 둔 번호다(320은 PR #50의 branch, 321은 비밀 검사 수정의 branch). 그 항목들이 들어오는 merge 가운데 마지막 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
    "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-324",
-   "reason": "main에서 비어 보이는 번호다. commit에서 본 것(2026-12-30): 287–309와 315–318은 원격의 branch agent/P1-003J-1(b0c4ed92)의 registry에, 286과 319는 아직 올리지 않은 local branch agent/P1-003J-4(35c21128)의 registry에 있다. 320과 321은 어느 commit에도 없다: 조정 agent가 아직 올리지 않은 일에 잡아 둔 번호다(320은 PR #50의 branch, 321은 비밀 검사 수정의 branch). 그 항목들이 들어오는 merge 가운데 마지막 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
    "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-325",
-   "reason": "main에서 비어 보이는 번호다. commit에서 본 것(2026-12-30): 287–309와 315–318은 원격의 branch agent/P1-003J-1(b0c4ed92)의 registry에, 286과 319는 아직 올리지 않은 local branch agent/P1-003J-4(35c21128)의 registry에 있다. 320과 321은 어느 commit에도 없다: 조정 agent가 아직 올리지 않은 일에 잡아 둔 번호다(320은 PR #50의 branch, 321은 비밀 검사 수정의 branch). 그 항목들이 들어오는 merge 가운데 마지막 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
    "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-326",
-   "reason": "main에서 비어 보이는 번호다. commit에서 본 것(2026-12-30): 287–309와 315–318은 원격의 branch agent/P1-003J-1(b0c4ed92)의 registry에, 286과 319는 아직 올리지 않은 local branch agent/P1-003J-4(35c21128)의 registry에 있다. 320과 321은 어느 commit에도 없다: 조정 agent가 아직 올리지 않은 일에 잡아 둔 번호다(320은 PR #50의 branch, 321은 비밀 검사 수정의 branch). 그 항목들이 들어오는 merge 가운데 마지막 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
    "tracked_by": "BL-069"
   },
   {
    "rule": "R01",
    "record": "BL-327",
-   "reason": "main에서 비어 보이는 번호다. commit에서 본 것(2026-12-30): 287–309와 315–318은 원격의 branch agent/P1-003J-1(b0c4ed92)의 registry에, 286과 319는 아직 올리지 않은 local branch agent/P1-003J-4(35c21128)의 registry에 있다. 320과 321은 어느 commit에도 없다: 조정 agent가 아직 올리지 않은 일에 잡아 둔 번호다(320은 PR #50의 branch, 321은 비밀 검사 수정의 branch). 그 항목들이 들어오는 merge 가운데 마지막 것에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
+   "reason": "번호 287–309, 315–318, 320은 아직 main에 없는 PR #50의 것이다: main에서만 비어 보인다. 그 항목들이 들어오는 merge에서 이 예외를 지운다. PR #50이 닫는 BL-069가 그때까지 잡는다",
    "tracked_by": "BL-069"
   },
   {
@@ -1699,7 +1717,7 @@
   {
    "id": "BL-030",
    "title": "요청 수·연결 수 제한이 없다: 로그인·조직 생성·idempotency, 등록 endpoint와 gateway의 접속, 설정 REST",
-   "description": "login name을 아는 사람은 그 이름을 계속 잠글 수 있고, 로그인 요청을 쏟으면 hash 자리 둘이 차서 다른 로그인이 503을 받는다. 로그인한 사람은 조직을 끝없이 만들고 key를 바꿔 idempotency 기록을 24시간 쌓을 수 있다. 같은 종류가 등록, gateway, 설정 올리기, rollback, 파일 목록 읽기에도 있다(다른 영역의 한계). 세션 없는 등록 요청(CSR 검증 + DB transaction)과 TLS handshake를 누구나 걸 수 있고, 인증서를 가진 쪽이 stream을 계속 다시 여는 것(열 때마다 transaction 둘)도 묶지 않았다. heartbeat 빈도만 5초로 묶여 있다. ADR-013은 Worker가 수백 대가 되면 다시 본다고 했고 ADR-033은 연결 수 상한을 범위 밖에 두었다. 구성원은 16 MiB bundle을 계속 올려 검사 자리 넷을 차지할 수 있고, rollback은 작은 요청 하나로 gitleaks를 두 번 돌리고 revision을 쌓는다. Worker의 길에는 인증서마다 10초에 40번·한 번에 하나의 제한이 있지만 REST에는 없다. ADR-017은 승인받는 것 9로 이 한계를 받아들였고 후속을 약속한 기록은 없다.",
+   "description": "login name을 아는 사람은 그 이름을 계속 잠글 수 있고, 로그인 요청을 쏟으면 hash 자리 둘이 차서 다른 로그인이 503을 받는다. 로그인한 사람은 조직을 끝없이 만들고 key를 바꿔 idempotency 기록을 24시간 쌓을 수 있다. 같은 종류가 등록, gateway, 설정 올리기, rollback, 파일 목록 읽기에도 있다(다른 영역의 한계). 세션 없는 등록 요청(CSR 검증 + DB transaction)과 TLS handshake를 누구나 걸 수 있고, 인증서를 가진 쪽이 stream을 계속 다시 여는 것(열 때마다 transaction 둘)도 묶지 않았다. heartbeat 빈도만 5초로 묶여 있다. ADR-013은 Worker가 수백 대가 되면 다시 본다고 했고 ADR-033은 연결 수 상한을 범위 밖에 두었다. 구성원은 16 MiB bundle을 계속 올려 검사 자리 넷을 차지할 수 있고, rollback은 작은 요청 하나로 gitleaks를 돌리고 revision을 쌓는다(main에서는 두 번이고, task P1-003J의 비밀 검사 변경이 들어가면 파일마다 끝까지 보기 때문에 두 번에서 여섯 번이다: internal/configrepo/scanwhole.go). Worker의 길에는 인증서마다 10초에 40번·한 번에 하나의 제한이 있지만 REST에는 없다. ADR-017은 승인받는 것 9로 이 한계를 받아들였고 후속을 약속한 기록은 없다.",
    "category": "security",
    "source_phase": "P1",
    "source_task": "P1-005A, P1-001B, P1-002, P1-003C",
@@ -1724,11 +1742,11 @@
    "related_pr": null,
    "verification_evidence": null,
    "created_at": "2026-12-23",
-   "updated_at": "2026-12-24",
+   "updated_at": "2026-12-27",
    "deferral_reason": "IP별 제한이 없어서 로그인 요청을 쏟아부으면 hash 자리 2개가 차고 다른 로그인이 503을 받는다 / \"heartbeat마다 DB transaction이 둘이다. Worker가 수백 대가 되면 다시 본다.\" / REST의 rollback에는 요청 수 제한이 없다(올리기와 같다: ADR-014 한계 6번)",
    "related_requirements": ["POL-001", "REQ-001", "AT-001", "POL-004", "REQ-004", "AT-004", "POL-008", "REQ-008", "AT-008", "POL-019", "REQ-019", "AT-019", "POL-028", "REQ-028", "AT-028"],
    "source_acceptance": [{"candidate": "p0:auth-rate-limit", "text": "주소별·이름별 제한이 있어 한 출처의 로그인 폭주가 다른 사람의 로그인을 503으로 만들지 않고, 조직 생성과 idempotency 기록에 사용자별 상한이 있으며, 넘으면 429다."}, {"candidate": "worker_abc:gateway-enroll-rate-limit", "text": "등록 요청과 handshake에 주소별·전체 상한이 있고, 같은 인증서의 stream 재개방 빈도가 묶이며, 넘는 요청이 registry에 닿지 않는 것을 test가 보인다."}, {"candidate": "config:config-rest-rate-limit", "text": "구성원별 올리기·rollback 횟수 제한이 있고 넘으면 정해진 오류로 답하며 test가 그것을 본다(정하면)."}],
-   "note": "권장: 지금은 정하지 않는다. P3에서 여러 Worker와 사용자가 붙기 전에 한도와 답을 ADR로 내고 승인을 요청한다. 게시된 revision의 파일 목록 읽기의 요청 수 제한은 이 항목의 물음이 아니다: BL-231이 묻는다(읽기와 pack의 자리를 가르는 일은 BL-118이다). 같은 종류의 결정이어서 한 ADR로 낼 수 있다. 2026-12-24: 승인 필요 여부를 `merge`에서 `decision`으로, 상태를 NEEDS_APPROVAL로 고쳤다. 일의 내용에 지시 23 §6이 명시 승인으로 남긴 것이 들어 있으면 목표 Phase와 상관없이 그렇게 적는다(ADR-036 적용 세부 3). 2026-12-24: reviewer가 low로 적은 후보(또는 medium으로 적은 후보)를 따로 된 항목으로 나눴다(ADR-036 적용 세부 1). 2026-12-24(6차): 앞의 note의 \"revision 파일 읽기의 한도는 따로 된 항목이다\"가 가리키는 항목을 이름으로 적었다(독립 리뷰 5차의 M24): 5차가 BL-118의 갈래 하나를 이 항목으로 보낸다고 적었으나 이 항목의 글은 그 경로를 들지 않았다. 이 항목의 범위는 그대로다(로그인·조직 생성·idempotency, 등록과 gateway, 설정 올리기와 rollback).",
+   "note": "권장: 지금은 정하지 않는다. P3에서 여러 Worker와 사용자가 붙기 전에 한도와 답을 ADR로 내고 승인을 요청한다. 게시된 revision의 파일 목록 읽기의 요청 수 제한은 이 항목의 물음이 아니다: BL-231이 묻는다(읽기와 pack의 자리를 가르는 일은 BL-118이다). 같은 종류의 결정이어서 한 ADR로 낼 수 있다. 2026-12-24: 승인 필요 여부를 `merge`에서 `decision`으로, 상태를 NEEDS_APPROVAL로 고쳤다. 일의 내용에 지시 23 §6이 명시 승인으로 남긴 것이 들어 있으면 목표 Phase와 상관없이 그렇게 적는다(ADR-036 적용 세부 3). 2026-12-24: reviewer가 low로 적은 후보(또는 medium으로 적은 후보)를 따로 된 항목으로 나눴다(ADR-036 적용 세부 1). 2026-12-24(6차): 앞의 note의 \"revision 파일 읽기의 한도는 따로 된 항목이다\"가 가리키는 항목을 이름으로 적었다(독립 리뷰 5차의 M24): 5차가 BL-118의 갈래 하나를 이 항목으로 보낸다고 적었으나 이 항목의 글은 그 경로를 들지 않았다. 이 항목의 범위는 그대로다(로그인·조직 생성·idempotency, 등록과 gateway, 설정 올리기와 rollback). 2026-12-27(task P1-003J의 비밀 검사 변경, a049583의 독립 리뷰 5차 / Codex CLI N8, low, backlog): description의 \"gitleaks를 두 번 돌리고\"는 그 변경이 들어가면 맞지 않아 두 번에서 여섯 번으로 고쳤다(`internal/configrepo/scanwhole.go`). 요청 하나에 여섯 번까지는 ADR-017 결정 3과 한계 7이 적은 횟수이고 소유자 결정 31 §1이 승인했다. 이 항목의 범위와 수용 기준은 바뀌지 않았다.",
    "members": [
     {"id": "auth-rate-limit", "gist": "로그인·조직 생성·idempotency 기록에 요청 수 제한이 없다", "status": "READY", "severity": "none"},
     {"id": "gateway-enroll-rate-limit", "gist": "등록 endpoint와 gateway에 연결 수·요청 수 제한이 없다 (ADR-011 한계 8, ADR-013 한계 10, ADR-033 한계 2)", "status": "SCHEDULED", "severity": "medium"},
@@ -4124,7 +4142,7 @@
    "related_pr": null,
    "verification_evidence": null,
    "created_at": "2026-12-23",
-   "updated_at": "2026-12-24",
+   "updated_at": "2026-12-28",
    "deferral_reason": "남는 후속 제안: `gitexec.OK`가 git의 128을 '없다'로 돌려주는 것 / 후속 제안(승인 전, task로 만들지 않았다): … 도는 Worker의 설정 follower에도 상대 경로 확인을 거는 것 / main에도 있고 이 task가 바꾸지 않았다. ADR-015의 분리 보장에 걸린다: \"제안(승인 전)\" task 감.",
    "related_requirements": ["POL-008", "REQ-008", "AT-008"],
    "source_acceptance": [{"candidate": "sync_gate:p1-003d-gitexec-ok-exit-128", "text": "`repo.has`가 exit 1만 '없다'로 답하고 128은 오류로 돌려준다. 공용 `OK`를 바꾸면 증거의 호출자 표(제품 2, test 4곳)를 모두 고치고 backup·restore 통합 test가 통과한다."}, {"candidate": "sync_gate:p1-003d-running-worker-follower-skips-path-guard", "text": "`run`도 같은 확인을 거쳐 세 읽기가 다른 directory이면 뜨지 않고 이유를 말한다. link를 거친 작업 directory의 상대 경로 test가 `run`과 명령에 같은 답을 확인한다."}, {"candidate": "worker_d:p1001d-configsync-new-abs-divergence", "text": "`run`의 follower도 설정 명령과 같은 확인을 거쳐, 세 읽기가 같은 directory가 아니면 시작하지 않고 절대 경로를 주라고 말한다. link 아래의 `../state` 경우를 test가 본다."}],
@@ -4136,7 +4154,8 @@
     {"id": "p1-003d-running-worker-follower-skips-path-guard", "gist": "도는 Worker의 설정 follower(configsync.New)는 상대 경로 확인을 거치지 않는다", "status": "READY", "severity": "low"},
     {"id": "p1001d-configsync-new-abs-divergence", "gist": "link를 거친 작업 directory에서 `run --state-dir ../state`면 lock·등록과 설정 follower가 다른 directory를 본다", "status": "READY", "severity": "low"},
     {"id": "p1001d-configsync-new-abs-divergence / 겹침", "gist": "P1-003D 영역의 \"알려진 한계\"와 같은 것이다"},
-    {"id": "p1001d-configsync-new-abs-divergence / 민감한 곳", "gist": "state directory(key·등록 기록)의 위치 판단을 건드린다. 받던 철자를 거절하게 되는 좁히는 변경이다"}
+    {"id": "p1001d-configsync-new-abs-divergence / 민감한 곳", "gist": "state directory(key·등록 기록)의 위치 판단을 건드린다. 받던 철자를 거절하게 되는 좁히는 변경이다"},
+    {"id": "P1-003J의 비밀 검사 리뷰 / 9차 뒤 작성 agent (low): 죽은 git", "gist": "`Git.OK`는 git이 signal로 죽은 것도 \"없다\"로 돌려준다(끝까지 돌지 못했으므로 아무 답도 아니다). 제품에서 쓰는 곳은 Worker의 `repo.has`(internal/worker/configsync/repo.go) 하나다. 저장소 쪽(internal/configrepo)은 그 변경이 스스로 끝난 git만 답으로 읽게 고쳤다. 할 일: exit 128과 함께 이것도 오류로 돌려준다"}
    ],
    "audit_candidates": ["sync_gate:p1-003d-gitexec-ok-exit-128", "sync_gate:p1-003d-running-worker-follower-skips-path-guard", "worker_d:p1001d-configsync-new-abs-divergence"]
   },
@@ -4168,13 +4187,13 @@
    "related_pr": null,
    "verification_evidence": null,
    "created_at": "2026-12-23",
-   "updated_at": "2026-12-27",
+   "updated_at": "2026-12-28",
    "deferral_reason": "후속으로 둔다 / 요약: `cmd/worker`·`cmd/controlplane`을 거치는 test와 `config history`·`rollback`의 상대 경로 test는 없다 / 옮긴 code의 test 일부는 아직 internal/configrepo에 있다 / 열린 low 넷은 고치지 않았다 … backlog로 적는다 / 열어 두었다 … ADR-030 한계 7에 적었다 / 실제 Keychain(물어보기 전에는 건드리지 않는다) … Windows / 열린 low(고치지 않고 기록만)는 증거 README의 \"열린 low\" / 열려 있는 low: … 고치지 않았다",
    "related_requirements": ["POL-008", "REQ-008", "AT-008"],
    "source_acceptance": [{"candidate": "sync_gate:p1-003d-open-lows-l6-l8", "text": "L8: 첫 확인이 '없음'이 아닌 오류였으면 그 오류를 말한다(test 포함). L6: 두 문장을 실제 오류 문구와 실제로 열린 경우에 맞게 고친다."}, {"candidate": "sync_gate:p1-003d-not-verified", "text": "명령을 거치는 상대 경로 test(`config status·diff·history·rollback`, `controlplane serve --config-dir`)가 있고 Linux CI에서 돈다."}, {"candidate": "config:adr015-l17-moved-code-tests-still-in-configrepo", "text": "pack 검사·manifest·기기 경로·git 환경의 test가 그 code가 있는 package에서 돈다."}, {"candidate": "config:pr40-staging-sweep-clock-backlog", "text": "시계가 뒤로 가도 sweep과 만료가 미뤄지지 않거나 그 동작이 문서에 있고, test가 주어진 시계로 store를 여는 helper를 쓴다."}, {"candidate": "config:p1-002c-open-lows-configrepo", "text": "아래 항목이 고쳐지거나 한계로 남는다는 것이 ADR-030에 있다."}, {"candidate": "config:unverified-config-misc", "text": "항목마다 돌린 출력이 증거에 있거나, 지원하지 않는 환경으로 문서에 있다."}, {"candidate": "audit_trace:p1-004b-open-lows-configrepo", "text": "다섯 항목마다 고치고 test를 더하거나, 그대로 두는 까닭을 ADR에 적어 닫는다."}, {"candidate": "ui_events:p1-004e-open-lows", "text": "L-14: revision마다 다시 물은 수를 본다. L-16: 한도의 위쪽도 좁게 본다. P-1·L-15: ADR-023 결정 9의 목록과 격리 수준·기록 실패의 문장이 code와 같다."}],
-   "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 2026-12-25(bdaeef6의 재확인 뒤): 줄 하나와 수용 기준의 문장 하나가 왔다(internal/configrepo의 log 줄 하나를 test로 고정하는 것). test를 더하는 일이고 승인된 값이나 결정을 바꾸지 않는다 2026-12-26(PR #58의 cfc2512의 재확인 뒤): 줄 하나가 왔다(CI에서 한 번 실패한 internal/worker/configsync의 subtest를 다시 보는 것). 보고 적는 일이고, 고친다면 test나 그 package의 code다: 승인된 값이나 결정을 바꾸지 않는다. real_execution과 pending_decision도 다시 읽었고 그대로다(CI와 이 project의 장비에서 돌리는 test다) 2026-12-27(PR #62의 등록): 줄 둘이 왔다(git의 작업 directory, 열지 못한 파일을 건너뛰는 gitleaks). 돌려 보고 code나 test를 고치는 일이면 승인된 값이나 결정을 바꾸지 않는다. gitleaks의 줄을 고치지 않고 한계로 적는 것은 ADR-014의 보장을 좁히므로 이 항목의 권한으로 하지 않는다: 소유자의 명시 승인을 받는다(approval_reason). real_execution과 pending_decision도 다시 읽었고 그대로다", "real_execution": "없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다", "pending_decision": "없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다", "names": [{"names": ["smoke"], "use": "줄이 적은 test의 범위다(binary smoke)"}, {"names": ["두 Mac"], "use": "줄이 \"실제 두 Mac 재실행: 뒤에 했다\"고 적는다: 이미 한 일의 기록이다"}]},
+   "authorization_reading": {"approved_value": "없다: 수용 기준과 줄 가운데 승인된 ADR이 \"승인받는 것\"이나 결정으로 적은 값·결정을 바꾸는 것이 없다 2026-12-25(bdaeef6의 재확인 뒤): 줄 하나와 수용 기준의 문장 하나가 왔다(internal/configrepo의 log 줄 하나를 test로 고정하는 것). test를 더하는 일이고 승인된 값이나 결정을 바꾸지 않는다 2026-12-26(PR #58의 cfc2512의 재확인 뒤): 줄 하나가 왔다(CI에서 한 번 실패한 internal/worker/configsync의 subtest를 다시 보는 것). 보고 적는 일이고, 고친다면 test나 그 package의 code다: 승인된 값이나 결정을 바꾸지 않는다. real_execution과 pending_decision도 다시 읽었고 그대로다(CI와 이 project의 장비에서 돌리는 test다) 2026-12-27(PR #62의 등록): 줄 둘이 왔다(git의 작업 directory, 열지 못한 파일을 건너뛰는 gitleaks). 돌려 보고 code나 test를 고치는 일이면 승인된 값이나 결정을 바꾸지 않는다. gitleaks의 줄을 고치지 않고 한계로 적는 것은 ADR-014의 보장을 좁히므로 이 항목의 권한으로 하지 않는다: 소유자의 명시 승인을 받는다(approval_reason). real_execution과 pending_decision도 다시 읽었고 그대로다 2026-12-27(비밀 검사 변경의 등록): 줄 하나가 왔다(gitleaks의 version을 올릴 때 이름의 규칙을 견주는 것). 견주어 보는 일이고 승인된 값이나 결정을 바꾸지 않는다. version을 올리는 것은 이 줄의 일이 아니다. real_execution과 pending_decision도 다시 읽었고 그대로다", "real_execution": "없다: 실제 provider의 인증·로그인·세션·실행, 실제 keychain, 운영 환경, 소유자의 계정이 있어야 채워지는 구절이나 줄이 없다", "pending_decision": "없다: 다른 곳에 미정으로 적힌 결정(ADR-020 C1–C6·C8, 열린 `decision` 항목)에 기대는 구절이나 줄이 없다", "names": [{"names": ["smoke"], "use": "줄이 적은 test의 범위다(binary smoke)"}, {"names": ["두 Mac"], "use": "줄이 \"실제 두 Mac 재실행: 뒤에 했다\"고 적는다: 이미 한 일의 기록이다"}]},
    "approval_basis": [{"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:284", "words": "유효한 Backlog의 자동 개발 편입을 승인한다.", "covers": "소유자가 유효한 backlog를 개발에 편입하는 것을 승인한 문장이다. 어느 일이 그 범위인지는 이어지는 목록이 든다(이 항목이 기대는 줄은 다음 근거에 있다)"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:291", "words": "- 기존 구현의 결함 수정", "covers": "internal/configrepo·configspec·gitexec·worker/configsync의 열린 low를 고치고 빠진 test를 더하는 것이다. 한계로 남기는 줄은 그 ADR에 적는다: 결정의 뜻은 바꾸지 않는다"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:294", "words": "- 테스트 및 검증 보완", "covers": "internal/configrepo·configspec·gitexec·worker/configsync의 열린 low를 고치고 빠진 test를 더하는 것이다. 한계로 남기는 줄은 그 ADR에 적는다: 결정의 뜻은 바꾸지 않는다"}],
-   "note": "2026-12-24(main dde676b): PR #45가 internal/worker/configsync를 크게 바꿨다(run.go가 새로 생겼고 sync.go·scan.go·apply.go가 바뀌었다). members의 항목을 하나씩 다시 대어 보지 않았다: task P1-003I가 시작할 때 지금의 code에 대어 다시 확인한다. 2026-12-24: reviewer가 low로 적은 후보(또는 medium으로 적은 후보)를 따로 된 항목으로 나눴다(ADR-036 적용 세부 1). 2026-12-24(3차): `no`에서 `merge`로 고쳤다. 이 항목을 이룬 후보의 수용 기준(source_acceptance)이 승인된 ADR의 글을 고치거나 거기에 적는 것을 든다: 규칙 검사 R13이 찾았다. 개발은 시작할 수 있고 그 PR은 merge 때 명시 승인을 기다린다. 2026-12-24(4차): 상태는 READY 그대로다: 이 항목의 task는 TODO이고 그 task가 의존하는 task는 DONE이며 막는 것이 없다(규칙 검사 R21이 task 기록에서 확인한다). 활성화 조건의 글이 \"언제 묶어 하는가\"만 적고 지금 시작할 수 있다는 것을 적지 않아 고쳤다. 2026-12-24(5차): BL-090에서 줄 일곱이 왔다(조사하지 않은 gitleaks 규칙 우회, 검출되지 않는 변형 넷, reviewer가 보지 못한 것, 오류 경로를 일으키는 test가 없는 것, 대소문자를 구분하는 file system에서 새 파일 둘이 빠지는 것). 한계의 번호가 없는 줄이고 받아들인다는 승인의 글이 없다: 이 항목의 수용 기준(\"묶음의 항목마다: 고쳐졌거나 test가 생겼거나 하지 않는 까닭이 적혀 있다\")이 그대로 걸린다. 실제 Keychain과 Windows의 줄 둘은 그 환경을 기다리는 항목으로 옮겼다(BL-045, BL-035). 2026-12-24(7차): 줄 \"P1-002B: merge 뒤 다시 돌리지 않은 변형 41건·실제 옛 git binary·-race\"의 도구(변형 script)는 저장소에 없다: context/evidence/P1-002B/mutation_check.txt의 머리말이 그렇게 적고, 변형마다의 이름과 걸린 test는 그 출력에 있다. 옛 git binary는 그때 reviewer가 release의 tarball로 build한 것이다(같은 README). 다시 돌린다는 것은 그 목록으로 변형을 다시 만들어 돌리는 것이다(7차에 READY 항목이 드는 도구의 입력을 읽었다). 2026-12-25(task P1-001E의 기록, PR #55): 줄 하나를 더했다(`P1-001E 독립 리뷰 2차 / Claude reviewer B R2-L4 (c)`, reviewer가 낸 심각도 low: ADR-036 적용 세부 5). internal/worker/configsync의 제품 성질이고 test의 일이 아니어서 그 task의 다른 low(BL-057)와 따로 이 묶음에 두었다: 수용 기준의 첫 문장(고쳐졌거나 test가 생겼거나 하지 않는 까닭이 적혀 있다)이 건다. 수용 기준, 상태, 우선순위, 목표, 승인 구분은 그대로다. task P1-003I의 note에 적었다. 2026-12-25(task P1-004K의 기록, PR #56): 줄 하나를 더했다 — 그 task의 통합 test 실행에서 본 internal/worker/configsync의 실패(부하가 큰 장비, 시간에 기대는 test 둘과 package의 10분 한도). 그 task의 증거가 registry에 올린다고 적은 것이다(ADR-036 적용 세부 5: 작업 중에 찾았으나 그 task의 범위가 아닌 것). reviewer가 심각도를 매긴 지적이 아니어서 줄에 severity를 적지 않았다. 더한 줄에 대해 authorization_reading과 start_reading을 다시 읽었다: 바뀌는 것이 없다(승인된 값을 바꾸지 않고, 지금 없는 환경이나 미정인 결정에 기대지 않는다). 2026-12-25(task P1-004K의 기록, PR #56. bdaeef6의 재확인 뒤): 줄 하나를 더했다 — `P1-004K 뒤에 남은 것 / 결정 35 (셋째 log 줄의 test)`. Codex CLI가 M1의 재확인에서, 기다리는 항목에 통째로 두었던 줄 `P1-004K 뒤에 남은 것 / 결정 35` 가운데 셋째 log 줄의 test는 오늘 할 수 있고 이 항목(task P1-003I, internal/configrepo)이 맞는 자리라고 적었다. 조정 agent가 그 줄을 구절로 나누기로 정했다(ADR-036 적용 세부 4·12(c), registry 규칙 3): test의 몫이 여기로 왔고 운영의 기록을 기다리는 몫은 기다리는 항목에 남았다. 기다리는 항목의 수용 기준 (4)가 지니던 \"셋째 줄이 test로 고정되고\"를 이 항목의 수용 기준에 그 글대로 실었다(더 느슨하게 적지 않았다: 그 줄은 \"하지 않는 까닭\"으로 채워지지 않는다). 그 항목에는 `source_acceptance`가 없어 옮긴 구절의 기록(`moved`)을 둘 자리가 없다: 두 항목의 수용 기준과 note가 적는다. reviewer가 이 줄에 따로 매긴 심각도가 없어 `severity`를 적지 않았다. 줄은 58개다. 상태, 우선순위, 목표, 승인 구분은 그대로다. `authorization_reading`을 다시 읽었고 `start_reading`은 그대로다(더한 줄에 지금 없는 환경을 기다리는 낱말이 없다). task P1-003I의 `acceptance`와 note에 적었다. 2026-12-26(task P1-005C의 기록, PR #58. cfc2512의 재확인 뒤): 줄 하나를 더했다 — `PR #58(P1-005C)의 CI에서 본 것 / internal/worker/configsync의 TestSavesThatGoOnDoNotPutOffLooksForGood`. PR #58의 `e90486c`의 CI run 51886138950의 첫 시도에서 그 subtest가 실패했고 그 job을 한 번 다시 돌려 통과했다. cfc2512의 기록은 그 실패를 적으면서 등록하지 않았고 재확인의 두 reviewer가 그것을 냈다(Claude reviewer: N-1, medium, merge 전에 필요. Codex CLI: R4-L2, low. 작업 중에 찾았으나 그 task의 범위가 아닌 결함은 그 PR이 merge되기 전에 등록한다: ADR-036 적용 세부 5). Codex CLI는 이 항목을 맞을 수 있는 자리로 들었다(\"potentially as a compatible BL-086 member\"). 이 항목에 둔 까닭: (1) 범위: 이 항목의 제목이 internal/worker/configsync를 이름하고, 같은 package의 같은 꼴의 줄이 이미 있다(`PR #56(P1-004K)의 통합 test 실행에서 본 것 / internal/worker/configsync의 시간에 기대는 test`: 다른 task의 실행에서 본 그 package의 시간에 기대는 test의 실패). 조정 agent가 함께 보라고 든 BL-056의 묶음 둘(`timing-dependent-tests`, `p1001d-flaky-configsync-under-load`)도 읽었다: 그 둘은 package internal/worker와 internal/gateway의 test이고(설정 동기화 test 둘은 internal/worker의 config_test.go다) internal/worker/configsync의 test를 지니지 않는다. 그 항목은 test 파일만 고치고(원인이 제품 code이면 다른 항목으로 넘긴다) 남은 몫이 줄 넷으로 정해져 task P1-001H에 맡겨져 있다. (2) 심각도: 이 항목의 줄은 low이거나 심각도가 없다. medium의 줄이 없어 섞이지 않는다(registry 규칙 9). (3) 승인 구분: 원인이 test에 있는지 제품 code에 있는지를 모른다. 이 항목은 둘 다를 지니고(`merge`: 기존 구현의 결함 수정과 test 보완) test만 고치는 것으로 끝나면 보호 경로에 닿지 않는다(approval_reason의 끝 문장). 수용 기준의 첫 문장(고쳐졌거나 test가 생겼거나 하지 않는 까닭이 적혀 있다)이 건다: 수용 기준은 바꾸지 않았다. 줄의 `severity`는 low다: Codex CLI가 낸 값이고 Claude reviewer도 줄의 값으로 low를 적었다. Claude reviewer의 medium은 등록이 없다는 지적의 값이고 줄의 gist와 task P1-005C의 장부가 그대로 지닌다(둘을 고르게 맞추지 않았다). 원인을 모른다는 것을 줄에 그대로 적었다. 줄의 계기는 PR #50(task P1-003J)이 main에 들어간 뒤이고, 그 PR 없이도 채울 수 있는 길을 줄에 적었다(READY인 항목이 오늘 채울 수 없는 줄을 지니지 않게). 줄은 59개다(2026-12-26의 수다. 2026-12-27에 PR #62의 등록이 줄 둘을 더해 61개다: git이 임시 directory에서 도는 것, gitleaks가 열지 못한 파일을 건너뛰는 것. 상태, 우선순위, 목표, 승인 구분은 그대로다). 상태, 우선순위, 목표, 승인 구분은 그대로다. task P1-003I의 기록은 바꾸지 않았다(수용 기준이 그대로다)",
+   "note": "2026-12-24(main dde676b): PR #45가 internal/worker/configsync를 크게 바꿨다(run.go가 새로 생겼고 sync.go·scan.go·apply.go가 바뀌었다). members의 항목을 하나씩 다시 대어 보지 않았다: task P1-003I가 시작할 때 지금의 code에 대어 다시 확인한다. 2026-12-24: reviewer가 low로 적은 후보(또는 medium으로 적은 후보)를 따로 된 항목으로 나눴다(ADR-036 적용 세부 1). 2026-12-24(3차): `no`에서 `merge`로 고쳤다. 이 항목을 이룬 후보의 수용 기준(source_acceptance)이 승인된 ADR의 글을 고치거나 거기에 적는 것을 든다: 규칙 검사 R13이 찾았다. 개발은 시작할 수 있고 그 PR은 merge 때 명시 승인을 기다린다. 2026-12-24(4차): 상태는 READY 그대로다: 이 항목의 task는 TODO이고 그 task가 의존하는 task는 DONE이며 막는 것이 없다(규칙 검사 R21이 task 기록에서 확인한다). 활성화 조건의 글이 \"언제 묶어 하는가\"만 적고 지금 시작할 수 있다는 것을 적지 않아 고쳤다. 2026-12-24(5차): BL-090에서 줄 일곱이 왔다(조사하지 않은 gitleaks 규칙 우회, 검출되지 않는 변형 넷, reviewer가 보지 못한 것, 오류 경로를 일으키는 test가 없는 것, 대소문자를 구분하는 file system에서 새 파일 둘이 빠지는 것). 한계의 번호가 없는 줄이고 받아들인다는 승인의 글이 없다: 이 항목의 수용 기준(\"묶음의 항목마다: 고쳐졌거나 test가 생겼거나 하지 않는 까닭이 적혀 있다\")이 그대로 걸린다. 실제 Keychain과 Windows의 줄 둘은 그 환경을 기다리는 항목으로 옮겼다(BL-045, BL-035). 2026-12-24(7차): 줄 \"P1-002B: merge 뒤 다시 돌리지 않은 변형 41건·실제 옛 git binary·-race\"의 도구(변형 script)는 저장소에 없다: context/evidence/P1-002B/mutation_check.txt의 머리말이 그렇게 적고, 변형마다의 이름과 걸린 test는 그 출력에 있다. 옛 git binary는 그때 reviewer가 release의 tarball로 build한 것이다(같은 README). 다시 돌린다는 것은 그 목록으로 변형을 다시 만들어 돌리는 것이다(7차에 READY 항목이 드는 도구의 입력을 읽었다). 2026-12-25(task P1-001E의 기록, PR #55): 줄 하나를 더했다(`P1-001E 독립 리뷰 2차 / Claude reviewer B R2-L4 (c)`, reviewer가 낸 심각도 low: ADR-036 적용 세부 5). internal/worker/configsync의 제품 성질이고 test의 일이 아니어서 그 task의 다른 low(BL-057)와 따로 이 묶음에 두었다: 수용 기준의 첫 문장(고쳐졌거나 test가 생겼거나 하지 않는 까닭이 적혀 있다)이 건다. 수용 기준, 상태, 우선순위, 목표, 승인 구분은 그대로다. task P1-003I의 note에 적었다. 2026-12-25(task P1-004K의 기록, PR #56): 줄 하나를 더했다 — 그 task의 통합 test 실행에서 본 internal/worker/configsync의 실패(부하가 큰 장비, 시간에 기대는 test 둘과 package의 10분 한도). 그 task의 증거가 registry에 올린다고 적은 것이다(ADR-036 적용 세부 5: 작업 중에 찾았으나 그 task의 범위가 아닌 것). reviewer가 심각도를 매긴 지적이 아니어서 줄에 severity를 적지 않았다. 더한 줄에 대해 authorization_reading과 start_reading을 다시 읽었다: 바뀌는 것이 없다(승인된 값을 바꾸지 않고, 지금 없는 환경이나 미정인 결정에 기대지 않는다). 2026-12-25(task P1-004K의 기록, PR #56. bdaeef6의 재확인 뒤): 줄 하나를 더했다 — `P1-004K 뒤에 남은 것 / 결정 35 (셋째 log 줄의 test)`. Codex CLI가 M1의 재확인에서, 기다리는 항목에 통째로 두었던 줄 `P1-004K 뒤에 남은 것 / 결정 35` 가운데 셋째 log 줄의 test는 오늘 할 수 있고 이 항목(task P1-003I, internal/configrepo)이 맞는 자리라고 적었다. 조정 agent가 그 줄을 구절로 나누기로 정했다(ADR-036 적용 세부 4·12(c), registry 규칙 3): test의 몫이 여기로 왔고 운영의 기록을 기다리는 몫은 기다리는 항목에 남았다. 기다리는 항목의 수용 기준 (4)가 지니던 \"셋째 줄이 test로 고정되고\"를 이 항목의 수용 기준에 그 글대로 실었다(더 느슨하게 적지 않았다: 그 줄은 \"하지 않는 까닭\"으로 채워지지 않는다). 그 항목에는 `source_acceptance`가 없어 옮긴 구절의 기록(`moved`)을 둘 자리가 없다: 두 항목의 수용 기준과 note가 적는다. reviewer가 이 줄에 따로 매긴 심각도가 없어 `severity`를 적지 않았다. 줄은 58개다. 상태, 우선순위, 목표, 승인 구분은 그대로다. `authorization_reading`을 다시 읽었고 `start_reading`은 그대로다(더한 줄에 지금 없는 환경을 기다리는 낱말이 없다). task P1-003I의 `acceptance`와 note에 적었다. 2026-12-26(task P1-005C의 기록, PR #58. cfc2512의 재확인 뒤): 줄 하나를 더했다 — `PR #58(P1-005C)의 CI에서 본 것 / internal/worker/configsync의 TestSavesThatGoOnDoNotPutOffLooksForGood`. PR #58의 `e90486c`의 CI run 51886138950의 첫 시도에서 그 subtest가 실패했고 그 job을 한 번 다시 돌려 통과했다. cfc2512의 기록은 그 실패를 적으면서 등록하지 않았고 재확인의 두 reviewer가 그것을 냈다(Claude reviewer: N-1, medium, merge 전에 필요. Codex CLI: R4-L2, low. 작업 중에 찾았으나 그 task의 범위가 아닌 결함은 그 PR이 merge되기 전에 등록한다: ADR-036 적용 세부 5). Codex CLI는 이 항목을 맞을 수 있는 자리로 들었다(\"potentially as a compatible BL-086 member\"). 이 항목에 둔 까닭: (1) 범위: 이 항목의 제목이 internal/worker/configsync를 이름하고, 같은 package의 같은 꼴의 줄이 이미 있다(`PR #56(P1-004K)의 통합 test 실행에서 본 것 / internal/worker/configsync의 시간에 기대는 test`: 다른 task의 실행에서 본 그 package의 시간에 기대는 test의 실패). 조정 agent가 함께 보라고 든 BL-056의 묶음 둘(`timing-dependent-tests`, `p1001d-flaky-configsync-under-load`)도 읽었다: 그 둘은 package internal/worker와 internal/gateway의 test이고(설정 동기화 test 둘은 internal/worker의 config_test.go다) internal/worker/configsync의 test를 지니지 않는다. 그 항목은 test 파일만 고치고(원인이 제품 code이면 다른 항목으로 넘긴다) 남은 몫이 줄 넷으로 정해져 task P1-001H에 맡겨져 있다. (2) 심각도: 이 항목의 줄은 low이거나 심각도가 없다. medium의 줄이 없어 섞이지 않는다(registry 규칙 9). (3) 승인 구분: 원인이 test에 있는지 제품 code에 있는지를 모른다. 이 항목은 둘 다를 지니고(`merge`: 기존 구현의 결함 수정과 test 보완) test만 고치는 것으로 끝나면 보호 경로에 닿지 않는다(approval_reason의 끝 문장). 수용 기준의 첫 문장(고쳐졌거나 test가 생겼거나 하지 않는 까닭이 적혀 있다)이 건다: 수용 기준은 바꾸지 않았다. 줄의 `severity`는 low다: Codex CLI가 낸 값이고 Claude reviewer도 줄의 값으로 low를 적었다. Claude reviewer의 medium은 등록이 없다는 지적의 값이고 줄의 gist와 task P1-005C의 장부가 그대로 지닌다(둘을 고르게 맞추지 않았다). 원인을 모른다는 것을 줄에 그대로 적었다. 줄의 계기는 PR #50(task P1-003J)이 main에 들어간 뒤이고, 그 PR 없이도 채울 수 있는 길을 줄에 적었다(READY인 항목이 오늘 채울 수 없는 줄을 지니지 않게). 줄은 59개다(2026-12-26의 수다. 2026-12-27에 PR #62의 등록이 줄 둘을 더해 61개다: git이 임시 directory에서 도는 것, gitleaks가 열지 못한 파일을 건너뛰는 것. 같은 날 비밀 검사 변경의 등록이 하나를 더해 62개다: gitleaks의 version을 올릴 때 볼 것(Antigravity F-5). 2026-12-28에 같은 변경의 8차 리뷰의 등록이 하나를 더해 63개다: 올리기가 검사 자리를 쥔 채 잠금을 기다리는 것(Claude L19). 같은 날 9차 리뷰 뒤의 등록이 하나를 더해 64개다: disk가 찬 것을 내용의 거절로 답하는 것. 10차 리뷰 뒤의 등록이 하나를 더해 65개다: 제 파일보다 늦은 기록의 규칙을 둘지 묻는 것. 상태, 우선순위, 목표, 승인 구분은 그대로다). 상태, 우선순위, 목표, 승인 구분은 그대로다. task P1-003I의 기록은 바꾸지 않았다(수용 기준이 그대로다)",
    "start_reading": [{"names": ["Linux"], "use": "상대 경로 test가 Linux CI에서 돈다는 구절과 줄이다: CI의 runner가 지금 있다"}, {"names": ["두 Mac"], "use": "줄이 \"실제 두 Mac 재실행: 뒤에 했다\"고 적는다: 이미 한 일의 기록이다"}],
    "members": [
     {"id": "p1-003d-open-lows-l6-l8", "gist": "P1-003D의 열린 low 둘: L6(문서의 두 문장), L8(errRootAppeared의 진단)", "status": "READY", "severity": "low"},
@@ -4237,7 +4256,11 @@
     {"id": "P1-004K 뒤에 남은 것 / 결정 35 (셋째 log 줄의 test)", "gist": "옮기며 바꾼 log 줄 셋 가운데 셋째 줄의 검증이 남았다. P1-004K는 revision과 git의 두 줄을 test로 고정했다(`TestARevisionThatDoesNotVerifyIsLoggedWithoutItsText`, `TestServeWithoutTheStoreStartsWithAnOldGit`). 셋째 줄은 internal/configrepo의 것이다(internal/configrepo/revision_files.go의 감사하지 못한 거부의 줄). 2026-12-25에 줄 `P1-004K 뒤에 남은 것 / 결정 35`를 둘로 나눈 것 가운데 오늘 할 수 있는 몫이다(Codex CLI의 M1의 재확인. 나눈 것은 조정 agent의 결정이다). 그 줄은 task P1-004K의 증거가 남은 일로 적어 BL-109에 등록한 것이고(출처는 BL-109의 묶음 p1-004b-unverified의 `결정 35`), 기다리는 항목을 거쳐 여기로 왔다. 남은 몫(세 줄에서 잃은 정보를 운영의 기록으로 보는 판단)은 기다리는 항목에 `P1-004K 뒤에 남은 것 / 결정 35 (운영의 기록으로 보는 판단)`로 있다. reviewer가 이 줄에 따로 매긴 심각도는 없다: 그 묶음에 매긴 low를 그대로 물려받는다. module: internal/configrepo. 필요한 때: 지금 할 수 있다(internal/configrepo의 test를 고치는 task P1-003I)"},
     {"id": "PR #58(P1-005C)의 CI에서 본 것 / internal/worker/configsync의 TestSavesThatGoOnDoNotPutOffLooksForGood", "gist": "2026-12-26에 PR #58(task P1-005C)의 commit `e90486c`의 CI run 51886138950(event pull_request)의 첫 시도에서 job \"linux amd64 (go, web, docs)\"가 실패했다(저장소의 검사 target을 돌리는 단계다). 실패한 것은 package internal/worker/configsync의 test `TestSavesThatGoOnDoNotPutOffLooksForGood`의 subtest `a_file_that_keeps_changing` 하나다(log: `--- FAIL: TestSavesThatGoOnDoNotPutOffLooksForGood/a_file_that_keeps_changing (2.98s)`, `run_test.go:1470: a file that kept changing was published 1 times`). 같은 시도의 나머지 job 넷은 성공했다. 그 job을 한 번 다시 돌린 둘째 시도는 통과했다(같은 commit, job 다섯 모두 성공). `e90486c`는 context/ 아래의 파일만 바꾼 commit이고 그 PR은 이 package를 바꾸지 않는다: 돈 code는 그 branch에 합쳐져 있던 main `14ac171`의 것이다. 본 것은 여기까지다: 한 번 실패했고 다시 돌려 통과했다. 원인은 밝히지 않았다: 실행의 순서와 시간(scheduling)에 있는지, test의 짜임에 있는지, 제품의 동작에 있는지를 증거가 가르지 못한다(그 PR의 재확인의 Codex CLI: \"The available evidence does not establish whether the failure arose from scheduling, the test design or product behavior.\"). 그 test는 일정한 간격으로 파일을 쓰는 helper와 지난 시간에 기대는 단언을 쓴다(그 reviewer가 든 자리: main의 internal/worker/configsync/run_test.go 1153–1179행, 1452–1471행). 두 reviewer가 그 PR의 재확인(`cfc2512`)에서 이것이 등록되지 않았다고 냈고 심각도를 달리 적었다: Claude reviewer는 N-1(medium, merge 전에 필요: 등록이 없다는 지적), Codex CLI는 R4-L2(low). 둘을 낸 그대로 적는다. 이 줄의 severity low는 그 실패 자체에 대한 값이다: Codex CLI의 low이고, Claude reviewer도 줄의 값으로는 low를 적었다(\"I'd keep severity as what the record can honestly say\"). 함께 적는 사실: PR #50(task P1-003J. 2026-12-26에 열려 있고 main에 들어가지 않았다. head `533f887`)의 branch에서는 이 subtest가 달리 적혀 있다. main의 run_test.go 1470행의 단언(`a file that kept changing was published %d times`)이 그 branch에는 없고 게시마다의 내용을 보는 단언이 있다(git으로 읽었다: 그 branch의 run_test.go 1542행). 그 PR의 작성 쪽은 고쳐 쓴 subtest가 쓰는 쪽의 박자에 기대어 단언하지 않는다고 말한다(조정 agent가 전했다. 여기서 확인하지 않았다). 계기: PR #50이 main에 들어간 뒤, main의 그 subtest가 이 꼴로 실패할 수 있는지를 본다. 그 PR이 main에 없는 채로 이 항목의 task가 이 줄에 이르면 그때의 main의 subtest를 되풀이해 돌려 본 결과를 적는다", "severity": "low"},
     {"id": "PR #62 / 작성 agent의 관찰 (심각도 미지정)", "gist": "internal/gitexec이 git을 임시 directory에서 띄운다. 그 자리에 `.git`이라는 잘못된 파일이 있으면 `git config --file`과 `git diff --no-index`가 exit 128로 끝난다(git만 손으로 돌려 보았다: Apple git 2.50.1. 제품의 명령으로는 돌리지 않았다). 그 둘을 쓰는 곳은 backup이 세트의 git 설정을 읽는 자리(internal/backup/backup.go: 세트를 만들 때도 확인할 때도 돈다)와 Worker의 `config diff`(internal/worker/configsync/manage.go)다. `git version`과 저장소를 처음 만들 때의 `git init`은 영향을 받지 않았고, PR #62의 Claude reviewer가 다른 사용자의 것 여섯 가지(셋은 `.git`, 나머지는 bare 저장소, git의 worktree 파일, gitleaks의 파일)를 두고 돌린 서버도 영향을 받지 않았다. main에 이미 있던 것이고 PR #62의 변경이 만든 것이 아니다. 할 일: 두 명령을 제품으로 돌려 보고, 실패하면 그 자리의 것이 닿지 않게 고친다"},
-    {"id": "PR #62 / Claude reviewer 5차 O1 (low)", "severity": "low", "gist": "gitleaks는 열지 못한 파일을 말없이 건너뛰고 exit 0으로 끝날 수 있다. 그러면 그 파일은 검사받지 않은 채 깨끗하다고 읽힌다. reviewer가 본 것: gitleaks 8.30.1만 따로, 열 수 있는 파일 수의 한도(hard limit)를 24로 두고 돌린 여섯 번 가운데 한 번이고, 32 이상에서는 보지 못했다. 서버를 거쳐 보인 것이 아니며 main에 이미 있던 것이다. 긴 경로 때문에 열지 못하는 경우는 PR #62가 막는다. 할 일: 한도가 낮은 서버로 돌려 보고, 검사 도구가 모든 파일을 읽었다는 것을 서버가 확인하거나 한계로 적는다"}
+    {"id": "PR #62 / Claude reviewer 5차 O1 (low)", "severity": "low", "gist": "gitleaks는 열지 못한 파일을 말없이 건너뛰고 exit 0으로 끝날 수 있다. 그러면 그 파일은 검사받지 않은 채 깨끗하다고 읽힌다. reviewer가 본 것: gitleaks 8.30.1만 따로, 열 수 있는 파일 수의 한도(hard limit)를 24로 두고 돌린 여섯 번 가운데 한 번이고, 32 이상에서는 보지 못했다. 서버를 거쳐 보인 것이 아니며 main에 이미 있던 것이다. 긴 경로 때문에 열지 못하는 경우는 PR #62가 막는다. 할 일: 한도가 낮은 서버로 돌려 보고, 검사 도구가 모든 파일을 읽었다는 것을 서버가 확인하거나 한계로 적는다. 2026-12-27: task P1-003J의 비밀 검사 변경(branch agent/P1-003J-5)이 이 줄의 일을 한다. 서버가 파일마다 끝까지 검사했는지 확인하고, 하나라도 아니면 받아들이지 않는다(context/evidence/P1-003J/scan_place/README.md의 \"파일마다 끝까지\"). 그 변경이 main에 들어가기 전에는 이 줄은 열려 있다"},
+    {"id": "P1-003J의 비밀 검사 리뷰 / Antigravity F-5 (low)", "severity": "low", "gist": "gitleaks의 version을 올릴 때 볼 것이다. 이름을 보는 규칙은 version마다 다를 수 있고, 다시 보는 차례(internal/configrepo/scanwhole.go의 scanEndings)는 8.30.1의 기본 설정에 맞춘 것이다. 할 일: version을 올리는 변경에서 context/evidence/P1-003J/scan_place/names.py를 새 기본 설정으로 돌려 견준다"},
+    {"id": "P1-003J의 비밀 검사 리뷰 / Claude reviewer 8차 L19 (low)", "severity": "low", "gist": "올리기는 제 scope의 `staging/`의 잠금을 검사 자리(전체 4개) 하나를 쥔 채 기다린다(internal/configrepo/store.go의 own). 잠금을 쥔 process가 죽지 않고 멈추면 그 scope의 올리기 넷이 자리를 2분까지 다 쥐어 다른 scope의 올리기도 바쁘다는 답(503)을 받는다. 사용자가 일으킬 수 있는 것은 아니다. log의 줄과 절차서의 글은 그 변경이 더했다. 할 일: 잠금을 기다리는 동안 자리를 쥐지 않게 하거나(그 잠금 아래에서 git은 돌지 않는다) 하지 않는 까닭을 적는다"},
+    {"id": "P1-003J의 비밀 검사 리뷰 / 9차 뒤 작성 agent (low): disk가 찬 것", "severity": "low", "gist": "disk가 차서 git이 스스로 끝나면(status 128) 올리기의 첫 확인은 그것을 내용에 대한 거절(422)로 답한다(internal/configrepo/store.go의 clientFault). git의 끝난 값만으로는 둘을 가릴 수 없다. main에도 있다. 받아들이는 쪽으로 틀리지는 않는다. 시작하지 못했거나 죽은 git은 그 변경이 5xx로 고쳤다. 읽어서 안 것이다. 할 일: 거절로 답하기 전에 같은 자리에 쓸 수 있는지 보거나, 하지 않는 까닭을 적는다", "evidence": "그 변경이 고쳤다(2026-12-29): git이 거부하면 server가 그 pack을 직접 읽고, 잘못이 거기 있을 때만 거절이다(internal/configrepo/sent.go의 atFault). git의 말은 보지 않는다. test: TestAPackIsNotRefusedInAnyWords. 잘못이 거기 있기도 할 때의 답은 BL-321이다"},
+    {"id": "P1-003J의 비밀 검사 리뷰 / 10차 뒤 작성 agent (low): 제 파일보다 늦은 기록", "severity": "low", "gist": "기다리는 commit의 기록이 그 directory와 파일의 시각보다 1분 넘게 늦으면 게시되지 않는다(internal/configrepo/store.go의 look). 막는 것은 기록의 시각만 손으로 바꾼 것이다: 틀린 시계는 셋을 똑같이 틀리게 한다. 값은 멀쩡한 commit이다: 옛 시각을 주는 도구로 저장소를 복사하면 모르는 commit이 되어 다시 올려야 한다. 할 일: 이 규칙을 둘지 뺄지 정한다. 빼면 그런 것은 게시할 때 다시 검사한 뒤 게시되고 code가 여섯 줄쯤 준다. 이 규칙은 앞 차례의 리뷰의 지적을 닫은 것이므로 뺄 때 그것을 함께 말한다"}
    ],
    "audit_candidates": ["sync_gate:p1-003d-open-lows-l6-l8", "sync_gate:p1-003d-not-verified", "config:adr015-l17-moved-code-tests-still-in-configrepo", "config:pr40-staging-sweep-clock-backlog", "config:p1-002c-open-lows-configrepo", "config:unverified-config-misc", "audit_trace:p1-004b-open-lows-configrepo", "ui_events:p1-004e-open-lows"]
   },
@@ -4410,7 +4433,7 @@
    "deferral_reason": "gitleaks 규칙 우회와 아주 많은 작은 객체는 조사하지 않았다 / 고치지 않았다. 한계 10번 / 한계 9번 / 나머지는 한계 13·14번 / 고치지 않았다(잃는 것이 없다) / 덜 올리는 쪽이고 config status에 이유가 보인다 / (리뷰에서 나온 것. 고치지 않았다.)",
    "related_requirements": ["POL-008", "REQ-008", "AT-008"],
    "approval_basis": [{"source": "docs/adr/ADR-014.md:191", "words": "6. **한계 1번과 4번을 안고 가는 것**", "covers": "ADR-014 \"승인받는 것\" 6이 한계 1을 이름으로 든다. ADR-014의 \"승인받는 것\"에는 한계 전부를 드는 줄이 없다: 한계 7·8의 줄은 이 항목에서 뺐다(BL-215)"}, {"source": "docs/adr/ADR-015.md:132", "words": "5. 위 한계, 특히 6번", "covers": "ADR-015 \"승인받는 것\" 5(\"위 한계\"): 한계 9·10·13·14"}, {"source": "docs/adr/ADR-016.md:167", "words": "9. 한계들(특히 2번 줄 단위 병합", "covers": "ADR-016 \"승인받는 것\" 9(\"한계들\"): 한계 15·18(한계 17의 줄은 2026-12-24에 BL-035로 옮겼다: 그 한계가 Windows를 지원 대상이 아니라고 적은 전제가 소유자 지시 29로 바뀌었다)"}, {"source": "docs/adr/ADR-017.md:109", "words": "9. 한계들(특히 3번", "covers": "ADR-017 \"승인받는 것\" 9(\"한계들\", 9번·12번은 이름으로 든다): 한계 9·11·12. 이 항목의 한계 줄은 승인이 가리키는 commit과 지금의 main에서 글자까지 같다(context/evidence/OPS-009/adr_limits_check.txt)"}, {"source": "docs/adr/ADR-017.md:101", "words": "그 commit을 **Control Plane이 만드는 것**(결정 1)", "covers": "ADR-017 \"승인받는 것\" 1이 결정 1을 든다: 결정 1의 글이 \"git의 author는 신원이 아니다. client도 같은 author와 message의 commit을 올릴 수 있다\"고 적는다(#10의 줄)"}],
-   "note": "ADR-018 전의 PR이라 독립 리뷰의 지적이 아니다(같은 세션의 리뷰). 그 module을 다시 읽는 일은 BL-023(\"PR #1–#17의 독립 리뷰\" 결정)에 달려 있다. 2026-12-24(5차): 줄 열하나를 뺐다(규칙 검사 R23). ADR-014 한계 7·8의 줄은 BL-215(소유자에게 묻는다), internal/tenant 통합 test의 실패는 BL-031(task P1-005C), 조사하지 않은 것과 test 공백 일곱은 BL-086(task P1-003I), 재지 않은 규모 둘은 BL-052로 갔다. 닫혀 있던 까닭은 묶음 전체를 근거 넷으로 받친 것이다: 줄마다 대어 보면 그 근거가 닿지 않았다. 2026-12-24(OPS-014: OPS-013의 backlog 변경 목록의 반영): 줄 `p1-003b-open-lows-configsync / 1차 #9`(unix가 아닌 OS에는 lock이 없다. Windows는 지원 대상이 아니다)을 이 묶음에서 떼어 BL-035로 옮겼다(목록 2절). 받아들임의 전제가 소유자 지시 29로 바뀌었다. ADR-016 한계 17의 글은 승인된 그대로이고 고치지 않았다(PR #52가 날짜가 있는 주를 달았다): registry에서 그 줄이 닫힌 묶음에 있지 않을 뿐이다.",
+   "note": "ADR-018 전의 PR이라 독립 리뷰의 지적이 아니다(같은 세션의 리뷰). 그 module을 다시 읽는 일은 BL-023(\"PR #1–#17의 독립 리뷰\" 결정)에 달려 있다. 2026-12-24(5차): 줄 열하나를 뺐다(규칙 검사 R23). ADR-014 한계 7·8의 줄은 BL-215(소유자에게 묻는다), internal/tenant 통합 test의 실패는 BL-031(task P1-005C), 조사하지 않은 것과 test 공백 일곱은 BL-086(task P1-003I), 재지 않은 규모 둘은 BL-052로 갔다. 닫혀 있던 까닭은 묶음 전체를 근거 넷으로 받친 것이다: 줄마다 대어 보면 그 근거가 닿지 않았다. 2026-12-24(OPS-014: OPS-013의 backlog 변경 목록의 반영): 줄 `p1-003b-open-lows-configsync / 1차 #9`(unix가 아닌 OS에는 lock이 없다. Windows는 지원 대상이 아니다)을 이 묶음에서 떼어 BL-035로 옮겼다(목록 2절). 받아들임의 전제가 소유자 지시 29로 바뀌었다. ADR-016 한계 17의 글은 승인된 그대로이고 고치지 않았다(PR #52가 날짜가 있는 주를 달았다): registry에서 그 줄이 닫힌 묶음에 있지 않을 뿐이다. 2026-12-28(task P1-003J): 줄 `p1-003c-open-lows-configrepo-gateway / #6 / 한계 9`가 적는 503은 그 task의 변경이 main에 들어가면 없다: 서버가 만드는 commit이 요청마다 제 directory에 있어 한쪽이 치워도 다른 쪽이 게시되거나 전처럼 409 `parent_mismatch`를 받는다(ADR-017 \"승인 뒤에 바뀐 것\"). 받아들임을 거둔 것이 아니라 그 한계가 닿을 일이 없어진 것이고, 줄은 이력으로 둔다.",
    "members": [
     {"id": "p1-002-open-lows-configrepo", "gist": "P1-002 열린 low와 조사하지 않은 것 — internal/configrepo", "status": "ACCEPTED_LIMITATION", "severity": "low", "evidence": "docs/adr/ADR-014.md 한계 1. 승인: \"승인받는 것\" 6이 한계 1을 이름으로 든다(approval_basis). 한계 7·8의 줄은 이 묶음에 없다: BL-215가 묻는다"},
     {"id": "p1-002-open-lows-configrepo / #9 나머지", "gist": "소문자 /users/<이름>, /var/home, /root, 상대 경로 안의 기기 경로는 잡지 않는다(ADR-014 한계 1)", "basis": {"entry": 1, "limit": 1}},
@@ -12515,7 +12538,7 @@
    "source_phase": "P1",
    "source_task": "P1-003J",
    "source_pr": [62],
-   "source_adr": "ADR-014의 2026-12-26의 추가(제안: Windows는 NOT_VERIFIED); ADR-040 한계 9",
+   "source_adr": "ADR-014의 2026-12-26의 추가(승인 2026-12-27, PR #62. Windows는 NOT_VERIFIED); ADR-040 한계 9",
    "source_review_finding": "PR #62 독립 리뷰. Codex 1차 L3(low), Antigravity(PR #62에만 소유자가 2026-12-27에 승인한 대체 reviewer. 그 결정의 기록은 PR #50의 branch의 context/audits/2026-12-27_OWNER_DECISION_30.md에 있고 그 PR과 함께 main에 들어온다. 지시 30과 다른 것이다) 1차부터 L3 OPEN, backlog(low). 심각도와 구분은 reviewer가 준 그대로다",
    "original_severity": "low",
    "priority": "Low",
@@ -12535,15 +12558,53 @@
    "related_pr": null,
    "verification_evidence": null,
    "created_at": "2026-12-27",
-   "updated_at": "2026-12-27",
+   "updated_at": "2026-12-28",
    "deferral_reason": "reviewer가 backlog로 갈랐다: Windows 장비와 job이 지금 없고, 실장비가 없는 것만으로 gate를 막지 않는다(지시 30, ADR-040 결정 8·9)",
    "related_requirements": ["POL-008", "REQ-008", "AT-008"],
    "authorization_reading": {"approved_value": "없다: 승인된 ADR이 정한 값을 바꾸지 않는다", "real_execution": "없다: hosted runner의 Windows job에서 볼 수 있는 범위다(그 job은 BL-245의 답 뒤에 생긴다)", "pending_decision": "있다: BL-245의 답에 달려 있다. 그래서 BLOCKED이고 dependencies가 그것을 든다", "names": [{"names": ["Windows"], "use": "이 항목이 있는 까닭이 되는 대상 OS다: 실제 Windows 장비가 아니라 hosted runner의 Windows job에서 본다(그 job은 BL-245의 답 뒤에 생긴다: dependencies)"}], "bound": [{"to": "BL-245", "portion": "항목 전체(Windows에서 돌려야 확인되는 줄)"}]},
    "approval_basis": [{"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:284", "words": "유효한 Backlog의 자동 개발 편입을 승인한다.", "covers": "소유자가 유효한 backlog를 개발에 편입하는 것을 승인한 문장이다. 어느 일이 그 범위인지는 이어지는 목록이 든다(이 항목이 기대는 줄은 다음 근거에 있다)"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:291", "words": "- 기존 구현의 결함 수정", "covers": "독립 리뷰가 low로 낸 것이다: Windows의 갈래가 돌려 확인되지 않았다"}],
-   "note": "2026-12-27(PR #62의 기록): 새 항목이다. BL-035는 Worker의 구현이고 BL-280은 backup 명령의 것이어서 줄로 더하지 않았다",
+   "note": "2026-12-27(PR #62의 기록): 새 항목이다. BL-035는 Worker의 구현이고 BL-280은 backup 명령의 것이어서 줄로 더하지 않았다. 2026-12-28(task P1-003J의 비밀 검사 변경의 8차 리뷰): 줄 하나를 더했다(Antigravity R8-4: `staging/`을 세는 test). 상태와 까닭은 그대로다",
    "members": [
-    {"id": "PR #62 / Codex 1차 L3, Antigravity L3 (low)", "gist": "Windows의 갈래를 새 test가 대표하지 않는다. 자리: internal/configrepo/scanplace_other.go, scanplace.go의 lockIsAFile 갈래, scanplace_test.go의 임시 directory와 권한 검사"}
+    {"id": "PR #62 / Codex 1차 L3, Antigravity L3 (low)", "gist": "Windows의 갈래를 새 test가 대표하지 않는다. 자리: internal/configrepo/scanplace_other.go, scanplace.go의 lockIsAFile 갈래, scanplace_test.go의 임시 directory와 권한 검사"},
+    {"id": "P1-003J의 비밀 검사 리뷰 / Antigravity R8-4 (low)", "gist": "Windows에서는 internal/dirlock이 `staging/`의 scope directory에 빈 파일 `lock`을 두고 지우지 않는다. 그 directory의 이름을 세는 test들(waiting, staged와 os.ReadDir로 바로 세는 것: waiting_test.go, recheck_test.go, restore_test.go, rollback_integration_test.go, store_test.go, hardening_test.go)이 그것까지 세어 Windows에서는 실패한다. 제품의 code는 그 이름을 지나친다. 읽어서 안 것이다(NOT_VERIFIED). 할 일: test의 도우미가 stagingLock을 빼고 센다"}
    ],
+   "audit_candidates": []
+  },
+  {
+   "id": "BL-286",
+   "title": "이미 게시된 설정 revision을 지금의 비밀 검사로 다시 보는 읽기 전용 점검 도구",
+   "description": "ADR-014의 2026-12-27 추가(task P1-003J)는 비밀 검사가 모든 파일을 끝까지 보았을 때만 받아들이게 한다. 그 전에 게시된 revision은 끝까지 보았다는 근거가 없고 `policyVersion`(\"1\")으로도 가릴 수 없다. 다음 올리기와 되돌리기는 그 내용을 다시 검사하지만 아무도 바꾸지 않는 scope의 head와 옛 revision은 그대로 남는다. 소유자 결정 31 §1은 이미 게시된 설정의 재검사 필요성과 영향을 평가하고 후속 점검을 기록하라고 했다. 이 항목은 그 후속 점검의 도구를 만들고 시험용 저장소에서 시험하는 일이다: 운영자가 돌리는 점검 하나. 저장소를 읽기만 하고, scope마다 지금의 head부터, 이어서 되돌릴 수 있는 옛 revision을, 서버와 같은 검사(Store.check)로 본다. revision 하나가 올리기 하나만큼 든다(gitleaks 두 번에서 여섯 번, 2분까지, 임시 자리 53 MiB까지). 쓰고 있는 저장소에서 이 도구를 돌리는 것은 이 항목에 들지 않는다: 그때 소유자에게 따로 명시 승인을 청한다.",
+   "category": "security",
+   "source_phase": "P1",
+   "source_task": "P1-003J",
+   "source_pr": [],
+   "source_adr": "ADR-014의 2026-12-27 추가 \"이미 게시된 revision: 다시 검사할 필요와 영향\"",
+   "source_review_finding": "reviewer의 지적이 아니다: 소유자 결정 31 §1의 조건이다(context/audits/2026-12-27_OWNER_DECISION_31_SCAN.md:19 \"이미 게시된 설정의 재검사 필요성과 영향을 평가하고 후속 점검을 기록한다\"). 평가는 ADR-014의 그 절에 있다",
+   "original_severity": "none",
+   "priority": "High",
+   "risk": "앞의 검사가 끝까지 보지 않은 파일에 비밀이 있었다면 그 revision을 받는 PC와 backup에 남아 있고, 새로 합류하는 PC도 지금의 head를 받는다. 그런 revision이 있다는 증거는 없다: 이미 쓰는 저장소는 보지 않았다.",
+   "status": "SCHEDULED",
+   "dependencies": ["task P1-003J의 비밀 검사 변경(ADR-014의 2026-12-27 추가)이 main에 들어간 뒤다: 점검은 그 변경의 검사(Store.check)를 쓴다"],
+   "target_phase": "P2",
+   "target_milestone": "실제 설정을 처음 돌리기 전(P2 안)",
+   "activation_condition": "그 변경이 main에 들어간 뒤, P2에서 설정을 처음 쓰기 전에 도구를 만들고 시험하는 때(ADR-036 적용 세부 4)",
+   "acceptance_criteria": "(1) 점검은 저장소, database, 서명, revision, staging을 바꾸지 않는다(test가 앞뒤를 견준다). (2) scope마다 head를 먼저 보고, 범위(head만, 전부)를 고를 수 있으며, 한 번에 하나씩 돌아 올리기와 게시의 검사 자리를 다 쓰지 않는다. (3) revision마다 답이 셋 가운데 하나다: 통과, 규칙에 걸림(rule과 경로와 줄만), 끝까지 보지 못함. 셋째를 통과로 세지 않고, 하나라도 통과가 아니면 종료 status가 0이 아니다. (4) 찾은 내용은 출력, log, 감사 어디에도 없다. (5) 중간에 멈춰도 어디까지 보았는지 알 수 있다. (6) docs/runbooks/RECOVERY.md에 걸렸을 때의 절차가 있다: 발급한 곳에서 비밀을 폐기하고 바꾼다, 그것이 없는 새 revision을 게시한다, 옛 revision은 고치거나 지우지 않는다. 그 절차의 첫 걸음은 실제 노출 가능성이 확인되면 소유자에게 즉시 따로 보고하는 것이고, 비밀값·민감한 log·자세한 것은 공개 저장소(commit, PR, comment, 증거)에 적지 않는다(소유자 결정 31 §1). (7) 시험용 저장소에서 돌린 증거가 있다. 쓰고 있는 저장소에서 돌리는 것은 이 항목에 들지 않는다(소유자에게 따로 명시 승인을 청한다). 결과의 자세한 것은 공개 저장소에 적지 않는다.",
+   "approval_required": "merge",
+   "approval_status": "pending",
+   "approval_reason": "이미 승인된 내용: 소유자 결정 31 §1이 이미 게시된 설정의 재검사 필요성과 영향을 평가하고 후속 점검을 기록하는 것을 승인했다(점검 도구를 만들고 시험용 저장소에서 시험하는 일은 그 후속이다) / 닿는 보호 경로: 비밀 검사의 code(internal/configrepo)와 절차서(docs/runbooks/RECOVERY.md), 승인된 ADR-014의 글(\"이미 게시된 revision\"). 이미 승인된 내용에 들지 않는 것은 뺐다: 쓰고 있는 저장소에서 점검을 돌리는 것(결정 31 §1의 끝 문단이 운영 환경 배포와 운영 데이터 삭제를 승인하지 않는다고 적고, ADR-014도 \"실제 저장소의 점검도 따로 승인받는다\"고 적는다: 돌리기 전에 소유자의 명시 승인을 따로 청한다)",
+   "assigned_agent": null,
+   "related_task": null,
+   "related_commit": null,
+   "related_pr": null,
+   "verification_evidence": null,
+   "created_at": "2026-12-27",
+   "updated_at": "2026-12-27",
+   "deferral_reason": "소유자 결정 31 §1이 후속 점검을 기록하라고 했고 이 변경의 범위에 넣지 않았다: 이 변경은 이미 게시된 revision을 옮기지도 고치지도 다시 검사하지도 않는다(ADR-014)",
+   "related_requirements": ["POL-008", "REQ-008", "AT-008"],
+   "authorization_reading": {"approved_value": "있다, 소유자의 글이 든다: 소유자 결정 31 §1이 이미 게시된 설정의 재검사 필요성과 영향을 평가하고 후속 점검을 기록하는 것을 승인했다. 이 항목은 그 후속의 도구와 시험이다. 승인된 값(검사 횟수 요청당 여섯 번까지, `policyVersion` \"1\")을 바꾸지 않는다", "real_execution": "없다: 수용 기준과 줄 가운데 실제 provider의 인증·세션·실행, 실제 keychain, 소유자의 계정이 있어야 채워지는 구절이 없다. 시험용 저장소에서 시험한다. 쓰고 있는 저장소에서 돌리는 것은 이 항목에 없고 소유자의 명시 승인을 따로 청한다", "pending_decision": "없다: 열린 `decision` 항목이나 미정으로 적힌 결정에 기대는 구절이 없다"},
+   "approval_basis": [{"source": "context/audits/2026-12-27_OWNER_DECISION_31_SCAN.md:19", "words": "이미 게시된 설정의 재검사 필요성과 영향을 평가하고", "covers": "소유자 결정 31 §1의 조건이다: 이미 게시된 설정의 재검사 필요성과 영향을 평가하고 후속 점검을 기록한다. 이 항목이 그 후속 점검이다(도구와 시험용 저장소의 시험까지)"}, {"source": "context/audits/2026-12-27_OWNER_DECISION_31_SCAN.md:33", "words": "이번 승인은 운영 환경 배포, 운영 데이터 삭제 또는", "covers": "같은 글의 끝 문단이다: 운영 환경 배포와 운영 데이터 삭제를 승인하지 않는다. 그래서 쓰고 있는 저장소에서 점검을 돌리는 것은 이 항목에서 뺐다"}],
+   "note": "2026-12-27(task P1-003J의 비밀 검사 변경의 등록): 새 항목이다(ADR-036 적용 세부 5, 소유자 결정 31 §1). 이미 게시된 revision의 재검사를 가리키는 항목이 registry에 없었다(`이미 게시된`, `재검사`, `다시 검사`, `Store.check`를 대어 보았다). 우선순위 High와 목표 P2는 조정 agent가 정했다(점검 도구의 제안은 \"P1 또는 P2 초\", 우선순위는 \"High(제안)\"였다). 도구와 쓰고 있는 저장소에서 돌리는 일을 한 항목으로 두지 않았다: 뒤의 것은 소유자의 명시 승인을 따로 받는다. 점검의 설계는 아직 없다: 수용 기준 (1)–(7)은 ADR-014의 그 절이 적은 평가에서 나왔다.",
+   "members": [],
    "audit_candidates": []
   },
   {
@@ -12739,6 +12800,80 @@
    "deferral_reason": "소유자에게 보고했고 답을 기다린다",
    "related_requirements": ["POL-016", "REQ-016", "AT-016", "POL-021", "REQ-021", "AT-021"],
    "note": "권장: provider의 답이나 명시적인 공식 글이 나올 때까지 ADR-018을 그대로 둔다. 소유자가 로그인한 Codex CLI의 활용을 지시했고 ADR-018이 그것을 reviewer로 정했기 때문이다. `codex exec`라는 실행 방식은 그 글이 이름으로 들지 않는다: agent가 고른 것이다(\"사용자가 기존에 로그인한 Codex CLI 환경을 활용한다.\": context/audits/2026-12-22_OWNER_INSTRUCTION_7.md 133행). 권장은 agent의 의견이다. \"P1 gate 보고 전\"은 묻는 때의 목표이고 gate의 조건이라는 뜻이 아니다(registry의 values). 2026-12-28: 등록했다. 둘째 Mac의 실행은 BL-165가 잡는다.",
+   "members": [],
+   "audit_candidates": []
+  },
+  {
+   "id": "BL-319",
+   "title": "설정의 비밀 검사가 전보다 느리다: 조용한 장비에서 재고, 끝까지 보는 기준을 지키면서 줄인다",
+   "description": "task P1-003J의 비밀 검사 변경(ADR-014의 2026-12-27 추가)은 모든 파일을 끝까지 보았을 때만 받아들인다. 그 값으로 gitleaks를 부르는 횟수가 두 번에서 두 번–여섯 번이 되었고, 다시 띄운 server나 다른 server가 게시할 때는 기다리던 commit을 한 번 더 검사한다. 잰 것(context/evidence/P1-003J/scan_place/README.md의 \"시간\", 다른 일로 바쁜 장비, 중간 판): 파일 2,000개는 main 1.8–3.4초, 바꾼 뒤 2.2–4.8초. 모든 파일이 gitleaks가 이름 때문에 보지 않는 것이면 1.6–3.3초에서 3.1–6.3초. gitleaks를 여섯 번 다 부르게 만든 revision은 하나에 8.6초, 넷을 동시에 11.0초. 한도(gitleaks 한 번 60초, 전체 2분)에는 가깝지 않다. 조용한 장비에서 잰 값은 없다. 2026-12-30에 저장에서 다른 PC의 파일까지를 main과 섞어 쟀다(Mac 하나에 server마다 Worker 둘, 바쁜 장비, 하나를 고칠 때마다. 증거의 \"보통의 변경 하나\"와 one_change.txt). 중앙값(main, 같은 main을 하나 더, 이 변경): 파일 10개 4.69, 4.88, 4.96초(흩어짐과 갈라지는 차이가 없다, z −0.08), 1,000개 5.95, 5.88, 6.74초(z 1.72), 1,999개 8.66, 8.04, 9.42초(z 3.03). 가장 긴 것은 12.09초로 30초 안이다. 처음에 소유자에게 알린 25~130ms는 게시 단계만의 값이었다: 파일이 많으면 저장에서 게시까지 전체가 그보다 더 늘어난다. 가장 크게 는 자리는 검사의 사본 한 벌을 지우고 다음 벌을 쓰는 것이다(파일 1,000개에서 0.5초, 1,999개에서 0.7초. 임시 자리의 한도 때문이다). 장비 두 대 사이에서는 재지 않았다. 할 일: (가) 지금의 판을 조용한 장비에서 재어 어느 단계가 시간을 쓰는지 가른다(사본 쓰기, gitleaks의 시작, 차례마다의 검사, 지우기, 저장소에 넣기). (나) 그 결과로 줄일 곳을 고른다. (다) 앞뒤를 같은 조건에서 견준다.",
+   "category": "performance",
+   "source_phase": "P1",
+   "source_task": "P1-003J",
+   "source_pr": [],
+   "source_adr": "ADR-014의 2026-12-27 추가 \"시간과 process의 memory\"",
+   "source_review_finding": "reviewer의 지적이 아니다: 그 변경이 잰 것이다(context/evidence/P1-003J/scan_place/README.md의 \"시간\"). 리뷰들은 바쁜 장비에서 앞뒤의 시간을 재거나 재지 못했다고 적었고, 느린 것을 지적으로 내지는 않았다",
+   "original_severity": "none",
+   "priority": "Medium",
+   "risk": "큰 설정을 여러 PC가 함께 올리면 검사 자리 넷을 오래 써서 뒤의 올리기가 늦어지고, 저장에서 상대 PC의 파일까지 30초라는 목표를 넘을 수 있다. 느리다고 받아들이는 것이 달라지지는 않는다: 시간이 다하면 거부다.",
+   "status": "SCHEDULED",
+   "dependencies": ["task P1-003J의 비밀 검사 변경(ADR-014의 2026-12-27 추가)이 main에 들어간 뒤다"],
+   "target_phase": "P2",
+   "target_milestone": "소유자가 P2의 첫 작업으로 정한 것 뒤, 설정 동기화의 규모를 재는 때(BL-052와 함께)",
+   "activation_condition": "그 변경의 merge. 재는 일은 다른 무거운 실행이 없는 장비에서 한다",
+   "acceptance_criteria": "(1) 지금의 판과 앞의 판(main c199249)을 같은 장비에서 번갈아, 1분 평균 load가 processor의 수보다 낮을 때 잰 표가 있다: README의 \"시간\"의 네 모양과 gitleaks를 여섯 번 부르는 모양, 하나와 넷 동시에, 저마다 다섯 번 이상, 중앙값과 최대, 단계별 시간. (2) 두 PC 사이의 전체 시간을 이 변경 뒤의 판으로 다시 잰다. (3) 줄이는 변경을 했으면 (1)의 표로 앞뒤를 견준다. 줄일 것이 없다고 판단했으면 그 까닭을 잰 값으로 적는다. (4) 받아들이는 기준은 그대로다: 끝까지 보지 못한 파일이 있으면 거부, 요청 하나에 gitleaks 여섯 번까지, policyVersion \"1\", 가짜 token을 쓰는 지금의 test와 변형이 모두 그대로 통과한다. (5) 한도(60초, 2분)를 올려서 풀지 않는다.",
+   "approval_required": "merge",
+   "approval_status": "pending",
+   "approval_reason": "이미 승인된 내용: 성능 및 안정성 개선이다(지시 23 §6) / 닿는 보호 경로: 비밀 검사의 code(internal/configrepo), 그리고 방법을 적게 되면 승인된 ADR-014의 글. 앞의 검사 결과를 저장해 두고 믿는 방법(바뀌지 않은 파일을 다시 보지 않기)은 이 항목에 없다: 소유자 결정 31 §1이 기존 검증 결과를 잘못 신뢰하는 경로가 없을 것을 조건으로 했다. 그 방법이 필요하면 따로 `decision`으로 올린다",
+   "assigned_agent": null,
+   "related_task": null,
+   "related_commit": null,
+   "related_pr": null,
+   "verification_evidence": null,
+   "created_at": "2026-12-28",
+   "updated_at": "2026-12-30",
+   "deferral_reason": "P1의 기준은 끝까지 보지 못한 것을 받아들이지 않는 것이고 시간은 한도 안이다. 조용한 장비가 없어 지금 재면 답이 나오지 않는다",
+   "related_requirements": ["POL-008", "REQ-008", "AT-008"],
+   "authorization_reading": {"approved_value": "없다: 승인된 값(요청 하나에 gitleaks 여섯 번까지, `policyVersion` \"1\", 끝까지 보지 못하면 거부)을 바꾸지 않는다고 수용 기준 (4)와 (5)가 적는다", "real_execution": "있다: (2)는 소유자의 Mac 두 대에서 잰다(지금 있는 장비)", "pending_decision": "없다: 검사 결과를 저장해 두고 믿는 방법은 이 항목에서 하지 않고 `decision`으로 올린다고 적혀 있다", "names": [{"names": ["두 PC"], "use": "지금 있는 소유자의 Mac 두 대다"}]},
+   "approval_basis": [{"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:284", "words": "유효한 Backlog의 자동 개발 편입을 승인한다.", "covers": "소유자가 유효한 backlog를 개발에 편입하는 것을 승인한 문장이다. 어느 일이 그 범위인지는 이어지는 목록이 든다(이 항목이 기대는 줄은 다음 근거에 있다)"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:293", "words": "- 성능 및 안정성 개선", "covers": "비밀 검사의 시간을 재고, 끝까지 보는 기준을 지키면서 줄인다"}],
+   "note": "2026-12-28(task P1-003J의 비밀 검사 변경의 등록): 새 항목이다(ADR-036 적용 세부 5). 번호는 조정 agent가 주었다: 287–309, 315–318, 320은 PR #50의 것이고 아직 main에 없다. test의 시간은 이 항목이 아니다: internal/configrepo의 통합 test는 바쁜 장비에서 go test의 기본 한도 10분을 넘는다(README의 \"기다리는 commit, 지금의 판\"). 그것은 따로 적는다. 2026-12-30: 위의 측정을 더했다. 수용 기준은 그대로다: (1)의 조용한 장비와 (2)의 장비 두 대는 아직 재지 않았다.",
+   "members": [],
+   "audit_candidates": []
+  },
+  {
+   "id": "BL-321",
+   "title": "git이 여기의 탈로 실패했을 때 규칙에도 어긋난 bundle이면 답이 규칙과 경로 없는 `bundle.invalid`(422)다",
+   "description": "git의 `index-pack`이 스스로 끝나며 거부하면 server가 받은 pack을 직접 읽어 누구의 탓인지 정한다(ADR-014 \"정한 것\" 6). 그 읽기는 pack과 객체의 꼴만이 아니라 들어 있는 파일의 규칙까지 본다(internal/configrepo/sent.go의 layout, keepsTheRules, 되돌리기는 malformedTree). 그래서 git이 여기의 탈(disk가 찬 것 같은)로 실패했는데 bundle이 파일의 규칙에도 어긋나면 답은 422 `bundle.invalid`이고, 어긋난 규칙(예를 들면 `path.hidden`)과 경로가 없다. 탈이 없었다면 그 규칙과 경로로 거절되었을 것이고, 규칙에 어긋나지 않는 bundle은 그때도 503이다. 받아들여지는 것은 없고 저장소도 바뀌지 않는다. main에는 없다: task P1-003J의 비밀 검사 변경이 그 읽기를 더했다. 읽어서 안 것이고 돌려 보지는 않았다.",
+   "category": "robustness",
+   "source_phase": "P1",
+   "source_task": "P1-003J",
+   "source_pr": [],
+   "source_adr": "ADR-014의 2026-12-27 추가 \"정한 것\" 6",
+   "source_review_finding": "Antigravity 16차의 둘째 글(Codex 14차의 지적 다섯이 풀렸는지에 대한 의견)의 새 관찰 (low)",
+   "original_severity": "low",
+   "priority": "Low",
+   "risk": "거절된 쪽은 무엇을 고쳐야 하는지를 듣지 못하고, 여기의 탈은 그 한 번의 답에 드러나지 않는다. 드물다: git의 탈과 어긋난 bundle이 함께 있어야 한다. Worker는 숨긴 경로를 올리기 전에 스스로 뺀다.",
+   "status": "SCHEDULED",
+   "dependencies": ["task P1-003J의 비밀 검사 변경(ADR-014의 2026-12-27 추가)이 main에 들어간 뒤다"],
+   "target_phase": "P2",
+   "target_milestone": "P2 종료 전",
+   "activation_condition": "그 변경의 merge",
+   "acceptance_criteria": "git의 `index-pack`이 여기의 탈로 스스로 끝난 때, 파일의 규칙에 어긋난 bundle의 답이 그 규칙과 경로이거나 `git.failed`(503)이다. 둘 가운데 어느 것인지와 까닭이 적혀 있고, 올리기와 되돌리기 둘 다 test가 본다. 꼴이 잘못된 pack과 객체의 답, 어긋나지 않는 bundle의 답, 받아들이는 기준은 그대로다(지금의 test와 변형이 모두 통과한다).",
+   "approval_required": "merge",
+   "approval_status": "pending",
+   "approval_reason": "이미 승인된 내용: 기존 구현의 결함 수정이다(지시 23 §6) / 닿는 보호 경로: 받아들일지를 정하는 code(internal/configrepo), 그리고 답을 정한 글이 바뀌면 승인된 ADR-014의 글",
+   "assigned_agent": null,
+   "related_task": null,
+   "related_commit": null,
+   "related_pr": null,
+   "verification_evidence": null,
+   "created_at": "2026-12-30",
+   "updated_at": "2026-12-30",
+   "deferral_reason": "리뷰가 low로 가른 것이다. 어긋난 것을 받아들이거나 멀쩡한 것을 거절하는 일이 아니다",
+   "related_requirements": ["POL-008", "REQ-008", "AT-008"],
+   "authorization_reading": {"approved_value": "없다: 받아들이는 기준과 승인된 값을 바꾸지 않는다고 수용 기준이 적는다", "real_execution": "없다: 시험용 저장소와 가짜 git으로 본다", "pending_decision": "없다: 미정인 결정에 기대지 않는다"},
+   "approval_basis": [{"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:284", "words": "유효한 Backlog의 자동 개발 편입을 승인한다.", "covers": "소유자가 유효한 backlog를 개발에 편입하는 것을 승인한 문장이다. 어느 일이 그 범위인지는 이어지는 목록이 든다(이 항목이 기대는 줄은 다음 근거에 있다)"}, {"source": "context/audits/2026-12-23_OWNER_INSTRUCTION_23.md:291", "words": "- 기존 구현의 결함 수정", "covers": "그 변경이 남긴 답의 결함을 고친다"}],
+   "note": "2026-12-30(task P1-003J의 비밀 검사 변경의 등록): 새 항목이다(ADR-036 적용 세부 5). 번호는 조정 agent가 주었다: 320까지는 main과 PR #50이 쓴다. 겹치는 것을 찾았다: BL-086의 \"disk가 찬 것\"은 멀쩡한 bundle의 답이고 그 변경이 고쳤다. 남은 것이 이 항목이다.",
    "members": [],
    "audit_candidates": []
   },

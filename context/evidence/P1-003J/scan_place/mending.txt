@@ -1,0 +1,24 @@
+# TestTheTimeOfMending at 9dd81f3, Mac 1, 1,900 files, load 19, three times: AEOS_TEST_TIME=1 go test -run '^TestTheTimeOfMending$' -v ./internal/configrepo
+=== RUN   TestTheTimeOfMending
+    mend_test.go:819: an upload: 2.5706s
+    mend_test.go:834: under the lock, as it is: 16.4ms
+    mend_test.go:834: under the lock, v1 index: 55.9ms
+    mend_test.go:834: under the lock, loose: 189.4ms
+    mend_test.go:848: the first publication: 343.7ms
+    mend_test.go:854: a publication of one changed file: 156.4ms
+    mend_test.go:855: reading the revision alone: 127.8ms
+    mend_test.go:819: an upload: 2.5387s
+    mend_test.go:834: under the lock, as it is: 15ms
+    mend_test.go:834: under the lock, v1 index: 54.8ms
+    mend_test.go:834: under the lock, loose: 215.7ms
+    mend_test.go:848: the first publication: 326.6ms
+    mend_test.go:854: a publication of one changed file: 178.1ms
+    mend_test.go:855: reading the revision alone: 108.5ms
+    mend_test.go:819: an upload: 2.6734s
+    mend_test.go:834: under the lock, as it is: 15.2ms
+    mend_test.go:834: under the lock, v1 index: 44.9ms
+    mend_test.go:834: under the lock, loose: 207.9ms
+    mend_test.go:848: the first publication: 381.7ms
+    mend_test.go:854: a publication of one changed file: 156.3ms
+    mend_test.go:855: reading the revision alone: 123.4ms
+--- PASS: TestTheTimeOfMending (35.30s)

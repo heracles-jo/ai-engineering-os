@@ -356,7 +356,9 @@ func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 		if class == "cancelled" && context.Cause(r.Context()) == context.Canceled && !writeLimitExpired(r.Context()) {
 			level = slog.LevelInfo
 		}
-		h.log.Log(r.Context(), level, "request failed", "traceId", traceID, "errorClass", class)
+		attrs := []any{"traceId", traceID, "errorClass", class}
+		attrs = append(attrs, configrepo.NotScanned(err)...)
+		h.log.Log(r.Context(), level, "request failed", attrs...)
 		writeError(w, r, http.StatusServiceUnavailable, "unavailable", "The request could not be completed. Try again.", true)
 	}
 }

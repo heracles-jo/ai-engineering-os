@@ -1,0 +1,246 @@
+== internal/configrepo alone, 2d4dea8, the limit of 10 minutes, load 20.12 20.61 25.36 to 39.83 40.05 34.42
+168 passed, 0 failed, 7 skipped, then
+panic: test timed out after 10m0s
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	600.707s
+exit 1
+
+== the tests it did not reach, 2d4dea8, load 37.60 39.24 34.40
+--- PASS: TestAWorkerReportsWhereItStands (17.52s)
+--- PASS: TestAStateNeedsTheWorkersCertificate (7.91s)
+--- PASS: TestStatePoliciesOneByOne (2.68s)
+--- PASS: TestAWorkerPublishesToItsOwnersOwnScope (9.76s)
+--- PASS: TestAWorkersPublicationNeedsItsCertificate (5.49s)
+--- PASS: TestAWorkerReportsItsChanges (1.58s)
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	45.486s
+exit 0
+
+== scripts/test-integration.sh, f4c38fe, load 12 to 40
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	17.556s
+ok  	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.692s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/audit	5.377s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/authz	0.393s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/backup	18.939s
+panic: test timed out after 10m0s
+FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	600.548s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configspec	0.788s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/controlplane	275.315s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/dirlock	1.156s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/enrollment	39.884s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/events	16.492s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gatesmoke	86.293s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gateway	30.699s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/gitexec	15.832s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/identity	24.599s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/keyfile	1.496s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/telemetry	1.301s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/tenant	23.432s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/testdb	0.457s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/version	0.403s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/webui	0.436s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker	104.346s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/worker/configsync	483.788s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workerproto	0.401s
+ok  	github.com/heracles-jo/ai-engineering-os/internal/workertransport	0.558s
+ok  	github.com/heracles-jo/ai-engineering-os/db/migrations	2.006s
+FAIL
+exit 1
+
+== the same for internal/configrepo alone, -v -timeout 40m, 7f955e0, round 1, load 25.17 at the start and 9.83 at the end
+156 passed, 0 failed, skipped: TestHelperSweeper TestAReallyFullTemporarySpaceRefuses TestHelperServerInAScan TestAStartLeavesAnotherUsersDirectory TestAnotherUsersDirectoryIsNotHeld
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	350.127s
+exit 0
+
+== the same for internal/configrepo alone, -v -timeout 40m, f4c38fe, round 1, load 9.83 at the start and 19.27 at the end
+173 passed, 0 failed, skipped: TestHelperSweeper TestAReallyFullTemporarySpaceRefuses TestHelperServerInAScan TestAStartLeavesAnotherUsersDirectory TestAnotherUsersDirectoryIsNotHeld TestManyFilesWithFewDescriptors TestTheTimeOfFourChecks
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	382.969s
+exit 0
+--- PASS: TestAuditFailureIsAWordOfAFixedSet (0.00s)
+--- PASS: TestAwaitNoticeAfterCommit (2.22s)
+--- PASS: TestAwaitEveryPublication (8.37s)
+--- PASS: TestAwaitDifferentHeads (0.00s)
+--- PASS: TestAwaitDoesNotLoseAPublication (0.00s)
+--- PASS: TestAwaitOnlyFollowedScopes (0.00s)
+--- PASS: TestAwaitLimit (0.00s)
+--- PASS: TestHeadNoticesCoalesce (0.00s)
+--- PASS: TestTwoFirstReportsAreToldInOrder (2.12s)
+--- PASS: TestPublicationsAreTold (6.02s)
+--- PASS: TestWhatAWorkerReportsIsTold (4.21s)
+--- PASS: TestInspectPack (0.24s)
+--- PASS: TestInspectPackReadsWhatGitWrites (0.36s)
+--- PASS: TestReceiveRefusesAPackThatUnpacksToTooMuch (0.99s)
+--- PASS: TestReceiveRefusesATagAsTheTip (0.16s)
+--- PASS: TestIsCommit (0.20s)
+--- PASS: TestIsCommitInAQuarantineThatCannotBeRead (0.19s)
+--- PASS: TestReceiveRefusesAnEmptyDirectory (1.86s)
+--- PASS: TestReceiveRefusesAFileModeGitWouldTidy (1.25s)
+--- PASS: TestOpenRefusesAGitThatIsTooOld (7.02s)
+--- PASS: TestARefusedOpenLeavesTheStoreAsItWas (3.63s)
+--- PASS: TestTheStoreRunsTheGitItChecked (1.50s)
+--- PASS: TestWhatWaitsIsNoLargerThanTheRevision (3.30s)
+--- PASS: TestStagingIsBounded (2.45s)
+--- PASS: TestReceiveOfAnUploadThatLingers (2.74s)
+--- PASS: TestReceiveWaitsItsTurn (0.53s)
+--- PASS: TestReceiveRefusesACommitThatIsTooLarge (0.37s)
+--- PASS: TestDevicePaths (0.00s)
+--- PASS: TestManifestReadsOneWay (0.00s)
+--- PASS: TestTheStoreTakesAPlainRelativeDirectory (1.79s)
+--- PASS: TestTheStoreRefusesARelativeDirectoryReadTwoWays (0.02s)
+--- PASS: TestTheStoreRefusesADirectoryWhoseCleanedTextReadsElsewhere (0.01s)
+--- PASS: TestTheStoreStopsWhenTheDirectoryAppearsWhileOpening (0.01s)
+--- PASS: TestTheStoreTellsAnUnreadablePathFromAnotherDirectory (0.00s)
+--- PASS: TestTheStoreTakesAnAbsoluteDirectoryAsGiven (0.01s)
+--- PASS: TestBackupRestore (38.31s)
+--- PASS: TestRestoreMakesACommitOfTheOldContent (1.53s)
+--- PASS: TestRestoreTwice (1.29s)
+--- PASS: TestRestoreOfWhatTheHeadHolds (1.19s)
+--- PASS: TestRestoreChecksTheContentAgain (1.31s)
+--- PASS: TestRestoreChecksItsOwnCommit (0.92s)
+--- PASS: TestRestoreNeedsCommitsOfTheRepository (0.83s)
+--- PASS: TestARestoredCommitAddsOnlyItself (1.65s)
+--- PASS: TestRestoreFromARepositoryThatLostAnObject (0.92s)
+--- PASS: TestRestoreWaitsItsTurn (1.32s)
+--- PASS: TestRestoreChecksTheRawTreeAsTheDoorDoes (3.40s)
+--- PASS: TestRestoreChecksTheRawTreeFirstAndInTurn (1.13s)
+--- PASS: TestRevisionFiles (4.98s)
+--- PASS: TestRevisionFilesNeedTheSignature (4.28s)
+--- PASS: TestRevisionFilesNeedTheSignedManifest (3.92s)
+--- PASS: TestRevisionFilesOfAMembersOwnScope (2.20s)
+--- PASS: TestARefusalIsRecordedOnce (3.49s)
+--- PASS: TestARefusalIsRecordedWithoutAPlaceAmongThePacks (7.97s)
+--- PASS: TestARefusalThatIsNotRecordedIsARefusal (4.31s)
+--- PASS: TestARefusalIsRecordedThoughTheReaderLeft (4.24s)
+--- PASS: TestRollbackMakesTheNextRevision (7.15s)
+--- PASS: TestRollbackRefuses (7.19s)
+--- PASS: TestRollbackIsIdempotent (2.28s)
+--- PASS: TestWhoMayRollBack (3.52s)
+--- PASS: TestRollbackChecksByTheRulesOfNow (3.38s)
+--- PASS: TestRollbackChecksTheRawTreeAsTheDoorDoes (5.82s)
+--- PASS: TestConcurrentRollbacksHaveOneWinner (9.99s)
+--- PASS: TestARollbackAnsweredAsAnEarlierOneLeavesNothing (4.72s)
+--- PASS: TestAWorkerRollsBackItsOwnersOwnScope (4.05s)
+--- PASS: TestWhatARevisionRestoresInTheDatabase (4.00s)
+--- PASS: TestGitleaksRefusesSecretsHoweverTheyAreDressed (6.45s)
+--- PASS: TestGitleaksRefusesASecretInTheCommitMessage (0.87s)
+--- PASS: TestGitleaksLetsOrdinarySettingsThrough (0.95s)
+--- PASS: TestOpenRefusesAGitleaksThatDoesNotWork (1.08s)
+--- PASS: TestGitleaksThatMisbehaves (4.65s)
+--- PASS: TestGitleaksWithMoreFindingsThanItReads (1.06s)
+--- PASS: TestGitleaksReportWithoutEnd (0.39s)
+--- PASS: TestReadLeaks (0.00s)
+--- PASS: TestGitleaksScanReportsWhereNotWhat (0.65s)
+--- PASS: TestAScanThatFailsHasACauseForTheLog (1.35s)
+--- PASS: TestAFileGitleaksCannotOpenIsNotAccepted (2.54s)
+--- PASS: TestOpenAsksForNoNameOthersCanTake (3.21s)
+--- PASS: TestATakenNameNeverHoldsASweepUp (0.72s)
+--- PASS: TestOnlyTheDirectoryItselfIsHeld (0.00s)
+--- PASS: TestNothingIsWrittenToWhatTookTheName (7.45s)
+--- PASS: TestTheRootIsWhatIsHeld (0.00s)
+--- PASS: TestWhoStoppedWaitingIsToldSo (0.23s)
+--- PASS: TestRemoveEmptyRemovesNothingElse (0.00s)
+--- PASS: TestARecordThatIsNoFileIsNotRead (0.02s)
+--- PASS: TestTheLockIsOfWhatIsHeld (0.06s)
+--- SKIP: TestHelperSweeper (0.00s)
+--- PASS: TestASweepNeverComesBetweenTheRecordAndTheLock (4.83s)
+--- PASS: TestALayoutWhoseNameIsAnothersIsNotUsed (2.63s)
+--- PASS: TestALayoutThatIsAnothersAfterTheLastScanIsNotUsed (0.44s)
+--- PASS: TestALayoutBehindALinkIsNotIntact (0.03s)
+--- PASS: TestNoSecretIsAcceptedWhateverSweeps (5.10s)
+--- PASS: TestTheRecordComesFirst (0.02s)
+--- PASS: TestALayoutTakesNothingThatIsThere (0.04s)
+--- PASS: TestALayoutIsHeldUntilItIsGone (0.13s)
+--- PASS: TestAStartSweepsOnce (0.03s)
+--- PASS: TestLayoutsInUseDoNotHoldASweepUp (0.88s)
+--- PASS: TestAnErrorOfALayoutNamesNoPath (0.03s)
+--- PASS: TestWaitingForALayoutEndsWithTheCheck (0.12s)
+--- PASS: TestWaitingForTheRecordsEndsWithACancellation (2.15s)
+--- PASS: TestAStartWaitsOnceForTheRecords (1.15s)
+--- PASS: TestARemovalThatFailedIsNotRepeatedWithoutTheLock (0.08s)
+--- PASS: TestTheScanIsLaidOutInAPrivateTemporaryDirectory (0.66s)
+--- PASS: TestTheScanLeavesNothingOnEveryWayOut (2.03s)
+--- PASS: TestAFullTemporarySpaceRefuses (1.75s)
+--- SKIP: TestAReallyFullTemporarySpaceRefuses (0.00s)
+--- SKIP: TestHelperServerInAScan (0.00s)
+--- PASS: TestAStartRemovesWhatAKilledServerLaidOut (0.24s)
+--- PASS: TestAStartTouchesNothingElse (0.15s)
+--- PASS: TestTheSweepRemovesAnAbandonedLayout (0.36s)
+--- PASS: TestARecordStaysAsLongAsItMayBeNeeded (0.02s)
+--- PASS: TestALinkToTheTemporaryDirectoryIsReadOnce (0.02s)
+--- PASS: TestOpenRefusesATemporaryDirectoryOthersCanChange (0.04s)
+--- PASS: TestTheSelfTestLooksAtItsPlaceAgain (0.01s)
+--- PASS: TestTheTemporaryDirectoryIsDecidedAtTheStart (0.24s)
+--- PASS: TestTheSelfTestSpeaksForThePlaceOfTheScan (1.42s)
+--- PASS: TestTheOwnerOfTheTemporaryDirectoryCounts (0.00s)
+--- SKIP: TestAStartLeavesAnotherUsersDirectory (0.00s)
+--- SKIP: TestAnotherUsersDirectoryIsNotHeld (0.00s)
+--- PASS: TestNoDescriptorStaysOpen (4.90s)
+--- PASS: TestATextThatBeginsLikeAnotherKindOfFileIsScanned (2.48s)
+--- PASS: TestAFileIsNotRefusedForGood (2.27s)
+--- PASS: TestARuleAboutNamesIsAskedOfEveryFile (3.01s)
+--- PASS: TestAFileWithoutItsEndFailsTheScan (1.52s)
+--- PASS: TestNamesThatDifferInCaseAreAskedForApart (0.25s)
+--- PASS: TestASecretIsSaidThoughAnotherFileWasNotScanned (0.26s)
+--- PASS: TestTheLineIsTheLineOfTheFile (1.66s)
+--- PASS: TestASecretOverTheEndOfAPieceIsFoundOnce (2.32s)
+--- PASS: TestPiecesAreTheContent (0.11s)
+--- PASS: TestTheEndOfACopyIsSaidNowhere (4.05s)
+--- PASS: TestOpenNeedsAScannerThatSeesTheWholeOfAFile (0.08s)
+--- PASS: TestAPlaceIsOneOfTheFile (0.00s)
+--- PASS: TestAFileTheScannerWasNotGivenFailsTheScan (0.40s)
+--- PASS: TestTheEndsAreNotCountedAsFindings (0.01s)
+--- PASS: TestWhatWasScannedGoesBeforeTheNext (0.24s)
+--- PASS: TestAGitleaksWithTooFewDescriptorsHidesNothing (8.71s)
+--- SKIP: TestManyFilesWithFewDescriptors (0.00s)
+--- SKIP: TestTheTimeOfFourChecks (0.00s)
+--- PASS: TestScopesAreMadeOnFirstUse (1.22s)
+--- PASS: TestPublishSignsAndRecords (4.37s)
+--- PASS: TestPublishIsCompareAndSwap (6.40s)
+--- PASS: TestConcurrentPublishHasOneWinner (8.10s)
+--- PASS: TestPublishIsIdempotent (2.24s)
+--- PASS: TestPublishRefuses (2.05s)
+--- PASS: TestWhoMayReadAndPublish (4.54s)
+--- PASS: TestUploadRefusesAndAudits (2.99s)
+--- PASS: TestRevisionsAreImmutableInTheDatabase (3.17s)
+--- PASS: TestTheRepositoryFollowsTheDatabase (4.19s)
+--- PASS: TestListRevisionsPages (5.85s)
+--- PASS: TestCanPublish (0.00s)
+--- PASS: TestAPackEntryThatIsNotAFileIsNotOpened (0.42s)
+--- PASS: TestOpenableDoesNotWaitOnWhatTookAFilesPlace (0.00s)
+--- PASS: TestAnAnswerGitDoesNotGiveIsNotAMissingCommit (4.17s)
+--- PASS: TestRecordText (0.00s)
+--- PASS: TestASignatureCoversEveryField (0.02s)
+--- PASS: TestSigningKeyFiles (0.04s)
+--- PASS: TestReceiveStagesWithoutTouchingTheRepository (0.45s)
+--- PASS: TestRevisionsBuildOnTheHead (0.96s)
+--- PASS: TestReceiveRefuses (8.91s)
+--- PASS: TestReceiveAccepts (1.76s)
+--- PASS: TestCaseConflicts (0.00s)
+--- PASS: TestReceiveRefusesACaseConflict (0.30s)
+--- PASS: TestReceiveRefusesWhatIsNotOneCommit (1.54s)
+--- PASS: TestReceiveRefusesABundleThatIsTooLarge (0.07s)
+--- PASS: TestReceiveOfABrokenUpload (0.24s)
+--- PASS: TestPromoteTakesOnlyWhatTheCommitReaches (0.43s)
+--- PASS: TestStagedCommitsExpire (0.55s)
+--- PASS: TestSetHeadFollowsWhatItIsTold (0.76s)
+--- PASS: TestGitIgnoresTheEnvironment (0.30s)
+--- PASS: TestOpenNeedsAScannerThatWorks (0.05s)
+--- PASS: TestAScanThatFailsAcceptsNothing (0.20s)
+--- PASS: TestTheScanRunsTwice (0.23s)
+--- PASS: TestAMissingCommitHasACauseForTheLog (0.44s)
+--- PASS: TestARepositoryThatCannotBeReadIsNotOneThatLostACommit (2.73s)
+--- PASS: TestAWorkerReadsAsItsOwner (6.73s)
+--- PASS: TestAWorkerReportsWhereItStands (4.36s)
+--- PASS: TestAStateNeedsTheWorkersCertificate (2.91s)
+--- PASS: TestStatePoliciesOneByOne (1.27s)
+--- PASS: TestAWorkerPublishesToItsOwnersOwnScope (7.67s)
+--- PASS: TestAWorkersPublicationNeedsItsCertificate (5.97s)
+--- PASS: TestAWorkerReportsItsChanges (2.41s)
+
+== the same for internal/configrepo alone, -v -timeout 40m, 7f955e0, round 2, load 19.27 at the start and 28.75 at the end
+156 passed, 0 failed, skipped: TestHelperSweeper TestAReallyFullTemporarySpaceRefuses TestHelperServerInAScan TestAStartLeavesAnotherUsersDirectory TestAnotherUsersDirectoryIsNotHeld
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	357.926s
+exit 0
+
+== the same for internal/configrepo alone, -v -timeout 40m, f4c38fe, round 2, load 28.75 at the start and 15.28 at the end
+173 passed, 0 failed, skipped: TestHelperSweeper TestAReallyFullTemporarySpaceRefuses TestHelperServerInAScan TestAStartLeavesAnotherUsersDirectory TestAnotherUsersDirectoryIsNotHeld TestManyFilesWithFewDescriptors TestTheTimeOfFourChecks
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	396.566s
+exit 0

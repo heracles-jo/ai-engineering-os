@@ -160,6 +160,7 @@ func release(t *testing.T, fifo string) {
 // write) has not said that the commit is not there: the repository cannot
 // be read. What git does answer still holds.
 func TestAnAnswerGitDoesNotGiveIsNotAMissingCommit(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := newStore(t)
 	if err := s.ensureRepo(ctx, testKey); err != nil {

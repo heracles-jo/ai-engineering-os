@@ -164,3 +164,23 @@ func TestLockOpen(t *testing.T) {
 		t.Fatalf("the caller's directory was closed: %v", err)
 	}
 }
+
+// Try waits for nobody, and what it took is free after.
+func TestTry(t *testing.T) {
+	dir := t.TempDir()
+	unlock, err := Try(dir, "x.lock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Try(dir, "x.lock"); !errors.Is(err, ErrBusy) {
+		t.Errorf("a held lock: %v", err)
+	}
+	unlock()
+	if unlock, err = Try(dir, "x.lock"); err != nil {
+		t.Fatalf("a free one: %v", err)
+	}
+	unlock()
+	if _, err := Try(filepath.Join(dir, "none"), "x.lock"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("no directory: %v", err)
+	}
+}

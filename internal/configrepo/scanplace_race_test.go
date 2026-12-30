@@ -157,7 +157,7 @@ func TestASweepNeverComesBetweenTheRecordAndTheLock(t *testing.T) {
 // Files that are clean, under the names a scan reads.
 func layClean(t *testing.T, dir string) {
 	t.Helper()
-	for _, sub := range []string{"scan-neutral", "scan-paths"} {
+	for _, sub := range []string{scanNeutral, scanNamed} {
 		if err := os.MkdirAll(filepath.Join(dir, sub), 0o777); err != nil {
 			t.Error(err)
 		}
@@ -193,7 +193,7 @@ func TestALayoutWhoseNameIsAnothersIsNotUsed(t *testing.T) {
 				tempPlace(t)
 				inner := &fakeScanner{}
 				s, c := newStoreWith(t, scannerFunc(func(dir string) ([]finding, error) {
-					found, err := inner.scan(context.Background(), dir)
+					found, err := inner.scan(context.Background(), dir, "")
 					if err != nil {
 						return nil, ErrScanner // as gitleaks' own failure is
 					}
@@ -238,6 +238,39 @@ func TestALayoutWhoseNameIsAnothersIsNotUsed(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// After the last scan nothing is laid out any more that would notice it: the
+// name is looked at once more before what was found counts.
+func TestALayoutThatIsAnothersAfterTheLastScanIsNotUsed(t *testing.T) {
+	tempPlace(t)
+	s, scans, last := newStore(t), 0, 0
+	scanStep = func(step, dir string) {
+		if step != "scanned" {
+			return
+		}
+		if scans++; scans == last {
+			if err := os.RemoveAll(dir); err != nil {
+				t.Error(err)
+			}
+			if err := os.Mkdir(dir, 0o777); err != nil {
+				t.Error(err)
+			}
+			layClean(t, dir)
+		}
+	}
+	t.Cleanup(func() { scanStep = func(string, string) {} })
+	if _, err := receive(t, s, map[string]string{"a.txt": "one\n"}); err != nil || scans < 2 {
+		t.Fatalf("%d scans, %v", scans, err)
+	}
+	scans, last = 0, scans
+	commit, err := receive(t, s, map[string]string{"a.txt": "two\n"})
+	if scans != last || !errors.Is(err, ErrScanner) || telemetry.Class(err) != telemetry.CodeScanFailed {
+		t.Errorf("%d of %d scans: %v", scans, last, err)
+	}
+	if _, err := s.Staged(testKey, commit); !errors.Is(err, ErrUnknownCommit) {
+		t.Errorf("the commit waits: %v", err)
 	}
 }
 
@@ -297,7 +330,7 @@ func TestNoSecretIsAcceptedWhateverSweeps(t *testing.T) {
 			if !here[name] {
 				delete(seen, name)
 				_ = os.MkdirAll(filepath.Join(temp, name, "scan-neutral"), 0o777)
-				_ = os.MkdirAll(filepath.Join(temp, name, "scan-paths"), 0o777)
+				_ = os.MkdirAll(filepath.Join(temp, name, scanNamed), 0o777)
 			}
 		}
 	})
@@ -401,9 +434,7 @@ func TestALayoutIsHeldUntilItIsGone(t *testing.T) {
 	removals := 0
 	removeScanDir = func(dir string) error {
 		removals++
-		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-		defer cancel()
-		if _, err := dirlock.Lock(ctx, dir, scanLockFile); !errors.Is(err, dirlock.ErrBusy) {
+		if _, err := dirlock.Try(dir, scanLockFile); !errors.Is(err, dirlock.ErrBusy) {
 			t.Errorf("removed without its lock: %v", err)
 		}
 		return os.RemoveAll(dir)
@@ -616,9 +647,7 @@ func TestARemovalThatFailedIsNotRepeatedWithoutTheLock(t *testing.T) {
 	tries := 0
 	removeScanDir = func(dir string) error {
 		tries++
-		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-		defer cancel()
-		if unlock, err := dirlock.Lock(ctx, dir, scanLockFile); err == nil {
+		if unlock, err := dirlock.Try(dir, scanLockFile); err == nil {
 			t.Error("removed by name while the lock was free for another sweep")
 			unlock()
 		}

@@ -58,6 +58,7 @@ func TestReceiveStagesWithoutTouchingTheRepository(t *testing.T) {
 }
 
 func TestRevisionsBuildOnTheHead(t *testing.T) {
+	t.Parallel()
 	s, c := newStore(t), newClient(t)
 	c.revision(basic)
 	first := publish(t, s, c, "")
@@ -125,6 +126,7 @@ func rulesOrNil(err error) []string {
 var longPath = strings.Repeat(strings.Repeat("d", 99)+"/", 3) + strings.Repeat("f", 95) + ".toml"
 
 func TestReceiveRefuses(t *testing.T) {
+	t.Parallel()
 	secret := "token = \"" + fakeMarker + "0123456789\"\n"
 	with := func(extra map[string]string) map[string]string {
 		files := map[string]string{}
@@ -248,6 +250,7 @@ func TestReceiveRefuses(t *testing.T) {
 }
 
 func TestReceiveAccepts(t *testing.T) {
+	t.Parallel()
 	for name, files := range map[string]map[string]string{
 		"a home directory by ~":           {"a.json": "{\"dir\": \"~/work\", \"other\": \"$HOME/x\"}\n"},
 		"a URL with /home/ in it":         {"a.md": "See https://example.invalid/home/page and https://example.invalid/Users/guide/\n"},
@@ -319,6 +322,7 @@ func TestReceiveRefusesACaseConflict(t *testing.T) {
 }
 
 func TestReceiveRefusesWhatIsNotOneCommit(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, c := newStore(t), newClient(t)
 	c.revision(basic)
@@ -389,6 +393,31 @@ func TestReceiveRefusesWhatIsNotOneCommit(t *testing.T) {
 		}
 		c.git("reset", "--quiet", "--hard", first.Commit)
 	})
+	// A file entry that names something else. No git makes such a bundle, so
+	// the pack is made of a list of objects.
+	manifest := c.git("rev-parse", first.Commit+":.aeos")
+	for name, other := range map[string]string{"a commit as a file": first.Commit, "a directory as a file": c.git("rev-parse", first.Commit+":shared")} {
+		t.Run(name, func(t *testing.T) {
+			tree := c.treeOf([2]string{"40000 .aeos", manifest}, [2]string{"100644 a.md", other})
+			body := "tree " + tree + "\nparent " + first.Commit + "\nauthor A <a@example.invalid> 1 +0000\ncommitter A <a@example.invalid> 1 +0000\n\nsettings\n"
+			commit := c.gitIn(body, "hash-object", "-t", "commit", "-w", "--stdin")
+			prefix := filepath.Join(t.TempDir(), "p")
+			pack, err := os.ReadFile(prefix + "-" + c.gitIn(tree+"\n"+commit+"\n", "pack-objects", "-q", prefix) + ".pack")
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw := append([]byte("# v2 git bundle\n-"+first.Commit+"\n"+commit+" refs/heads/main\n\n"), pack...)
+			_, err = s.Receive(ctx, testKey, first.Commit, bytes.NewReader(raw))
+			if got := rules(t, err); !slices.Contains(got, "bundle.invalid") {
+				t.Fatalf("refused for %v", got)
+			}
+			// git refuses it at the door. One that did not would come to
+			// nothing where the files are read.
+			if err := readOne(s, "blob", other); err == nil || errors.Is(err, errLarger) {
+				t.Fatalf("read: %v", err)
+			}
+		})
+	}
 	for name, raw := range map[string][]byte{
 		"nothing":                []byte{},
 		"not a bundle":           []byte("PK\x03\x04 this is a zip file\n"),
@@ -528,11 +557,12 @@ func TestStagedCommitsExpire(t *testing.T) {
 	if !staged.ExpiresAt().Equal(start.Add(StagingTTL)) {
 		t.Fatalf("expires at %v", staged.ExpiresAt())
 	}
-	s.now = fixedClock(start.Add(StagingTTL - time.Second))
+	writtenAt(t, s, commit)
+	still(s).now = fixedClock(start.Add(StagingTTL - time.Second))
 	if _, err := s.Staged(testKey, commit); err != nil {
 		t.Fatalf("just before it expires: %v", err)
 	}
-	s.now = fixedClock(start.Add(StagingTTL))
+	still(s).now = fixedClock(start.Add(StagingTTL))
 	if _, err := s.Staged(testKey, commit); !errors.Is(err, ErrUnknownCommit) {
 		t.Fatalf("once expired: %v", err)
 	}
@@ -560,6 +590,7 @@ func TestStagedCommitsExpire(t *testing.T) {
 }
 
 func TestSetHeadFollowsWhatItIsTold(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s, c := newStore(t), newClient(t)
 	if head, err := s.Head(ctx, testKey); err != nil || head != "" {
@@ -609,18 +640,35 @@ func TestOpenNeedsAScannerThatWorks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, s := range map[string]scanner{
-		"a scanner that finds nothing":    scannerFunc(func(string) ([]finding, error) { return nil, nil }),
-		"a scanner that finds everything": scannerFunc(func(string) ([]finding, error) { return []finding{{Rule: "x", File: "settings.toml", Line: 1}}, nil }),
-		"a scanner that fails":            &fakeScanner{err: ErrScanner},
+	every := func(string, finding) bool { return false }
+	for name, c := range map[string]struct {
+		s    scanner
+		want string
+	}{
+		"it says nothing":                           {&without{not: func(string, finding) bool { return true }}, "the end of every test file"},
+		"it finds only the end":                     {&without{not: func(_ string, f finding) bool { return f.Rule != endRule }}, "the test secret"},
+		"it finds something everywhere":             {&alsoFinds{without{not: every}, "theme ="}, "where there is none"},
+		"it finds something in what it passes over": {&alsoFinds{without{not: every}, "nothing"}, "where there is none"},
+		"it reports a file that is not there": {scannerFunc(func(string) ([]finding, error) {
+			return []finding{{Rule: "x", File: "settings.toml", Line: 1}}, nil
+		}), "a file it was not given"},
+		"it fails":                           {&fakeScanner{err: ErrScanner}, ErrScanner.Error()},
+		"it looks at the neutral names only": {&without{not: func(dir string, _ finding) bool { return dir != scanNeutral }}, "the end of every test file"},
+		"no rule about names finds anything": {&without{not: func(_ string, f finding) bool { return f.Rule == "fake-secret" }}, "by the file's name"},
+		"none does where it passed over a directory": {&without{not: func(dir string, f finding) bool {
+			return dir == scanNamed && strings.Contains(f.File, "node_modules/") || dir == scanEndings && f.Rule == "fake-secret"
+		}}, "by the file's name"},
+		"none does under a file's own name": {&without{not: func(_ string, f finding) bool {
+			return f.Rule == "fake-secret" && strings.Contains(f.File, "own.yaml")
+		}}, "by the file's name"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
 			if err := prepareRoot(root); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := open(context.Background(), root, g, s); err == nil {
-				t.Fatal("the store opened")
+			if _, err := open(context.Background(), root, g, c.s); err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("got %v, not %q", err, c.want)
 			}
 			if left, _ := os.ReadDir(filepath.Join(root, "scanner")); len(left) != 0 {
 				t.Fatalf("the self-test left %v", left)
@@ -637,9 +685,43 @@ func TestOpenNeedsAScannerThatWorks(t *testing.T) {
 	}
 }
 
+// alsoFinds reports the files that hold a text, too.
+type alsoFinds struct {
+	without
+	text string
+}
+
+func (a *alsoFinds) scan(ctx context.Context, dir, rules string) ([]finding, error) {
+	found, err := a.without.scan(ctx, dir, rules)
+	_ = filepath.WalkDir(dir, func(path string, d os.DirEntry, _ error) error {
+		if raw, err := os.ReadFile(path); err == nil && strings.Contains(string(raw), a.text) {
+			rel, _ := filepath.Rel(dir, path)
+			found = append(found, finding{Rule: "x", File: filepath.ToSlash(rel), Line: 2})
+		}
+		return nil
+	})
+	return found, err
+}
+
 type scannerFunc func(dir string) ([]finding, error)
 
-func (f scannerFunc) scan(_ context.Context, dir string) ([]finding, error) { return f(dir) }
+func (f scannerFunc) passesOver(context.Context, string, string) ([]string, error) { return nil, nil }
+
+// It says of every copy that it came to its end, whatever the function
+// says.
+func (f scannerFunc) scan(ctx context.Context, dir, _ string) ([]finding, error) {
+	found, err := f(dir)
+	if err != nil {
+		return nil, err
+	}
+	all, _ := (&fakeScanner{}).scan(ctx, dir, "")
+	for _, x := range all {
+		if x.Rule == endRule {
+			found = append(found, x)
+		}
+	}
+	return found, nil
+}
 
 // A scan that cannot be done refuses the revision: it is an error, not an
 // acceptance and not a rejection of the content.
@@ -668,7 +750,7 @@ func TestTheScanRunsTwice(t *testing.T) {
 	inner := &fakeScanner{}
 	scan := scannerFunc(func(dir string) ([]finding, error) {
 		dirs = append(dirs, filepath.Base(dir))
-		return inner.scan(context.Background(), dir)
+		return inner.scan(context.Background(), dir, "")
 	})
 	s, c := newStoreWith(t, scan), newClient(t)
 	dirs = nil
@@ -676,7 +758,7 @@ func TestTheScanRunsTwice(t *testing.T) {
 	if _, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle(""))); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(dirs, []string{"scan-neutral", "scan-paths"}) {
+	if !slices.Equal(dirs, []string{scanNeutral, scanNamed}) {
 		t.Fatalf("scanned %v", dirs)
 	}
 }
@@ -707,6 +789,7 @@ func TestAMissingCommitHasACauseForTheLog(t *testing.T) {
 // is not in the repository": the commit is there all the while, and the log
 // says that nothing could be found out.
 func TestARepositoryThatCannotBeReadIsNotOneThatLostACommit(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root reads what the mode forbids")
 	}

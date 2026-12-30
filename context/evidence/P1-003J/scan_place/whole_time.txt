@@ -1,0 +1,208 @@
+#### After the first review: three versions in turn, Mac 2, while others worked on it
+== c199249 (main), round 1, load 28.28 35.27 33.71
+    2,000 files of 850 bytes, 1 at once: 3.40 3.02 3.20 s
+    2,000 files of 850 bytes, 4 at once: 6.01 4.87 5.22 s
+    the largest process so far: 111 MiB
+    the same with names gitleaks passes over, 1 at once: 3.31 3.11 2.72 s
+    the same with names gitleaks passes over, 4 at once: 4.73 4.21 4.46 s
+    the largest process so far: 126 MiB
+    2,000 files, 16 MB, 1 at once: 3.69 3.48 3.82 s
+    2,000 files, 16 MB, 4 at once: 5.43 5.52 4.96 s
+    the largest process so far: 126 MiB
+    15 files of 1 MiB with such names, 1 at once: 1.89 1.58 1.28 s
+    15 files of 1 MiB with such names, 4 at once: 1.72 1.49 1.47 s
+    the largest process so far: 126 MiB
+--- PASS: TestTheTimeOfFourChecks (98.45s)
+== 4ea8d2c, round 1, load 32.12 34.38 33.51
+    2,000 files of 850 bytes, 1 at once: 2.31 2.36 2.02 s
+    2,000 files of 850 bytes, 4 at once: 3.36 3.80 3.72 s
+    the largest process so far: 124 MiB
+    the same with names gitleaks passes over, 1 at once: 6.33 6.61 5.24 s
+    the same with names gitleaks passes over, 4 at once: 7.78 7.16 7.44 s
+    the largest process so far: 124 MiB
+    2,000 files, 16 MB, 1 at once: 3.17 3.03 3.03 s
+    2,000 files, 16 MB, 4 at once: 4.70 4.37 4.48 s
+    the largest process so far: 146 MiB
+    15 files of 1 MiB with such names, 1 at once: 2.08 1.99 2.18 s
+    15 files of 1 MiB with such names, 4 at once: 3.16 2.89 3.01 s
+    the largest process so far: 146 MiB
+--- PASS: TestTheTimeOfFourChecks (103.60s)
+== the code after the first review, round 1, load 21.69 29.69 31.75
+    2,000 files of 850 bytes, 1 at once: 2.23 2.39 2.42 s
+    2,000 files of 850 bytes, 4 at once: 3.47 3.56 4.13 s
+    the largest process so far: 122 MiB
+    the same with names gitleaks passes over, 1 at once: 4.01 3.35 3.10 s
+    the same with names gitleaks passes over, 4 at once: 5.14 5.76 4.15 s
+    the largest process so far: 122 MiB
+    2,000 files, 16 MB, 1 at once: 2.67 2.69 2.68 s
+    2,000 files, 16 MB, 4 at once: 5.26 4.75 4.75 s
+    the largest process so far: 135 MiB
+    15 files of 1 MiB with such names, 1 at once: 1.76 1.61 1.64 s
+    15 files of 1 MiB with such names, 4 at once: 2.83 2.65 2.70 s
+    the largest process so far: 135 MiB
+--- PASS: TestTheTimeOfFourChecks (87.19s)
+== c199249 (main), round 2, load 14.13 24.99 29.72
+    2,000 files of 850 bytes, 1 at once: 2.03 1.88 1.77 s
+    2,000 files of 850 bytes, 4 at once: 3.47 3.33 3.04 s
+    the largest process so far: 116 MiB
+    the same with names gitleaks passes over, 1 at once: 1.99 1.80 1.63 s
+    the same with names gitleaks passes over, 4 at once: 3.40 3.97 3.74 s
+    the largest process so far: 116 MiB
+    2,000 files, 16 MB, 1 at once: 2.87 2.47 2.33 s
+    2,000 files, 16 MB, 4 at once: 3.97 3.57 3.66 s
+    the largest process so far: 149 MiB
+    15 files of 1 MiB with such names, 1 at once: 0.93 1.03 0.97 s
+    15 files of 1 MiB with such names, 4 at once: 1.56 1.55 1.43 s
+    the largest process so far: 149 MiB
+--- PASS: TestTheTimeOfFourChecks (69.04s)
+== 4ea8d2c, round 2, load 14.10 22.59 28.43
+    2,000 files of 850 bytes, 1 at once: 2.58 2.49 2.34 s
+    2,000 files of 850 bytes, 4 at once: 3.51 5.42 3.89 s
+    the largest process so far: 131 MiB
+    the same with names gitleaks passes over, 1 at once: 5.96 5.37 4.72 s
+    the same with names gitleaks passes over, 4 at once: 7.79 7.77 10.85 s
+    the largest process so far: 131 MiB
+    2,000 files, 16 MB, 1 at once: 3.88 4.25 3.96 s
+    2,000 files, 16 MB, 4 at once: 7.17 6.76 6.42 s
+    the largest process so far: 133 MiB
+    15 files of 1 MiB with such names, 1 at once: 3.48 3.09 3.53 s
+    15 files of 1 MiB with such names, 4 at once: 4.89 4.95 5.58 s
+    the largest process so far: 133 MiB
+--- PASS: TestTheTimeOfFourChecks (132.58s)
+== the code after the first review, round 2, load 27.94 24.21 28.18
+    2,000 files of 850 bytes, 1 at once: 4.81 4.40 4.30 s
+    2,000 files of 850 bytes, 4 at once: 6.46 6.35 6.37 s
+    the largest process so far: 120 MiB
+    the same with names gitleaks passes over, 1 at once: 5.37 6.25 5.28 s
+    the same with names gitleaks passes over, 4 at once: 8.10 8.08 8.40 s
+    the largest process so far: 120 MiB
+    2,000 files, 16 MB, 1 at once: 4.72 4.41 4.76 s
+    2,000 files, 16 MB, 4 at once: 8.01 8.18 7.92 s
+    the largest process so far: 127 MiB
+    15 files of 1 MiB with such names, 1 at once: 2.85 2.78 2.67 s
+    15 files of 1 MiB with such names, 4 at once: 4.31 4.85 4.97 s
+    the largest process so far: 127 MiB
+--- PASS: TestTheTimeOfFourChecks (149.16s)
+
+#### Before it
+TestTheTimeOfFourChecks (AEOS_TEST_TIME=1): old is dd2175c, src and product are the scan to the end (bc5cf94: the scan's code is as now).
+
+#### Mac 2, macOS, waited until the load was under 4
+== old, round 1
+load 3.87 14.66 16.91
+    2,000 files of 850 bytes, 1 at once: 1.07 1.01 1.01 s
+    2,000 files of 850 bytes, 4 at once: 1.58 1.61 1.62 s
+    the largest process so far: 106 MiB
+    the same with names gitleaks passes over, 1 at once: 1.05 0.99 0.98 s
+    the same with names gitleaks passes over, 4 at once: 1.51 1.54 1.55 s
+    the largest process so far: 109 MiB
+    2,000 files, 16 MB, 1 at once: 1.27 1.22 1.22 s
+    2,000 files, 16 MB, 4 at once: 1.86 1.85 1.84 s
+    the largest process so far: 124 MiB
+    15 files of 1 MiB with such names, 1 at once: 0.74 0.72 0.72 s
+    15 files of 1 MiB with such names, 4 at once: 0.87 0.88 0.88 s
+    the largest process so far: 124 MiB
+--- PASS: TestTheTimeOfFourChecks (34.93s)
+== src, round 1
+load 4.97 13.72 16.48
+    2,000 files of 850 bytes, 1 at once: 1.27 1.19 1.24 s
+    2,000 files of 850 bytes, 4 at once: 1.73 1.80 1.82 s
+    the largest process so far: 101 MiB
+    the same with names gitleaks passes over, 1 at once: 2.39 2.34 2.34 s
+    the same with names gitleaks passes over, 4 at once: 3.78 4.07 3.71 s
+    the largest process so far: 110 MiB
+    2,000 files, 16 MB, 1 at once: 1.72 1.75 1.72 s
+    2,000 files, 16 MB, 4 at once: 2.80 2.43 2.51 s
+    the largest process so far: 132 MiB
+    15 files of 1 MiB with such names, 1 at once: 1.48 1.47 1.46 s
+    15 files of 1 MiB with such names, 4 at once: 1.70 1.83 1.74 s
+    the largest process so far: 132 MiB
+--- PASS: TestTheTimeOfFourChecks (55.80s)
+== old, round 2
+load 5.79 12.57 15.88
+    2,000 files of 850 bytes, 1 at once: 1.08 1.01 1.01 s
+    2,000 files of 850 bytes, 4 at once: 1.61 1.63 1.62 s
+    the largest process so far: 113 MiB
+    the same with names gitleaks passes over, 1 at once: 1.04 0.99 0.98 s
+    the same with names gitleaks passes over, 4 at once: 1.51 1.53 1.53 s
+    the largest process so far: 113 MiB
+    2,000 files, 16 MB, 1 at once: 1.28 1.22 1.22 s
+    2,000 files, 16 MB, 4 at once: 1.88 1.88 1.88 s
+    the largest process so far: 128 MiB
+    15 files of 1 MiB with such names, 1 at once: 0.74 0.72 0.72 s
+    15 files of 1 MiB with such names, 4 at once: 0.88 0.89 0.89 s
+    the largest process so far: 128 MiB
+--- PASS: TestTheTimeOfFourChecks (35.03s)
+== src, round 2
+load 5.11 11.64 15.41
+    2,000 files of 850 bytes, 1 at once: 1.24 1.18 1.16 s
+    2,000 files of 850 bytes, 4 at once: 1.83 1.79 1.81 s
+    the largest process so far: 103 MiB
+    the same with names gitleaks passes over, 1 at once: 2.39 2.33 2.33 s
+    the same with names gitleaks passes over, 4 at once: 3.69 3.76 3.83 s
+    the largest process so far: 116 MiB
+    2,000 files, 16 MB, 1 at once: 1.73 1.74 1.67 s
+    2,000 files, 16 MB, 4 at once: 2.98 2.79 2.59 s
+    the largest process so far: 121 MiB
+    15 files of 1 MiB with such names, 1 at once: 1.49 1.47 1.47 s
+    15 files of 1 MiB with such names, 4 at once: 1.72 1.75 1.91 s
+    the largest process so far: 121 MiB
+--- PASS: TestTheTimeOfFourChecks (56.15s)
+
+#### Mac 1, Linux container, other work on the machine at the same time
+== old, round 1; load 55.50 46.35 36.23
+    2,000 files of 850 bytes, 1 at once: 1.02 1.04 0.78 s
+    2,000 files of 850 bytes, 4 at once: 2.55 2.80 3.19 s
+    the largest process so far: 123 MiB
+    the same with names gitleaks passes over, 1 at once: 1.24 0.84 0.68 s
+    the same with names gitleaks passes over, 4 at once: 1.28 1.02 1.47 s
+    the largest process so far: 131 MiB
+    2,000 files, 16 MB, 1 at once: 3.05 2.62 2.40 s
+    2,000 files, 16 MB, 4 at once: 9.86 10.83 9.37 s
+    the largest process so far: 256 MiB
+    15 files of 1 MiB with such names, 1 at once: 2.62 1.92 1.67 s
+    15 files of 1 MiB with such names, 4 at once: 5.38 6.32 5.19 s
+    the largest process so far: 283 MiB
+--- PASS: TestTheTimeOfFourChecks (82.31s)
+== product, round 1; load 51.83 47.10 37.46
+    2,000 files of 850 bytes, 1 at once: 2.52 2.15 1.96 s
+    2,000 files of 850 bytes, 4 at once: 3.06 2.97 4.41 s
+    the largest process so far: 132 MiB
+    the same with names gitleaks passes over, 1 at once: 2.25 1.84 1.86 s
+    the same with names gitleaks passes over, 4 at once: 3.36 3.01 3.97 s
+    the largest process so far: 135 MiB
+    2,000 files, 16 MB, 1 at once: 3.62 3.64 5.32 s
+    2,000 files, 16 MB, 4 at once: 14.22 11.78 10.95 s
+    the largest process so far: 344 MiB
+    15 files of 1 MiB with such names, 1 at once: 1.90 1.77 2.38 s
+    15 files of 1 MiB with such names, 4 at once: 7.30 6.52 6.96 s
+    the largest process so far: 344 MiB
+--- PASS: TestTheTimeOfFourChecks (114.41s)
+== old, round 2; load 62.01 52.00 40.62
+    2,000 files of 850 bytes, 1 at once: 1.62 1.43 1.06 s
+    2,000 files of 850 bytes, 4 at once: 3.02 2.64 2.42 s
+    the largest process so far: 119 MiB
+    the same with names gitleaks passes over, 1 at once: 0.79 0.73 0.94 s
+    the same with names gitleaks passes over, 4 at once: 1.73 1.46 1.60 s
+    the largest process so far: 126 MiB
+    2,000 files, 16 MB, 1 at once: 3.06 3.49 3.50 s
+    2,000 files, 16 MB, 4 at once: 11.82 15.02 17.47 s
+    the largest process so far: 293 MiB
+    15 files of 1 MiB with such names, 1 at once: 1.51 1.29 1.56 s
+    15 files of 1 MiB with such names, 4 at once: 3.71 4.91 3.76 s
+    the largest process so far: 293 MiB
+--- PASS: TestTheTimeOfFourChecks (93.99s)
+== product, round 2; load 82.76 59.85 44.73
+    2,000 files of 850 bytes, 1 at once: 1.94 1.73 1.11 s
+    2,000 files of 850 bytes, 4 at once: 2.61 2.38 2.01 s
+    the largest process so far: 131 MiB
+    the same with names gitleaks passes over, 1 at once: 1.12 1.29 1.27 s
+    the same with names gitleaks passes over, 4 at once: 2.78 2.11 1.95 s
+    the largest process so far: 143 MiB
+    2,000 files, 16 MB, 1 at once: 3.42 2.44 2.33 s
+    2,000 files, 16 MB, 4 at once: 10.96 9.85 9.91 s
+    the largest process so far: 357 MiB
+    15 files of 1 MiB with such names, 1 at once: 2.49 3.51 2.03 s
+    15 files of 1 MiB with such names, 4 at once: 4.96 6.25 6.22 s
+    the largest process so far: 357 MiB
+--- PASS: TestTheTimeOfFourChecks (90.89s)

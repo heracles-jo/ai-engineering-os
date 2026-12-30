@@ -24,6 +24,7 @@ func pemBlock() string {
 }
 
 func TestGitleaksRefusesSecretsHoweverTheyAreDressed(t *testing.T) {
+	t.Parallel()
 	token := fakeToken()
 	for name, tt := range map[string]struct {
 		files map[string]string
@@ -73,6 +74,7 @@ func TestGitleaksRefusesSecretsHoweverTheyAreDressed(t *testing.T) {
 }
 
 func TestGitleaksRefusesASecretInTheCommitMessage(t *testing.T) {
+	t.Parallel()
 	s, c := newRealStore(t), newClient(t)
 	c.write(basic)
 	c.commit("sign in with " + fakeToken())
@@ -84,6 +86,7 @@ func TestGitleaksRefusesASecretInTheCommitMessage(t *testing.T) {
 }
 
 func TestGitleaksLetsOrdinarySettingsThrough(t *testing.T) {
+	t.Parallel()
 	s, c := newRealStore(t), newClient(t)
 	c.revision(map[string]string{
 		"claude/settings.json": "{\n  \"permissions\": {\"allow\": [\"Bash(go test:*)\"]},\n  \"env\": {\"EDITOR\": \"vim\"}\n}\n",
@@ -139,6 +142,7 @@ func TestOpenRefusesAGitleaksThatDoesNotWork(t *testing.T) {
 // Whatever gitleaks does that is not "clean" or "found these", the scan is
 // an error. The report alone is not believed, nor the exit status alone.
 func TestGitleaksThatMisbehaves(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "a.txt"), []byte("x\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -166,8 +170,8 @@ func TestGitleaksThatMisbehaves(t *testing.T) {
 			if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+tt.script+"\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			g := &gitleaks{path: bin, config: filepath.Join(dir, "none.toml"), ignoreDir: dir}
-			found, err := g.scan(context.Background(), dir)
+			g, rules := &gitleaks{path: bin, ignoreDir: dir}, filepath.Join(dir, "none.toml")
+			found, err := g.scan(context.Background(), dir, rules)
 			switch {
 			case tt.want == -1 && !errors.Is(err, ErrScanner):
 				t.Fatalf("got %d findings, %v; want ErrScanner", len(found), err)
@@ -181,6 +185,7 @@ func TestGitleaksThatMisbehaves(t *testing.T) {
 // Files full of secrets make a report of any length. The scan stops when
 // it has seen enough, and what it says is "refused", not "try again".
 func TestGitleaksWithMoreFindingsThanItReads(t *testing.T) {
+	t.Parallel()
 	s, c := newRealStore(t), newClient(t)
 	var lines strings.Builder
 	for range 3000 {
@@ -212,13 +217,13 @@ func TestGitleaksReportWithoutEnd(t *testing.T) {
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	g := &gitleaks{path: bin, config: filepath.Join(dir, "none.toml"), ignoreDir: dir}
+	g, rules := &gitleaks{path: bin, ignoreDir: dir}, filepath.Join(dir, "none.toml")
 	done := make(chan struct{})
 	var found []finding
 	var err error
 	go func() {
 		defer close(done)
-		found, err = g.scan(context.Background(), dir)
+		found, err = g.scan(context.Background(), dir, rules)
 	}()
 	select {
 	case <-done:
@@ -263,6 +268,10 @@ func TestGitleaksScanReportsWhereNotWhat(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rules := filepath.Join(work, "rules.toml")
+	if err := os.WriteFile(rules, []byte("[extend]\nuseDefault = true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	dir := filepath.Join(work, "files")
 	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o700); err != nil {
 		t.Fatal(err)
@@ -280,7 +289,7 @@ func TestGitleaksScanReportsWhereNotWhat(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	found, err := g.scan(context.Background(), dir)
+	found, err := g.scan(context.Background(), dir, rules)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,13 +300,13 @@ func TestGitleaksScanReportsWhereNotWhat(t *testing.T) {
 		t.Fatal("the finding repeats the secret")
 	}
 	// A scan of a directory that is not there is an error, not "clean".
-	if _, err := g.scan(context.Background(), filepath.Join(work, "missing")); !errors.Is(err, ErrScanner) {
+	if _, err := g.scan(context.Background(), filepath.Join(work, "missing"), rules); !errors.Is(err, ErrScanner) {
 		t.Fatalf("a scan of nothing: %v", err)
 	}
 	// And so is one that is cut short.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := g.scan(ctx, dir); !errors.Is(err, ErrScanner) {
+	if _, err := g.scan(ctx, dir, rules); !errors.Is(err, ErrScanner) {
 		t.Fatalf("a cancelled scan: %v", err)
 	}
 }
@@ -328,8 +337,8 @@ func TestAScanThatFailsHasACauseForTheLog(t *testing.T) {
 	}
 	scanAt := func(ctx context.Context, bin string) error {
 		t.Helper()
-		g := &gitleaks{path: bin, config: filepath.Join(dir, "none.toml"), ignoreDir: dir}
-		_, err := g.scan(ctx, dir)
+		g, rules := &gitleaks{path: bin, ignoreDir: dir}, filepath.Join(dir, "none.toml")
+		_, err := g.scan(ctx, dir, rules)
 		if !errors.Is(err, ErrScanner) {
 			t.Fatalf("%v, want ErrScanner", err)
 		}
@@ -423,5 +432,16 @@ func (s *stopper) Err() error {
 		return s.why
 	default:
 		return nil
+	}
+}
+
+// What the self-test looks for is found at every start: no word is in it by
+// chance, for which a rule might let it by.
+func TestTheTestKeysMakeNoWord(t *testing.T) {
+	keys, _ := selfTestKeys()
+	for line := range strings.Lines(string(keys) + strings.TrimPrefix(fakeToken(), "ghp_")) {
+		if !strings.HasPrefix(line, "-----") && strings.ContainsAny(line, "aeiouAEIOU") {
+			t.Fatalf("a word may be in %q", line)
+		}
 	}
 }

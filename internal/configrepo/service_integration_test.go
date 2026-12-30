@@ -32,16 +32,14 @@ type fixture struct {
 	svc    *Service
 }
 
-// setup opens a service as the server does: a real database, git and
-// gitleaks.
+// setup makes a service on a real database, git and gitleaks. Open, with its
+// self-test, is left to the tests about it: once for each of these it is a
+// good part of their time.
 func setup(t *testing.T) *fixture {
 	t.Helper()
-	root := t.TempDir()
+	store := newRealStore(t)
+	root := store.root
 	signer, err := InitKeys(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	store, err := Open(ctx, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,7 +540,7 @@ func TestPublishRefuses(t *testing.T) {
 		}
 	}
 	// A commit that waited too long is gone.
-	f.store.now = fixedClock(staged.ExpiresAt())
+	still(f.store).now = fixedClock(staged.ExpiresAt())
 	if _, _, err := f.svc.Publish(ctx, alice, mutation(good), good); !errors.Is(err, ErrUnknownCommit) {
 		t.Fatalf("an expired commit: %v", err)
 	}

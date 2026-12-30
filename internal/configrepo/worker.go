@@ -218,19 +218,15 @@ func (s *Service) WorkerPublish(ctx context.Context, p WorkerPeer, scopeID, expe
 	if err != nil {
 		return Revision{}, err
 	}
-	staged, err := s.store.Receive(ctx, RepoKey{TenantID: scope.TenantID, ScopeID: scopeID}, head, bundle)
-	var rejection *RejectedError
-	if errors.As(err, &rejection) {
-		s.auditRejection(ctx, scope, scopeID, rejection)
-	}
+	staged, err := s.receive(ctx, scope, scopeID, head, bundle)
 	if err != nil {
 		return Revision{}, err
 	}
 	return s.publishStaged(ctx, p, scopeID, expectedParent, staged)
 }
 
-// publishStaged makes a commit that was received from the Worker p the
-// next revision of its owner's own scope.
+// publishStaged makes a commit that was received from the Worker p, and
+// checked, in this request the next revision of its owner's own scope.
 func (s *Service) publishStaged(ctx context.Context, p WorkerPeer, scopeID, expectedParent tenant.ID, staged Staged) (Revision, error) {
 	// One request for this commit on this parent. A commit that was
 	// published is the head, and WorkerPublish refuses it before it gets
@@ -248,7 +244,7 @@ func (s *Service) publishStaged(ctx context.Context, p WorkerPeer, scopeID, expe
 	}
 	rev, _, err := s.Publish(ctx, p.as(), m, PublishInput{
 		ScopeID: scopeID, ExpectedParent: expectedParent, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit,
-		byWorker: p.WorkerID, workerCert: p.Fingerprint,
+		byWorker: p.WorkerID, workerCert: p.Fingerprint, checked: outcomeOf(staged),
 	})
 	return rev, err
 }
@@ -272,21 +268,24 @@ func (s *Service) WorkerRollback(ctx context.Context, p WorkerPeer, scopeID, exp
 	}
 	scope := p.as()
 	in := RollbackInput{ScopeID: scopeID, ExpectedParent: expectedParent, TargetSeq: targetSeq}
-	staged, target, err := s.prepareRollback(ctx, scope, in, true)
+	ctx, cancel := context.WithTimeout(ctx, rollbackTimeout)
+	defer cancel()
+	made, target, err := s.prepareRollback(ctx, scope, in, true)
+	defer s.store.Drop(made)
 	if err != nil {
 		return Revision{}, err
 	}
 	// One request for this commit: it was made for this call, at this
-	// second, and no other call names it.
+	// second. Only the same rollback in the same second names it too.
 	m := tenant.Mutation{
-		Key: "worker-rollback:" + staged.Commit, Method: "POST", Path: "/engineering.worker.v1.WorkerConfig/RollbackConfig/" + tenant.FormatID(scopeID),
-		BodyHash: sha256.Sum256([]byte(staged.Commit + " " + tenant.FormatID(expectedParent))),
+		Key: "worker-rollback:" + made.Commit, Method: "POST", Path: "/engineering.worker.v1.WorkerConfig/RollbackConfig/" + tenant.FormatID(scopeID),
+		BodyHash: sha256.Sum256([]byte(made.Commit + " " + tenant.FormatID(expectedParent))),
 	}
-	rev, replayed, err := s.publish(ctx, scope, m, PublishInput{
-		ScopeID: scopeID, ExpectedParent: expectedParent, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit,
-		byWorker: p.WorkerID, workerCert: p.Fingerprint, restores: target.Seq,
+	rev, _, err := s.publish(ctx, scope, m, PublishInput{
+		ScopeID: scopeID, ExpectedParent: expectedParent, ManifestHash: made.ManifestHash, GitCommit: made.Commit,
+		byWorker: p.WorkerID, workerCert: p.Fingerprint, restores: target.Seq, made: made,
 	}, nil)
-	return rev, s.afterRollback(scope, scopeID, staged, replayed, err)
+	return rev, err
 }
 
 // authorizeWorkerPublish checks, with the owner's membership locked, that

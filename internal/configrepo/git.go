@@ -104,8 +104,8 @@ func (g git) run(ctx context.Context, v view, stdin io.Reader, args ...string) (
 	return g.exec.Run(ctx, v.of(), stdin, args...)
 }
 
-// ok reports whether a git command succeeded: true, false when git ran and
-// said no, and an error when it could not be asked.
+// ok reports whether a git command succeeded: true, false when git ended by
+// itself and said no, and an error when it could not be asked or was killed.
 func (g git) ok(ctx context.Context, v view, args ...string) (bool, error) {
 	return g.exec.OK(ctx, v.of(), args...)
 }

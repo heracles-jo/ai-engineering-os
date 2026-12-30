@@ -1,0 +1,4 @@
+gitleaks: 222 rules; 25 patterns that pass a file over, 11 of single rules
+rules about names that are not asked of some name (ADR-014, limit (나)): 1
+88 names of the test and 462 made here; the copy and the file asked about differ in 0 cases
+patterns no name of the test is for: 3

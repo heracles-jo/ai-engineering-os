@@ -1,4 +1,125 @@
-control: pass
+== the functions this version changes or adds, with the tests of 79f2702f, Mac 1, each against the test that is to see it; three once more with those of f4d49c42, against others
+the new one stays though it does not wait: detected TestWhatIsPlacedHasItsObjects
+the oldest stays and nobody is told: detected TestFailuresDoNotAddUp
+the oldest stays when one is added: detected TestWhatBecomesOfAWaitingCommit TestFailuresDoNotAddUp
+the oldest goes before the new one has its place: detected TestWhatBecomesOfAWaitingCommit
+what was taken away is a fault of git: detected TestAWaitingCommitIsTakenAwayDuringItsPublication
+what cannot be opened is a fault of git: detected TestAPublicationOfWhatCannotBeOpened
+git is asked under the lock: detected TestNoGitRunsUnderTheLock
+what is mended is not tried: detected TestTheTrialLeavesNothing
+the lock is free before anything has its place: detected TestHowItIsMended
+what waits is always placed anew: detected TestOneUploadMendsEveryForm
+what waits is not mended: detected TestOneUploadMendsEveryForm
+a failed mending ends with a new record: detected TestWhatIsMendedIsWhatWasChecked
+a link is followed: detected TestALinkInWhatWaitsIsNotFollowed
+a link in what waits is changed: detected TestALinkInWhatWaitsIsNotFollowed
+a link in what does not wait stays: detected TestALinkInWhatWaitsIsNotFollowed
+what was changed after the trial goes in: detected TestWhatIsMendedIsWhatWasChecked
+what is the same is written once more: detected TestAFailureTakesNothingAway
+what goes is deleted: detected TestHowItIsMended
+two that go have one name: detected TestOneUploadMendsEveryForm
+the mode of what waits stays: detected TestOneUploadMendsEveryForm
+what is no directory stays in its place: detected TestOneUploadMendsEveryForm
+a directory that is not there is not made: detected TestOneUploadMendsEveryForm
+the modes in it stay: detected TestOneUploadMendsEveryForm
+a name that is taken is taken over: detected TestOneUploadMendsEveryForm
+a name that is taken is not seen: detected TestOneUploadMendsEveryForm
+every name is another: detected TestHowItIsMended
+the index comes first: detected TestHowItIsMended
+that the new files came is not written to the disk: detected TestHowItIsMended
+what was there goes first: detected TestNothingIsTakenAwayWhileItIsMended
+what was there stays: detected TestOneUploadMendsEveryForm
+what came goes too: detected TestOneUploadMendsEveryForm
+what was there beside the packs stays: detected TestOneUploadMendsEveryForm
+a directory that cannot be written to stops it: detected TestOneUploadMendsEveryForm
+one that does not come is passed over: detected TestANewFileDoesNotCome
+what was mended is not looked at: detected TestWhatIsMendedIsWhatWasChecked
+the names alone say what it is: detected TestOneUploadMendsEveryForm
+the bytes alone say what it is: detected TestOneUploadMendsEveryForm
+what cannot be read is what it is: detected TestAPublicationOfWhatCannotBeOpened
+the trial does not read the files: detected TestTheTrialReadsTheRevision
+the trial is a publication: detected TestTheTrialLeavesNothing
+the trial does not say how it ended: detected TestTheTrialLeavesNothing
+what the trial wrote stays: detected TestTheTrialLeavesNothing
+the objects of what was placed are not looked at: detected TestWhatIsPlacedHasItsObjects
+the record of what was placed is not looked at: detected TestWhatBecomesOfAWaitingCommit
+the new one stays though something failed: detected TestWhatIsPlacedIsTheCommit
+failures add up: detected TestFailuresDoNotAddUp
+what is beyond the limit stays and one more is placed: detected TestNothingIsPlacedBesideWhatDoesNotGo
+what is no directory keeps the commit's name: detected TestOneUploadMendsEveryForm
+a failed publication takes away what waits: detected TestAFailureTakesNothingAway
+a failed publication forgets the check: detected TestAFailureTakesNothingAway
+objects that cannot be opened are a fault of git: detected TestAPublicationOfWhatCannotBeOpened
+a publication does not read the revision: detected TestAPublicationReadsTheWholeRevision
+a publication that cannot be read goes on: detected TestAPublicationReadsTheWholeRevision
+a publication reads what waits and not the repository: detected TestAWaitingCommitIsTakenAwayDuringItsPublication
+what a publication cannot read is a fault of git: detected TestAPublicationReadsTheWholeRevision TestTheTrialReadsTheRevision
+the files are not read: detected TestAPublicationReadsTheWholeRevision
+a publication writes all once more: detected TestARestoredCommitAddsOnlyItself
+what this process checked is not remembered: detected TestARecordOfAnotherFinding
+a git that was killed refused: detected TestAFaultHereIsNotTheSenders
+the reader is asked whatever git did: detected TestAGitThatDoesNotStartRefusesNothing
+the reader lets in: detected TestAPackIsNotRefusedInAnyWords
+what the reader cannot tell is the sender's: detected TestAPackIsNotRefusedInAnyWords
+every refusal is the sender's: detected TestAPackIsNotRefusedInAnyWords
+no refusal is the sender's: detected TestReceiveRefusesAFileModeGitWouldTidy
+a pack is unpacked without a limit: detected TestWhatIsRefusedIsNowhere
+git does not look at what was sent: detected TestReceiveRefusesAFileModeGitWouldTidy
+a rollback does not heed the door: detected TestAPackIsNotRefusedInAnyWords
+the checksum of the pack is not looked at: detected TestAPackThatDoesNotHoldTogetherIsRefused
+an object may be there twice: detected TestAPackThatDoesNotHoldTogetherIsRefused
+a base that is no entry is this server's: detected TestAPackThatDoesNotHoldTogetherIsRefused
+a delta that does not fit is this server's: detected TestAReaderWithoutItsGitRefusesNothing
+a base of the repository is not asked for: detected TestAReaderWithoutItsGitRefusesNothing
+unpacking does not heed the time: detected TestAReaderThatIsStoppedSaysNothing
+reading the entries does not heed the time: detected TestAReaderThatIsStoppedSaysNothing
+looking at the names does not heed the time: detected TestAReaderThatIsStoppedSaysNothing
+a stored object that is too large is the sender's: detected TestAnAnswerAboutTheKinds
+a malformed object is not seen: detected TestAMalformedObjectIsRefused
+what is named may be of another kind: detected TestAMalformedObjectIsRefused
+what is stored may be of another kind: detected TestTheReaderAgreesWithGit
+what is nowhere is not missed: detected TestAMalformedObjectIsRefused
+the last names are not asked for: detected TestAMalformedObjectIsRefused
+what the repository lost is the sender's: detected TestWhatAnOlderRevisionHadIsNotTheSenders TestWhatTheRepositoryLostIsNotTheSenders
+what the sender left out is this server's: detected TestAMalformedObjectIsRefused
+the files of the history are not looked at: detected TestWhatTheRepositoryLostIsNotTheSenders
+the paths of the tip are not looked at: detected TestAMalformedObjectIsRefused
+a commit with other headers is this server's: detected TestACommitWithAnotherHeader
+the paths are read from the repository alone: detected TestAPackIsNotRefusedInAnyWords
+a path against the rules is this server's: detected TestAMalformedObjectIsRefused
+a rollback does not look for a malformed directory: detected TestRestoreChecksTheRawTreeAsTheDoorDoes
+a reader that failed says that it is the sender: detected TestAPackIsNotRefusedInAnyWords
+a git that fails on the kinds says that they are gone: detected TestAReaderWithoutItsGitRefusesNothing
+half an answer about the kinds is one: detected TestAnAnswerAboutTheKinds
+an answer about another object counts: detected TestAnAnswerAboutTheKinds
+that one is missing is not looked into: detected TestAnAnswerAboutTheKinds
+a delta need not say how large its base is: detected TestADelta
+a delta may make anything: detected TestADelta
+an op of a delta that is none is passed over: detected TestADelta
+a delta may make more than it says of its own: detected TestADelta
+a delta may make more than it says of the base: detected TestADelta
+a delta may make less than it says: detected TestADelta
+no number of bytes is none: detected TestADelta
+a commit without a writer is well: detected TestAMalformedObjectIsRefused
+a commit may hold a zero byte: detected TestAMalformedObjectIsRefused
+a date may be any number: detected TestAMalformedObjectIsRefused
+a directory that is cut short is well: detected TestAMalformedObjectIsRefused
+any mode is well: detected TestReceiveRefusesAFileModeGitWouldTidy
+a directory is sorted by its name: detected TestAMalformedObjectIsRefused
+the order does not count: detected TestAMalformedObjectIsRefused
+a file and a directory of one name are well: detected TestAMalformedObjectIsRefused
+an id of zeros is well: detected TestAMalformedObjectIsRefused
+the name of git's own directory is well: detected TestAMalformedObjectIsRefused
+a name with a slash is well: detected TestAMalformedObjectIsRefused
+a module of another repository is asked for: detected TestACommitWithAModuleBesideIt
+a distance in a pack is one off: detected TestTheWorstPacksAreRead
+an entry is not where it is: detected TestReadPack
+only the start of an entry is kept: detected TestAPackIsNotRefusedInAnyWords
+the end of a visit does not end the reading: detected TestAPackThatDoesNotHoldTogetherIsRefused
+a run reads on where the last one stopped: detected TestAPackIsNotRefusedInAnyWords
+118/118 detected
+
+== all others, with the tests of 79f2702f, Mac 1, each against the test that saw it before; four once more with those of f4d49c42, where a test was added or mended
 the place is beside the repositories: detected TestAFileGitleaksCannotOpenIsNotAccepted
 the self-test is in another place: detected TestAnErrorOfALayoutNamesNoPath
 the place is not made absolute: detected TestTheTemporaryDirectoryIsDecidedAtTheStart
@@ -15,16 +136,16 @@ the turn ends before the directory is made: detected TestASweepNeverComesBetween
 the turn ends before the layout is locked: detected TestASweepNeverComesBetweenTheRecordAndTheLock
 a sweep keeps the turn while it removes: detected TestTheSweepRemovesAnAbandonedLayout
 waiting for the turn ignores the check's time: detected TestWhoStoppedWaitingIsToldSo
-a layout is not looked at after the scan: detected TestALayoutWhoseNameIsAnothersIsNotUsed
+a layout is not looked at after the scan: detected TestALayoutThatIsAnothersAfterTheLastScanIsNotUsed
 any directory of the name will do: detected TestALayoutWhoseNameIsAnothersIsNotUsed
 a link of the name will do: detected TestALayoutBehindALinkIsNotIntact
 what took the name is removed: detected TestATakenNameNeverHoldsASweepUp
 the directory is readable by others: detected TestTheScanIsLaidOutInAPrivateTemporaryDirectory
-the name is known before: detected TestATakenNameNeverHoldsASweepUp
-a directory that is there is taken: detected TestALayoutTakesNothingThatIsThere
-the record is not written: detected TestATakenNameNeverHoldsASweepUp
+the name is known before: detected TestOpenAsksForNoNameOthersCanTake
+a directory that is there is taken: detected TestAWaitingCommitThatCannotBeChecked
+the record is not written: detected TestASweepNeverComesBetweenTheRecordAndTheLock
 the record comes after the directory: detected TestASweepNeverComesBetweenTheRecordAndTheLock
-the record does not say where: detected TestATakenNameNeverHoldsASweepUp
+the record does not say where: detected TestALayoutIsHeldUntilItIsGone
 the layout is not removed: detected TestAFileGitleaksCannotOpenIsNotAccepted
 the self-test's layout is not removed: detected TestATakenNameNeverHoldsASweepUp
 the lock is free before the removal: detected TestALayoutIsHeldUntilItIsGone
@@ -38,7 +159,7 @@ an upload waits for the sweep: detected TestTheSweepRemovesAnAbandonedLayout
 a sweep waits long for what is in use: detected TestLayoutsInUseDoNotHoldASweepUp
 a relative place in a record is used: detected TestAStartTouchesNothingElse
 a sweep follows a record to anything: detected TestAStartTouchesNothingElse
-a sweep reads any file as a record: detected TestOpenRefusesAGitThatIsTooOld
+a sweep reads any file as a record: detected TestAStartTouchesNothingElse
 a young record without a directory goes: detected TestARecordStaysAsLongAsItMayBeNeeded
 an old record without a directory stays: detected TestARecordStaysAsLongAsItMayBeNeeded
 a half-written record stays: detected TestARecordStaysAsLongAsItMayBeNeeded
@@ -67,16 +188,264 @@ the lock is taken by the name: detected TestTheLockIsOfWhatIsHeld
 what could not be locked stays open: detected TestNoDescriptorStaysOpen
 a start does not look whether the longest path fits: detected TestAFileGitleaksCannotOpenIsNotAccepted
 the longest path is taken for one byte shorter: detected TestAFileGitleaksCannotOpenIsNotAccepted
+a start asks for a name that is known before: detected TestOpenAsksForNoNameOthersCanTake
 a file is not looked for by its whole path: detected TestAFileGitleaksCannotOpenIsNotAccepted
-the commit's write error is ignored: detected TestAFullTemporarySpaceRefuses
-a neutral copy's write error is ignored: detected TestAFullTemporarySpaceRefuses
-a named copy's write error is ignored: detected TestAFileGitleaksCannotOpenIsNotAccepted
-the neutral directory's error is ignored: detected TestAFullTemporarySpaceRefuses
-a named directory's error is ignored: detected TestAFullTemporarySpaceRefuses
-the neutral directory's error is not the scanner's: detected TestNothingIsWrittenToWhatTookTheName
-a named directory's error is not the scanner's: detected TestNothingIsWrittenToWhatTookTheName
-a full space is not the scanner's failure: detected TestAFileGitleaksCannotOpenIsNotAccepted
+a directory's error is ignored: detected TestAFullTemporarySpaceRefuses
+a copy's write error is ignored: detected TestAFileGitleaksCannotOpenIsNotAccepted
+a directory's error is not the scanner's: detected TestNothingIsWrittenToWhatTookTheName
+out of time between two copies is no room: detected TestOutOfTimeWhileFilesAreWritten
+a full space is not the scanner's failure: detected TestAWaitingCommitThatCannotBeChecked
 an error repeats the path: detected TestAFileGitleaksCannotOpenIsNotAccepted
 an error does not say which directory: detected TestAnErrorOfALayoutNamesNoPath
 out of time is not said: detected TestWaitingForALayoutEndsWithTheCheck
-80/80 detected
+a neutral copy without its end is accepted: detected TestAFileWithoutItsEndFailsTheScan
+a copy laid out again without its end is accepted: detected TestAFileWithoutItsEndFailsTheScan
+what gitleaks passes over is refused: detected TestOpenRefusesAGitThatIsTooOld
+what it does not say it passes over is taken for that: detected TestOpenRefusesAGitThatIsTooOld
+what it passes over is not asked for by its name: detected TestOpenRefusesAGitThatIsTooOld
+nor by its ending: detected TestARuleAboutNamesIsAskedOfEveryFile
+a question stands for names of another case: detected TestNamesThatDifferInCaseAreAskedForApart
+a question is not called like the copy: detected TestAFileWithoutItsEndFailsTheScan
+a long file is only in pieces: detected TestWhatIsFoundInAFileAsItIsIsNotLost
+nor uncut under its own name: detected TestWhatIsFoundInAFileAsItIsIsNotLost
+an uncut copy says what its cut left of another rule's: detected TestASecretOverTheEndOfAPieceIsFoundOnce
+a place found by one rule hides that of another: detected TestAPlaceIsOneOfTheFile
+an uncut copy needs an end: detected TestOpenRefusesAGitThatIsTooOld
+the end is not asked for: detected TestOpenRefusesAGitThatIsTooOld
+the end of one copy is that of all: detected TestOpenRefusesAGitThatIsTooOld
+a file passed over is read out of no line: detected TestOpenRefusesAGitThatIsTooOld
+nor an archive: detected TestARuleAboutNamesIsAskedOfEveryFile
+a question that failed is answered: detected TestAFailedQuestionFailsTheScan
+a neutral copy without its end gets no second look: detected TestManySuchFilesAreNotRefused
+nor does one that is laid out again: detected TestManySuchFilesAreNotRefused
+the second look is like the first: detected TestManySuchFilesAreNotRefused
+the end is the same for every scan: detected TestTheEndOfACopyIsSaidNowhere
+what is before a copy is the same for every scan: detected TestManySuchFilesAreNotRefused
+nothing is before a copy: detected TestOpenRefusesAGitThatIsTooOld
+the pieces do not overlap: detected TestPiecesAreTheContent
+the pieces overlap by little: detected TestPiecesAreTheContent
+a piece is longer than what gitleaks reads at once: detected TestOpenRefusesAGitThatIsTooOld
+a file is one piece: detected TestOpenRefusesAGitThatIsTooOld
+a cut is not moved to a line's end: detected TestPiecesAreTheContent
+a cut is not moved out of a word: detected TestPiecesAreTheContent
+a line is that of the piece: detected TestOpenRefusesAGitThatIsTooOld
+a line is that of the copy: detected TestOpenRefusesAGitThatIsTooOld
+a line of an uncut copy is that of a piece: detected TestTheLineIsTheLineOfTheFile
+a line may be after the file's last: detected TestAPlaceIsOneOfTheFile
+a place is said twice: detected TestAPlaceIsOneOfTheFile
+a file the scanner was not given is taken: detected TestAFileTheScannerWasNotGivenFailsTheScan
+what was scanned stays until the check ends: detected TestATextThatIsNotScannedIsNotAccepted
+what was scanned stays and the next is laid out: detected TestWhatCannotBeRemovedFailsTheScan
+what was asked about stays and the next is laid out: detected TestWhatCannotBeRemovedFailsTheScan
+a file that was not asked about is passed over: detected TestAFailedQuestionFailsTheScan
+a file passed over may be anywhere: detected TestAFailedQuestionFailsTheScan
+a quoted path is not read: detected TestAPlaceWithASpace
+a missed file hides a secret: detected TestASecretIsSaidThoughAnotherFileWasNotScanned
+a missed file is not an error: detected TestAWaitingCommitThatCannotBeChecked
+the files are not scanned by their names: detected TestAWaitingCommitIsCheckedAgain
+the commit is not scanned: detected TestNothingIsWrittenToWhatTookTheName
+the error is not the scanner's: detected TestAWaitingCommitThatCannotBeChecked
+the number of a file is that of its place: detected TestAFileWithoutItsEndFailsTheScan
+the commit is counted as a file: detected TestATextThatIsNotScannedIsNotAccepted
+nothing says that it was the commit: detected TestAFileWithoutItsEndFailsTheScan
+a number is said where there is no file: detected TestAFileWithoutItsEndFailsTheScan
+the self-test takes a finding in the clean file: detected TestOpenNeedsAScannerThatWorks
+nor in the one that is passed over: detected TestOpenNeedsAScannerThatWorks
+the self-test asks no rule about names: detected TestOpenNeedsAScannerThatWorks
+nor where it passes over a directory: detected TestOpenNeedsAScannerThatWorks
+nor under a file's own name: detected TestOpenNeedsAScannerThatWorks
+the ends count as findings: detected TestTheEndsAreNotCountedAsFindings
+any number of ends is read: detected TestTheEndsAreNotCountedAsFindings
+the self-test does not ask for the ends: detected TestTheSelfTestSpeaksForThePlaceOfTheScan
+the self-test does not ask for the second text: detected TestOpenNeedsAScannerThatSeesTheWholeOfAFile
+the self-test does not ask for every key: detected TestOpenNeedsAScannerThatSeesTheWholeOfAFile
+a test key may make a word: detected TestTheTestKeysMakeNoWord
+a commit another process let wait counts as checked: detected TestAWaitingCommitIsCheckedAgain
+what its record says is not compared: detected TestAWaitingCommitIsCheckedAgain
+what passed the second check is not remembered: detected TestAWaitingCommitIsCheckedAgain
+another scope's check counts: detected TestAWaitingCommitIsCheckedAgain
+objects that are gone are the sender's fault: detected TestAWaitingCommitThatCannotBeChecked
+a second check takes no turn: detected TestAWaitingCommitThatCannotBeChecked
+what was checked is kept without a limit: detected TestWhatWasCheckedIsNotKeptForever
+what was checked is kept after its time: detected TestWhatWasCheckedIsNotKeptForever
+a check counts after its time: detected TestACheckIsOverWithItsTime
+a check at a publication sweeps nothing: detected TestACheckAtAPublicationSweepsWhenItIsDue
+the record of another commit will do: detected TestTheRecordOfAnotherCommitSaysNothing
+nobody takes the lock: detected TestAFailureTakesNothingAway
+a sweep does not take the lock: detected TestASweepTakesOnlyWhatItLookedAt
+a publication removes without the lock: detected TestTheLockOfStagingIsHeld
+a lock that is not free is a fault: detected TestALockThatIsFreeIsNotCalledHeld
+the files are deleted before the name is free: detected TestTheOldestDoesNotGo
+what could not be removed keeps its date: detected TestWhatCouldNotBeRemovedIsTriedAgain
+what cannot be read is damaged: detected TestWhatWaitsIsKeptWhenItsRecordCannotBeRead
+what is damaged cannot be read: detected TestWhatWaitsIsKeptWhenItsRecordCannotBeRead
+what has no record cannot be read: detected TestAWaitingCommitThatCannotBeChecked
+what cannot be read is never over: detected TestWhatBecomesOfAWaitingCommit
+a date ahead is a date: detected TestWhatBecomesOfAWaitingCommit
+a clock put right by seconds makes it unknown: detected TestTheOldestDoesNotGo
+the directory's time does not count: detected TestWhatWaitsIsKeptWhenItsRecordCannotBeRead
+what is over waits: detected TestStagedCommitsExpire
+a sweep removes nothing that is over: detected TestWhatWaitsIsKeptWhenItsRecordCannotBeRead
+what cannot be read is not one of the eight: detected TestOneThatCannotBeReadIsOneOfTheEight
+what is of no use is not one of the eight: detected TestWhatBecomesOfAWaitingCommit
+the newest goes: detected TestOneThatCannotBeReadIsOneOfTheEight
+nine wait: detected TestOneThatCannotBeReadIsOneOfTheEight
+a room is renamed without its lock: detected TestARoomIsNotTakenWithoutItsLock
+a missing object says so whatever git complains of: detected TestARepositoryThatCannotBeReadIsNotOneThatLostACommit TestAnAnswerAboutTheKinds
+what cannot be read waits for the date it was written with: detected TestWhatBecomesOfAWaitingCommit
+what is good goes by the date of its directory: detected TestWhatBecomesOfAWaitingCommit
+another policy version waits its turn: detected TestAnotherPolicyVersionGoesFirst
+a record may be later than its directory: detected TestWhatBecomesOfAWaitingCommit
+what cannot be read goes by the dates a copy gave it: detected TestWhatWaitsIsKeptWhenItsRecordCannotBeRead
+the directory is not given the record's date: detected TestStagedCommitsExpire
+staging that cannot be listed is empty: detected TestWhatBecomesOfAWaitingCommit
+the time of the record's file does not count: detected TestWhatBecomesOfAWaitingCommit
+the record's own time does not count: detected TestWhatBecomesOfAWaitingCommit
+what is of no use goes by its age: detected TestAnotherPolicyVersionGoesFirst
+what cannot be read goes first: detected TestOneThatCannotBeReadIsOneOfTheEight
+a sweep leaves nine: detected TestFailuresDoNotAddUp
+a sweep does not look at the limit: detected TestTheOldestDoesNotGo
+a request does not hold its directory: detected TestARoomThatIsGivenStays
+a request does not look whether its directory is there: detected TestARoomThatHasAnotherNameIsNotGiven
+the lock is free before the directory has another name: detected TestARoomThatIsGivenStays
+a lock that cannot be asked for is nobody's: detected TestARequestKeepsItsDirectory
+a sweep takes the directory of a request that goes on: detected TestARoomThatIsGivenStays
+what is left with a date ahead stays: detected TestARequestKeepsItsDirectory
+opening a record waits: detected TestOpenableDoesNotWaitOnWhatTookAFilesPlace
+a record that is no file cannot be read: detected TestWhatBecomesOfAWaitingCommit
+a record of the scan is read whatever it is: detected TestARecordThatIsNoFileIsNotRead
+a request that ended is said to have waited: detected TestALockThatIsFreeIsNotCalledHeld
+nobody counts what goes for the limit: detected TestWhatIsSetAsideForTheLimitIsLogged
+a start does not say what went for the limit: detected TestWhatIsSetAsideForTheLimitIsLogged
+an upload does not say what went for the limit: detected TestWhatIsSetAsideForTheLimitIsLogged
+what went for the limit is said again: detected TestWhatIsSetAsideForTheLimitIsLogged
+a publication does not say that it was taken away: detected TestAPublicationOfWhatCannotBeOpened
+sweeps stand still when the clock was set back: detected TestASweepIsDueWhenTheClockWasSetBack
+a rollback leaves what it made: detected TestRestoreTwice
+a lock that is held is taken: detected TestTry TestWhatBecomesOfAWaitingCommit
+the gateway's log has no numbers: detected TestPublishConfig
+the server's log has no numbers: detected TestAFailureIsLoggedByItsClass
+a commit that does not arrive is published: detected TestWhatIsPlacedIsTheCommit
+a publication does not look at the objects: detected TestAPackThatLacksAFileIsNotPublished
+a good record is written again: detected TestAFailedPublicationAndTheSameCommitAgain
+a refusal is asked about like a fault: detected TestAWaitingCommitThatCannotBeChecked
+a check does not compare the record: detected TestAWaitingCommitThatCannotBeChecked
+a check does not say that it was taken away: detected TestAWaitingCommitIsTakenAwayDuringItsCheck
+another outcome is good: detected TestARecordOfAnotherFinding
+what does not wait is good: detected TestWhatBecomesOfAWaitingCommit
+a record is written once, whatever the clock did: detected TestWhatBecomesOfAWaitingCommit
+the new record is not looked at: detected TestARecordOfAnotherFinding
+a directory in the record's place stays: detected TestWhatBecomesOfAWaitingCommit
+a directory in the record's place does not come back: detected TestARecordThatDoesNotComeChangesNothing
+the mode of the directory stays: detected TestWhatBecomesOfAWaitingCommit
+the answer has the date of this check: detected TestAFailureTakesNothingAway
+the answer is the record: detected TestTheAnswerIsWhatWasFound
+a git that was killed said no: detected TestAGitThatIsKilledDoesNotSayTheRevisionIsLost TestHowGitFailed
+a git that ends another way refused: detected TestHowGitFailed
+an object need not have its id: detected TestAnAnswerThatIsNotTheObjectRefusesNothing
+the size of a large object is believed: detected TestAnAnswerThatIsNotTheObjectRefusesNothing
+no answer refuses what was sent: detected TestAnAnswerThatIsNotTheObjectRefusesNothing
+a time that is over is a fault of the store: detected TestAReadThatIsStopped
+a directory that is named again costs nothing: detected TestASmallPackThatSaysMuch
+directories are opened however deep: detected TestASmallPackThatSaysMuch
+any number of files is read: detected TestASmallPackThatSaysMuch
+a file that can be run is accepted: detected TestReceiveRefuses
+a link is a file: detected TestReceiveRefuses
+a mode of an older git is refused: detected TestADirectoryOfAnOlderGitStays
+a directory without a file is accepted: detected TestReceiveRefusesAnEmptyDirectory
+233/233 detected
+
+== after round 15 of the review: the four functions that changed and the lines beside them, with the tests of f72d220e, Mac 1, each against the tests that are to see it; a name that is above too is a mutant that was run again, or was adapted to the new line
+the modes in it stay: detected TestOneUploadMendsEveryForm
+what is behind a link at the commit's name gets a mode: detected TestALinkInWhatWaitsIsNotFollowed
+what is behind a link at objects gets a mode: detected TestALinkInWhatWaitsIsNotFollowed TestALinkThatDoesNotGoIsNotFollowed
+what is behind a link at objects/pack gets a mode: detected TestALinkInWhatWaitsIsNotFollowed TestALinkThatDoesNotGoIsNotFollowed
+what is behind a link gets a date: detected TestALinkThatDoesNotGoIsNotFollowed
+what could not be removed keeps its date: detected TestWhatCouldNotBeRemovedIsTriedAgain
+what is behind a link is asked for its lock: detected TestWhatIsLeftAndIsNoDirectoryGoes
+a lock that cannot be asked for is nobody's: detected TestARequestKeepsItsDirectory
+a sweep takes the directory of a request that goes on: detected TestARoomThatIsGivenStays
+what is behind a link is read: detected TestContentsReadsThroughNoLink TestALinkToAPackGivesWay
+the first that cannot go stops the others: detected TestWhatCannotGoDoesNotAddUp
+nobody hears why something did not go: detected TestWhatCannotGoDoesNotAddUp
+two directories of one name are well: detected TestAMalformedObjectIsRefused
+the order does not count: detected TestAMalformedObjectIsRefused
+a link is followed: detected TestALinkInWhatWaitsIsNotFollowed
+a link in what waits is changed: detected TestALinkInWhatWaitsIsNotFollowed
+a link in what does not wait stays: detected TestALinkInWhatWaitsIsNotFollowed
+what is no directory stays in its place: detected TestOneUploadMendsEveryForm
+a directory that is not there is not made: detected TestOneUploadMendsEveryForm
+what was mended is not looked at: detected TestWhatIsMendedIsWhatWasChecked
+what was there stays: detected TestOneUploadMendsEveryForm
+what cannot be read is what it is: detected TestAPublicationOfWhatCannotBeOpened TestContentsReadsThroughNoLink
+a room is renamed without its lock: detected TestARoomIsNotTakenWithoutItsLock
+the lock is free before the directory has another name: detected TestARoomThatIsGivenStays
+what was changed after the trial goes in: detected TestWhatIsMendedIsWhatWasChecked
+what is the same is written once more: detected TestAFailureTakesNothingAway
+what goes is deleted: detected TestHowItIsMended
+two that go have one name: detected TestOneUploadMendsEveryForm
+the mode of what waits stays: detected TestOneUploadMendsEveryForm
+that the new files came is not written to the disk: detected TestHowItIsMended
+what was there goes first: detected TestNothingIsTakenAwayWhileItIsMended
+what came goes too: detected TestOneUploadMendsEveryForm
+what was there beside the packs stays: detected TestOneUploadMendsEveryForm
+a directory that cannot be written to stops it: detected TestOneUploadMendsEveryForm
+one that does not come is passed over: detected TestANewFileDoesNotCome
+the names alone say what it is: detected TestOneUploadMendsEveryForm
+the bytes alone say what it is: detected TestOneUploadMendsEveryForm
+37/37 detected
+
+== after round 16 of the reviews (2026-12-30, Mac 1): the answer for a commit that is taken away meanwhile, and the names of links
+Three lines above, "what was taken away is a fault of git", "a publication does not say that it was taken away" and "a check does
+not say that it was taken away", are of mutants that are no longer in mutations.py: that answer changed (store.go, fault).
+control: pass
+what is behind a link is asked for its lock: detected TestWhatIsLeftAndIsNoDirectoryGoes
+what was taken away meanwhile is an unknown commit: detected TestAWaitingCommitIsTakenAwayDuringItsCheck TestAWaitingCommitIsTakenAwayDuringItsPublication
+what was taken away meanwhile cannot be read: detected TestAWaitingCommitIsTakenAwayDuringItsCheck
+what cannot be opened is a fault of git: detected TestAPublicationOfWhatCannotBeOpened
+a publication does not say that the commit cannot be read: detected TestAPublicationOfWhatCannotBeOpened
+what is behind a link is read: detected TestALinkToAPackGivesWay TestContentsReadsThroughNoLink
+a publication writes all once more: detected TestARestoredCommitAddsOnlyItself
+a check does not say that the commit cannot be read: SURVIVED
+7/8 detected
+The one that survived showed a question that no test asked. TestAPublicationOfWhatCannotBeOpened asks it now:
+control: pass
+a check does not say that the commit cannot be read: detected TestAPublicationOfWhatCannotBeOpened
+1/1 detected
+A call that is over ends what is done for it (gateway and REST):
+control: pass
+a Worker's publication outlives its call: detected TestTheStoreStopsWithTheCall
+a Worker's rollback outlives its call: detected TestTheStoreStopsWithTheCall
+a publication outlives its request: detected TestAPublicationWithoutItsClient
+a rollback outlives its request: detected TestAPublicationWithoutItsClient
+the answer to a publication has the time of an upload's bytes: detected TestTheAnswerWaitsForTheCheck
+5/5 detected
+
+== what needs a database, in service.go and worker.go, by hand with go test -overlay, at a89e97d, Mac 1: each run ended in FAIL
+a commit this process did not check is published: detected TestARequestChecksOnceWhateverIsForgotten TestAWaitingCommitThatCannotBeCheckedWaits TestTheScopeIsFreeWhileAWaitingCommitIsChecked TestTheSecondRequestForAWaitingCommit TestWhatWaitedOverARestartIsCheckedBeforeItIsPublished
+what the second check found is ignored: detected TestAWaitingCommitThatCannotBeCheckedWaits TestWhatWaitedOverARestartIsCheckedBeforeItIsPublished
+a commit is checked before the request is refused: detected TestARefusedPublicationChecksNothing TestARequestChecksOnceWhateverIsForgotten TestARollbackAnsweredAsAnEarlierOneLeavesNothing TestARollbackAtItsLastMoment TestARollbackThatFailsTakesNothingOfAnother TestAWorkerRollsBackItsOwnersOwnScope TestWhatThisProcessCheckedIsNotCheckedTwice
+a commit the second check rejects is not audited: detected TestTheSecondRequestForAWaitingCommit TestWhatWaitedOverARestartIsCheckedBeforeItIsPublished
+a check that failed is the answer at once: detected TestTheSecondRequestForAWaitingCommit
+only an unknown commit is asked about again: detected TestTheSecondRequestForAWaitingCommit
+a check that failed comes before the head: detected TestTheSecondRequestForAWaitingCommit
+what the second check found is not kept: detected TestARequestChecksOnceWhateverIsForgotten
+a rollback leaves what it made: detected TestARollbackAnsweredAsAnEarlierOneLeavesNothing TestARollbackThatFailsTakesNothingOfAnother
+a Worker's publication does not keep its check: detected TestARequestChecksOnceWhateverIsForgotten
+a Worker's rollback leaves what it made: detected TestARollbackThatFailsTakesNothingOfAnother TestAWorkerRollsBackItsOwnersOwnScope
+a check of something else will do: detected TestARefusedPublicationChecksNothing
+a rollback has no end: detected TestARollbackAtItsLastMoment
+nor has a Worker's: detected TestARollbackAtItsLastMoment
+a rollback is published from the shared place: detected TestARequestChecksOnceWhateverIsForgotten TestARollbackAnsweredAsAnEarlierOneLeavesNothing TestARollbackAtItsLastMoment TestARollbackThatFailsTakesNothingOfAnother TestAWorkerRollsBackItsOwnersOwnScope TestWhatThisProcessCheckedIsNotCheckedTwice
+what a rollback made is asked for among what waits: detected TestARequestChecksOnceWhateverIsForgotten TestARollbackAnsweredAsAnEarlierOneLeavesNothing TestARollbackAtItsLastMoment TestARollbackThatFailsTakesNothingOfAnother TestAWorkerRollsBackItsOwnersOwnScope TestWhatThisProcessCheckedIsNotCheckedTwice
+a rollback waits for the lock of staging: detected TestARollbackAtItsLastMoment
+an upload that waited in vain is not logged: detected TestAnUploadThatWaitsForTheLockInVainIsLogged
+what a Worker sent and was refused is not audited: detected TestUploadRefusesAndAudits
+a commit this process did not check is published: detected TestWhatWaitedOverARestartIsCheckedBeforeItIsPublished
+20/20 runs detected; 19 different mutants: the first and the last are the same change, run with another choice of tests
+
+== with a database, after round 16 (2026-12-30, Mac 1, go test -overlay)
+a publication that failed takes away what waits: detected TestARequestThatIsGivenUp (12 cases)
+a publication goes on without its client: detected TestARequestThatIsGivenUp (16 cases)
+the head is not compared: SURVIVED TestARequestThatIsGivenUp and TestWhatIsSentAgainIsPublishedOnce, detected TestPublishIsCompareAndSwap
+2 of 2, and the third by its own test. What stands against a second revision, taken away one by one and together: second_revision.txt
