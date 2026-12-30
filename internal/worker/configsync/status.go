@@ -455,6 +455,9 @@ type ScopeStatus struct {
 	// not added: one that was here before the Worker kept a record, or that
 	// another PC removed.
 	Unsynced map[string]string
+	// NotPut are the files of the scope that are not here for something that waits
+	// by their name in another case, or by that of a directory above; of each, that name.
+	NotPut map[string]string
 	// ProposalRefused names the rule the changes as a whole were refused
 	// for by the Control Plane, "" when they were not.
 	ProposalRefused string
@@ -551,6 +554,14 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 						st.Unsynced = map[string]string{}
 					}
 					st.Unsynced[p] = whyHeld
+				}
+			}
+			for p := range l.Unplaced {
+				if other := l.keptOut(p); other != "" {
+					if st.NotPut == nil {
+						st.NotPut = map[string]string{}
+					}
+					st.NotPut[p] = other
 				}
 			}
 			if l.RefusedProposal != nil {

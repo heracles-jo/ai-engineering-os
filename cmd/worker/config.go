@@ -457,6 +457,9 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			if sc.Unsynced[c.Path] != "" {
 				here = unreadHere // what was read last is not what is here
 			}
+			if by := sc.NotPut[c.Path]; by != "" {
+				here = fmt.Sprintf("nothing is put here while %s waits; what is here, if anything, is no plain file or cannot be read", by)
+			}
 			fmt.Fprintf(out, "  conflict: %s (%s, the configuration %s)\n", c.Path, here, side(c.Theirs, c.Base))
 			said[c.Path] = true
 		}
@@ -474,6 +477,9 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			} else if at := configsync.MovedTo(why); at != "" {
 				// What is known, and no more: the user may have moved the file (ADR-037).
 				why = fmt.Sprintf("the file that was at this name may now be at or in %s, which waits or cannot be listed: it is removed on the other PCs only together with a new file that holds the same, or when you say so. If something is here now, it is sent as ever, where the rules take it", at)
+			}
+			if by := sc.NotPut[p]; by != "" {
+				why += fmt.Sprintf("; the configuration's file is not put here while %s waits", by)
 			}
 			fmt.Fprintf(out, "  not sent: %s (%s)\n", p, why)
 		}

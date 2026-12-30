@@ -153,11 +153,19 @@ func (l ledger) holding() func(p string) bool {
 	return func(p string) bool { return l.speaks(p) || l.waits(p) || !l.inPlace(p) && w.over(p) != "" }
 }
 
+// keptOut is the name that waits and for which the revision's file p is not put here, "" for none.
+func (l ledger) keptOut(p string) string {
+	if !l.Unplaced[p] {
+		return ""
+	}
+	return l.words().over(p)
+}
+
 // notPut is why a file of the revision is not here: something else waits by its name in
 // another case, or by that of a directory above it. nil says nothing of the kind.
 func (l ledger) notPut(p string) error {
-	other := l.words().over(p)
-	if other == "" || !l.Unplaced[p] {
+	other := l.keptOut(p)
+	if other == "" {
 		return nil
 	}
 	return fmt.Errorf("configsync: the configuration has a file %s, which is not here: it is not put while %s waits, which is the same name but for its case, or a directory it would be in. Move %s out of the directory, and the Worker puts it at its next look", p, other, other)

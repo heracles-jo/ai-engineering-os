@@ -223,6 +223,23 @@ func TestDescribeConfig(t *testing.T) {
 	}
 }
 
+// A file of the configuration that is not put here for a name that waits: the status says which.
+func TestStatusNamesWhatKeepsAFileOut(t *testing.T) {
+	var out bytes.Buffer
+	describeChanges(&out, []configsync.ScopeStatus{{Name: configsync.ScopePersonal,
+		Conflicts: []configsync.Conflict{{Path: "H.md", Base: "b", Theirs: "t"}},
+		Unsynced:  map[string]string{"H.md": "file.unsafe", "h.md": configsync.Held, "K.md": "file.unsafe", "k.md": configsync.Held},
+		NotPut:    map[string]string{"H.md": "h.md", "K.md": "k.md"}}})
+	want := "  conflict: H.md (nothing is put here while h.md waits; what is here, if anything, is no plain file or cannot be read, the configuration changed it)\n" +
+		"  not sent: K.md (file.unsafe; the configuration's file is not put here while k.md waits)\n" +
+		"  not sent: h.md (held back; 'config add' publishes it)\n" +
+		"  not sent: k.md (held back; 'config add' publishes it)\n" +
+		"  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.\n"
+	if out.String() != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+}
+
 // ADR-017: the commands that ask the Control Plane name what they need
 // before they ask, and ask nothing on a PC that is not enrolled.
 func TestConfigHistoryAndRollbackArguments(t *testing.T) {

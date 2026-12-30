@@ -320,7 +320,7 @@ func openLocked(ctx context.Context, root, kind string) (*desk, error) {
 	if j != nil && (j.Version == 1 || j.ended(l)) {
 		return nil, errors.New("configsync: the journal of an application that ended, or of a command that was stopped, is left, and nothing of it is undone; run the Worker, which removes it, then try again")
 	} else if j != nil {
-		return nil, errors.New("configsync: an application did not end; run the Worker so that it is undone, then try again")
+		return nil, errors.New("configsync: an application did not end; run the Worker so that it is undone, then try again. If this is said after a look too, 'config status' says what it waits for and what ends that")
 	}
 	if err := realDir(target); err != nil {
 		return nil, err
@@ -457,7 +457,15 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 		case d.l.waits(p):
 			why = "it is below a path that waits for a decision, or is that path under another spelling: see 'config status', and resolve the path it shows first"
 		case d.l.Unplaced[p]:
-			why = "a revision has a file by this name, and no look has said what that means for the one here: let the Worker look at it (a directory that is here stays, and that file is not put: move the directory out, or give it another name)"
+			as, stays, err := d.hindered(p)
+			switch why = stays; {
+			case err != nil:
+				return Added{}, err
+			case why == "" && as == unsafe:
+				why = "it " + saysUnfit + ": " + saysMakeIt + ", " + saysAgain
+			case why == "":
+				why = "a revision has a file by this name, and no look has said what that means for the one here: let the Worker look at it"
+			}
 		}
 		if why != "" {
 			if err := leave(p, fmt.Errorf("configsync: %s is not added: %s", p, why)); err != nil {
@@ -567,7 +575,7 @@ func (d *desk) lets(names []string) (letting, error) {
 	for _, p := range names {
 		for at := range shut {
 			if at == "." || covers(at, p) {
-				out.unseen[p] = "what waits by this name may be in " + at + ", which cannot be listed"
+				out.unseen[p] = "what waits by this name may be in " + at + ", which cannot be listed: make it a directory that can be, or move it out of the directory, " + saysAgain
 			}
 		}
 		if other := left.over(p); other != "" && !next.inPlace(p) {
@@ -583,6 +591,31 @@ func (d *desk) lets(names []string) (letting, error) {
 		}
 	}
 	return out, nil
+}
+
+// hindered says why no look finds the path p otherwise than the last one did, and what its user
+// does about it: to let the Worker look would end nothing. "" where a look may, or where the
+// reason is what stands at p. as is what p holds as a file of that very name (tree.here).
+func (d *desk) hindered(p string) (as, why string, err error) {
+	now, err := d.t.look(p)
+	if err == nil {
+		as, err = d.t.here(p)
+	}
+	if err != nil {
+		return "", "", err
+	}
+	if out := d.l.notPut(p); out != nil && (now == absent || now != as) { // (nothing is at this very name)
+		why = strings.TrimPrefix(out.Error(), "configsync: ")
+		if as == absent { // (else the volume takes that name and one above p for one)
+			why += ". So it does once 'config add " + d.l.keptOut(p) + "' lets that one be sent"
+		}
+		return as, why, nil
+	}
+	let, err := d.lets([]string{p})
+	if why = let.unseen[p]; why == "" && now == absent && as == unsafe {
+		why = "nothing is here, and a directory it would be in is here under another spelling of its name: give that directory the name it has in this path, or move it out of the directory, " + saysAgain
+	}
+	return as, why, err
 }
 
 // Resolve is ResolveIn for a path given without its scope.
@@ -703,6 +736,13 @@ func scopeOf(root, p string) (string, error) {
 	return "user", nil
 }
 
+// What is said where what stands at a path is no file of that name, and what to do about it.
+const (
+	saysUnfit  = "is a link, a directory, a file that is too large, something that cannot be read, or there under another spelling of its name"
+	saysMakeIt = "make it a file that can be read, under this name, or move it out of the directory"
+	saysAgain  = "let the Worker look at it, see 'config status', then try again"
+)
+
 // asFound is what the path p, which is in conflict or uncertain (waits), holds
 // now, where that is what the Worker's last look found there: the user chose by
 // what the status showed. Else nothing is resolved, in either scope and for either
@@ -738,11 +778,20 @@ func (d *desk) asFound(p string, mine, waits bool) (now string, err error) {
 			}
 		}
 	}
+	if said == unsafe || now == unsafe {
+		as, stays, err := d.hindered(p)
+		if err != nil {
+			return "", err
+		} else if stays != "" {
+			return "", fmt.Errorf("configsync: %s is not resolved, and nothing is changed: %s", p, stays)
+		} else if as == unsafe {
+			now = unsafe // (--mine looks for it under any spelling: what is said is what is at this one)
+		}
+	}
 	why, do := "is not what the Worker found there at its last look (it was saved, made or removed since, or the directory is another than the one the Worker looked at)", "if a program keeps saving it, stop that first; let the Worker look at it"
 	hint, back := "", ""
 	if now == unsafe {
-		why = "is a link, a directory, a file that is too large, something that cannot be read, or there under another spelling of its name"
-		do = "make it a file that can be read, under this name, or move it out of the directory, and " + do
+		why, do = saysUnfit, saysMakeIt+", and "+do
 		for _, at := range levels(p) {
 			if info, err := d.t.lstat(at); err == nil && info.Mode().IsRegular() { // (731922)
 				why, do = "would be in "+at+", which is a file here", "move "+at+" out of the directory; let the Worker look at that"
@@ -816,6 +865,11 @@ func (d *desk) resolve(ctx context.Context, p string, mine, conflicting, waits b
 				return Resolved{}, fmt.Errorf("configsync: %s is not resolved, and nothing is changed: whether it is another name of a file that waits cannot be told: %w", p, err)
 			}
 			if did.Own = name != "" && did.Beside == ""; did.Own {
+				if as, err := d.t.here(p); err != nil {
+					return Resolved{}, err
+				} else if as == unsafe { // (release makes a file at this very name only)
+					return Resolved{}, fmt.Errorf("configsync: %s %s: nothing is changed; %s, %s", p, saysUnfit, saysMakeIt, saysAgain)
+				}
 				shared[p] = now
 			}
 		}

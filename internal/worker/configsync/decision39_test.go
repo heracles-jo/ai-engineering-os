@@ -112,9 +112,18 @@ func TestDecision39TheScopeThatWaits(t *testing.T) {
 						w = &walk29{env: r.env, rev: map[string]string{"z.md": "z2\n"}}
 					} else {
 						w = start29(t, false)
-						for _, s := range []step29{{"start", "", "", 0}, {"mkdir", "M/s.md", "new", 0}, {"look", "", "", 0}, {"look", "", "", 0}, {"peer", "q none", "without k", 461084}} {
+						for _, s := range []step29{{"start", "", "", 0}, {"mkdir", "M/s.md", "new", 0}, {"look", "", "", 0}, {"look", "", "", 0}} {
 							w.step(s)
 						}
+						// (The file is sent by then, else the next revision removes nothing: a look in which
+						// no git was heard, on a machine that is busy, sends nothing and ends no walk.)
+						for n := 0; w.sentOf()[scene.gone] == "" && n < 5; n++ {
+							w.step(step29{"look", "", "", 0})
+						}
+						if w.sentOf()[scene.gone] == "" {
+							t.Fatalf("stop %d: %s was not sent: %s", n, scene.gone, w.statusLines())
+						}
+						w.step(step29{"peer", "q none", "without k", 461084})
 					}
 					calls, at, reads := 0, "", false
 					stop := func(read bool) func(step, p string) error {
@@ -127,8 +136,10 @@ func TestDecision39TheScopeThatWaits(t *testing.T) {
 						}
 					}
 					w.syncer.fault, w.syncer.observe = stop(false), stop(true)
-					w.stoppable(func() { _ = w.once() })
+					var ended error
+					w.stoppable(func() { ended = w.once() })
 					if at == "" {
+						must23(t, ended) // (else it has fewer steps than the test takes it to have)
 						break
 					}
 					if stops[reads]++; removes {
