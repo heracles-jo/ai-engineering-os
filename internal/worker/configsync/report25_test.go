@@ -945,6 +945,9 @@ func TestReport25ItWasBelowAMarkedDirectory(t *testing.T) {
 				if l = r.ledger(r.personal); commands > 2 || !r.removes("u/q.md") || r.removes("u/k.md") || len(l.Uncertain) > 0 || len(r.errs) > 0 {
 					t.Errorf("%d commands; %q; %s", commands, r.errs, r.statusLines())
 				}
+				if to == "h.md" && commands != 2 { // the word on u is none on the file, and that is seen at h.md
+					t.Errorf("%d commands: nobody was asked where the file is; %s", commands, r.statusLines())
+				}
 				t.Logf("COMMANDS %d", commands)
 			})
 		}

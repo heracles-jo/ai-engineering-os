@@ -16,12 +16,15 @@ import (
 // (context/audits/2026-12-30_OWNER_INSTRUCTION_CONVERGENCE.md), and this was written down before the last runs were made:
 //
 //   - the last walks are Linux 800001 to 812000 and macOS 820001 to 822000 of
-//     TestWalkOfNamesInEveryCase, on the commit that is to be merged, and all pass;
+//     TestWalkOfNamesInEveryCase, on the commit that is to be merged, and all pass (once 810013
+//     stood still in the walk's own read of a pipe, and nothing was said of what was there: the
+//     walks were changed, and all of these run again, and once those that were kept for a fault,
+//     Linux 830001 to 842000 and macOS 850001 to 852000);
 //   - a walk that fails because it asks the wrong thing: the walks are corrected, with a test of
 //     the fault next to what they leave out then (TestWhatTheWalksLeaveOut…), its number goes into
 //     failed29, and the same walks run again;
 //   - a walk that finds a fault: it is corrected, its number goes into failed29, the same walks run
-//     again, and once those kept for it: Linux 830001 to 842000, macOS 850001 to 852000. If one of
+//     again, and once those kept for it: Linux 860001 to 872000, macOS 890001 to 892000. If one of
 //     these finds another, the structure is looked at anew, and no further condition is added;
 //   - no others are run for this change. What has passed runs again only where a change reaches it.
 
@@ -95,12 +98,13 @@ var failed29 = []struct {
 	{"25", []uint64{780614}, "Linux, b0c4ed92 and each build since: a second name of a file of the scope waited and is renamed to a wholly different name", []string{misjudged, accepted}},
 	{"25", []uint64{873975}, "Linux, b0c4ed92 and each build since: a new second name in a directory that a look has listed, and 'add --all'", []string{misjudged}},
 	{"25", []uint64{880527}, "macOS, b0c4ed92 and each build since: the same", []string{misjudged}},
+	{"25", []uint64{810013}, "Linux, 20c558c4: the walk itself read a name at which a pipe was, and waited for one who writes", []string{misjudged}},
 	{"25", []uint64{762280}, "macOS, a draft after 02c7279c: q.md is moved to a name that a command let go of, and that another PC has in another case: main does the same", []string{misjudged, newLimit}},
 }
 
 // The steps of failed29, all of them. A walk is what its steps are: if what makes them
 // changes, a number is another walk, and the old way of making them has to stay (steps23).
-const stepsOfFailed29 = "70ba4849211b035ff76124bc61e1f3a490b27ba91d25843bf45785646da07899"
+const stepsOfFailed29 = "77a87c77c0dc1dc0694288b2e179ff796ca21bff1433fd4bc65bf637376f87e6"
 
 func TestTheWalksThatFailedPass(t *testing.T) {
 	t.Parallel()

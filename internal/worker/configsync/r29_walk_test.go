@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"math/rand/v2"
@@ -15,7 +16,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -352,7 +352,8 @@ type walk29 struct {
 	owed              map[string]uint64 // the files with more than one name, and a command was stopped
 	// what each survey found, all of it, by its number (remembers)
 	whole29 map[int]map[string]fileStamp
-	hung    atomic.Bool
+	// how long a look may take before the pipes are opened, a step three times that: longer than any takes
+	patience time.Duration
 }
 
 // remembers holds what the Worker remembers of the older surveys (past) against all that they
@@ -548,7 +549,7 @@ func (w *walk29) below(d string) map[string]string {
 		if err != nil || !e.Type().IsRegular() {
 			return err
 		}
-		raw, err := os.ReadFile(p)
+		raw, err := read29(p)
 		if errors.Is(err, fs.ErrPermission) {
 			raw, err = []byte(w.dark[inode29(p)]), nil
 		}
@@ -819,31 +820,16 @@ func (w *walk29) look(how string, n int) {
 	inQ := strings.Contains(before["q.md"], "Q!")
 	ended, stopped := false, true
 	defer w.remembers()
-	over := make(chan struct{})
-	defer func() {
-		if close(over); w.hung.Load() {
-			w.wrong("a look hangs", "until the pipe is opened")
-		}
-	}()
-	go func() {
-		for late := time.After(time.Minute); ; late = time.After(time.Second) { // (longer than any look here takes)
-			select {
-			case <-over:
-				return
-			case <-late:
-				w.hung.Store(true)
-				for _, d := range dirs29 {
-					letGo(w.path("personal/" + d))
-				}
+	if w.waitedFor(w.patience, func() {
+		w.stoppable(func() {
+			err := w.once()
+			if ended, stopped = err == nil && !hit, false; err != nil {
+				w.say("  (%v)", strings.ReplaceAll(err.Error(), w.syncDir, ""))
 			}
-		}
-	}()
-	w.stoppable(func() {
-		err := w.once()
-		if ended, stopped = err == nil && !hit, false; err != nil {
-			w.say("  (%v)", strings.ReplaceAll(err.Error(), w.syncDir, ""))
-		}
-	})
+		})
+	}) {
+		w.wrong("a look hangs", "until the pipe is opened")
+	}
 	_ = os.Chmod(records, 0o700)
 	w.syncer.fault, w.syncer.observe = nil, nil
 	ended = ended && !w.journalLeft(w.personal)
@@ -1060,14 +1046,81 @@ func (w *walk29) after(names, paths []string, err error, was record29, linked ma
 	return paths
 }
 
+// step does one of the steps. One that hangs is said, whatever hangs in it; and neither a look nor
+// a command moves or takes away what is no file and no directory: that is its user's.
 func (w *walk29) step(s step29) {
+	w.t.Helper()
+	was := w.standing()
+	if w.waitedFor(3*w.patience, func() { w.does(s); w.spoils("a step") }) {
+		w.wrong("a step hangs", "%v, until the pipe is opened", s)
+	}
+	if now := w.standing(); slices.Contains([]string{"look", "restart", "add", "mine", "theirs"}, s.do) && !maps.Equal(was, now) {
+		w.wrong("what stands there", "%v before %v, and %v after it", was, s, now)
+	}
+}
+
+// waitedFor does something, and says whether it had not ended after so long: then the pipes at the
+// names of directories are opened until it does, so that the walk goes on and has a name.
+func (w *walk29) waitedFor(long time.Duration, do func()) (hung bool) {
+	over, gone := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(gone)
+		for late := time.After(long); ; late = time.After(time.Second) {
+			select {
+			case <-over:
+				return
+			case <-late:
+				hung = true
+				for _, d := range dirs29 {
+					letGo(w.path("personal/" + d))
+				}
+			}
+		}
+	}()
+	defer func() {
+		close(over)
+		if <-gone; hung { // what hangs once does it again in this walk, and that is said already
+			w.patience = time.Second
+		}
+	}()
+	do()
+	return
+}
+
+// standing is what is no file and no directory, by its name: a pipe or a link, and which one.
+func (w *walk29) standing() map[string]string {
+	out := map[string]string{}
+	names, _ := os.ReadDir(w.path("personal"))
+	for _, e := range names {
+		if !e.IsDir() && !e.Type().IsRegular() {
+			out[e.Name()] = fmt.Sprintf("%s %d", e.Type(), inode29(w.path("personal/"+e.Name())))
+		}
+	}
+	return out
+}
+
+// read29 reads a file, and nothing that is none: what reads a pipe waits for one who writes, and
+// the walk with it (810013). A pipe holds nothing that somebody put there, as a directory does not.
+func read29(at string) ([]byte, error) {
+	f, err := os.OpenFile(at, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
+		return nil, errors.Join(err, errors.New("it is no file: "+at))
+	}
+	return io.ReadAll(f)
+}
+
+func (w *walk29) does(s step29) {
 	w.t.Helper()
 	if s.do != "look" || s.a != "" {
 		w.told, w.owed = nil, nil
 	}
 	in := func(p string) string { return w.path("personal/" + p) }
 	holds := func(p string) (string, bool) {
-		b, err := os.ReadFile(in(p))
+		b, err := read29(in(p))
 		if errors.Is(err, fs.ErrPermission) {
 			b, err = []byte(w.dark[inode29(in(p))]), nil
 		}
@@ -1695,7 +1748,7 @@ func (w *walk29) answers() string {
 func (w *walk29) takesOut(p, at string) {
 	w.counts[letFile]++
 	in, out := w.path("personal/"+at), w.path("out of the way")
-	was, err := os.ReadFile(in)
+	was, err := read29(in)
 	must23(w.t, errors.Join(err, os.Rename(in, out)))
 	w.say("%s is moved out", at)
 	w.look("", 0)
@@ -1705,7 +1758,7 @@ func (w *walk29) takesOut(p, at string) {
 	w.spoils("moved out")
 	err = os.Rename(out, in)
 	w.say("%s comes back: %v", at, err)
-	if now, bad := os.ReadFile(in); err != nil || bad != nil || string(now) != string(was) {
+	if now, bad := read29(in); err != nil || bad != nil || string(now) != string(was) {
 		w.wrong("moved out", "%s was %q, and is %q: %v, %v", at, was, now, err, bad)
 	}
 	w.look("", 0)
@@ -1727,7 +1780,7 @@ func (w *walk29) letGo(p string) {
 // was (780874, 781291, 781690).
 func (w *walk29) respells(p, at string) {
 	w.counts[letCase]++
-	was, err := os.ReadFile(w.path("personal/" + at))
+	was, err := read29(w.path("personal/" + at))
 	must23(w.t, errors.Join(err, os.Rename(w.path("personal/"+at), w.path("personal/"+p))))
 	w.say("%s is %s", at, p)
 	w.look("", 0)
@@ -1738,7 +1791,7 @@ func (w *walk29) respells(p, at string) {
 	w.look("", 0)
 	w.look("", 0)
 	w.spoils("respelled")
-	if now, err := os.ReadFile(w.path("personal/" + p)); err != nil || string(now) != string(was) {
+	if now, err := read29(w.path("personal/" + p)); err != nil || string(now) != string(was) {
 		w.wrong("respelled", "%s was %q, and is %q: %v", p, was, now, err)
 	}
 	if rec := w.record(); rec.Uncertain[p] != nil || rec.Conflicts[p] != nil {
@@ -1803,7 +1856,7 @@ func run29(t *testing.T, steps []step29) (w *walk29) {
 // start29 is a PC with what its user had there before the Worker, and the first revision
 // followed; in a directory m that nobody can list, if m says so.
 func start29(t *testing.T, m bool) (w *walk29) {
-	w = &walk29{env: newEnv(t), waits: map[string]bool{"S1!": true, "S2!": true}, free: map[string]bool{}, gone: map[string]bool{}, near: map[string]string{}, links: map[string]string{}, renamed: map[string]name29{}, safe: map[string]bool{"Q!\n": true, "k\n": true, "dk\n": true, "z\n": true}, whole: map[string]bool{}, asked: map[string]bool{}, answered: map[string]bool{}, counts: map[string]int{}, dark: map[uint64]string{}, one: insensitive(t)}
+	w = &walk29{env: newEnv(t), waits: map[string]bool{"S1!": true, "S2!": true}, free: map[string]bool{}, gone: map[string]bool{}, near: map[string]string{}, links: map[string]string{}, renamed: map[string]name29{}, safe: map[string]bool{"Q!\n": true, "k\n": true, "dk\n": true, "z\n": true}, whole: map[string]bool{}, asked: map[string]bool{}, answered: map[string]bool{}, counts: map[string]int{}, dark: map[uint64]string{}, one: insensitive(t), patience: time.Minute}
 	w.plane.scopes = []*Scope{w.personal}
 	t.Cleanup(func() {
 		for _, d := range dirs29 {

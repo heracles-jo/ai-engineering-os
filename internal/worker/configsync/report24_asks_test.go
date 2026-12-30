@@ -3,6 +3,7 @@
 package configsync
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path"
@@ -594,6 +595,393 @@ func TestReport25WhatIsNamedIsAddedWithAllToo(t *testing.T) {
 	r.looks(2)
 	if r.sentOf()["m/s.md"] != "HELD\n" || len(r.errs) > 0 {
 		t.Errorf("named, and not added: %q; %s; sent %q", r.errs, r.statusLines(), r.sentOf())
+	}
+}
+
+// What --mine of an uncertain path goes by is what is at that name: a file the last look saw there,
+// and that has the name in another case now, is not taken for it, and neither is, in the shared
+// directory, nothing below a directory in another case. (That nothing is there in the user's own
+// directory is said in every case: walk 720419, asFound.)
+func TestReport25MineGoesByWhatIsAtTheNameItself(t *testing.T) {
+	t.Parallel()
+	for _, shared := range []bool{false, true} {
+		t.Run(map[bool]string{false: "a file, in the user's directory", true: "nothing, in the shared one"}[shared], func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			files := map[string]string{"d/a.md": "A\n"}
+			e.plane.publish(e.shared, files)
+			e.plane.publish(e.personal, files)
+			e.looks(2)
+			p, sc, from, to := "d/a.md", e.personal, "personal/d/a.md", "personal/d/A.md"
+			if shared {
+				p, sc, from, to = "d/k.md", e.shared, "shared/d", "shared/D"
+			}
+			if shared {
+				l := e.ledger(sc)
+				if err := e.mark(sc, map[string]conflict{p: {}}, &l); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				e.uncertainAt(sc, p, "the user's\n")
+			}
+			if err := os.Rename(e.path(from), e.path(to)); err != nil {
+				t.Fatal(err)
+			}
+			err := Resolve(context.Background(), e.stateDir, p, true)
+			if shared && !insensitive(t) {
+				if err != nil || e.stillWaits(sc, p) {
+					t.Errorf("--mine of %s, where nothing is: %v; it waits: %v", p, err, e.stillWaits(sc, p))
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), "nothing is changed") || !e.stillWaits(sc, p) {
+				t.Errorf("--mine of %s, which is there in another case: %v; it waits: %v", p, err, e.stillWaits(sc, p))
+			}
+			if err := os.Rename(e.path(to), e.path(from)); err != nil {
+				t.Fatal(err)
+			}
+			if err := Resolve(context.Background(), e.stateDir, p, true); err != nil || e.stillWaits(sc, p) {
+				t.Errorf("--mine of %s, back at its name: %v; it waits: %v", p, err, e.stillWaits(sc, p))
+			}
+		})
+	}
+}
+
+// Of a file that is held and has an uncertain name too, add --all names the command that decides.
+// The record keeps no reason of such a name: that does not say that no look has seen it.
+func TestReport25AddAllNamesTheDecisionToBeMade(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("u.md", "HELD\n")
+	r.peer("k.md", "K\n")
+	r.looks(2)
+	l := r.ledger(r.personal)
+	must23(t, r.mark(r.personal, map[string]conflict{"u.md": {}}, &l))
+	r.looks(2)
+	if l = r.ledger(r.personal); !l.Held["u.md"] || !l.marks("u.md") {
+		t.Fatalf("the row is not what it was: %s", r.statusLines())
+	}
+	if r.cmd("all"); len(r.errs) != 1 || !strings.Contains(r.errs[0], "'config resolve --mine u.md'") {
+		t.Errorf("add --all says %q", r.errs)
+	}
+}
+
+// What a revision holds on its way (another PC removed it, and it cannot be read here) was at its
+// name before: the removal of another file, before a look has found it held, is not asked about.
+func TestReport25WhatARevisionHoldsDidNotComeThere(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, looks := range []int{0, 1} {
+		t.Run([]string{"removed before that look", "after it"}[looks], func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.peer("q.md", "Q\n", "u.md", "U\n")
+			r.looks(2)
+			must23(t, os.Chmod(r.path("personal/u.md"), 0))
+			r.peer("q.md", "Q\n")
+			r.looks(looks)
+			r.rm("q.md")
+			r.looks(3)
+			if l := r.ledger(r.personal); l.Files["q.md"] != "" || !l.Held["u.md"] {
+				t.Errorf("the removal of q.md is not sent, or u.md is not held: %s", r.statusLines())
+			}
+		})
+	}
+}
+
+// Of a link at the name of the directory in which something waits, and of a file that is out of
+// reach in a directory of its own, a command does not say that a file is in the way.
+func TestReport25NotEverythingInTheWayIsAFile(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, link := range []bool{true, false} {
+		t.Run(map[bool]string{true: "a link at m", false: "m/k.md cannot be read"}[link], func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.peer("m/k.md", "K\n")
+			r.looks(2)
+			r.decide("m/k.md", "marked")
+			if link {
+				must23(t, os.Remove(r.path("personal/m")))
+				must23(t, os.Symlink("nowhere", r.path("personal/m")))
+			} else {
+				r.wr("m/k.md", "MINE\n")
+				must23(t, os.Chmod(r.path("personal/m/k.md"), 0))
+			}
+			r.looks(2)
+			r.cmd("mine", "m/k.md")
+			if l := r.ledger(r.personal); len(r.errs) != 1 || !l.marks("m/k.md") || !strings.Contains(r.errs[0], "m/k.md is a link, a directory, ") || strings.Contains(r.errs[0], "which is a file here") {
+				t.Errorf("it says %q; %s", r.errs, r.statusLines())
+			}
+		})
+	}
+}
+
+// In the shared directory nothing of this PC is published: that the file in the way can come back
+// after --mine is said in the user's own only.
+func TestReport25AFileInTheWayInTheSharedDirectory(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.publish(e.shared, map[string]string{"m/k.md": "K\n"})
+	e.plane.publish(e.personal, map[string]string{"z.md": "Z\n"})
+	e.looks(2)
+	l := e.ledger(e.shared)
+	must23(t, e.mark(e.shared, map[string]conflict{"m/k.md": {Theirs: l.Files["m/k.md"]}}, &l))
+	must23(t, os.RemoveAll(e.path("shared/m")))
+	e.write("shared/m", "A FILE\n")
+	e.looks(2)
+	err := Resolve(context.Background(), e.stateDir, "m/k.md", true)
+	if err == nil || !e.stillWaits(e.shared, "m/k.md") || !strings.Contains(err.Error(), "m/k.md would be in m, which is a file here") || strings.Contains(err.Error(), "can come back") {
+		t.Errorf("it says %v; it waits: %v", err, e.stillWaits(e.shared, "m/k.md"))
+	}
+}
+
+// A held file below an uncertain directory has a word of its own: when that directory can be
+// listed again it comes to light, and did not come there. The removal of another file in the same
+// interval is not asked about.
+func TestReport25WhatComesToLightBelowAMarkWasThere(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, first := range []string{"shut", "marked"} {
+		t.Run(first+" first", func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.wr("m/s.md", "HELD\n")
+			r.peer("q.md", "Q\n")
+			r.looks(2)
+			if first == "shut" {
+				must23(t, os.Chmod(r.path("personal/m"), 0o300))
+				r.looks(2)
+			}
+			l := r.ledger(r.personal)
+			must23(t, r.mark(r.personal, map[string]conflict{"m": {}}, &l))
+			must23(t, os.Chmod(r.path("personal/m"), 0o300))
+			r.looks(2)
+			must23(t, os.Chmod(r.path("personal/m"), 0o755))
+			r.rm("q.md")
+			r.looks(3)
+			if l = r.ledger(r.personal); l.Files["q.md"] != "" || !l.Held["m/s.md"] || !l.marks("m") {
+				t.Errorf("the removal of q.md is not sent, or what waits is let go of: %s", r.statusLines())
+			}
+		})
+	}
+}
+
+// A file in conflict was put out of the directory, and --mine said that it is to go. Before a look
+// sends that, the very file comes to a name that waits, over what was held there: the word was
+// given while nothing was seen of it, and it is asked about as any other that went there.
+func TestReport25DecidedWhileItWasElsewhere(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("h.md", "HELD\n")
+	r.peer("q.md", "Q\n")
+	r.looks(3)
+	r.wr("q.md", "MINE\n")
+	r.peer("q.md", "PEER\n")
+	r.looks(1)
+	must23(t, os.Rename(r.path("personal/q.md"), r.path("aside.md")))
+	r.looks(2)
+	if l := r.ledger(r.personal); len(l.Conflicts) != 1 || !l.Held["h.md"] {
+		t.Fatalf("not the state this is about: %s", r.statusLines())
+	}
+	r.cmd("mine", "q.md")
+	must23(t, os.Rename(r.path("aside.md"), r.path("personal/h.md")))
+	r.looks(4)
+	if l := r.ledger(r.personal); r.removes("q.md") || !l.marks("q.md") || r.sentOf() != nil || r.errs != nil {
+		t.Errorf("the removal went out alone, or nobody is asked: %q; %s", r.errs, r.statusLines())
+	}
+	r.cmd("mine", "q.md")
+	if r.looks(4); !r.removes("q.md") || !r.waitsNow("h.md") || r.errs != nil {
+		t.Errorf("the question does not end: %q; %s", r.errs, r.statusLines())
+	}
+}
+
+// A file of the revision that is not put here while another case of its name waits: the commands
+// say that of a name nobody was asked about (L24-2). One that is itself to be decided, or in
+// conflict, is resolved as any other, for that is the word it waits for.
+func TestReport25WhatIsToBeDecidedIsNotOnlyNotHere(t *testing.T) {
+	t.Parallel()
+	if insensitive(t) {
+		t.Skip("this volume takes the two names for one")
+	}
+	marked := func(r *row23) { // h.md is held, and came first
+		r.held("h.md")
+		r.peer("H.md", "PEER\n")
+		r.looks(3)
+		l := r.ledger(r.personal)
+		must23(r.t, r.mark(r.personal, map[string]conflict{"H.md": {Theirs: l.Files["H.md"]}}, &l))
+		r.looks(2)
+	}
+	for _, c := range []struct {
+		name, side string
+		do         func(r *row23)
+	}{
+		{"marked", "mine", marked},
+		{"marked", "theirs", marked},
+		{"in conflict, and a directory is there", "mine", func(r *row23) {
+			r.held("x.md")
+			r.peer("H.md", "BASE\n")
+			r.looks(3)
+			r.rm("H.md")
+			r.peer("H.md", "PEER\n")
+			r.looks(2)
+			r.mkdir("H.md")
+			r.peer("H.md", "AGAIN\n")
+			r.looks(3)
+			must23(r.t, os.Link(r.path("personal/x.md"), r.path("personal/h.md")))
+			r.looks(2)
+		}},
+	} {
+		t.Run(c.name+", --"+c.side, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			c.do(r)
+			l := r.ledger(r.personal)
+			if _, conflicting := l.Conflicts["H.md"]; !l.Held["h.md"] || !l.Unplaced["H.md"] || !conflicting && !l.marks("H.md") {
+				t.Fatalf("not the state this is about: %+v", l)
+			}
+			r.cmd(c.side, "H.md")
+			l = r.ledger(r.personal)
+			if _, conflicting := l.Conflicts["H.md"]; r.errs != nil || conflicting || l.marks("H.md") {
+				t.Errorf("--%s: %q; %s", c.side, r.errs, r.statusLines())
+			}
+			if r.looks(2); r.sentOf() != nil || !r.waitsNow("h.md") {
+				t.Errorf("%v went out: %s", r.sentOf(), r.statusLines())
+			}
+		})
+	}
+}
+
+// That a file of the revision is not here while another case of its name waits is said only
+// where that is so: not where something is there (what is said is of that), not of one that was
+// here and was removed, and not of one that something else keeps out.
+func TestReport25NothingElseIsSaidToWaitForAnotherCase(t *testing.T) {
+	t.Parallel()
+	const notHere = "which is not here"
+	first := func(r *row23) { // h.md is held, and came first
+		r.held("h.md")
+		r.peer("H.md", "PEER\n")
+		r.looks(3)
+	}
+	removed := func(r *row23) { // h.md is held, and came after H.md
+		r.held("x.md")
+		r.peer("H.md", "PEER\n")
+		r.looks(3)
+		r.rm("H.md")
+		must23(r.t, os.Link(r.path("personal/x.md"), r.path("personal/h.md")))
+		r.looks(2)
+	}
+	keptOut := func(r *row23) {
+		r.peer()
+		r.looks(1)
+		must23(r.t, os.Symlink("z.md", r.path("personal/k.md")))
+		r.peer("k.md", "PEER\n")
+		r.looks(3)
+	}
+	for _, c := range []struct {
+		name string
+		do   func(r *row23)
+		of   string
+		says map[string]string // by command; "" is that it is done
+	}{
+		{"a link is there, and is held", func(r *row23) {
+			first(r)
+			must23(r.t, os.Symlink("z.md", r.path("personal/H.md")))
+			r.looks(2)
+		}, "H.md", map[string]string{"mine": "it is held back", "theirs": "it is held back"}},
+		{"a file is there since the last look", func(r *row23) {
+			first(r)
+			r.wr("H.md", "MINE\n")
+		}, "H.md", map[string]string{"mine": "is not in conflict", "theirs": "is not in conflict"}},
+		{"it was removed", removed, "H.md", map[string]string{"add": "is not a file that is held back", "mine": "is not in conflict", "theirs": ""}},
+		{"a link keeps it out", keptOut, "k.md", map[string]string{"add": "is not a file that is held back", "mine": "is not in conflict", "theirs": "is a link"}},
+	} {
+		for does, says := range c.says {
+			t.Run(c.name+": "+does, func(t *testing.T) {
+				t.Parallel()
+				if c.of == "H.md" && insensitive(t) {
+					t.Skip("this volume takes the two names for one")
+				}
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				c.do(r)
+				r.cmd(does, c.of)
+				switch said := strings.Join(r.errs, "; "); {
+				case says == "" && said != "", strings.Contains(said, notHere), !strings.Contains(said, says):
+					t.Errorf("it says %q; %s", said, r.statusLines())
+				case says == "" && !r.peerIsThere(c.of):
+					t.Errorf("%s did not come back: %s", c.of, r.statusLines())
+				}
+				if r.sentOf() != nil {
+					t.Errorf("%v went out", r.sentOf())
+				}
+			})
+		}
+	}
+}
+
+// Another name of a file that waits goes out as a file of its own, and only where it is there to
+// be read when the command comes to it: else it stays held, that is said, and the others go.
+func TestReport25ASecondNameThatIsNotThereToReadStays(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	scene := func(t *testing.T) (r *row23, second string) {
+		r = &row23{env: newEnv(t)}
+		r.plane.scopes = []*Scope{r.personal}
+		r.wr("h.md", "SECRET\n")
+		r.wr("x.md", "X\n")
+		second = r.path("personal/l.md")
+		must23(t, os.Link(r.path("personal/h.md"), second))
+		r.peer("k.md", "K\n")
+		r.looks(2)
+		l := r.ledger(r.personal)
+		must23(t, r.mark(r.personal, map[string]conflict{"h.md": {}}, &l)) // h.md is to be decided: --all leaves it
+		r.looks(2)
+		return r, second
+	}
+	t.Run("--all", func(t *testing.T) {
+		t.Parallel()
+		r, second := scene(t)
+		must23(t, os.Chmod(second, 0))
+		r.looks(2)
+		if r.cmd("all"); !slices.Equal(r.let, []string{"x.md"}) || !r.waitsNow("l.md") || len(r.errs) != 1 || !strings.Contains(r.errs[0], "l.md is not added: whether it is another name of a file that waits cannot be told: it cannot be read") {
+			t.Errorf("added %v: %q; %s", r.let, r.errs, r.statusLines())
+		}
+	})
+	for what, c := range map[string]struct { // it was looked at, and then
+		then func(second string) error
+		says string
+	}{
+		"it is gone":                       {os.Remove, "it cannot be read as a file of this name"},
+		"nobody can read it":               {func(second string) error { return os.Chmod(second, 0) }, "it cannot be read as a file of this name"},
+		"what waits cannot be looked at":   {func(string) error { return errors.New("the disk said no") }, "the disk said no"},
+		"nothing happens, and it goes out": {func(string) error { return nil }, ""},
+	} {
+		t.Run(what, func(t *testing.T) {
+			t.Parallel()
+			r, second := scene(t)
+			_, err := r.commanded(func(string, string) error { return nil }, func(d *desk) error {
+				id, err := d.t.identity("l.md")
+				must23(t, err)
+				holds, against := d.shared([]string{"l.md"}, func() (map[string][]string, error) {
+					if err := c.then(second); err != nil {
+						return nil, err
+					}
+					return map[string][]string{id: {"h.md", "l.md"}}, nil
+				})
+				if why := against["l.md"]; (why == "") != (c.says == "") || !strings.HasSuffix(why, c.says) || holds["l.md"] == "" && c.says == "" {
+					t.Errorf("it holds %q, and against it is %q", holds, against)
+				}
+				return nil
+			})
+			must23(t, err)
+		})
 	}
 }
 

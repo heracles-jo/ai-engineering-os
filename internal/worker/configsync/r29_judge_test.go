@@ -8,7 +8,9 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // The walks (r29_walk_test.go) ask less than they did at first: each question that was made
@@ -794,6 +796,62 @@ func TestTheWalksMoveOutWhatTheCommandSays(t *testing.T) {
 	for p, moves := range map[string]bool{"h.md": true, "H.md": false, "d/h.md": false, "k.md": false} {
 		if saysMove(said, p) != moves {
 			t.Errorf("%s: %v", p, !moves)
+		}
+	}
+}
+
+// The walks do not wait at a pipe, whichever step meets it (810013 stood still in its own read of a
+// name, before it gave the command): it holds nothing, as a directory does not. A Worker that waits
+// there is said, and one that takes away, moves or replaces what is no file and no directory.
+func TestTheWalksWaitAtNoPipeAndMissNone(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	is := func(do, a, b string, n int) step29 { return step29{do, a, b, n} }
+	pipe := func(w *walk29) string { return w.path("personal/M") }
+	for _, step := range []step29{is("look", "", "", 0), is("restart", "", "", 0), is("add", "all", "", 0), is("mine", "M", "", 0), is("theirs", "M", "", 0), is("mine", "M", "stops", 100), is("theirs", "M", "fails", 100), is("edit", "", "", 0), is("light", "", "", 0), is("dark", "", "", 0), is("save", "Q!", "in place", 0), is("rm", "M", "", 0), is("put", "M", "new", 0), is("mkdir", "M", "", 0), is("chmod", "M", "", 0)} {
+		for _, stands := range []string{"pipe", "link to itself", "link to nothing"} {
+			for planted, c := range map[string]struct {
+				spoil func(w *walk29) error
+				finds string
+			}{
+				"nothing": {nil, ""},
+				"the Worker waits": {func(w *walk29) error {
+					_, err := os.ReadFile(pipe(w))
+					return err
+				}, "a step hangs"},
+				"it is taken away": {func(w *walk29) error { return os.Remove(pipe(w)) }, "what stands there"},
+				"it is moved":      {func(w *walk29) error { return os.Rename(pipe(w), w.path("personal/other")) }, "what stands there"},
+				"it is another": {func(w *walk29) error {
+					return errors.Join(syscall.Mkfifo(w.path("other"), 0o600), os.Rename(w.path("other"), pipe(w)))
+				}, "what stands there"},
+			} {
+				of := slices.Contains([]string{"look", "restart", "add", "mine", "theirs"}, step.do) // the Worker's
+				if stands != "pipe" && (!of || planted != "nothing" && planted != "it is taken away") || planted != "nothing" && !of {
+					continue
+				}
+				t.Run(flat(fmt.Sprintf("%v at a %s, %s", step, stands, planted)), func(t *testing.T) {
+					t.Parallel()
+					w := start29(t, false)
+					w.step(is("start", "", "", 0))
+					w.step(is("stands", "M", stands, 0))
+					if len(w.standing()) != 1 {
+						t.Fatalf("what stands there: %v", w.standing())
+					}
+					if w.patience = 10 * time.Second; planted == "the Worker waits" {
+						w.patience = time.Second
+					}
+					w.spoil = func(when string) {
+						if when == "a step" && c.spoil != nil {
+							must23(t, c.spoil(w))
+						}
+					}
+					w.step(step)
+					w.spoil = nil
+					if len(w.found) > 1 || (len(w.found) == 0) != (c.finds == "") || c.finds != "" && kind29(w.found[0]) != c.finds {
+						t.Errorf("found %q\n%s", w.found, strings.Join(w.log, "\n"))
+					}
+				})
+			}
 		}
 	}
 }
