@@ -24,7 +24,7 @@ type way25 struct {
 	apart bool // a volume that tells cases apart
 	ready func(r *row23)
 	after func(r *row23) // right after the file got there
-	was   bool           // something waited at that very name: saved by a rename before a look, nobody can tell (limit)
+	was   bool           // something waited at that very name
 }
 
 func ways25() []way25 {
@@ -83,14 +83,13 @@ func TestReport25AFileThatLeftItsNameIsNotRemovedElsewhere(t *testing.T) {
 							if w.apart {
 								caseCounts(t)
 							}
-							// Moved to where a file waits and saved there by a rename, both between two looks:
-							// the removal goes out by itself. Where nothing came to the old name that is limit
-							// 28 (a), accepted for a time (decision 38, 2 (2), and decision 39, 1). Where
-							// something stood there when a look came by, the owner has been asked and has not
-							// answered: it is (h) and (i) of that limit by one half of their words. Asserted
-							// is what this build does, in both. When BL-318 ends it these rows ask for what
-							// the others ask.
-							limit := w.was && how == "saved by a rename" && when == "before a look"
+							// Moved over a file that waits and saved there by a rename, both between two looks,
+							// and nothing came to the old name: nobody can tell that from a removal beside a
+							// save. The removal goes out by itself. That is limit 28 (a), accepted for a time
+							// (decision 38, 2 (2), and decision 39, 1), and asserted as it is. When BL-318 ends
+							// it these rows ask for what the others ask.
+							unseen := w.was && how == "saved by a rename" && when == "before a look"
+							limit := unseen && at == "nothing"
 							r := &row23{env: newEnv(t)}
 							r.plane.scopes = []*Scope{r.personal}
 							r.looks(1)
@@ -154,10 +153,19 @@ func TestReport25AFileThatLeftItsNameIsNotRemovedElsewhere(t *testing.T) {
 							if len(r.plane.published) != first && at != "another, to be sent" {
 								t.Errorf("something went out: %v", r.sentOf())
 							}
-							// The status says it, and one act ends it.
+							// The status says it, and one act ends it, whichever it is.
 							st := r.statusOf(r.personal)
 							if why := MovedTo(st.Unsynced["q.md"]); !r.asks("q.md") || why == "" || !covers(why, w.to) && fold(why) != fold(w.to) {
 								t.Errorf("nothing says why: %s", r.statusLines())
+							}
+							if unseen {
+								r.cmd("theirs", "q.md")
+								r.someLooks(4)
+								here := filesBelow(t, r.path("personal"))
+								if r.removes("q.md") || r.asks("q.md") || len(r.errs) > 0 || here["q.md"] != "Q\n" || here[w.to] != "Q\nmore\n" || r.sentOf()[w.to] != "" {
+									t.Errorf("--theirs does not put it back: %q; %q; %s; sent %v", here, r.errs, r.statusLines(), r.sentOf())
+								}
+								return
 							}
 							r.cmd("mine", "q.md")
 							r.someLooks(4)
@@ -198,6 +206,12 @@ func TestReport25WhatElseMayComeBetween(t *testing.T) {
 	}
 	bin := func(r *row23) { r.wr("q.md", "\x00bin\n") }
 	outside := func(r *row23) { r.mv("q.md", "../x"); bin(r); r.looks(1) }
+	over := func(r *row23, to string) {
+		r.mv("q.md", to)
+		saveByRename(r.t, r.path("personal/"+to), "Q\nmore\n")
+		bin(r)
+		r.looks(1)
+	}
 	for _, c := range []struct {
 		name  string
 		apart bool // a volume that tells cases apart
@@ -285,7 +299,112 @@ func TestReport25WhatElseMayComeBetween(t *testing.T) {
 			bin(r)
 			r.looks(1)
 			r.rm("q.md")
-		}, false}, // limit 28 (a): saved by a rename over a name that waited, before a look
+		}, true},
+
+		// Saved there by a rename before any look: the name that waits has another file than it had,
+		// and another is at the old name.
+		{"over a marked file, saved by a rename, and another at the old name", false, func(r *row23) {
+			held(r)
+			l := r.ledger(r.personal)
+			must23(r.t, r.mark(r.personal, map[string]conflict{"h.md": {Base: absent, Mine: sha256Hex([]byte("HELD\n")), Theirs: absent}}, &l))
+			r.looks(2)
+			over(r, "h.md")
+			r.rm("q.md")
+		}, true},
+		{"saved by a rename, then over h.md with no look between, and another at the old name", false, func(r *row23) {
+			held(r)
+			saveByRename(r.t, r.path("personal/q.md"), "Q\nmore\n")
+			r.mv("q.md", "h.md")
+			bin(r)
+			r.looks(1)
+			r.rm("q.md")
+		}, true},
+		{"over a file below a marked directory, saved by a rename, and another at the old name", false, func(r *row23) {
+			r.wr("u/x.md", "HELD\n")
+			r.peer("q.md", "Q\n")
+			r.looks(2)
+			l := r.ledger(r.personal)
+			must23(r.t, r.mark(r.personal, map[string]conflict{"u": {}}, &l))
+			r.looks(2)
+			over(r, "u/x.md")
+			r.rm("q.md")
+		}, true},
+		{"over h.md, saved by a rename, another at the old name, and a look failed", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "h.md")
+			saveByRename(r.t, r.path("personal/h.md"), "Q\nmore\n")
+			bin(r)
+			next24["a look failed"](r)
+			r.looks(1)
+			r.rm("q.md")
+		}, true},
+		// What that costs: one question where a file that waits was only saved, at the look at which
+		// another file is at the name, or while one stays there that is not sent.
+		{"price: both are saved by a rename between two looks, and one is removed before it went out", false, func(r *row23) {
+			held(r)
+			saveByRename(r.t, r.path("personal/h.md"), "HELD\nmore\n")
+			saveByRename(r.t, r.path("personal/q.md"), "Q\nmore\n")
+			r.looks(1)
+			r.rm("q.md")
+		}, true},
+		{"price: a file that is not sent is at the name, h.md is saved by a rename, and the other is removed", false, func(r *row23) {
+			held(r)
+			r.goes("q.md")
+			bin(r)
+			r.looks(3)
+			saveByRename(r.t, r.path("personal/h.md"), "HELD\nmore\n")
+			r.looks(1)
+			r.rm("q.md")
+		}, true},
+		// And what it does not.
+		{"removed while h.md is saved by a rename", false, func(r *row23) {
+			held(r)
+			saveByRename(r.t, r.path("personal/h.md"), "HELD\nmore\n")
+			r.rm("q.md")
+		}, false},
+		{"h.md is saved by a rename, and removed at the next look", false, func(r *row23) {
+			held(r)
+			saveByRename(r.t, r.path("personal/h.md"), "HELD\nmore\n")
+			r.looks(1)
+			r.rm("q.md")
+		}, false},
+		{"renamed, another is at the name, and h.md is saved by a rename", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "n.md")
+			bin(r)
+			saveByRename(r.t, r.path("personal/h.md"), "HELD\nmore\n")
+			r.looks(1)
+			r.rm("q.md")
+		}, false},
+		{"another is at the name, and h.md is written in place", false, func(r *row23) {
+			held(r)
+			r.goes("q.md")
+			bin(r)
+			r.wr("h.md", "HELD\nmore\n")
+			r.looks(1)
+			r.rm("q.md")
+		}, false},
+		{"written in place, no text any more, and h.md is saved by a rename", false, func(r *row23) {
+			held(r)
+			bin(r)
+			saveByRename(r.t, r.path("personal/h.md"), "HELD\nmore\n")
+			r.looks(1)
+			r.rm("q.md")
+		}, false},
+		{"another is at the name, and h.md is as it was", false, func(r *row23) { held(r); r.goes("q.md"); bin(r); r.looks(2); r.rm("q.md") }, false},
+		{"nobody could read it when the Worker saw it first, and another is at the name", false, func(r *row23) {
+			held(r)
+			l := r.ledger(r.personal)
+			l.hold("q.md") // (the first look at a directory says it)
+			must23(r.t, l.save(r.recordsOf(r.personal)))
+			must23(r.t, os.Chmod(r.path("personal/q.md"), 0))
+			r.looks(1)
+			r.goes("q.md")
+			r.wr("q.md", "OTHER\n")
+			must23(r.t, os.Chmod(r.path("personal/q.md"), 0))
+			r.looks(1)
+			r.rm("q.md")
+		}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -1034,6 +1153,30 @@ func TestReport25AnotherFileWithTheNumberOfTheFirst(t *testing.T) {
 	if !r.withNumber("q.md", fileID(info), "\x00bin\n") {
 		t.Skip("this file system does not give a number again")
 	}
+	r.looks(1)
+	r.rm("q.md")
+	r.looks(6)
+	if r.removes("q.md") || !r.asks("q.md") {
+		t.Errorf("removed: %v, asked: %v; %s", r.removes("q.md"), r.asks("q.md"), r.statusLines())
+	}
+}
+
+// A file is moved over one that waits, and what saves it there by a rename gets the number that the
+// waiting one had: the name has another file than at the look before, though the number is the same.
+func TestReport25SavedWithTheNumberOfWhatWaited(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("h.md", "HELD\n")
+	r.peer("q.md", "Q\n", "k.md", "K\n")
+	r.looks(3)
+	info, err := os.Lstat(r.path("personal/h.md"))
+	must23(t, err)
+	r.mv("q.md", "h.md")
+	if !r.withNumber("h.md", fileID(info), "Q\nmore\n") {
+		t.Skip("this file system does not give a number again")
+	}
+	r.wr("q.md", "\x00bin\n")
 	r.looks(1)
 	r.rm("q.md")
 	r.looks(6)

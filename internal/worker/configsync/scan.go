@@ -707,7 +707,11 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			}
 			if at == "" && left {
 				if at = t.wentTo(p, wait, since[was]); at == "" && respelled[p] == "" { // (the same)
-					at = t.cameTo(p, came)
+					var over []string // (with nothing at the name it is as well removed)
+					if now != absent {
+						over = wait
+					}
+					at = t.cameTo(p, came, over)
 				}
 			}
 			if at != "" {
@@ -1084,12 +1088,9 @@ func (t tree) arrivals(l *ledger, found map[string]string, shut []string) (came 
 			came.at = append(came.at, arrival{p, by.inOtherCases(p), below})
 		}
 	}
-	came.born = map[string]string{}
-	if came.shut = shut; len(came.at)+len(shut) > 0 {
-		came.names = map[string][]string{}
-		for p, s := range t.ids {
-			came.names[s.id] = append(came.names[s.id], p)
-		}
+	came.shut, came.names, came.born = shut, map[string][]string{}, map[string]string{}
+	for p, s := range t.ids {
+		came.names[s.id] = append(came.names[s.id], p)
 	}
 	return came
 }
@@ -1097,11 +1098,12 @@ func (t tree) arrivals(l *ledger, found map[string]string, shut []string) (came 
 // cameTo is one of came at which the file may be that was at p and is gone from there, "" for
 // none. None, where that file is known to be at another name than when it was last seen at p.
 // Nor is it one that is known to have waited in another case of the name: that was renamed.
-// The first look after a start knows nothing of either.
-func (t tree) cameTo(p string, came arrivals) string {
+// The first look after a start knows nothing of either. Where another file is at p, over are the
+// names that wait: at one that has another file than it had then, that may be it as well.
+func (t tree) cameTo(p string, came arrivals, over []string) string {
 	last := t.last[p]
 	then := func(q string) fileStamp { return t.then(last, q) }
-	if len(came.at)+len(came.shut) == 0 || last.decided || slices.ContainsFunc(came.names[then(p).id], func(q string) bool {
+	if last.decided || slices.ContainsFunc(came.names[then(p).id], func(q string) bool {
 		return then(q).id != then(p).id && t.stays(then(p), q, came.born)
 	}) {
 		return ""
@@ -1112,6 +1114,11 @@ func (t tree) cameTo(p string, came arrivals) string {
 		}
 		if !slices.ContainsFunc(c.others, func(q string) bool { return t.stays(then(q), c.at, came.born) }) {
 			return c.at
+		}
+	}
+	for _, q := range over {
+		if was := then(q); q != p && was.id != "" && !t.stays(was, q, came.born) {
+			return q
 		}
 	}
 	for _, d := range came.shut {

@@ -341,6 +341,7 @@ type walk29 struct {
 	seen, moved, said bool
 	anew              bool            // Q! was seen in place, and is another file since: saved by a rename
 	fresh             bool            // Q! is at a name below a marked one, where the look before saw nothing
+	unseen            string          // where Q! is: over what waited there, and saved by a rename, both since the look before
 	dim               bool            // asked about only for the directory it is in, which nobody can list, and no look has found so yet
 	one               bool            // the volume takes names that differ in case for one
 	asked             map[string]bool // ordinary files that wait for a command
@@ -434,7 +435,10 @@ func (w *walk29) aWhollyDifferentName() (names map[string]name29) {
 		}
 	}
 	for text, name := range w.renamed {
-		if slices.Equal(w.at(text), []string{name.at}) && !w.speaksOf(name.at) {
+		at := slices.DeleteFunc(w.at(text), func(p string) bool { // its user's change of a file of the scope, which went out from there (780614)
+			return strings.HasPrefix(text, "E") && p != name.at && w.inPlace(p) && strings.Contains(w.rev[p], text)
+		})
+		if slices.Equal(at, []string{name.at}) && !w.speaksOf(name.at) {
 			names[text] = name
 		}
 		if too := w.links[text]; too != "" && name.as == as38 && slices.Equal(w.at(text), slices.Sorted(slices.Values([]string{name.at, too}))) && !w.speaksOf(name.at) && !w.speaksOf(too) {
@@ -876,7 +880,6 @@ func (w *walk29) look(how string, n int) {
 		w.starts()
 	} else if ended {
 		w.seen, w.anew = inQ && strings.Contains(after["q.md"], "Q!") && w.inPlace("q.md"), false
-		w.said, w.fresh = w.moved, false
 		w.listed, w.had = map[string]bool{}, map[string]bool{}
 		for p := range after {
 			w.had[p] = !w.shut(p)
@@ -889,6 +892,12 @@ func (w *walk29) look(how string, n int) {
 				return nil
 			})
 		})
+		if _, file := after["q.md"]; w.unseen != "" && (file || w.listed["q.md"]) && slices.Contains(w.at("Q!"), w.unseen) &&
+			(now.Held[w.unseen] || slices.ContainsFunc(upTo(w.unseen), func(d string) bool { return now.Uncertain[d] != nil })) {
+			w.moved = true
+			w.counts["asked about: over what waited, saved by a rename, and another at the old name"]++
+		}
+		w.said, w.fresh, w.unseen = w.moved, false, ""
 		maps.DeleteFunc(w.listed, func(d string, _ bool) bool { return w.shut(d + "/x") })
 	}
 	w.judge(ended)
@@ -900,7 +909,7 @@ const (
 
 // starts: it is another Worker now, which remembers nothing.
 func (w *walk29) starts() {
-	if w.seen, w.anew, w.fresh = false, false, false; !w.said {
+	if w.seen, w.anew, w.fresh, w.unseen = false, false, false, ""; !w.said {
 		w.moved = false
 	}
 }
@@ -1255,7 +1264,9 @@ func (w *walk29) step(s step29) {
 			}
 			w.say("save %s %s", at[0], s.b)
 			if s.a == "Q!" && s.b != "in place" { // ADR-037, limit 28: not the file a look saw
-				w.moved = w.moved && (w.said || w.fresh)
+				if w.moved && !w.said && !w.fresh {
+					w.moved, w.unseen = false, at[0] // but where another is at the old name as a look comes by
+				}
 				w.anew, w.seen = w.anew || w.seen, false // until a look sees this one in place
 			}
 		})

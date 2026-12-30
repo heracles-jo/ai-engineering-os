@@ -137,6 +137,23 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.mv("q.md", "h.md")
 			saveByRename(r.t, r.path("personal/h.md"), "Q\nmore\n")
 		}, files{}, files{"h.md": "Q\nmore\n"}},
+		{"28 (a), (h): the same, and a file that is too large was at q.md when a look came by", closed, "", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "h.md")
+			saveByRename(r.t, r.path("personal/h.md"), "Q\nmore\n")
+			must23(r.t, os.WriteFile(r.path("personal/q.md"), make([]byte, 3<<20), 0o644))
+			r.looks(1)
+			rm(r, "q.md")
+		}, nil, files{"h.md": "Q\nmore\n"}},
+		{"28 (a): the same, all of it while the Worker is off", removal2, "BL-318", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "h.md")
+			saveByRename(r.t, r.path("personal/h.md"), "Q\nmore\n")
+			must23(r.t, os.WriteFile(r.path("personal/q.md"), make([]byte, 3<<20), 0o644))
+			r.restart()
+			r.looks(1)
+			rm(r, "q.md")
+		}, files{}, files{"h.md": "Q\nmore\n"}},
 		{"28 (a): moved to another case of a waiting name whose file is taken away, and saved by a rename", closed, "", true, func(r *row23) {
 			r.held("k.md")
 			r.peer("q.md", "Q\n")
@@ -462,13 +479,21 @@ func TestDecision38WhatWaitsCostsAnOrdinarySaveNothing(t *testing.T) {
 		}
 		return looks
 	}
+	waiting := func(q *quietEnv) { // what waits, where something does, is saved by a rename between the same two looks
+		if _, err := os.Lstat(q.path("personal/h.md")); err == nil {
+			saveByRename(t, q.path("personal/h.md"), "H2\n")
+		}
+	}
 	for name, act := range map[string]func(q *quietEnv){
-		"a save in place":        func(q *quietEnv) { q.write("personal/notes.md", "v2\n") },
-		"a save by a rename":     func(q *quietEnv) { saveByRename(t, q.path("personal/notes.md"), "v2\n") },
-		"a new file":             func(q *quietEnv) { q.write("personal/new.md", "new\n") },
-		"a new file beside h.md": func(q *quietEnv) { q.write("personal/d/new.md", "new\n") },
-		"a rename":               func(q *quietEnv) { q.does(renamed("notes.md", "other.md")) },
-		"a removal":              func(q *quietEnv) { q.remove("personal/notes.md") },
+		"a save in place":                       func(q *quietEnv) { q.write("personal/notes.md", "v2\n") },
+		"a save by a rename":                    func(q *quietEnv) { saveByRename(t, q.path("personal/notes.md"), "v2\n") },
+		"a new file":                            func(q *quietEnv) { q.write("personal/new.md", "new\n") },
+		"a new file beside h.md":                func(q *quietEnv) { q.write("personal/d/new.md", "new\n") },
+		"a rename":                              func(q *quietEnv) { q.does(renamed("notes.md", "other.md")) },
+		"a removal":                             func(q *quietEnv) { q.remove("personal/notes.md") },
+		"both saved by a rename":                func(q *quietEnv) { waiting(q); saveByRename(t, q.path("personal/notes.md"), "v2\n") },
+		"a removal, and h.md saved by a rename": func(q *quietEnv) { waiting(q); q.remove("personal/notes.md") },
+		"a rename, and h.md saved by a rename":  func(q *quietEnv) { waiting(q); q.does(renamed("notes.md", "other.md")) },
 	} {
 		alone, with := when(false, act), when(true, act)
 		t.Logf("%s: at look %d, one a second; with much that waits at %d", name, alone, with)

@@ -263,6 +263,9 @@ func TestTheWalksAskWhereSomethingElseStoodAtTheOldName(t *testing.T) {
 	}{
 		{"another file, and a look", []step29{moved, file, look, gone}},
 		{"another file, a look, and saved", []step29{moved, file, look, saved, gone}},
+		{"saved by a rename, another file, and a look", []step29{moved, saved, file, look, gone}},
+		{"saved by a rename, a directory, and a look", []step29{moved, saved, dir, look, gone}},
+		{"saved by a rename, another file, a look, and another Worker", []step29{moved, saved, file, look, again, gone}},
 		{"a directory, a look, and saved by a rename", []step29{moved, dir, look, saved, gone}},
 		{"a directory, a look, and another Worker", []step29{moved, dir, look, again, gone}},
 		{"another file, and no look", []step29{moved, file, gone}},
@@ -307,6 +310,35 @@ func TestTheWalksAskWhereSomethingElseStoodAtTheOldName(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Moved over what waited and saved there by a rename, with no look between: where no look finds
+// another file at the old name, or another Worker looks first, that is limit 28 (a) of ADR-037. The
+// walks let it off, and only that (the rows of the test above that are saved before a look).
+func TestTheWalksLetOffAMoveThatNoLookCanTell(t *testing.T) {
+	t.Parallel()
+	moved, saved, look := step29{"mv", "Q!", "h.md", 0}, step29{"save", "Q!", "by rename", 0}, step29{"look", "", "", 0}
+	file, gone, again := step29{"put", "q.md", "new", 0}, step29{"rm", "q.md", "", 0}, step29{"restart", "", "", 0}
+	for name, steps := range map[string][]step29{
+		"nothing is at the old name":            {moved, saved},
+		"another file was, and no look came by": {moved, saved, file, gone},
+		"another file is, and another Worker":   {moved, saved, file, again, look, gone},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := start29(t, false)
+			w.look("", 0)
+			for _, s := range steps {
+				w.step(s)
+			}
+			for range 7 {
+				w.look("", 0)
+			}
+			if sent := w.sentOf(); sent == nil || sent["q.md"] != "" || len(w.found) > 0 {
+				t.Errorf("sent %v, found %q; %s", sent, w.found, w.statusLines())
+			}
+		})
 	}
 }
 
@@ -468,7 +500,8 @@ func TestTheWalksDoWhatTheCommandsSayAndThenAsk(t *testing.T) {
 }
 
 // What the walks of 26c6e9b1 came to: a file renamed twice before a look (762643), a decision
-// that is refused because the file has another case of its name (780874, 781690), and a directory
+// that is refused because the file has another case of its name (780874, 781690), a second name of
+// a file of the scope that waited and was renamed, while the first is there (780614), and a directory
 // removed under an application that was stopped (760865). The walks do what the refusal or the
 // runbook says, count it, and ask then; the fault next to each is found.
 func TestTheWalksFollowTwoRenamesARefusalAndTheRunbook(t *testing.T) {
@@ -480,6 +513,7 @@ func TestTheWalksFollowTwoRenamesARefusalAndTheRunbook(t *testing.T) {
 	mine := is("mine", "conflict", "", 1100)
 	twice := []step29{is("mv", "S2!", "D/h.md", 0), is("mv", "S2!", "d/H.md", 0)}
 	cannot := []step29{start, is("ln", "S1!", "", 0), is("dark", "h.md", "", 0), is("peer", "", "", 770122), look, look, is("mv", "S1!", "H.md", 0)}
+	second := []step29{start, is("edit", "", "", 1), look, look, is("ln", "E2!", "d/H.md", 0), look} // of a file of the scope
 	again := []step29{start, is("peer", "", "with x", 533316), look, is("chmod", "M", "", 192), is("peer", "q other", "", 30249), look, is("mv", "S1!", "H.md", 0), is("look", "stops", "", 67), is("mine", "conflict", "", 19)}
 	change := func(does func(w *walk29, l *ledger)) func(w *walk29) {
 		return func(w *walk29) {
@@ -489,6 +523,12 @@ func TestTheWalksFollowTwoRenamesARefusalAndTheRunbook(t *testing.T) {
 		}
 	}
 	loses := change(func(_ *walk29, l *ledger) { delete(l.Held, "d/h.md/s.md"); delete(l.Why, "d/h.md/s.md") })
+	alone := func(w *walk29) { // the user takes away what waited there first
+		must23(w.t, os.Remove(w.path("personal/d/h.md")))
+		w.gone["S2!"], w.safe["S2!\n"] = true, true
+		w.look("", 0)
+	}
+	forgotten := change(func(_ *walk29, l *ledger) { delete(l.Held, "d/H.md"); delete(l.Why, "d/H.md") })
 	remark := func(w *walk29) {
 		l := w.ledger(w.personal)
 		must23(w.t, w.mark(w.personal, map[string]conflict{"h.md": {}}, &l))
@@ -508,6 +548,9 @@ func TestTheWalksFollowTwoRenamesARefusalAndTheRunbook(t *testing.T) {
 		{"762643, and the word it had was lost", false, append(slices.Clone(into), mine), loses, twice, "", nil, "", "published: S2! at d/H.md"},
 		{"no command: it waits by the class of d/h.md", false, into, nil, twice, "", nil, "", ""},
 		{"no command, and that word is lost", false, append(append(slices.Clone(into), twice...), look), change(func(_ *walk29, l *ledger) { delete(l.Held, "d/H.md"); delete(l.Conflicts, "d/h.md") }), nil, "", nil, "", "published: S2! at d/H.md"},
+		{"780614", false, append(slices.Clone(second), is("mv", "E2!", "d/K.md", 0)), nil, nil, "", nil, as38, ""},
+		{"780614, not renamed, and what it waited beside is gone", false, second, alone, []step29{look, look}, "", nil, "", ""},
+		{"780614, not renamed, and that word is lost", false, second, func(w *walk29) { alone(w); forgotten(w) }, []step29{look, look}, "", nil, "", "published: E2! at d/H.md"},
 		{"781690", true, cannot, nil, nil, "", nil, letCase, ""},
 		{"780874, which is asked nothing any more: h.md has not left, it is H.md", true, again, nil, nil, "", nil, "", ""},
 		{"781690, and it waits when all that was done", true, cannot, nil, nil, "respelled", remark, letCase, "no way out: h.md waits after what its command said was done"},
