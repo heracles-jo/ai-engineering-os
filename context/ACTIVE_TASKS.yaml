@@ -1221,12 +1221,12 @@
       "delivery": {
         "implemented": "YES f9158c98. branch agent/OPS-021-1",
         "tested": "YES PR의 본문이 적은 것: pnpm install --frozen-lockfile, lint, unit test 77개, build, make supply-chain. 이 기록의 작성자가 다시 돌리지는 않았다",
-        "pr": "YES #69 (agent/OPS-021-1 → main). 2026-12-30에 열려 있다",
-        "ci": "PENDING f9158c98의 run 52650229024가 돌고 있었다(2026-12-30에 gh로 읽었다)",
-        "review": "PENDING 독립 리뷰 둘의 판정이 이 기록의 작성자에게 아직 없다",
-        "approval": "N/A 이미 있는 개발용 의존성의 version이다: ADR-018 결정 5의 표에 드는 것이 없다고 읽었다. 맞는지는 그 PR의 reviewer가 본다",
-        "merged": "NO",
-        "main_verified": "NO"
+        "pr": "YES #69 (agent/OPS-021-1 → main). 2026-12-30에 squash merge했다",
+        "ci": "YES f9158c98의 run 52650229024: job 일곱 모두 성공",
+        "review": "YES 1차(f9158c98): Codex CLI PASS(low 1: PR 설명에 작성자의 자체 점검이 없었다. 리뷰 뒤에 더했고 낸 reviewer는 아직 보지 않았다), 새 문맥의 Claude reviewer PASS(지적 없음)",
+        "approval": "N/A 이미 있는 개발용 의존성의 version이다: ADR-018 결정 5의 표에 드는 것이 없다고 읽었다. 두 reviewer는 이 구분에 지적을 내지 않았다",
+        "merged": "YES f3ba48b7",
+        "main_verified": "PENDING f3ba48b7의 main CI가 돌고 있다: 그 결과를 적는 기록 변경이 이 task를 DONE으로 바꾼다"
       },
       "note": "그 권고는 2026-12-30에 나왔다. 그 뒤로 모든 branch의 job linux amd64 (go, web, docs)가 단계 \"Linux binaries and supply chain checks\"에서 실패한다. minimatch는 lint 도구를 거쳐서만 들어온다(PR의 본문). 이 항목은 PR #67이 싣는다: 두 PR이 같은 파일을 고치지 않게 했다."
     },
