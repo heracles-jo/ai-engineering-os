@@ -1,0 +1,724 @@
+{
+ "note": "PR #67(branch agent/P1-GATE-8, 구현: Claude Code)의 독립 리뷰의 장부다(ADR-036 적용 세부 5의 끝). 회차, reviewer, 번호, 심각도, 필수인지의 분류(\"required\"는 보고서의 말 그대로)는 두 reviewer의 보고서 열둘에서 옮겼고 심각도와 판정을 고치지 않았다. \"about\"은 작성자의 짧은 말이다. 보고서는 저장소에 없다: 여기서 대어 볼 수 있는 것은 이 장부, PR의 댓글과 commit이다. 번호는 reviewer마다 따로 매겼다: 같은 번호라도 reviewer가 다르면 다른 지적이다. \"closed_by_reviewer\"는 낸 reviewer가 그 회차에 닫은 것이다. \"fixed\"는 작성자가 고쳤고 낸 reviewer가 아직 보지 않은 것이다: 열려 있다. \"state\"는 ADR-035 보완의 일곱 상태 가운데 하나이고 심각도를 바꾸지 않는다. 이 장부는 6차 뒤에야 썼다(그것이 M14다). 앞의 회차의 줄은 그때 적은 것이 아니라 보고서에서 다시 만든 것이다. backlog로 등록하고 남긴 지적은 없다: low도 모두 고쳤다.",
+ "rounds": [
+  {
+   "round": 1,
+   "head": "903a74f0",
+   "range": "a4ff399a..903a74f0",
+   "whole_range_codex": "a4ff399a..903a74f0",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Codex CLI와 새 문맥의 Claude reviewer. 도구의 version과 model은 보고서에 없다"
+  },
+  {
+   "round": 2,
+   "head": "21e91d76",
+   "range": "903a74f0..21e91d76",
+   "whole_range_codex": "a4ff399a..21e91d76",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI와 새 문맥의 Claude reviewer. 도구의 version과 model은 보고서에 없다"
+  },
+  {
+   "round": 3,
+   "head": "ae47574f",
+   "range": "21e91d76..ae47574f",
+   "whole_range_codex": "a4ff399a..ae47574f",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI와 새 문맥의 Claude reviewer. 도구의 version과 model은 보고서에 없다"
+  },
+  {
+   "round": 4,
+   "head": "a6bbbbf6",
+   "range": "ae47574f..a6bbbbf6",
+   "whole_range_codex": "c3fff406..a6bbbbf6",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Codex CLI와 새 문맥의 Claude reviewer. 도구의 version과 model은 보고서에 없다"
+  },
+  {
+   "round": 5,
+   "head": "6958f2d7",
+   "range": "a6bbbbf6..6958f2d7",
+   "whole_range_codex": "c3fff406..6958f2d7",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI와 새 문맥의 Claude reviewer. 도구의 version과 model은 보고서에 없다"
+  },
+  {
+   "round": 6,
+   "head": "868f4b3a",
+   "range": "6958f2d7..868f4b3a",
+   "whole_range_codex": "c3fff406..868f4b3a",
+   "verdicts": {
+    "Codex CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "PASS"
+   },
+   "reviewer": "Codex CLI와 새 문맥의 Claude reviewer. 도구의 version과 model은 보고서에 없다"
+  }
+ ],
+ "findings": [
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "H1",
+   "severity": "high",
+   "about": "이 프로젝트가 관리하지 않는 session에 관한 자세한 글이 공개 기록에 있다",
+   "required": "Required for this task",
+   "open_in": [
+    1,
+    2
+   ],
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "d74d941e, 21e91d76 (2차에서 열려 있었다), ae47574f",
+    "reviewer_said": "3차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M1",
+   "severity": "medium",
+   "about": "ADR-023의 주가 한시적 예외를 승인된 BL-118과 BL-231의 부분보다 넓게 적었다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M2",
+   "severity": "medium",
+   "about": "BL-029를 닫는 조건이 기록마다 다르다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M3",
+   "severity": "medium",
+   "about": "BL-055의 줄이 이력에 대한 한시적인 처리를 받아들인 한계로 적었다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M4",
+   "severity": "medium",
+   "about": "BL-116의 선행에 BL-113이 없다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M5",
+   "severity": "medium",
+   "about": "BL-267의 일을 맡은 task가 기록마다 다르다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "M6",
+   "severity": "medium",
+   "about": "OPS-018과 OPS-019의 열린 지적이 registry에 없다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L1",
+   "severity": "low",
+   "about": "감사 보고의 수와 지난 일의 설명이 맞지 않는다",
+   "required": "Backlog — audit reporting consistency",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L2",
+   "severity": "low",
+   "about": "eedf860을 다시 만든 범위의 부모라고 적었다: 범위의 base다",
+   "required": "Backlog — evidence terminology",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L3",
+   "severity": "low",
+   "about": "OPS-018의 승인의 근거를 저장소에서 찾을 수 없다",
+   "required": "Backlog — approval evidence reconciliation",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Codex CLI",
+   "id": "L4",
+   "severity": "low",
+   "about": "HANDOFF에 지나간 지시가 지금의 것으로 남아 있다",
+   "required": "Backlog — handoff clarity",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M1",
+   "severity": "medium",
+   "about": "BL-267을 닫은 내용 검사가 개인 환경 정보의 한 부류(계정별 임시 directory)를 빠뜨렸다",
+   "required": "Required for this task: yes",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M2",
+   "severity": "medium",
+   "about": "PR #66의 승인이 가리키는 기록이 거기에 없다",
+   "required": "Required for this task: yes",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M3",
+   "severity": "medium",
+   "about": "BL-029의 확인이 두 장비를 다 본 것으로 읽히고 보지 않은 것을 적지 않았다",
+   "required": "Required for this task: yes",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L1",
+   "severity": "low",
+   "about": "HANDOFF가 지나간 상태를 지금의 것으로 적는다",
+   "required": "보고서가 따로 적지 않았다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L2",
+   "severity": "low",
+   "about": "BL-267의 일을 두 곳에서 다른 task에 맡겼다",
+   "required": "보고서가 따로 적지 않았다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L3",
+   "severity": "low",
+   "about": "결정 35의 기록이 가리기가 main에 없다고 적는다",
+   "required": "보고서가 따로 적지 않았다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L4",
+   "severity": "low",
+   "about": "위협 모델 T-20이 BL-029가 닫히기 전에 \"미해결\"을 잃었다",
+   "required": "보고서가 따로 적지 않았다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L5",
+   "severity": "low",
+   "about": "가린 것을 앞뒤의 글로 짐작할 수 있다",
+   "required": "보고서가 따로 적지 않았다",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 1,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L6",
+   "severity": "low",
+   "about": "ADR-024의 결정 34의 주가 관계없는 한계에 붙어 있다",
+   "required": "backlog (제목에 적었다)",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 2,
+    "fixed_where": "d74d941e, 21e91d76",
+    "reviewer_said": "2차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M7",
+   "severity": "medium",
+   "about": "BL-267이 증거의 요구가 다 채워지기 전에 닫힐 수 있다(commit 대응표에 tree 값이 없다)",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "ae47574f",
+    "reviewer_said": "3차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M8",
+   "severity": "medium",
+   "about": "BL-055에서 옮긴 줄의 수용 기준의 구절이 닫힌 항목에 남아 있다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "ae47574f",
+    "reviewer_said": "3차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "M9",
+   "severity": "medium",
+   "about": "BL-324가 낸 reviewer 대신 다른 reviewer가 닫는 길을 근거 없이 적었다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "ae47574f",
+    "reviewer_said": "3차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "L5",
+   "severity": "low",
+   "about": "BL-323을 편입한 task에 권한의 다시 읽기가 없다",
+   "required": "Backlog — task-record consistency",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "ae47574f",
+    "reviewer_said": "3차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Codex CLI",
+   "id": "L6",
+   "severity": "low",
+   "about": "예약된 번호의 설명이 있는 증거보다 강하다",
+   "required": "Backlog — registry numbering evidence",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "ae47574f",
+    "reviewer_said": "3차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 2,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N1",
+   "severity": "low",
+   "about": "BL-325의 제목이 확인한 것보다 많이 말한다",
+   "required": "Not required for this merge; may go with the next record change",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 3,
+    "fixed_where": "ae47574f",
+    "reviewer_said": "3차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "M10",
+   "severity": "medium",
+   "about": "BL-322가 정리한 뒤에 다시 재는 요구를 잃었다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "0407fc7e",
+    "reviewer_said": "4차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L7",
+   "severity": "low",
+   "about": "이력에 드러난 수의 단위가 틀렸다: 277은 주소가 아니라 commit의 수다",
+   "required": "Backlog — historical evidence accounting",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "0407fc7e",
+    "reviewer_said": "4차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "L8",
+   "severity": "low",
+   "about": "감사 보고가 공개된 글을 고친 범위를 넓게 적었다: 앞선 commit에는 남아 있다",
+   "required": "Backlog — disclosure remediation reporting",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "0407fc7e",
+    "reviewer_said": "4차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N2",
+   "severity": "low",
+   "about": "위협 모델이 프로젝트 밖의 위험이 AEOS에 닿는 길을 더는 적지 않는다",
+   "required": "Not required for this merge; may go with the next record change",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 4,
+    "fixed_where": "0407fc7e",
+    "reviewer_said": "4차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "M11",
+   "severity": "medium",
+   "about": "BL-267의 기준이 소유자의 거절에도 닫히게 읽힌다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "6958f2d7",
+    "reviewer_said": "5차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "M12",
+   "severity": "medium",
+   "about": "결정 40의 요약이 PR #50의 한시적 예외를 넓혔다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "6958f2d7",
+    "reviewer_said": "5차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "L9",
+   "severity": "low",
+   "about": "OPS-020의 넷째 low에 낸 reviewer의 확인을 기다리는 줄이 없다",
+   "required": "Backlog — OPS-020 review tracking, ADR-035 and ADR-036",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "6958f2d7",
+    "reviewer_said": "5차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "L10",
+   "severity": "low",
+   "about": "공유된 session을 누가 열 수 있는지의 요약이 단정적이다",
+   "required": "Backlog — accuracy of the access-policy evidence",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "6958f2d7",
+    "reviewer_said": "5차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Codex CLI",
+   "id": "L11",
+   "severity": "low",
+   "about": "PR #67의 설명이 지나간 리뷰 범위를 적는다",
+   "required": "Backlog — PR review metadata",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "PR #67의 본문 (commit이 아니다)",
+    "reviewer_said": "5차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M4",
+   "severity": "medium",
+   "about": "BL-267의 닫는 기준의 표가 증거가 받치지 않는 기준을 채워졌다고 적는다",
+   "required": "Required for this task: yes. This change adds the table and the claim",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "6958f2d7",
+    "reviewer_said": "5차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 4,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "N3",
+   "severity": "low",
+   "about": "PR의 본문이 head보다 뒤처졌다",
+   "required": "Not required to be in a commit",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 5,
+    "fixed_where": "PR #67의 본문 (commit이 아니다)",
+    "reviewer_said": "5차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "M13",
+   "severity": "medium",
+   "about": "P2에 들어갈 때 BL-183과 BL-231의 task도 만든다는 문장이 소유자의 답을 기다리는 조건과 어긋난다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "868f4b3a",
+    "reviewer_said": "6차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 5,
+   "reviewer": "Codex CLI",
+   "id": "L12",
+   "severity": "low",
+   "about": "308번의 지난 상태를 PR #50의 지금 상태로 적었다",
+   "required": "Backlog — historical branch-state reporting",
+   "disposition": {
+    "kind": "closed_by_reviewer",
+    "round": 6,
+    "fixed_where": "868f4b3a",
+    "reviewer_said": "6차 보고서: CLOSED"
+   },
+   "state": "RESOLVED"
+  },
+  {
+   "round": 6,
+   "reviewer": "Codex CLI",
+   "id": "M14",
+   "severity": "medium",
+   "about": "registry를 바꾸는 변경에 있어야 하는 리뷰 지적의 장부가 없다",
+   "required": "Required for this task",
+   "disposition": {
+    "kind": "fixed",
+    "where": "868f4b3a 다음의 commit (이 장부를 넣는 commit): context/evidence/P1-GATE/review_findings.json",
+    "after_round": 6
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 6,
+   "reviewer": "Codex CLI",
+   "id": "L13",
+   "severity": "low",
+   "about": "자체 점검이 commit의 수를 주소의 수로 적었다",
+   "required": "Backlog — historical evidence accounting in P1-GATE",
+   "disposition": {
+    "kind": "fixed",
+    "where": "868f4b3a 다음의 commit (이 장부를 넣는 commit): context/evidence/P1-GATE/pr67_self_check.md",
+    "after_round": 6
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 6,
+   "reviewer": "Codex CLI",
+   "id": "L14",
+   "severity": "low",
+   "about": "자체 점검의 묶은 줄이 BL-313과 BL-326의 시작 조건을 잃었다",
+   "required": "Backlog — P1-GATE scheduling evidence and registry verification tools",
+   "disposition": {
+    "kind": "fixed",
+    "where": "868f4b3a 다음의 commit (이 장부를 넣는 commit): context/evidence/P1-GATE/pr67_self_check.md",
+    "after_round": 6
+   },
+   "state": "NON_BLOCKING_LOW"
+  }
+ ],
+ "observations": [
+  {
+   "round": 3,
+   "reviewer": "Codex CLI",
+   "id": "3절",
+   "about": "review-process evidence gap: ADR-035의 자체 점검과 3차에 들어갈 때의 원인 분석이 없다. 심각도를 따로 매기지 않았다",
+   "disposition": {
+    "what": "context/evidence/P1-GATE/pr67_self_check.md를 썼다(0407fc7e). 4차 보고서가 CLOSED as a documentation gap으로 적었다"
+   }
+  },
+  {
+   "round": 3,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M1 again",
+   "about": "1차의 M1을 닫은 근거가 된 설명이 틀렸다: 올리기 전의 검사가 네 줄을 찾았다. 다시 보고 고친 근거로 닫힌 채 두었다",
+   "disposition": {
+    "what": "작성자가 2차의 답에서 먼저 찾아 모든 기록에서 고쳤다(ae47574f). 닫은 회차는 2차 그대로 적는다"
+   }
+  }
+ ]
+}

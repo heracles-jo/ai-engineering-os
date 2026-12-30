@@ -1511,7 +1511,7 @@ PR #58의 재확인이 `cfc2512`에서 났다(Codex CLI: PASS, 새 low 2. 새 �
 | BL-282 | Low | SCHEDULED | tenant의 lock 대기 한도(3초, PR #58)가 제품 code에 남긴 것: 한도가 지난 것을 가르는 오류, 기한이 지난 대기의 연결 비용, replay의 저장 형식 | 이미 승인된 내용: 기존 구현의 결함 수정, 성능 및 안정성 개선, test 보완이다(지시 23 §6): 한도가 지난 것을 이름 있는 오류로 가르고, 대기의 비용을 재고, 저장 형식이 바뀔 때의 replay를 지킨다. 승인된 값이나 다른 작업의 동작, schema를 바꾸는 부분은 들어 있지 않다(그런 것이 나오면 `decision` 항목으로 따로 올린다) / 닿는 보호 경로: internal/tenant의 lock 대기와 idempotency의 code(구성원 변경은 권한 처리다), internal/controlplane의 오류 처리(인증된 요청의 실패를 답으로 바꾸는 자리다: 애매해서 무거운 쪽으로 적었다), 그 결과를 적는 승인된 ADR-012 한계 14의 글. 잰 기록만 남기는 부분은 해당 없다 |
 | BL-285 | Low | BLOCKED | internal/configrepo의 비밀 검사 자리를 Windows native에서 돌릴 때: test가 Unix의 임시 directory와 권한에 묶여 있고 Windows의 갈래는 실행된 적이 없다 | 이미 승인된 내용: 기존 구현의 결함 수정과 test의 보완이다(지시 23 §6) / 닿는 보호 경로: 비밀 검사의 사본을 두고 지우는 code(internal/configrepo), Windows에서 확인한 뒤 ADR-014의 NOT_VERIFIED를 고치는 글. test만 고치는 줄은 해당 없다. 이미 승인된 내용에 들지 않는 것은 뺐다: Windows의 job과 그 비용(BL-245) |
 | BL-313 | Low | SCHEDULED | registry의 규칙 검사가 소유자 결정의 파일 이름(OWNER_DECISION)을 알지 못한다: 닫는 근거마다 예외를 적어야 한다 | 이미 승인된 내용: 테스트 및 검증의 보완이다(지시 23 §6) / 닿는 보호 경로: 검증 script(registry의 규칙 검사). 닫는 근거로 받는 파일의 범위가 넓어지므로 merge 때 명시 승인을 받는다 |
-| BL-326 | Low | SCHEDULED | 보존 검사가 닫힌 항목의 수용 기준의 구절을 좇지 않는다: 항목을 나눠 닫으면 잃은 요구가 걸리지 않는다 | 이미 승인된 내용: 테스트 및 검증의 보완이다(지시 23 §6) / 닿는 보호 경로: 검증 script(registry의 보존 검사). BL-313과 같은 묶음으로 읽어 merge 때 명시 승인을 받는다 |
+| BL-326 | Low | SCHEDULED | registry의 두 검사의 빈 곳: 보존 검사가 닫힌 항목의 수용 기준의 구절을 좇지 않고, 규칙 검사 R22가 OPS-009의 장부만 읽는다 | 이미 승인된 내용: 테스트 및 검증의 보완이다(지시 23 §6) / 닿는 보호 경로: 검증 script(registry의 보존 검사와 규칙 검사). BL-313과 같은 묶음으로 읽어 merge 때 명시 승인을 받는다 |
 | BL-327 | Low | SCHEDULED | 공개 기록의 session 정보 규칙(소유자 지시 42)에 남은 low 넷: 이미 값이 든 증거를 어떻게 하는지, 원문 기록의 출처, merge된 PR의 본문, task 항목의 확인 | 이미 승인된 내용: 소유자 지시 42가 정한 규칙의 문서를 분명히 하는 것이다(지시 23 §6). 금지를 풀거나 권한을 넓히지 않는다 / 닿는 보호 경로: AGENTS.md. gate 파일이라 merge 때 명시 승인을 받는다 |
 
 ## 자동 개발에 편입한 것
@@ -1554,7 +1554,7 @@ P1-006E는 할 일이 없어 DONE으로 닫았다(BL-128). "제안(승인 전)"�
 
 새 task는 모두 TODO다(이 절을 쓴 때의 말이다. 2026-12-25에 P1-005C가 IN_REVIEW가 되었다: PR #58, 위 "task P1-005C의 기록". OPS-011은 P1 gate의 PR #49를 기다려 BLOCKED였고, 그 PR이 2026-12-24에 `main`에 들어와 풀렸다. 이 문장은 표가 아홉이던 때의 글이다: P1-001E는 2026-12-25에 DONE이 되었고, 열째 P1-001H는 그 뒤에 남은 BL-056의 몫을 이으려고 같은 날 더한 TODO다). 순서는 우선순위와 의존성으로 정한다(ADR-036 결정 5·8): Critical·High를 다루는 P1-003J(진행 중)와 P1-001G, PR #45가 들어와 시작할 수 있게 된 P1-003I, P1 gate의 재판정 보고 전에 하는 OPS-010이 먼저다. OPS-011은 2026-12-24의 증분 확인에서 더했다. OPS-010과 OPS-011은 OPS-009가 `main`에 들어와 DONE으로 기록된 뒤에 시작한다(task의 `depends_on`): 그때까지 그 task의 항목은 BLOCKED다(4차 수정). 시작하기 전에 항목의 수용 기준 전체를 지시 23 §6의 목록에 다시 대어 그 결과를 task 기록에 적는다(registry 규칙 13). 목표는 핵심 기능 80, backlog 20이다(고정 비율이 아니다).
 
-SCHEDULED 84개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼고) 지금 task로 만들지 않았다(이 절을 쓴 때에는 55개였다. task OPS-014의 반영이 더한 열여덟 가운데 열일곱은 task catalog의 P2–P7의 줄을 가리키고, 하나(BL-269)는 그 code 파일을 다음에 고치는 변경을 기다린다. task P1-001E의 기록이 더한 하나(BL-271)는 P2에 들어갈 때의 backlog 조회에서 task로 편입한다. task P1-004J의 기록이 더한 하나(BL-279)는 internal/backup을 다음에 고치는 task를 기다린다. task P1-005C의 기록이 더한 둘(BL-281, BL-282)은 PR #58이 `main`에 들어간 뒤 그 module을 바꾸는 변경을 기다린다. 소유자 결정 33의 반영이 더한 셋(BL-310, BL-312, BL-313)은 P2에 들어갈 때의 backlog 조회에서 task로 편입한다. 소유자 결정 34의 반영이 더한 하나(BL-113)는 P2에 들어가면 곧 task로 만든다. PR #67의 변경이 더한 셋(BL-325, BL-326, BL-327)은 P2에 들어갈 때의 backlog 조회에서 task로 편입한다): 목표 Phase의 개발 계획을 세울 때 task 목록에 넣는다(ADR-036 적용 세부 4). 모두 `approval_required`가 `no`나 `merge`다: 결정이 필요한 것은 SCHEDULED에 없다.
+SCHEDULED 84개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼고) 지금 task로 만들지 않았다(이 절을 쓴 때에는 55개였다. task OPS-014의 반영이 더한 열여덟 가운데 열일곱은 task catalog의 P2–P7의 줄을 가리키고, 하나(BL-269)는 그 code 파일을 다음에 고치는 변경을 기다린다. task P1-001E의 기록이 더한 하나(BL-271)는 P2에 들어갈 때의 backlog 조회에서 task로 편입한다. task P1-004J의 기록이 더한 하나(BL-279)는 internal/backup을 다음에 고치는 task를 기다린다. task P1-005C의 기록이 더한 둘(BL-281, BL-282)은 PR #58이 `main`에 들어간 뒤 그 module을 바꾸는 변경을 기다린다. 소유자 결정 33의 반영이 더한 셋(BL-310, BL-312, BL-313)은 P2에 들어갈 때의 backlog 조회에서 task로 편입한다. 소유자 결정 34의 반영이 더한 하나(BL-113)는 P2에 들어가면 곧 task로 만든다. PR #67의 변경이 더한 셋(BL-325, BL-326, BL-327)은 P2에 들어갈 때의 backlog 조회에서 task로 편입한다. BL-313과 BL-326에는 그보다 먼저 올 수 있는 시작 조건이 하나씩 더 있다: 그 항목의 activation_condition): 목표 Phase의 개발 계획을 세울 때 task 목록에 넣는다(ADR-036 적용 세부 4). 모두 `approval_required`가 `no`나 `merge`다: 결정이 필요한 것은 SCHEDULED에 없다.
 
 ## 판단이 갈린 것
 
@@ -1888,7 +1888,7 @@ SCHEDULED 84개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼�
 | BL-323 | P1 | P1-001D의 증거에서 도구가 자른 출력 넷이, 경로를 가린 뒤에 잘린 것으로 보이지 않는다 | Low | READY | P2 | 아니오 |
 | BL-324 | P1 | 고쳤거나 답한 문서의 low 넷을 낸 reviewer가 다시 보고 닫는 것 (OPS-018의 L3, OPS-019의 L1·L3·L5) | Low | BLOCKED | P2 | 아니오 |
 | BL-325 | P0 | 둘째 개발 장비의 PATH 기본 node가 금지된 도구(Hermes)의 번들이다(첫째 장비의 것은 출처를 확인하지 않았다): 프로젝트의 명령은 mise의 것을 쓴다 | Low | SCHEDULED | P2 | 아니오 |
-| BL-326 | P1 | 보존 검사가 닫힌 항목의 수용 기준의 구절을 좇지 않는다: 항목을 나눠 닫으면 잃은 요구가 걸리지 않는다 | Low | SCHEDULED | P2 | merge 때 |
+| BL-326 | P1 | registry의 두 검사의 빈 곳: 보존 검사가 닫힌 항목의 수용 기준의 구절을 좇지 않고, 규칙 검사 R22가 OPS-009의 장부만 읽는다 | Low | SCHEDULED | P2 | merge 때 |
 | BL-327 | P1 | 공개 기록의 session 정보 규칙(소유자 지시 42)에 남은 low 넷: 이미 값이 든 증거를 어떻게 하는지, 원문 기록의 출처, merge된 PR의 본문, task 항목의 확인 | Low | SCHEDULED | P2 | merge 때 |
 
 ## 감사를 어떻게 했는가
@@ -2013,6 +2013,8 @@ SCHEDULED 84개는(task가 이미 있는 BL-072, BL-074, BL-131, BL-132을 빼�
 수의 변화(4차 뒤): 묶인 줄 1475 → 1476. 나머지는 그대로다.
 
 5차(같은 날, `6958f2d7`)는 Claude reviewer가 PASS(지적 없음), Codex CLI가 FAIL(medium 1, low 1)이고 앞의 지적은 모두 닫혔다. 고친 것: BL-183과 BL-231의 task는 소유자의 답 전에 만들지 않는다(M13. 결정 34의 기록). 308번의 표에 읽은 commit을 적었다(L12. 결정 35의 기록). 앞으로의 일과 지금의 상태를 말하는 문장을 모두 대었다: [자체 점검](../evidence/P1-GATE/pr67_self_check.md). registry는 바뀌지 않았다.
+
+6차(같은 날, `868f4b3a`)는 Claude reviewer가 PASS(지적 없음), Codex CLI가 FAIL(medium 1, low 2)이고 앞의 지적은 모두 닫혔다. 고친 것: 회차마다의 지적과 처분의 [장부](../evidence/P1-GATE/review_findings.json)를 두었고(M14), BL-326에 규칙 검사 R22의 빈 곳을 더했다. 수는 바뀌지 않았다. task OPS-021(PR #69)의 기록을 더했다.
 
 ## 이 뒤에 하는 일
 

@@ -1197,6 +1197,40 @@
       "note": "AGENTS.md는 gate 파일이다(approval). 자동 검사는 없다: 올리기 전에 찾아본다. 이 항목은 PR #67이 싣는다: 두 PR이 같은 파일을 고치지 않게 했다."
     },
     {
+      "id": "OPS-021",
+      "title": "web의 lock 파일에서 minimatch를 11.0.25로 올린다 (GHSA-p9q2-3w37-w9wr)",
+      "status": "IN_REVIEW",
+      "depends_on": [],
+      "policies": [
+        "POL-019"
+      ],
+      "requirements": [
+        "REQ-019"
+      ],
+      "acceptance_tests": [
+        "AT-019"
+      ],
+      "acceptance": "web/pnpm-lock.yaml의 minimatch가 11.0.18에서 11.0.25로 오르고 make supply-chain이 GHSA-p9q2-3w37-w9wr을 더는 내지 않는다. 바뀌는 파일은 그 lock 파일 하나다. 독립 리뷰 둘과 CI 통과 뒤 merge한다",
+      "expected_files": [
+        "web/pnpm-lock.yaml"
+      ],
+      "estimated_cost": "0",
+      "branch": "agent/OPS-021-1",
+      "base_sha": "c3fff406",
+      "pull_request": "https://github.com/heracles-jo/ai-engineering-os/pull/69",
+      "delivery": {
+        "implemented": "YES f9158c98. branch agent/OPS-021-1",
+        "tested": "YES PR의 본문이 적은 것: pnpm install --frozen-lockfile, lint, unit test 77개, build, make supply-chain. 이 기록의 작성자가 다시 돌리지는 않았다",
+        "pr": "YES #69 (agent/OPS-021-1 → main). 2026-12-30에 열려 있다",
+        "ci": "PENDING f9158c98의 run 52650229024가 돌고 있었다(2026-12-30에 gh로 읽었다)",
+        "review": "PENDING 독립 리뷰 둘의 판정이 이 기록의 작성자에게 아직 없다",
+        "approval": "N/A 이미 있는 개발용 의존성의 version이다: ADR-018 결정 5의 표에 드는 것이 없다고 읽었다. 맞는지는 그 PR의 reviewer가 본다",
+        "merged": "NO",
+        "main_verified": "NO"
+      },
+      "note": "그 권고는 2026-12-30에 나왔다. 그 뒤로 모든 branch의 job linux amd64 (go, web, docs)가 단계 \"Linux binaries and supply chain checks\"에서 실패한다. minimatch는 lint 도구를 거쳐서만 들어온다(PR의 본문). 이 항목은 PR #67이 싣는다: 두 PR이 같은 파일을 고치지 않게 했다."
+    },
+    {
       "id": "P1-002B",
       "title": "Control Plane이 git의 version을 확인한다",
       "status": "DONE",
