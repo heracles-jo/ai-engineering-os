@@ -5145,16 +5145,17 @@ func TestWhatAGlanceSaysOfAPath(t *testing.T) {
 		name string
 		kind ancestor // the row it answers to
 		make func(path string) error
+		way  bool // something can be under it
 	}
 	mkdir := func(path string) error { return os.Mkdir(path, 0o755) }
 	file := func(path string) error { return os.WriteFile(path, []byte("a file\n"), 0o644) }
 	ancestors := []made{
-		{"", absentInListed, nil},
-		{"", listedDir, mkdir},
-		{"with space", notWalkedDir, mkdir},
-		{"", fileSeen, file},
-		{"my.key", fileNotTold, file},
-		{"id_rsa_keys", fileNotTold, file},
+		{"", absentInListed, nil, false},
+		{"", listedDir, mkdir, true},
+		{"with space", notWalkedDir, mkdir, true},
+		{"", fileSeen, file, false},
+		{"my.key", fileNotTold, file, false},
+		{"id_rsa_keys", fileNotTold, file, false},
 		{"", fileSeen, func(path string) error {
 			// A link to a directory: no directory as the directory
 			// says, and not followed.
@@ -5162,7 +5163,7 @@ func TestWhatAGlanceSaysOfAPath(t *testing.T) {
 				return err
 			}
 			return os.Symlink(filepath.Base(path)+".there", path)
-		}},
+		}, true},
 	}
 	leaves := []leaf{leafFile, leafOther, leafAbsent}
 	for _, row := range viewRows {
@@ -5198,7 +5199,7 @@ func TestWhatAGlanceSaysOfAPath(t *testing.T) {
 					}
 					// Under a directory, the way and the leaf.
 					want := row.want[leafAbsent]
-					if a.kind == listedDir || a.kind == notWalkedDir {
+					if a.way {
 						for i := row.at + 1; i < row.depth; i++ {
 							if err := os.Mkdir(filepath.Join(root, filepath.FromSlash(strings.Join(parts[:i], "/"))), 0o755); err != nil {
 								t.Fatal(err)

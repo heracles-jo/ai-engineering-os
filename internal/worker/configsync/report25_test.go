@@ -24,7 +24,7 @@ type way25 struct {
 	apart bool // a volume that tells cases apart
 	ready func(r *row23)
 	after func(r *row23) // right after the file got there
-	was   bool           // something waited at that very name: saved by a rename before a look, nobody can tell (28 (a))
+	was   bool           // something waited at that very name: saved by a rename before a look, nobody can tell (28 (a), see limit)
 }
 
 func ways25() []way25 {
@@ -83,9 +83,10 @@ func TestReport25AFileThatLeftItsNameIsNotRemovedElsewhere(t *testing.T) {
 							if w.apart {
 								caseCounts(t)
 							}
-							if w.was && how == "saved by a rename" && when == "before a look" {
-								t.Skip("28 (a): accepted for a time, TestTheLimitsOfDecision38AsTheyAre")
-							}
+							// Moved to where a file waits and changed there, both between two looks: limit
+							// 28 (a), accepted for a time, exactly as it is asserted below. BL-318 ends it,
+							// and then these rows ask for what the others ask.
+							limit := w.was && how == "saved by a rename" && when == "before a look"
 							r := &row23{env: newEnv(t)}
 							r.plane.scopes = []*Scope{r.personal}
 							r.looks(1)
@@ -134,6 +135,15 @@ func TestReport25AFileThatLeftItsNameIsNotRemovedElsewhere(t *testing.T) {
 							}
 							must23(t, os.RemoveAll(r.path("personal/q.md")))
 							r.someLooks(6)
+							if limit { // the removal goes out by itself; the content is whole here, waits, is shown and is not sent
+								here, l := filesBelow(t, r.path("personal")), r.ledger(r.personal)
+								_, shown := r.statusOf(r.personal).Unsynced[w.to]
+								_, sent := r.sentOf()[w.to]
+								if !r.removes("q.md") || r.asks("q.md") || here[w.to] != "Q\nmore\n" || !l.Held[w.to] || !shown || sent || len(r.errs) > 0 {
+									t.Errorf("not limit 28 (a) as it is accepted: %s holds %q; %q; %s; sent %v", w.to, here[w.to], r.errs, r.statusLines(), r.sentOf())
+								}
+								return
+							}
 							if r.removes("q.md") {
 								t.Fatalf("the removal went out: %s; sent %v", r.statusLines(), r.sentOf())
 							}

@@ -946,21 +946,26 @@ func TestReport23AMoveToAnotherCaseOfWhatWaits(t *testing.T) {
 						r.restart()
 					case "its directory gets another case": // both names are other ones than the record knows
 						d := path.Dir(to.name)
-						if d != path.Dir(waits) || d == "." || d == "m" {
-							t.Skip("the two are in no such directory")
+						if d == "." || !strings.Contains("dDmM", d) {
+							t.Skip("they are in no directory whose name could change")
 						}
-						now := map[string]string{"d": "D", "D": "d"}[d]
-						r.mv(d, now)
+						now := map[string]string{"d": "D", "D": "d", "m": "M", "M": "m"}[d]
+						if err := os.Rename(r.path("personal/"+d), r.path("personal/"+now)); errors.Is(err, fs.ErrExist) {
+							t.Skip("a directory has that name")
+						} else if err != nil {
+							t.Fatal(err)
+						}
 						to.name = now + "/" + path.Base(to.name)
 					case "add":
 						r.cmd("add", waits)
 					case "all":
 						r.cmd("all")
 					case "mine", "theirs":
-						if !conflicting && !marked {
-							t.Skip("it is held, and in no conflict")
-						}
+						n := len(r.errs)
 						r.cmd(then, waits)
+						if len(r.errs) == n { // no look saw the move yet, and one that is only held is in no conflict
+							t.Errorf("--%s of %s was not refused", then, waits)
+						}
 					case "a look that fails":
 						dir := r.recordsOf(r.personal)
 						must23(t, os.Chmod(dir, 0o500))
