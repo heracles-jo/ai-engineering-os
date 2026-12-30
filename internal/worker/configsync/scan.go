@@ -697,18 +697,11 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			// whatever is at the name now, and that stands (Why) until the user says what
 			// became of it, or a file of this name went out.
 			at := MovedTo(l.Why[p])
-			left := now == absent
-			if !left && at == "" && t.isAnother(p, came.born) {
-				how, err := sp.of(p) // (by another case it is here, and has left nothing)
-				if err != nil {
-					return local{}, false, err
-				}
-				left = how != aliased
-			}
-			if at == "" && left {
-				if at = t.wentTo(p, wait, since[was]); at == "" && respelled[p] == "" { // (the same)
+			empty := now == absent && respelled[p] == "" // (a file at another case of it is at this name)
+			if at == "" && (empty || t.isAnother(p, came.born)) {
+				if at = t.wentTo(p, wait, since[was]); at == "" {
 					var over []string // (with nothing at the name it is as well removed)
-					if now != absent {
+					if !empty {
 						over = wait
 					}
 					at = t.cameTo(p, came, over)
@@ -794,6 +787,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 	}
 	for p, at := range moved {
+		if respelled[p] != "" {
+			continue // what is there goes out in its place, as at the name itself, or nothing does (whyCase)
+		}
 		// A file with its identity is at a name that waits: nothing else is it. Where
 		// only the content tells, for this Worker has not seen the file since it
 		// started, a new one that goes out with it is as good.

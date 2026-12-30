@@ -53,6 +53,30 @@ func ends(t *testing.T, what string, do func(), pipes ...string) {
 	}
 }
 
+// A listing is of a directory by its name in the scope, and of nothing that leads out of it. It
+// looks and changes nothing: the way of an application is not asked, which writes what it finds.
+func TestReport25AListingIsOfTheScopeAndAsksNobody(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	must23(t, errors.Join(os.MkdirAll(filepath.Join(dir, "scope/d/e"), 0o755), os.Mkdir(filepath.Join(dir, "scope/a"), 0o755)))
+	root, err := openRoot(filepath.Join(dir, "scope"))
+	must23(t, err)
+	defer root.Close()
+	for _, at := range []string{"", "/", "..", "../scope", "d/..", "d/../d", "./d", "d/", "d//e"} {
+		if names, err := (tree{root: root}).list(at); !errors.Is(err, fs.ErrInvalid) || names != nil {
+			t.Errorf("list(%q) is %v, %v", at, names, err)
+		}
+	}
+	way := &way{dir: "d/e", at: func(_ int, level, _ string, _ bool, _ string) error {
+		t.Errorf("the way is asked about %s", level)
+		return errUnproven
+	}}
+	names, err := (tree{root: root}).through(way).list("d")
+	if err != nil || len(names) != 1 || names[0].Name() != "e" {
+		t.Errorf("list is %v, %v", names, err)
+	}
+}
+
 // Whatever opens a name opens a pipe without waiting, also when nobody looked at the name
 // before: between a look and the opening it may have come.
 func TestReport25NothingWaitsToOpenAPipe(t *testing.T) {

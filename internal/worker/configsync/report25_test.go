@@ -204,6 +204,13 @@ func TestReport25WhatElseMayComeBetween(t *testing.T) {
 		r.sh("m", m)
 		r.looks(3)
 	}
+	waiting := func(r *row23, m os.FileMode) { // the same with m/d/h.md, which no revision has
+		r.wr("m/d/h.md", "HELD\n")
+		r.peer("q.md", "Q\n", "k.md", "K\n")
+		r.looks(3)
+		r.sh("m", m)
+		r.looks(3)
+	}
 	bin := func(r *row23) { r.wr("q.md", "\x00bin\n") }
 	outside := func(r *row23) { r.mv("q.md", "../x"); bin(r); r.looks(1) }
 	over := func(r *row23, to string) {
@@ -230,7 +237,9 @@ func TestReport25WhatElseMayComeBetween(t *testing.T) {
 			r.looks(2)
 			r.rm("q.md")
 		}, false},
+		{"into a directory where the record knows a file that waits, and no other", false, func(r *row23) { waiting(r, 0o300); r.mv("q.md", "m/d/q.md") }, true},
 		// What that costs: one question for each file.
+		{"price: removed beside a directory with one below it where a file waits", false, func(r *row23) { waiting(r, 0); r.rm("q.md") }, true},
 		{"price: removed beside a directory with one below it that the record knows", false, func(r *row23) { known(r, 0o300); r.rm("q.md") }, true},
 		{"price: the same, and it cannot be entered either", false, func(r *row23) { known(r, 0); r.rm("q.md") }, true},
 		{"price: removed while something is saved in the directory", false, func(r *row23) { closed(r); r.wr("m/t.md", "T\n"); r.rm("q.md") }, true},
@@ -251,6 +260,17 @@ func TestReport25WhatElseMayComeBetween(t *testing.T) {
 
 		// To a name that waits, and something else is at the old one.
 		{"it was outside as a look came by, and then over h.md", false, func(r *row23) { held(r); outside(r); r.mv("../x", "h.md"); r.looks(2); r.rm("q.md") }, true},
+		{"it was outside as a look came by, and is over h.md when the other is gone", false, func(r *row23) { held(r); outside(r); r.rm("q.md"); r.mv("../x", "h.md") }, true},
+		{"a look saw it by another name, which waits when the other is gone", false, func(r *row23) {
+			held(r)
+			r.mv("q.md", "n.md")
+			r.wr("n.md", "\x00in place\n")
+			bin(r)
+			r.looks(1)
+			l := r.ledger(r.personal)
+			must23(r.t, r.mark(r.personal, map[string]conflict{"n.md": {Base: absent, Mine: sha256Hex([]byte("\x00in place\n")), Theirs: absent}}, &l))
+			r.rm("q.md")
+		}, true},
 		{"it was outside as a look came by, and then beside h.md", true, func(r *row23) { held(r); outside(r); r.mv("../x", "H.md"); r.looks(2); r.rm("q.md") }, true},
 		{"saved by a rename, a look saw that, and then over h.md", false, func(r *row23) {
 			held(r)
@@ -964,6 +984,10 @@ func TestReport25WhatIsRememberedDoesNotGrowWithTheLooks(t *testing.T) {
 		r.rm(name("conflict", i))
 		_ = r.once()
 		r.rm(name("offline", i))
+		_ = r.once()
+	}
+	for i := range 4 * each { // and surveys that no file is asked about
+		r.wr("log.md", fmt.Sprintf("later %d\n", i))
 		_ = r.once()
 	}
 	last := r.syncer.last[r.personal.ID]

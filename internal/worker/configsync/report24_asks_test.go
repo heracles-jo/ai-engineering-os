@@ -553,7 +553,8 @@ func TestReport24AddAllBeforeALook(t *testing.T) {
 				if first {
 					r.cmd("mine", "k.md")
 				}
-				if r.cmd(map[bool]string{false: "add", true: "all"}[all], map[bool][]string{false: {"m/s.md"}}[all]...); len(r.errs) != 1 {
+				says := map[bool]string{true: "m/s.md is not added: no look has shown it yet"}[first && all] // (else m/s.md is not held yet)
+				if r.cmd(map[bool]string{false: "add", true: "all"}[all], map[bool][]string{false: {"m/s.md"}}[all]...); len(r.errs) != 1 || !strings.Contains(r.errs[0], says) {
 					t.Errorf("refused: %q", r.errs)
 				}
 				r.looks(2)
