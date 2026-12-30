@@ -2,8 +2,8 @@
  "note": "P1-003J의 비밀 검사 변경(branch agent/P1-003J-5, 구현: Claude Code)의 독립 리뷰의 장부다(ADR-036 적용 세부 5의 끝). 회차, reviewer, 번호, 심각도, 판정은 세 reviewer의 보고서에서 옮겼고 고치지 않았다. \"about\"은 작성자의 짧은 말이다: 재현하는 법은 적지 않는다. 회차 안의 순서와 번호는 reviewer마다 따로다. 보고서는 저장소에 없다. head와 range의 commit은 공개하지 않은 작업 commit이다: 무엇을 보았는지 가르는 데만 쓴다. 이 변경은 commit 하나로 올린다. 마지막으로 본 35c2112와 그 commit의 제품 code의 차이는 internal/configrepo/store.go의 함수 하나(fault)와 주석이고, 아무도 아직 리뷰하지 않았다. \"closed_by_reviewer\"는 낸 reviewer가 그 회차에 닫은 것, \"open\"은 고쳤지만 낸 reviewer가 보지 않은 것, \"registered\"는 backlog에 남긴 것이다. \"state\"는 ADR-035 보완의 일곱 상태 가운데 하나이고 심각도를 바꾸지 않는다. 이 장부는 16차 뒤에 보고서에서 만들었다: 회차마다 그때 적은 것이 아니다.",
  "tools": [
   {"reviewer": "Codex CLI", "tool": "Codex CLI 0.179.0", "model": "gpt-6.3-astra, effort high", "source": "그날들의 실행 기록"},
-  {"reviewer": "Claude reviewer (새 문맥)", "tool": "Claude Code의 새 문맥 subagent", "model": {"12차, 13차": "claude-opus-5-6", "그 밖의 회차": null}, "source": "실행 기록. None: 기록에서 찾지 못했다. 조정 agent가 채운다"},
-  {"reviewer": "Antigravity CLI", "tool": "Antigravity CLI(version은 기록에 없다)", "model": {"1차": "gemini-4-neon-xhigh", "그 밖의 회차": null}, "source": "실행한 script. None: 기록에서 찾지 못했다. 조정 agent가 채운다"},
+  {"reviewer": "Claude reviewer (새 문맥)", "tool": "Claude Code의 새 문맥 subagent", "model": {"12차, 13차": "claude-opus-5-6", "그 밖의 회차": "기록에 없다"}, "source": "실행 기록. 보고서에는 어느 회차에도 model의 이름이 없다"},
+  {"reviewer": "Antigravity CLI", "tool": "Antigravity CLI(version은 기록에 없다)", "model": {"1차": "gemini-4-neon-xhigh", "그 밖의 회차": "기록에 없다"}, "source": "1차를 실행한 script. 보고서와 log에는 어느 회차에도 model의 이름이 없다"},
   {"reviewer": "Codex의 열린 medium 다섯을 다시 판정하는 reviewer", "tool": null, "model": null, "source": "아직 하지 않았다. 판정과 함께 조정 agent가 채운다"}
  ],
  "rounds": [

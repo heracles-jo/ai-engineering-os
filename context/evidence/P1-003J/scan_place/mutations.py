@@ -20,12 +20,15 @@ SENT, PACK = PKG + "sent.go", "internal/configspec/pack.go"
 GATEWAY, PLANE = "internal/gateway/config.go", "internal/controlplane/auth.go"
 REST = "internal/controlplane/config.go"
 GIT = "internal/gitexec/gitexec.go"
+RESEND, SYNC = "internal/worker/configsync/resend.go", "internal/worker/configsync/sync.go"
 LOCK, LOCK_UNIX = "internal/dirlock/dirlock.go", "internal/dirlock/dirlock_unix.go"
 RUN = "TestARemoval|TestTheScan|TestAFull|TestAStart|TestTheSweep|TestOpen|TestTheTemporary|TestTheSelfTest|TestTheOwner|TestARecord|TestALink|TestASweep|TestALayout|TestNoSecret|TestAnError|TestWaiting|TestLayouts|TestNoDescriptor|TestATaken|TestOnlyTheDirectory|TestWhoStopped|TestRemoveEmpty|TestLock|TestNothingIsWritten|TestTheRoot|TestAFileGitleaks|TestTheLockIs|TestAText|TestManySuch|TestAFile|TestARule|TestASecret|TestTheLine|TestPieces|TestTheEnd|TestNames|TestAGitleaks|TestAPlace|TestWhatWas|TestTheTestKeys|TestWhatIsFound|TestNoOrdinary|TestOutOfTime|TestAFailedQuestion|TestWhatCannot|TestAWaiting|TestTheSameCommitSent|TestWhatWasChecked|TestWhatWaits|TestOneThat|TestACheck|TestWhatBecomes|TestTry|TestRestoreTwice|TestTheLockOf|TestARequest|TestAGitThat|TestALock|TestWhatIsSet|TestStagingIs|TestStagedCommits|TestTheRecord|TestWhatCould|TestAFailedPublication|TestTheSameCommitAgain|TestFailuresDo|TestAPublicationOf|TestAReadThat|TestADirectoryOfAnOlder|TestAFailureTakes|TestAGoodOne|TestANewerOne|TestAPack|TestARepositoryThat|TestASmallPack|TestAnother|TestTheAnswer|TestTheLargestDir|TestTheNextUpload|TestWhatIsPlaced|TestARecordOfAnother|TestNothingCan|TestNothingIsPlaced|TestAnAnswer|TestTheOldest|TestAnotherPolicy|TestARoom|TestReceiveRefuses|TestAMalformed|TestAFaultHere|TestWhatTheRepository|TestAQuestion|TestADamaged|TestRestoreChecks|TestOneUploadMends|TestNothingIsTaken|TestHowItIs|TestANewFile|TestTheTrial|TestAnAnswerAbout|TestACommitWith|TestItIsMended|TestWhatIsMended|TestNoGitRuns|TestAPublicationReads|TestAPublicationThat|TestWhatIsRefused|TestTheReader|TestWhatAnOlder|TestAReader|TestTheWorst|TestADelta|TestReadPack|TestTheEdges|TestWhatIsLeft|TestContents|TestARestored"
 # Of the packages that say why a scan could not be done, and that end it with the call.
 SAID = "TestPublishConfig|TestAFailureIsLogged|TestTheStoreStopsWithTheCall|TestAPublicationWithoutItsClient|TestTheAnswerWaitsForTheCheck"
 # Of git, and of the Worker, which asks it too.
 ASKED = "TestHowGitFailed|TestAGitThatIsKilled|TestAConflictStays"
+# Of what a Worker does when its publication fails.
+AGAIN = "TestAFaultOfTheServer|TestAFaultAfterARefusal|TestAfterAFault|TestAFailingWorker|TestTheSameCommit|TestWhatWasPublishedWithout"
 
 MUTANTS = [
     # Which directory, and that it is decided once.
@@ -417,6 +420,17 @@ MUTANTS = [
     ("a publication outlives its request", REST, "h.config.Publish(r.Context(), ", "h.config.Publish(context.WithoutCancel(r.Context()), "),
     ("a rollback outlives its request", REST, "h.config.Rollback(r.Context(), ", "h.config.Rollback(context.WithoutCancel(r.Context()), "),
     ("the answer to a publication has the time of an upload's bytes", REST, "(time.Now().Add(answerTimeout))\n\n	revision, replayed, err := h.config.Publish(", "(time.Now().Add(bundleTimeout))\n\n	revision, replayed, err := h.config.Publish("),
+    # What a Worker could not publish is sent again.
+    ("each try is a commit of its own", RESEND, "		return f.first\n", "		_ = f.first\n"),
+    ("a commit is the same for ever", RESEND, "s.began.Sub(f.first) < sameCommit {", "!f.first.IsZero() {"),
+    ("it is sent at the interval for ever", RESEND, "	if f.lasted >= steadyRetries {", "	if false {"),
+    ("it is rare from the first", RESEND, "	if f.lasted >= steadyRetries {", "	if true {"),
+    ("the wait grows without end", RESEND, "min(2*max(f.wait, s.retryAfter), slowestRetry)", "2 * max(f.wait, s.retryAfter)"),
+    ("a time without a network counts", RESEND, "	f.lasted += max(f.wait, s.retryAfter) + s.now().Sub(s.began)\n", "	f.lasted = s.began.Sub(s.firstTry(scopeID)) + s.retryAfter\n"),
+    ("a fault of the PC counts as the server's", RESEND, "	f := s.failed[scopeID]\n	f.said", "	s.notTaken(scopeID)\n	f := s.failed[scopeID]\n	f.said"),
+    ("how long it lasts is forgotten at the time", SYNC, "(len(lc.changes) == 0 && !lc.moving) {", "(len(lc.changes) == 0 && !lc.moving) || !s.began.Before(s.failed[sc.ID].until) {"),
+    ("other changes wait too", SYNC, "(len(sub.changes) > 0 && s.failed[sc.ID].said != said) || ", ""),
+    ("an answer leaves the wait behind", SYNC, "			} else {\n				delete(s.failed, sc.ID)\n", "			} else {\n"),
 ]
 
 
@@ -427,6 +441,8 @@ def what(source):
         return os.environ.get("TESTS", RUN), "./" + PKG, "./internal/dirlock"
     if source == GIT:
         return ASKED, "./internal/gitexec", "./internal/worker/configsync"
+    if source in (RESEND, SYNC):
+        return AGAIN, "./internal/worker/configsync"
     return SAID, "./internal/gateway", "./internal/controlplane"
 
 
@@ -458,7 +474,7 @@ def main():
     # Part of a label, for each argument: only the mutants with one of them.
     chosen = [m for m in MUTANTS if not sys.argv[1:] or any(a in m[0] for a in sys.argv[1:])]
     with tempfile.TemporaryDirectory() as work, concurrent.futures.ThreadPoolExecutor(int(os.environ.get("AT_ONCE", "3"))) as pool:
-        for source in (PLACE, GATEWAY):
+        for source in (PLACE, GATEWAY, RESEND):
             clause = "package " + source.split("/")[-2]
             state = run(work, "control", ("control", source, clause + "\n", clause + "\n"))[1]
             if state != "SURVIVED":

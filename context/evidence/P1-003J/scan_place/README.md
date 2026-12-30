@@ -470,7 +470,7 @@ database가 있어야 하는 `TestWhatTheRepositoryLostIsNotPublished`와 `TestW
 
 **Codex의 지적은 닫히지 않았다.** Codex가 끝까지 본 마지막은 14차다. 그 뒤의 것은 공급자의 정책에 막혔고 되풀이하거나 돌아가지 않았다. 형식으로 열린 것: medium R7-M1, R11-M1, R12-M3, R14-M1, R14-M2, low R7-L1, R14-L1, R14-L2. 소유자는 2026-12-30에 그 medium 다섯만, 이 수정에서만, Antigravity가 하나씩 다시 판정하게 했다. Codex의 지적과 심각도는 그대로 두고, 확인하지 못한 것은 BLOCKED로 남는다. 그 판정은 이 글을 쓸 때 아직 없다.
 
-**리뷰 16차 뒤에 바뀐 제품 code 하나. 아직 아무도 리뷰하지 않았다.** 게시하거나 게시할 때 다시 검사하는 동안 기다리던 commit이 치워지면 422 `unknown_commit`이었다. Worker는 그것을 거부로 알고 한 시간 동안 다시 보내지 않는다. main은 503이었다. 지금은 main처럼 5xx이고, 그다음에 물으면 422 `unknown_commit`이다(`store.go`의 `fault`). 먼저 test로 보았다: `TestWhatIsSentAgainIsPublishedOnce`의 "it is taken away as it is published"가 console과 Worker 둘 다 고치기 전의 code에서 실패한다. 앞의 답을 적어 두었던 test 둘(`TestAWaitingCommitIsTakenAwayDuringItsPublication`, `TestAWaitingCommitIsTakenAwayDuringItsCheck`)과 변형 셋을 고치고 변형 하나를 더했다. 고친 뒤에 변형 하나("a check does not say that the commit cannot be read")가 두 번 살아남아 빠진 물음을 찾았다: 다른 까닭(검사기의 실패)으로 재검사가 끝날 때에도 기다리던 commit을 열 수 없다고 말하는지를 아무도 보지 않았다. `TestAPublicationOfWhatCannotBeOpened`에 더했고 이제 검출된다.
+**리뷰 16차 뒤에 바뀐 제품 code 둘. 아직 아무도 리뷰하지 않았다.** 하나는 Worker가 실패한 게시를 다시 보내는 규칙이다(아래 "게시가 거듭 실패할 때"). 다른 하나: 게시하거나 게시할 때 다시 검사하는 동안 기다리던 commit이 치워지면 422 `unknown_commit`이었다. Worker는 그것을 거부로 알고 한 시간 동안 다시 보내지 않는다. main은 503이었다. 지금은 main처럼 5xx이고, 그다음에 물으면 422 `unknown_commit`이다(`store.go`의 `fault`). 먼저 test로 보았다: `TestWhatIsSentAgainIsPublishedOnce`의 "it is taken away as it is published"가 console과 Worker 둘 다 고치기 전의 code에서 실패한다. 앞의 답을 적어 두었던 test 둘(`TestAWaitingCommitIsTakenAwayDuringItsPublication`, `TestAWaitingCommitIsTakenAwayDuringItsCheck`)과 변형 셋을 고치고 변형 하나를 더했다. 고친 뒤에 변형 하나("a check does not say that the commit cannot be read")가 두 번 살아남아 빠진 물음을 찾았다: 다른 까닭(검사기의 실패)으로 재검사가 끝날 때에도 기다리던 commit을 열 수 없다고 말하는지를 아무도 보지 않았다. `TestAPublicationOfWhatCannotBeOpened`에 더했고 이제 검출된다.
 
 **소유자의 조건(2026-12-30, 결정 39 ■ 5)과 그것을 보는 test.** 조건의 칸은 소유자의 말이다. 원문은 PR #50과 함께 온다. 이름 뒤의 (db)는 PostgreSQL이 있어야 돈다.
 
@@ -480,7 +480,7 @@ database가 있어야 하는 `TestWhatTheRepositoryLostIsNotPublished`와 `TestW
 | "오류 응답 변경에 따른 재시도 및 중복 게시 영향 검증" | **새것** `TestWhatIsSentAgainIsPublishedOnce`(db): 넷(console, Worker, 되돌리기, Worker의 되돌리기) × 처음의 실패 넷(disk에 자리가 없다, git이 죽었다, 게시하는 동안 치워졌다, **게시되었는데 답이 오지 않았다**). 세 번 더 보내도 revision 하나, 감사 기록 하나다. 되돌리기의 commit은 기다리지 않으므로 치워지는 칸은 앞의 둘에만 있다. **새것** `TestAFaultOfTheServerIsNoRefusal`과 `TestWhatWasPublishedWithoutAnAnswerIsNotSentAgain`(Worker). 있던 것: `TestAFaultHereIsNotTheSenders`, `TestWhatIsRefusedIsNowhere`, `TestPublishIsIdempotent`(db), `TestPublishIsCompareAndSwap`(db), `TestWhatTheRepositoryLostOverHTTP`(db), `TestAPublicationThatFailedAndTheNextUpload`(db), `TestConfigErrors`, `TestAFailedPublicationWaitsForTheInterval`, `TestAnAnswerThatDidNotArrive`, `TestAnAnswerThatDidNotArriveAndAnotherPCWentOn` |
 | "기존 정상적인 정책 거부 동작 유지" | 있던 것: `TestReceiveRefuses`(main의 것에 `t.Parallel()`만 더했다), `TestUploadRefusesAndAudits`(db, main 그대로), `TestReceiveRefusesWhatIsNotOneCommit`, gateway의 `TestPublishConfig`, Worker의 `TestConfigSourcePublish`, `TestAFileTheControlPlaneRefuses`, `TestChangesRefusedAsAWhole` |
 
-**다시 보내기(Worker).** 5xx는 gRPC `Unavailable`이다. Worker는 바뀐 것을 그대로 두고 제 주기(기본 8초, 9.6초까지)마다 한 번 다시 보낸다. 횟수의 끝은 없고, 게시되거나 파일이 다시 바뀌거나 head가 움직이면 끝난다. 새 test는 주기 70번, 거부를 기억하는 한 시간을 넘겨서까지 보았다: 한 주기에 한 번이고, 거부로 적는 것이 없고, 탈이 걷히면 한 번 게시되고 다른 PC에 닿는다. 422는 전과 같다: 경로가 있으면 그 파일만 내용이 바뀔 때까지 빼고 나머지를 보내고, 없으면 그 변경 전체를 한 시간 뒤에 다시 보낸다. **처음 것이 실은 게시되었으면**: REST는 같은 `Idempotency-Key`에 그 revision을 답하고, Worker가 다시 보낸 것은 head가 움직여 거절되며, Worker는 head에서 제 commit을 알아보고 다시 보내지 않는다.
+**다시 보내기(Worker).** 5xx는 gRPC `Unavailable`이다. Worker는 바뀐 것을 그대로 두고 다시 보낸다: 5분쯤은 제 주기(기본 8초, 9.6초까지)마다, 그다음은 점점 드물게(아래 "게시가 거듭 실패할 때"). 횟수의 끝은 없고, 게시되거나 파일이 다시 바뀌거나 head가 움직이면 끝난다. 새 test는 거부를 기억하는 한 시간을 넘겨서까지 보았다: 거부로 적는 것이 없고, 탈이 걷히면 한 번 게시되고 다른 PC에 닿는다. 422는 전과 같다: 경로가 있으면 그 파일만 내용이 바뀔 때까지 빼고 나머지를 보내고, 없으면 그 변경 전체를 한 시간 뒤에 다시 보낸다. **처음 것이 실은 게시되었으면**: REST는 같은 `Idempotency-Key`에 그 revision을 답하고, Worker가 다시 보낸 것은 head가 움직여 거절되며, Worker는 head에서 제 commit을 알아보고 다시 보내지 않는다.
 
 **보고한 범위를 넘던 계약 변경 여섯**은 소유자가 2026-12-30에 승인했다([소유자 결정 40](../../../audits/2026-12-30_OWNER_DECISION_40.md) ■ 가, 17–69행의 조건 모두). 무엇인지와 조건마다 채운 곳은 ADR-014의 "승인된 계약 변경 여섯"과 "결정 40의 조건과 채운 곳"에 있다. 아래는 그 조건의 값이다.
 
@@ -493,12 +493,12 @@ database가 있어야 하는 `TestWhatTheRepositoryLostIsNotPublished`와 `TestW
 | REST 올리기 | client가 정한다(console은 부르지 않는다) | 받기 3분, 답 7분 | 차례 2분 + 검사 2분 | 답이 먼저 끊기지 않는다. client가 떠나면 멈춘다: 기다리거나 기다리지 않는다. 게시되는 것은 없다 |
 | REST 게시 | client가 정한다(console은 부르지 않는다) | **7분**(main 3분) | 재검사가 있으면 차례 2분 + 검사 2분. 그 밖에 같은 scope의 게시를 기다리는 시간에는 상한이 없다(main과 같다) | client가 떠나면 멈춘다. 7분이 지나면 HTTP/2는 멈추고 HTTP/1.1은 끝까지 한다. 답이 없으면 같은 key로 다시 묻는다 |
 | REST 되돌리기 | console 30초(main과 같다) | 7분(main과 같다) | **모두 합쳐 10분**(main은 끝이 없었다) | 보통 console이 먼저 떠나고, 그러면 멈춘다. 7분과 10분 사이에 끝난 것은 HTTP/1.1에서만 있을 수 있고 답이 없다: 같은 key면 그 revision을 답한다. console은 누를 때마다 새 key를 만든다: head가 이미 움직였으므로 409이거나, 새 head에서는 되돌릴 것이 없다는 422다 |
-| Worker의 게시(gRPC, WSS) | Worker 5분 | gateway 2분 | 위 REST 게시와 같은 일이지만 2분에 끊긴다 | **늘 gateway가 먼저다.** 끊으면 저장소의 일도 멈춘다. 7분은 이 길에 닿지 않는다. Worker는 거부가 아닌 실패로 알고 제 간격에 다시 보낸다 |
+| Worker의 게시(gRPC, WSS) | Worker 5분 | gateway 2분 | 위 REST 게시와 같은 일이지만 2분에 끊긴다 | **늘 gateway가 먼저다.** 끊으면 저장소의 일도 멈춘다. 7분은 이 길에 닿지 않는다. Worker는 거부가 아닌 실패로 알고 다시 보낸다(5분쯤은 제 간격에, 그다음은 드물게) |
 | Worker의 되돌리기 명령 | 3분 | gateway 2분 | 2분에 끊긴다. 10분은 이 길에 닿지 않는다 | 명령은 스스로 다시 하지 않는다. 되었을 수 있고, 다시 실행하면 되돌릴 것이 없다고 답한다([ADR-017](../../../../docs/adr/ADR-017.md)의 승인된 한계 12) |
 | Worker의 묻기, 받기, 새 revision 기다리기 | 30초, 3분, 1분 | gateway 2분(기다리기는 약 20초에 답한다) | — | 바꾸지 않았다 |
 | 브라우저 서버의 기본값 | — | header 5초, 읽기 15초, 쓰기 30초, 쉬는 연결 60초 | — | 바꾸지 않았다. 위의 올리기, 게시, 되돌리기는 이것을 제 값으로 바꾸고, 읽기 15초와 쓰기 30초가 지나도 그 요청은 끝나지 않는다 |
 
-검사 안의 시간(gitleaks 한 번 60초, git 한 번 30초, 차례 2분, 검사 2분)도 main과 같다. **서버가 아주 바쁘면** 차례 2분과 검사 2분이 gateway의 2분을 넘을 수 있다: 그때 Worker의 게시는 되지 않고 간격마다 다시 시도된다. main과 같다.
+검사 안의 시간(gitleaks 한 번 60초, git 한 번 30초, 차례 2분, 검사 2분)도 main과 같다. **서버가 아주 바쁘면** 차례 2분과 검사 2분이 gateway의 2분을 넘을 수 있다: 그때 Worker의 게시는 되지 않고 다시 시도된다. 거기까지는 main과 같다. 이제는 5분쯤 뒤부터 드물게 시도하므로 바쁜 서버에 검사를 덜 얹는다.
 
 | 어느 때에 | 결과 | test |
 |---|---|---|
@@ -522,7 +522,30 @@ database가 있어야 하는 `TestWhatTheRepositoryLostIsNotPublished`와 `TestW
 | 게시한 뒤에 기다리던 것을 치우는 것 | `TestPublishSignsAndRecords`, `TestRollbackIsIdempotent`, `TestConcurrentRollbacksHaveOneWinner`가 실패한다. 두 번째 revision은 생기지 않는다: 첫 줄이 막는다 | test가 있다. 다만 두 번째 revision을 막는 것은 아니다: 두 비교와 함께 없앤 실행에서도 막은 것은 database뿐이었다 |
 | `Idempotency-Key`에 적어 둔 답 | 없애지 않았다(고치지 않은 `internal/tenant`) | 위의 넷을 모두 없애도 같은 key(Worker는 같은 commit)의 두 번째는 같은 revision을 들었다. 보는 것은 `TestPublishIsIdempotent`, `TestRollbackIsIdempotent`다 |
 
-**남는 것 하나(main과 같다).** Worker는 다시 보낼 때마다 commit을 새로 만든다. 받아들인 뒤의 게시가 거듭 실패하면(database가 없는 때) 그 commit들이 여덟 자리를 쓰고, 상한의 규칙(결정 1)이 가장 오래 기다린 것을 잊는다: 다른 client가 올려 둔 것일 수 있다. 그것을 게시하면 422 `unknown_commit`이고 다시 올리면 된다. 게시된 것은 잃지 않는다.
+#### 게시가 거듭 실패할 때 (결정 40의 50행과 51행)
+
+main의 Worker는 실패한 게시를 끝까지 간격마다, 시도마다 새 commit으로 보냈다. 이 변경 뒤에는 그 시도가 더 잦다: main이 한 번에 게시했거나 한 시간 동안 거부로 기억하던 것 가운데 일부가 5xx가 되었다. 시도마다 gitleaks가 두 번 돌고, 올리기는 되고 게시만 안 되는 때에는 새 commit들이 1분 남짓에 여덟 자리를 채워 다른 client가 올려 둔 것을 밀어낸다. 그래서 Worker의 규칙 둘을 바꿨다([ADR-034](../../../../docs/adr/ADR-034.md) 결정 5의 2026-12-30 글. code는 `internal/worker/configsync/resend.go`). 저장 형식은 바뀌지 않았다: 시각과 기다림은 memory에만 있다.
+
+| test의 시계로 잰 것 | 보낸 횟수 | 기다림 |
+|---|---|---|
+| 처음 6분쯤(376초) | 48 | 8초씩 |
+| 그다음 7분쯤 | 5 | 16, 32, 56, 104, 208초 |
+| 그 뒤 | 5분에 하나 | 296초씩 |
+| 한 시간 합 | 62 (main의 규칙이면 451) | |
+
+게시가 바로 실패할 때의 값이다. 실패하기까지 오래 걸리면 그 시간도 5분에 세므로 더 일찍 드물어진다.
+
+| 물음 | 결과 | test |
+|---|---|---|
+| 끝난 뒤 언제 게시되는가 | 1분 이어진 것은 다음 간격. 20분 이어진 것은 5분 안. 파일을 고치거나 새로 만들거나 Worker를 다시 띄우면 두 간격 안이다(하나는 바뀐 것을 확인한다). 게시된 뒤의 다음 실패는 다시 간격마다다 | `TestAfterAFault` |
+| 연결이 10분 끊긴 뒤 | 다음 간격. 확인은 head를 먼저 묻고, 거기서 실패한 확인은 세지 않는다. 게시하던 중에 끊긴 것도, 돌아온 뒤 두 번 더 실패한 것도 같다(그 두 번도 간격마다다) | 같은 test |
+| 오래 실패한 뒤에 서버가 거부하고, 한 시간 뒤 다시 보낼 때 또 실패한다 | 간격부터다: 거부도 답이다 | `TestAFaultAfterARefusal` |
+| 이 PC의 git이 20분 동안 죽는다 | 다음 간격. 서버의 실패가 아니므로 세지 않는다 | 같은 test |
+| 자리 | 실제 저장소(gitleaks까지)에 10분 동안 열다섯 번 넘게 보내고 게시는 모두 실패했다: 모두 같은 commit이고 한 자리이며, 먼저 와 있던 다른 PC의 commit이 그대로 기다린다. 끝나면 그 commit이 게시된다 | `TestAFailingWorkerTakesOnePlace` |
+| 한 시간 | 같은 commit은 50분까지만 보낸다. 올리기와 게시 사이에 한 시간이 지나면 gateway의 답이 `NotFound`이고 Worker가 그것을 한 시간 동안 거부로 기억하기 때문이다 | `TestTheSameCommitIsNotSentForAnHour` |
+| 몇 번 실패한 뒤의 시도가 게시되었는데 답이 오지 않는다 | 같은 commit이고 revision은 하나다. Worker는 head에서 제 commit을 알아보고 다시 보내지 않는다 | `TestWhatWasPublishedWithoutAnAnswerIsNotSentAgain`, 서버 쪽은 `TestWhatIsSentAgainIsPublishedOnce` |
+
+**남는 것.** (1) 횟수의 끝은 없다. (2) 오래 실패한 서버를 고친 뒤 저장이 다른 PC에 닿기까지 5분쯤 더 걸릴 수 있다. (3) head에는 답이 오고 큰 요청만 끊기는 연결은 서버의 실패와 가리지 못한다: 게시의 실패로 센다. (4) 실패하는 동안 파일이 거듭 달라지면 달라진 것마다 새 commit이고 간격도 처음부터다. 그런 PC나 실패하는 PC 여럿이 한 scope의 여덟 자리를 채우면 가장 오래 기다린 것이 잊힌다: 그것을 게시하면 422 `unknown_commit`이고 다시 올리면 된다. 게시된 것은 잃지 않는다.
 
 **다시 보내기를 말하는 글.** openapi, CONTRACTS, ADR-014·017, RECOVERY, THREAT_MODEL의 문장을 main과 하나씩 대조했다. 멱등성을 말하는 문장 가운데 달라진 것은 올리기의 하나다("같은 답을 준다"가 "다시 보내도 안전하다"가 되었다). `Idempotency-Key`의 절(CONTRACTS, ADR-012)과 그 구현(`internal/tenant`)은 main과 byte까지 같다.
 
@@ -569,7 +592,18 @@ database가 있어야 하는 `TestWhatTheRepositoryLostIsNotPublished`와 `TestW
 | Linux, `configrepo`의 통합 test(processor 넷, 옆에 PostgreSQL, `TestBackupRestore` 없이) | 290개 통과, 11개 건너뜀, 0개 실패, 246초(load 32–81). 앞의 두 실행은 container에 저장소를 잘못 붙여 9개가 실패했다(저장소의 자리를 찾지 못했다). 그것을 고친 실행이다 |
 | 변형([mutations.txt](mutations.txt)) | 바뀐 답과 link의 변형 8 가운데 7 검출, 물음을 더한 뒤 8. 부르는 쪽이 떠나는 것의 변형 5 가운데 5. database가 있어야 하는 것 3 가운데 3(하나는 제 test가 본다) |
 
-**돌리지 않은 것.** CI, Windows에서의 실행(`NOT_VERIFIED`), 전원이 꺼지는 것(`NOT_VERIFIED`), 장비 두 대 사이, 변형 366개 전부(바뀐 것만 돌렸다), 새 test가 모두 들어온 tree에서의 통합 test 전체(위의 나눠 돌린 것이 그것을 대신한다).
+**Worker의 규칙을 바꾼 뒤에 돌린 것 (2026-12-30, Mac 1, processor 넷까지).** 바뀐 제품 code는 `internal/worker/configsync`뿐이므로 그것과 그것을 쓰는 것만 돌렸다. 위의 표는 그 앞의 tree의 값이고, 다른 package의 code는 그 뒤에 바뀌지 않았다.
+
+| 무엇 | 결과 |
+|---|---|
+| gofmt, `go vet`(darwin/arm64, linux/amd64, linux/arm64, windows/amd64, `integration`이 있을 때와 없을 때), 닿은 package | 통과 |
+| `worker/configsync` 182, `worker` 97, `cmd/worker` 14 | 293개 통과, 0개 실패, 454초(load 22–65) |
+| `worker/configsync` `-race` | 182개 통과, 0개 실패, 867초(load 65–80) |
+| Worker가 도는 통합 test(`controlplane`의 넷) | 4개 통과, 267초(load 27–80) |
+| Linux(Compose의 image, network 없이) | `worker/configsync` 177(5개 건너뜀), `worker` 97, 0개 실패, 212초 |
+| 변형([mutations.txt](mutations.txt)) | 새 규칙의 변형 10 가운데 9 검출. 물음 둘을 더한 뒤 10 |
+
+**돌리지 않은 것.** CI, Windows에서의 실행(`NOT_VERIFIED`), 전원이 꺼지는 것(`NOT_VERIFIED`), 장비 두 대 사이, 변형 376개 전부(바뀐 것만 돌렸다), 새 test가 모두 들어온 tree에서의 통합 test 전체(위의 나눠 돌린 것이 그것을 대신한다).
 
 ### 임시 directory의 자리
 [worst_space.py](worst_space.py)가 한도에서 셈한 가장 큰 값과 [linux.txt](linux.txt)의 잰 값(넷을 동시에, MiB):

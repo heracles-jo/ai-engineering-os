@@ -237,8 +237,9 @@ type Syncer struct {
 	// (ADR-034, decision 5). Another look, for a hint say, applies what
 	// is new but does not send them again before then.
 	failed map[string]failedProposal
-	// retryAfter is that time. New makes it the least interval of Run
-	// (80% of it); only tests that call Once themselves set it to zero.
+	// retryAfter is that time, until it lasts (resend.go). New makes it the
+	// least interval of Run (80% of it); only tests that call Once
+	// themselves set it to zero.
 	retryAfter time.Duration
 	// confirmAge is that age. New makes it the quiet time of Run, and Run
 	// sets it to its own; only tests that call Once themselves set it to
@@ -679,19 +680,21 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// the rest keeps changing, those alone (settled).
 		sub := lc.only(s.settled(sc.ID, l, lc, current))
 		said := statementOf(l.GitCommit, sub.changes)
-		// Forgotten at its time, or when something else may be sent:
-		// not when nothing may be, for a moment.
-		if f, ok := s.failed[sc.ID]; ok && ((len(sub.changes) > 0 && f.said != said) || !s.began.Before(f.until)) {
+		// Forgotten when something else may be sent, or nothing is left
+		// to: not at its time, and not when nothing may be, for a moment.
+		if (len(sub.changes) > 0 && s.failed[sc.ID].said != said) || (len(lc.changes) == 0 && !lc.moving) {
 			delete(s.failed, sc.ID)
 		}
-		if _, waits := s.failed[sc.ID]; current && len(sub.changes) > 0 && !waits {
+		if current && len(sub.changes) > 0 && !s.began.Before(s.failed[sc.ID].until) {
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
 			if err != nil && became.ID == "" && ctx.Err() == nil {
 				// Not sent: the Control Plane could not be reached, or an
 				// operation of this look ran out of its own time (its
 				// deadline, not the Worker's). Not before the interval
 				// again.
-				s.failed[sc.ID] = failedProposal{said: said, until: s.began.Add(s.retryAfter)}
+				s.sendLater(sc.ID, said)
+			} else {
+				delete(s.failed, sc.ID)
 			}
 			switch {
 			case err == nil && became.ID != "":
@@ -1166,14 +1169,6 @@ func (s *Syncer) send(ctx context.Context, report Report) error {
 	return nil
 }
 
-// failedProposal is a publication that failed: the statement of its
-// changes, on the revision they were made on, and when it may be sent
-// again.
-type failedProposal struct {
-	said  string
-	until time.Time
-}
-
 // failure is what the log said of a revision that was not applied: which
 // revision, by which rule, and for a failure that is no judgement of the
 // revision, of which class.
@@ -1277,6 +1272,7 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	answer, err := s.o.Source.Publish(ctx, l.ScopeID, l.RevisionID, made.bundle)
 	switch {
 	case err != nil:
+		s.notTaken(l.ScopeID)
 		return Revision{}, fmt.Errorf("configsync: publish: %w", err)
 	case answer.Revision != nil:
 		s.log.Info("changes were published", "scope", l.ScopeID, "seq", answer.Revision.Seq, "changes", len(lc.changes))

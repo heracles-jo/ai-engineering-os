@@ -115,6 +115,7 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 | `ResourceExhausted` | 너무 자주 불렀다. 같은 인증서로 대기·다운로드·게시(rollback 포함) 중 같은 종류의 요청이 겹쳤다. message가 64 KiB를 넘는다 | 다음 주기에 다시. `AwaitConfig`의 것만 다르다: 1초 뒤에 다시 부르고, 연달아 세 번째 거절부터 다음 주기를 기다린다(ADR-034 결정 3: 앞의 대기를 끝낸 직후에는 서버가 자리를 아직 비우지 않았을 수 있다) |
 | `Unavailable` | gateway가 지금 읽거나 쓸 수 없다 | 다음 주기에 다시 |
 
+- 표의 "다음 주기에 다시"는 `PublishConfig`가 거듭 실패하면 5분쯤까지다. 그다음 Worker는 점점 드물게, 길어야 5분에 한 번 보낸다. 같은 변경은 같은 commit으로 보낸다([ADR-034](../docs/adr/ADR-034.md) 결정 5의 2026-12-30 글).
 - REST `listWorkers`의 Worker마다 `config`(선택)가 붙는다: scope별로 `status`, `appliedRevisionId`·`appliedSeq`, 실패했으면 `failedRevisionId`·`reasonCode`, `driftCount`, `pendingCount`, `conflictCount`, `unsyncedCount`, 충돌이 있으면 `conflicts`(`path`, `baseSha256`, `mineSha256`, `theirsSha256`; 최대 50개), `reportedAt`. Worker가 보고한 것이고, 읽는 사람이 볼 수 있는 scope의 것만 있다(구성원 개인 scope의 충돌 경로는 본인만 본다). 설정 저장소가 없는 서버와 아직 보고하지 않은 Worker에는 이 필드가 없다. 세 count는 0.9.0에서 필수 필드로 더해졌다(응답 필드의 추가).
 - 아직 없는 것: head가 바뀌었다는 알림. 이 RPC는 직접 gRPC와 WSS(P1-001C, 아래 "Worker 전송") 모두로 부른다.
 

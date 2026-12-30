@@ -449,3 +449,22 @@ a publication that failed takes away what waits: detected TestARequestThatIsGive
 a publication goes on without its client: detected TestARequestThatIsGivenUp (16 cases)
 the head is not compared: SURVIVED TestARequestThatIsGivenUp and TestWhatIsSentAgainIsPublishedOnce, detected TestPublishIsCompareAndSwap
 2 of 2, and the third by its own test. What stands against a second revision, taken away one by one and together: second_revision.txt
+
+== a publication that fails again and again (2026-12-30, Mac 1): the Worker's rules, resend.go, sync.go and propose.go
+control: pass
+each try is a commit of its own: detected TestAFailingWorkerTakesOnePlace TestTheSameCommitIsNotSentForAnHour TestWhatWasPublishedWithoutAnAnswerIsNotSentAgain
+a commit is the same for ever: detected TestTheSameCommitIsNotSentForAnHour
+it is sent at the interval for ever: detected TestAFaultOfTheServerIsNoRefusal
+it is rare from the first: detected TestAFailingWorkerTakesOnePlace TestAFaultOfTheServerIsNoRefusal TestAfterAFault TestWhatWasPublishedWithoutAnAnswerIsNotSentAgain
+the wait grows without end: detected TestAFaultOfTheServerIsNoRefusal TestTheSameCommitIsNotSentForAnHour
+a time without a network counts: detected TestAFaultOfTheServerIsNoRefusal
+a fault of the PC counts as the server's: detected TestAFailingWorkerTakesOnePlace TestAFaultOfTheServerIsNoRefusal TestAfterAFault
+how long it lasts is forgotten at the time: detected TestAFailingWorkerTakesOnePlace TestAFaultOfTheServerIsNoRefusal TestTheSameCommitIsNotSentForAnHour TestWhatWasPublishedWithoutAnAnswerIsNotSentAgain
+other changes wait too: detected TestAfterAFault
+what was published leaves its wait behind: SURVIVED
+9/10 detected. The last one is called "an answer leaves the wait behind" now: what only that line does is after a refusal, and no test
+asked it. "a time without a network counts" was seen by the pace alone. After a test and a case of a test were added, the two again:
+control: pass
+a time without a network counts: detected TestAFaultOfTheServerIsNoRefusal TestAfterAFault
+an answer leaves the wait behind: detected TestAFaultAfterARefusal
+2/2 detected
