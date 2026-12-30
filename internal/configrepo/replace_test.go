@@ -795,7 +795,7 @@ func TestNothingCanBeRenamed(t *testing.T) {
 		staging := s.stagingDir(testKey)
 		when(t, s, "mend", "", func(string) {
 			for _, dir := range []string{staging, filepath.Join(staging, w.staged.Commit), s.stagedObjects(testKey, w.staged.Commit), filepath.Join(s.stagedObjects(testKey, w.staged.Commit), "pack")} {
-				if err := os.Chmod(dir, 0o500); err != nil {
+				if err := os.Chmod(dir, 0o500); err != nil && !errors.Is(err, fs.ErrNotExist) { // no pack directory yet
 					t.Error(err)
 				}
 			}
@@ -896,14 +896,8 @@ func TestNothingIsPlacedBesideWhatDoesNotGo(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	listed := false
-	when(t, s, "list", staging, func(string) { listed = true })
-	s.now = func() time.Time {
-		if listed { // its name is known, and nothing is there under it
-			_ = os.Rename(filepath.Join(staging, name(0)), filepath.Join(staging, "elsewhere"))
-		}
-		return at.Add(time.Minute)
-	}
+	refused.Store(filepath.Join(staging, name(0)), true)
+	s.now = fixedClock(at.Add(time.Minute))
 	work := filepath.Join(t.TempDir(), "work")
 	other := aCommit(t, s, work, 1)
 	if st, err := s.wait(context.Background(), testKey, &room{work: work, free: func() {}}, Staged{Commit: other, PolicyVersion: PolicyVersion}); err == nil {

@@ -161,7 +161,8 @@ func NewService(db tenant.Beginner, policy authz.Policy, store *Store, signer *S
 }
 
 // logTrimmed says how many waiting commits the sweeps set aside because more
-// waited than may: an older server, or one that was killed, left them.
+// waited than may: an older server, or one that was killed, left them. How many
+// the last sweep could not move away. And that one could not be put back (undo).
 func (s *Service) logTrimmed() {
 	s.store.mu.Lock()
 	defer s.store.mu.Unlock()
@@ -169,6 +170,14 @@ func (s *Service) logTrimmed() {
 		s.log.Warn("waiting commits beyond the limit were set aside", "scope", scope, "count", count)
 	}
 	clear(s.store.trimmed)
+	for scope, count := range s.store.stuck {
+		s.log.Warn("waiting commits that are over could not be moved away", "scope", scope, "count", count)
+	}
+	clear(s.store.stuck)
+	for scope, count := range s.store.kept {
+		s.log.Error("a waiting commit was changed while it was mended, and could not be put back", "scope", scope, "count", count)
+	}
+	clear(s.store.kept)
 }
 
 // canPublish is the rule of ADR-014: one's own scope is one's own, and the

@@ -397,7 +397,7 @@ func TestOneUploadMendsEveryForm(t *testing.T) {
 type brought struct {
 	objects string
 	modes   map[string]fs.FileMode
-	is      string
+	is      map[string]string
 	staged  Staged
 }
 
@@ -714,8 +714,8 @@ func TestANewFileDoesNotCome(t *testing.T) {
 						}
 					}
 				})
-				if _, err := w.again(s); err == nil || violationsOf(err) != nil {
-					t.Errorf("answered %v", err)
+				if _, err := w.again(s); !errors.Is(err, fs.ErrNotExist) || violationsOf(err) != nil {
+					t.Errorf("answered %v, which does not say why", err)
 				}
 				is := looksLike(objects)
 				for name, raw := range was {
@@ -801,6 +801,40 @@ func TestWhatCannotGoDoesNotAddUp(t *testing.T) {
 			}
 			still(s).step = func(string, string) {}
 			if _, err := w.again(s); err != nil || inFiles(t, objects) != whole {
+				t.Errorf("sent again: %v", err)
+			}
+		})
+	}
+}
+
+// What waits cannot be published, and something in it cannot be moved. The new
+// files stay all the same, so one upload is enough to publish it.
+func TestTheNewOnesStayBesideWhatCannotGo(t *testing.T) {
+	t.Parallel()
+	w := aWaitingScope(t)
+	for _, form := range forms {
+		t.Run(form, func(t *testing.T) {
+			t.Parallel()
+			s := w.inForm(t, form, false)
+			if form == "all is a file" || w.publishes(photo(t, s)) == nil {
+				return // it is placed anew and not mended, or can be published
+			}
+			stuck := filepath.Join(w.placeIn(s), "zz")
+			when(t, s, "synced", "", func(string) {
+				if err := os.WriteFile(stuck, nil, 0o600); err != nil {
+					t.Error(err)
+				}
+			})
+			refused.Store(stuck, true)
+			if _, err := w.again(s); !errors.Is(err, fs.ErrPermission) || violationsOf(err) != nil {
+				t.Errorf("answered %v", err)
+			}
+			if err := w.publishes(photo(t, s)); err != nil {
+				t.Errorf("published: %v", err)
+			}
+			still(s).step = func(string, string) {}
+			refused.Delete(stuck)
+			if _, err := w.again(s); err != nil || inFiles(t, w.placeIn(s)) != inFiles(t, w.objects()) {
 				t.Errorf("sent again: %v", err)
 			}
 		})
@@ -999,7 +1033,7 @@ func TestTheTrialLeavesNothing(t *testing.T) {
 					when(t, s, "have", "", func(string) { cancel() })
 				}
 				is, err := s.tried(ctx, view{gitDir: s.repoDir(testKey)}, work, w.staged)
-				if want, _ := contents(w.objects()); (err == nil) != good || violationsOf(err) != nil || good && is != want {
+				if want, _ := contents(w.objects()); (err == nil) != good || violationsOf(err) != nil || good && !maps.Equal(is, want) {
 					t.Errorf("%q, %v", is, err)
 				}
 				if fmt.Sprint(looksLike(s.root)) != fmt.Sprint(was) {
@@ -1196,7 +1230,7 @@ func TestContentsReadsThroughNoLink(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if is, err := contents(objects); is != "" || !errors.Is(err, errALink) {
+				if is, err := contents(objects); is != nil || !errors.Is(err, errALink) {
 					t.Errorf("answered %q, %v", is, err)
 				}
 			})

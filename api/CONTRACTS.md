@@ -101,7 +101,7 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 - `PublishConfig`: bundle은 `uploadConfigBundle`이 받는 것과 같은 형식이고 **같은 검사**를 거친다(위 "설정 저장소"의 규칙 id). commit의 부모는 `expected_parent_id`인 revision의 commit이어야 하고, 그 revision이 지금 head여야 한다: 아니면 bundle을 읽지 않고 `parent_mismatch`를 답한다(Worker는 새 head를 받아 다시 만든다). 게시는 주인의 이름으로 기록되고(`createdBy`) 감사 기록에 Worker id가 붙는다. message 하나는 64 KiB까지(Worker는 32 KiB 조각으로 보낸다), bundle 전체는 16 MiB까지. 이미 게시된 commit을 다시 보내면 `parent_mismatch`다(그 commit이 head다). 거부의 `path`는 revision의 경로 규칙이 허락하는 길이(400 byte)까지 그대로 싣는다: Worker가 그 경로로 뺄 파일을 찾는다.
 - `ListConfigRevisions`: 주인이 읽을 수 있는 scope(개인, 공용)의 이력이다. Worker는 따르는 동안 이 RPC를 부르지 않는다: `aeos-worker config history`가 부른다.
 - `RollbackConfig`: REST의 `rollbackConfig`와 같은 일을 한다(같은 compare-and-swap, 같은 검사, 같은 서버가 만든 commit). **주인의 개인 scope만** 되돌린다: 공용 scope는 주인이 owner·admin이어도 `PermissionDenied`다. Worker는 내용을 보내지 않는다(순번만). revision은 주인의 이름으로 기록되고 감사 기록 `config.rolled_back`에 Worker id가 붙는다. `aeos-worker config rollback --to <순번>`이 부른다: 명령은 `ListConfig`로 head를 읽어 `expected_parent_id`로 보낸다. 그런 순번이 없으면 `NotFound`다.
-- 상한: 인증서 하나당 10초에 40번. `FetchConfig`는 인증서 하나에 동시에 하나, gateway 전체에 동시에 넷(넘으면 자리를 기다린다). 호출 하나는 2분(자리를 기다리는 데 2분, 얻은 뒤 다시 2분)을 넘으면 stream이 끊긴다. `PublishConfig`와 `RollbackConfig`는 합쳐서 인증서 하나에 동시에 하나(겹치면 `ResourceExhausted`), 2분.
+- 상한: 인증서 하나당 10초에 40번. `FetchConfig`는 인증서 하나에 동시에 하나, gateway 전체에 동시에 넷(넘으면 자리를 기다린다). 호출 하나는 2분(자리를 기다리는 데 2분, 얻은 뒤 다시 2분)을 넘으면 stream이 끊긴다. `PublishConfig`와 `RollbackConfig`는 합쳐서 인증서 하나에 동시에 하나(겹치면 `ResourceExhausted`)다. `PublishConfig`는 bundle을 받는 데 2분, 다 받은 뒤 검사하고 게시하는 데 다시 2분이다. `RollbackConfig`는 모두 2분이다.
 - gRPC status:
 
 | status | 뜻 | Worker가 할 일 |

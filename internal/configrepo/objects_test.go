@@ -153,6 +153,21 @@ func TestAPublicationOfWhatCannotBeOpened(t *testing.T) {
 	if err := checkAgain(s, w.staged.Commit); telemetry.Class(err) != telemetry.CodeStoreUnreadable || errors.Is(err, fails) {
 		t.Errorf("checked again as the scanner fails: %v", err)
 	}
+	// Not when the call was given up or its time is over: that is why it ended.
+	for _, ended := range []error{context.Canceled, context.DeadlineExceeded, telemetry.WithCode(ErrScanner, telemetry.CodeScanTimeout)} {
+		still(s).scanner = scannerFunc(func(string) ([]finding, error) { return nil, errors.Join(ended, os.Chmod(packs[0], 0)) })
+		if err := os.Chmod(packs[0], 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := checkAgain(s, w.staged.Commit); !errors.Is(err, ended) || telemetry.Class(err) == telemetry.CodeStoreUnreadable {
+			t.Errorf("checked again until %v: %v", ended, err)
+		}
+	}
+	given, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := s.Promote(given, testKey, w.staged); !errors.Is(err, context.Canceled) || telemetry.Class(err) == telemetry.CodeStoreUnreadable {
+		t.Errorf("given up: %v", err)
+	}
 }
 
 // Git index-pack refuses a good pack. Whatever it says, that it says of a bad one

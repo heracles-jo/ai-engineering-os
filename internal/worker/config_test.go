@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -40,8 +41,10 @@ type configStore struct {
 	states  []configrepo.WorkerState
 	// by is the certificate each state came with, in the same order.
 	by [][32]byte
-	// publications are the commits Workers sent that became revisions.
+	// publications are the commits Workers sent that became revisions, and
+	// received all they sent.
 	publications []string
+	received     []string
 	// refuse, when set, is what a publication or a rollback is answered
 	// with.
 	refuse error
@@ -195,6 +198,10 @@ func (c *configStore) WorkerPublish(_ context.Context, p configrepo.WorkerPeer, 
 	if err != nil {
 		return configrepo.Revision{}, err
 	}
+	header, _, _ := bytes.Cut(raw, []byte("\n\n"))
+	lines := strings.Split(string(header), "\n")
+	commit, _, _ := strings.Cut(lines[len(lines)-1], " ")
+	c.received = append(c.received, commit)
 	if c.refuse != nil {
 		return configrepo.Revision{}, c.refuse
 	}
@@ -214,9 +221,6 @@ func (c *configStore) WorkerPublish(_ context.Context, p configrepo.WorkerPeer, 
 		if head != parent {
 			return configrepo.Revision{}, configrepo.ErrParentMismatch
 		}
-		header, _, _ := bytes.Cut(raw, []byte("\n\n"))
-		lines := strings.Split(string(header), "\n")
-		commit, _, _ := strings.Cut(lines[len(lines)-1], " ")
 		file := filepath.Join(c.t.TempDir(), "sent.bundle")
 		if err := os.WriteFile(file, raw, 0o600); err != nil {
 			return configrepo.Revision{}, err
@@ -557,6 +561,52 @@ func TestRunFollowsAgainAfterReconnecting(t *testing.T) {
 	_, fetches, _ := store.counts()
 	if fetches != 2 {
 		t.Errorf("fetched %d times for two revisions", fetches)
+	}
+	r.stop()
+}
+
+// Changes that could not be published are the same commit on the next stream.
+func TestRunSendsTheSameCommitAfterReconnecting(t *testing.T) {
+	store := newConfigStore(t)
+	p := startConfigPlaneWithLease(t, store, 2*time.Minute)
+	base := store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
+	dir := filepath.Join(t.TempDir(), "sync")
+	r := start(t, p.enroll(), followWithoutHeartbeats(dir, 400*time.Millisecond))
+	waitForLogged(t, r, "the first revision reported", func() bool {
+		return store.said(func(st configrepo.WorkerState) bool {
+			return st.AppliedRevisionID == base.ID && st.Status == configrepo.StateApplied
+		})
+	})
+	received := func() []string {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		return slices.Clone(store.received)
+	}
+	fails := func(err error) {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		store.refuse = err
+	}
+	fails(errors.New("the store cannot be read"))
+	if err := os.WriteFile(filepath.Join(dir, "personal", "notes.md"), []byte("v2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	waitForLogged(t, r, "a publication that fails", func() bool { return len(received()) > 0 })
+	first := time.Now()
+	p.stop()
+	waitForLogged(t, r, "the Worker to notice", func() bool { return strings.Count(r.logs.String(), "connecting again") >= 1 })
+	n := len(received())
+	time.Sleep(time.Until(first.Add(1100 * time.Millisecond))) // a commit made now has another date
+	p.serveSame()
+	waitForLogged(t, r, "another try", func() bool { return len(received()) > n })
+	fails(nil)
+	waitForLogged(t, r, "its publication", func() bool {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		return len(store.publications) > 0
+	})
+	if sent := slices.Compact(received()); len(sent) != 1 || store.publications[0] != sent[0] {
+		t.Errorf("sent %v, published %v", sent, store.publications)
 	}
 	r.stop()
 }

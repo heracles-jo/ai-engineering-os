@@ -17,6 +17,11 @@ const (
 	sameCommit = 50 * time.Minute
 )
 
+// Unpublished is what a Syncer remembers of publications that failed, by scope.
+// Who starts one Syncer after another for the same directory hands it on: a new
+// connection is no reason to send another commit, or at the interval again.
+type Unpublished map[string]failedProposal
+
 // failedProposal is a publication that failed: the statement of its
 // changes, on the revision they were made on, and when it may be sent
 // again. It is kept past that time, until something else may be sent or
@@ -33,12 +38,18 @@ type failedProposal struct {
 	wait, lasted time.Duration
 }
 
-// firstTry is the date for the commit this look may send for a scope.
+// firstTry is the date for the commit this look may send for a scope: that of
+// the first try while that is less than sameCommit ago by both clocks. The
+// Control Plane's hour goes on while the PC sleeps, which only the wall clock
+// tells, and when that is set back, which only the monotonic one tells. (Asleep
+// and then set back by as much as it slept: neither tells.)
 func (s *Syncer) firstTry(scopeID string) time.Time {
-	if f, again := s.failed[scopeID]; again && s.began.Sub(f.first) < sameCommit {
-		return f.first
+	first := s.failed[scopeID].first
+	ran, passed := s.began.Sub(first), s.began.Round(0).Sub(first.Round(0))
+	if !first.IsZero() && ran < sameCommit && passed >= 0 && passed < sameCommit {
+		return first
 	}
-	return s.began.Round(0) // by the wall clock: the hour goes on while a PC sleeps
+	return s.began
 }
 
 // notTaken notes that the Control Plane, which told the heads in this look, did

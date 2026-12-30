@@ -192,6 +192,9 @@ type Options struct {
 	Logger   *slog.Logger
 	// Interval is the time between two looks. Zero means DefaultInterval.
 	Interval time.Duration
+	// Unpublished is what the Syncer before this one remembered. It must have
+	// ended. Nil: there was none.
+	Unpublished Unpublished
 }
 
 // Syncer follows the configuration for one Worker.
@@ -236,7 +239,7 @@ type Syncer struct {
 	// when the same changes on the same revision may be sent again
 	// (ADR-034, decision 5). Another look, for a hint say, applies what
 	// is new but does not send them again before then.
-	failed map[string]failedProposal
+	failed Unpublished
 	// retryAfter is that time, until it lasts (resend.go). New makes it the
 	// least interval of Run (80% of it); only tests that call Once
 	// themselves set it to zero.
@@ -327,6 +330,9 @@ func New(o Options) (*Syncer, error) {
 	if o.Interval <= 0 {
 		o.Interval = DefaultInterval
 	}
+	if o.Unpublished == nil {
+		o.Unpublished = Unpublished{}
+	}
 	git, err := gitexec.Find()
 	if err != nil {
 		return nil, err
@@ -359,7 +365,7 @@ func New(o Options) (*Syncer, error) {
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
 		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
-		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, retryAfter: o.Interval * 4 / 5}, nil
+		failed: o.Unpublished, stalled: map[string]stalledHead{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory

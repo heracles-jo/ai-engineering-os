@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"testing"
 	"time"
+	memory "unsafe" // the package has something else of that name
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
@@ -58,6 +59,18 @@ func changed(t *testing.T) (e, other *env) {
 	e.write("personal/notes.md", "v2\n")
 	e.remove("personal/gone.md")
 	return e, other
+}
+
+// nextSyncer starts another in the place of e's, which remembers so much.
+func (e *env) nextSyncer(remembers Unpublished) {
+	e.t.Helper()
+	was := e.syncer
+	s, err := New(Options{StateDir: e.stateDir, SyncDir: e.syncDir, TenantID: e.plane.tenant, Source: was.o.Source, Unpublished: remembers})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	s.now, s.confirmAge, s.groupWait, s.retryAfter = was.now, was.confirmAge, was.groupWait, was.retryAfter
+	e.syncer = s
 }
 
 func always(err error) func([]byte) error { return func([]byte) error { return err } }
@@ -124,10 +137,11 @@ func TestAfterAFault(t *testing.T) {
 		"a file is saved":      {20 * time.Minute, server, func(e *env, _ *tries) { e.write("personal/notes.md", "v3\n") }, 2 * DefaultInterval},
 		"another file is made": {20 * time.Minute, server, func(e *env, _ *tries) { e.write("personal/more.md", "m\n") }, 2 * DefaultInterval},
 		"the Worker starts": {20 * time.Minute, server, func(e *env, _ *tries) {
-			was := e.syncer
-			e.syncer = e.newSyncer()
-			e.syncer.o.Source, e.syncer.now, e.syncer.retryAfter = was.o.Source, was.now, was.retryAfter
+			e.nextSyncer(Unpublished{})
 		}, 2 * DefaultInterval},
+		"its connection is a new one": {20 * time.Minute, server, func(e *env, _ *tries) {
+			e.nextSyncer(e.syncer.failed)
+		}, 5 * time.Minute},
 		"ten minutes without a network": {10 * time.Minute, func(_ *env, p *tries) { p.listErr = errServerFault }, nil, DefaultInterval},
 		"the network goes while it is sent": {10 * time.Minute, func(_ *env, p *tries) {
 			p.judge = func([]byte) error { p.listErr = errServerFault; return p.listErr }
@@ -202,12 +216,19 @@ func TestAFaultAfterARefusal(t *testing.T) {
 // Changes that are sent again are the same commit, and wait once at the Control
 // Plane. Another PC's upload, which has waited longer, still waits after ten
 // minutes in which a store took the commit each time and the publication
-// failed. What is published in the end is that commit.
+// failed. What is published in the end is that commit. So it is when the
+// connection breaks each minute.
 func TestAFailingWorkerTakesOnePlace(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("gitleaks"); err != nil {
 		t.Skip("gitleaks is not installed")
 	}
+	t.Run("one connection", func(t *testing.T) { takesOnePlace(t, false) })
+	t.Run("a new one each minute", func(t *testing.T) { takesOnePlace(t, true) })
+}
+
+func takesOnePlace(t *testing.T, breaks bool) {
+	t.Parallel()
 	store, err := configrepo.Open(context.Background(), t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -232,7 +253,12 @@ func TestAFailingWorkerTakesOnePlace(t *testing.T) {
 
 	mine, pass := e.tried(20 * time.Second)
 	mine.judge = receive
-	pass(10 * time.Minute)
+	for range 10 {
+		pass(time.Minute)
+		if breaks {
+			e.nextSyncer(e.syncer.failed)
+		}
+	}
 	if len(theirs.commits) != 1 || len(mine.commits) < 15 {
 		t.Fatalf("sent %d and %d times", len(theirs.commits), len(mine.commits))
 	}
@@ -255,25 +281,64 @@ func TestAFailingWorkerTakesOnePlace(t *testing.T) {
 }
 
 // The Control Plane forgets a commit an hour after it came. The Worker sends
-// another before that, so that no publication meets that hour.
+// another before that, so that no publication meets that hour: also when the PC
+// slept meanwhile, or its clock was set.
 func TestTheSameCommitIsNotSentForAnHour(t *testing.T) {
 	t.Parallel()
-	e, _ := changed(t)
-	p, pass := e.tried(time.Minute)
-	p.judge = always(errServerFault)
-	pass(3 * time.Hour)
-	first := map[string]time.Time{}
-	for i, commit := range p.commits {
-		if _, known := first[commit]; !known {
-			first[commit] = p.at[i]
-		}
-		if d := p.at[i].Sub(first[commit]); d > configrepo.StagingTTL-10*time.Minute {
-			t.Errorf("a commit is sent again %s after it was first", d)
-		}
+	for name, c := range map[string]struct {
+		// wall and ran are what the two clocks go on by after twenty minutes, and
+		// took what that took.
+		wall, ran, took time.Duration
+		every           time.Duration
+		commits         int
+	}{
+		"nothing happens":                          {0, 0, 0, time.Minute, 4},
+		"the PC sleeps for 45 minutes":             {45 * time.Minute, 0, 45 * time.Minute, 5 * time.Minute, 5},
+		"it sleeps for ten minutes":                {10 * time.Minute, 0, 10 * time.Minute, 5 * time.Minute, 4},
+		"its clock is set back, by twenty minutes": {-20 * time.Minute, 0, 0, 5 * time.Minute, 4},
+		"its clock is set back, by an hour":        {-time.Hour, 0, 0, 5 * time.Minute, 5},
+		"its clock is set ahead by an hour":        {time.Hour, 0, 0, 5 * time.Minute, 5},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e, _ := changed(t)
+			p, pass := e.tried(c.every)
+			p.judge = always(errServerFault)
+			pass(20 * time.Minute)
+			n := len(p.at)
+			p.c.at = moved(t, p.c.at, c.wall, c.ran)
+			pass(3*time.Hour - 20*time.Minute)
+			first := map[string]time.Duration{}
+			for i, commit := range p.commits {
+				after := p.at[i].Sub(p.at[0])
+				if i >= n { // what the clock that runs did not see
+					after += c.took - c.ran
+				}
+				if _, known := first[commit]; !known {
+					first[commit] = after
+				}
+				if d := after - first[commit]; d > configrepo.StagingTTL-10*time.Minute {
+					t.Errorf("a commit is sent again %s after it was first", d)
+				}
+			}
+			if len(first) != c.commits {
+				t.Errorf("%d commits", len(first))
+			}
+		})
 	}
-	if len(first) != 4 {
-		t.Errorf("%d commits in three hours", len(first))
+}
+
+// moved is at when the wall clock went on by wall and the monotonic one by ran.
+// Nothing but a sleep or a clock that is set makes such a time, so its second
+// field, the monotonic reading, is changed here.
+func moved(t *testing.T, at time.Time, wall, ran time.Duration) time.Time {
+	t.Helper()
+	to := at.Add(wall)
+	*(*int64)(memory.Add(memory.Pointer(&to), 8)) += int64(ran - wall)
+	if to.Sub(at) != ran || to.Round(0).Sub(at.Round(0)) != wall {
+		t.Fatalf("a time is not made so here: %s and %s", to.Sub(at), to.Round(0).Sub(at.Round(0)))
 	}
+	return to
 }
 
 // The server published the changes, at a later try with the same commit, and its

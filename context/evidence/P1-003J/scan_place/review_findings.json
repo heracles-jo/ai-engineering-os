@@ -1,10 +1,10 @@
 {
- "note": "P1-003J의 비밀 검사 변경(branch agent/P1-003J-5, 구현: Claude Code)의 독립 리뷰의 장부다(ADR-036 적용 세부 5의 끝). 회차, reviewer, 번호, 심각도, 판정은 세 reviewer의 보고서에서 옮겼고 고치지 않았다. \"about\"은 작성자의 짧은 말이다: 재현하는 법은 적지 않는다. 회차 안의 순서와 번호는 reviewer마다 따로다. 보고서는 저장소에 없다. head와 range의 commit은 공개하지 않은 작업 commit이다: 무엇을 보았는지 가르는 데만 쓴다. 이 변경은 commit 하나로 올린다. 마지막으로 본 35c2112와 그 commit의 제품 code의 차이는 internal/configrepo/store.go의 함수 하나(fault)와 주석이고, 아무도 아직 리뷰하지 않았다. \"closed_by_reviewer\"는 낸 reviewer가 그 회차에 닫은 것, \"open\"은 고쳤지만 낸 reviewer가 보지 않은 것, \"registered\"는 backlog에 남긴 것이다. \"state\"는 ADR-035 보완의 일곱 상태 가운데 하나이고 심각도를 바꾸지 않는다. 이 장부는 16차 뒤에 보고서에서 만들었다: 회차마다 그때 적은 것이 아니다.",
+ "note": "P1-003J의 비밀 검사 변경(branch agent/P1-003J-5, 구현: Claude Code)의 독립 리뷰의 장부다(ADR-036 적용 세부 5의 끝). 회차, reviewer, 번호, 심각도, 판정은 세 reviewer의 보고서에서 옮겼고 고치지 않았다. \"about\"은 작성자의 짧은 말이다: 재현하는 법은 적지 않는다. 회차 안의 순서와 번호는 reviewer마다 따로다. 보고서는 저장소에 없다. head와 range의 commit은 공개하지 않은 작업 commit이다: 무엇을 보았는지 가르는 데만 쓴다. 17차의 head부터는 PR #70에 있는 commit이다. 마지막으로 본 것은 ef664b2이다. 그 뒤에 바뀐 제품 code는 아무도 아직 리뷰하지 않았다: internal/configrepo의 store.go, service.go, scanplace_unix.go, scanplace_other.go, internal/worker의 client.go, config.go, internal/worker/configsync의 resend.go, sync.go. \"closed_by_reviewer\"는 낸 reviewer가 그 회차에 닫은 것, \"closed_by_judge\"는 소유자가 정한 reviewer가 다시 판정해 닫은 것, \"open\"은 고쳤지만 낸 reviewer가 보지 않은 것, \"registered\"는 backlog에 남긴 것이다. \"state\"는 ADR-035 보완의 일곱 상태 가운데 하나이고 심각도를 바꾸지 않는다. 16차까지는 16차 뒤에 보고서에서 만들었다: 회차마다 그때 적은 것이 아니다.",
  "tools": [
   {"reviewer": "Codex CLI", "tool": "Codex CLI 0.179.0", "model": "gpt-6.3-astra, effort high", "source": "그날들의 실행 기록"},
-  {"reviewer": "Claude reviewer (새 문맥)", "tool": "Claude Code의 새 문맥 subagent", "model": {"12차, 13차": "claude-opus-5-6", "그 밖의 회차": "기록에 없다"}, "source": "실행 기록. 보고서에는 어느 회차에도 model의 이름이 없다"},
-  {"reviewer": "Antigravity CLI", "tool": "Antigravity CLI(version은 기록에 없다)", "model": {"1차": "gemini-4-neon-xhigh", "그 밖의 회차": "기록에 없다"}, "source": "1차를 실행한 script. 보고서와 log에는 어느 회차에도 model의 이름이 없다"},
-  {"reviewer": "Codex의 열린 medium 다섯을 다시 판정하는 reviewer", "tool": null, "model": null, "source": "아직 하지 않았다. 판정과 함께 조정 agent가 채운다"}
+  {"reviewer": "Claude reviewer (새 문맥)", "tool": "Claude Code의 새 문맥 subagent", "model": {"12차, 13차, 17차": "claude-opus-5-6", "그 밖의 회차": "기록에 없다"}, "source": "실행 기록. 보고서에는 어느 회차에도 model의 이름이 없다. 17차는 조정 agent가 알렸다"},
+  {"reviewer": "Antigravity CLI", "tool": "Antigravity CLI(version은 기록에 없다)", "model": {"1차, 17차": "gemini-4-neon-xhigh", "그 밖의 회차": "기록에 없다"}, "source": "1차를 실행한 script. 보고서와 log에는 어느 회차에도 model의 이름이 없다. 17차는 조정 agent가 알렸다"},
+  {"reviewer": "Codex의 열린 medium 다섯을 다시 판정하는 reviewer", "tool": "Antigravity CLI(version은 기록에 없다)", "model": null, "source": "17차와 같은 commit을 보았다. model의 이름은 보고서에 없다"}
  ],
  "rounds": [
   {"round": 1, "head": "4ea8d2c", "range": "c199249..4ea8d2c", "verdicts": {"Claude reviewer (새 문맥)": "PASS", "Codex CLI": "FAIL", "Antigravity CLI": "INTERIM FAIL"}},
@@ -22,7 +22,8 @@
   {"round": 13, "head": "014164f", "range": "3cf3b04..014164f", "verdicts": {"Claude reviewer (새 문맥)": "PASS", "Codex CLI": "FAIL", "Antigravity CLI": "PASS"}},
   {"round": 14, "head": "58252b0", "range": "014164f..58252b0", "verdicts": {"Claude reviewer (새 문맥)": "PASS", "Codex CLI": "FAIL", "Antigravity CLI": "PASS"}},
   {"round": 15, "head": "28b9c75", "range": "58252b0..28b9c75", "verdicts": {"Claude reviewer (새 문맥)": "PASS", "Codex CLI": "보고서 없음", "Antigravity CLI": "FAIL"}, "note": "Codex CLI는 공급자의 사용 정책에 막혀 판정이 없다. 되풀이하거나 돌아가지 않았다"},
-  {"round": 16, "head": "35c2112", "range": "28b9c75..35c2112", "verdicts": {"Claude reviewer (새 문맥)": "PASS", "Codex CLI": "보고서 없음", "Antigravity CLI": "PASS"}, "note": "Codex CLI는 돌리지 않았다(15차와 같은 까닭). Antigravity CLI가 Codex 14차의 지적에 대한 의견을 따로 냈다(16차의 둘째 글): 판정이 아니다"}
+  {"round": 16, "head": "35c2112", "range": "28b9c75..35c2112", "verdicts": {"Claude reviewer (새 문맥)": "PASS", "Codex CLI": "보고서 없음", "Antigravity CLI": "PASS"}, "note": "Codex CLI는 돌리지 않았다(15차와 같은 까닭). Antigravity CLI가 Codex 14차의 지적에 대한 의견을 따로 냈다(16차의 둘째 글): 판정이 아니다"},
+  {"round": 17, "head": "ef664b2", "range": "35c2112..ef664b2", "verdicts": {"Claude reviewer (새 문맥)": "PASS", "Codex CLI": "보고서 없음", "Antigravity CLI": "FAIL", "Codex의 열린 medium 다섯을 다시 판정하는 reviewer": "R12-M3, R14-M1, R14-M2 닫힘. R7-M1, R11-M1 BLOCKED"}, "note": "PR #70의 첫 commit 둘(92cf891, ef664b2)이다. Antigravity는 읽기만 했고, 판정하는 reviewer도 그렇다. 판정은 이 다섯에만, 이 변경에서만 한 것이다"}
  ],
  "findings": [
   {"round": 1, "reviewer": "Claude reviewer (새 문맥)", "id": "L1", "severity": "low", "about": "아주 긴 비밀의 한계", "disposition": {"kind": "closed_by_reviewer", "round": 2}, "state": "RESOLVED"},
@@ -75,7 +76,7 @@
   {"round": 6, "reviewer": "Codex CLI", "id": "R6-L1", "severity": "low", "about": "기억하는 시간의 글이 구현보다 엄하다", "disposition": {"kind": "closed_by_reviewer", "round": 7}, "state": "RESOLVED"},
   {"round": 6, "reviewer": "Codex CLI", "id": "R6-L2", "severity": "low", "about": "대기 data에 대한 절차서의 안내가 어긋난다", "disposition": {"kind": "closed_by_reviewer", "round": 9}, "state": "RESOLVED"},
   {"round": 6, "reviewer": "Codex CLI", "id": "R6-L3", "severity": "low", "about": "조건의 요약에 보고의 의무가 없다", "disposition": {"kind": "closed_by_reviewer", "round": 7}, "state": "RESOLVED"},
-  {"round": 7, "reviewer": "Codex CLI", "id": "R7-M1", "severity": "medium", "about": "교체가 실패하면 기다리던 commit을 잃을 수 있다", "disposition": {"kind": "open", "what": "code나 글을 고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "OPEN_MEDIUM"},
+  {"round": 7, "reviewer": "Codex CLI", "id": "R7-M1", "severity": "medium", "about": "교체가 실패하면 기다리던 commit을 잃을 수 있다", "disposition": {"kind": "open", "what": "17차의 재판정: BLOCKED(있던 쓸 수 있는 commit을 고치는 도중에 잃을 수 있다). 그 뒤에 고쳤고, 재판정한 reviewer가 아직 보지 않았다"}, "state": "OPEN_MEDIUM"},
   {"round": 7, "reviewer": "Codex CLI", "id": "R7-M2", "severity": "medium", "about": "정리가 옛 기록을 보고 방금 받은 것을 지울 수 있다", "disposition": {"kind": "closed_by_reviewer", "round": 9}, "state": "RESOLVED"},
   {"round": 7, "reviewer": "Codex CLI", "id": "R7-M3", "severity": "medium", "about": "되돌리기의 정리가 따로 올린 commit을 버릴 수 있다", "disposition": {"kind": "closed_by_reviewer", "round": 9}, "state": "RESOLVED"},
   {"round": 7, "reviewer": "Codex CLI", "id": "R7-M4", "severity": "medium", "about": "모자란 기록이 너무 일찍 지워지거나 너무 오래 남는다", "disposition": {"kind": "closed_by_reviewer", "round": 10}, "state": "RESOLVED"},
@@ -94,15 +95,15 @@
   {"round": 10, "reviewer": "Codex CLI", "id": "R10-M3", "severity": "medium", "about": "회귀 test 하나가 필요한 처리를 빼도 통과한다", "disposition": {"kind": "closed_by_reviewer", "round": 11}, "state": "RESOLVED"},
   {"round": 10, "reviewer": "Codex CLI", "id": "R10-M4", "severity": "medium", "about": "앞의 build로 돌아가는 절차가 검사하지 않은 commit을 남길 수 있다", "disposition": {"kind": "closed_by_reviewer", "round": 11}, "state": "RESOLVED"},
   {"round": 11, "reviewer": "Codex CLI", "id": "R11-H1", "severity": "high", "about": "갱신이 검사한 것과 다른 manifest의 결과를 낼 수 있다", "disposition": {"kind": "closed_by_reviewer", "round": 12}, "state": "RESOLVED"},
-  {"round": 11, "reviewer": "Codex CLI", "id": "R11-M1", "severity": "medium", "about": "교체한 pack이나 저장소의 객체가 온전하지 않은 채 성공할 수 있다", "disposition": {"kind": "open", "what": "code나 글을 고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "OPEN_MEDIUM"},
+  {"round": 11, "reviewer": "Codex CLI", "id": "R11-M1", "severity": "medium", "about": "교체한 pack이나 저장소의 객체가 온전하지 않은 채 성공할 수 있다", "disposition": {"kind": "open", "what": "17차의 재판정: BLOCKED(온전하지 않은 것이 기준이 되어 올리기가 성공을 답할 수 있다). 그 뒤에 고쳤고, 재판정한 reviewer가 아직 보지 않았다"}, "state": "OPEN_MEDIUM"},
   {"round": 11, "reviewer": "Codex CLI", "id": "R11-M2", "severity": "medium", "about": "git의 빠진 답이 내용의 거부로 나온다", "disposition": {"kind": "closed_by_reviewer", "round": 12}, "state": "RESOLVED"},
   {"round": 11, "reviewer": "Codex CLI", "id": "R11-L1", "severity": "low", "about": "갱신의 test가 pack을 놓는 차례를 보이지 않는다", "disposition": {"kind": "closed_by_reviewer", "round": 12}, "state": "RESOLVED"},
   {"round": 12, "reviewer": "Codex CLI", "id": "R12-M1", "severity": "medium", "about": "시한이 지난 실패 표시가 새 commit을 바꿀 수 있다", "disposition": {"kind": "closed_by_reviewer", "round": 13}, "state": "RESOLVED"},
   {"round": 12, "reviewer": "Codex CLI", "id": "R12-M2", "severity": "medium", "about": "교체의 답이 틀린 file 수를 줄 수 있다", "disposition": {"kind": "closed_by_reviewer", "round": 13}, "state": "RESOLVED"},
-  {"round": 12, "reviewer": "Codex CLI", "id": "R12-M3", "severity": "medium", "about": "git의 규약이나 실행의 실패 일부가 내용의 거부로 남는다", "disposition": {"kind": "open", "what": "code나 글을 고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "OPEN_MEDIUM"},
+  {"round": 12, "reviewer": "Codex CLI", "id": "R12-M3", "severity": "medium", "about": "git의 규약이나 실행의 실패 일부가 내용의 거부로 남는다", "disposition": {"kind": "closed_by_judge", "round": 17, "what": "소유자의 결정(2026-12-30)으로 Antigravity가 다시 판정했다: 닫힘. 낸 Codex CLI는 보지 않았다"}, "state": "RESOLVED"},
   {"round": 12, "reviewer": "Codex CLI", "id": "R12-L1", "severity": "low", "about": "대기 상태의 test 표가 다른 실패의 종류를 받아들인다", "disposition": {"kind": "closed_by_reviewer", "round": 13}, "state": "RESOLVED"},
-  {"round": 14, "reviewer": "Codex CLI", "id": "R14-M1", "severity": "medium", "about": "시한이 지나고 정할 수 없는 대기 상태가 다시 올리기를 오래 막을 수 있다", "disposition": {"kind": "open", "what": "code나 글을 고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "OPEN_MEDIUM"},
-  {"round": 14, "reviewer": "Codex CLI", "id": "R14-M2", "severity": "medium", "about": "되돌리기에서 server가 만든 pack의 잘못을 부른 쪽의 탓으로 답한다", "disposition": {"kind": "open", "what": "code나 글을 고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "OPEN_MEDIUM"},
+  {"round": 14, "reviewer": "Codex CLI", "id": "R14-M1", "severity": "medium", "about": "시한이 지나고 정할 수 없는 대기 상태가 다시 올리기를 오래 막을 수 있다", "disposition": {"kind": "closed_by_judge", "round": 17, "what": "소유자의 결정(2026-12-30)으로 Antigravity가 다시 판정했다: 닫힘. 낸 Codex CLI는 보지 않았다"}, "state": "RESOLVED"},
+  {"round": 14, "reviewer": "Codex CLI", "id": "R14-M2", "severity": "medium", "about": "되돌리기에서 server가 만든 pack의 잘못을 부른 쪽의 탓으로 답한다", "disposition": {"kind": "closed_by_judge", "round": 17, "what": "소유자의 결정(2026-12-30)으로 Antigravity가 다시 판정했다: 닫힘. 낸 Codex CLI는 보지 않았다"}, "state": "RESOLVED"},
   {"round": 14, "reviewer": "Codex CLI", "id": "R14-L1", "severity": "low", "about": "잠금의 변형이 검출된다는 말을 다시 만들 수 없다", "disposition": {"kind": "open", "what": "code나 글을 고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "NON_BLOCKING_LOW"},
   {"round": 14, "reviewer": "Codex CLI", "id": "R14-L2", "severity": "low", "about": "회귀 test 둘이 적은 오류의 종류를 보이지 않는다", "disposition": {"kind": "open", "what": "code나 글을 고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "NON_BLOCKING_LOW"},
   {"round": 1, "reviewer": "Antigravity CLI", "id": "F-1", "severity": "high", "about": "검사기의 말이 없는 답을 읽는 법", "disposition": {"kind": "closed_by_reviewer", "round": 2}, "state": "RESOLVED"},
@@ -149,16 +150,27 @@
   {"round": 14, "reviewer": "Antigravity CLI", "id": "R14-3", "severity": "low", "about": "잠금을 쥐는 시간의 근거가 증거에 없다", "disposition": {"kind": "closed_by_reviewer", "round": 15}, "state": "RESOLVED"},
   {"round": 15, "reviewer": "Antigravity CLI", "id": "R15-1", "severity": "medium", "about": "기다리는 자리의 symbolic link", "disposition": {"kind": "closed_by_reviewer", "round": 16}, "state": "RESOLVED"},
   {"round": 15, "reviewer": "Antigravity CLI", "id": "R15-2", "severity": "low", "about": "시간의 수가 저장한 출력과 다르다", "disposition": {"kind": "closed_by_reviewer", "round": 16}, "state": "RESOLVED"},
-  {"round": 16, "reviewer": "Antigravity CLI", "id": "R16-1", "severity": "low", "about": "`mutations.py`가 고르는 test에 둘이 빠졌다", "disposition": {"kind": "fixed", "where": "이 장부를 넣는 commit", "after_round": 16}, "state": "NON_BLOCKING_LOW"},
-  {"round": 16, "reviewer": "Antigravity CLI", "id": "16b-1", "severity": "low", "about": "git이 여기의 탈로 실패했을 때 규칙에도 어긋난 bundle의 답", "disposition": {"kind": "registered", "backlog": "BL-321"}, "state": "BACKLOG"}
+  {"round": 16, "reviewer": "Antigravity CLI", "id": "R16-1", "severity": "low", "about": "`mutations.py`가 고르는 test에 둘이 빠졌다", "disposition": {"kind": "closed_by_reviewer", "round": 17}, "state": "RESOLVED"},
+  {"round": 16, "reviewer": "Antigravity CLI", "id": "16b-1", "severity": "low", "about": "git이 여기의 탈로 실패했을 때 규칙에도 어긋난 bundle의 답", "disposition": {"kind": "registered", "backlog": "BL-321"}, "state": "BACKLOG"},
+  {"round": 17, "reviewer": "Claude reviewer (새 문맥)", "id": "L29", "severity": "low", "about": "새 stream이 다시 보내는 기억을 잃고, 글이 그것을 말하지 않는다", "disposition": {"kind": "open", "what": "고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "NON_BLOCKING_LOW"},
+  {"round": 17, "reviewer": "Claude reviewer (새 문맥)", "id": "L30", "severity": "low", "about": "문장 셋이 옛 빠르기를 말한다", "disposition": {"kind": "open", "what": "고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "NON_BLOCKING_LOW"},
+  {"round": 17, "reviewer": "Claude reviewer (새 문맥)", "id": "L31", "severity": "low", "about": "기록 둘(이 장부의 note, backlog 감사의 수)이 뒤처졌다", "disposition": {"kind": "open", "what": "고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "NON_BLOCKING_LOW"},
+  {"round": 17, "reviewer": "Claude reviewer (새 문맥)", "id": "L32", "severity": "low", "about": "PC의 시계를 되돌리면 같은 commit을 50분보다 오래 쓴다", "disposition": {"kind": "open", "what": "고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "NON_BLOCKING_LOW"},
+  {"round": 17, "reviewer": "Antigravity CLI", "id": "R17-1", "severity": "medium", "about": "같은 것: 시계를 되돌린 뒤의 50분", "disposition": {"kind": "open", "what": "고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "OPEN_MEDIUM"},
+  {"round": 17, "reviewer": "Antigravity CLI", "id": "R17-2", "severity": "medium", "about": "gateway가 게시에 주는 시간을 2분이라고 적었다(받는 데 2분, 다 받은 뒤 2분이다). 다 받기 전을 보는 test가 없다", "disposition": {"kind": "open", "what": "고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "OPEN_MEDIUM"},
+  {"round": 17, "reviewer": "Antigravity CLI", "id": "R17-3", "severity": "medium", "about": "서로 어긋나는 문장(ADR-014, RECOVERY, 이 장부의 note)", "disposition": {"kind": "open", "what": "고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "OPEN_MEDIUM"},
+  {"round": 17, "reviewer": "Antigravity CLI", "id": "R17-4", "severity": "medium", "about": "결정 40의 50행을 횟수의 끝 없이 채웠다고 적었고, 소유자의 확인이 없다", "disposition": {"kind": "open", "what": "글에 미결로 적었다. 소유자의 답을 기다린다"}, "state": "OPEN_MEDIUM"},
+  {"round": 17, "reviewer": "Antigravity CLI", "id": "R17-5", "severity": "low", "about": "backlog 감사의 수 하나가 뒤처졌다", "disposition": {"kind": "open", "what": "고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "NON_BLOCKING_LOW"},
+  {"round": 17, "reviewer": "Antigravity CLI", "id": "R17-6", "severity": "low", "about": "그만둔 call과 시간이 지난 call을 저장소의 탈로 답할 수 있다", "disposition": {"kind": "open", "what": "고쳤고 낸 reviewer가 아직 보지 않았다"}, "state": "NON_BLOCKING_LOW"}
  ],
  "observations": [
   {"round": 16, "reviewer": "Antigravity CLI", "about": "Codex CLI 14차의 지적 다섯(medium)과 셋(low)에 대한 의견이다. 읽은 것이고 돌리지 않았다. 판정이 아니며 그것으로 닫힌 것은 없다"},
-  {"round": 16, "reviewer": "소유자", "about": "2026-12-30: 열린 medium 다섯(R7-M1, R11-M1, R12-M3, R14-M1, R14-M2)만, 이 변경에서만, Antigravity가 하나씩 다시 판정하게 했다. 확인하지 못한 것은 BLOCKED로 남는다. 이 장부를 쓸 때 그 판정은 없다"}
+  {"round": 16, "reviewer": "소유자", "about": "2026-12-30: 열린 medium 다섯(R7-M1, R11-M1, R12-M3, R14-M1, R14-M2)만, 이 변경에서만, Antigravity가 하나씩 다시 판정하게 했다. 확인하지 못한 것은 BLOCKED로 남는다. 이 장부를 쓸 때 그 판정은 없다"},
+  {"round": 17, "reviewer": "조정 agent", "about": "2026-12-30: PR #70의 CI에서 macOS 15의 test가 실패했다. 쓰기 권한이 없는 directory의 이름을 macOS 15가 바꾸지 않는다: 시간이 지난 commit을 치우지 못했다. 리뷰의 지적이 아니라 여기에 적는다. code와 test를 고쳤다"}
  ],
  "totals": {
-  "Claude reviewer (새 문맥)": {"findings": 30, "low": 28, "medium": 2, "by_disposition": {"closed_by_reviewer": 30}, "open": []},
-  "Codex CLI": {"findings": 50, "medium": 27, "low": 22, "high": 1, "by_disposition": {"closed_by_reviewer": 42, "open": 8}, "open": ["R7-M1", "R7-L1", "R11-M1", "R12-M3", "R14-M1", "R14-M2", "R14-L1", "R14-L2"]},
-  "Antigravity CLI": {"findings": 46, "high": 1, "medium": 10, "low": 35, "by_disposition": {"closed_by_reviewer": 42, "registered": 3, "fixed": 1}, "open": []}
+  "Claude reviewer (새 문맥)": {"findings": 34, "low": 32, "medium": 2, "by_disposition": {"closed_by_reviewer": 30, "open": 4}, "open": ["L29", "L30", "L31", "L32"]},
+  "Codex CLI": {"findings": 50, "medium": 27, "low": 22, "high": 1, "by_disposition": {"closed_by_reviewer": 42, "open": 5, "closed_by_judge": 3}, "open": ["R7-M1", "R7-L1", "R11-M1", "R14-L1", "R14-L2"]},
+  "Antigravity CLI": {"findings": 52, "high": 1, "medium": 14, "low": 37, "by_disposition": {"closed_by_reviewer": 43, "open": 6, "registered": 3}, "open": ["R17-1", "R17-2", "R17-3", "R17-4", "R17-5", "R17-6"]}
  }
 }

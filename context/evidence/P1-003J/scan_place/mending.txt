@@ -22,3 +22,28 @@
     mend_test.go:854: a publication of one changed file: 156.3ms
     mend_test.go:855: reading the revision alone: 123.4ms
 --- PASS: TestTheTimeOfMending (35.30s)
+
+# The same after round 17 (the new order of mend), Mac 1 (macOS 26.5.2), 1,900 files, load 13 at the start and 24 over the five minutes before
+=== RUN   TestTheTimeOfMending
+    mend_test.go:1352: an upload: 2.23s
+    mend_test.go:1367: under the lock, as it is: 7.1ms
+    mend_test.go:1367: under the lock, v1 index: 32.5ms
+    mend_test.go:1367: under the lock, loose: 187.4ms
+    mend_test.go:1381: the first publication: 330.3ms
+    mend_test.go:1387: a publication of one changed file: 357.4ms
+    mend_test.go:1388: reading the revision alone: 203.1ms
+    mend_test.go:1352: an upload: 1.9713s
+    mend_test.go:1367: under the lock, as it is: 7.9ms
+    mend_test.go:1367: under the lock, v1 index: 36.1ms
+    mend_test.go:1367: under the lock, loose: 189.3ms
+    mend_test.go:1381: the first publication: 285.5ms
+    mend_test.go:1387: a publication of one changed file: 165.4ms
+    mend_test.go:1388: reading the revision alone: 129.6ms
+    mend_test.go:1352: an upload: 1.9223s
+    mend_test.go:1367: under the lock, as it is: 7.9ms
+    mend_test.go:1367: under the lock, v1 index: 39.7ms
+    mend_test.go:1367: under the lock, loose: 178.4ms
+    mend_test.go:1381: the first publication: 270.1ms
+    mend_test.go:1387: a publication of one changed file: 126.2ms
+    mend_test.go:1388: reading the revision alone: 97.3ms
+--- PASS: TestTheTimeOfMending (28.33s)

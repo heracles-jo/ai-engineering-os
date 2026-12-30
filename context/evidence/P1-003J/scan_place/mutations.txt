@@ -468,3 +468,137 @@ control: pass
 a time without a network counts: detected TestAFaultOfTheServerIsNoRefusal TestAfterAFault
 an answer leaves the wait behind: detected TestAFaultAfterARefusal
 2/2 detected
+
+== after round 17: mending, what cannot be moved, two clocks (2026-12-30). One at a time; Mac 1 is macOS 26.5.2, Mac 2 macOS 27.0.1
+-- Mac 1, a part of the tests (TESTS), stopped after this many; the rest of the list went to Mac 2
+control: pass
+the files are deleted before the name is free: detected TestNothingIsPlacedBesideWhatDoesNotGo
+the newest goes: detected TestNothingIsPlacedBesideWhatDoesNotGo
+nine wait: detected TestFailuresDoNotAddUp
+the oldest stays and nobody is told: detected TestFailuresDoNotAddUp TestTheOldestDoesNotGo TestWhatCannotBeMovedKeepsNobodyOut
+staging that cannot be listed is empty: detected TestWhatBecomesOfAWaitingCommit
+what is of no use goes by its age: detected TestWhatBecomesOfAWaitingCommit
+a sweep leaves nine: detected TestNothingIsPlacedBesideWhatDoesNotGo
+a sweep does not look at the limit: detected TestTheOldestDoesNotGo TestWhatBecomesOfAWaitingCommit
+a call that was given up says that the commit cannot be read: detected TestAPublicationOfWhatCannotBeOpened
+a call whose time is over says that the commit cannot be read: detected TestAPublicationOfWhatCannotBeOpened
+a link is followed: detected TestALinkInWhatWaitsIsNotFollowed TestALinkThatDoesNotGoIsNotFollowed
+what was changed after the trial goes in: detected TestWhatIsHarmedOnItsWayTakesNothingAway TestWhatIsMendedIsWhatWasChecked
+what is the same is written once more: detected TestANewerOneIsNotReplaced TestWhatBecomesOfAWaitingCommit
+what goes is deleted: detected TestHowItIsMended TestWhatCannotGoBackIsNotRemoved TestWhatCannotGoDoesNotAddUp TestWhatIsHarmedOnItsWayTakesNothingAway
+two that go have one name: detected TestAGoodOneOutlivesACrash TestNothingCanBeRenamed TestWhatBecomesOfAWaitingCommit TestWhatCannotGoBackIsNotRemoved TestWhatCannotGoDoesNotAddUp TestWhatIsHarmedOnItsWayTakesNothingAway
+a directory that is not there is not made: detected TestALinkInWhatWaitsIsNotFollowed TestNothingCanBeRenamed TestWhatBecomesOfAWaitingCommit TestWhatCannotGoBackIsNotRemoved TestWhatIsMendedIsWhatWasChecked
+what is behind a link is read: detected TestContentsReadsThroughNoLink
+the first that cannot go stops the others: detected TestWhatCannotGoDoesNotAddUp
+nobody hears why something did not go: detected TestWhatCannotGoDoesNotAddUp
+a name that is taken is taken over: detected TestANewFileDoesNotCome TestHowItIsMended TestOneUploadMendsEveryForm TestWhatCannotGoDoesNotAddUp TestWhatIsHarmedOnItsWayTakesNothingAway
+a name that is taken is not seen: detected TestWhatCannotGoDoesNotAddUp TestWhatIsHarmedOnItsWayTakesNothingAway TestWhatIsMendedIsWhatWasChecked
+every name is another: detected TestHowItIsMended
+what was there goes first: detected TestHowItIsMended TestNothingIsTakenAwayWhileItIsMended TestWhatCannotGoDoesNotAddUp TestWhatIsHarmedOnItsWayTakesNothingAway
+what was there stays: detected TestADamagedLetterIsMended TestAGoodOneOutlivesACrash TestALinkToAPackGivesWay TestNothingCanBeRenamed TestTheSameCommitAgainWhileItIsPublished TestWhatBecomesOfAWaitingCommit TestWhatCannotGoBackIsNotRemoved
+what came goes too: detected TestADamagedLetterIsMended TestALinkToAPackGivesWay TestNothingCanBeRenamed TestWhatBecomesOfAWaitingCommit TestWhatCannotGoBackIsNotRemoved TestWhatIsHarmedOnItsWayTakesNothingAway
+what was there beside the packs stays: detected TestAGoodOneOutlivesACrash TestNothingCanBeRenamed TestWhatBecomesOfAWaitingCommit TestWhatCannotGoBackIsNotRemoved
+one that does not come is passed over: SURVIVED
+what was mended is not looked at: detected TestWhatCannotGoBackIsNotRemoved TestWhatCannotGoDoesNotAddUp TestWhatIsHarmedOnItsWayTakesNothingAway TestWhatIsMendedIsWhatWasChecked
+what was tried is read anew: detected TestWhatIsHarmedOnItsWayTakesNothingAway TestWhatIsMendedIsWhatWasChecked
+what is there goes before the new ones are looked at: detected TestWhatIsHarmedOnItsWayTakesNothingAway TestWhatIsMendedIsWhatWasChecked
+new ones that did not come stay beside what is there: detected TestWhatIsMendedIsWhatWasChecked
+what went does not come back: detected TestTheProcessEndsWhileItGoesBack TestWhatCannotGoBackIsNotRemoved TestWhatIsHarmedOnItsWayTakesNothingAway
+what went comes back though the new ones are whole: SURVIVED
+-- Mac 2, the same part of the tests. What survived or did not build was run again, below or not yet
+control: pass
+one that does not come leaves the others there: detected TestWhatIsMendedIsWhatWasChecked
+the names alone say what it is: detected TestADamagedLetterIsMended TestANewFileDoesNotCome TestHowItIsMended TestNothingIsTakenAwayWhileItIsMended TestOneUploadMendsEveryForm TestTheProcessEndsWhileItGoesBack TestWhatBecomesOfAWaitingCommit TestWhatIsHarmedOnItsWayTakesNothingAway
+the bytes alone say what it is: DOES NOT BUILD
+what cannot be read is what it is: detected TestAPublicationOfWhatCannotBeOpened
+the trial does not read the files: detected TestTheTrialReadsTheRevision
+the objects of what was placed are not looked at: SURVIVED
+the record of what was placed is not looked at: detected TestWhatBecomesOfAWaitingCommit
+failures add up: detected TestNothingIsPlacedBesideWhatDoesNotGo
+what is beyond the limit stays and one more is placed: detected TestNothingIsPlacedBesideWhatDoesNotGo
+what is of no use and does not go keeps the next out: detected TestWhatCannotBeMovedKeepsNobodyOut
+one that waits and does not go is passed over: detected TestNothingIsPlacedBesideWhatDoesNotGo
+a directory that may not be written to is not made writable: detected TestOnlyItsOwnIsMadeWritable
+nor a directory in the record's place: detected TestWhatBecomesOfAWaitingCommit
+what is not the store's is made writable: detected TestOnlyItsOwnIsMadeWritable
+what another user owns is made writable: SURVIVED
+what is behind a link is made writable: detected TestOnlyItsOwnIsMadeWritable
+it becomes writable to others: detected TestOnlyItsOwnIsMadeWritable
+every mode is changed: detected TestOnlyItsOwnIsMadeWritable
+nobody hears what is stuck: detected TestASweepTellsWhatIsStuck
+each upload says what is stuck: detected TestASweepTellsWhatIsStuck
+what is stuck is said again: detected TestASweepTellsWhatIsStuck
+a directory in the record's place does not come back: SURVIVED
+a check has what the upload left of the time: detected TestTheCheckHasItsOwnTime
+each try is a commit of its own: detected TestAFailingWorkerTakesOnePlace TestTheSameCommitIsNotSentForAnHour TestWhatWasPublishedWithoutAnAnswerIsNotSentAgain
+a commit is the same for ever: DOES NOT BUILD
+a PC that slept sends a commit that is over: detected TestTheSameCommitIsNotSentForAnHour
+a clock that was set back keeps the commit: DOES NOT BUILD
+a first try that is ahead of the clock counts: detected TestTheSameCommitIsNotSentForAnHour
+the next connection knows nothing: detected TestAFailingWorkerTakesOnePlace
+the next stream is told nothing: detected TestRunSendsTheSameCommitAfterReconnecting
+24/30 detected
+-- Mac 2, every test
+control: pass
+the objects of what was placed are not looked at: detected TestWhatIsPlacedHasItsObjects
+1/1 detected
+exit 0
+-- Mac 2, again after a question was added or the text of the mutant was corrected
+control: pass
+one that does not come is passed over: detected TestANewFileDoesNotCome
+the new ones go back first: detected TestWhatIsHarmedOnItsWayTakesNothingAway
+what cannot go back is removed: detected TestWhatCannotGoBackIsNotRemoved
+nobody hears that it could not be put back: detected TestWhatCannotGoBackIsNotRemoved
+that it could not be put back is said again: detected TestWhatCannotGoBackIsNotRemoved
+the new ones are not put in: detected TestADamagedLetterIsMended TestNothingCanBeRenamed TestWhatBecomesOfAWaitingCommit TestWhatCannotGoBackIsNotRemoved TestWhatIsHarmedOnItsWayTakesNothingAway
+the bytes alone say what it is: detected TestADamagedLetterIsMended TestNothingCanBeRenamed TestTheSameCommitAgainWhileItIsPublished TestWhatBecomesOfAWaitingCommit TestWhatCannotGoBackIsNotRemoved
+7/7 detected
+exit 0
+-- Mac 1, again after a test was added
+control: pass
+what went comes back though the new ones are whole: detected TestTheNewOnesStayBesideWhatCannotGo
+1/1 detected
+-- Linux container, as root: only root can make what another user owns
+what another user owns is made writable: detected TestOnlyItsOwnIsMadeWritable
+-- Mac 2, older mutants of the functions that changed: not finished when this was written
+control: pass
+a sweep does not take the lock: detected TestTheLockOfStagingIsHeld
+a sweep removes nothing that is over: detected TestStagedCommitsExpire TestStagingIsBounded
+what cannot be read is not one of the eight: detected TestWhatBecomesOfAWaitingCommit
+what is of no use is not one of the eight: detected TestWhatBecomesOfAWaitingCommit
+the new one stays though it does not wait: detected TestTheOldestDoesNotGo TestWhatBecomesOfAWaitingCommit TestWhatCannotBeMovedKeepsNobodyOut
+the oldest stays when one is added: detected TestFailuresDoNotAddUp TestStagingIsBounded TestWhatBecomesOfAWaitingCommit
+the oldest goes before the new one has its place: detected TestFailuresDoNotAddUp TestStagingIsBounded TestTheOldestDoesNotGo TestWhatBecomesOfAWaitingCommit TestWhatCannotBeMovedKeepsNobodyOut
+another policy version waits its turn: detected TestWhatBecomesOfAWaitingCommit TestWhatCannotBeMovedKeepsNobodyOut
+what cannot be read goes first: detected TestWhatBecomesOfAWaitingCommit
+what is left with a date ahead stays: SURVIVED
+nobody counts what goes for the limit: SURVIVED
+what went for the limit is said again: SURVIVED
+what was taken away meanwhile is an unknown commit: detected TestAWaitingCommitIsTakenAwayDuringItsCheck
+what was taken away meanwhile cannot be read: detected TestAWaitingCommitIsTakenAwayDuringItsCheck
+what cannot be opened is a fault of git: detected TestAPublicationOfWhatCannotBeOpened
+git is asked under the lock: detected TestNoGitRunsUnderTheLock TestWhatBecomesOfAWaitingCommit
+the lock is free before anything has its place: detected TestHowItIsMended TestWhatBecomesOfAWaitingCommit
+what waits is always placed anew: detected TestAFailureTakesNothingAway TestWhatCannotGoBackIsNotRemoved
+what waits is not mended: detected TestNothingCanBeRenamed TestTheProcessEndsWhileItGoesBack TestTwoUploadsMendOneAfterTheOther TestWhatBecomesOfAWaitingCommit TestWhatCannotGoBackIsNotRemoved TestWhatCannotGoDoesNotAddUp TestWhatIsHarmedOnItsWayTakesNothingAway
+a failed mending ends with a new record: detected TestNothingCanBeRenamed TestWhatBecomesOfAWaitingCommit TestWhatCannotGoBackIsNotRemoved TestWhatCannotGoDoesNotAddUp
+the mode of what waits stays: detected TestNoGitRunsUnderTheLock TestNothingIsTakenAwayWhileItIsMended TestOneUploadMendsEveryForm TestWhatBecomesOfAWaitingCommit
+what is no directory stays in its place: detected TestALinkInWhatWaitsIsNotFollowed TestALinkThatDoesNotGoIsNotFollowed TestNoGitRunsUnderTheLock TestNothingIsTakenAwayWhileItIsMended TestOneUploadMendsEveryForm
+the modes in it stay: detected TestNoGitRunsUnderTheLock TestNothingIsTakenAwayWhileItIsMended TestOneUploadMendsEveryForm TestWhatBecomesOfAWaitingCommit TestWhatCannotGoDoesNotAddUp
+what is behind a link at the commit's name gets a mode: detected TestALinkInWhatWaitsIsNotFollowed TestALinkThatDoesNotGoIsNotFollowed
+what is behind a link at objects gets a mode: detected TestALinkInWhatWaitsIsNotFollowed TestALinkThatDoesNotGoIsNotFollowed
+-- Mac 2, the end of the same list: not finished when this was written
+control: pass
+what the trial wrote stays: detected TestTheTrialLeavesNothing
+the new one stays though something failed: detected TestTheOldestDoesNotGo TestWhatBecomesOfAWaitingCommit TestWhatCannotBeMovedKeepsNobodyOut
+what is no directory keeps the commit's name: detected TestALinkInWhatWaitsIsNotFollowed TestALinkThatDoesNotGoIsNotFollowed TestNoGitRunsUnderTheLock TestNothingIsTakenAwayWhileItIsMended TestOneUploadMendsEveryForm
+a failed publication takes away what waits: detected TestAPublicationOfWhatCannotBeOpened TestAWaitingCommitThatCannotBeChecked
+a failed publication forgets the check: detected TestAFailureTakesNothingAway
+objects that cannot be opened are a fault of git: detected TestAPublicationOfWhatCannotBeOpened
+what this process checked is not remembered: detected TestAWaitingCommitThatCannotBeChecked
+a directory in the record's place stays: detected TestWhatBecomesOfAWaitingCommit
+the mode of the directory stays: detected TestOneUploadMendsEveryForm TestWhatBecomesOfAWaitingCommit
+it is sent at the interval for ever: detected TestAFaultOfTheServerIsNoRefusal
+it is rare from the first: detected TestAFailingWorkerTakesOnePlace TestAFaultAfterARefusal TestAFaultOfTheServerIsNoRefusal TestAfterAFault TestWhatWasPublishedWithoutAnAnswerIsNotSentAgain
+the wait grows without end: detected TestAFaultOfTheServerIsNoRefusal TestTheSameCommitIsNotSentForAnHour
+99 of 116 detected so far; the others are named in README.md

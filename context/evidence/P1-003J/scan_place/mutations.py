@@ -20,11 +20,11 @@ SENT, PACK = PKG + "sent.go", "internal/configspec/pack.go"
 GATEWAY, PLANE = "internal/gateway/config.go", "internal/controlplane/auth.go"
 REST = "internal/controlplane/config.go"
 GIT = "internal/gitexec/gitexec.go"
-RESEND, SYNC = "internal/worker/configsync/resend.go", "internal/worker/configsync/sync.go"
+RESEND, SYNC, CLIENT = "internal/worker/configsync/resend.go", "internal/worker/configsync/sync.go", "internal/worker/client.go"
 LOCK, LOCK_UNIX = "internal/dirlock/dirlock.go", "internal/dirlock/dirlock_unix.go"
-RUN = "TestARemoval|TestTheScan|TestAFull|TestAStart|TestTheSweep|TestOpen|TestTheTemporary|TestTheSelfTest|TestTheOwner|TestARecord|TestALink|TestASweep|TestALayout|TestNoSecret|TestAnError|TestWaiting|TestLayouts|TestNoDescriptor|TestATaken|TestOnlyTheDirectory|TestWhoStopped|TestRemoveEmpty|TestLock|TestNothingIsWritten|TestTheRoot|TestAFileGitleaks|TestTheLockIs|TestAText|TestManySuch|TestAFile|TestARule|TestASecret|TestTheLine|TestPieces|TestTheEnd|TestNames|TestAGitleaks|TestAPlace|TestWhatWas|TestTheTestKeys|TestWhatIsFound|TestNoOrdinary|TestOutOfTime|TestAFailedQuestion|TestWhatCannot|TestAWaiting|TestTheSameCommitSent|TestWhatWasChecked|TestWhatWaits|TestOneThat|TestACheck|TestWhatBecomes|TestTry|TestRestoreTwice|TestTheLockOf|TestARequest|TestAGitThat|TestALock|TestWhatIsSet|TestStagingIs|TestStagedCommits|TestTheRecord|TestWhatCould|TestAFailedPublication|TestTheSameCommitAgain|TestFailuresDo|TestAPublicationOf|TestAReadThat|TestADirectoryOfAnOlder|TestAFailureTakes|TestAGoodOne|TestANewerOne|TestAPack|TestARepositoryThat|TestASmallPack|TestAnother|TestTheAnswer|TestTheLargestDir|TestTheNextUpload|TestWhatIsPlaced|TestARecordOfAnother|TestNothingCan|TestNothingIsPlaced|TestAnAnswer|TestTheOldest|TestAnotherPolicy|TestARoom|TestReceiveRefuses|TestAMalformed|TestAFaultHere|TestWhatTheRepository|TestAQuestion|TestADamaged|TestRestoreChecks|TestOneUploadMends|TestNothingIsTaken|TestHowItIs|TestANewFile|TestTheTrial|TestAnAnswerAbout|TestACommitWith|TestItIsMended|TestWhatIsMended|TestNoGitRuns|TestAPublicationReads|TestAPublicationThat|TestWhatIsRefused|TestTheReader|TestWhatAnOlder|TestAReader|TestTheWorst|TestADelta|TestReadPack|TestTheEdges|TestWhatIsLeft|TestContents|TestARestored"
+RUN = "TestTheNewOnes|TestARemoval|TestTheScan|TestAFull|TestAStart|TestTheSweep|TestOpen|TestTheTemporary|TestTheSelfTest|TestTheOwner|TestARecord|TestALink|TestASweep|TestALayout|TestNoSecret|TestAnError|TestWaiting|TestLayouts|TestNoDescriptor|TestATaken|TestOnlyTheDirectory|TestWhoStopped|TestRemoveEmpty|TestLock|TestNothingIsWritten|TestTheRoot|TestAFileGitleaks|TestTheLockIs|TestAText|TestManySuch|TestAFile|TestARule|TestASecret|TestTheLine|TestPieces|TestTheEnd|TestNames|TestAGitleaks|TestAPlace|TestWhatWas|TestTheTestKeys|TestWhatIsFound|TestNoOrdinary|TestOutOfTime|TestAFailedQuestion|TestWhatCannot|TestAWaiting|TestTheSameCommitSent|TestWhatWasChecked|TestWhatWaits|TestOneThat|TestACheck|TestWhatBecomes|TestTry|TestRestoreTwice|TestTheLockOf|TestARequest|TestAGitThat|TestALock|TestWhatIsSet|TestStagingIs|TestStagedCommits|TestTheRecord|TestWhatCould|TestAFailedPublication|TestTheSameCommitAgain|TestFailuresDo|TestAPublicationOf|TestAReadThat|TestADirectoryOfAnOlder|TestAFailureTakes|TestAGoodOne|TestANewerOne|TestAPack|TestARepositoryThat|TestASmallPack|TestAnother|TestTheAnswer|TestTheLargestDir|TestTheNextUpload|TestWhatIsPlaced|TestARecordOfAnother|TestNothingCan|TestNothingIsPlaced|TestAnAnswer|TestTheOldest|TestAnotherPolicy|TestARoom|TestReceiveRefuses|TestAMalformed|TestAFaultHere|TestWhatTheRepository|TestAQuestion|TestADamaged|TestRestoreChecks|TestOneUploadMends|TestNothingIsTaken|TestHowItIs|TestANewFile|TestTheTrial|TestAnAnswerAbout|TestACommitWith|TestItIsMended|TestWhatIsMended|TestNoGitRuns|TestAPublicationReads|TestAPublicationThat|TestWhatIsRefused|TestTheReader|TestWhatAnOlder|TestAReader|TestTheWorst|TestADelta|TestReadPack|TestTheEdges|TestWhatIsLeft|TestContents|TestARestored|TestWhatIsHarmed|TestOnlyItsOwn|TestTheProcessEnds|TestTwoUploadsMend"
 # Of the packages that say why a scan could not be done, and that end it with the call.
-SAID = "TestPublishConfig|TestAFailureIsLogged|TestTheStoreStopsWithTheCall|TestAPublicationWithoutItsClient|TestTheAnswerWaitsForTheCheck"
+SAID = "TestPublishConfig|TestAFailureIsLogged|TestTheStoreStopsWithTheCall|TestTheCheckHasItsOwnTime|TestAPublicationWithoutItsClient|TestTheAnswerWaitsForTheCheck"
 # Of git, and of the Worker, which asks it too.
 ASKED = "TestHowGitFailed|TestAGitThatIsKilled|TestAConflictStays"
 # Of what a Worker does when its publication fails.
@@ -200,7 +200,7 @@ MUTANTS = [
     ("a sweep does not take the lock", STORE, "	release, err := dirlock.Try(staging, stagingLock)\n", "	release, err := func() {}, error(nil)\n"),
     ("a publication removes without the lock", STORE, "	release, err := s.own(ctx, s.stagingDir(k))\n", "	release, err := func() {}, ctx.Err()\n"),
     ("a lock that is not free is a fault", STORE, "		return nil, errStagingHeld\n", "		return nil, err\n"),
-    ("the files are deleted before the name is free", STORE, "os.Rename(filepath.Join(staging, name), to); failed != nil", "errors.Join(os.RemoveAll(filepath.Join(staging, name)), os.Mkdir(to, 0o700)); failed != nil"),
+    ("the files are deleted before the name is free", STORE, "rename(from, to); failed != nil", "errors.Join(os.RemoveAll(from), os.Mkdir(to, 0o700)); failed != nil"),
     ("what could not be removed keeps its date", STORE, "			_ = os.Chtimes(dir, time.Unix(0, 0), time.Unix(0, 0))\n", "			continue\n"),
     ("what cannot be read is damaged", STORE, "	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errDamagedRecord) {\n		return e, nil", "	if true {\n		return e, nil"),
     ("what is damaged cannot be read", STORE, "	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, errDamagedRecord) {\n		return e, nil", "	if errors.Is(err, fs.ErrNotExist) {\n		return e, nil"),
@@ -213,10 +213,10 @@ MUTANTS = [
     ("a sweep removes nothing that is over", STORE, "there.over(now) {\n				over", "false && there.over(now) {\n				over"),
     ("what cannot be read is not one of the eight", STORE, "			since[e.Name()] = there.since\n", "			if err != nil {\n				continue\n			}\n			since[e.Name()] = there.since\n"),
     ("what is of no use is not one of the eight", STORE, "			since[e.Name()] = there.since\n", "			if err == nil && !there.waits {\n				continue\n			}\n			since[e.Name()] = there.since\n"),
-    ("the newest goes", STORE, "cmp.Or(useless[b]-useless[a], since[a].Compare(since[b]), strings.Compare(a, b))", "cmp.Or(useless[b]-useless[a], since[b].Compare(since[a]), strings.Compare(a, b))"),
-    ("nine wait", STORE, "len(names)+1-maxStaged", "len(names)-maxStaged"),
+    ("the newest goes", STORE, "cmp.Or(of[b]-of[a], since[a].Compare(since[b]), strings.Compare(a, b))", "cmp.Or(of[b]-of[a], since[b].Compare(since[a]), strings.Compare(a, b))"),
+    ("nine wait", STORE, "\tif added != \"\" {\n\t\tover++\n\t}\n", ""),
     ("the new one stays though it does not wait", STORE, "		back, failed := aside(staging, staged.Commit)\n", "		back, failed := aside(staging)\n"),
-    ("the oldest stays and nobody is told", STORE, "		dirs, err = aside(staging, surplus...)\n", "		dirs, _ = aside(staging, surplus...)\n"),
+    ("the oldest stays and nobody is told", STORE, "\t\tdirs, err = makeRoom(staging, surplus, useless)\n", "\t\tdirs, _ = makeRoom(staging, surplus, useless)\n"),
     ("the oldest stays when one is added", STORE, "		gone = append(gone, dirs...)\n	}\n	if err != nil {\n		back", "		gone = append(gone, dirs...)\n		for _, dir := range dirs {\n			_ = os.Rename(dir, filepath.Join(staging, surplus[0]))\n		}\n	}\n	if err != nil {\n		back"),
     ("the oldest goes before the new one has its place", STORE, "	own.free()\n	s.step(\"place\"", "	_, _ = aside(staging, surplus...)\n	surplus = nil\n	own.free()\n	s.step(\"place\""),
     ("a room is renamed without its lock", STORE, "	if err != nil && runtime.GOOS == \"windows\" {\n", "	if err != nil && runtime.GOOS != \"\" {\n"),
@@ -227,13 +227,13 @@ MUTANTS = [
     ("a record may be later than its directory", STORE, " && !later(at, e.last) && ", " && "),
     ("what cannot be read goes by the dates a copy gave it", STORE, "slices.MaxFunc(changes, time.Time.Compare); e.over", "slices.MaxFunc(dates, time.Time.Compare); e.over"),
     ("the directory is not given the record's date", STORE, ", os.Chtimes(work, at, at))", ")"),
-    ("staging that cannot be listed is empty", STORE, "		return nil, fmt.Errorf(\"configrepo: list staging: %w\", err)\n", "		return nil, nil\n"),
+    ("staging that cannot be listed is empty", STORE, "		return nil, 0, fmt.Errorf(\"configrepo: list staging: %w\", err)\n", "		return nil, 0, nil\n"),
     ("the time of the record's file does not count", STORE, "[]string{filepath.Join(dir, stagedFile), dir}", "[]string{dir}"),
     ("the record's own time does not count", STORE, "		if at.After(e.last) {\n			e.last = at\n		}\n", ""),
-    ("what is of no use goes by its age", STORE, "cmp.Or(useless[b]-useless[a], since[a].Compare(since[b]), strings.Compare(a, b))", "cmp.Or(since[a].Compare(since[b]), strings.Compare(a, b))"),
+    ("what is of no use goes by its age", STORE, "cmp.Or(of[b]-of[a], since[a].Compare(since[b]), strings.Compare(a, b))", "cmp.Or(since[a].Compare(since[b]), strings.Compare(a, b))"),
     ("what cannot be read goes first", STORE, "if err == nil && (!there.waits || there.record.PolicyVersion", "if err != nil || (!there.waits || there.record.PolicyVersion"),
-    ("a sweep leaves nine", STORE, "max(0, len(names)-maxStaged)", "max(0, len(names)-maxStaged-1)"),
-    ("a sweep does not look at the limit", STORE, "	surplus, _ := s.beyondTheLimit(staging, \"\")\n", "	var surplus []string\n"),
+    ("a sweep leaves nine", STORE, "\tover := len(names) - maxStaged\n", "\tover := len(names) - maxStaged\n\tif added == \"\" {\n\t\tover--\n\t}\n"),
+    ("a sweep does not look at the limit", STORE, "\tsurplus, _, _ := s.beyondTheLimit(staging, \"\")\n", "\tvar surplus []string\n"),
     ("a request does not hold its directory", STORE, "		free, err = dirlock.Try(r.work, stagingLock)\n", "		free = func() {}\n"),
     ("a request does not look whether its directory is there", STORE, "		_, err = os.Lstat(r.work)\n", ""),
     ("the lock is free before the directory has another name", STORE, "	dirs, err := aside(staging, name)\n	free()\n", "	free()\n	dirs, err := aside(staging, name)\n"),
@@ -253,6 +253,8 @@ MUTANTS = [
     ("what was taken away meanwhile cannot be read", STORE, "	if _, now := s.Staged(k, commit); errors.Is(now, ErrUnknownCommit) {\n		return err\n	}\n", ""),
     ("what cannot be opened is a fault of git", STORE, "		return unreadableCommit(commit, closed)\n", "		return err\n"),
     ("a publication does not say that the commit cannot be read", STORE, "		return s.fault(k, st.Commit, err)\n", "		return err\n"),
+    ("a call that was given up says that the commit cannot be read", STORE, "errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || telemetry.Class(err)", "errors.Is(err, context.DeadlineExceeded) || telemetry.Class(err)"),
+    ("a call whose time is over says that the commit cannot be read", STORE, "errors.Is(err, context.DeadlineExceeded) || telemetry.Class(err) == telemetry.CodeScanTimeout {\n\t\treturn err\n", "false {\n\t\treturn err\n"),
     ("sweeps stand still when the clock was set back", STORE, " || since < 0\n", "\n"),
     ("a rollback leaves what it made", STORE, "{ made.leave() }", "{ _ = made }"),
     ("a lock that is held is taken", LOCK, "	if err == nil && ok {\n		return l.release, nil\n", "	if _ = ok; err == nil {\n		return l.release, nil\n"),
@@ -266,48 +268,71 @@ MUTANTS = [
     ("what waits is always placed anew", STORE, "	if err == nil && there {\n		if err = s.mend(", "	if err == nil && there && false {\n		if err = s.mend("),
     ("what waits is not mended", STORE, "		if err = s.mend(final, own, is); err == nil {\n", "		if err == nil {\n"),
     ("a failed mending ends with a new record", STORE, "		if err = s.mend(final, own, is); err == nil {\n", "		if err = s.mend(final, own, is); true {\n"),
-    ("a link is followed", STORE, "	if info.Mode()&fs.ModeSymlink != 0 {\n", "	if info.Mode()&fs.ModeSymlink != 0 {\n		return true, nil\n	}\n	if false {\n"),
+    ("a link is followed", STORE, "\tif info.Mode()&fs.ModeSymlink != 0 {\n\t\tif there, err := s.look(", "\tif info.Mode()&fs.ModeSymlink != 0 {\n\t\treturn true, nil\n\t}\n\tif false {\n\t\tif there, err := s.look("),
     ("a link in what waits is changed", STORE, "err != nil || there.waits {\n			return false, unreadableCommit(", "err != nil && there.waits {\n			return false, unreadableCommit("),
     ("a link in what does not wait stays", STORE, "err != nil || there.waits {\n			return false, unreadableCommit(", "err != nil || there.waits || true {\n			return false, unreadableCommit("),
-    ("what was changed after the trial goes in", STORE, "	if now, _ := contents(from); now != is {\n", "	if now, _ := contents(from); now != is && false {\n"),
-    ("what is the same is written once more", STORE, "	if now, _ := contents(to); now == is {\n", "	if now, _ := contents(to); now == is && false {\n"),
-    ("what goes is deleted", STORE, "		return os.Rename(from, to)\n	}\n", "		if strings.HasPrefix(to, out) {\n			return os.RemoveAll(from)\n		}\n		return os.Rename(from, to)\n	}\n"),
-    ("two that go have one name", STORE, "goes := func(path string) error { n++; return", "goes := func(path string) error { return"),
+    ("what was changed after the trial goes in", STORE, "\t\twant[places[name]] = is[name]\n", "\t\twant[places[name]], _ = sum(filepath.Join(from, name))\n"),
+    ("what is the same is written once more", STORE, "\tif now, _ := contents(to); maps.Equal(now, is) {\n", "\tif now, _ := contents(to); maps.Equal(now, is) && false {\n"),
+    ("what goes is deleted", STORE, "\t\ts.step(\"mend\", from)\n\t\treturn done.move(from, to)\n", "\t\ts.step(\"mend\", from)\n\t\tif strings.HasPrefix(to, out) {\n\t\t\treturn os.RemoveAll(from)\n\t\t}\n\t\treturn done.move(from, to)\n"),
+    ("two that go have one name", STORE, "strconv.Itoa(len(done))", "strconv.Itoa(len(done)*0)"),
     ("the mode of what waits stays", STORE, "	_ = os.Chmod(final, 0o700) // as they were made\n", ""),
     ("what is no directory stays in its place", STORE, "			err = goes(dir)\n", "			_ = goes\n"),
-    ("a directory that is not there is not made", STORE, "		if err == nil && !there {\n			err = os.Mkdir(dir, 0o700)\n", "		if err == nil && !there && false {\n			err = os.Mkdir(dir, 0o700)\n"),
+    ("a directory that is not there is not made", STORE, "\t\t\t\terr = move(made, dir)\n", "\t\t\t\t_ = made\n"),
     ("the modes in it stay", STORE, "		if err == nil { // so it is a directory, and no link\n			err = os.Chmod(dir, 0o700)\n		}\n", ""),
     ("what is behind a link at the commit's name gets a mode", STORE, "	there, err := s.stands(final, final)\n", "	_ = os.Chmod(final, 0o700)\n	there, err := s.stands(final, final)\n"),
     ("what is behind a link at objects gets a mode", STORE, "		if err == nil { // so it is a directory, and no link\n			err = os.Chmod(dir, 0o700)\n		}\n", "		if err == nil || dir == to {\n			err = errors.Join(err, os.Chmod(dir, 0o700))\n		}\n"),
     ("what is behind a link at objects/pack gets a mode", STORE, "		if err == nil { // so it is a directory, and no link\n			err = os.Chmod(dir, 0o700)\n		}\n", "		if err == nil || dir != to {\n			err = errors.Join(err, os.Chmod(dir, 0o700))\n		}\n"),
     ("what is behind a link gets a date", STORE, "		if info, err := os.Lstat(dir); err == nil && info.IsDir() {\n", "		if _, err := os.Lstat(dir); err == nil {\n"),
-    ("what is behind a link is read", STORE, "		if err == nil && d.Type()&fs.ModeSymlink != 0 {\n", "		if err == nil && d.Type()&fs.ModeSymlink != 0 && false {\n"),
-    ("the first that cannot go stops the others", STORE, "			stuck = errors.Join(stuck, goes(filepath.Join(dir, e.Name())))\n", "			if stuck = goes(filepath.Join(dir, e.Name())); stuck != nil {\n				return stuck\n			}\n"),
-    ("nobody hears why something did not go", STORE, "		return errors.Join(errNotAsChecked, stuck)\n", "		return errNotAsChecked\n"),
-    ("a name that is taken is taken over", STORE, "	if now = is; taken && err == nil {\n", "	if now = is; taken && err == nil && false {\n"),
-    ("a name that is taken is not seen", STORE, "append(names, f.Name()), taken || none == nil", "append(names, f.Name()), taken || none == nil && false"),
-    ("every name is another", STORE, "	if now = is; taken && err == nil {\n", "	if now = is; err == nil {\n"),
+    ("what is behind a link is read", STORE, "\tif info.Mode()&fs.ModeSymlink != 0 {\n\t\treturn \"\", errALink\n\t}\n", "\tif info.Mode()&fs.ModeSymlink != 0 {\n\t\treturn \"0\", nil\n\t}\n"),
+    ("the first that cannot go stops the others", STORE, "\t\t\tstuck = errors.Join(stuck, goes(path))\n", "\t\t\tif stuck = goes(path); stuck != nil {\n\t\t\t\treturn stuck\n\t\t\t}\n"),
+    ("nobody hears why something did not go", STORE, "published, and what went is not needed\n\t\treturn errors.Join(errNotAsChecked, stuck)\n", "published, and what went is not needed\n\t\treturn errNotAsChecked\n"),
+    ("a name that is taken is taken over", STORE, "; taken {\n\t\tfor name := range places {\n", "; taken && false {\n\t\tfor name := range places {\n"),
+    ("a name that is taken is not seen", STORE, "\t\t\ttaken = taken || none == nil\n", "\t\t\ttaken = taken || none == nil && false\n"),
+    ("every name is another", STORE, "; taken {\n\t\tfor name := range places {\n", "; taken || true {\n\t\tfor name := range places {\n"),
     ("the index comes first", STORE, "strings.Count(a, \".idx\") - strings.Count(b, \".idx\")", "strings.Count(b, \".idx\") - strings.Count(a, \".idx\")"),
     ("that the new files came is not written to the disk", STORE, "	if d, err := os.Open(filepath.Join(to, \"pack\")); err == nil {\n		_ = errors.Join(d.Sync(), d.Close())\n		s.step(\"synced\", to)\n	}\n", ""),
-    ("what was there goes first", STORE, "	for _, name := range names {\n		if err := move(", "	if was, err := os.ReadDir(filepath.Join(to, \"pack\")); err == nil {\n		for _, e := range was {\n			if err := goes(filepath.Join(to, \"pack\", e.Name())); err != nil {\n				return err\n			}\n		}\n	}\n	for _, name := range names {\n		if err := move("),
-    ("what was there stays", STORE, "			if slices.Contains(stays, e.Name()) {\n", "			if slices.Contains(stays, e.Name()) || true {\n"),
-    ("what came goes too", STORE, "			if slices.Contains(stays, e.Name()) {\n", "			if slices.Contains(stays, e.Name()) && dir == to {\n"),
-    ("what was there beside the packs stays", STORE, "			stays = []string{\"pack\"}\n", "			continue\n"),
+    ("what was there goes first", STORE, "\tplaces := freeNames(is, to)\n", "\tif was, err := os.ReadDir(filepath.Join(to, \"pack\")); err == nil {\n\t\tfor _, e := range was {\n\t\t\tif err := goes(filepath.Join(to, \"pack\", e.Name())); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n\t}\n\tplaces := freeNames(is, to)\n"),
+    ("what was there stays", STORE, "dir, e.Name())]; stays {\n", "dir, e.Name())]; stays || true {\n"),
+    ("what came goes too", STORE, "dir, e.Name())]; stays {\n", "dir, e.Name())]; stays && dir == \".\" {\n"),
+    ("what was there beside the packs stays", STORE, "\tfor _, dir := range []string{\".\", \"pack\"} {\n", "\tfor _, dir := range []string{\"pack\"} {\n"),
     ("a directory that cannot be written to stops it", STORE, "			if e.IsDir() { // to be moved", "			if false { // to be moved"),
-    ("one that does not come is passed over", STORE, "filepath.Join(to, \"pack\", name)); err != nil {", "filepath.Join(to, \"pack\", name)); false {"),
-    ("what was mended is not looked at", STORE, "	s.step(\"mended\", final)\n	if now, _ := contents(to); now != is {\n", "	s.step(\"mended\", final)\n	if false {\n"),
-    ("the names alone say what it is", STORE, "sum, \"%s %x\\n\", path[len(dir):], sha1.Sum(raw))", "sum, \"%s\\n\", path[len(dir):]); _ = raw"),
-    ("the bytes alone say what it is", STORE, "sum, \"%s %x\\n\", path[len(dir):], sha1.Sum(raw))", "sum, \"%x\\n\", sha1.Sum(raw))"),
-    ("what cannot be read is what it is", STORE, "		fmt.Fprintf(sum, \"%s %x\\n\", path[len(dir):], sha1.Sum(raw))\n		return err\n", "		fmt.Fprintf(sum, \"%s %x\\n\", path[len(dir):], sha1.Sum(raw))\n		return nil\n"),
-    ("the trial does not read the files", STORE, "	if err := s.readWhole(ctx, from, staged.Commit); err != nil {\n		return \"\", err\n", "	if err := s.readWhole(ctx, from, staged.Commit); false {\n		return \"\", err\n"),
+    ("one that does not come is passed over", STORE, "filepath.Join(to, places[name])); err != nil {", "filepath.Join(to, places[name])); false {"),
+    ("what was mended is not looked at", STORE, "\ts.step(\"mended\", final)\n\tif now, _ := contents(to); maps.Equal(now, want) {\n", "\ts.step(\"mended\", final)\n\tif now, _ := contents(to); now == nil || true {\n"),
+    ("what was tried is read anew", STORE, "\tplaces := freeNames(is, to)\n", "\tis, _ = contents(from)\n\tplaces := freeNames(is, to)\n"),
+    ("what is there goes before the new ones are looked at", STORE, "\tif !came(to, want) {\n\t\treturn s.undo(own, done, errNotAsChecked)\n\t}\n", ""),
+    ("new ones that did not come stay beside what is there", STORE, "\tif !came(to, want) {\n\t\treturn s.undo(own, done, errNotAsChecked)\n\t}\n", "\tif !came(to, want) {\n\t\treturn errNotAsChecked\n\t}\n"),
+    ("what went does not come back", STORE, "\treturn s.undo(own, done, errors.Join(errNotAsChecked, stuck))\n", "\treturn errors.Join(errNotAsChecked, stuck)\n"),
+    ("what went comes back though the new ones are whole", STORE, "\tif came(to, want) { // and something", "\tif false { // and something"),
+    ("the new ones go back first", STORE, "\tfor _, m := range slices.Backward(done) {\n", "\tfor _, m := range done {\n"),
+    ("what cannot go back is removed", STORE, "\tif os.Remove(filepath.Join(own.work, \"out\")) != nil {\n", "\tif false {\n"),
+    ("nobody hears that it could not be put back", STORE, "\t\ts.kept[filepath.Base(filepath.Dir(own.work))]++\n", ""),
+    ("that it could not be put back is said again", SERVICE, "\tclear(s.store.kept)\n", ""),
+    ("the new ones are not put in", STORE, "slices.SortedFunc(maps.Keys(places), indexLast)", "slices.SortedFunc(maps.Keys(map[string]string{}), indexLast)"),
+    ("one that does not come leaves the others there", STORE, "filepath.Join(to, places[name])); err != nil {\n\t\t\treturn s.undo(own, done, err)\n", "filepath.Join(to, places[name])); err != nil {\n\t\t\treturn err\n"),
+    ("the names alone say what it is", STORE, "\treturn fmt.Sprintf(\"%x\", sha1.Sum(raw)), nil\n", "\t_ = raw\n\treturn \"0\", nil\n"),
+    ("the bytes alone say what it is", STORE, "\t\t\tis[name], err = sum(path)\n", "\t\t\t_ = name\n\t\t\tvar one string\n\t\t\tone, err = sum(path)\n\t\t\tis[one] = \"\"\n"),
+    ("what cannot be read is what it is", STORE, "\traw, err := readUpTo(path, gitOutputLimit)\n\tif err != nil {\n\t\treturn \"\", err\n\t}\n\treturn fmt", "\traw, _ := readUpTo(path, gitOutputLimit)\n\treturn fmt"),
+    ("the trial does not read the files", STORE, "	if err := s.readWhole(ctx, from, staged.Commit); err != nil {\n		return nil, err\n", "	if err := s.readWhole(ctx, from, staged.Commit); false {\n		return nil, err\n"),
     ("the trial is a publication", STORE, "s.carry(ctx, from, to, staged, \"--local\")", "s.carry(ctx, from, repo, staged, \"--local\")"),
     ("the trial does not say how it ended", STORE, "	return is, errors.Join(err, os.RemoveAll(to.quarantine))\n", "	return is, errors.Join(nil, os.RemoveAll(to.quarantine))\n"),
     ("what the trial wrote stays", STORE, "	return is, errors.Join(err, os.RemoveAll(to.quarantine))\n", "	return is, err\n"),
-    ("the objects of what was placed are not looked at", STORE, "now != is || !s.takes(final, staged) {", "now != is && false || !s.takes(final, staged) {"),
-    ("the record of what was placed is not looked at", STORE, "now != is || !s.takes(final, staged) {", "now != is {"),
+    ("the objects of what was placed are not looked at", STORE, "!maps.Equal(now, is) || !s.takes(final, staged) {", "!maps.Equal(now, is) && false || !s.takes(final, staged) {"),
+    ("the record of what was placed is not looked at", STORE, "!maps.Equal(now, is) || !s.takes(final, staged) {", "!maps.Equal(now, is) {"),
     ("the new one stays though something failed", STORE, "	if err != nil {\n		back, failed := aside(", "	if err != nil && false {\n		back, failed := aside("),
-    ("failures add up", STORE, "		gone, err = aside(staging, surplus...)\n	}\n	if _, none", "	}\n	if _, none"),
-    ("what is beyond the limit stays and one more is placed", STORE, "		gone, err = aside(staging, surplus...)\n	}\n	if _, none", "		gone, _ = aside(staging, surplus...)\n	}\n	if _, none"),
+    ("failures add up", STORE, "\t\tgone, err = makeRoom(staging, surplus, useless)\n\t}\n\tif _, none", "\t}\n\tif _, none"),
+    ("what is beyond the limit stays and one more is placed", STORE, "\t\tgone, err = makeRoom(staging, surplus, useless)\n\t}\n\tif _, none", "\t\tgone, _ = makeRoom(staging, surplus, useless)\n\t}\n\tif _, none"),
+    ("what is of no use and does not go keeps the next out", STORE, "\tgone, _ = aside(staging, surplus[:useless]...)\n", "\tif gone, err = aside(staging, surplus[:useless]...); err != nil {\n\t\treturn gone, err\n\t}\n"),
+    ("one that waits and does not go is passed over", STORE, "\tdirs, err := aside(staging, surplus[useless:]...)\n\treturn append(gone, dirs...), err\n", "\tdirs, _ := aside(staging, surplus[useless:]...)\n\treturn append(gone, dirs...), nil\n"),
+    ("a directory that may not be written to is not made writable", STORE, "\t\t\twritable(from)\n", "\t\t\t_ = writable\n"),
+    ("nor a directory in the record's place", STORE, "\t\twritable(record)\n", ""),
+    ("what is not the store's is made writable", STORE, "\t\tif isObjectID(name) || strings.HasPrefix(name, incomingPrefix) {\n\t\t\twritable", "\t\tif true {\n\t\t\twritable"),
+    ("what another user owns is made writable", UNIX, "info.IsDir() && isOwn(info) && info.Mode()", "info.IsDir() && info.Mode()"),
+    ("what is behind a link is made writable", UNIX, "\tdir, err := openDir(name)\n\tif err != nil {\n\t\treturn\n\t}\n\tdefer", "\tdir, err := os.Open(name)\n\tif err != nil {\n\t\treturn\n\t}\n\tdefer"),
+    ("it becomes writable to others", UNIX, "dir.Chmod(0o700)", "dir.Chmod(0o770)"),
+    ("every mode is changed", UNIX, " && info.Mode().Perm()&0o200 == 0 {", " {"),
+    ("nobody hears what is stuck", STORE, "\t\t\t\ts.stuck[sc.Name()] = stuck\n", "\t\t\t\t_ = stuck\n"),
+    ("each upload says what is stuck", STORE, "\tremove(slices.Concat(gone, dirs, more)...)\n\treturn len(stay)\n", "\tremove(slices.Concat(gone, dirs, more)...)\n\ts.mu.Lock()\n\tif len(stay) > 0 {\n\t\ts.stuck[filepath.Base(staging)] = len(stay)\n\t}\n\ts.mu.Unlock()\n\treturn len(stay)\n"),
+    ("what is stuck is said again", SERVICE, "\tclear(s.store.stuck)\n", ""),
     ("what is no directory keeps the commit's name", STORE, "err == nil && none == nil { // no directory", "err == nil && none == nil && false { // no directory"),
     ("a failed publication takes away what waits", STORE, "	if _, closed := contents(s.stagedObjects(k, commit)); closed != nil", "	defer s.Discard(k, commit)\n	if _, closed := contents(s.stagedObjects(k, commit)); closed != nil"),
     ("a failed publication forgets the check", STORE, "	if _, closed := contents(s.stagedObjects(k, commit)); closed != nil", "	s.mu.Lock()\n	delete(s.checked, scopedCommit{k, commit})\n	s.mu.Unlock()\n	if _, closed := contents(s.stagedObjects(k, commit)); closed != nil"),
@@ -333,7 +358,7 @@ MUTANTS = [
     ("a record is written once, whatever the clock did", STORE, "	for range 2 {\n		if s.takes(final, staged) {\n", "	for range 1 {\n		if s.takes(final, staged) {\n"),
     ("the new record is not looked at", STORE, "	if !s.takes(final, staged) {\n		return errNotAsChecked\n	}\n	return nil\n", "	return nil\n"),
     ("a directory in the record's place stays", STORE, "	directory := err == nil && info.IsDir()\n", "	directory := err == nil && info.IsDir() && false\n"),
-    ("a directory in the record's place does not come back", STORE, "		err = errors.Join(err, os.Rename(was, record))\n", "		err = errors.Join(err)\n"),
+    ("a directory in the record's place does not come back", STORE, "		err = errors.Join(err, rename(was, record))\n", "		err = errors.Join(err)\n"),
     ("the mode of the directory stays", STORE, "	_ = os.Chmod(final, 0o700) // as it was made\n", ""),
     ("the answer has the date of this check", STORE, "	staged.StagedAt = there.record.StagedAt\n	return true\n", "	return true\n"),
     ("the answer is the record", STORE, "	staged.StagedAt = there.record.StagedAt\n	return true\n", "	*staged = there.record\n	return true\n"),
@@ -416,13 +441,19 @@ MUTANTS = [
     ("a directory without a file is accepted", STORE, "		if !used && dir != \"\" {\n", "		if !used && dir != \"\" && false {\n"),
     # A call that is over ends what is done for it.
     ("a Worker's publication outlives its call", GATEWAY, "c.config.WorkerPublish(ctx, ", "c.config.WorkerPublish(context.WithoutCancel(ctx), "),
+    ("a check has what the upload left of the time", GATEWAY, "\t\t\trestartCallLimit(b.stream.Context())\n", ""),
     ("a Worker's rollback outlives its call", GATEWAY, "c.config.WorkerRollback(ctx, ", "c.config.WorkerRollback(context.WithoutCancel(ctx), "),
     ("a publication outlives its request", REST, "h.config.Publish(r.Context(), ", "h.config.Publish(context.WithoutCancel(r.Context()), "),
     ("a rollback outlives its request", REST, "h.config.Rollback(r.Context(), ", "h.config.Rollback(context.WithoutCancel(r.Context()), "),
     ("the answer to a publication has the time of an upload's bytes", REST, "(time.Now().Add(answerTimeout))\n\n	revision, replayed, err := h.config.Publish(", "(time.Now().Add(bundleTimeout))\n\n	revision, replayed, err := h.config.Publish("),
     # What a Worker could not publish is sent again.
-    ("each try is a commit of its own", RESEND, "		return f.first\n", "		_ = f.first\n"),
-    ("a commit is the same for ever", RESEND, "s.began.Sub(f.first) < sameCommit {", "!f.first.IsZero() {"),
+    ("each try is a commit of its own", RESEND, "\t\treturn first\n", "\t\t_ = first\n"),
+    ("a commit is the same for ever", RESEND, "!first.IsZero() && ran < sameCommit && passed >= 0 && passed < sameCommit {", "!first.IsZero() && (true || ran+passed > 0) {"),
+    ("a PC that slept sends a commit that is over", RESEND, " && passed >= 0 && passed < sameCommit {", " && passed >= 0 {"),
+    ("a clock that was set back keeps the commit", RESEND, "!first.IsZero() && ran < sameCommit && ", "!first.IsZero() && (true || ran > 0) && "),
+    ("a first try that is ahead of the clock counts", RESEND, " && passed >= 0 && ", " && "),
+    ("the next connection knows nothing", SYNC, "failed: o.Unpublished,", "failed: Unpublished{},"),
+    ("the next stream is told nothing", CLIENT, "s.syncWait, s.unpublished, s.log", "s.syncWait, nil, s.log"),
     ("it is sent at the interval for ever", RESEND, "	if f.lasted >= steadyRetries {", "	if false {"),
     ("it is rare from the first", RESEND, "	if f.lasted >= steadyRetries {", "	if true {"),
     ("the wait grows without end", RESEND, "min(2*max(f.wait, s.retryAfter), slowestRetry)", "2 * max(f.wait, s.retryAfter)"),
@@ -443,6 +474,8 @@ def what(source):
         return ASKED, "./internal/gitexec", "./internal/worker/configsync"
     if source in (RESEND, SYNC):
         return AGAIN, "./internal/worker/configsync"
+    if source == CLIENT:
+        return "TestRunSendsTheSameCommit", "./internal/worker"
     return SAID, "./internal/gateway", "./internal/controlplane"
 
 
@@ -474,7 +507,7 @@ def main():
     # Part of a label, for each argument: only the mutants with one of them.
     chosen = [m for m in MUTANTS if not sys.argv[1:] or any(a in m[0] for a in sys.argv[1:])]
     with tempfile.TemporaryDirectory() as work, concurrent.futures.ThreadPoolExecutor(int(os.environ.get("AT_ONCE", "3"))) as pool:
-        for source in (PLACE, GATEWAY, RESEND):
+        for source in (PLACE, GATEWAY, RESEND, CLIENT):
             clause = "package " + source.split("/")[-2]
             state = run(work, "control", ("control", source, clause + "\n", clause + "\n"))[1]
             if state != "SURVIVED":
