@@ -16,7 +16,7 @@ CI(`.github/workflows/ci.yml`)는 GitHub의 Standard hosted runner에서만 돈�
 
 - job은 서로 기다리지 않고 나란히 돈다. **"CI 통과"는 그 commit의 run 전체의 성공이다**: `linux amd64 (go, web, docs)` 하나의 성공은 통합 test와 e2e test의 통과를 뜻하지 않는다.
 - 같은 branch에 새 commit이 오면 앞의 run은 취소된다(`concurrency`).
-- 잰 시간은 ADR-032 결정 5에 있다.
+- 잰 시간은 ADR-032 결정 5에 있다. macOS의 시험을 나눈 뒤(2026-12-28)의 시간은 결정 2의 추가에 있다.
 
 run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/actions/runs/<id>/jobs --jq '.jobs[] | "\(.name) \(.runner_group_name) \(.labels|join(","))"'`. hosted runner의 group은 `GitHub Actions`다.
 
@@ -86,7 +86,7 @@ run이 어느 runner에서 돌았는지 보기: `gh api repos/<owner>/<repo>/act
 
 | | Linux | macOS |
 |---|---|---|
-| 이름 (2026-12-21에 등록된 것) | `aeos-synology-linux-01` | `heracless-Mac-mini` |
+| 이름 (2026-12-21에 등록된 것) | `aeos-synology-linux-01` | `Mac 2` |
 | `runs-on` | `[self-hosted, linux, x64, aeos-linux]` | `[self-hosted, macOS, ARM64]` |
 | 돌리는 것 | job `linux amd64 (go, web, docs)`: `make check`(Compose 구성 검사 `make compose-check`가 들어 있다), Linux binary 둘의 실행과 `make supply-chain`, `make test-integration`, Chromium 설치와 `make test-e2e`, pull request에서 `make contract-breaking` | job `macos arm64 (go)`: `make go-check` (pull request에서만) |
 | 어디서 | Synology NAS의 Docker container (x86_64, image `myoung34/github-runner`, host network) | Mac mini의 macOS (arm64) |

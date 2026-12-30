@@ -14,7 +14,7 @@ data, 설정, 개발 환경, worktree를 건드리지 않았다. workflow와 Git
    2026-12-23T23:11:51Z before
    2
    21 | aeos-synology-linux-01 | Linux | online | busy=false | labels=self-hosted,Linux,X64,aeos-linux
-   22 | heracless-Mac-mini | macOS | online | busy=false | labels=self-hosted,macOS,ARM64
+   22 | Mac 2 | macOS | online | busy=false | labels=self-hosted,macOS,ARM64
    → 등록은 둘뿐이고 id 21(NAS의 Linux runner), id 22(Mac mini의 runner)다. 둘 다 job을 돌리고 있지 않았다(busy=false).
 
 2. 삭제

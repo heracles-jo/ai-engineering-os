@@ -49,8 +49,8 @@ local branches and detached work trees with commits that are on no origin branch
   agent/P1-006-1 f418d8e 34 commits
   backup/P1-004A-1-before-rebase 3afd598 6 commits
 work trees with uncommitted changes:
-  /Users/heracles/project/ai-engineering-os (2 paths)
-  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-1 (5 paths)
-  /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-001D-2 (14 paths)
+  <repo> (2 paths)
+  <repo>/.claude/worktrees/P1-001D-1 (5 paths)
+  <repo>/.claude/worktrees/P1-001D-2 (14 paths)
 commits on origin/main that call themselves a revert (read them before a phase gate):
 merged pull requests NOT_VERIFIED, closed pull requests unresolved and wrong records: 3

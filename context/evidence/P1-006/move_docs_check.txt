@@ -21,7 +21,7 @@ pr-audit: a command failed or the input is malformed, nothing can be concluded
 pr-audit: a command failed or the input is malformed, nothing can be concluded
 .pr-audit: status failed
 pr-audit: a command failed or the input is malformed, nothing can be concluded
-...pr-audit: git -C /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000g exited 128: fatal: /private<TMPDIR>/tmpee6vj3aj/work/.git/worktrees/bad/index: index file smaller than expected
+...pr-audit: git -C /private/var/folders/<user> exited 128: fatal: /private<TMPDIR>/tmpee6vj3aj/work/.git/worktrees/bad/index: index file smaller than expected
 pr-audit: a command failed or the input is malformed, nothing can be concluded
 ....pr-audit: pull request #11 is listed twice
 pr-audit: a command failed or the input is malformed, nothing can be concluded

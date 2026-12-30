@@ -1,6 +1,6 @@
 ## D1 the lock opens the directory as spelled, not as cleaned: KILLED
 --- FAIL: TestLockIsOfTheDirectoryAsSpelled (5.16s)
-    dirlock_test.go:90: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestLockIsOfTheDirectoryAsSpelled1498049965/001/d", the same directory: <nil>
+    dirlock_test.go:90: "/var/folders/<user>/T/TestLockIsOfTheDirectoryAsSpelled1498049965/001/d", the same directory: <nil>
     dirlock_test.go:98: where the link points: dirlock: another process holds the lock of the directory
 FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/dirlock	5.635s
@@ -8,24 +8,24 @@ FAIL
 
 ## D2 Dir resolves links, as the fourth round did: KILLED
 --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled (0.25s)
-        spelling_test.go:119: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledstatus,_a_link_a877867196/001/d/alias/..": worker: worker.json cannot be parsed
+        spelling_test.go:119: "/var/folders/<user>/T/TestEveryCommandTakesTheStateDirectoryAsSpelledstatus,_a_link_a877867196/001/d/alias/..": worker: worker.json cannot be parsed
         spelling_test.go:119: "d/alias/..": worker: worker.json cannot be parsed
-        spelling_test.go:119: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledtrust-server,_a_2420840291/001/d/alias/..": worker: worker.json cannot be parsed
+        spelling_test.go:119: "/var/folders/<user>/T/TestEveryCommandTakesTheStateDirectoryAsSpelledtrust-server,_a_2420840291/001/d/alias/..": worker: worker.json cannot be parsed
         spelling_test.go:119: "d/alias/..": worker: worker.json cannot be parsed
-        spelling_test.go:119: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledrun,_a_link_and_2287446195/001/d/alias/..": worker: worker.json cannot be parsed
+        spelling_test.go:119: "/var/folders/<user>/T/TestEveryCommandTakesTheStateDirectoryAsSpelledrun,_a_link_and_2287446195/001/d/alias/..": worker: worker.json cannot be parsed
         spelling_test.go:119: "d/alias/..": worker: worker.json cannot be parsed
-        spelling_test.go:119: "/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledenroll,_a_link_a2113613584/001/d/alias/..": worker: worker.json cannot be parsed
+        spelling_test.go:119: "/var/folders/<user>/T/TestEveryCommandTakesTheStateDirectoryAsSpelledenroll,_a_link_a2113613584/001/d/alias/..": worker: worker.json cannot be parsed
 
 ## D3 aeos-worker takes the state directory as given: KILLED
 --- FAIL: TestEveryCommandTakesTheStateDirectoryAsSpelled (0.14s)
-        spelling_test.go:138: d/new: stat /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestEveryCommandTakesTheStateDirectoryAsSpelledenroll,_a_direct504250048/001/d/new: no such file or directory
+        spelling_test.go:138: d/new: stat /var/folders/<user>/T/TestEveryCommandTakesTheStateDirectoryAsSpelledenroll,_a_direct504250048/001/d/new: no such file or directory
 FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.819s
 FAIL
 
 ## D4 the gateway commands take the CA directory as given: KILLED
 --- FAIL: TestCAInitMakesTheDirectoryAsSpelled (0.01s)
-    spelling_test.go:105: enrollment: write CA: link /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCAInitMakesTheDirectoryAsSpelled2484719709/001/c/alias/../new/ca.pem.375368774 /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestCAInitMakesTheDirectoryAsSpelled2484719709/001/c/new/ca.pem: no such file or directory
+    spelling_test.go:105: enrollment: write CA: link /var/folders/<user>/T/TestCAInitMakesTheDirectoryAsSpelled2484719709/001/c/alias/../new/ca.pem.375368774 /var/folders/<user>/T/TestCAInitMakesTheDirectoryAsSpelled2484719709/001/c/new/ca.pem: no such file or directory
 FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/cmd/controlplane	0.892s
 FAIL
@@ -152,6 +152,6 @@ FAIL
 --- FAIL: TestAnAnswerToNothingSentIsNoProgress (0.00s)
 panic: assignment to entry in nil map [recovered, repanicked]
 panic({0x104f83270?, 0x1050b3e70?})
-	/private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/p1-001d-mut5-jy8adomz/internal/worker/review4_test.go:46 +0x38
+	/private/var/folders/<user>/T/p1-001d-mut5-jy8adomz/internal/worker/review4_test.go:46 +0x38
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/worker	0.811s
 FAIL

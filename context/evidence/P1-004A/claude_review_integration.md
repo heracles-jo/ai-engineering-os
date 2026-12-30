@@ -112,7 +112,7 @@
 - 어긋나는 것: L3(HANDOFF), L5(run 번호), L2(빠진 것), L1(시간).
 
 ## 실행한 명령과 결과
-모두 `/Users/heracles/project/ai-engineering-os`에서 `git -C` 또는 `gh`로, 재현은 `/private/tmp/claude-501/s/646896434162/scratchpad/rv-integration/` 아래에서(`git archive <sha> | tar -x`로 꺼낸 `ff9fba8/`, `bc0c72f/`, `69f3aa2/`). 기계: macOS(arm64), Docker Desktop 29.6.2, Go 1.27.5(mise). 출력은 그 directory에 있다.
+모두 `<repo>`에서 `git -C` 또는 `gh`로, 재현은 `<scratch>/rv-integration/` 아래에서(`git archive <sha> | tar -x`로 꺼낸 `ff9fba8/`, `bc0c72f/`, `69f3aa2/`). 기계: macOS(arm64), Docker Desktop 29.6.2, Go 1.27.5(mise). 출력은 그 directory에 있다.
 
 1. `git show --remerge-diff --stat` 다섯 commit → ff9fba8: 5 files(+12/−18), c6a5392: 7 files(+22/−29), 69f3aa2·9007a00: 비어 있음.
 2. blob 견주기(`git rev-parse <sha>:<file>`)와 +/− 줄 집합 견주기(`git diff … | grep '^[+-]' | sort`를 `diff`) → 질문 1의 표. `THREAT_MODEL.md`는 두 merge 모두 차이 0줄.

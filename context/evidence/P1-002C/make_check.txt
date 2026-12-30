@@ -18,7 +18,7 @@ $ eslint
 cd web && pnpm test
 $ vitest run
 
- RUN  v5.1.2 /Users/heracles/project/ai-engineering-os/.claude/worktrees/P1-002C-1/web
+ RUN  v5.1.2 <repo>/.claude/worktrees/P1-002C-1/web
 
 
  Test Files  9 passed (9)
@@ -93,7 +93,7 @@ pr-audit: CLOSED_UNMERGED.json has a key twice
 pr-audit: a command failed or the input is malformed, nothing can be concluded
 pr-audit: CLOSED_UNMERGED.json has a key twice
 pr-audit: a command failed or the input is malformed, nothing can be concluded
-pr-audit: [Errno 21] Is a directory: '/private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/tmpenvi4b44/records.json'
+pr-audit: [Errno 21] Is a directory: '/private/var/folders/<user>/T/tmpenvi4b44/records.json'
 pr-audit: a command failed or the input is malformed, nothing can be concluded
 pr-audit: gh listed no pull request
 pr-audit: a command failed or the input is malformed, nothing can be concluded
@@ -101,11 +101,11 @@ pr-audit: a command failed or the input is malformed, nothing can be concluded
 pr-audit: a command failed or the input is malformed, nothing can be concluded
 ...pr-audit: this is a partial clone: git would fetch what is missing, or fail, depending on its version
 pr-audit: a command failed or the input is malformed, nothing can be concluded
-.pr-audit: [Errno 2] No such file or directory: '/private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/tmpcij4pa3r/no-such-program'
+.pr-audit: [Errno 2] No such file or directory: '/private/var/folders/<user>/T/tmpcij4pa3r/no-such-program'
 pr-audit: a command failed or the input is malformed, nothing can be concluded
 .pr-audit: status failed
 pr-audit: a command failed or the input is malformed, nothing can be concluded
-...pr-audit: git -C /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000g exited 128: fatal: /private/var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/tmpov2f21bu/work/.git/worktrees/bad/index: index file smaller than expected
+...pr-audit: git -C /private/var/folders/<user> exited 128: fatal: /private/var/folders/<user>/T/tmpov2f21bu/work/.git/worktrees/bad/index: index file smaller than expected
 pr-audit: a command failed or the input is malformed, nothing can be concluded
 ....pr-audit: pull request #11 is listed twice
 pr-audit: a command failed or the input is malformed, nothing can be concluded

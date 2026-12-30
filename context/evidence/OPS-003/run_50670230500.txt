@@ -16,7 +16,7 @@ linux amd64 (go, web, docs): success, runner aeos-synology-linux-01, 2026-12-20T
    25 Post Run jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01: success 20:05:12 20:05:13
    26 Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 20:05:13 20:05:14
    27 Complete job: success 20:05:14 20:05:14
-macos arm64 (go): success, runner heracless-Mac-mini, 2026-12-20T19:37:49Z to 2026-12-20T19:39:30Z
+macos arm64 (go): success, runner Mac 2, 2026-12-20T19:37:49Z to 2026-12-20T19:39:30Z
    1 Set up job: success 19:37:52 19:37:55
    2 keep tools and caches inside the runner's directory: success 19:37:55 19:37:55
    3 Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1: success 19:37:55 19:37:56
@@ -83,7 +83,7 @@ git version 2.43.0
 
 ## lines of the macOS job's log
 git version 2.54.0 (Apple Git-157)
-runner: heracless-Mac-mini (macOS ARM64), Darwin 27.0.0 arm64
+runner: Mac 2 (macOS ARM64), Darwin 27.0.0 arm64
 git version 2.54.0 (Apple Git-157)
 GNU Make 3.81
 Apple clang version 21.0.0 (clang-2100.3.34.2)

@@ -131,7 +131,7 @@ FAIL
 command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestAPackEntryThatIsNotAFileIsNotOpened|TestOpenableDoesNotWaitOnWhatTookAFilesPlace|TestAnAnswerGitDoesNotGiveIsNotAMissingCommit|TestIsCommit|TestAScanThatFailsHasACauseForTheLog' ./internal/configrepo/
 exit 1  KILLED  TestAScanThatFailsHasACauseForTheLog
 --- FAIL: TestAScanThatFailsHasACauseForTheLog (1.76s)
-    scan_test.go:370: stopped by context deadline exceeded: the fixture did not run (stat /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestAScanThatFailsHasACauseForTheLog1903470568/005/gitleaks.started: no such file or directory)
+    scan_test.go:370: stopped by context deadline exceeded: the fixture did not run (stat /var/folders/<user>/T/TestAScanThatFailsHasACauseForTheLog1903470568/005/gitleaks.started: no such file or directory)
 FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/internal/configrepo	5.913s
 FAIL
@@ -260,9 +260,9 @@ FAIL
 command: mise exec -- go test -count=1 -p 1 -timeout 30m -run 'TestTheRunbooksReenrollmentIsACommandThatRuns' ./cmd/worker/
 exit 1  KILLED  TestTheRunbooksReenrollmentIsACommandThatRuns
 --- FAIL: TestTheRunbooksReenrollmentIsACommandThatRuns (0.00s)
-    runbook_test.go:49: [enroll --replace --server-fingerprint sha256:abababababababababababababababababababababababababababababababab --state-dir /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestTheRunbooksReenrollmentIsACommandThatRuns3611725053/001/state]: --server is required, want it to fail only on the server
+    runbook_test.go:49: [enroll --replace --server-fingerprint sha256:abababababababababababababababababababababababababababababababab --state-dir /var/folders/<user>/T/TestTheRunbooksReenrollmentIsACommandThatRuns3611725053/001/state]: --server is required, want it to fail only on the server
         Error: --server is required
-    runbook_test.go:58: [enroll --server-fingerprint sha256:abababababababababababababababababababababababababababababababab --state-dir /var/folders/ch/0pr_9_4j2098h9llst48s2p40000gn/T/TestTheRunbooksReenrollmentIsACommandThatRuns3611725053/001/state]: --server is required, want the record to stop it
+    runbook_test.go:58: [enroll --server-fingerprint sha256:abababababababababababababababababababababababababababababababab --state-dir /var/folders/<user>/T/TestTheRunbooksReenrollmentIsACommandThatRuns3611725053/001/state]: --server is required, want the record to stop it
         Error: --server is required
 FAIL
 FAIL	github.com/heracles-jo/ai-engineering-os/cmd/worker	0.674s

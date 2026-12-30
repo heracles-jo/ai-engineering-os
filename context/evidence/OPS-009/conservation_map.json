@@ -364,6 +364,12 @@
    "item": "BL-138",
    "home_words": "그 결정이 허락한 범위에서만 `/workers`의 update 조작이 실제 API로 동작한다",
    "why": "묶음의 줄 `/workers update/drain`의 update 조작이다. 제품에 업데이트를 시키는 길은 소유자의 결정 전에는 두지 않는다(ADR-039 \"별도 승인으로 남는 것\" 13, ADR-040 한계 11): 결정이 필요 없는 항목(BL-224)에서 결정을 묻는 항목으로 옮겼다(OPS-014 독립 리뷰 1차의 Codex CLI M4)"
+  },
+  {
+   "candidate": "p0:shell-alias-unconfirmed",
+   "item": "BL-325",
+   "home_words": "PATH의 기본 node가 아니라 mise의 고정된 node를 쓴다",
+   "why": "묶음의 줄 `PATH의 node`다. 권한 승인 우회가 아니고 소유자 결정 37의 범위에 이름으로 없다. 후보의 수용 기준은 우회의 확인만 적고 이 줄의 구절이 없다. BL-029가 우회만으로 닫힐 수 있게 옮겼다(PR #67 독립 리뷰 1차의 Codex CLI M2)"
   }
  ]
 }
