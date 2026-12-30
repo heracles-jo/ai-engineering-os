@@ -24,7 +24,7 @@ type way25 struct {
 	apart bool // a volume that tells cases apart
 	ready func(r *row23)
 	after func(r *row23) // right after the file got there
-	was   bool           // something waited at that very name: saved by a rename before a look, nobody can tell (28 (a), see limit)
+	was   bool           // something waited at that very name: saved by a rename before a look, nobody can tell (limit)
 }
 
 func ways25() []way25 {
@@ -83,9 +83,13 @@ func TestReport25AFileThatLeftItsNameIsNotRemovedElsewhere(t *testing.T) {
 							if w.apart {
 								caseCounts(t)
 							}
-							// Moved to where a file waits and changed there, both between two looks: limit
-							// 28 (a), accepted for a time, exactly as it is asserted below. BL-318 ends it,
-							// and then these rows ask for what the others ask.
+							// Moved to where a file waits and saved there by a rename, both between two looks:
+							// the removal goes out by itself. Where nothing came to the old name that is limit
+							// 28 (a), accepted for a time (decision 38, 2 (2), and decision 39, 1). Where
+							// something stood there when a look came by, the owner has been asked and has not
+							// answered: it is (h) and (i) of that limit by one half of their words. Asserted
+							// is what this build does, in both. When BL-318 ends it these rows ask for what
+							// the others ask.
 							limit := w.was && how == "saved by a rename" && when == "before a look"
 							r := &row23{env: newEnv(t)}
 							r.plane.scopes = []*Scope{r.personal}
@@ -140,7 +144,7 @@ func TestReport25AFileThatLeftItsNameIsNotRemovedElsewhere(t *testing.T) {
 								_, shown := r.statusOf(r.personal).Unsynced[w.to]
 								_, sent := r.sentOf()[w.to]
 								if !r.removes("q.md") || r.asks("q.md") || here[w.to] != "Q\nmore\n" || !l.Held[w.to] || !shown || sent || len(r.errs) > 0 {
-									t.Errorf("not limit 28 (a) as it is accepted: %s holds %q; %q; %s; sent %v", w.to, here[w.to], r.errs, r.statusLines(), r.sentOf())
+									t.Errorf("it does something else than limit 28 says: %s holds %q; %q; %s; sent %v", w.to, here[w.to], r.errs, r.statusLines(), r.sentOf())
 								}
 								return
 							}

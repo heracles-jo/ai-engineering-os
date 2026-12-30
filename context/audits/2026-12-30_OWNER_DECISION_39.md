@@ -429,7 +429,7 @@ ADR-038의 P1 Gate 조건 13개가 충족되면
 | 1 | 28 (라): 목록을 읽을 수 없는 directory 안으로 옮긴 파일의 지움 | **P1에서 고친다**(보충 327–331행). 고쳤다. 남는 한 경우는 아래 | `TestReport25AFileThatLeftItsNameIsNotRemovedElsewhere`, `TestReport25WhatElseMayComeBetween` | BL-318(남는 것) |
 | 2 | 28 (마): 기다리는 이름 위로 복사하고 원래 것을 지웠다 | 한시: 34–36행의 바로 그 경우, 46–62행의 조건 모두(보충 333–334행이 유지한다) | `TestDecision39WhatIsAcceptedIsHereAndComesBack` | BL-318 |
 | 3 | 28 (사): Worker가 멈춘 동안 표시된 directory 아래로 옮기고 고쳤다 | 한시: 38–40행의 바로 그 경우, 46–62행의 조건 모두(보충 333–334행이 유지한다) | 같다 | BL-318 |
-| 4 | 28 (아), (자): 기다리는 이름으로 옮기고, 옛 이름에 다른 것이 있는 채로 look이 지나갔다 | **P1에서 고친다**(보충 327–331행). 고쳤다 | 1번의 시험 둘 | - |
+| 4 | 28 (아), (자): 기다리는 이름으로 옮기고, 옛 이름에 다른 것이 있는 채로 look이 지나갔다 | **P1에서 고친다**(보충 327–331행). 고쳤다. (2026-12-30 고침) 하나가 남아 있다: 기다리는 그 이름 위로 옮긴 파일을 어느 look보다 앞에 rename으로 저장한 때다. 아래 "② 문구"의 (가)에도 맞는 글이라 어느 쪽인지 소유자에게 물었고 답이 아직 없다(ADR-037 한계 28의 "겹치는 것") | 1번의 시험 둘. 남은 것은 `TestReport25AFileThatLeftItsNameIsNotRemovedElsewhere` | 남은 것: BL-318 |
 | 5 | 39: 양쪽이 고친 파일의 대소문자를 바꾸고 `--theirs`, 그 뒤 **이 PC에서** 지웠다 | 한시: 42–44행의 바로 그 경우, 46–62행과 보충 294–323행의 조건 모두(다르면 보충이 앞선다: 290–292행) | `TestDecision39WhatIsAcceptedIsHereAndComesBack` | BL-296 |
 | 6 | 39: 같은 파일에 `--mine` | 한시: 보충 294–323행의 조건 모두 | `TestTheLimitsOfDecision38AsTheyAre` | BL-296 |
 | 7 | 39: 같은 파일의 hard link | 한시: 보충 294–323행의 조건 모두 | 같다 | BL-296 |
