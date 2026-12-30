@@ -3813,10 +3813,19 @@ func TestAChangeUndoneBetweenGlancesIsFoundAnew(t *testing.T) {
 			r.count(func() int { r.blind = true; return 0 })
 			waitFor(t, "a glance", func() bool { return r.count(func() int { return btoi(r.frozen != nil) }) == 1 })
 			step, again, established := 0, 0, false
+			looks := 0
+			if removal && c.locked {
+				// What is gone in the first two looks of a Worker may be in that directory, and is
+				// asked about (TestReport25WhatElseMayComeBetween, the prices): no change to find.
+				looks = 2
+			}
 			r.count(func() int {
 				r.onList = func() {
 					switch step {
 					case 0:
+						if looks--; looks >= 0 {
+							return
+						}
 						step = 1
 						if c.fileForDir {
 							// The glances see d as a file (as they would

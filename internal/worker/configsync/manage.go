@@ -398,9 +398,13 @@ func Add(ctx context.Context, stateDir string, paths []string, all bool) (Added,
 func (d *desk) add(paths []string, all bool) (Added, error) {
 	files, _, dirs, _ := d.t.names()
 	holds := d.l.holding()
-	var added []string
+	var added, unshown []string
 	if all {
-		for p := range d.l.Held {
+		for _, p := range slices.Sorted(maps.Keys(d.l.Held)) {
+			if d.l.heldAnew(p) { // (a command held it since the last look, or a stopped application)
+				unshown = append(unshown, p)
+				continue
+			}
 			added = append(added, p)
 		}
 	}
@@ -430,6 +434,11 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 	sort.Strings(added)
 	added = slices.Compact(added)
 	var left error
+	for _, p := range unshown {
+		if !slices.Contains(added, p) { // (one that is named, or is in a directory that is, is)
+			left = errors.Join(left, fmt.Errorf("configsync: %s is not added: no look has shown it yet: let the Worker look at it, see 'config status', then try again, or name it", p))
+		}
+	}
 	leave := func(p string, err error) error { // out, where the others are added all the same
 		if all {
 			left = errors.Join(left, err)

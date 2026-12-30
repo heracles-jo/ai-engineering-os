@@ -351,7 +351,7 @@ func TestReport24WhereAFileOfTheScopeMayBeMoved(t *testing.T) {
 		{"into another case of one", nil, cannot("m"), opens("m"), nil, "M/q.md", "", never},
 		{"into one that is in a directory of the scope", nil, cannot("o/m"), opens("o/m"), nil, "o/m/q.md", "", never},
 		{"into one that can be listed a look later", nil, cannot("m"), nil, opens("m"), "m/q.md", "", never},
-		{"into one that cannot be listed", nil, cannot("m"), nil, nil, "m/q.md", "28 (d)", always},
+		{"into one that cannot be listed", nil, cannot("m"), nil, nil, "m/q.md", "", never},
 		{"to an empty marked name", nil, func(r *row23) { r.peer(); marks(r, "u.md") }, nil, nil, "u.md", "", never},
 		{"to another case of one", nil, func(r *row23) { r.peer(); marks(r, "u.md") }, nil, nil, "U.md", "", never},
 		{"into a directory of one", nil, func(r *row23) { r.peer(); marks(r, "u.md") }, nil, nil, "u.md/q.md", "", never},

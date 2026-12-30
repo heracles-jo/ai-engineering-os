@@ -129,9 +129,9 @@ func newConfigCmd(stateDir *string, requireDir func() error) *cobra.Command {
 			"'config resolve' says which side of it stays, and lets go of it too. Nor is a\n" +
 			"path below one that is uncertain, which is to be resolved first; nor one that\n" +
 			"may be in a directory that cannot be listed; nor another name of a file that\n" +
-			"waits, before the Worker has looked at it. --all also leaves out a directory\n" +
-			"with something in it that the Worker has not shown yet: name that directory to\n" +
-			"add it with all that is in it.\n\n" +
+			"waits, before the Worker has looked at it. --all also leaves out a file that the\n" +
+			"Worker has not shown yet, and a directory with something in it that it has not\n" +
+			"shown yet: name the file, or the directory to add it with all that is in it.\n\n" +
 			"Files whose names differ in case only wait together, and one alone is not\n" +
 			"added: a revision holds one of them. Name both (the first by name is published,\n" +
 			"'config status' shows the other with path.case_conflict), or move one of them\n" +
@@ -473,7 +473,7 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 				why = saidOfHeld
 			} else if at := configsync.MovedTo(why); at != "" {
 				// What is known, and no more: the user may have moved the file (ADR-037).
-				why = fmt.Sprintf("gone here, and %s, which waits, may be that file: it is removed on the other PCs only together with a new file that holds the same; else, if it is still gone at the Worker's next look, it is uncertain, and nothing is removed there before you say so", at)
+				why = fmt.Sprintf("the file that was at this name may now be at or in %s, which waits or cannot be listed: it is removed on the other PCs only together with a new file that holds the same, or when you say so. If something is here now, it is sent as ever, where the rules take it", at)
 			}
 			fmt.Fprintf(out, "  not sent: %s (%s)\n", p, why)
 		}

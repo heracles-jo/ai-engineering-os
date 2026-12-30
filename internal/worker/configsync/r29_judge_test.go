@@ -234,59 +234,64 @@ func TestTheWalksAskOfAFileThatALookHasSeen(t *testing.T) {
 	}
 }
 
-// Something else may stand for a while where Q! was moved from. If a look ends in between and
-// has not asked about q.md by then, the removal can go alone, in two forms: limit 28 (h) and (i)
-// of ADR-037, of which the owner was asked. The walks leave out these and no more. In every other
-// order they ask: where the Worker forgets, they say that q.md went.
+// Whatever stands for a while where Q! was moved from, and wherever it went that it waits or nobody
+// can see it: the walks demand that its removal does not go alone, and where the Worker forgets that it
+// asked they say that q.md went (owner decision 39, rows 1 and 4: before, limit 28 (d), (h) and
+// (i) of ADR-037, which they left out).
 func TestTheWalksAskWhereSomethingElseStoodAtTheOldName(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	moved, look := step29{"mv", "Q!", "h.md", 0}, step29{"look", "", "", 0}
 	file, dir, gone := step29{"put", "q.md", "new", 0}, step29{"mkdir", "q.md", "", 0}, step29{"rm", "q.md", "", 0}
 	saved, again := step29{"save", "Q!", "by rename", 0}, step29{"restart", "", "", 0}
+	shut, into := step29{"chmod", "d", "", 0o300}, step29{"mv", "Q!", "d/q.md", 0}
 	for _, c := range []struct {
 		name  string
 		steps []step29
-		let   string
 	}{
-		{"(h) another file, and a look", []step29{moved, file, look, gone}, letH29},
-		{"(h) another file, a look, and saved", []step29{moved, file, look, saved, gone}, letH29},
-		{"(i) a directory, a look, and saved by a rename", []step29{moved, dir, look, saved, gone}, letI29},
-		{"(i) a directory, a look, and another Worker", []step29{moved, dir, look, again, gone}, letI29},
-		{"another file, and no look", []step29{moved, file, gone}, ""},
-		{"a directory, and no look", []step29{moved, dir, gone}, ""},
-		{"a directory, and a look", []step29{moved, dir, look, gone}, ""},
-		{"a directory, a look, and saved by a rename when it is gone and seen to be", []step29{moved, dir, look, gone, look, look, saved}, ""},
-		{"asked about, and then another file", []step29{moved, look, look, file, look, gone}, ""},
-		{"asked about, and then a directory, a save and another Worker", []step29{moved, look, look, dir, look, saved, again, gone}, ""},
+		{"another file, and a look", []step29{moved, file, look, gone}},
+		{"another file, a look, and saved", []step29{moved, file, look, saved, gone}},
+		{"a directory, a look, and saved by a rename", []step29{moved, dir, look, saved, gone}},
+		{"a directory, a look, and another Worker", []step29{moved, dir, look, again, gone}},
+		{"another file, and no look", []step29{moved, file, gone}},
+		{"a directory, and no look", []step29{moved, dir, gone}},
+		{"a directory, and a look", []step29{moved, dir, look, gone}},
+		{"a directory, a look, and saved by a rename when it is gone and seen to be", []step29{moved, dir, look, gone, look, look, saved}},
+		{"asked about, and then another file", []step29{moved, look, look, file, look, gone}},
+		{"asked about, and then a directory, a save and another Worker", []step29{moved, look, look, dir, look, saved, again, gone}},
+		{"into a directory nobody can list", []step29{shut, look, look, into}},
+		{"the same, and saved by a rename before", []step29{shut, look, look, saved, into}},
+		{"the same, and saved by a rename there", []step29{shut, look, look, into, saved}},
+		{"the same, another file, a look, and another Worker", []step29{shut, look, look, into, file, look, again, gone}},
 	} {
 		for _, forgets := range []bool{false, true} {
 			t.Run(flat(c.name)+map[bool]string{false: "", true: ", and the Worker forgets"}[forgets], func(t *testing.T) {
 				t.Parallel()
 				w := start29(t, false)
+				w.look("", 0)
 				for _, s := range c.steps {
 					w.step(s)
 				}
+				for range 3 {
+					w.look("", 0)
+				}
 				if forgets { // and the walk is not told
+					w.syncer.last = nil
 					l := w.ledger(w.personal)
 					delete(l.Uncertain, "q.md")
+					delete(l.Why, "q.md")
 					must23(t, l.save(w.recordsOf(w.personal)))
-					w.restart()
+					w.syncer.last = map[string]map[string]sighting{w.personal.ID: {"q.md": {decided: true}}}
 				}
 				for range 4 {
 					w.look("", 0)
 				}
 				went := w.sentOf() != nil && w.sentOf()["q.md"] == ""
-				if went != (forgets || c.let != "") {
+				if went != forgets {
 					t.Errorf("q.md went from the other PCs: %v; %s", went, w.statusLines())
 				}
-				if said := slices.ContainsFunc(w.found, func(line string) bool { return strings.HasPrefix(line, "removed: q.md went") }); said != (went && c.let == "") || len(w.found) > 0 && !said {
+				if said := slices.ContainsFunc(w.found, func(line string) bool { return strings.HasPrefix(line, "removed: q.md went") }); said != went || len(w.found) > 0 && !said {
 					t.Errorf("found %q\n%s", w.found, strings.Join(w.log, "\n"))
-				}
-				for _, let := range []string{letH29, letI29} {
-					if n := w.counts[let]; n != map[bool]int{true: 1}[let == c.let] {
-						t.Errorf("%d times: %s", n, let)
-					}
 				}
 			})
 		}

@@ -90,11 +90,12 @@ var failed29 = []struct {
 	{"24", []uint64{760865}, "Linux, 26c6e9b1: a directory above a stopped application was removed: the scope waits, and the runbook ends it", []string{misjudged, accepted}},
 	{"24", []uint64{762643}, "Linux, 26c6e9b1: what waited below a decided name is renamed to a wholly different name", []string{misjudged, accepted}},
 	{"24", []uint64{780874, 781291, 781690}, "macOS, 26c6e9b1: a refusal that says which name to give the file first", []string{misjudged, newLimit}},
+	{"24", []uint64{145866592843621}, "macOS, a draft of another for the removals of owner decision 39, not this one: asked about a file that is here by another case and cannot be read, and no command ends it", []string{candidate}},
 }
 
 // The steps of failed29, all of them. A walk is what its steps are: if what makes them
 // changes, a number is another walk, and the old way of making them has to stay (steps23).
-const stepsOfFailed29 = "2d54328eb4e14473d7e9b2edcd3b072ec00d4790290155b476afc4466c7bad98"
+const stepsOfFailed29 = "30eca1ee931d63dc79fe1a1acdcdb1c688445d1c94bc4b7a621fec5fb8cd727b"
 
 func TestTheWalksThatFailedPass(t *testing.T) {
 	t.Parallel()

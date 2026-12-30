@@ -322,7 +322,6 @@ type walk29 struct {
 	safe     map[string]bool   // contents that were in a revision, or that the user gave away
 	// Q! : seen in place by the look before, moved from there, and a look has written that
 	seen, moved, said bool
-	over              bool            // something else was at q.md as the last look ended, and nobody has asked about q.md
 	anew              bool            // Q! was seen in place, and is another file since: saved by a rename
 	fresh             bool            // Q! is at a name below a marked one, where the look before saw nothing
 	one               bool            // the volume takes names that differ in case for one
@@ -353,9 +352,9 @@ const (
 	letDir  = "a directory on the way was removed while an application was stopped: the scope was set aside, as the runbook says"       // ADR-037, W4
 	letFile = "a file at the name of a directory was moved out, as --mine says, and came back"                                          // limit 42
 	as38    = "a file that waited has a wholly different name"                                                                          // decision 38, 2 (1)
-	asLink  = "not asked: a file that waited has only its second name, and another is at the first"                                     // limit 41, asked of the owner
-	asBelow = "not asked: a file that waited where nobody could look is in the directory made at the name by which it waited"           // limit 41, asked of the owner
-	asTwo   = "not asked: a file that waited has a second name and a new one, and no look saw either"                                   // limit 41, asked of the owner
+	asLink  = "not asked: a file that waited has only its second name, and another is at the first"                                     // limit 41: accepted for a time by the amendment to decision 39
+	asBelow = "not asked: a file that waited where nobody could look is in the directory made at the name by which it waited"           // limit 41: accepted for a time by the amendment to decision 39
+	asTwo   = "not asked: a file that waited has a second name and a new one, and no look saw either"                                   // limit 41: accepted for a time by the amendment to decision 39
 )
 
 // aWhollyDifferentName is the one exception: a text that waits is at no name of its class any
@@ -617,7 +616,7 @@ func (w *walk29) judge(ended bool) {
 				}
 			}
 		}
-		sees := slices.ContainsFunc(w.at("Q!"), func(p string) bool { return !w.shut(p) }) // else it is as if it had gone from here
+		sees := len(w.at("Q!")) > 0 // else it has gone from here
 		if at := w.at("Q!"); len(at) > 0 && w.record().Conflicts[at[0]] != nil {
 			sees = false // another PC has a file there: ADR-037, item 20
 		} else if len(at) > 0 && w.isDark(at[0]) && !w.speaksOf(at[0]) && !w.record().Held[at[0]] {
@@ -793,10 +792,7 @@ func (w *walk29) look(how string, n int) {
 		w.starts()
 	} else if ended {
 		w.seen, w.anew = inQ && strings.Contains(after["q.md"], "Q!") && w.inPlace("q.md"), false
-		// (Not of a file that this look could not come by.)
-		w.said = w.moved && (w.said || slices.ContainsFunc(w.at("Q!"), func(p string) bool { return !w.shut(p) }))
-		w.stood()
-		w.fresh = false
+		w.said, w.fresh = w.moved, false
 		w.listed, w.had = map[string]bool{}, map[string]bool{}
 		for p := range after {
 			w.had[p] = !w.shut(p)
@@ -814,52 +810,28 @@ func (w *walk29) look(how string, n int) {
 	w.judge(ended)
 }
 
-// stood: a look has ended, Q! was moved to where it waits, no look has asked about q.md yet,
-// and something else is at that name. The look saw where Q! is, and had no name that is gone to
-// say it of. If it is another file, that one is what the Worker remembers of q.md now; if it is
-// not, the Worker still remembers Q!, and knows it as long as it runs and Q! is that file. This
-// is limit 28 (h) and (i) of ADR-037, asked of the owner, and only this: what stands there and is
-// gone again before a look ends hides nothing, nor what comes when q.md has been asked about.
-func (w *walk29) stood() {
-	if w.over = false; !w.moved || w.record().Uncertain["q.md"] != nil {
-		return
-	}
-	info, err := os.Lstat(w.path("personal/q.md"))
-	if err != nil || strings.Contains(w.disk()["q.md"], "Q!") {
-		return
-	}
-	if w.said, w.over = false, true; info.Mode().IsRegular() {
-		w.moved = false
-		w.counts[letH29]++
-	}
-}
-
 const (
-	letH29    = "not asked: another file was where Q! had been, as a look came by"
-	letI29    = "not asked: something was where Q! had been as a look came by, and then the Worker could not know Q!"
 	cameDir29 = "--mine, and a directory has come to the name: it lets go of nothing in there"
 )
 
 // starts: it is another Worker now, which remembers nothing.
 func (w *walk29) starts() {
-	if w.moved && w.over && !w.said {
-		w.counts[letI29]++
-	}
 	if w.seen, w.anew, w.fresh = false, false, false; !w.said {
 		w.moved = false
 	}
 }
 
 // moves says what the next look can know of Q!, which was moved to the name b, where there was
-// something (any) or not.
+// something (any) or not, and which nobody can see where it is shut.
 //
 // It comes where it waits only for another case of the name, or for one of a directory; or at
 // a name that was empty when a look last said what is there; or below one that waits and that no
 // look has listed yet as a directory: the record says so, and no removal goes alone, whatever
 // becomes of the file, and whoever looks. Below a marked name the record says nothing, and only
-// a Worker that has seen that there was nothing can tell (fresh). Else it is limit 28 of ADR-037,
-// and nobody can tell but by the file, where a look has seen it.
-func (w *walk29) moves(b string, any bool) {
+// a Worker that has seen that there was nothing can tell (fresh). In a directory that nobody can
+// list nobody sees it, and whoever looks says so. Else it is limit 28 of ADR-037, and nobody can
+// tell but by the file, where a look has seen it.
+func (w *walk29) moves(b string, any, shut bool) {
 	waits, _ := w.shown()
 	why, rec := w.statusOf(w.personal).Unsynced, w.record()
 	own := waits[b] || rec.Held[b] // also one that nobody could look at
@@ -877,9 +849,8 @@ func (w *walk29) moves(b string, any bool) {
 			known = true
 		}
 	}
-	w.over = false
 	switch own = (own || marked) && !w.inPlace(b); {
-	case known:
+	case known, shut && (w.seen || w.anew):
 		w.moved, w.said = true, true
 	case marked && !any && !w.had[b] && w.had != nil:
 		w.moved, w.said, w.fresh = true, false, true
@@ -1008,7 +979,7 @@ func (w *walk29) step(s step29) {
 		if len(at) == 0 || slices.Contains(at, s.b) {
 			return
 		}
-		hidden := w.shut(at[0])
+		hidden, unseen := w.shut(at[0]), w.shut(s.b)
 		w.open(func() {
 			if info, err := os.Lstat(in(s.b)); err == nil && info.IsDir() {
 				return
@@ -1058,7 +1029,7 @@ func (w *walk29) step(s step29) {
 					w.gone[text] = w.gone[text] || strings.Contains(was, text)
 					w.safe[was] = true
 				}
-				w.moves(s.b, any)
+				w.moves(s.b, any, unseen)
 			}
 			if rec := w.record(); !itself && w.inPlace(s.b) && rec.Uncertain[s.b] == nil && (rec.Conflicts[s.b] == nil || w.bothChanged(s.b)) { // of the revision: an edit of that file
 				w.free[s.a] = true
@@ -1178,9 +1149,6 @@ func (w *walk29) step(s step29) {
 			}
 			w.say("save %s %s", at[0], s.b)
 			if s.a == "Q!" && s.b != "in place" { // ADR-037, limit 28: not the file a look saw
-				if w.moved && w.over && !w.said && !w.fresh {
-					w.counts[letI29]++
-				}
 				w.moved = w.moved && (w.said || w.fresh)
 				w.anew, w.seen = w.anew || w.seen, false // until a look sees this one in place
 			}

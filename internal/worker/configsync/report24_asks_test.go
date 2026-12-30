@@ -531,9 +531,8 @@ func TestReport24TwoCommandsBeforeALook(t *testing.T) {
 }
 
 // What is in a directory that can be listed again was shown to nobody, and add --all leaves it
-// out until a look came by. As it is, an earlier command about something else undoes that: it
-// held the file, and add --all takes all that is held (open: ADR-037, limit 42; 72c3912e and the
-// main before it send it with no earlier command too).
+// out until a look came by and says so, whatever an earlier command about something else did in
+// between: that one held the file (owner decision 39, row 12).
 func TestReport24AddAllBeforeALook(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
@@ -554,12 +553,11 @@ func TestReport24AddAllBeforeALook(t *testing.T) {
 				if first {
 					r.cmd("mine", "k.md")
 				}
-				open := first && all
-				if r.cmd(map[bool]string{false: "add", true: "all"}[all], map[bool][]string{false: {"m/s.md"}}[all]...); (len(r.errs) != 1) != open {
+				if r.cmd(map[bool]string{false: "add", true: "all"}[all], map[bool][]string{false: {"m/s.md"}}[all]...); len(r.errs) != 1 {
 					t.Errorf("refused: %q", r.errs)
 				}
 				r.looks(2)
-				if (r.sentOf()["m/s.md"] != "") != open || r.ledger(r.personal).Held["m/s.md"] == open {
+				if r.sentOf()["m/s.md"] != "" || !r.ledger(r.personal).Held["m/s.md"] {
 					t.Errorf("%s; sent %q", r.statusLines(), r.sentOf())
 				}
 				r.cmd("all")

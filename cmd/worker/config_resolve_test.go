@@ -123,8 +123,8 @@ func TestConfigResolveScopeFlags(t *testing.T) {
 	}
 }
 
-// Of a file that is gone while one that waits looks like it the status says which
-// that is, for the one look it takes; and of one that is marked and not here, what
+// Of a file that left its name while one that waits looks like it the status says which
+// that is, whatever is at the name now; and of one that is marked and not here, what
 // each command does with it. It does not say that the file was moved: on a file system
 // that gives the number of a deleted file to the next one, a new file looks the same.
 func TestTheStatusOfAFileThatIsGone(t *testing.T) {
@@ -137,7 +137,7 @@ func TestTheStatusOfAFileThatIsGone(t *testing.T) {
 		{Name: configsync.ScopeShared, Conflicts: []configsync.Conflict{gone}, Uncertain: []configsync.UncertainPath{{Path: "q.md"}}}})
 	want := "  uncertain, in personal: q.md (no file here, the configuration has one)\n" +
 		"  not sent: h/q.md (held back; 'config add' publishes it)\n" +
-		"  not sent: p.md (gone here, and h/q.md, which waits, may be that file: it is removed on the other PCs only together with a new file that holds the same; else, if it is still gone at the Worker's next look, it is uncertain, and nothing is removed there before you say so)\n" +
+		"  not sent: p.md (the file that was at this name may now be at or in h/q.md, which waits or cannot be listed: it is removed on the other PCs only together with a new file that holds the same, or when you say so. If something is here now, it is sent as ever, where the rules take it)\n" +
 		"  What is uncertain is neither published nor written over. Say which stays with 'config resolve --personal --mine|--theirs <path>'.\n" +
 		"  Of one that is not here, --mine removes it on the other PCs too, and --theirs writes it here again. If you moved it to a name that is held back, that name is published only by 'config add'.\n" +
 		"  uncertain, in shared: q.md (no file here, the configuration has one)\n" +

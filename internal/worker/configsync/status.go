@@ -311,8 +311,8 @@ func waitingFor(dir, target, how string) string {
 // waitingIn says, for the status, whether the journal left under dir
 // waits for a person in the directory root, and why: it is of another
 // directory than this one (ownJournal says which evidence is against
-// it), or a path of it waits for a directory above it (W4: moved,
-// replaced or made anew). "" where no
+// it), or a path of it waits for a directory above it (W4: removed,
+// moved, replaced or made anew). "" where no
 // journal is left, or the Worker takes it up by itself at its next look.
 // So does the journal of an application main's build did not end
 // (errOlderBuild), and one that cannot be read or judged, with what failed;
@@ -352,7 +352,7 @@ func waitingIn(scopeID, kind, dir, target string, root *os.Root) (string, error)
 		return "configsync: an application that did not end waits: " + why + ". Nothing is done in this scope until then; the Worker goes on at its next look", nil
 	}
 	sort.Strings(paths)
-	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was moved, replaced or made anew). Nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut, nil
+	return "configsync: an application that did not end waits at " + strings.Join(paths, ", ") + ": a directory above the path is not shown to be the one the Worker worked in (it was removed, moved, replaced or made anew). Nothing is done in this scope until that directory is back, or a person starts the scope anew: " + wayOut, nil
 }
 
 // leftover is what the status says of a journal of which nothing here says why it
