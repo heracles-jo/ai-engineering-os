@@ -94,7 +94,7 @@ func TestR9NothingIsDoneWhereTheFileSystemCouldNotBeAsked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := d.t.root.Name()
+	target := rootName(d.t.root)
 	d.close()
 	answering(t, target, errors.New("the disk said no"), nil)
 	was, record := everything(t, e.path("personal")), e.stateBytes(e.personal)

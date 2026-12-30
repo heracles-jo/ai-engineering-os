@@ -20,7 +20,7 @@ import (
 // A name that waits speaks for a directory in its place too, in whatever case that is
 // spelled: on a volume that ignores case the directory A/ is found by the name a, and is not
 // the file a (R24-H1).
-func TestReport24ADirectoryAtANameIsNotItsFile(t *testing.T) {
+func TestR24ADirectoryAtANameIsNotItsFile(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ name, dir string }{{"a", "A"}, {"a", "a"}, {"d/a", "D/a"}, {"d/a", "D/A"}, {"d/a", "d/A"}} {
 		for _, ends := range []string{"mine", "theirs", "nothing"} {

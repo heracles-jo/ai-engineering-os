@@ -430,7 +430,7 @@ func TestD29ACommandChangesNothingInARefusedScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	target := d.t.root.Name()
+	target := rootName(d.t.root)
 	d.close()
 	noExchange(t, target)
 	was, record := everything(t, e.path("personal")), e.stateBytes(e.personal)

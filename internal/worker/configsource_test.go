@@ -40,6 +40,8 @@ type fakeConfigClient struct {
 	sendEnds int
 	// once is what the first of the next answers is, when it is an error.
 	once error
+	// until is when the time of each publication ends.
+	until []time.Time
 	// What a wait was asked with, and its answer.
 	awaited *workerv1.AwaitConfigRequest
 	changed bool
@@ -61,6 +63,8 @@ func (f *fakeConfigClient) PublishConfig(ctx context.Context, _ ...grpc.CallOpti
 	if f.err != nil {
 		return nil, f.err
 	}
+	end, _ := ctx.Deadline()
+	f.until = append(f.until, end)
 	return &fakePublishStream{f: f, ctx: ctx}, nil
 }
 
@@ -393,6 +397,12 @@ func TestConfigSourcePublishWhenTheCommitWasForgottenMeanwhile(t *testing.T) {
 		}
 		if len(sent) != c.sent || !bytes.Equal(sent[len(sent)-1], bundle) {
 			t.Errorf("%s: sent %d times, and not %d, or not whole", c.name, len(sent), c.sent)
+		}
+		// The second has what is left of the call's time, and no time of its own.
+		for _, end := range client.until {
+			if end.IsZero() || !end.Equal(client.until[0]) {
+				t.Errorf("%s: the sendings end at %v", c.name, client.until)
+			}
 		}
 	}
 	// A call that failed the second time is a call that failed.

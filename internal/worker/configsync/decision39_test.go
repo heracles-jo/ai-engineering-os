@@ -97,114 +97,111 @@ func TestDecision39TheScopeThatWaits(t *testing.T) {
 		{"two files of the user wait", "M/s.md", "M/s.md/x.md", 2},
 	} {
 		for _, removes := range []bool{false, true} {
-			for _, observes := range []bool{false, true} { // the calls that only read, too
-				name := scene.name + map[bool]string{false: ", only stopped", true: ", its directory is removed"}[removes] + map[bool]string{false: "", true: ", at the reads too"}[observes]
-				t.Run(name, func(t *testing.T) {
-					t.Parallel()
-					stops, waits := 0, 0
-					for n := 1; ; n++ {
-						var w *walk29
-						if scene.mine == 0 {
-							r := &row23{env: newEnv(t)}
-							r.plane.scopes = []*Scope{r.personal}
-							r.peer("m/x.md", "X\n", "z.md", "z1\n")
-							r.looks(3)
-							r.peer("z.md", "z2\n")
-							w = &walk29{env: r.env, rev: map[string]string{"z.md": "z2\n"}}
-						} else {
-							w = start29(t, false)
-							for _, s := range []step29{{"start", "", "", 0}, {"mkdir", "M/s.md", "new", 0}, {"look", "", "", 0}, {"look", "", "", 0}, {"peer", "q none", "without k", 461084}} {
-								w.step(s)
-							}
+			name := scene.name + map[bool]string{false: ", only stopped", true: ", its directory is removed"}[removes]
+			t.Run(name, func(t *testing.T) {
+				t.Parallel()
+				stops, waits := map[bool]int{}, map[bool]int{} // at the steps, and (true) at the calls that only read
+				for n := 1; ; n++ {
+					var w *walk29
+					if scene.mine == 0 {
+						r := &row23{env: newEnv(t)}
+						r.plane.scopes = []*Scope{r.personal}
+						r.peer("m/x.md", "X\n", "z.md", "z1\n")
+						r.looks(3)
+						r.peer("z.md", "z2\n")
+						w = &walk29{env: r.env, rev: map[string]string{"z.md": "z2\n"}}
+					} else {
+						w = start29(t, false)
+						for _, s := range []step29{{"start", "", "", 0}, {"mkdir", "M/s.md", "new", 0}, {"look", "", "", 0}, {"look", "", "", 0}, {"peer", "q none", "without k", 461084}} {
+							w.step(s)
 						}
-						calls, at := 0, ""
-						stop := func(step, p string) error {
+					}
+					calls, at, reads := 0, "", false
+					stop := func(read bool) func(step, p string) error {
+						return func(step, p string) error {
 							if calls++; calls == n {
-								at = step + " " + p
+								at, reads = step+" "+p, read
 								panic(crash{})
 							}
 							return nil
 						}
-						w.syncer.fault = stop
-						if observes {
-							w.syncer.observe = stop
-						}
-						w.stoppable(func() { _ = w.once() })
-						if at == "" {
-							break
-						}
-						if stops++; removes {
-							must23(t, os.RemoveAll(w.path("personal/"+scene.dir)))
-						}
-						sent := len(w.plane.published)
-						starts := func() {
-							w.syncer = w.newSyncer()
-							for range 8 {
-								_ = w.once()
-							}
-						}
-						applied := func() bool {
-							here := filesBelow(t, w.path("personal"))
-							_, still := here[scene.gone]
-							return here["z.md"] == w.rev["z.md"] && !still && !w.journalLeft(w.personal)
-						}
-						mine := func(at string) (n int) {
-							for _, text := range filesBelow(t, at) {
-								if strings.HasPrefix(text, "S") {
-									n++
-								}
-							}
-							return n
-						}
-						if starts(); applied() {
-							if got := mine(w.path("personal")); got != scene.mine {
-								t.Errorf("stop %d, %s: %d files of the user are here", n, at, got)
-							}
-							continue
-						}
-						if waits++; !removes {
-							t.Fatalf("stop %d, %s: it does not end by itself: %s", n, at, w.statusLines())
-						}
-						st := w.env.asked(w.personal)
-						if !strings.Contains(st.Waiting, "waits at "+scene.gone+":") || !strings.Contains(st.Waiting, "removed") || !strings.Contains(st.Waiting, "RECOVERY.md") || len(w.plane.published) != sent {
-							t.Errorf("stop %d, %s: the status says %q; %d were sent", n, at, st.Waiting, len(w.plane.published)-sent)
-						}
-						// The runbook, 1 to 3: both aside, the Worker started, what the revision has is here.
-						aside, state := filepath.Join(t.TempDir(), "aside"), filepath.Join(t.TempDir(), "state")
-						must23(t, os.Rename(w.path("personal"), aside))
-						must23(t, os.Rename(filepath.Join(w.stateDir, "config", w.personal.ID), state))
-						if got := mine(aside); got != scene.mine {
-							t.Errorf("stop %d, %s: %d files of the user are aside", n, at, got)
-						}
-						starts()
-						if st = w.env.asked(w.personal); !applied() || st.Waiting != "" || len(st.Uncertain)+len(st.Conflicts)+len(st.Unsynced) > 0 || len(w.plane.published) != sent {
-							t.Errorf("stop %d, %s: the runbook does not end it: %s", n, at, w.statusLines())
-							continue
-						}
-						// 4: what the user keeps is copied from there, and goes out as a change of this PC.
-						must23(t, filepath.WalkDir(aside, func(at string, e fs.DirEntry, err error) error {
-							if err != nil || e.IsDir() {
-								return err
-							}
-							if raw, err := os.ReadFile(at); err == nil && strings.HasPrefix(string(raw), "S") {
-								rel, _ := filepath.Rel(aside, at)
-								w.write("personal/"+rel, string(raw))
-							}
-							return nil
-						}))
+					}
+					w.syncer.fault, w.syncer.observe = stop(false), stop(true)
+					w.stoppable(func() { _ = w.once() })
+					if at == "" {
+						break
+					}
+					if stops[reads]++; removes {
+						must23(t, os.RemoveAll(w.path("personal/"+scene.dir)))
+					}
+					sent := len(w.plane.published)
+					starts := func() {
+						w.syncer = w.newSyncer()
 						for range 8 {
 							_ = w.once()
 						}
-						if st = w.env.asked(w.personal); mine(w.path("personal")) != scene.mine || st.Waiting != "" || len(st.Uncertain)+len(st.Conflicts)+len(st.Unsynced) > 0 || (len(w.plane.published) > sent) != (scene.mine > 0) {
-							t.Errorf("stop %d, %s: copied back, and it does not go on: %s", n, at, w.statusLines())
+					}
+					applied := func() bool {
+						here := filesBelow(t, w.path("personal"))
+						_, still := here[scene.gone]
+						return here["z.md"] == w.rev["z.md"] && !still && !w.journalLeft(w.personal)
+					}
+					mine := func(at string) (n int) {
+						for _, text := range filesBelow(t, at) {
+							if strings.HasPrefix(text, "S") {
+								n++
+							}
 						}
+						return n
 					}
-					t.Logf("%d stops, of which %d waited for the user", stops, waits)
-					if stops < 30 || (waits > 0) != removes {
-						t.Errorf("%d stops, %d waited", stops, waits)
+					if starts(); applied() {
+						if got := mine(w.path("personal")); got != scene.mine {
+							t.Errorf("stop %d, %s: %d files of the user are here", n, at, got)
+						}
+						continue
 					}
-				})
-			}
+					if waits[reads]++; !removes {
+						t.Fatalf("stop %d, %s: it does not end by itself: %s", n, at, w.statusLines())
+					}
+					st := w.env.asked(w.personal)
+					if !strings.Contains(st.Waiting, "waits at "+scene.gone+":") || !strings.Contains(st.Waiting, "removed") || !strings.Contains(st.Waiting, "RECOVERY.md") || len(w.plane.published) != sent {
+						t.Errorf("stop %d, %s: the status says %q; %d were sent", n, at, st.Waiting, len(w.plane.published)-sent)
+					}
+					// The runbook, 1 to 3: both aside, the Worker started, what the revision has is here.
+					aside, state := filepath.Join(t.TempDir(), "aside"), filepath.Join(t.TempDir(), "state")
+					must23(t, os.Rename(w.path("personal"), aside))
+					must23(t, os.Rename(filepath.Join(w.stateDir, "config", w.personal.ID), state))
+					if got := mine(aside); got != scene.mine {
+						t.Errorf("stop %d, %s: %d files of the user are aside", n, at, got)
+					}
+					starts()
+					if st = w.env.asked(w.personal); !applied() || st.Waiting != "" || len(st.Uncertain)+len(st.Conflicts)+len(st.Unsynced) > 0 || len(w.plane.published) != sent {
+						t.Errorf("stop %d, %s: the runbook does not end it: %s", n, at, w.statusLines())
+						continue
+					}
+					// 4: what the user keeps is copied from there, and goes out as a change of this PC.
+					must23(t, filepath.WalkDir(aside, func(at string, e fs.DirEntry, err error) error {
+						if err != nil || e.IsDir() {
+							return err
+						}
+						if raw, err := os.ReadFile(at); err == nil && strings.HasPrefix(string(raw), "S") {
+							rel, _ := filepath.Rel(aside, at)
+							w.write("personal/"+rel, string(raw))
+						}
+						return nil
+					}))
+					for range 8 {
+						_ = w.once()
+					}
+					if st = w.env.asked(w.personal); mine(w.path("personal")) != scene.mine || st.Waiting != "" || len(st.Uncertain)+len(st.Conflicts)+len(st.Unsynced) > 0 || (len(w.plane.published) > sent) != (scene.mine > 0) {
+						t.Errorf("stop %d, %s: copied back, and it does not go on: %s", n, at, w.statusLines())
+					}
+				}
+				t.Logf("%d stops, of which %d waited for the user; with those at a read %d and %d", stops[false], waits[false], stops[false]+stops[true], waits[false]+waits[true])
+				if stops[false] < 30 || stops[true] < 30 || (waits[false] > 0) != removes || (waits[true] > 0) != removes {
+					t.Errorf("%v stops, %v waited", stops, waits)
+				}
+			})
 		}
 	}
 }

@@ -84,7 +84,7 @@ func (r *row23) decide(p, as string) {
 // What the look must know before it asks about a file that is gone (p), each beside each way for
 // something to come, and each state of the Worker. Where it asks, one --mine sends the removal,
 // and nobody is asked again; where it does not, the removal goes by itself, and what waits never.
-func TestReport24WhatIsKnownOfAFileThatIsGone(t *testing.T) {
+func TestR24WhatIsKnownOfAFileThatIsGone(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	one := insensitive(t)
@@ -448,7 +448,7 @@ func TestReport24MineWhereNothingIsThatFails(t *testing.T) {
 // about something else (letting.goes). No look has seen that file any more than before: a second
 // command that ends the name, still before a look, is refused as the first would have been, or
 // the removal of a file that got there went out alone (walk 732875).
-func TestReport24TwoCommandsBeforeALook(t *testing.T) {
+func TestR24TwoCommandsBeforeALook(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	one := insensitive(t)
