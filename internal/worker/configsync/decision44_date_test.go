@@ -495,6 +495,64 @@ func TestDecision44ALookThatLastsLong(t *testing.T) {
 	}
 }
 
+// The Worker runs when p.md is moved, and the first look that sees it writes the record, for another reason too, and is
+// the last: it is killed after any of its writings, or ends. A record whose date is of after the move says of p.md where
+// it went, so that date hides nothing; before that the change time of h.md tells.
+func TestDecision44TheLookThatSeesAMoveSaysSoWithItsDate(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, c := range []struct {
+		why   string
+		kills int // after so many writings it can be killed, and does something after each
+	}{{"nothing else", 0}, {"new.md is sent", 2}, {"c.md is sent", 2}, {"another PC changed z.md", 2}, {"another PC changed z.md, and new.md is sent", 4}} {
+		for kill := range c.kills + 1 { // after that writing, 0 for none
+			t.Run(fmt.Sprintf("%s; killed after writing %d", c.why, kill), func(t *testing.T) {
+				t.Parallel()
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				r.wr("h.md", "WAITS\n")
+				r.peer("p.md", "P\n", "z.md", "Z\n", "c.md", "C\n")
+				r.looks(6)
+				if strings.Contains(c.why, "new.md") {
+					r.wr("new.md", "NEW\n")
+				} else if strings.Contains(c.why, "c.md") {
+					r.wr("c.md", "C 2\n")
+				}
+				r.looks(1) // the next sends it
+				if strings.Contains(c.why, "z.md") {
+					r.peerChanges("z.md", "Z 2\n")
+				}
+				aStep()
+				r.mv("p.md", "h.md")
+				aStep()
+				was, writings := r.recordIs(), 0
+				at := func(string, string) error {
+					if now := r.recordIs(); now.id != was.id {
+						was = now
+						if writings++; writings == kill {
+							panic(crash{})
+						}
+					}
+					return nil
+				}
+				r.syncer.fault, r.syncer.observe = at, at
+				if r.stoppable(func() { _ = r.once() }); writings < kill || kill == 0 && writings != c.kills {
+					t.Fatalf("it wrote %d times before it did something else", writings)
+				}
+				moved, err := os.Lstat(r.path("personal/h.md"))
+				must23(t, err)
+				is, told := r.recordIs(), MovedTo(r.ledger(r.personal).Why["p.md"])
+				if after := !is.date.Before(touched(moved)); after && told != "h.md" || kill == 0 && !after {
+					t.Errorf("the record is of %v, p.md was moved at %v, and it says %q of it", is.date, touched(moved), told)
+				}
+				r.restart()
+				r.someLooks(6)
+				r.waits44("p.md", "h.md", "P\n", ends44[(kill+len(c.why))%len(ends44)])
+			})
+		}
+	}
+}
+
 // Where the date cannot be set nothing is written: the record there was stays whole, with its date, the command or the
 // look says so, nothing is left beside it, and what was moved is asked about.
 func TestDecision44TheDateOfTheRecordCannotBeSet(t *testing.T) {
