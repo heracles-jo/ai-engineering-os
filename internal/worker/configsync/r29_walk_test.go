@@ -341,7 +341,8 @@ type walk29 struct {
 	// Q! : seen in place by the look before, moved from there, and a look has written that
 	seen, moved, said bool
 	anew              bool            // Q! was seen in place, and is another file since: saved by a rename
-	dim               bool            // it was moved into a directory that nobody could list, and no look has come by since
+	dim               bool            // it was moved into a directory that nobody could list, and no look that wrote its record has come by since
+	plain             bool            // and it could be listed again before one had: it has an ordinary new name
 	own               bool            // and what waits is at the name it got there: asked about also where the directory can be listed again
 	one               bool            // the volume takes names that differ in case for one
 	asked             map[string]bool // ordinary files that wait for a command
@@ -474,6 +475,7 @@ type record29 struct {
 	Unplaced  map[string]bool            `json:"unplaced"`
 	Conflicts map[string]json.RawMessage `json:"conflicts"`
 	Uncertain map[string]json.RawMessage `json:"uncertain"`
+	Why       map[string]string          `json:"why"`
 }
 
 func (r record29) emptyWhenMarked(p string) bool {
@@ -700,8 +702,11 @@ func (w *walk29) judge(ended bool) {
 			w.counts["not asked: Q! cannot be read, and is where nothing waits"]++
 		}
 		_, still := files["q.md"] // another file that its user put there: an ordinary save, and no removal
-		if w.moved && sees && !still && !w.free["Q!"] && !w.gone["Q!"] && !slices.ContainsFunc(slices.Collect(maps.Values(files)), func(c string) bool { return strings.Contains(c, "Q!") }) && strings.Contains(w.rev["q.md"], "Q!") {
+		alone := sees && !still && !w.free["Q!"] && !w.gone["Q!"] && !slices.ContainsFunc(slices.Collect(maps.Values(files)), func(c string) bool { return strings.Contains(c, "Q!") }) && strings.Contains(w.rev["q.md"], "Q!")
+		if w.moved && alone {
 			w.wrong("removed", "q.md went from the other PCs, and is at %v", w.at("Q!"))
+		} else if why := w.statusOf(w.personal).Unsynced; alone && w.plain && !slices.ContainsFunc(w.at("Q!"), func(p string) bool { return why[p] == whyCase || w.record().Conflicts[p] != nil }) {
+			w.wrong("removed", "q.md went from the other PCs, and nothing keeps %v from them", w.at("Q!"))
 		}
 		w.rev = files
 	}
@@ -824,7 +829,9 @@ func (w *walk29) look(how string, n int) {
 	before := w.disk()
 	if at := w.at("Q!"); w.dim && len(at) > 0 && !w.shut(at[0]) {
 		w.moved, w.said = w.moved && w.own && (w.seen || w.anew), false // it can be listed again
+		w.plain = !w.moved
 	}
+	dim := w.dim
 	w.dim = false
 	inQ := strings.Contains(before["q.md"], "Q!")
 	ended, stopped := false, true
@@ -843,6 +850,9 @@ func (w *walk29) look(how string, n int) {
 	w.syncer.fault, w.syncer.observe = nil, nil
 	ended = ended && !w.journalLeft(w.personal)
 	now := w.record()
+	if dim && !ended && now.Uncertain["q.md"] == nil && !strings.HasPrefix(now.Why["q.md"], whyMoved) {
+		w.dim = true // it wrote no word of the file: as if it had not come by (936607)
+	}
 	w.say("look %s %d, to its end %v: held %v conflicts %v uncertain %v unplaced %v files %v status %v", how, n, ended, now.Held, inOrder(keys(now.Conflicts)), inOrder(keys(now.Uncertain)), inOrder(now.Unplaced), inOrder(keys(now.Files)), w.statusOf(w.personal).Unsynced)
 	// Nothing of a revision is put in a directory that waits as a whole, before the record
 	// says of each file in it that it waits: also where the look stopped in between.
@@ -922,6 +932,7 @@ func (w *walk29) starts() {
 // has seen the file at its old name (own): whatever waits there and is a file that its last look did not see
 // may be it, however it was saved. Another Worker cannot: that is limit 28 of ADR-037.
 func (w *walk29) moves(b string, any, shut bool) {
+	w.plain = false
 	waits, _ := w.shown()
 	why, rec := w.statusOf(w.personal).Unsynced, w.record()
 	maps.DeleteFunc(waits, func(q string, _ bool) bool { // a command let go of it since the last look: an ordinary name

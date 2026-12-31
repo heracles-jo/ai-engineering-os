@@ -62,6 +62,29 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 	second := []step29{is("start", "m", "", 0), is("chmod", "m", "", 0o755), is("look", "", "", 0), is("ln", "S3!", "m/l.md", 0), is("add", "all", "", 0)}
 	link := []step29{is("start", "m", "", 0), is("ln", "S3!", "", 0), is("mv", "Q!", "m/s.md", 0), is("look", "", "", 0), is("look", "", "", 0),
 		is("mv", "S3!", "m/S.md", 0), is("theirs", "that", "", 0), is("chmod", "m", "", 0o755), is("look", "", "", 0), is("look", "", "", 0)}
+	shutD, opened := []step29{is("start", "", "", 0), is("add", "all", "", 0), is("look", "", "", 0), is("look", "", "", 0), is("chmod", "d", "", 0o300)}, is("chmod", "d", "", 0o755)
+	respelled, into := is("peer", "", "", 478994), is("mv", "Q!", "d/q.md", 0) // D/k.md
+	// The removal goes, and the file is at its new name again when the judge comes by.
+	aloneNext := func(w *walk29) {
+		looks(w, 1)
+		w.step(is("chmod", "d", "", 0o755))
+		away := w.t.TempDir() + "/away"
+		must23(w.t, os.Rename(w.path("personal/d/q.md"), away))
+		for range 3 {
+			_ = w.once()
+		}
+		must23(w.t, os.Rename(away, w.path("personal/d/q.md")))
+		w.judge(true)
+	}
+	forgetsAsked := func(w *walk29) {
+		record(w, func(l *ledger) {
+			delete(l.Uncertain, "q.md")
+			delete(l.Why, "q.md")
+			for p := range l.Held { // and nothing came since that may be it
+				l.Why[p] = whyHeld
+			}
+		})
+	}
 	taken, over := is("peer", "", "", 709292), is("mv", "Q!", "d/h.md", 0) // d/H.md, and q.md as it was
 	for _, c := range []struct {
 		asks  string
@@ -94,6 +117,16 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 			func(w *walk29) { w.moved = true }, func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
 		{"a file moved into a directory that nobody could list, and that can be listed before a look (762280)", []step29{is("start", "", "", 0), is("add", "all", "", 0), is("chmod", "d", "", 0o300), taken, over, is("chmod", "d", "", 0o755)},
 			func(w *walk29) { w.dim = false }, func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
+		{"a file moved into a directory that nobody could list, that the revision has in another case, and a look that wrote nothing before it can be listed again (936607)", slices.Concat(shutD, []step29{respelled, into, is("look", "cannot write", "", 1), opened}),
+			func(w *walk29) { w.dim, w.plain = false, false }, func(w *walk29) { looks(w, 3) }, "removed: q.md went from the other PCs, and is at"},
+		{"the same, and its removal goes alone though nothing keeps the file from going out", slices.Concat(shutD, []step29{into, is("look", "cannot write", "", 1), opened}),
+			aloneNext, nothing, "removed: q.md went from the other PCs, and nothing keeps"},
+		{"the same, and no look came by", slices.Concat(shutD, []step29{into, opened}),
+			aloneNext, nothing, "removed: q.md went from the other PCs, and nothing keeps"},
+		{"the same as the first, and that look wrote its record", slices.Concat(shutD, []step29{respelled, into, is("look", "", "", 0), opened}),
+			forgetsAsked, func(w *walk29) { looks(w, 3) }, "removed: q.md went from the other PCs, and is at"},
+		{"the same as the first, and that look failed after it had written its record", slices.Concat(shutD, []step29{respelled, into, is("look", "fails", "", 40), opened}),
+			forgetsAsked, func(w *walk29) { looks(w, 3) }, "removed: q.md went from the other PCs, and is at"},
 		{"the same, where no command has let go of it", []step29{is("start", "", "", 0), taken, over},
 			forgets("d/h.md"), func(w *walk29) { looks(w, 3) }, "removed: q.md went"},
 		{"a directory that waits where the revision has a file (80729)", []step29{is("start", "", "", 0)},

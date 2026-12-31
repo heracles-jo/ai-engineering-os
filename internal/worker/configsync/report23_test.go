@@ -899,6 +899,69 @@ func TestReport23AMoveAndALookThatFails(t *testing.T) {
 	}
 }
 
+// What that cure does not reach, and what is NOT ACCEPTED: the look that sees the move cannot write
+// its record, and the Worker is started anew before another look can. Nothing remembers the move
+// then, as if no look had come by, and the removal of the old name goes out alone. Main does the
+// same. Owner decision 38 leaves a removal that spreads because the record was not written out of
+// what it accepts, by name, and the limits that are accepted speak of a move while the Worker is
+// off. The owner has been asked. Until they answer, these rows say what happens, not what is right:
+// one that changes is to be read beside that answer, not beside this test.
+func TestNotAcceptedAMoveThatNoRecordTellsOfBeforeAStart(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, edited := range []bool{false, true} {
+		for _, start := range []bool{false, true} {
+			t.Run(map[bool]string{false: "as it was", true: "saved by a rename"}[edited]+map[bool]string{false: "", true: ", and a start"}[start], func(t *testing.T) {
+				t.Parallel()
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				r.wr("h.md", "held\n")
+				r.peer("q.md", "Q\n")
+				r.looks(3)
+				r.mv("q.md", "h.md")
+				text := "Q\n"
+				if edited {
+					text = "Q and what nobody else has\n"
+					saveByRename(t, r.path("personal/h.md"), text)
+				}
+				dir := r.recordsOf(r.personal)
+				must23(t, os.Chmod(dir, 0o500))
+				err := r.once()
+				must23(t, os.Chmod(dir, 0o700))
+				if err == nil {
+					t.Fatal("the look did not fail")
+				}
+				if start {
+					r.syncer = r.newSyncer()
+				}
+				for range 6 {
+					r.someLooks(1)
+					if here, err := os.ReadFile(r.path("personal/h.md")); err != nil || string(here) != text {
+						t.Fatalf("h.md is %q, %v", here, err)
+					}
+				}
+				of, l := r.sentOf(), r.ledger(r.personal)
+				alone := of != nil && of["q.md"] == ""
+				for p, sent := range of {
+					if sent == text && p != "q.md" {
+						t.Errorf("%s went out", p)
+					}
+				}
+				if alone != start || l.marks("q.md") == start || !l.Held["h.md"] {
+					t.Errorf("the removal went alone: %v, q.md is asked about: %v; %s", alone, l.marks("q.md"), r.statusLines())
+				}
+				if !start {
+					return
+				}
+				r.mv("h.md", "q.md") // the way back
+				if r.someLooks(6); r.sentOf()["q.md"] != text {
+					t.Errorf("q.md does not come back: %q; %s", r.sentOf()["q.md"], r.statusLines())
+				}
+			})
+		}
+	}
+}
+
 // A file of the scope gets another case of a name that waits, and is saved there or before
 // that, with no look between, or while the Worker is off. It waits there now (it went out as a
 // new file, and its removal with it), so the removal waits too: the other PCs keep the file

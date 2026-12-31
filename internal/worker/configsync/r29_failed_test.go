@@ -30,7 +30,8 @@ import (
 //     what corrected it. Of those 850823, 841903, 865460 and 866927 found a removal that went alone. The
 //     structure was looked at anew: one question took the place of the rules that were there
 //     (tree.cameTo). On that the owner's walks run again, both kept ranges, and Linux 900001 to 912000
-//     and macOS 920001 to 922000. Linux 930001 to 942000 and macOS 950001 to 952000 are kept now);
+//     and macOS 920001 to 922000. Linux 930001 to 942000 and macOS 950001 to 952000 were
+//     kept, and ran as the last: 936607 of them asked the wrong thing, so both run again);
 //   - no others are run for this change. What has passed runs again only where a change reaches it.
 
 // Of whom a walk that failed says something. (The five of the instruction, and what was no commit.)
@@ -111,11 +112,12 @@ var failed29 = []struct {
 	{"25", []uint64{866927}, "Linux, 27bba67f, b0c4ed92 and main: the same, and as a look came by its directory was elsewhere and a pipe stood there", []string{alsoMain}},
 	{"25", []uint64{837720}, "Linux, 27bba67f and main: what waits and cannot be read is renamed to a wholly different name", []string{misjudged, accepted}},
 	{"25", []uint64{762280}, "macOS, a draft after 02c7279c: q.md is moved to a name that a command let go of, and that another PC has in another case: main does the same", []string{misjudged, newLimit}},
+	{"25", []uint64{936607}, "Linux, 3d43de80, and bd1012dc, 27bba67f, 523717eb: q.md is moved into a directory that nobody can list, a look cannot write its record, the directory is opened, and another PC has it in another case. The same without the first two, and main does the same: item 20 (2) of owner decision 36, which names the state and no moment", []string{misjudged, accepted}},
 }
 
 // The steps of failed29, all of them. A walk is what its steps are: if what makes them
 // changes, a number is another walk, and the old way of making them has to stay (steps23).
-const stepsOfFailed29 = "32972b2015cb337fe5376511dc6e6144066ff776f49dcb974dc48d05d9c9a0c1"
+const stepsOfFailed29 = "336aa0d1b0cc7abed277cdc7312ac8f1de8f1c5b4d442bc15212ef0f1f20d091"
 
 func TestTheWalksThatFailedPass(t *testing.T) {
 	t.Parallel()
