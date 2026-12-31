@@ -376,17 +376,26 @@ func (l *ledger) sees(found map[string]string, in string) (changed bool) {
 func (c conflict) ofLook() bool { return c.Base != absent && c.Base == c.Theirs }
 
 // nothingToAsk ends the marks of a look that have become pointless, and says
-// whether there was one. Where the path holds what the revision had again (found)
-// there is nothing to send, and nobody has anything to decide. One that an
-// application left waits for its user whatever the path holds (owner decision 28).
+// whether there was one. Where the path holds what the revision has (found), or
+// nothing where that has no file any more, there is nothing to send, and nobody has
+// anything to decide: a question that stayed would be answered later, about a file of
+// another PC that its user never saw. One that an application left waits for its user
+// whatever the path holds (owner decision 28).
 func (l *ledger) nothingToAsk(found map[string]string) (ended bool) {
 	for p, c := range l.Uncertain {
-		if c.ofLook() && c.Base == l.Files[p] && c.Base == found[p] {
+		if c.ofLook() && found[p] == l.Files[p] {
 			delete(l.Uncertain, p)
 			ended = true
 		}
 	}
 	return ended
+}
+
+// another says that the revision's file at p, which waits for the user, is another than the
+// one that was here when it began to.
+func (l ledger) another(p string) bool {
+	was, has := l.Uncertain[p].Base, l.Files[p]
+	return was != absent && has != absent && was != has
 }
 
 // seesWaiting is sees for a scope whose directory no survey reads (the
@@ -475,6 +484,8 @@ type UncertainPath struct {
 	// be read, another spelling of its name): its Conflict names no
 	// content for this PC then.
 	NoFile bool
+	// Asked says that a look asks about it (conflict.ofLook): no application left it so.
+	Asked bool
 }
 
 // shown lists what waits for a decision in l, for a person: the conflicts
@@ -495,7 +506,7 @@ func (l ledger) shown() ([]Conflict, []UncertainPath) {
 		}
 	}
 	for p, c := range l.Uncertain {
-		u := UncertainPath{Path: p, NoFile: c.Mine == unsafe}
+		u := UncertainPath{Path: p, NoFile: c.Mine == unsafe, Asked: c.ofLook()}
 		waiting = append(waiting, u)
 		if _, also := l.Conflicts[p]; also && l.Kind == "user" {
 			continue

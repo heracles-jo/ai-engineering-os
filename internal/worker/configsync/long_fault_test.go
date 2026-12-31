@@ -329,7 +329,7 @@ func TestTheRecordOfALongFaultHoldsWhatMayLand(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		every   time.Duration
-		saves   bool // another change at each look
+		saves   bool // another change at every other look: one that was just made is not sent yet
 		lost    bool // what was sent before is not found
 		undated bool // the record has a proposal of a Worker that wrote no date
 		cut     bool // the connection ends with each try
@@ -371,7 +371,7 @@ func TestTheRecordOfALongFaultHoldsWhatMayLand(t *testing.T) {
 			}
 			most := 0
 			for i := range 5 * time.Hour / c.every {
-				if c.saves {
+				if c.saves && i%2 == 0 {
 					e.write("personal/notes.md", fmt.Sprintf("save %d\n", i))
 				}
 				pass(c.every)
@@ -394,6 +394,9 @@ func TestTheRecordOfALongFaultHoldsWhatMayLand(t *testing.T) {
 				commits[commit] = true
 			}
 			t.Logf("sent %d times, as %d commits, %d in the record at the most", len(p.at), len(commits), most)
+			if c.saves && !c.cut && len(commits) < 15 {
+				t.Errorf("the saves did not go out: %d commits", len(commits))
+			}
 			if e.personal.Head.Seq != seq || e.ledger(e.personal).RefusedProposal != nil {
 				t.Errorf("the head is revision %d", e.personal.Head.Seq)
 			}

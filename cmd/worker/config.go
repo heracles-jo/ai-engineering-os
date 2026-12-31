@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"sort"
 	"strings"
 	"time"
@@ -390,7 +391,11 @@ func resolved(in configsync.Resolved, p string, mine bool) string {
 	case mine:
 		// A file the Worker holds is not published by --mine: its owner's
 		// consent to publish it is 'config add' (ADR-016 decision 2).
-		return fmt.Sprintf("%s: what this PC has stays (with no file here, the removal of it). The Worker publishes it %s. One of which it says \"%s\" is published only after 'config add %s'.", p, whenPublished, saidOfHeld, p)
+		said := fmt.Sprintf("%s: what this PC has stays (with no file here, the removal of it). The Worker publishes it %s. One of which it says \"%s\" is published only after 'config add %s'.", p, whenPublished, saidOfHeld, p)
+		if in.Changed {
+			said += fmt.Sprintf(" The configuration changed this file since it was here, and what it has now goes from the other PCs with that. To have it here instead, run 'config resolve --theirs %s' before the Worker has published.", p)
+		}
+		return said
 	}
 	return fmt.Sprintf("%s: now as the configuration has it.", p)
 }
@@ -398,20 +403,28 @@ func resolved(in configsync.Resolved, p string, mine bool) string {
 // holds says what a path that is uncertain held at the Worker's last
 // look, against what the revision followed has for it.
 func holds(c configsync.Conflict, u configsync.UncertainPath) string {
+	since := ""
+	if c.Base != "" && c.Theirs != c.Base { // the user knows the file that was here, not this one
+		since = ", and that is not the file that was here before: the configuration changed it"
+	}
 	switch {
 	case u.NoFile:
 		return unreadHere
 	case c.Mine == "" && c.Theirs == "":
 		return "no file here, and the configuration has none"
 	case c.Mine == "":
-		return "no file here, the configuration has one"
+		return "no file here, the configuration has one" + since
 	case c.Theirs == "":
 		return "a file here, the configuration has none"
 	case c.Mine == c.Theirs:
 		return "this PC holds what the configuration has"
 	}
-	return "this PC holds something else than the configuration has"
+	return "this PC holds something else than the configuration has" + since
 }
+
+// askedBefore is what the status says of a path that a look asks about where the record does
+// not say why (any more): another file is at the name, or it was another name of one that waits.
+const askedBefore = "you are asked because the file that was here may be at another name, or be another name of a file, that waits or cannot be listed"
 
 // unreadHere is what the status says of this PC's side of a conflict, or of what is
 // uncertain, while the Worker cannot see it.
@@ -444,9 +457,14 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			uncertain[u.Path] = u
 		}
 		conflicts, said, gone := 0, map[string]bool{}, false
+		notSent := map[string]string{}
+		maps.Copy(notSent, sc.Unsynced)
 		for _, c := range sc.Conflicts {
 			if u, waits := uncertain[c.Path]; waits {
 				fmt.Fprintf(out, "  uncertain, in %s: %s (%s)\n", sc.Name, c.Path, holds(c, u))
+				if u.Asked && notSent[c.Path] == "" {
+					notSent[c.Path] = askedBefore
+				}
 				gone = gone || sc.Name == configsync.ScopePersonal && !u.NoFile && c.Mine == "" && c.Theirs != ""
 				continue
 			}
@@ -463,20 +481,25 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			fmt.Fprintf(out, "  conflict: %s (%s, the configuration %s)\n", c.Path, here, side(c.Theirs, c.Base))
 			said[c.Path] = true
 		}
-		paths := make([]string, 0, len(sc.Unsynced))
-		for p := range sc.Unsynced {
+		paths := make([]string, 0, len(notSent))
+		for p := range notSent {
 			if !said[p] {
 				paths = append(paths, p)
 			}
 		}
 		sort.Strings(paths)
 		for _, p := range paths {
-			why := sc.Unsynced[p]
+			why := notSent[p]
 			if why == configsync.Held {
 				why = saidOfHeld
 			} else if at := configsync.MovedTo(why); at != "" {
 				// What is known, and no more: the user may have moved the file (ADR-037).
-				why = fmt.Sprintf("the file that was at this name may now be at or in %s, which waits or cannot be listed: it is removed on the other PCs only together with a new file that holds the same, or when you say so. If something is here now, it is sent as ever, where the rules take it", at)
+				why = fmt.Sprintf("the file that was at this name may now be at or in %s, which waits or cannot be listed: it is removed on the other PCs only together with a new file that holds the same, or when you say so. ", at)
+				if _, waits := uncertain[p]; waits {
+					why += "What is put here now waits for that word too"
+				} else {
+					why += "If something is here now, it is sent as ever, where the rules take it"
+				}
 			}
 			if by := sc.NotPut[p]; by != "" {
 				why += fmt.Sprintf("; the configuration's file is not put here while %s waits", by)
@@ -489,7 +512,7 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 		if len(uncertain) > 0 {
 			fmt.Fprintf(out, "  What is uncertain is neither published nor written over. Say which stays with 'config resolve --%s --mine|--theirs <path>'.\n", sc.Name)
 			if gone {
-				fmt.Fprintln(out, "  Of one that is not here, --mine removes it on the other PCs too, and --theirs writes it here again. If you moved it to a name that is held back, that name is published only by 'config add'.")
+				fmt.Fprintln(out, "  Of one that is not here, --mine removes it on the other PCs too, and --theirs writes here what the configuration has. If you moved it to a name that is held back, that name is published only by 'config add'.")
 			}
 		}
 		describeKept(out, sc)

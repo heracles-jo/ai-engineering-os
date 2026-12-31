@@ -245,6 +245,8 @@ Worker는 `aeos-worker run --sync-dir <dir>`로 띄웠을 때만 설정을 따�
     - 다른 PC에서도 새 이름으로 옮길 것이면 `config add <새 이름>`과 `config resolve --personal --mine <옛 이름>`을 한다. 새 이름이 `uncertain`이면 `config add` 대신 `config resolve --personal --mine <새 이름>`이다.
     - 새 이름의 것은 이 PC에만 두고 옛 이름은 다른 PC에서도 없앨 것이면 `config resolve --personal --mine <옛 이름>`만 한다. 정말로 지운 것이면 이것이다.
     - 무를 것이면 파일을 제자리로 돌린다. 내용이 그대로면 표시는 다음 look에 저절로 없어지고 아무것도 나가지 않는다. 고친 것이면 `--mine`이 그 고침을 내보낸다.
+    - (2026-12-31 더함) **줄 끝이 `, and that is not the file that was here before: the configuration changed it`이면** 그 사이 다른 PC가 그 파일을 고쳤거나 새로 만들었다. 이때 `--mine`은 이 PC에 있던 적이 없는 그 파일을 모든 PC에서 치운다. 받을 것이면 `config resolve --personal --theirs <옛 이름>`이다. `--mine`을 이미 했으면 그 답이 같은 말을 하고, Worker가 게시하기 전에는 `--theirs`로 받을 수 있다. 그 뒤에는 `config history`에서 그 파일이 있던 revision을 찾는다.
+    - (2026-12-31 더함) 다른 PC에서도 없어졌거나 양쪽이 같은 파일이 되면 다음 look에 물음이 저절로 없어진다. 할 일은 없다. 물은 이름에 **새 파일**을 놓았으면 그것도 답을 기다린다(`not sent: <이름> (you are asked because the file that was here may be at another name, …)`): `--mine`이 올린다.
     - 옛 이름에 scope의 것을 다시 둘 것이면 `config resolve --personal --theirs <옛 이름>`이다. 새 이름의 파일은 그대로 있다.
     - **옮긴 적이 없어도 나올 수 있다**: 지운 파일의 번호를 다음 파일에 주는 file system(ext4)에서 지운 바로 뒤에 보류된 이름에 저장했거나, Worker가 멈춘 동안 지운 파일과 내용이 같은 파일이 그때 처음 보류되었거나 **전부터 `uncertain`이다**(2026-12-29 고침, 리뷰 22차 R22-L1)([ADR-037](../adr/ADR-037.md) 한계 29). `--mine` 한 번이면 지움이 나간다.
     - (2026-12-31 더함) **여럿을 지웠더니 하나마다 묻는다.** 기다리는 파일을 rename으로 저장했고(편집기 대부분이 그렇게 저장한다. `git switch`가 다시 써도 같다), 그 앞의 몇 초나 뒤에 파일 여럿이 없어졌을 때다(`rm -r`, 그 파일들이 없는 branch로 간 `git switch`). 지운 것 가운데 하나를 기다리는 이름으로 옮기고 저장한 것일 수 있는데, 어느 것인지 Worker가 알 수 없다. 다른 PC에는 모두 그대로 있다.

@@ -660,6 +660,9 @@ type Resolved struct {
 	// Beside is why the file of --mine is not sent all the same, "" where nothing keeps it:
 	// another name of its class waits, and until that ends too this one is held (desk.lets).
 	Beside string
+	// Changed says that the scope's file at the path, which was uncertain, is another than the
+	// one that was here before: whoever chose by an older status did not choose about it.
+	Changed bool
 }
 
 // ResolveIn ends the conflict at name, or what is uncertain there (ADR-037
@@ -717,8 +720,9 @@ func ResolveIn(ctx context.Context, stateDir, scope, name string, mine bool) (Re
 	if kind == "tenant" && !waits {
 		return Resolved{}, fmt.Errorf("configsync: %s is not uncertain in the shared directory, and nothing else is resolved there: the shared configuration is only received", p)
 	}
+	changed := d.l.another(p)
 	did, err := d.resolve(ctx, p, mine, conflicting, waits)
-	did.Scope = kindDirs[kind]
+	did.Scope, did.Changed = kindDirs[kind], changed
 	if err != nil {
 		return Resolved{}, err
 	}

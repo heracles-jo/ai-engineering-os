@@ -27,13 +27,15 @@ func r5Both(t *testing.T) *env {
 }
 
 // uncertainAt makes the path p of the scope sc hold content and wait for
-// the user, as mark records it (ADR-037 A 2).
+// the user, as mark records it (ADR-037 A 2) where an application was between
+// two contents. (With the same on both sides it would be a look's own question,
+// which ends by itself: nothingToAsk.)
 func (e *env) uncertainAt(sc *Scope, p, content string) {
 	e.t.Helper()
 	e.write(kindDirs[sc.Kind]+"/"+p, content)
 	l := e.ledger(sc)
 	was := l.Files[p]
-	if err := e.mark(sc, map[string]conflict{p: {Base: was, Mine: sha256Hex([]byte(content)), Theirs: was}}, &l); err != nil {
+	if err := e.mark(sc, map[string]conflict{p: {Base: was, Mine: sha256Hex([]byte(content)), Theirs: sha256Hex([]byte("of the application\n"))}}, &l); err != nil {
 		e.t.Fatal(err)
 	}
 }

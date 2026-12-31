@@ -96,10 +96,13 @@ func TestTheRunbooksWayOutOfManyRemovals(t *testing.T) {
 	const sum = "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
 	gone := []string{"-n.md", "a b/1 (2).md", `a/$(x) "y" \n '*'.md`, "a/한글.md"}
 	personal := configsync.ScopeStatus{Name: configsync.ScopePersonal, Unsynced: map[string]string{"h.md": configsync.Held}}
-	for _, p := range append(gone, "here.md") {
+	for _, p := range append(gone, "here.md", "another.md") {
 		c := configsync.Conflict{Path: p, Base: sum, Theirs: sum}
-		if p == "here.md" {
+		switch p {
+		case "here.md":
 			c.Mine = strings.Repeat("b", 64)
+		case "another.md": // the configuration has a file there that was never here
+			c.Theirs = strings.Repeat("c", 64)
 		}
 		personal.Conflicts = append(personal.Conflicts, c)
 		personal.Uncertain = append(personal.Uncertain, configsync.UncertainPath{Path: p})

@@ -626,8 +626,8 @@ func TestR27WhatIsHeldIsHeldByTheNameItHas(t *testing.T) {
 	}
 }
 
-// Which marks a look may take back: those it made, of a file the revision has, once the
-// path holds that. No other, whatever is there.
+// Which marks a look may take back: those it made, once the path holds what the revision
+// has there, or nothing where that has nothing. No other, whatever is there.
 func TestR27WhichMarksALookEnds(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -635,11 +635,17 @@ func TestR27WhichMarksALookEnds(t *testing.T) {
 		has, holds string
 		lookEndsIt bool
 	}{
-		"a look's, and it is there again":    {conflict{Base: "b", Theirs: "b"}, "b", "b", true},
-		"a look's, and it is not":            {conflict{Base: "b", Theirs: "b"}, "b", "x", false},
-		"a look's, of a revision before":     {conflict{Base: "b", Theirs: "b"}, "c", "b", false},
-		"an application's":                   {conflict{Base: "b", Theirs: "c"}, "b", "b", false},
-		"of a path the scope has no file at": {conflict{}, absent, absent, false},
+		"a look's, and it is there again":     {conflict{Base: "b", Theirs: "b"}, "b", "b", true},
+		"a look's, and it is not":             {conflict{Base: "b", Theirs: "b"}, "b", "x", false},
+		"a look's, of a revision before":      {conflict{Base: "b", Theirs: "b"}, "c", "b", false},
+		"a look's, and nobody has it":         {conflict{Base: "b", Theirs: "b"}, absent, absent, true},
+		"a look's, and it is gone here":       {conflict{Base: "b", Theirs: "b"}, "b", absent, false},
+		"a look's, and it is gone there":      {conflict{Base: "b", Theirs: "b"}, absent, "b", false},
+		"a look's, and another is there":      {conflict{Base: "b", Theirs: "b"}, absent, unsafe, false},
+		"a look's, and all have another":      {conflict{Base: "b", Theirs: "b"}, "c", "c", true},
+		"an application's":                    {conflict{Base: "b", Theirs: "c"}, "b", "b", false},
+		"an application's, and nobody has it": {conflict{Base: "b", Theirs: "c"}, absent, absent, false},
+		"of a path the scope has no file at":  {conflict{}, absent, absent, false},
 	} {
 		l := ledger{Files: map[string]string{}, Uncertain: map[string]conflict{"p.md": c.mark}}
 		if c.has != absent {

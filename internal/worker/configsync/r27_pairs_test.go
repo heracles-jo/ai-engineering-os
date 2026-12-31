@@ -211,6 +211,7 @@ type pairState struct {
 	alone      bool // and on the file of one name
 	then       word // what the record said of the path when the user went on
 	needs      bool // there was a mark at the path that needs a word
+	look       bool // and it was a look's own question
 	taken      bool // --theirs: what was at the path is not to stay
 	wrote      bool // the user has written at the path since, or in the file by its other name
 	apart      bool // then the path was no other name of the file
@@ -297,8 +298,10 @@ func newPairs(t *testing.T, run pairRun, cells []pairCell) *pairs {
 	if err := l.save(e.recordsOf(e.personal)); err != nil {
 		t.Fatal(err)
 	}
+	e.marked(l) // before the look: it may end one of these marks already
 	e.restart()
 	e.looks(1) // the record is one a look leaves
+	e.marked(e.ledger(e.personal))
 	for _, c := range cells {
 		shut(c, 0o755)
 		if c.other == "" && c.p|c.o == 0 {
@@ -360,15 +363,20 @@ func (e *pairs) step(what string, do func()) {
 }
 
 // marked remembers the marks of l that need a word, and says which are gone without one.
+// A look's own question has an end without a word too: when the path holds what the
+// revision has, or neither has a file (TestAQuestionEndsWhenTheFileIsGoneThereToo).
 func (e *pairs) marked(l ledger) {
 	e.t.Helper()
 	for _, c := range e.cells {
 		s := e.was[c.id]
+		mark, there := l.Uncertain[c.at()]
 		if is := wordOf(l, c.at())&saysApp != 0; s.needs && !is && !s.done {
-			e.t.Errorf("%+v: the mark ended without a word", c)
+			if here, err := os.ReadFile(e.in(c.at())); there || !s.look || err == nil && l.Files[c.at()] != sha256Hex(here) || err != nil && (!errors.Is(err, os.ErrNotExist) || l.Files[c.at()] != absent) {
+				e.t.Errorf("%+v: the mark ended without a word", c)
+			}
 			s.needs = false
 		} else if is {
-			s.needs = true
+			s.needs, s.look = true, mark.Base == mark.Theirs && mark.Base != absent
 		}
 	}
 }
