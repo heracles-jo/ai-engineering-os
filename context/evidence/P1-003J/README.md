@@ -882,11 +882,46 @@ main은 첫째, 셋째, 넷째 줄의 모든 칸에서 지움을 혼자 보낸�
                  s.aged(sc.ID, lc)
 ```
 
-**깨 본 것.** 바뀐 줄의 변이 36: 둘째 Mac에서 판정한 10개 가운데 8개가 잡혔고 둘이 살았다(아래). 나머지 26개는 `0adf45a`에서 돌렸다: 열려 있다(이 기록을 쓴 때 끝나지 않았다)
+**깨 본 것.** 바뀐 줄의 변이 36: 둘째 Mac에서 판정한 10개 가운데 8개가 잡혔고 둘이 살았다(아래). 나머지 26개는 `0adf45a`에서 돌렸다: 16개가 잡혔고 열이 살았다. 일곱은 줄을 더해 잡고(`95868f3`), 셋은 하는 일이 같다. 까닭은 증거 "깨 본 것"의 표에 있다.
 
 - `anew-held-any-2`는 이제 변이가 아니다: "다른 말이 그 이름을 덮을 때만"이라는 조건을 빼도 달라지는 것이 첫 look뿐이라 조건을 뺐다. 그 값(PC의 첫 look이 성공하기 전에 파일을 지우면 묻는다)은 한계 29 (카)에 있고 줄은 `TestARemovalInTheFirstLook`이다.
 - `anew-absent-too`: **같은 동작이다.** `arrivals`는 `found`의 이름만 돌고, `found`에는 없는 이름이 적히지 않는다(`survey`는 `now != absent`일 때만 적는다. 나머지 자리는 모두 읽을 수 없다는 말을 적는다). 그래서 뺀 조건은 거짓인 때가 없다. 표시된 빈 이름이 있는 채로 다시 시작하는 때를 줄로 만들어 돌려 보았고 둘이 같았다.
 - `gone-not-respelled`: **줄이 없었다.** 가르지 않는 volume에서 파일의 이름이 대소문자만 바뀌고, 같은 사이에 그 파일의 둘째 이름(hard link)이 기다리는 이름의 자리에 놓이면, 변이는 까닭을 "다른 이름으로 갔다"고 말한다. 줄: `TestAnotherCaseOfItsNameWithASecondNameWhereItWaits`(그 volume에서 잡는다).
+
+나머지 26개(둘째 Mac). 그 26개를 돌린 시험은 이름 18개였다: 파일이 어디로 갔는가를 묻는 것만 골랐다(그 commit의 이 package에는 시험 이름이 source에서 세어 953개 있다). 그래서 "살았다"는 **그 18개 가운데 잡는 것이 없었다**는 말이다. 깬 글 26개는 `559fb34`에도 저마다 정확히 한 번 있고, `scan.go`는 `0adf45a`와 같다. 산 열 개를 `559fb34`의 package 전체로 다시 돌리고 있다(둘째 Mac): 끝날 때까지 "다른 시험이 잡는지는 모른다"가 맞는 말이다. **열려 있다.**
+
+| 변이 | 무엇을 깼나 | 판정 |
+|---|---|---|
+| `last-decided-too` | 사용자의 말로 끝난 이름의 기억을, 그 뒤의 look이 거기서 본 것으로 바꾼다 | 줄: `TestTheWordOnARemovalHoldsForItsName`. 대소문자를 접는 volume에서만 가른다: 거기서는 `K.md`를 `k.md`에서 본다. Linux에서는 심은 것도 지나간다 |
+| `last-no-id` | 그 이름을 본 look이 없을 때, 앞의 훑기가 거기서 찾은 파일을 잊는다 | 줄: `TestAMoveAfterALookThatFailedIsNoRemoval`(둘) |
+| `ours-no-changes` | 보내기 전의 새 파일을 기억하지 않는다 | 줄: `TestAMoveIsKnownWhateverIsAtItsOldNameSince` |
+| `ours-latest` | revision의 내용이 아니라 고친 내용을 본 때를 "합의된 파일을 본 때"로 친다 | 같은 시험의 다른 줄 |
+| `ours-agreed-old` | 보내는 중인 파일을 본 때를 그렇게 치지 않는다 | 같은 시험의 다른 줄 |
+| `ours-forgotten` | 아직 revision에 없는 파일의 기억을 look마다 버린다 | 같은 시험, 그리고 아래의 길 |
+| `ours-no-proposals` | 답을 받지 못한 제안의 파일을 기억하지 않는다 | `TestEveryWayANameComesToBeOfTheRevisionUnseen`에 길 하나를 더했다: "보냈고, look 둘 뒤에 도착했다" |
+| `ours-removals-too` | 제안의 지움도 기억한다 | 하는 일이 같다. 지움은 따르는 revision에 있는 경로에만 있고, 따르는 revision이 바뀌면 제안이 모두 지워진다. 그래서 먼저 적히는 것은 언제나 revision의 내용이다 |
+| `seen-old` | 내용만으로 찾을지를 정할 때 앞의 훑기를 보지 않는다 | 하는 일이 같다. 다른 것은 파일이 없어진 것을 처음 찾은 look뿐이고, 처음 찾은 look에는 나가지 않는다. 그 look이 실패했으면 다음 look에 나갈 수 있다: 제품보다 look 하나 이르고 끝은 같다 |
+| `known-at-p` | 다른 이름을 볼 때 없어진 이름 자신을 빼지 않는다 | 만든 때를 주는 file system에서는 앞의 조건이 먼저 답한다. 다른 것은 만든 때를 주지 않는 곳에서 한 look이 두 번 읽는 사이에 써진 파일뿐이고, 그때는 덜 묻는 쪽이다. 돌려 본 것이 아니라 읽은 것이다 |
+
+줄마다 심은 것과 심지 않은 것을 두 system에서 돌렸다(`95868f3`의 시험, Linux 95 통과. `last-decided-too`만 macOS에서 가른다). 심으면 제 줄이 실패한다. 제품은 모든 줄에서 맞았다.
+
+**이 줄들을 쓰다가 찾은 것 둘(`f365da8`, 시험만. 제품은 바꾸지 않았다).** 기다리는 `h.md` 위로 `p.md`를 옮긴 이력을, 어느 look이 `p.md`를 보았는가로 갈랐다. 이 PC의 `h.md`는 모든 줄에서 온전하고 `held`다(옮긴 뒤에 고친 것도 그렇고, 고친 것은 어디에도 나가지 않는다). status는 `p.md`에 대해 아무 말도 하지 않는다. `h.md`를 `p.md`로 되옮기면 다른 PC에도 돌아온다.
+
+| `p.md`를 그 이름에서 본 look | 같은 내용의 새 파일 `x.md`가 없다 | `x.md`가 있다 | main |
+|---|---|---|---|
+| 있다 | 묻는다 | 묻는다 | 지움이 나간다 |
+| 있다. 옮긴 것을 본 look이 장부를 쓰지 못했다 | 묻는다 | 묻는다 | 지움이 나간다 |
+| 있다. 옮긴 뒤 다시 시작했다 | 지움이 나간다(한계 28 (나)) | 지움과 `x.md`가 나간다 | 지움이 나간다 |
+| **없다.** 놓은 look이 그 뒤에 장부를 쓰지 못했다(다음 look도 못 쓴 것까지) | 묻는다 | **지움과 `x.md`가 나간다** | 지움이 나간다. 상태 directory를 정말 쓸 수 없게 했고 그 look이 정말 실패했다 |
+| **없다.** 놓은 look이 그 뒤에 파일을 읽지 못했다 | 묻는다 | **지움과 `x.md`가 나간다** | 만들지 못했다: 그 자리에 실패하게 할 단계가 main에 없다 |
+| **없다.** 실패는 없다: 놓은 뒤 그 look이 보기 전에 옮겼다, rollback이 되살렸다, PC의 첫 look이 놓았다, 시작한 뒤로 들여다볼 수 없던 directory에 있었다 | 묻는다 | **지움과 `x.md`가 나간다** | 다른 줄과 같을 것으로 읽었고 이 순간은 돌리지 못했다 |
+| **없다.** 놓은 look이 directory의 이름을 읽은 뒤, `h.md`와 `p.md`를 보기 전에 옮겼다 | **지움이 혼자 나간다** | 지움과 `x.md`가 나간다 | 만들지 못했다: 같은 까닭이다 |
+
+- 굵은 칸은 어느 결정도 이름을 들어 받아들이지 않았다. ADR-037 한계 28 (너)와 (더), `TestNotAcceptedAMoveOfAFileThatNoLookSawAtItsName`. 결정 38 ■ 2는 "장부 저장 실패로 인한 삭제 전파"를 뺀다: 넷째 줄이 그 길 가운데 하나다.
+- (너)에서 다른 PC가 끝에 가진 것은 `x.md`(옮기기 전의 내용)이고 잃는 내용은 없다. (더)에서는 그 내용이 이 PC의 `h.md`에만 있다.
+- (더)는 그 look의 열두 자리에서 모두 옮겨 보아 찾았다: 한 자리에서 지움이 혼자 나가고 열하나는 묻는다.
+- `internal/worker/configsync/scan.go`의 주석 하나는 (너)를 덜 말한다: "내용만으로 아는 때"를 "이 Worker가 시작한 뒤로 그 파일을 보지 못했을 때"라고 적었다. 정확히는 **그 이름을 본 look이 남아 있지 않을 때**다. 제품을 얼려 두었으므로 글을 고치지 않았다.
+- 같은 날 조정 agent에게 처음 말한 조건은 좁았다("다시 시작했거나 실패한 look 뒤"). 실패가 없어도 그렇다.
 
 **지금의 변경만 보내는 규칙(`05cd00f`)을 깨 본 것.** 규칙의 줄을 하나씩 깬 33개를 `0adf45a`에서 돌렸다(둘째 Mac): 28개가 잡혔고 다섯이 살았다. 그 다섯에 줄을 더해 이제 33개 모두 잡힌다(증거의 "지금의 변경만 보내는 규칙을 깨 본 것")
 
@@ -899,9 +934,11 @@ main은 첫째, 셋째, 넷째 줄의 모든 칸에서 지움을 혼자 보낸�
   - `a-refused-commit-stays`(전에 보내 답을 받지 못한 commit을 다시 보내 변경 전체가 거절된 뒤에도 "아직 답이 없는 것"으로 남긴다): 그 이름의 시험(`TestAProposalSentAgainAndRefusedForWhatItHoldsIsOver`)이 이미 있었지만 **파일을 이름한 거절만** 보냈고, 그것은 code의 다른 길로 간다. 전체를 거절하는 줄을 더했다. 사용자가 보는 것은 달라지지 않는다: 남은 말은 그 commit이 head가 될 때만 쓰이고 많아야 두 시간 뒤에 지워진다.
   - `written-down-after-it-is-sent`(보내는 것을 보낸 뒤에야 적는다): "답을 잃고 다시 시작한다"는 줄은 보내기가 실패로 끝난 뒤 look을 이어 갔으므로 장부가 그래도 적혔다. 보내고 답을 기다리는 동안 Worker가 멈추는 줄이 없었다. `TestASaveWhileAPublicationIsOnItsWayIsKept`에 더했다: Control Plane이 commit을 받은 뒤에 멈춘다. 이 변이에서는 **그 사이에 사용자가 저장한 것이 덮이거나 지워진다.** 제품은 보내기 앞에 적고, 두 이력 모두에서 저장한 것이 남아 게시된다.
 - **왜 여기에 줄이 적었나.** 다른 구석은 무작위 걸음이 섞어 주는데, 걸음에는 실패하는 게시가 없다. 그래서 다시 보내는 규칙에는 손으로 적은 줄만 있었고, 그 줄은 "무엇이 나가고 몇 번 나가는가"를 묻는다. 산 다섯은 그 물음이 보지 못하는 것이다: 둘째 일이 같이 있어야 보이거나(고쳐지는 중인 파일, 돌려진 시계, 보내는 동안의 멈춤, 앞의 제안 40분 뒤의 저장), 장부에만 남는다(거절된 commit). 새 걸음은 만들지 않았다.
-- **그 규칙의 갈림길을 한 번 더 훑었다.** 아무것도 심지 않은 갈림길을 적어 26개를 더 심었다: 이 기록을 쓴 때 11개를 판정했고(여덟이 잡혔고 하나는 줄이 없었고, 둘은 아래의 시험이 잡는다) 나머지는 돌고 있다. 아직 열려 있다.
+- **그 규칙의 갈림길을 한 번 더 훑었다.** 아무것도 심지 않은 갈림길을 적어 26개를 더 심었다: 20개는 그 목록의 시험이 잡았다. 셋은 목록에서 빠져 있던 `reconnect_test.go`가 잡는다. 둘은 줄이 없었고 이제 있다. 하나는 하는 일이 같다. 줄 둘과 셋을 잡는 시험은 심은 것과 심지 않은 것을 두 system에서 돌렸다(`kept-back-…` 둘은 macOS에서만):
   - `anew-at-once`(찾지 못했다는 답 뒤에 다른 commit으로 다시 보내는 것이 간격을 기다리지 않는다): 줄이 없었다. `TestWhatGoesAnewWaitsForTheInterval`(`319c504`): 그 뒤 5초 동안 1초마다 look이 와도 보내지 않고, 간격이 지나면 다른 commit으로 보낸다. 그 변이는 1초 뒤에 보낸다.
-  - **연결이 끊겼다 이어질 때의 기다림**(소유자 결정 41: "단순 재접속으로 재시도 간격을 초기화하지 않음")을 보이는 시험은 `reconnect_test.go`에 있다: `TestTheWaitGoesOnOverTheNextConnection`, `TestThreeLostConnectionsKeepAChangeForThreeWaits`, `TestTheLongestWaitGoesOnOverTheNextConnection`, `TestTheFirstWaitThatEndsCounts`. 거기를 깬 둘(`kept-back-on-any-connection`, `kept-back-by-the-last`)을 마지막 것이 잡는다.
+  - `a-refusal-of-the-future-holds`(거절된 때가 PC의 시계로 앞날이면 그때까지 기다린다): 시계가 하루 뒤로 돌려지면 같은 변경이 하루 넘게 나가지 않는다. 거절된 revision에는 그 줄이 있었고(`TestARefusalIsOfWhatTheHeadSaid`) 거절된 변경에는 없었다. `TestChangesRefusedInTheFutureAreSentAgain`(`95868f3`).
+  - `not-made-and-moved-all-the-same`(commit을 만들지 못한 때 앞 제안을 "답이 없는 것"으로 옮긴 채 둔다): 하는 일이 같다. 그 둘을 읽는 곳은 둘을 이은 목록 하나(`ledger.proposals`)뿐이고 옮겨도 그 목록은 차례까지 같다. 다른 것은 하나다: 두 시간이 지난 제안을 놓아주는 것이 다음 look이 아니라 그 look이고, 놓아줄 때는 이미 지났다.
+  - **연결이 끊겼다 이어질 때의 기다림**(소유자 결정 41: "단순 재접속으로 재시도 간격을 초기화하지 않음")을 보이는 시험은 `reconnect_test.go`에 있다: `TestTheWaitGoesOnOverTheNextConnection`, `TestThreeLostConnectionsKeepAChangeForThreeWaits`, `TestTheLongestWaitGoesOnOverTheNextConnection`, `TestTheFirstWaitThatEndsCounts`. 거기를 깬 셋 가운데 둘(`kept-back-on-any-connection`, `kept-back-by-the-last`)은 마지막 것이, 하나(`handed-stays`: 이 연결이 스스로 보내 본 뒤에도 앞 연결의 기다림으로 친다)는 셋째가 잡는다.
 - 그 여덟 가운데 내 31개에 없던 하나(놓아 주는 때를 벽시계로 재는 것)와, 그 agent가 "시험이 알아채는지 모르겠으니 더할 만하다"고 한 하나(적기 전에 보내는 것)를 더해 33개가 되었다. 변이마다 이 규칙에 닿는 시험 279개로 돌렸고 전체 package로 돌리지는 않았다: "줄이 없었다"는 그 시험들 가운데 없었다는 말이다. **그 목록에는 빠진 것이 있었다**: `reconnect_test.go`의 다섯(PR #70이 다음 연결로 넘기는 기다림에 대해 쓴 것)이다. 산 다섯을 그 시험들로도 돌렸고 그래도 살았다.
 
 **까닭이 없어진 물음(`0adf45a`가 고쳤다).** 지운 `q.md`를 물은 뒤 `q.md`가 configuration에서도 없어졌는데 물음이 남았다. 그 뒤 다른 PC가 `q.md`를 새로 만들면 이 PC에 오지 않았고, 남은 물음에 `--mine`을 주면 사용자가 본 적 없는 그 파일이 모든 PC에서 지워졌다. status는 처음과 같은 말이었다. 규칙과 표는 ADR-037 한계 29 (타)다.
@@ -1120,11 +1157,44 @@ Go는 package 하나에 10분을 준다. macOS의 CI는 이 package를 job 둘�
 | 첫 look의 줄 "같은 때에 되살린 것" | 1 | 시험의 물음이 틀렸다: 파일이 여기로 돌아오고, 물은 것도 보낸 것도 없다 | 그것을 묻는다 |
 | 거절의 글이 이름한 길, "directory가 기다리던 바로 그 이름인 것" (두 system) | 2 | 내 가정이 틀렸다: 거기서는 거절하지 않고 받는다 | 받고 파일이 나가는 것을 묻는 줄로 바꾸었다 |
 
-**■ 3. macOS의 셋째 job.** `319c504`의 시험 이름 962개를 `ci.yml`의 세 명령에 대었다: 나머지 431, reviews 463, walks 68. 어느 job에도 들지 않는 이름 0, 둘 넘게 드는 이름 0. runner는 `macos-15`(표준), 권한과 action의 version은 앞의 두 job과 같다. 새 시험은 이름이 무엇이든 셋 가운데 하나에 든다(어느 pattern에도 맞지 않으면 마지막 job).
+**■ 3. macOS의 셋째 job.** `f365da8`의 시험 이름 967개를 `ci.yml`의 세 명령에 대었다: 나머지 436, reviews 463, walks 68. 어느 job에도 들지 않는 이름 0, 둘 넘게 드는 이름 0. runner는 `macos-15`(표준), 권한과 action의 version은 앞의 두 job과 같다. 새 시험은 이름이 무엇이든 셋 가운데 하나에 든다(어느 pattern에도 맞지 않으면 마지막 job).
 
 ### 소유자 결정 43: Linux job의 한도와 잴 것
 
-[결정 43](../../audits/2026-12-31_OWNER_DECISION_43.md) ■ 1로 두 수를 바꾸었다(10 → 25분, 30 → 55분). push한 뒤에 `ci_times.py <run>`으로 두 가지를 따로 읽는다: job마다 걸린 시간과 예상, 그리고 Go package마다 걸린 시간과 Go의 10분. push한 마지막 run 52684717578(`bd1012d`)에서 읽은 것이다:
+[결정 43](../../audits/2026-12-31_OWNER_DECISION_43.md) ■ 1로 두 수를 바꾸었다(10 → 25분, 30 → 55분). push한 뒤에 `ci_times.py <run>`으로 두 가지를 따로 읽는다: job마다 걸린 시간과 예상, 그리고 Go package마다 걸린 시간과 Go의 10분.
+
+**`559fb34`의 run 52966981818은 빨갛다.** 여덟 job 가운데 일곱이 통과했고 `macos arm64 (configsync)`가 실패했다. 실패한 시험은 없다: 그 package가 **Go 자체의 10분**을 넘겼다(`panic: test timed out after 10m0s`). 그때 도는 시험은 여섯이었고 가장 오랜 것이 8초째였으며, 시험과 줄 328개가 자리를 기다리고 있었다: 선 것이 아니라 느린 것이다. 둘째 Mac에서 잰 시간으로 달면 일의 9%쯤이 남아 있었다(이름을 읽지 못한 47개는 세지 않은 예상이다). job의 한도 20분은 닿지 않았다. 다시 돌리지 않았다: 다시 돌려 통과하는 것은 통과가 아니다.
+
+| job | 결과 | 걸린 시간 | 예상 | 한도 | 한도의 |
+|---|---|---|---|---|---|
+| linux amd64 (compose) | 통과 | 1분 16초 | - | 15분 | 8% |
+| linux amd64 (e2e) | 통과 | 2분 41초 | - | 10분 | 26% |
+| linux amd64 (go, web, docs) | 통과 | 7분 44초 | 10분 18초–11분 7초 | 25분 | 30% |
+| linux amd64 (integration) | 통과 | 25분 33초 | 25분 47초–26분 28초 | 55분 | 46% |
+| **macos arm64 (configsync)** | **실패** | 11분 2초(끊겼다) | - | 20분 | 55% |
+| macos arm64 (configsync, reviews) | 통과 | 8분 34초 | - | 20분 | 42% |
+| macos arm64 (configsync, walks) | 통과 | 9분 28초 | - | 20분 | 47% |
+| macos arm64 (go) | 통과 | 8분 53초 | - | 20분 | 44% |
+
+| Go package | job | 시간 | Go의 10분의 |
+|---|---|---|---|
+| **internal/worker/configsync** | macos (configsync) | **10분에 끊겼다** | 100% |
+| **internal/worker/configsync** | macos (configsync, walks) | 8분 29초 | 84% |
+| internal/worker/configsync | macos (configsync, reviews) | 7분 32초 | 75% |
+| internal/configrepo | macos (go) | 6분 54초 | 68% |
+| internal/worker/configsync | linux (go, web, docs) | 6분 10초 | 61% |
+| internal/worker/configsync | linux (integration) | 5분 57초 | 59% |
+| internal/configrepo | linux (integration) | 5분 44초 | 57% |
+| internal/worker | macos (go) | 5분 33초 | 55% |
+| internal/worker | linux (go, web, docs) | 4분 44초 | 47% |
+| internal/controlplane | linux (integration) | 4분 37초 | 46% |
+| internal/worker | linux (integration) | 4분 29초 | 44% |
+| internal/configrepo | linux (go, web, docs) | 3분 18초 | 33% |
+| internal/gatesmoke | linux (integration) | 2분 5초 | 20% |
+
+나머지 package는 1분이 되지 않는다. **8분을 넘은 것은 지적이다**: 앞의 둘. 그 run 뒤에 더한 시험 다섯은 모두 끊긴 job의 것이다(이름 431개 → 436개). 그래서 **지금의 workflow로 다시 push하면 그 job은 다시 빨갛다.** 한 부분을 명령 둘로 나누는 patch를 저장소 밖에서 만들었다: Go의 10분은 명령마다 세어진다. 시험, runner, 권한은 그대로다. 결정 43 ■ 3은 `timeout-minutes`만 말하므로 이것은 소유자에게 물었다: 아직 답이 없다(열려 있다).
+
+앞 head의 run 52684717578(`bd1012d`)에서 읽은 것이다:
 
 | Go package | job | 시간 | Go의 10분의 |
 |---|---|---|---|
@@ -1136,7 +1206,7 @@ Go는 package 하나에 10분을 준다. macOS의 CI는 이 package를 job 둘�
 | internal/worker/configsync | linux (integration) | 4분 8초 | 41% |
 | internal/configrepo | linux (integration) | 4분 3초 | 40% |
 
-push한 뒤의 수로 이 표를 다시 채운다. 그 전에는 macOS의 세 부분에 예상이 없다.
+견주면: 끊긴 부분은 7분 20초에서 10분 너머로, 걸음은 7분 4초에서 8분 29초로 늘었다. 두 run 사이에 시험 이름이 그 부분에서 359 → 431, 걸음에서 47 → 68이다. 이름이 469 → 465인 리뷰의 부분은 7분 36초와 7분 32초다(이름은 source에서 세었다. 둘은 macOS에서 build되지 않는다).
 
 **같은 일에 더 드는가.** 앞 head(`bd1012d`)와 `0adf45a`를 둘째 Mac에서 같은 이름의 시험으로 번갈아 돌렸다(앞, 뒤, 뒤, 앞. 세 번). processor 시간(user와 sys의 합)의 가운데 값과, git을 부른 수(한 번씩 세었다)다. 시계의 시간은 그 장비의 다른 일 때문에 견주지 않는다:
 

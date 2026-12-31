@@ -37,7 +37,7 @@ def main():
     print("run %s, attempt %d, commit %s" % (run, view["attempt"], view["headSha"]))
     if view["attempt"] != 1:
         print("NOT the first attempt: what failed before is to be told as well")
-    known, packages = limits(), []
+    known, packages, stopped = limits(), [], []
     print("\n| job | result | took | expected | limit | of the limit |\n|---|---|---|---|---|---|")
     for job in sorted(view["jobs"], key=lambda j: j["name"]):
         took = "-"
@@ -55,8 +55,9 @@ def main():
             log = gh("run", "view", run, "--job", str(job["databaseId"]), "--log")
             for verdict, name, s in re.findall(r"\b(ok|FAIL)\s+\S*?/((?:internal|cmd|db|web|tools)\S*)\s+([\d.]+)s", log):
                 packages.append((float(s), name, job["name"], verdict))
-            for line in re.findall(r"panic: test timed out after \S+", log):
-                packages.append((GO_LIMIT, line, job["name"], "FAIL"))
+            stopped += ["%s: %s" % (job["name"], line) for line in re.findall(r"panic: test timed out after \S+", log)]
+    for line in stopped:  # Go's own limit, not the job's; the package is in the table below
+        print("\n" + line)
     print("\n| Go package | job | result | took | of Go's 10 minutes |\n|---|---|---|---|---|")
     for s, name, job, verdict in sorted(packages, reverse=True):
         if s >= 10 or verdict != "ok":
