@@ -185,7 +185,7 @@ func TestStoredARecordOfMainIsReadWholeAndWrittenForward(t *testing.T) {
 			if !l.forward() {
 				t.Fatal("the record is not taken for an older one")
 			}
-			if err := l.save(dir); err != nil {
+			if err := l.forged(dir); err != nil {
 				t.Fatal(err)
 			}
 			written, err := os.ReadFile(filepath.Join(dir, ledgerFile))
@@ -251,13 +251,13 @@ func TestStoredAJournalOfMainIsReadAsWritten(t *testing.T) {
 			if len(was.Changes) != 4 || was.ToRevision == "" || was.FromCommit == "" {
 				t.Fatalf("the file is not what the test says: %+v", was)
 			}
-			if err := (ledger{Version: 2, ScopeID: "s", Kind: "user", GitCommit: was.FromCommit}).save(dir); err != nil {
+			if err := (ledger{Version: 2, ScopeID: "s", Kind: "user", GitCommit: was.FromCommit}).forged(dir); err != nil {
 				t.Fatal(err)
 			}
 			if j, err := loadJournal(dir); !errors.Is(err, errOlderBuild) || j != nil {
 				t.Fatalf("beside the record of the revision before: %v, %v", j, err)
 			}
-			if err := (ledger{Version: 2, ScopeID: "s", Kind: "user", GitCommit: was.ToCommit}).save(dir); err != nil {
+			if err := (ledger{Version: 2, ScopeID: "s", Kind: "user", GitCommit: was.ToCommit}).forged(dir); err != nil {
 				t.Fatal(err)
 			}
 			j, err := loadJournal(dir)

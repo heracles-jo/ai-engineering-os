@@ -175,11 +175,8 @@ const (
 	// (workerproto.HeartbeatInterval) is another interval.
 	DefaultInterval = 4 * time.Second
 
-	// lookMargin is longer than it takes from the reading of a file to the record that tells of it: what
-	// changed in the time before a record was written it may not know (tree.touched). A directory of as many
-	// files as one may hold is read in a second or two. What may take longer is a publication: the record is written
-	// when that is done, and once more after the look that follows it. What is moved while one of more than
-	// this runs, and no look after it can write, is a limit (28 of ADR-037).
+	// lookMargin is taken off the date of the record, which is when the survey began that it tells of (tree.touched):
+	// for a clock that goes by steps or is set back a little.
 	lookMargin = 30 * time.Second
 	// maxPackBytes is the largest pack the Worker takes. A revision is at
 	// most configspec.MaxTotalBytes of files.
@@ -780,13 +777,16 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err := keyfile.MakeDir(dir); err != nil {
 		return err
 	}
-	written, err := writtenAt(dir)
+	written, _, err := writtenAt(dir)
 	if err != nil {
 		return err
 	}
 	l, err := loadLedger(dir, sc.ID, sc.Kind)
 	if err != nil {
 		return err
+	}
+	if l.Version != ledgerVersion {
+		written = undated
 	}
 	target := filepath.Join(s.o.SyncDir, name)
 	if err := realDir(target); err != nil {
@@ -842,11 +842,17 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			s.last[sc.ID] = before
 		}
 	}()
+	// began is when the last survey of this look did: from then on the record is of what that found.
+	var began start
 	keep := func() (stop bool, err error) {
 		if stop, err := allowed(); stop {
 			return true, err
 		}
-		err = l.save(dir)
+		if began.at.IsZero() {
+			err = l.save(dir)
+		} else {
+			err = l.surveyed(dir, began)
+		}
 		ahead = ahead && err != nil
 		return err != nil, err
 	}
@@ -863,7 +869,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// proposal not answered, a journal), a Worker of before finds
 		// under a version it does not read, and leaves the scope alone
 		// (ledgerVersion).
-		if stop, err := keep(); stop {
+		if stop, err := allowed(); stop {
+			return err
+		}
+		if err := l.write(dir, func(time.Time) time.Time { return written }); err != nil {
 			return err
 		}
 	}
@@ -1100,10 +1109,16 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// (aged): another may follow in the same look.
 		t.why = l.Why // of the look before, in this directory
 		survey := func() (local, bool, error) {
+			_, last, err := writtenAt(dir)
+			if err != nil {
+				return local{}, false, err
+			}
+			at := start{time.Now(), last}
 			lc, changed, err := t.survey(&l)
 			ahead = ahead || changed
 			if err == nil {
 				s.aged(sc.ID, lc)
+				began = at
 			}
 			// (One that failed told what it saw, saw and listed: it counts
 			// neither for nor against the rest.)
@@ -1245,17 +1260,17 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			s.settled(sc.ID, l, lc, current)
 			break
 		}
-		if changed {
+		if changed || written.Equal(undated) {
 			if stop, err := keep(); stop {
 				return err
 			}
-		} else if s.last[sc.ID][everyName].past.waitsTouched(l, textOf(written, -s.margin), textOf(time.Now(), -s.margin)) {
+		} else if s.last[sc.ID][everyName].past.waitsTouched(l, textOf(written, -s.margin), textOf(began.at, -s.margin)) {
 			// Nothing is found but that: the record is written again as it is, for its date (tree.touched).
 			// Where that fails the old date stays, and at worst its user is asked once too often after a start.
 			if stop, err := allowed(); stop {
 				return err
 			}
-			_ = l.save(dir)
+			_ = l.surveyed(dir, began)
 		}
 		report.Drift, report.Pending, report.Unsynced = lc.drift, len(lc.changes), len(lc.unsynced)
 		report.Conflicts = l.conflicts()

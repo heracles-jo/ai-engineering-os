@@ -88,7 +88,7 @@ func TestR25AnOrdinaryRenameNeedsNobody(t *testing.T) {
 			q.write("personal/copy.md", "Q\n")
 			l := q.ledger(q.personal)
 			l.Held = map[string]bool{"h.md": true, "copy.md": true} // here before the Worker
-			if held = []string{"copy.md", "h.md"}; l.save(q.recordsOf(q.personal)) != nil {
+			if held = []string{"copy.md", "h.md"}; l.forged(q.recordsOf(q.personal)) != nil {
 				t.Fatal("the record is not saved")
 			}
 			q.plane.publish(q.personal, base)

@@ -160,7 +160,7 @@ func TestR26ReportAReleaseWhoseRecordFails(t *testing.T) {
 			if conflicting {
 				l := e.ledger(e.personal)
 				l.Conflicts, l.Uncertain = l.Uncertain, nil
-				if err := l.save(e.recordsOf(e.personal)); err != nil {
+				if err := l.forged(e.recordsOf(e.personal)); err != nil {
 					t.Fatal(err)
 				}
 				e.restart()
@@ -213,7 +213,7 @@ func withWord(t *testing.T, base map[string]string, word func(l *ledger)) *env {
 	e.looks(2)
 	l := e.ledger(e.personal)
 	word(&l)
-	if err := l.save(e.recordsOf(e.personal)); err != nil {
+	if err := l.forged(e.recordsOf(e.personal)); err != nil {
 		t.Fatal(err)
 	}
 	e.restart()
@@ -317,7 +317,7 @@ func TestR26ReportALinkOnTheWayToWhatWaits(t *testing.T) {
 					} else {
 						l.Conflicts = map[string]conflict{"a/h.md": {Base: l.Files["a/h.md"], Mine: sha256Hex([]byte("secret\n")), Theirs: sha256Hex([]byte("theirs\n"))}}
 					}
-					if err := l.save(e.recordsOf(e.personal)); err != nil {
+					if err := l.forged(e.recordsOf(e.personal)); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -392,7 +392,7 @@ func TestR26ReportWhatWaitsBelowAMarkHidesNoMove(t *testing.T) {
 				e.write("personal/copy.md", "Q\n")
 				l.RefusedFiles = map[string]refusedFile{"copy.md": {SHA256: sha256Hex([]byte("Q\n")), Rule: "content.secret"}}
 			}
-			if err := l.save(e.recordsOf(e.personal)); err != nil {
+			if err := l.forged(e.recordsOf(e.personal)); err != nil {
 				t.Fatal(err)
 			}
 			e.write("personal/h", "held\n")

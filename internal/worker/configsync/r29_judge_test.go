@@ -36,7 +36,7 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 			l.Held = map[string]bool{}
 		}
 		change(&l)
-		must23(w.t, l.save(w.recordsOf(w.personal)))
+		must23(w.t, l.forged(w.recordsOf(w.personal)))
 		w.forgets(w.personal) // or the Worker would hold back by the change times what the record does not tell of
 	}
 	forgets := func(names ...string) func(w *walk29) {
@@ -357,7 +357,7 @@ func TestTheWalksAskWhereSomethingElseStoodAtTheOldName(t *testing.T) {
 					l := w.ledger(w.personal)
 					delete(l.Uncertain, "q.md")
 					delete(l.Why, "q.md")
-					must23(t, l.save(w.recordsOf(w.personal)))
+					must23(t, l.forged(w.recordsOf(w.personal)))
 					w.syncer.last = map[string]map[string]sighting{w.personal.ID: {"q.md": {decided: true}}}
 				}
 				for range 4 {
@@ -424,7 +424,7 @@ func TestTheWalksCallNothingNewThatNoLookCouldSee(t *testing.T) {
 					l := w.ledger(w.personal)
 					delete(l.Held, "m")
 					delete(l.Held, "m/x")
-					must23(t, l.save(w.recordsOf(w.personal)))
+					must23(t, l.forged(w.recordsOf(w.personal)))
 					clear(w.free)
 					w.lets(lets, true, map[string]bool{"m/x/s.md": mode == 0o755})
 				}
@@ -464,8 +464,9 @@ func TestTheWalksCallNothingNewThatNoLookCouldSee(t *testing.T) {
 	}
 }
 
-// Moved over what waited, and another Worker looks first, which cannot tell: a command wrote the record in between,
-// or another file is at the old name (limit 28 of ADR-037). The walks let that off, and count it by its name.
+// Moved over what waited, and another Worker looks first. Where another file is at the old name it cannot tell (limit 28 of
+// ADR-037): the walks let that off, and count it by its name. Where a command wrote the record in between it can, and they
+// do not: with a record that is of the time of the command they say what went (934601).
 func TestTheWalksLetOffAMoveThatNoLookCanTell(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
@@ -473,23 +474,30 @@ func TestTheWalksLetOffAMoveThatNoLookCanTell(t *testing.T) {
 	file, gone, again := step29{"put", "q.md", "new", 0}, step29{"rm", "q.md", "", 0}, step29{"restart", "", "", 0}
 	add := step29{"add", "", "", 0} // d/h.md, which waits as well
 	for name, c := range map[string]struct {
-		steps []step29
-		as    string
+		steps       []step29
+		plant       func(w *walk29) // before the Worker starts anew
+		goes, finds bool
+		lets        int
 	}{
-		"a command wrote the record": {[]step29{moved, saved, add, again}, asWritten},
-		"another file is":            {[]step29{moved, saved, file, again, look, gone}, asOther},
+		"a command wrote the record":                         {[]step29{moved, saved, add, again}, nil, false, false, 0},
+		"a command wrote the record, and its own time on it": {[]step29{moved, saved, add, again}, func(w *walk29) { w.dated(time.Now()) }, true, true, 0},
+		"another file is":                                    {[]step29{moved, saved, file, again, look, gone}, nil, true, false, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := start29(t, false)
 			w.look("", 0)
 			for _, s := range c.steps {
+				if s == again && c.plant != nil {
+					c.plant(w)
+				}
 				w.step(s)
 			}
 			for range 7 {
 				w.look("", 0)
 			}
-			if sent := w.sentOf(); sent == nil || sent["q.md"] != "" || len(w.found) > 0 || w.counts[c.as] != 1 {
+			found := strings.Contains(strings.Join(w.found, "\n"), "removed: q.md went from the other PCs")
+			if sent := w.sentOf(); (sent != nil && sent["q.md"] == "") != c.goes || found != c.finds || !found && len(w.found) > 0 || w.counts[asOther] != c.lets {
 				t.Errorf("sent %v, found %q, counts %v\n%s", sent, w.found, w.counts, strings.Join(w.log, "\n"))
 			}
 		})
@@ -512,7 +520,7 @@ func TestTheWalksLetOffASecondNameAHiddenOneAndADirectoryThatCame(t *testing.T) 
 				delete(l.Why, p)
 				delete(l.Conflicts, p)
 			}
-			must23(w.t, l.save(w.recordsOf(w.personal)))
+			must23(w.t, l.forged(w.recordsOf(w.personal)))
 			w.restart() // and the walk is not told
 		}
 	}
@@ -593,7 +601,7 @@ func TestTheWalksDoWhatTheCommandsSayAndThenAsk(t *testing.T) {
 	record := func(w *walk29, does func(l *ledger)) {
 		l := w.ledger(w.personal)
 		does(&l)
-		must23(w.t, l.save(w.recordsOf(w.personal)))
+		must23(w.t, l.forged(w.recordsOf(w.personal)))
 	}
 	remark := func(p string, held ...string) func(w *walk29) {
 		return func(w *walk29) {
@@ -681,7 +689,7 @@ func TestTheWalksFollowTwoRenamesARefusalAndTheRunbook(t *testing.T) {
 		return func(w *walk29) {
 			l := w.ledger(w.personal)
 			does(w, &l)
-			must23(w.t, l.save(w.recordsOf(w.personal)))
+			must23(w.t, l.forged(w.recordsOf(w.personal)))
 		}
 	}
 	loses := change(func(_ *walk29, l *ledger) { delete(l.Held, "d/h.md/s.md"); delete(l.Why, "d/h.md/s.md") })

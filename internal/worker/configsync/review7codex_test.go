@@ -178,7 +178,7 @@ func TestR7CodexM1AVersionOneJournalFlushesWhatItKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", RevisionID: "r-from", GitCommit: matrixFrom}
-	if err := l.save(state); err != nil {
+	if err := l.forged(state); err != nil {
 		t.Fatal(err)
 	}
 	head := map[string]any{"version": 1, "fromCommit": matrixTo, "toCommit": matrixFrom,

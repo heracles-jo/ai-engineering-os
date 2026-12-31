@@ -108,7 +108,7 @@ func TestR16NoWordLetsARenamedFileGoUnasked(t *testing.T) {
 					next[c.p] = "mine\n"
 				}
 			}
-			if err := l.save(e.recordsOf(sc)); err != nil {
+			if err := l.forged(e.recordsOf(sc)); err != nil {
 				t.Fatal(err)
 			}
 			e.restart()

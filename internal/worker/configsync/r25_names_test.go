@@ -100,7 +100,7 @@ func TestR25NothingOfAFileGoesOutWhileAnotherNameOfItWaits(t *testing.T) {
 						l.Uncertain[c.by] = conflict{Base: l.Files[c.by], Theirs: l.Files[c.by]}
 					}
 				}
-				if err := l.save(e.recordsOf(e.personal)); err != nil {
+				if err := l.forged(e.recordsOf(e.personal)); err != nil {
 					t.Fatal(err)
 				}
 				// The conflicts come to be, before a second look would send the edits.

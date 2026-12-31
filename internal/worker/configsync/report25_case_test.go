@@ -174,7 +174,7 @@ func TestTheOtherCaseAndTheRemovalGoTogether(t *testing.T) {
 					r.wr("h.md", "HELD\n")
 					l := r.ledger(r.personal)
 					l.hold("h.md")
-					must23(t, l.save(r.recordsOf(r.personal)))
+					must23(t, l.forged(r.recordsOf(r.personal)))
 					r.peer("q.md", "Q\n", "k.md", "K\n")
 					other := r.env.peer()
 					other.looks(2)

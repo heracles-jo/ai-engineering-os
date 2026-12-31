@@ -143,7 +143,7 @@ func TestAMoveToANameThatWaitsIsNoRemoval(t *testing.T) {
 				l.Unplaced = map[string]bool{"u.md": true}
 				e.remove("personal/u.md")
 			}
-			if err := l.save(e.recordsOf(e.personal)); err != nil {
+			if err := l.forged(e.recordsOf(e.personal)); err != nil {
 				t.Fatal(err)
 			}
 			for _, c := range cells {

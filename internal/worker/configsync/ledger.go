@@ -719,17 +719,23 @@ func (l *ledger) forward() bool {
 	return true
 }
 
-// writtenAt is when the record in dir was last written, zero where there is none.
-func writtenAt(dir string) (time.Time, error) {
+// writtenAt is the date of the record in dir (save, surveyed), and when it was written last, by the clock of the file
+// system it is on; zero where there is none.
+func writtenAt(dir string) (date, last time.Time, err error) {
 	info, err := os.Lstat(filepath.Join(dir, ledgerFile))
 	if errors.Is(err, fs.ErrNotExist) {
-		return time.Time{}, nil
+		return time.Time{}, time.Time{}, nil
 	}
 	if err != nil {
-		return time.Time{}, err
+		return time.Time{}, time.Time{}, err
 	}
-	return info.ModTime(), nil
+	return info.ModTime(), touched(info), nil
 }
+
+// undated is the date of a record that an older version of this Worker wrote: that one dates it when it writes it,
+// whatever it wrote (save). So any file may have been moved since. It is a time, and not none, for it is kept until a
+// survey is written down, also where this Worker ends before; and it is as early as the margin can be taken from.
+var undated = time.Unix(int64(lookMargin/time.Second), 0)
 
 // textOf is the time at, and by more, as a time of making is told (bornText), "" for none.
 func textOf(at time.Time, by time.Duration) string {
@@ -744,7 +750,82 @@ func textOf(at time.Time, by time.Duration) string {
 // clock of this PC, which may have begun at 1970: fewer digits are an earlier time.
 func sooner(a, b string) bool { return len(a) < len(b) || len(a) == len(b) && a < b }
 
-func (l ledger) save(dir string) error { return writeJSON(filepath.Join(dir, ledgerFile), l) }
+// save writes the record and leaves it the date it had. The date says since when the record may not tell where a file
+// is (tree.touched): only a survey finds that out (surveyed), and not a command, nor a revision that is put there.
+func (l ledger) save(dir string) error {
+	at, _, err := writtenAt(dir)
+	if err != nil {
+		return err
+	}
+	return l.write(dir, func(time.Time) time.Time { return at }) // (zero where there is none yet, and that is now)
+}
+
+// start is that of a survey: at, by the clock of this PC, and after, when the record was written last before it
+// (writtenAt).
+type start struct{ at, after time.Time }
+
+// surveyed is save after a survey: the date of the record is when that began, by the clock of the file system the record
+// is on, or a moment before (that clock may go by steps, and to write takes a while), but not before after: what a
+// revision put here is from before that, and was there for the survey (tree.madeBefore). An after that is still to come
+// is of before the clock was set back.
+func (l ledger) surveyed(dir string, began start) error {
+	return l.write(dir, func(now time.Time) time.Time {
+		// By the clock on the wall: the other one stands still while the PC sleeps.
+		at := now.Add(began.at.Round(0).Sub(time.Now().Round(0)))
+		if at.Before(began.after) && !now.Before(began.after) {
+			return began.after
+		}
+		return at
+	})
+}
+
+// write puts the record in dir, with the date that date makes of now. It has that before it has its name, and is
+// flushed with it: whatever fails or ends in between leaves the record there was, and its date.
+func (l ledger) write(dir string, date func(now time.Time) time.Time) error {
+	raw, err := json.MarshalIndent(l, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := keyfile.CheckDir(dir); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, "."+ledgerFile+".*")
+	if err != nil {
+		return fmt.Errorf("configsync: write the record: %w", err)
+	}
+	defer os.Remove(f.Name()) // a no-op once it is renamed
+	if err = f.Chmod(0o600); err == nil {
+		_, err = f.Write(append(raw, '\n'))
+	}
+	if err == nil {
+		err = setDate(f, date)
+	}
+	if err == nil && synced(dir) {
+		err = f.Sync()
+	}
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), filepath.Join(dir, ledgerFile))
+	}
+	if err != nil {
+		return fmt.Errorf("configsync: write the record: %w", err)
+	}
+	// The file is on the disk; its name is, once the directory is.
+	return syncDir(dir)
+}
+
+var setDate = redate // (tests have it fail, or the clock be another)
+
+// redate gives the file the date that date makes of the time it was written at, by the clock of its file system.
+func redate(f *os.File, date func(now time.Time) time.Time) error {
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	return os.Chtimes(f.Name(), time.Time{}, date(info.ModTime()))
+}
 
 // errOlderBuild: main's build (journal version 1) stopped in an application
 // that did not end. Its journal says what was planned and nothing of what

@@ -922,8 +922,8 @@ type past struct {
 	ids  map[string]fileStamp // what it found (tree.ids)
 	shut []string             // the directories it could not list
 	was  map[string][]until   // what the names had before, the oldest first
-	// written is when the record was written that this Worker found when it started; since is that
-	// less the margin: what came later than since it may not tell of (touched, madeBefore).
+	// written is the date of the record that this Worker found when it started: when the last survey began that was
+	// written down. since is that less the margin: what came later it may not tell of (touched, madeBefore).
 	written, since string
 }
 
@@ -1124,13 +1124,13 @@ type arrivals struct {
 	touched map[string]bool
 }
 
-// touched says that the file at q may be the one that was at p, moved there since the record was written that
-// this Worker found when it started, less the margin. A rename sets the inode change time of what it moves (on
-// every file system this was measured on: ADR-037, limit 28), and no program can set that back. Of a directory
-// that is moved it sets the directory's own, not that of the files in it; they have the same names below it as
-// before. Other things set it too: writing the file, its mode, an extended attribute, a link to it. Then its
-// user is asked once too often. What hides a move: a clock that is set back, and a record that was written since
-// by what did not look (a command).
+// touched says that the file at q may be the one that was at p, moved there since the date of the record that this
+// Worker found when it started, less the margin. That is when the last survey began that was written down: what else
+// writes the record leaves it (ledger.save). A rename sets the inode change time of what it moves (on every file
+// system this was measured on: ADR-037, limit 28), and no program can set that back. Of a directory that is moved it
+// sets the directory's own, not that of the files in it; they have the same names below it as before. Other things set
+// it too: writing the file, its mode, an extended attribute, a link to it. Then its user is asked once too often. What
+// hides a move: a clock that is set back, and whatever else gives the record a later date.
 func (t tree) touched(q, p string, asked map[string]bool) bool {
 	_, since := t.last[everyName].past.found()
 	return slices.ContainsFunc(append(levels(q), q), func(at string) bool {
@@ -1145,9 +1145,9 @@ func (t tree) touched(q, p string, asked map[string]bool) bool {
 	})
 }
 
-// madeBefore says that the file at p was made no later than that record was written: one that was renamed since is.
-// (In the same moment too, for the clock of a file system may go by steps of milliseconds, and a look writes its
-// record right after it has put a file there.)
+// madeBefore says that the file at p was made no later than the date of that record: one that was renamed since is.
+// (In the same moment too: the clock of a file system may go by steps of milliseconds, and a look surveys right after it
+// has put a file there and written that down: ledger.surveyed.)
 func (t tree) madeBefore(p string, born map[string]string) bool {
 	written, _ := t.last[everyName].past.found()
 	made := t.made(p, born)

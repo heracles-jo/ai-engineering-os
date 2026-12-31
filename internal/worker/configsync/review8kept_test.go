@@ -31,7 +31,7 @@ func keptScope(t *testing.T) (dir, state string, l *ledger, tr func(fault func(s
 		t.Fatal(err)
 	}
 	led := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", RevisionID: "r-from", GitCommit: matrixFrom}
-	if err := led.save(state); err != nil {
+	if err := led.forged(state); err != nil {
 		t.Fatal(err)
 	}
 	root, err := os.OpenRoot(dir)

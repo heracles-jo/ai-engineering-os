@@ -385,8 +385,10 @@ func TestEveryWayANameComesToBeOfTheRevisionUnseen(t *testing.T) {
 					// The file was in it at the last look that could tell, before the start: what waits may be it.
 					want = unseenAsks
 				}
-				if way.name == theFirstLook && what.to == "k.md" {
-					// A file that came to be here in the first look of all: nothing says that it is no copy.
+				if strings.HasPrefix(way.name, theFirstLook) && what.to == "k.md" {
+					// A file that came to be here in the first look of all: nothing says that it is no copy. (Where that look
+					// failed after, it went as the rename that it is until only a survey dated the record: limit 29 of
+					// ADR-037, TestDecision44RenamedBeforeALookSawIt.)
 					want = unseenAsks
 				}
 				if is := r.becameOf(n, what.to); is != want {

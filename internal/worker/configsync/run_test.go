@@ -2854,7 +2854,7 @@ func TestEveryFailedApplicationIsRemembered(t *testing.T) {
 				dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
 				l := e.ledger(e.personal)
 				l.Unplaced = map[string]bool{"a.md": true}
-				if err := l.save(dir); err != nil {
+				if err := l.forged(dir); err != nil {
 					t.Fatal(err)
 				}
 				broken = true
@@ -3354,7 +3354,7 @@ func TestOneApplicationFailureAtATime(t *testing.T) {
 		e.remove("personal/" + p)
 		l := e.ledger(e.personal)
 		l.Unplaced = map[string]bool{p: true}
-		if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+		if err := l.forged(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 			t.Fatal(err)
 		}
 	}

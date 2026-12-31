@@ -105,7 +105,7 @@ func TestReport25AFileThatLeftItsNameIsNotRemovedElsewhere(t *testing.T) {
 									l.hold(p)
 								}
 							}
-							must23(t, l.save(r.recordsOf(r.personal)))
+							must23(t, l.forged(r.recordsOf(r.personal)))
 							r.peer("k/k.md", "K\n", "q.md", "Q\n")
 							r.looks(3)
 							first := len(r.plane.published)
@@ -406,7 +406,7 @@ func TestReport25WhatElseMayComeBetween(t *testing.T) {
 			held(r)
 			l := r.ledger(r.personal)
 			l.hold("q.md") // (the first look at a directory says it)
-			must23(r.t, l.save(r.recordsOf(r.personal)))
+			must23(r.t, l.forged(r.recordsOf(r.personal)))
 			must23(r.t, os.Chmod(r.path("personal/q.md"), 0))
 			r.looks(1)
 			r.goes("q.md")
@@ -600,7 +600,7 @@ func TestReport25OneCommandEndsIt(t *testing.T) {
 						l.hold(p)
 					}
 				}
-				must23(t, l.save(r.recordsOf(r.personal)))
+				must23(t, l.forged(r.recordsOf(r.personal)))
 				r.looks(3)
 				r.mv("q.md", w.to)
 				if w.after != nil {

@@ -403,7 +403,7 @@ func TestD31ANewNameOfWhatWaits(t *testing.T) {
 		{"uncertain", func(e *env) string {
 			l := e.ledger(e.personal)
 			l.markedAndFailed("k.md", l.Files["k.md"], "")
-			if err := l.save(e.recordDirs()[1]); err != nil {
+			if err := l.forged(e.recordDirs()[1]); err != nil {
 				e.t.Fatal(err)
 			}
 			return "k.md"

@@ -347,7 +347,7 @@ func TestTheRecordOfALongFaultHoldsWhatMayLand(t *testing.T) {
 			if c.undated {
 				l := e.ledger(e.personal)
 				l.Unanswered = []proposed{{Commit: older, Changes: map[string]string{"notes.md": sha256Hex([]byte("older"))}}}
-				if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+				if err := l.forged(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -429,7 +429,7 @@ func TestARecordOfManyProposalsIsReadBack(t *testing.T) {
 	for i := range sent {
 		l.Unanswered = append(l.Unanswered, proposed{Commit: fmt.Sprintf("%040d", i), Changes: changes, At: int64(i)})
 	}
-	if err := l.save(dir); err != nil {
+	if err := l.forged(dir); err != nil {
 		t.Fatal(err)
 	}
 	back, err := loadLedger(dir, id, "user")

@@ -106,7 +106,7 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 				r.wr("D/s.md", "SECRET\n")
 				l := r.ledger(r.personal)
 				l.hold("D")
-				must23(r.t, l.save(r.recordsOf(r.personal)))
+				must23(r.t, l.forged(r.recordsOf(r.personal)))
 			})
 		}, "So it does once 'config add D' lets that one be sent", "", map[string]func(r *row23){"moved out": out("D"), "the command": command("add", "D")}, nil, true, "D"},
 		{"a directory in which it may be cannot be listed", []bool{false, true}, "d/H.md", both, func(r *row23) {
@@ -160,7 +160,7 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			respell("d", "D")(r)
 			l := r.ledger(r.personal)
 			l.hold("D")
-			must23(r.t, l.save(r.recordsOf(r.personal)))
+			must23(r.t, l.forged(r.recordsOf(r.personal)))
 		}, "it is not put while D waits", "config add", map[string]func(r *row23){"moved out": out("D")}, nil, true, "D"},
 		{"it is here, and its directory cannot be listed", []bool{false, true}, "d/H.md", both, func(r *row23) {
 			r.mkdir("d")

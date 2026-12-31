@@ -253,7 +253,7 @@ func newWayCell(t *testing.T, op wayOp) *wayCell {
 	c.content = func(s string) ([]byte, bool) { d, ok := contents[s]; return d, ok }
 	c.changes = []change{{Path: wayPath, Before: waySum(op.before), After: waySum(op.after)}}
 	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", RevisionID: "r-from", GitCommit: "from"}
-	if err := l.save(c.state); err != nil {
+	if err := l.forged(c.state); err != nil {
 		t.Fatal(err)
 	}
 	root, err := os.OpenRoot(c.dir)
@@ -297,7 +297,7 @@ func (c *wayCell) app(l *ledger) application {
 		record: func() error {
 			next := l.carry()
 			next.RevisionID, next.GitCommit = "r-to", "to"
-			return next.save(c.state)
+			return next.forged(c.state)
 		},
 	}
 }
@@ -542,7 +542,7 @@ func wayOne(t *testing.T, files map[string]string, c change) *wayCell {
 	cell.content = func(s string) ([]byte, bool) { d, ok := contents[s]; return d, ok }
 	cell.changes = []change{c}
 	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", RevisionID: "r-from", GitCommit: "from"}
-	if err := l.save(cell.state); err != nil {
+	if err := l.forged(cell.state); err != nil {
 		t.Fatal(err)
 	}
 	root, err := os.OpenRoot(cell.dir)

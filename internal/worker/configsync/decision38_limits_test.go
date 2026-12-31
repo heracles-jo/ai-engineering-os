@@ -192,7 +192,7 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.looks(3)
 			l := r.ledger(r.personal)
 			l.mark(map[string]conflict{"u.md": {Base: l.Files["u.md"], Mine: absent, Theirs: l.Files["u.md"]}}, "")
-			must23(r.t, l.save(r.recordsOf(r.personal)))
+			must23(r.t, l.forged(r.recordsOf(r.personal)))
 			rm(r, "u.md")
 			r.looks(2)
 			r.mv("q.md", "U.md")
@@ -405,7 +405,7 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.conflicting(r.personal, "d/c.md")
 			l := r.ledger(r.personal)
 			l.mark(map[string]conflict{"d": {Theirs: sha256Hex([]byte("a file\n"))}}, "")
-			must23(r.t, l.save(r.recordsOf(r.personal)))
+			must23(r.t, l.forged(r.recordsOf(r.personal)))
 			r.looks(2)
 			r.mv("q.md", "d/c.md")
 		}, nil, files{"d/c.md": "Q\n"}},
@@ -512,7 +512,7 @@ func TestDecision38WhatWaitsCostsAnOrdinarySaveNothing(t *testing.T) {
 			l.hold("h.md")
 			l.hold("d/h.md")
 			l.hold("m")
-			must23(t, l.save(q.recordsOf(q.personal)))
+			must23(t, l.forged(q.recordsOf(q.personal)))
 			for _, p := range []string{"c.md", "h.md", "d/h.md", "m/s.md"} {
 				q.write("personal/"+p, strings.ToUpper(p[:1])+"\n")
 			}

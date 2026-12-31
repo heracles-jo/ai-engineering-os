@@ -460,7 +460,7 @@ func TestReport23OneOfTwoNamesAlone(t *testing.T) {
 	e.looks(2)
 	l := e.ledger(e.personal)
 	delete(l.Held, "H.md")
-	if err := l.save(e.recordsOf(e.personal)); err != nil {
+	if err := l.forged(e.recordsOf(e.personal)); err != nil {
 		t.Fatal(err)
 	}
 	e.looks(3)
@@ -584,7 +584,7 @@ func TestReport23ResolveBesideWhatWaits(t *testing.T) {
 			r.conflict(a)
 			l := r.ledger(r.personal)
 			l.Conflicts[b] = conflict{Base: sha256Hex([]byte("WAS\n"))}
-			must23(r.t, l.save(r.recordsOf(r.personal)))
+			must23(r.t, l.forged(r.recordsOf(r.personal)))
 			r.wr(b, "OTHER\n")
 			r.looks(2)
 			r.conflicting(r.personal, a)
@@ -1108,7 +1108,7 @@ func TestReport23WhatWaitsBesideAMarkKeepsItsWord(t *testing.T) {
 					}
 					l.mark(map[string]conflict{"H.md": mark}, "")
 					l.hold("h.md")
-					must23(t, l.save(r.recordsOf(r.personal)))
+					must23(t, l.forged(r.recordsOf(r.personal)))
 					must23(t, os.Remove(r.path("personal/H.md")))
 					r.wr("h.md", "SECRET\n")
 					r.looks(2)
@@ -1221,7 +1221,7 @@ func TestReport23ARenameInTheLookOfANewTwin(t *testing.T) {
 			r := &row23{env: q.env}
 			l := r.ledger(r.personal)
 			l.hold("h.md")
-			must23(t, l.save(r.recordsOf(r.personal)))
+			must23(t, l.forged(r.recordsOf(r.personal)))
 			r.wr("h.md", "SECRET\n")
 			q.plane.publish(q.personal, at)
 			for range 20 {
@@ -1539,7 +1539,7 @@ func TestReport23WhenAFileWasMadeIsAskedOnce(t *testing.T) {
 			p := fmt.Sprintf("dd/%02d.md", i)
 			l.hold(p)
 		}
-		must23(t, l.save(r.recordsOf(r.personal)))
+		must23(t, l.forged(r.recordsOf(r.personal)))
 		r.looks(2)
 		must23(t, os.Rename(r.path("personal/dd"), r.path("personal/DD")))
 		for i := range held {

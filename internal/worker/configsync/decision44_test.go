@@ -30,10 +30,10 @@ func (r *row23) cannotWrite(n int) {
 	must23(r.t, os.Chmod(dir, 0o700))
 }
 
-// dated sets the date of the record, which is when it was written last.
-func (r *row23) dated(at time.Time) {
-	r.t.Helper()
-	must23(r.t, os.Chtimes(filepath.Join(r.recordsOf(r.personal), ledgerFile), at, at))
+// dated sets the date of the record, which is when the last survey began that was written down.
+func (e *env) dated(at time.Time) {
+	e.t.Helper()
+	must23(e.t, os.Chtimes(filepath.Join(e.recordsOf(e.personal), ledgerFile), at, at))
 }
 
 // The ways out of a question, each at the end of a third of the rows.
@@ -243,43 +243,22 @@ func TestDecision44ARemovalThatNoRecordTellsOfWaits(t *testing.T) {
 func TestNotAcceptedWhatNoChangeTimeTellsOf(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
-	step := func() { time.Sleep(20 * time.Millisecond) } // the clock of the files goes by steps, and in the same one it asks
 	for _, c := range []struct {
 		name string
 		do   func(r *row23)
-		then func(r *row23) // after the look that fails, or with the Worker off
-		copy string         // the others get it at this name
+		copy string // the others get it at this name
 	}{
 		{"the clock is set back past the last writing of the record, and then it is moved", func(r *row23) {
 			r.dated(time.Now().Add(time.Hour))
 			r.mv("p.md", "h.md")
-		}, func(*row23) {}, ""},
-		{"a command writes the record later than the margin after it was moved", func(r *row23) {
-			r.mv("p.md", "h.md")
-		}, func(r *row23) { step(); r.cmd("add", "w.md") }, ""},
-		{"it is moved in a look that lasts longer than the margin, and that writes its record", func(r *row23) {
-			r.wr("new.md", "NEW\n") // so that there is something to write
-			read, done := false, false
-			r.syncer.observe = func(_, p string) error {
-				if read = read || p == "p.md"; read && p == "z.md" && !done {
-					done = true
-					r.mv("p.md", "h.md")
-					step()
-				}
-				return nil
-			}
-			if err := r.once(); err != nil || !done {
-				r.t.Fatal(err, done)
-			}
-			r.syncer.observe = nil
-		}, func(*row23) {}, ""},
+		}, ""},
 		{"a copy that keeps the time of making is made too", func(r *row23) {
 			if runtime.GOOS != "darwin" {
 				r.t.Skip("no program here keeps it")
 			}
 			must23(r.t, exec.Command("cp", "-p", r.path("personal/p.md"), r.path("personal/x.md")).Run())
 			r.mv("p.md", "h.md")
-		}, func(*row23) {}, "x.md"},
+		}, "x.md"},
 	} {
 		for _, fails := range []bool{false, true} { // whether anything has to fail for it
 			t.Run(fmt.Sprintf("%s; a look that cannot write its record: %v", c.name, fails), func(t *testing.T) {
@@ -287,14 +266,12 @@ func TestNotAcceptedWhatNoChangeTimeTellsOf(t *testing.T) {
 				r := &row23{env: newEnv(t)} // (its margin is zero: a test does not last longer than the real one)
 				r.plane.scopes = []*Scope{r.personal}
 				r.wr("h.md", "WAITS\n")
-				r.wr("w.md", "WAITS too\n")
 				r.peer("p.md", "P\n")
 				r.looks(3)
 				c.do(r)
 				if fails {
 					r.cannotWrite(1)
 				}
-				c.then(r)
 				r.restart()
 				r.someLooks(6)
 				has := r.filesOf(r.personal)
@@ -313,9 +290,9 @@ func TestNotAcceptedWhatNoChangeTimeTellsOf(t *testing.T) {
 	}
 }
 
-// What was touched in the time before the record was written counts as newer than it: a look may have read a file and
-// written what it found when the file had been moved. And when a look comes by later than that the record is written
-// again, once, so that a file that is saved and waits costs no question later. Where nothing is touched, nothing is written.
+// What was touched in the margin before the date of the record counts as newer than it. And when a look comes by later
+// than that the record is written again, once, so that a file that is saved and waits costs no question later. Where
+// nothing is touched, nothing is written.
 func TestDecision44TheMargin(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
@@ -327,7 +304,7 @@ func TestDecision44TheMargin(t *testing.T) {
 		r.peer("p.md", "P\n")
 		r.looks(3)
 		return r, func() time.Time {
-			at, err := writtenAt(r.recordsOf(r.personal))
+			at, _, err := writtenAt(r.recordsOf(r.personal))
 			must23(t, err)
 			return at
 		}
@@ -358,7 +335,7 @@ func TestDecision44TheMargin(t *testing.T) {
 		r, date := begin(t)
 		anew(r)
 		r.dated(date().Add(-48 * time.Hour)) // nothing has happened for two days
-		time.Sleep(margin)
+		time.Sleep(2 * margin)               // (the date is a moment before the look began, as long as it took to write the record)
 		at, was := date(), r.ledger(r.personal)
 		r.looks(1)
 		if date().Equal(at) {
@@ -375,7 +352,7 @@ func TestDecision44TheMargin(t *testing.T) {
 		for i := range 3 {
 			at = date()
 			writeInPlace(t, r.path("personal/h.md"), fmt.Sprintf("WAITS %d\n", i))
-			time.Sleep(margin)
+			time.Sleep(2 * margin)
 			writes := 0
 			for range 5 {
 				if r.looks(1); !date().Equal(at) {
@@ -566,7 +543,8 @@ func TestDecision44WhatIsGoneWhenItIsAskedMayBeTheFile(t *testing.T) {
 // What it costs in ordinary work (limit 29 of ADR-037): beside a file that waits and was touched while the Worker was off,
 // each file that is removed, moved over another, or renamed and saved is asked about when it starts. Not a file that is
 // renamed, moved, saved, made or copied, and not a directory that is renamed. A touch that a look came by after costs
-// nothing, unless the Worker stopped within the margin after it. 'config resolve --mine' ends each, for good.
+// nothing, unless the Worker stopped within the margin after it. A command is no look, however long after the touch it
+// writes the record: with one more in between it asks as it does without. 'config resolve --mine' ends each, for good.
 // (Beside what waits untouched: TestDecision42OrdinaryWorkAsksNothing.)
 func TestDecision44TheQuestionsOfOrdinaryWork(t *testing.T) {
 	t.Parallel()
@@ -603,7 +581,11 @@ func TestDecision44TheQuestionsOfOrdinaryWork(t *testing.T) {
 		"saved by a rename": func(r *row23, p string) { anew(r, p, "WAITS 2\n") },
 	}
 	for touch, does := range touches {
-		for _, then := range []string{"", ", and a look came by", ", and a look came by just before the stop"} {
+		const look, late, command = ", and a look came by", ", and a look came by just before the stop", ", and long after it a command"
+		for _, then := range []string{"", look, late, command, look + command, late + command} {
+			if strings.HasSuffix(then, command) && !strings.HasPrefix(touch, "saved") {
+				continue // the first three are enough of the other touches
+			}
 			for _, work := range works {
 				t.Run("what waits: "+touch+then+"; "+work.name, func(t *testing.T) {
 					t.Parallel()
@@ -611,6 +593,9 @@ func TestDecision44TheQuestionsOfOrdinaryWork(t *testing.T) {
 					r.plane.scopes = []*Scope{r.personal}
 					r.wr("h.md", "WAITS\n")
 					r.wr("w/h.md", "WAITS\n")
+					if strings.HasSuffix(then, command) {
+						r.wr("let.md", "LET GO\n")
+					}
 					files := []string{"n.md", "N\n"}
 					each(func(p string) { files = append(files, p, p+"\n") })
 					r.peer(files...)
@@ -621,13 +606,17 @@ func TestDecision44TheQuestionsOfOrdinaryWork(t *testing.T) {
 					does(r, "w/h.md")
 					pause()
 					want := work.asks
-					if then != "" {
+					if strings.Contains(then, look) {
 						r.looks(1)
 						pause()
 						want = 0
 					}
+					if strings.HasSuffix(then, command) {
+						r.cmd("add", "let.md")
+						pause()
+					}
 					work.do(r)
-					if r.restart(); strings.HasSuffix(then, "just before the stop") {
+					if r.restart(); strings.Contains(then, late) {
 						r.syncer.margin = lookMargin
 						want = work.asks
 					}
@@ -669,6 +658,86 @@ func TestDecision44TheQuestionsOfOrdinaryWork(t *testing.T) {
 					}
 				})
 			}
+		}
+	}
+}
+
+// Six questions are ended by six commands, whether the Worker runs then or not. Where it does not, each is asked once more
+// if what waits was touched within the margin before the look that asked, and not if that look came by later.
+func TestDecision44AnsweredWhileTheWorkerIsOff(t *testing.T) {
+	t.Parallel()
+	six := []string{"n.md", "m.md", "d/n.md", "d/m.md", "e/h.md", "e/n.md"}
+	for _, c := range []struct {
+		name  string
+		first time.Duration // the margin when it starts first, and is stopped again
+		off   bool
+		again int
+	}{
+		{"it runs", lookMargin, false, 0},
+		{"it is off, and what waits was touched long before the look that asked", 0, true, 0},
+		{"it is off, and what waits was touched just before the look that asked", lookMargin, true, 6},
+	} {
+		for _, end := range []string{"mine", "theirs"} {
+			t.Run(c.name+"; --"+end, func(t *testing.T) {
+				t.Parallel()
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				r.wr("h.md", "WAITS\n")
+				var files []string
+				for _, p := range six {
+					files = append(files, p, p+"\n")
+				}
+				r.peer(files...)
+				r.looks(3)
+				time.Sleep(20 * time.Millisecond) // the clock of the files goes by steps
+				r.wr("h.md", "WAITS 2\n")
+				for _, p := range six {
+					r.rm(p)
+				}
+				answers := func(want int) {
+					t.Helper()
+					n := 0
+					for _, p := range six {
+						if r.asks(p) != (r.statusOf(r.personal).Unsynced[p] == whyMoved+"h.md") {
+							t.Errorf("%s: %s", p, r.statusLines())
+						}
+						if r.asks(p) {
+							n++
+							r.cmd(end, p)
+						}
+					}
+					if n != want {
+						t.Errorf("%d are asked about, not %d; %s", n, want, r.statusLines())
+					}
+				}
+				r.restart()
+				r.syncer.margin = c.first
+				r.looks(2)
+				answers(6)
+				if c.off {
+					r.restart()
+					r.syncer.margin = c.first
+					r.looks(2)
+					if end == "mine" { // --theirs brought them back
+						answers(c.again)
+					} else {
+						answers(0)
+					}
+				}
+				r.looks(3)
+				r.restart()
+				r.looks(3)
+				answers(0)
+				for _, p := range six {
+					want := map[string]string{"theirs": p + "\n"}[end]
+					if there, here := r.filesOf(r.personal)[p], filesBelow(t, r.path("personal"))[p]; there != want || here != want {
+						t.Errorf("%s: the others have %q, and here is %q, not %q; %s", p, there, here, want, r.statusLines())
+					}
+				}
+				if len(r.errs) > 0 || r.sentWith("WAITS") != nil {
+					t.Errorf("%q; what waits is out: %v", r.errs, r.sentWith("WAITS"))
+				}
+			})
 		}
 	}
 }

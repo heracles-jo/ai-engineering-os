@@ -172,7 +172,7 @@ func TestR17AKnownNameBelowWhatIsNoDirectory(t *testing.T) {
 						c.say(&l, c.p, self)
 					}
 				}
-				must(l.save(e.recordsOf(sc)))
+				must(l.forged(e.recordsOf(sc)))
 				for _, c := range cells {
 					at, file := top+"/"+c.above, strings.TrimPrefix(c.p, c.above+"/")
 					if c.put == nil {

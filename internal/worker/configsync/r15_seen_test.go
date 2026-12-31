@@ -77,7 +77,7 @@ func TestR15AWordOfTheRecordStaysWhileTheFileIsNotSeen(t *testing.T) {
 			}
 			l := e.ledger(e.personal)
 			say(&l, sha256Hex([]byte("mine\n")), self)
-			if err := l.save(e.recordsOf(e.personal)); err != nil {
+			if err := l.forged(e.recordsOf(e.personal)); err != nil {
 				t.Fatal(err)
 			}
 			e.restart()
@@ -622,7 +622,7 @@ func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 				}
 				l := e.ledger(e.personal)
 				w.say(&l, self)
-				if err := errors.Join(l.save(e.recordsOf(e.personal)), s.put(at)); err != nil {
+				if err := errors.Join(l.forged(e.recordsOf(e.personal)), s.put(at)); err != nil {
 					t.Fatal(err)
 				}
 				e.restart()

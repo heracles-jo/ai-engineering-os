@@ -153,7 +153,7 @@ func TestALedgerOfOneProposalLoads(t *testing.T) {
 			t.Fatalf("%s: proposals %+v", c.proposed, got)
 		}
 		// And it is written back with nothing it did not say.
-		if err := l.save(dir); err != nil {
+		if err := l.forged(dir); err != nil {
 			t.Fatal(err)
 		}
 		var back map[string]any
@@ -225,7 +225,7 @@ func TestUnansweredProposalsOfAnOlderLedgerHoldNothingBack(t *testing.T) {
 	for i := range older {
 		l.Unanswered = append(l.Unanswered, proposed{Commit: strings.Repeat(strconv.Itoa(i), 40), Changes: map[string]string{"notes.md": sha256Hex([]byte(strconv.Itoa(i)))}})
 	}
-	if err := l.save(dir); err != nil {
+	if err := l.forged(dir); err != nil {
 		t.Fatal(err)
 	}
 	e.plane.delay = func([]byte) bool { return true }

@@ -167,7 +167,7 @@ func TestReport22BetweenTheRecordAndTheLook(t *testing.T) {
 						l := e.ledger(e.personal)
 						l.Held = nil
 						l.Conflicts = map[string]conflict{"h.md": {Base: sha256Hex([]byte("was\n")), Mine: sha256Hex([]byte("SECRET\n"))}}
-						if err := l.save(e.recordsOf(e.personal)); err != nil {
+						if err := l.forged(e.recordsOf(e.personal)); err != nil {
 							t.Fatal(err)
 						}
 						e.looks(1)
@@ -578,7 +578,7 @@ func TestReport22WhatIsHeldIsShown(t *testing.T) {
 	e.looks(2)
 	l := e.ledger(e.personal)
 	l.Unplaced = map[string]bool{"u.md": true}
-	if err := l.save(e.recordsOf(e.personal)); err != nil {
+	if err := l.forged(e.recordsOf(e.personal)); err != nil {
 		t.Fatal(err)
 	}
 	e.write("personal/u.md", "OLD\n")
@@ -592,7 +592,7 @@ func TestReport22WhatIsHeldIsShown(t *testing.T) {
 	l = e.ledger(e.personal)
 	l.Held, l.Why = map[string]bool{"u.md": true, "c.md": true, "m.md": true}, nil
 	l.Conflicts, l.Uncertain = map[string]conflict{"c.md": {}}, map[string]conflict{"m.md": {}}
-	if err := l.save(e.recordsOf(e.personal)); err != nil {
+	if err := l.forged(e.recordsOf(e.personal)); err != nil {
 		t.Fatal(err)
 	}
 	if st := e.statusOf(e.personal); !maps.Equal(st.Unsynced, map[string]string{"u.md": whyHeld}) {
@@ -981,7 +981,7 @@ func TestWhatARevisionHasForAHeldName(t *testing.T) {
 				l := w.ledger(w.personal)
 				delete(l.Held, from)
 				l.Conflicts = map[string]conflict{from: {Base: sha256Hex([]byte("was\n")), Mine: sha256Hex([]byte("SECRET2\n"))}}
-				if err := l.save(w.recordsOf(w.personal)); err != nil {
+				if err := l.forged(w.recordsOf(w.personal)); err != nil {
 					t.Fatal(err)
 				}
 				w.look(0)

@@ -325,7 +325,7 @@ func TestARecordOfTheVersionBefore(t *testing.T) {
 	l := e.ledger(e.personal)
 	l.Version, l.Surveyed, l.Held, l.Dir = 1, false, nil, ""
 	dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
-	if err := l.save(dir); err != nil {
+	if err := l.forged(dir); err != nil {
 		t.Fatal(err)
 	}
 	e.remove("personal/" + markFile)

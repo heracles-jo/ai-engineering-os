@@ -295,7 +295,7 @@ func newPairs(t *testing.T, run pairRun, cells []pairCell) *pairs {
 			shut(c, 0)
 		}
 	}
-	if err := l.save(e.recordsOf(e.personal)); err != nil {
+	if err := l.forged(e.recordsOf(e.personal)); err != nil {
 		t.Fatal(err)
 	}
 	e.marked(l) // before the look: it may end one of these marks already

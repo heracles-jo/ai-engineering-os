@@ -711,7 +711,7 @@ func TestR21WhatTheRecordSaysARemovalWaitsFor(t *testing.T) {
 			e.looks(3)
 			l := e.ledger(e.personal)
 			l.Held["gone.md"], l.Why = true, map[string]string{"q.md": value, "h.md": Held}
-			if err := l.save(e.recordsOf(e.personal)); err != nil {
+			if err := l.forged(e.recordsOf(e.personal)); err != nil {
 				t.Fatal(err)
 			}
 			e.remove("personal/q.md")

@@ -14,6 +14,12 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec/spectest"
 )
 
+// forged writes a record that a test made up as a look would that has just surveyed. (save leaves the record the date it
+// had: of a made-up one that would be from before what the test did to the files.)
+func (l ledger) forged(dir string) error {
+	return l.write(dir, func(now time.Time) time.Time { return now })
+}
+
 // N32: every failure of an application is held by exactly one of the two
 // memories: a refusal of the revision by its verification by the ledger
 // (l.Refused), anything else by the scope's memory of a failure to write
@@ -70,7 +76,7 @@ func TestEveryFailureOfAnApplicationIsHeldByOneMemory(t *testing.T) {
 			dir := filepath.Join(e.stateDir, ledgerDir, e.shared.ID)
 			l := e.ledger(e.shared)
 			l.Files["a.md"] = sha256Hex([]byte("not of the first revision\n"))
-			if err := l.save(dir); err != nil {
+			if err := l.forged(dir); err != nil {
 				t.Fatal(err)
 			}
 			e.write("shared/a.md", "not of the first revision\n")
@@ -167,7 +173,7 @@ func TestTheFirstFailureOfALookIsTheReport(t *testing.T) {
 				e.remove("personal/x.md")
 				l := e.ledger(e.personal)
 				l.Unplaced = map[string]bool{"x.md": true}
-				if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+				if err := l.forged(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 					t.Fatal(err)
 				}
 			} else {
@@ -237,7 +243,7 @@ func TestAReportSaysTheStateOfItsLook(t *testing.T) {
 				e.remove("personal/x.md")
 				l := e.ledger(e.personal)
 				l.Unplaced = map[string]bool{"x.md": true}
-				if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+				if err := l.forged(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 					t.Fatal(err)
 				}
 			} else {
@@ -316,7 +322,7 @@ func TestAFileWrittenMeanwhileWhereOneIsPutIsLeft(t *testing.T) {
 					// Never put here (ledger.Unplaced): placed.
 					l := e.ledger(e.personal)
 					l.Unplaced = map[string]bool{"a.md": true, "b.md": true}
-					if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+					if err := l.forged(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -397,7 +403,7 @@ func TestARememberedFailureIsReportedUntilItArrives(t *testing.T) {
 			dir := filepath.Join(e.stateDir, ledgerDir, e.shared.ID)
 			l := e.ledger(e.shared)
 			l.Files["a.md"] = sha256Hex([]byte("not of the first revision\n"))
-			if err := l.save(dir); err != nil {
+			if err := l.forged(dir); err != nil {
 				t.Fatal(err)
 			}
 			e.write("shared/a.md", "not of the first revision\n")
@@ -416,7 +422,7 @@ func TestARememberedFailureIsReportedUntilItArrives(t *testing.T) {
 			e.remove("personal/a.md")
 			l := e.ledger(e.personal)
 			l.Unplaced = map[string]bool{"a.md": true}
-			if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+			if err := l.forged(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 				t.Fatal(err)
 			}
 			unwritable(e, "a.md")

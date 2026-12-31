@@ -240,7 +240,7 @@ func TestUndoingPutsBackOnlyWhatTheRecordSays(t *testing.T) {
 	dir := filepath.Join(e.stateDir, ledgerDir, e.shared.ID)
 	l := e.ledger(e.shared)
 	l.Files["a.md"] = sha256Hex([]byte("not of the first revision\n"))
-	if err := l.save(dir); err != nil {
+	if err := l.forged(dir); err != nil {
 		t.Fatal(err)
 	}
 	e.write("shared/a.md", "not of the first revision\n")

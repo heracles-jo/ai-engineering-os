@@ -202,7 +202,7 @@ func newProtoCell(t *testing.T, b protoBatch, fails, put bool) *protoCell {
 	}
 	w.content = func(s string) ([]byte, bool) { d, ok := contents[s]; return d, ok }
 	l := ledger{Version: ledgerVersion, ScopeID: "s", Kind: "user", RevisionID: "r-from", GitCommit: "from"}
-	if err := l.save(w.state); err != nil {
+	if err := l.forged(w.state); err != nil {
 		t.Fatal(err)
 	}
 	return &protoCell{wayCell: w, b: b, fails: fails, put: put}

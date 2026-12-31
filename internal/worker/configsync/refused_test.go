@@ -151,7 +151,7 @@ func TestARefusalThatChangedWhileAnotherFailureIsRemembered(t *testing.T) {
 				e.remove("personal/x.md")
 				l := e.ledger(e.personal)
 				l.Unplaced = map[string]bool{"x.md": true}
-				if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+				if err := l.forged(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 					t.Fatal(err)
 				}
 			} else {
@@ -214,7 +214,7 @@ func TestTheAppliedRevisionReplacedWhileItsFilesAreNotWritten(t *testing.T) {
 				e.remove("personal/x.md")
 				l := e.ledger(e.personal)
 				l.Unplaced = map[string]bool{"x.md": true}
-				if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+				if err := l.forged(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 					t.Fatal(err)
 				}
 			} else {

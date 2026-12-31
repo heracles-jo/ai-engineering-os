@@ -80,7 +80,7 @@ func TestReport21TheirsThatMeetsWhatTheScopeHas(t *testing.T) {
 				case saysApp:
 					l.Uncertain = map[string]conflict{"a.md": {Base: sha256Hex([]byte("was\n")), Mine: mine, Theirs: has}}
 				}
-				if err := l.save(e.recordsOf(e.personal)); err != nil {
+				if err := l.forged(e.recordsOf(e.personal)); err != nil {
 					t.Fatal(err)
 				}
 				e.restart()
@@ -246,7 +246,7 @@ func TestReport21AStopWhileARevisionIsApplied(t *testing.T) {
 							if c.record(&l); l.Unplaced["u.md"] {
 								e.remove("personal/u.md")
 							}
-							if err := l.save(e.recordsOf(e.personal)); err != nil {
+							if err := l.forged(e.recordsOf(e.personal)); err != nil {
 								t.Fatal(err)
 							}
 						}
@@ -334,7 +334,7 @@ func TestReport21WhatIsHeldWaitsByItsNameNow(t *testing.T) {
 						l := e.ledger(e.personal)
 						l.Held = nil
 						l.Conflicts = map[string]conflict{c.from: {Base: sha256Hex([]byte("was\n")), Mine: sha256Hex([]byte("held\n"))}}
-						if err := l.save(e.recordsOf(e.personal)); err != nil {
+						if err := l.forged(e.recordsOf(e.personal)); err != nil {
 							t.Fatal(err)
 						}
 					}

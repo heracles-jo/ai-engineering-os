@@ -30,7 +30,7 @@ func heldAndMarked(t *testing.T) *env {
 	e.write("personal/only-waits.md", "waits\n")
 	l := e.ledger(e.personal)
 	l.Held["only-waits.md"] = true
-	if err := l.save(e.recordsOf(e.personal)); err != nil {
+	if err := l.forged(e.recordsOf(e.personal)); err != nil {
 		t.Fatal(err)
 	}
 	hit, _ := e.commanded(func(step, p string) error {
@@ -175,7 +175,7 @@ func TestR27ReportWhatWaitsHasANameTheRecordDoesNot(t *testing.T) {
 				if asks == "resolve --mine" {
 					aMark(&l, at)
 				}
-				if err := l.save(e.recordsOf(e.personal)); err != nil {
+				if err := l.forged(e.recordsOf(e.personal)); err != nil {
 					t.Fatal(err)
 				}
 				open(0o755)
@@ -390,7 +390,7 @@ func TestR27WhatLetsGoOfAPathLetsGoOfAllOfIt(t *testing.T) {
 				e.looks(2)
 				l := e.ledger(e.personal)
 				put(&l)
-				if err := l.save(e.recordsOf(e.personal)); err != nil {
+				if err := l.forged(e.recordsOf(e.personal)); err != nil {
 					t.Fatal(err)
 				}
 				e.looks(1)
@@ -458,7 +458,7 @@ func TestR27ASecondSurveyOfALookForgetsNothing(t *testing.T) {
 	e.remove("personal/u.md")
 	l := e.ledger(e.personal)
 	l.Unplaced = map[string]bool{"u.md": true}
-	if err := l.save(e.recordsOf(e.personal)); err != nil {
+	if err := l.forged(e.recordsOf(e.personal)); err != nil {
 		t.Fatal(err)
 	}
 	e.remove("personal/h")
