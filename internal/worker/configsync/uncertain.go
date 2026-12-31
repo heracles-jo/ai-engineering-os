@@ -329,20 +329,20 @@ func pathsOf(changes []change) []string {
 	return out
 }
 
-// offer sends bundle, a commit that changes the paths of changes on the
+// offer sends bundle, the commit of p that changes its paths on the
 // revision l follows, to become the next revision of the scope. It is the
 // one place a Syncer sends content, whichever way it came to (a proposal
 // built now, or one sent before and sent again), and it sends none for a
 // path that waits for the user (ADR-037 I3; owner decision 28: such a
 // path is not published by itself). So it is also the one place where a
 // try that the Control Plane does not take is counted (notTaken).
-func (s *Syncer) offer(ctx context.Context, l *ledger, changes map[string]string, bundle []byte) (Published, error) {
-	if err := l.noneWaits("send changes", pathsIn(changes)...); err != nil {
+func (s *Syncer) offer(ctx context.Context, l *ledger, p proposed, bundle []byte) (Published, error) {
+	if err := l.noneWaits("send changes", pathsIn(p.Changes)...); err != nil {
 		return Published{}, err
 	}
 	answer, err := s.o.Source.Publish(ctx, l.ScopeID, l.RevisionID, bundle)
 	if err != nil {
-		s.notTaken(l.ScopeID)
+		s.notTaken(l.ScopeID, p.At)
 	}
 	return answer, err
 }

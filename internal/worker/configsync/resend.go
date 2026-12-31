@@ -8,8 +8,8 @@ const (
 	// that sent them count: not the time in which no heads were told.
 	steadyRetries = 5 * time.Minute
 	// slowestRetry is the longest wait after that, doubled from the
-	// interval's. With the interval to the next look (9.6 s at most) it is
-	// five minutes.
+	// interval's. With the interval to the next look (4.8 s at most) it is
+	// five minutes, or a little less.
 	slowestRetry = 290 * time.Second
 	// sameCommit is how long they are sent as the same commit. The Control
 	// Plane forgets one that waits an hour after it came. A call that began
@@ -29,47 +29,72 @@ type Unpublished map[string]failedProposal
 type failedProposal struct {
 	said  string
 	until time.Time
-	// first is the date of its commit: the same changes at the same date are
-	// the same commit, which waits once at the Control Plane however often it
-	// is sent.
+	// first is the date of the commit sent last, by both clocks. Its date in
+	// the record (proposed.At) has the wall clock's alone.
 	first time.Time
-	// sent says that this commit was sent, and not only made: it may wait there.
-	sent bool
+	// anew says that the Control Plane did not find that commit: the next one
+	// is another (but for goesAgain).
+	anew bool
 	// wait is the time from a look that sent it to the next, when that is more
 	// than retryAfter, and lasted what steadyRetries is compared with.
 	wait, lasted time.Duration
 }
 
-// firstTry is the date for the commit this look may send for a scope: that of
-// the first try while that is less than sameCommit ago by both clocks. The
-// Control Plane's hour goes on while the PC sleeps, which only the wall clock
-// tells, and when that is set back, which only the monotonic one tells. (Asleep
-// and then set back by as much as it slept: neither tells.)
-func (s *Syncer) firstTry(scopeID string) time.Time {
-	first := s.failed[scopeID].first
-	ran, passed := s.began.Sub(first), s.began.Round(0).Sub(first.Round(0))
-	if !first.IsZero() && ran < sameCommit && passed >= 0 && passed < sameCommit {
-		return first
+// goesAgain says whether a proposal that was sent and not answered may be sent
+// again as the commit it is: while its date is less than sameCommit ago by both
+// clocks, and the Control Plane did not say that it does not find it. The Control
+// Plane's hour goes on while the PC sleeps, which only the wall clock tells, and
+// when that is set back, which only the monotonic one tells. (Asleep and then set
+// back by as much as it slept, or started anew and set back: neither tells.)
+//
+// And always once maxUnanswered of them were not answered: then no other commit is
+// made. None can be let go for its age, which only clocks tell: one that lands
+// after all has to be known as this PC's. A Control Plane that has forgotten the
+// commit takes it as a new one.
+func (s *Syncer) goesAgain(l *ledger, p proposed) bool {
+	if len(l.proposals()) >= maxUnanswered {
+		return true
 	}
-	return s.began
+	f, first := s.failed[l.ScopeID], time.Unix(p.At, 0)
+	if f.first.Unix() == p.At {
+		first = f.first
+	}
+	ran, passed := s.began.Sub(first), s.began.Round(0).Sub(first.Round(0))
+	return !f.anew && ran < sameCommit && passed >= 0 && passed < sameCommit
 }
 
-// sentBefore says whether the commit this look sends for a scope is one that an
-// earlier look sent.
-func (s *Syncer) sentBefore(scopeID string) bool {
-	f := s.failed[scopeID]
-	return f.sent && f.first.Unix() == s.firstTry(scopeID).Unix()
+// toSettle is the proposal sent last, if it is to be sent again whatever the
+// directory holds now: it may go again as the commit it is, and none of its paths
+// waits for the user.
+func (s *Syncer) toSettle(l *ledger) (last proposed, ok bool) {
+	pending := l.proposals()
+	if len(pending) == 0 {
+		return proposed{}, false
+	}
+	last = pending[len(pending)-1]
+	return last, s.goesAgain(l, last) && len(l.waitingAmong(last.Changes)) == 0
+}
+
+// lostItsPlace says whether not finding a commit that was sent before is no refusal:
+// it can have been forgotten between its own upload and its publication. Asked once:
+// sent anew and not found again, it is one.
+func (s *Syncer) lostItsPlace(l *ledger, answer Published) bool {
+	return answer.NotFound && !s.failed[l.ScopeID].anew
 }
 
 // notTaken notes that the Control Plane, which told the heads in this look, did
-// not answer a publication.
-func (s *Syncer) notTaken(scopeID string) {
+// not answer the publication of a commit with the date at.
+func (s *Syncer) notTaken(scopeID string, at int64) {
 	f := s.failed[scopeID]
 	if f.lasted >= steadyRetries {
 		f.wait = min(2*max(f.wait, s.retryAfter), slowestRetry)
 	}
 	f.lasted += max(f.wait, s.retryAfter) + s.now().Sub(s.began)
-	f.first, f.sent = s.firstTry(scopeID), true
+	if f.anew = false; at != f.first.Unix() {
+		if f.first = time.Unix(at, 0); at == s.began.Unix() {
+			f.first = s.began
+		}
+	}
 	s.failed[scopeID] = f
 }
 
@@ -80,7 +105,7 @@ func (s *Syncer) notTaken(scopeID string) {
 // taken, the wait after it is the one that was due.
 func (s *Syncer) sendAnew(scopeID string) {
 	f := s.failed[scopeID]
-	f.first, f.sent = time.Time{}, false
+	f.anew = true
 	f.lasted += s.retryAfter + s.now().Sub(s.began)
 	f.until = s.began.Add(s.retryAfter)
 	s.failed[scopeID] = f
@@ -89,8 +114,7 @@ func (s *Syncer) sendAnew(scopeID string) {
 // sendLater remembers that what said states was not published in this look.
 func (s *Syncer) sendLater(scopeID, said string) {
 	f := s.failed[scopeID]
-	f.said, f.first, f.sent = said, s.firstTry(scopeID), s.sentBefore(scopeID)
-	f.until = s.began.Add(max(f.wait, s.retryAfter))
+	f.said, f.until = said, s.began.Add(max(f.wait, s.retryAfter))
 	s.failed[scopeID] = f
 }
 

@@ -1206,11 +1206,15 @@ func TestThePaceGoesOnWhenItIsNotFound(t *testing.T) {
 			was, lost := map[string]bool{}, map[int]bool{}
 			p.judge = func([]byte) error {
 				n := len(p.commits) - 1
-				defer func() { was[p.commits[n]] = true }()
-				if was[p.commits[n]] && p.at[n].Sub(p.at[0]) >= c.from {
+				commit := p.commits[n]
+				if was[commit] && p.at[n].Sub(p.at[0]) >= c.from {
+					// It is forgotten: when it comes again, as it does once
+					// the record is full (goesAgain), it is taken as a new one.
+					delete(was, commit)
 					lost[n] = true
 					return configrepo.ErrUnknownCommit
 				}
+				was[commit] = true
 				return errServerFault
 			}
 			// The time at the interval counts what a look waits at least, 80 % of it.

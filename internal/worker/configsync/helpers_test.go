@@ -40,6 +40,8 @@ type plane struct {
 	// What the Worker asked for and said.
 	fetched []string
 	reports []Report
+	// made are the revisions of all scopes, the oldest first.
+	made []*Revision
 	// Errors to answer with, when set.
 	listErr, fetchErr, reportErr error
 	// ackLost, when set, is answered to a report the plane took: it
@@ -278,6 +280,7 @@ func (p *plane) signed(sc *Scope, commit string, manifestHash [32]byte) *Revisio
 	}
 	rev.Signature = p.author.Sign(p.record(sc, *rev))
 	sc.Head = rev
+	first.made = append(first.made, rev)
 	return rev
 }
 

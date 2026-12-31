@@ -15,8 +15,8 @@ import (
 // A commit that waits is forgotten an hour after it came, also when it is sent again: the one that
 // waits stays, with its hour. Wherever in a call that sends it again the hour ends, the call
 // publishes it, or says that there is no such commit; and then the same bundle sent once more is
-// the next revision, one and no second. A Worker does that within one publication
-// (internal/worker, configSource.Publish).
+// the next revision, one and no second. A Worker that is told so sends its changes at the next look
+// (internal/worker/configsync, errLostItsPlace).
 func TestACommitForgottenWhileAWorkerSendsItAgain(t *testing.T) {
 	f := setup(t)
 	bob := f.user("bob")
@@ -60,7 +60,7 @@ func TestACommitForgottenWhileAWorkerSendsItAgain(t *testing.T) {
 		}
 	}
 	if forgotten == 0 {
-		t.Error("the hour ended within no call so that the commit was forgotten: is the second sending of a Worker still needed?")
+		t.Error("the hour ended within no call so that the commit was forgotten: does a Worker still need to send again?")
 	}
 	t.Logf("forgotten within %d calls", forgotten)
 }

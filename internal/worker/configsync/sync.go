@@ -1158,12 +1158,12 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			// Forgotten when something else may be sent, or nothing is left
 			// to: not at its time, and not when nothing may be, for a moment.
 			// A proposal sent before and not answered is left to be sent.
-			if (len(sub.changes) > 0 && s.failed[sc.ID].said != said) || (len(lc.changes) == 0 && !lc.moving && len(l.proposals()) == 0) {
+			if was := s.failed[sc.ID].said; (len(sub.changes) > 0 && was != "" && was != said) || (len(lc.changes) == 0 && !lc.moving && len(l.proposals()) == 0) {
 				delete(s.failed, sc.ID)
 			}
-			// Proposals sent before and not answered are sent again,
+			// A proposal sent before and not answered is sent again,
 			// whether or not anything changed here (publish).
-			if !current || (len(sub.changes) == 0 && len(l.proposals()) == 0) {
+			if _, again := s.toSettle(&l); !current || (len(sub.changes) == 0 && !again) {
 				break
 			}
 			if s.began.Before(s.failed[sc.ID].until) {
@@ -1190,6 +1190,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				// before the interval again. So it is when ctx is over: that
 				// is the connection's, and the next one's Syncer is handed
 				// this. When the Worker itself ends, nobody is.
+				if len(sub.changes) == 0 {
+					// The proposal before was sent, and nothing changed here
+					// is ripe: that is no other change than was remembered.
+					said = s.failed[sc.ID].said
+				}
 				s.sendLater(sc.ID, said)
 			} else {
 				delete(s.failed, sc.ID)
@@ -1210,7 +1215,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 					return leave()
 				}
 			case errors.Is(err, errLostItsPlace):
-				s.log.Warn("the control plane no longer holds the commit that was sent before; the changes go as another one", "scope", sc.ID)
+				s.log.Warn("the control plane no longer holds the commit that was sent before; the changes are sent again", "scope", sc.ID)
 			default:
 				s.log.Warn("changes were not published this time", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			}
@@ -2130,12 +2135,16 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	// and the revision applied next tells: accepted), and it is not sent
 	// again. What else was changed here goes as a proposal of its own,
 	// which holds for that path what the revision has.
-	if pending := l.proposals(); len(pending) > 0 {
-		last := pending[len(pending)-1]
-		if !maps.Equal(last.Changes, lc.changes) && len(l.waitingAmong(last.Changes)) == 0 {
-			if bundle, ok := sentBundle(dir, last.Commit); ok {
-				return s.resend(ctx, dir, t, r, l, last, bundle, said, keys)
-			}
+	//
+	// And not when its date is fifty minutes ago, or the Control Plane does
+	// not find it (goesAgain): it stays written down in the same way, and
+	// what the directory holds then goes as another commit. A Control Plane
+	// that fails on that one commit alone keeps this PC from publishing for
+	// no longer (ADR-037 B 9). Once maxUnanswered were not answered, the last
+	// is sent on.
+	if last, again := s.toSettle(l); again && !maps.Equal(last.Changes, lc.changes) {
+		if bundle, ok := sentBundle(dir, last.Commit); ok {
+			return s.resend(ctx, dir, t, r, l, last, bundle, said, keys)
 		}
 	}
 	if len(lc.changes) == 0 {
@@ -2162,9 +2171,12 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		l.Unanswered, l.Proposed = append(l.Unanswered, *l.Proposed), nil
 	}
 	var at int64
-	for _, p := range l.Unanswered {
-		if p.At != 0 && maps.Equal(p.Changes, lc.changes) {
-			at = p.At
+	for _, p := range slices.Backward(l.Unanswered) {
+		if maps.Equal(p.Changes, lc.changes) {
+			if s.goesAgain(l, p) {
+				at = p.At
+			}
+			break
 		}
 	}
 	if at == 0 && lost && len(l.Unanswered) >= maxUnanswered {
@@ -2234,14 +2246,14 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	if err := l.save(dir); err != nil {
 		return Revision{}, err
 	}
-	answer, err := s.offer(ctx, l, lc.changes, made.bundle)
+	answer, err := s.offer(ctx, l, *l.Proposed, made.bundle)
 	switch {
 	case err != nil:
 		return Revision{}, fmt.Errorf("configsync: publish: %w", err)
 	case answer.Revision != nil:
 		s.log.Info("changes were published", "scope", l.ScopeID, "seq", answer.Revision.Seq, "changes", len(lc.changes))
 		return *answer.Revision, s.advance(ctx, dir, t, r, l, *answer.Revision, keys)
-	case answer.NotFound && s.sentBefore(l.ScopeID):
+	case earlier && s.lostItsPlace(l, answer):
 		// No refusal: it kept the date it had when it first came, so it can
 		// be the one that has waited longest, and one upload between its own
 		// and this is enough to have it forgotten.
@@ -2363,13 +2375,15 @@ func sentBundle(dir, commit string) ([]byte, bool) {
 // here: heldBack). With no answer, nothing new is sent: the next look
 // sends it again.
 func (s *Syncer) resend(ctx context.Context, dir string, t tree, r repo, l *ledger, last proposed, bundle []byte, said string, keys map[string]ed25519.PublicKey) (Revision, error) {
-	answer, err := s.offer(ctx, l, last.Changes, bundle)
+	answer, err := s.offer(ctx, l, last, bundle)
 	switch {
 	case err != nil:
 		return Revision{}, fmt.Errorf("configsync: publish: %w", err)
 	case answer.Revision != nil:
 		s.log.Info("changes were published", "scope", l.ScopeID, "seq", answer.Revision.Seq, "changes", len(last.Changes))
 		return *answer.Revision, s.advance(ctx, dir, t, r, l, *answer.Revision, keys)
+	case s.lostItsPlace(l, answer):
+		return Revision{}, errLostItsPlace // as in publish
 	case answer.ParentMismatch:
 		s.mismatched, s.mismatchedOn = true, l.RevisionID
 		return Revision{}, l.save(dir)

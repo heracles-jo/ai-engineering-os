@@ -163,15 +163,24 @@ func (c configSource) Report(ctx context.Context, r configsync.Report) error {
 func (c configSource) Publish(ctx context.Context, scopeID, expectedParentID string, bundle []byte) (configsync.Published, error) {
 	ctx, cancel := c.within(ctx, c.publish, configPublishTimeout)
 	defer cancel()
-	res, err := c.send(ctx, scopeID, expectedParentID, bundle)
-	if status.Code(err) == codes.NotFound {
-		// The scope is gone, or the Control Plane forgot the commit
-		// within this call: a commit sent before waits there an hour from
-		// its first sending (configrepo.StagingTTL), and that hour can end
-		// after the commit was taken for the one that waits and before it
-		// was published. Sent once more, it waits anew.
-		res, err = c.send(ctx, scopeID, expectedParentID, bundle)
+	stream, err := c.client.PublishConfig(ctx)
+	if err != nil {
+		return configsync.Published{}, err
 	}
+	err = stream.Send(&workerv1.PublishConfigRequest{Start: &workerv1.PublishConfigStart{
+		Scope: c.scope, ScopeId: scopeID, ExpectedParentId: expectedParentID,
+	}})
+	for len(bundle) > 0 && err == nil {
+		n := min(len(bundle), publishChunkBytes)
+		err = stream.Send(&workerv1.PublishConfigRequest{Bundle: bundle[:n]})
+		bundle = bundle[n:]
+	}
+	// A gateway that answered before it had all of it ended the sending:
+	// the answer, or why there is none, is what closing returns.
+	if err != nil && !errors.Is(err, io.EOF) {
+		return configsync.Published{}, err
+	}
+	res, err := stream.CloseAndRecv()
 	switch status.Code(err) {
 	case codes.PermissionDenied, codes.NotFound:
 		// The owner may not publish to this scope, or it is gone. That
@@ -204,28 +213,6 @@ func (c configSource) Publish(ctx context.Context, scopeID, expectedParentID str
 		return out, nil
 	}
 	return configsync.Published{}, errors.New("worker: the gateway answered a publication with nothing")
-}
-
-// send is one publication of bundle, and what the gateway answered.
-func (c configSource) send(ctx context.Context, scopeID, expectedParentID string, bundle []byte) (*workerv1.PublishConfigResponse, error) {
-	stream, err := c.client.PublishConfig(ctx)
-	if err != nil {
-		return nil, err
-	}
-	err = stream.Send(&workerv1.PublishConfigRequest{Start: &workerv1.PublishConfigStart{
-		Scope: c.scope, ScopeId: scopeID, ExpectedParentId: expectedParentID,
-	}})
-	for len(bundle) > 0 && err == nil {
-		n := min(len(bundle), publishChunkBytes)
-		err = stream.Send(&workerv1.PublishConfigRequest{Bundle: bundle[:n]})
-		bundle = bundle[n:]
-	}
-	// A gateway that answered before it had all of it ended the sending:
-	// the answer, or why there is none, is what closing returns.
-	if err != nil && !errors.Is(err, io.EOF) {
-		return nil, err
-	}
-	return stream.CloseAndRecv()
 }
 
 // followConfig applies the owner's configuration to syncDir for as long as

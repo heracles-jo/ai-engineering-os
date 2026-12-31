@@ -162,7 +162,7 @@ func TestR5S2WhatDidNotAskIsStopped(t *testing.T) {
 	e.uncertainAt(e.personal, "a.md", "unknown\n")
 	rec := e.ledger(e.personal)
 	attempts := e.plane.attempts
-	if _, err := e.syncer.offer(t.Context(), &rec, map[string]string{"a.md": sha256Hex([]byte("unknown\n"))}, []byte("a bundle")); err == nil {
+	if _, err := e.syncer.offer(t.Context(), &rec, proposed{Changes: map[string]string{"a.md": sha256Hex([]byte("unknown\n"))}}, []byte("a bundle")); err == nil {
 		t.Fatal("a commit that changes a path that waits for the user was sent")
 	}
 	if e.plane.attempts != attempts {
