@@ -437,8 +437,10 @@ func (w *walk29) aWhollyDifferentName() (names map[string]name29) {
 		}
 	}
 	for text, name := range w.renamed {
-		at := slices.DeleteFunc(w.at(text), func(p string) bool { // its user's change of a file of the scope, which went out from there (780614)
-			return strings.HasPrefix(text, "E") && p != name.at && w.inPlace(p) && strings.Contains(w.rev[p], text)
+		// Its user's change of a file of the scope, which went out from there (780614); also when another PC
+		// has removed that file since, and this PC has still to follow (906625).
+		at := slices.DeleteFunc(w.at(text), func(p string) bool {
+			return strings.HasPrefix(text, "E") && p != name.at && w.inPlace(p) && (strings.Contains(w.rev[p], text) || w.agreed(p))
 		})
 		if slices.Equal(at, []string{name.at}) && !w.speaksOf(name.at) {
 			names[text] = name
@@ -499,6 +501,12 @@ func (w *walk29) record() (r record29) {
 func (w *walk29) inPlace(p string) bool {
 	r := w.record()
 	return r.Files[p] != "" && !r.Unplaced[p]
+}
+
+// agreed: the file at p is as the revision that this PC follows has it.
+func (w *walk29) agreed(p string) bool {
+	content, here := w.disk()[p]
+	return here && w.record().Files[p] == sha256Hex([]byte(content))
 }
 
 // bothChanged: p is a file of the scope, and in conflict because it was changed here and

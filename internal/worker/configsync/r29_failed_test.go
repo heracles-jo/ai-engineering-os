@@ -101,6 +101,7 @@ var failed29 = []struct {
 	{"24", []uint64{145866592843621}, "macOS, a draft of another for the removals of owner decision 39, not this one: asked about a file that is here by another case and cannot be read, and no command ends it", []string{candidate}},
 
 	{"25", []uint64{780614}, "Linux, b0c4ed92 and each build since: a second name of a file of the scope waited and is renamed to a wholly different name", []string{misjudged, accepted}},
+	{"25", []uint64{906625}, "Linux, b0c4ed92 and each build since: the same, and another PC removes the first name as it is renamed", []string{misjudged, accepted}},
 	{"25", []uint64{873975}, "Linux, b0c4ed92 and each build since: a new second name in a directory that a look has listed, and 'add --all'", []string{misjudged}},
 	{"25", []uint64{880527}, "macOS, b0c4ed92 and each build since: the same", []string{misjudged}},
 	{"25", []uint64{810013}, "Linux, 20c558c4: the walk itself read a name at which a pipe was, and waited for one who writes", []string{misjudged}},
@@ -114,7 +115,7 @@ var failed29 = []struct {
 
 // The steps of failed29, all of them. A walk is what its steps are: if what makes them
 // changes, a number is another walk, and the old way of making them has to stay (steps23).
-const stepsOfFailed29 = "473eaee05e45a974de1f5c752ab1f6aaa133d31b6e8fb39f372b986d06867c1b"
+const stepsOfFailed29 = "32972b2015cb337fe5376511dc6e6144066ff776f49dcb974dc48d05d9c9a0c1"
 
 func TestTheWalksThatFailedPass(t *testing.T) {
 	t.Parallel()

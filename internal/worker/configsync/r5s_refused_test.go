@@ -1,6 +1,8 @@
 package configsync
 
 import (
+	"context"
+	"os"
 	"testing"
 	"time"
 )
@@ -100,4 +102,86 @@ func TestR5S4ASendingAgainThatIsRefusedHoldsItsStatement(t *testing.T) {
 	if n := e.plane.attempts - before; n != 0 {
 		t.Fatalf("%d sendings of the same changes on the same revision after they were refused for who sends", n)
 	}
+}
+
+// The changes of this PC (b.md) were refused as a whole, and the reason is gone. A file
+// of the scope that is moved onto a held one in the meantime becomes a question, so that
+// what is to be published is what was refused: b.md waits for an hour after the refusal,
+// though the user did something since. On main the removal goes at the next look, and
+// b.md with it. Open, and worse than on main: ADR-037, limit 44. What is asserted here
+// is what the Worker does, not what it should do.
+func TestARefusalOutlivesAQuestion(t *testing.T) {
+	t.Parallel()
+	const every = 5 * time.Minute
+	forbidden := Published{Violations: []Violation{{Rule: "publish.forbidden"}}}
+	resolve := func(mine bool) func(*env) error {
+		return func(e *env) error { return Resolve(context.Background(), e.stateDir, "a.md", mine) }
+	}
+	save := func(name, content string) func(*env) error {
+		return func(e *env) error { e.write(name, content); return nil }
+	}
+	for name, c := range map[string]struct {
+		answer Published
+		then   func(*env) error
+		soon   bool
+	}{
+		"forbidden":                       {answer: forbidden},
+		"not found":                       {answer: Published{NotFound: true, Violations: forbidden.Violations}},
+		"all of it breaks a rule":         {answer: Published{Violations: []Violation{{Rule: "tree.too_large"}}}},
+		"a rule names a file not in it":   {answer: Published{Violations: []Violation{{Rule: "secret.found", Path: "a.md"}}}},
+		"--theirs":                        {answer: forbidden, then: resolve(false)},
+		"b.md saved as it was":            {answer: forbidden, then: save("personal/b.md", "B 2\n")},
+		"put back":                        {answer: forbidden, then: func(e *env) error { return os.Rename(e.path("personal/h.md"), e.path("personal/a.md")) }},
+		"the Worker starts":               {answer: forbidden, then: func(e *env) error { e.nextSyncer(Unpublished{}); return nil }},
+		"--mine":                          {answer: forbidden, then: resolve(true), soon: true},
+		"b.md saved":                      {answer: forbidden, then: save("personal/b.md", "B 3\n"), soon: true},
+		"another file of the scope saved": {answer: forbidden, then: save("personal/z.md", "z 2\n"), soon: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.write("personal/h.md", "H\n")
+			e.plane.publish(e.personal, map[string]string{"a.md": "A\n", "b.md": "B\n", "z.md": "z\n"})
+			e.looks(2)
+			e.write("personal/b.md", "B 2\n")
+			p, pass := e.tried(every)
+			e.syncer.o.Source = &answersWith{tries: p, answer: c.answer}
+			pass(every)
+			if len(p.at) != 1 {
+				t.Fatalf("sent %d times", len(p.at))
+			}
+			seq, refused := e.personal.Head.Seq, p.at[0]
+			if err := os.Rename(e.path("personal/a.md"), e.path("personal/h.md")); err != nil {
+				t.Fatal(err)
+			}
+			pass(2 * every)
+			if !e.stillWaits(e.personal, "a.md") {
+				t.Fatal("a.md is not asked about")
+			}
+			if c.then != nil {
+				if err := c.then(e); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.syncer.o.Source = p
+			for e.personal.Head.Seq == seq && p.c.at.Sub(refused) < 2*refusalRetry {
+				pass(every)
+			}
+			if after := p.at[len(p.at)-1].Sub(refused); e.personal.Head.Seq == seq || (after < refusalRetry) != c.soon || !c.soon && after != refusalRetry {
+				t.Errorf("b.md goes %s after it was refused (%v)", after, e.personal.Head.Seq != seq)
+			}
+		})
+	}
+}
+
+// answersWith gives one answer to all that is sent, and publishes nothing.
+type answersWith struct {
+	*tries
+	answer Published
+}
+
+func (a *answersWith) Publish(_ context.Context, _, _ string, bundle []byte) (Published, error) {
+	a.at, a.commits = append(a.at, a.c.at), append(a.commits, commitIn(bundle))
+	return a.answer, nil
 }

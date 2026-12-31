@@ -367,6 +367,37 @@ func TestAnotherCaseOfItsNameIsNoQuestion(t *testing.T) {
 	}
 }
 
+// A file that has its name in another case, on a volume that folds case, is there, also where a second name of it (a
+// hard link) took the place of what waits in the same interval. The word for it is that of the case, no question.
+func TestAnotherCaseOfItsNameWithASecondNameWhereItWaits(t *testing.T) {
+	t.Parallel()
+	if !insensitive(t) {
+		t.Skip("the volume of the tests does not fold case")
+	}
+	for _, at := range []string{"h.md", "m.md"} { // held, and marked while nothing was there
+		t.Run(at, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.wr("h.md", "HELD\n")
+			r.peer("a.md", "A\n")
+			r.looks(3)
+			l := r.ledger(r.personal)
+			must23(t, r.mark(r.personal, map[string]conflict{"m.md": {}}, &l))
+			r.looks(2)
+			must23(t, os.Link(r.path("personal/a.md"), r.path("personal/second")))
+			r.mv("second", at)
+			r.mv("a.md", "A.md")
+			for range 4 {
+				r.looks(1)
+				if l = r.ledger(r.personal); l.Why["a.md"] != whyCase || r.asks("a.md") || r.removes("a.md") || r.sentOf() != nil {
+					t.Fatalf("%s; why %q; sent %q", r.statusLines(), l.Why["a.md"], r.sentOf())
+				}
+			}
+		})
+	}
+}
+
 // What it costs that a file that waits, and that no look saw before, may be the one that is gone (limit 29
 // of ADR-037): in the interval in which its user saved it by a rename, or a directory with it could be listed
 // again, a file that is removed is asked about, and one that was saved by a rename and has another name as well.
