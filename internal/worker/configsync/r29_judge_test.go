@@ -746,6 +746,55 @@ func TestTheWalksFollowTwoRenamesARefusalAndTheRunbook(t *testing.T) {
 			w.saysOnly(c.let, c.finds, as38, letCase, letIn, letDir)
 		})
 	}
+	// 213582046985284: the directory has another case, and so has the file in it. --mine says the one, and then the other.
+	const waits = "no way out: d/h.md waits after what its command said was done"
+	respelled := func(from, to string) func(w *walk29) {
+		return func(w *walk29) { must23(w.t, os.Rename(w.path("personal/"+from), w.path("personal/"+to))) }
+	}
+	for _, c := range []struct {
+		name  string
+		when  string
+		nth   int // of the times that comes
+		spoil func(w *walk29)
+		twice bool // the second answer was one to follow
+		finds string
+	}{
+		{"both answers are done", "", 0, nil, true, ""},
+		{"it waits when both are done", "respelled", 2, remarks("d/h.md"), true, waits},
+		{"the file is another then", "respelled", 2, func(w *walk29) { w.write("personal/d/h.md", "LESS") }, true, "respelled: d/h.md was"},
+		{"the file is gone then", "respelled", 2, func(w *walk29) { must23(w.t, os.Remove(w.path("personal/d/h.md"))) }, true, "respelled: d/h.md was"},
+		{"the others have something else then", "respelled", 2, func(w *walk29) { w.rev["d/h.md"] = "LESS" }, true, "respelled: d/h.md was"},
+		{"the first answer comes again", "has its name", 1, respelled("d", "D"), false, waits},
+		{"the second answer comes again", "has its name", 2, respelled("d/h.md", "d/H.md"), true, waits},
+		{"a third answer comes", "has its name", 2, func(w *walk29) { respelled("d/h.md", "d/H.md")(w); respelled("d", "D")(w) }, true, waits},
+		{"another refusal: a link is there", "has its name", 1, func(w *walk29) {
+			must23(w.t, errors.Join(os.Remove(w.path("personal/d/H.md")), os.Symlink("k.md", w.path("personal/d/h.md"))))
+		}, false, waits},
+	} {
+		t.Run("213582046985284, "+c.name, func(t *testing.T) {
+			t.Parallel()
+			if !insensitive(t) {
+				t.Skip("of the other kind of volume")
+			}
+			w, n := start29(t, false), 0
+			w.spoil = func(when string) {
+				if when != c.when {
+					return
+				}
+				if n++; n == c.nth {
+					c.spoil(w)
+				}
+			}
+			for _, s := range []step29{start, is("peer", "", "without k", 318826), look, is("mv", "S2!", "d/H.md", 0), is("mvdir", "d", "", 0), is("ln", "S2!", "d/l.md", 0)} {
+				w.step(s)
+			}
+			w.ends()
+			if c.twice != (w.counts[letTwo] == 1) || w.counts[letIn] != 1 || (w.counts[letCase] == 1) != c.twice {
+				t.Errorf("counts %v", w.counts)
+			}
+			w.saysOnly("", c.finds)
+		})
+	}
 	n := waysLost29(t)
 	for _, c := range []struct {
 		name  string

@@ -413,6 +413,7 @@ const (
 	letBoth = "a name waits, and is the revision's file in place: below the mark of another case of it, which --mine and add --all end" // limit 29, a price of P1-003J
 	letCase = "a file that waits for a decision by another case of its name got that name back, as --mine says"                         // limits 29 and 42
 	letIn   = "a directory got the name it has in the path that waits, as --mine says"                                                  // limit 42
+	letTwo  = "a directory and then the file in it got the names they have in the path that waits, as --mine says one after the other"  // limit 42
 	letDir  = "a directory on the way was removed while an application was stopped: the scope was set aside, as the runbook says"       // ADR-037, W4
 	letFile = "a file at the name of a directory was moved out, as --mine says, and came back"                                          // limit 42
 	as38    = "a file that waited has a wholly different name"                                                                          // decision 38, 2 (1)
@@ -1738,7 +1739,7 @@ func (w *walk29) answers() string {
 				w.takesOut(p, at)
 			} else if strings.Contains(err.Error(), "a directory it would be in is here under another spelling of its name: give that directory the name it has in this path") {
 				w.respells(p, w.as(p, w.disk()), true)
-			} else if at := w.as(p, w.disk()); at != p && strings.Contains(err.Error(), "or there under another spelling of its name: nothing is changed; make it a file that can be read, under this name") {
+			} else if at := w.as(p, w.disk()); at != p && strings.Contains(err.Error(), saysCase29) {
 				w.respells(p, at, false)
 			}
 		}
@@ -1785,10 +1786,16 @@ func (w *walk29) letGo(p string) {
 	}
 }
 
+// saysCase29 is what --mine says where a file is there under another case of its name.
+const saysCase29 = "or there under another spelling of its name: nothing is changed; make it a file that can be read, under this name"
+
 // respells does what --mine of p said, for the file is there as at, another case of p: it gets
 // the name p (780874, 781291, 781690), or the directories do that it is in and nothing else, where
 // that was said (in: 820165, 820924; nothing need be in them). The Worker looks, and p is decided.
-// Then p waits no more, and what was there is what it was.
+// Then p waits no more, and what was there is what it was. Where the directories have their names,
+// and --mine says next that the file has another case too, that is done as well, and p goes out
+// (213582046985284). It is asked only where the walk said "no way out" before: one that passed
+// takes the steps that it took. The same answer again, a third one and any other are no way out.
 func (w *walk29) respells(p, at string, in bool) {
 	was, none := read29(w.path("personal/" + at))
 	if in {
@@ -1807,6 +1814,7 @@ func (w *walk29) respells(p, at string, in bool) {
 		must23(w.t, errors.Join(none, os.Rename(w.path("personal/"+at), w.path("personal/"+p))))
 		w.say("%s is %s", at, p)
 	}
+	w.spoils("has its name")
 	w.look("", 0)
 	err := Resolve(context.Background(), w.stateDir, p, true)
 	if w.say("resolve --mine %s: %v", p, err); err == nil {
@@ -1819,6 +1827,13 @@ func (w *walk29) respells(p, at string, in bool) {
 		w.wrong("respelled", "%s was %q, and is %q: %v", p, was, now, err)
 	}
 	if rec := w.record(); rec.Uncertain[p] != nil || rec.Conflicts[p] != nil {
+		if at := w.as(p, w.disk()); in && at != p && err != nil && strings.Contains(err.Error(), saysCase29) {
+			w.counts[letTwo]++
+			if w.respells(p, at, false); w.rev[p] != string(was) {
+				w.wrong("respelled", "%s was %q, and the others have %q", p, was, w.rev[p])
+			}
+			return
+		}
 		w.wrong("no way out", "%s waits after what its command said was done", p)
 	}
 }

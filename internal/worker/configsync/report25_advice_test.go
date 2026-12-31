@@ -5,6 +5,7 @@ package configsync
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path"
@@ -364,6 +365,84 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 					}
 					if has, err := os.ReadFile(in(r, c.p)); c.put && (err != nil || string(has) != "AGAIN\n") {
 						t.Errorf("the scope's file is not here: %q, %v; %s", has, err, r.statusLines())
+					}
+				})
+			}
+		}
+	}
+}
+
+// A file in conflict got another case, its directory did, or both, and it may have a second name (walk 213582046985284).
+// Whoever does what each refusal says, letter for letter, is through after as many as there are names to give back. The
+// price of the second name with --mine: main takes that at once. (--theirs main refuses, and does not say which name.)
+func TestReport25ARefusalForEachNameWithAnotherCase(t *testing.T) {
+	t.Parallel()
+	if !insensitive(t) {
+		t.Skip("the volume tells the cases apart")
+	}
+	const itsDirectory, itself = "give that directory the name it has in this path", "or there under another spelling of its name: nothing is changed; make it a file that can be read, under this name"
+	for _, c := range []struct {
+		at   string // where d/h.md is
+		says []string
+	}{{"D/H.md", []string{itsDirectory, itself}}, {"D/h.md", []string{itsDirectory}}, {"d/H.md", []string{itself}}} {
+		for _, second := range []bool{false, true} {
+			for _, mine := range []bool{true, false} {
+				t.Run(fmt.Sprintf("%s, a second name %v, mine %v", flat(c.at), second, mine), func(t *testing.T) {
+					t.Parallel()
+					r := &row23{env: newEnv(t)}
+					r.plane.scopes = []*Scope{r.personal}
+					r.wr("d/h.md", "HELD\n")
+					r.peer("k.md", "K\n")
+					r.looks(3)
+					r.peer("k.md", "K\n", "d/h.md", "PEER\n")
+					r.looks(3)
+					give := func(from, to string) {
+						if from != to { // (Rename refuses to give a directory the name it has)
+							must23(t, os.Rename(r.path("personal/"+from), r.path("personal/"+to)))
+						}
+					}
+					give("d/h.md", "d/"+path.Base(c.at))
+					give("d", path.Dir(c.at))
+					if second {
+						must23(t, os.Link(r.path("personal/"+c.at), r.path("personal/d/l.md")))
+					}
+					r.looks(4)
+					sent, says := len(r.plane.published), c.says
+					if mine && !second {
+						says = nil // it goes out by the name it has now
+					}
+					for _, want := range says {
+						err := Resolve(context.Background(), r.stateDir, "d/h.md", mine)
+						if err == nil || !strings.Contains(err.Error(), want) {
+							t.Fatalf("it says %v, not %q", err, want)
+						}
+						if want == itsDirectory {
+							give("D", "d")
+						} else {
+							give("d/H.md", "d/h.md")
+						}
+						r.looks(2)
+					}
+					if len(r.plane.published) != sent {
+						t.Errorf("sent before it was decided: %v", r.sentOf())
+					}
+					must23(t, Resolve(context.Background(), r.stateDir, "d/h.md", mine))
+					r.looks(4)
+					l, here, others := r.ledger(r.personal), "PEER\n", []string(nil)
+					if mine {
+						here, others = "HELD\n", []string{"d/h.md"}
+						if !second {
+							others[0] = c.at
+						}
+					}
+					if b, err := os.ReadFile(r.path("personal/d/h.md")); err != nil || string(b) != here || len(l.Conflicts) > 0 || len(l.Uncertain) > 0 {
+						t.Errorf("d/h.md is %q, %v; %s", b, err, r.statusLines())
+					}
+					if out := r.sentWith("HELD"); !slices.Equal(out, others) || !mine && len(r.plane.published) != sent {
+						t.Errorf("the others have it at %v", out)
+					}
+					if b, err := os.ReadFile(r.path("personal/d/l.md")); second && (err != nil || string(b) != "HELD\n" || !l.Held["d/l.md"]) {
+						t.Errorf("the second name is %q, %v; %s", b, err, r.statusLines())
 					}
 				})
 			}
