@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -80,18 +81,11 @@ func TestWhatStandsAtTheOldNameInAnotherCase(t *testing.T) {
 						}
 						r.plane.publishErr = nil
 						r.someLooks(5)
-						// On a volume that tells them apart nothing stands at the old name: what was saved
-						// at h.md by a rename is limit 28 (a), and what is at the other case is to go out
-						// with the removal.
+						// On a volume that tells them apart nothing stands at the old name. (Saved at h.md
+						// by a rename the removal went out there until 2026-12-31: limit 28 (a).)
 						want := "asked"
-						switch {
-						case then == "it stays" && (one || saved):
+						if then == "it stays" && one {
 							want = map[bool]string{true: "the text goes", false: "waits for what is there"}[what == text]
-						case !one && saved:
-							want = "goes alone"
-						}
-						if want == "waits for what is there" && !one && what == "a directory" {
-							want = "goes alone" // (an empty one is nothing that a revision could have)
 						}
 						sent, why := r.sentOf(), r.ledger(r.personal).Why[n[0]]
 						got := "goes alone"
@@ -370,5 +364,249 @@ func TestAnotherCaseOfItsNameIsNoQuestion(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// What it costs that a file that waits, and that no look saw before, may be the one that is gone (limit 29
+// of ADR-037): in the interval in which its user saved it by a rename, or a directory with it could be listed
+// again, a file that is removed is asked about, and one that was saved by a rename and has another name as well.
+// After a start that is so only of the directory: of that the record says that nobody could see it. A plain
+// new name, a save and a new file are never asked about. One command ends each question, and what is removed
+// two looks later is not asked about.
+func TestWhatNoLookSawMayBeWhatIsGone(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	rm := func(r *row23, names ...string) {
+		for _, p := range names {
+			must23(r.t, os.Remove(r.path("personal/"+p)))
+		}
+	}
+	save := func(r *row23, p, text string) { saveByRename(r.t, r.path("personal/"+p), text) }
+	anotherCase := []string{"q.md"}
+	if insensitive(t) {
+		anotherCase = nil // Q.md is at that name
+	}
+	for name, c := range map[string]struct {
+		do    func(r *row23)
+		asks  []string
+		there map[string]string // what goes out, asked about or not
+	}{
+		"one file removed":                 {func(r *row23) { rm(r, "q.md") }, []string{"q.md"}, nil},
+		"a directory of three removed":     {func(r *row23) { rm(r, "a/1.md", "a/2.md", "a/3.md", "a") }, []string{"a/1.md", "a/2.md", "a/3.md"}, nil},
+		"renamed":                          {func(r *row23) { r.mv("q.md", "n.md") }, nil, map[string]string{"n.md": "Q\n", "q.md": ""}},
+		"renamed, and saved by a rename":   {func(r *row23) { r.mv("q.md", "n.md"); save(r, "n.md", "Q 2\n") }, []string{"q.md"}, map[string]string{"n.md": "Q 2\n"}},
+		"saved by a rename, and renamed":   {func(r *row23) { save(r, "q.md", "Q 2\n"); r.mv("q.md", "n.md") }, []string{"q.md"}, map[string]string{"n.md": "Q 2\n"}},
+		"saved by a rename":                {func(r *row23) { save(r, "q.md", "Q 2\n") }, nil, map[string]string{"q.md": "Q 2\n"}},
+		"to another case":                  {func(r *row23) { r.mv("q.md", "Q.md") }, nil, map[string]string{"Q.md": "Q\n", "q.md": ""}},
+		"the same, and saved by a rename":  {func(r *row23) { r.mv("q.md", "Q.md"); save(r, "Q.md", "Q 2\n") }, anotherCase, map[string]string{"Q.md": "Q 2\n"}},
+		"a directory renamed":              {func(r *row23) { r.mv("a", "b") }, nil, map[string]string{"a/1.md": "", "b/1.md": "1\n", "b/3.md": "3\n"}},
+		"the same, and a file in it saved": {func(r *row23) { r.mv("a", "b"); save(r, "b/1.md", "1 2\n") }, []string{"a/1.md"}, map[string]string{"a/2.md": "", "b/1.md": "1 2\n"}},
+		"a new file":                       {func(r *row23) { r.wr("n.md", "N\n") }, nil, map[string]string{"n.md": "N\n"}},
+	} {
+		for _, opened := range []bool{false, true} {
+			for _, anew := range []bool{false, true} {
+				t.Run(name+map[bool]string{false: "; what waits is saved by a rename", true: "; its directory can be listed"}[opened]+map[bool]string{true: "; and a start"}[anew], func(t *testing.T) {
+					t.Parallel()
+					r := &row23{env: newEnv(t)}
+					r.plane.scopes = []*Scope{r.personal}
+					t.Cleanup(func() { _ = os.Chmod(r.path("personal/m"), 0o755) })
+					r.wr("m/s.md", "HELD\n")
+					r.peer("q.md", "Q\n", "o.md", "O\n", "a/1.md", "1\n", "a/2.md", "2\n", "a/3.md", "3\n")
+					r.looks(3)
+					if opened {
+						r.sh("m", 0)
+						r.looks(2)
+						r.sh("m", 0o755)
+					} else {
+						save(r, "m/s.md", "HELD 2\n")
+					}
+					c.do(r)
+					if anew {
+						r.restart()
+					}
+					r.looks(4)
+					var want []string
+					if opened || !anew {
+						want = c.asks
+					}
+					if asked := slices.Sorted(maps.Keys(r.ledger(r.personal).Uncertain)); !slices.Equal(asked, want) {
+						t.Errorf("asked about %q, not %q; %s", asked, want, r.statusLines())
+					}
+					for _, p := range want {
+						r.cmd("mine", p)
+					}
+					if r.ledger(r.personal).Held["Q.md"] {
+						r.cmd("add", "Q.md") // it waited beside the question: a second command
+					}
+					r.looks(2)
+					rm(r, "o.md")
+					r.looks(3)
+					sent := r.sentOf()
+					for _, p := range append([]string{"o.md"}, c.asks...) {
+						if _, there := sent[p]; there {
+							t.Errorf("%s is still there; %s", p, r.statusLines())
+						}
+					}
+					for p, text := range c.there {
+						if sent[p] != text {
+							t.Errorf("%s is %q at the others, not %q", p, sent[p], text)
+						}
+					}
+					if asked := r.ledger(r.personal).Uncertain; len(asked) > 0 || len(r.errs) > 0 || r.sentWith("HELD") != nil {
+						t.Errorf("asked about %v; %q; what waits is out: %v", asked, r.errs, r.sentWith("HELD"))
+					}
+				})
+			}
+		}
+	}
+}
+
+// q.md is given another name and saved, and moved on to where h.md waits. What counts for a name that a file is gone
+// from is what the look saw that last found it there: a look since may have seen the file on its way, at a name that
+// does not wait. And a file that was on its way to the others is one of the scope by the time it is gone.
+func TestAFileThatALookSawOnItsWayToWhatWaits(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		set  func(r *row23, hold bool)
+		asks string
+		sent map[string]string // "" for a name that is not there
+	}{
+		{"sent before it was moved on", func(*row23, bool) {}, "n.md", map[string]string{"n.md": "Q 2\n", "q.md": ""}},
+		{"not to be sent yet", func(r *row23, hold bool) {
+			if r.syncer.confirmAge = 0; hold {
+				r.syncer.confirmAge = time.Hour
+			}
+		}, "q.md", map[string]string{"n.md": "", "q.md": "Q\n"}},
+		{"it could not be sent, and goes first", func(r *row23, hold bool) {
+			if r.plane.publishErr = nil; hold {
+				r.plane.publishErr = errors.New("the connection broke before it arrived")
+			}
+		}, "n.md", map[string]string{"n.md": "Q 2\n", "q.md": ""}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.wr("h.md", "HELD\n")
+			r.peer("q.md", "Q\n", "o.md", "O\n")
+			r.looks(3)
+			c.set(r, true)
+			r.mv("q.md", "n.md")
+			saveByRename(t, r.path("personal/n.md"), "Q 2\n")
+			r.looks(2)
+			r.mv("n.md", "h.md")
+			c.set(r, false)
+			r.looks(4)
+			r.wr("o.md", "O 2\n")
+			r.looks(3)
+			sent := r.sentOf()
+			for p, text := range c.sent {
+				if sent[p] != text {
+					t.Errorf("%s is %q at the others, not %q", p, sent[p], text)
+				}
+			}
+			if asked := slices.Sorted(maps.Keys(r.ledger(r.personal).Uncertain)); !slices.Equal(asked, []string{c.asks}) {
+				t.Errorf("asked about %q; %s", asked, r.statusLines())
+			}
+		})
+	}
+}
+
+// What waits at a marked name was away as a look came by, and is back: it is the file that it was, and no removed one.
+func TestWhatWaitsWasAwayForALookAndIsNoRemovedFile(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("h.md", "HELD\n")
+	r.peer("q.md", "Q\n", "o.md", "O\n")
+	r.looks(2)
+	l := r.ledger(r.personal)
+	must23(t, r.mark(r.personal, map[string]conflict{"h.md": {}}, &l))
+	r.looks(2)
+	r.syncer.confirmAge = time.Hour // nothing is sent meanwhile
+	r.rm("q.md")
+	r.mv("h.md", "../aside")
+	r.looks(1)
+	r.mv("../aside", "h.md")
+	r.looks(1)
+	r.syncer.confirmAge = 0
+	r.looks(3)
+	if sent := r.sentOf(); r.asks("q.md") || sent == nil || sent["q.md"] != "" || !r.asks("h.md") {
+		t.Errorf("%s; sent %q", r.statusLines(), sent)
+	}
+}
+
+// After a start a file that was removed may be one that waits, and of which the record says that nobody could
+// see what it was, or that nothing was there. It is not asked about for a name at which nothing is, nor for
+// a file of the scope that can be read again.
+func TestWhatTheRecordSaysOfWhatWaitsAfterAStart(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, c := range []struct {
+		name string
+		off  func(r *row23) // before the start, and q.md is removed
+		asks bool
+	}{
+		{"a file came to an empty marked name", func(r *row23) { r.wr("n.md", "Q 2\n") }, true},
+		{"nothing came to it", func(*row23) {}, false},
+		{"what is held can be read again", func(r *row23) { r.sh("h.md", 0o644) }, true},
+		{"a file of the scope can be read again", func(r *row23) { r.sh("a.md", 0o644) }, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.wr("h.md", "HELD\n")
+			r.peer("q.md", "Q\n", "a.md", "A\n")
+			r.looks(3)
+			l := r.ledger(r.personal)
+			must23(t, r.mark(r.personal, map[string]conflict{"n.md": {}}, &l))
+			r.sh("h.md", 0)
+			r.sh("a.md", 0)
+			r.looks(2)
+			must23(t, os.Remove(r.path("personal/q.md")))
+			c.off(r)
+			r.restart()
+			r.looks(4)
+			if l = r.ledger(r.personal); r.asks("q.md") != c.asks || r.removes("q.md") == c.asks || !l.marks("n.md") || !l.Held["h.md"] {
+				t.Errorf("asked about q.md: %v; %s; sent %q", r.asks("q.md"), r.statusLines(), r.sentOf())
+			}
+		})
+	}
+}
+
+// A command holds what nobody was shown (letItsFileGo), and the record says of it no more than that. A file of the scope
+// may have been moved there before.
+func TestWhatACommandHeldUnseenMayBeWhatIsGone(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, start := range []bool{false, true} {
+		t.Run(map[bool]string{false: "running", true: "started"}[start], func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.wr("m/s.md", "HELD\n")
+			r.sh("m", 0o300)
+			r.peer("k.md", "K\n", "q.md", "Q\n")
+			r.looks(2)
+			r.wr("k.md", "MINE\n")
+			r.peer("k.md", "THEIRS\n", "q.md", "Q\n")
+			r.looks(1)
+			r.sh("m", 0o755)
+			r.mv("q.md", "m/s.md")
+			saveByRename(t, r.path("personal/m/s.md"), "Q 2\n")
+			r.cmd("mine", "k.md")
+			if l := r.ledger(r.personal); !l.heldAnew("m/s.md") {
+				t.Fatalf("the row is not what it was: %s", r.statusLines())
+			}
+			if start {
+				r.restart()
+			}
+			r.looks(4)
+			if !r.asks("q.md") || r.sentWith("Q 2") != nil {
+				t.Errorf("%s; sent %q", r.statusLines(), r.sentOf())
+			}
+		})
 	}
 }

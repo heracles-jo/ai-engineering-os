@@ -1,0 +1,418 @@
+//go:build darwin || linux
+
+package configsync
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"strings"
+	"testing"
+)
+
+// A look writes down which file is at each name of the revision, and that is what the question of a removal goes
+// by (tree.cameTo). A name can be of the revision, and its file gone from there, with no look that did: it was sent
+// by this PC, or put there, since the last one. Found by a row for a mutant that lived; no walk of names has a step
+// in which a sending fails or a file moves while it is sent (BL-296). main lets the removal go alone, or puts a file
+// back that moved while it was sent.
+
+// unseenIs is what becomes of n.md in one of these states.
+type unseenIs string
+
+const (
+	unseenAsks  unseenIs = "asks"             // its removal waits for the user, and the others have it
+	unseenGoes  unseenIs = "it is gone there" // as its user removed it
+	unseenBoth  unseenIs = "both"             // it is at its new name at the others too
+	unseenAlone unseenIs = "ALONE"            // moved here to where it waits, and removed at the others, unasked
+)
+
+// becameOf says what became of p, which was moved to to, "" for removed. The content that waits is out in no case.
+func (r *row23) becameOf(p, to string) unseenIs {
+	r.t.Helper()
+	l := r.ledger(r.personal)
+	if at := r.sentWith("S1"); at != nil {
+		r.t.Errorf("what waits is out, at %v", at)
+	}
+	switch _, of := l.Files[p]; {
+	case of && l.marks(p):
+		return unseenAsks
+	case of:
+		return unseenIs("of the scope and not asked about: " + r.statusLines())
+	case to == "":
+		return unseenGoes
+	case l.Files[to] != "":
+		return unseenBoth
+	}
+	return unseenAlone
+}
+
+// TestAFileThatMovesWhileItsRevisionIsSent: 108 states. After a start only the record is there to go by, and twelve of
+// them are alone, unasked: OPEN, accepted by nobody (limit 28 of ADR-037, BL-296). In ten main is alone too. In two it
+// is not: a new file that could not be sent yet, moved over what waits, saved there by a rename or not, and a start.
+// This PC sends the revision it had made, and then the removal; main sends neither, and the others never have the file.
+func TestAFileThatMovesWhileItsRevisionIsSent(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, file := range []string{"a new file", "a file of the scope, renamed", "a file of the scope, changed"} {
+		for _, when := range []string{"while it is sent", "it could not be sent yet", "a look after it was sent"} {
+			for _, to := range []string{"h.md", "k.md", "m/n.md"} { // where a file waits, a new name, a directory nobody can list
+				for _, saved := range []bool{false, true} {
+					for _, start := range []bool{false, true} {
+						name := file + "; " + when + "; to " + flat(to)
+						if saved {
+							name += ", saved by a rename"
+						}
+						if start {
+							name += "; and a start"
+						}
+						t.Run(name, func(t *testing.T) {
+							t.Parallel()
+							r := &row23{env: newEnv(t)}
+							r.plane.scopes = []*Scope{r.personal}
+							r.wr("h.md", "S1\n")
+							r.wr("m/s.md", "S1\n")
+							r.peer("o.md", "O\n", "g.md", "G\n")
+							r.looks(3)
+							n := "n.md"
+							switch file {
+							case "a new file":
+								r.wr(n, "N\n")
+							case "a file of the scope, renamed":
+								r.mv("g.md", n)
+							default:
+								n = "g.md"
+								r.wr(n, "G 2\n")
+							}
+							moved := false
+							move := func() {
+								if moved {
+									return
+								}
+								moved = true
+								r.mv(n, to)
+								if saved {
+									saveByRename(t, r.path("personal/"+to), "N more\n")
+								}
+								if to == "m/n.md" {
+									r.sh("m", 0o300)
+								}
+							}
+							switch when {
+							case "while it is sent":
+								r.plane.receive = func(string, []byte) *Published { move(); return nil }
+								r.looks(3)
+								r.plane.receive = nil
+							case "it could not be sent yet":
+								r.plane.publishErr = errors.New("the connection broke before it arrived")
+								r.looks(2)
+								move()
+								r.plane.publishErr = nil
+							default:
+								r.looks(3)
+								move()
+							}
+							if !moved {
+								t.Fatal("it was not sent")
+							}
+							if start {
+								r.restart()
+							}
+							r.looks(5)
+							want := unseenAsks
+							switch {
+							case to == "k.md":
+								want = unseenBoth
+							case to == "h.md" && start && when != "while it is sent": // (that look had asked before the start)
+								want = unseenAlone
+							}
+							if is := r.becameOf(n, to); is != want {
+								t.Errorf("%s: %s, not %s; %s", n, is, want, r.statusLines())
+							}
+						})
+					}
+				}
+			}
+		}
+	}
+}
+
+// lossy is the Control Plane of a PC whose sendings fail, or are answered and the answer does not arrive.
+type lossy struct {
+	*plane
+	fails func() error // before it arrives
+	lost  bool
+}
+
+func (l *lossy) Publish(ctx context.Context, scope, parent string, bundle []byte) (Published, error) {
+	if l.fails != nil {
+		if err := l.fails(); err != nil {
+			return Published{}, err
+		}
+	}
+	out, err := l.plane.Publish(ctx, scope, parent, bundle)
+	if l.lost && err == nil {
+		return Published{}, errors.New("the answer did not arrive")
+	}
+	return out, err
+}
+
+// TestEveryWayANameComesToBeOfTheRevisionUnseen: each way, and what is done to the file before a look sees it there.
+func TestEveryWayANameComesToBeOfTheRevisionUnseen(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	// put has the next look do act once what the revision has is put there and written down, and before it looks.
+	put := func(r *row23, act func()) {
+		done := false
+		r.syncer.fault = func(step, _ string) error {
+			if step == "recorded" && !done {
+				done = true
+				act()
+			}
+			return nil
+		}
+		r.looks(2)
+		r.syncer.fault = nil
+	}
+	offline := errors.New("this PC is offline")
+	for _, way := range []struct {
+		name string
+		do   func(r *row23, act func())
+	}{
+		{"sent, and no look in between", func(r *row23, act func()) {
+			r.wr("n.md", "N\n")
+			r.plane.receive = func(string, []byte) *Published { act(); return nil }
+			r.looks(3)
+			r.plane.receive = nil
+		}},
+		{"it moved as the sending failed", func(r *row23, act func()) {
+			r.wr("n.md", "N\n")
+			source := &lossy{plane: r.plane, fails: func() error { act(); return offline }}
+			r.syncer.o.Source = source
+			r.looks(2)
+			source.fails = nil
+		}},
+		{"not sent yet, and looks in between", func(r *row23, act func()) {
+			r.wr("n.md", "N\n")
+			r.plane.publishErr = offline
+			r.looks(2)
+			act()
+			r.looks(3)
+			r.plane.publishErr = nil
+		}},
+		{"sent, and the answer was lost", func(r *row23, act func()) {
+			r.wr("n.md", "N\n")
+			source := &lossy{plane: r.plane, lost: true}
+			r.syncer.o.Source = source
+			r.looks(2)
+			act()
+			r.plane.listErr = offline
+			_, _ = r.once(), r.once()
+			r.plane.listErr, source.lost = nil, false
+		}},
+		{"another PC sent it", func(r *row23, act func()) {
+			r.peer("n.md", "N\n", "o.md", "O\n")
+			put(r, act)
+		}},
+		{"another PC sent it, and the look that put it there failed after", func(r *row23, act func()) {
+			r.peer("n.md", "N\n", "o.md", "O\n")
+			r.failsAfterItPut()
+			act()
+		}},
+		{"another PC changed it", func(r *row23, act func()) {
+			r.peer("n.md", "OLD\n", "o.md", "O\n")
+			r.looks(3)
+			r.peer("n.md", "N\n", "o.md", "O\n")
+			put(r, act)
+		}},
+		{"a rollback brought it back", func(r *row23, act func()) {
+			r.peer("n.md", "N\n", "o.md", "O\n")
+			r.looks(3)
+			r.peer("o.md", "O\n")
+			r.looks(3)
+			r.peer("n.md", "N\n", "o.md", "O\n")
+			put(r, act)
+		}},
+		{"--theirs put it where this PC's stood", func(r *row23, act func()) {
+			r.peer("n.md", "OLD\n", "o.md", "O\n")
+			r.looks(3)
+			r.wr("n.md", "MINE\n")
+			r.peer("n.md", "N\n", "o.md", "O\n")
+			r.looks(2)
+			r.cmd("theirs", "n.md")
+			act()
+		}},
+		{theirsAfterRemoved, func(r *row23, act func()) {
+			r.peer("n.md", "OLD\n", "o.md", "O\n")
+			r.looks(3)
+			r.rm("n.md")
+			r.peer("n.md", "N\n", "o.md", "O\n")
+			r.looks(2)
+			r.cmd("theirs", "n.md")
+			act()
+		}},
+		{theFirstLook, func(r *row23, act func()) {
+			r.peer("n.md", "N\n", "o.md", "O\n")
+			put(r, act)
+		}},
+		{theFirstLook + ", which failed after", func(r *row23, act func()) {
+			r.peer("n.md", "N\n", "o.md", "O\n")
+			r.failsAfterItPut()
+			act()
+		}},
+		{"nobody could look into its directory since the start", func(r *row23, act func()) {
+			r.peer("n.md", "N\n", "o.md", "O\n", "d/n.md", "N\n")
+			r.looks(3)
+			r.sh("d", 0o300)
+			r.restart()
+			r.looks(2)
+			r.sh("d", 0o755)
+			act()
+		}},
+	} {
+		for _, what := range []struct {
+			name     string
+			to       string
+			waitsToo func(r *row23) // what waits is saved as well
+			want     unseenIs
+		}{
+			{"moved over what waits", "h.md", nil, unseenAsks},
+			{"moved over what waits, saved by a rename", "h.md", func(r *row23) { saveByRename(r.t, r.path("personal/h.md"), "N more\n") }, unseenAsks},
+			{"moved to a new name", "k.md", nil, unseenBoth},
+			{"removed", "", nil, unseenGoes},
+			{"removed, and what waits saved in place", "", func(r *row23) { r.wr("h.md", "S1 2\n") }, unseenGoes},
+			{"removed, and what waits saved by a rename", "", func(r *row23) { saveByRename(r.t, r.path("personal/h.md"), "S1 2\n") }, unseenAsks}, // the price: limit 29
+		} {
+			t.Run(way.name+"; "+what.name, func(t *testing.T) {
+				t.Parallel()
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				r.wr("h.md", "S1\n")
+				if !strings.HasPrefix(way.name, theFirstLook) {
+					r.peer("o.md", "O\n")
+					r.looks(3)
+				}
+				n := "n.md"
+				if way.name == "nobody could look into its directory since the start" {
+					n = "d/n.md"
+				}
+				done := false
+				way.do(r, func() {
+					if done {
+						return
+					}
+					if done = true; what.to != "" {
+						r.mv(n, what.to)
+					} else {
+						r.rm(n)
+					}
+					if what.waitsToo != nil {
+						what.waitsToo(r)
+					}
+				})
+				if !done {
+					t.Fatal("it did not come to be there so")
+				}
+				r.looks(5)
+				want := what.want
+				if way.name == theirsAfterRemoved && want == unseenAsks {
+					// Nothing says that the command was --theirs and not --mine, which says that it is removed: the same
+					// record, and nothing at the name before and after. Open, as on main (limit 28 of ADR-037, BL-296).
+					if want = unseenAlone; what.to == "" {
+						want = unseenGoes
+					}
+				}
+				if strings.HasPrefix(way.name, theFirstLook) && what.to == "" {
+					// h.md is held, and no look has said yet what is there: as after a start, only the record is there
+					// to go by. It is a price as well, and as short as the rest of that look: limit 29 of ADR-037.
+					want = unseenAsks
+				}
+				if is := r.becameOf(n, what.to); is != want {
+					t.Errorf("%s: %s, not %s; %s", n, is, want, r.statusLines())
+				}
+			})
+		}
+	}
+}
+
+// failsAfterItPut has a look put there what the revision has, write that down, and fail.
+func (r *row23) failsAfterItPut() {
+	r.t.Helper()
+	there := false
+	r.syncer.fault = func(step, _ string) error { there = there || step == "recorded"; return nil }
+	r.syncer.observe = func(string, string) error {
+		if there {
+			return errors.New("the disk said no")
+		}
+		return nil
+	}
+	if r.once() == nil || !there {
+		r.t.Fatal("the look did not fail after it")
+	}
+	r.syncer.fault, r.syncer.observe = nil, nil
+}
+
+// TestARemovalInTheFirstLook: the price of the rule in the first look of a PC, or of a scope (limit 29 of ADR-037).
+// Until that look ends, and for as long as it keeps failing, a file that it put there and that is removed is asked
+// about if any file that was here before is held, touched or not. main asks nothing there. Then what ends it.
+func TestARemovalInTheFirstLook(t *testing.T) {
+	t.Parallel()
+	type files = map[string]string
+	for _, c := range []struct {
+		name  string
+		held  bool
+		looks bool // one ended before the removal
+		asks  bool
+		end   func(r *row23)
+		sent  files // at the end, nil: nothing was
+	}{
+		{"nothing is held", false, false, false, nil, files{"o.md": "O\n", "z.md": "z\n"}},
+		{"a look ended before", true, true, false, nil, files{"o.md": "O\n", "z.md": "z\n"}},
+		{"a file is held; --mine", true, false, true, func(r *row23) { r.cmd("mine", "n.md") }, files{"o.md": "O\n", "z.md": "z\n"}},
+		{"a file is held; --theirs", true, false, true, func(r *row23) { r.cmd("theirs", "n.md") }, nil},
+		{"a file is held; it is put back", true, false, true, func(r *row23) { r.wr("n.md", "N\n") }, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			if c.held {
+				r.wr("h.md", "S1\n")
+			}
+			r.peer("n.md", "N\n", "o.md", "O\n")
+			r.failsAfterItPut()
+			r.syncer.observe = func(string, string) error { return errors.New("the disk says no") }
+			for range 3 { // it keeps failing
+				if r.once() == nil {
+					t.Fatal("a look did not fail")
+				}
+			}
+			r.syncer.observe = nil
+			if c.looks {
+				r.looks(1)
+			}
+			r.rm("n.md")
+			r.looks(5)
+			if is := r.asks("n.md"); is != c.asks {
+				t.Fatalf("asks %v; %s", is, r.statusLines())
+			}
+			if c.end != nil {
+				if sent := r.sentOf(); sent != nil {
+					t.Errorf("sent before the answer: %q", sent)
+				}
+				c.end(r)
+				r.looks(5)
+			}
+			if sent := r.sentOf(); r.asks("n.md") || (sent == nil) != (c.sent == nil) || !maps.Equal(sent, c.sent) {
+				t.Errorf("at the end sent %q, not %q; %s", sent, c.sent, r.statusLines())
+			}
+			if here := filesBelow(t, r.path("personal"))["n.md"]; (here == "N\n") != (c.asks && c.sent == nil) {
+				t.Errorf("at the end n.md is %q here", here)
+			}
+		})
+	}
+}
+
+const (
+	theirsAfterRemoved = "--theirs put it back that this PC had removed"
+	theFirstLook       = "the first look of this PC put it there"
+)

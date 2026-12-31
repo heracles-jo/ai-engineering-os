@@ -341,9 +341,8 @@ type walk29 struct {
 	// Q! : seen in place by the look before, moved from there, and a look has written that
 	seen, moved, said bool
 	anew              bool            // Q! was seen in place, and is another file since: saved by a rename
-	fresh             bool            // Q! is at a name below a marked one, where the look before saw nothing
-	unseen            string          // where Q! is: over what waited there, and saved by a rename, both since the look before
-	dim               bool            // asked about only for the directory it is in, which nobody can list, and no look has found so yet
+	dim               bool            // it was moved into a directory that nobody could list, and no look has come by since
+	own               bool            // and what waits is at the name it got there: asked about also where the directory can be listed again
 	one               bool            // the volume takes names that differ in case for one
 	asked             map[string]bool // ordinary files that wait for a command
 	counts            map[string]int
@@ -816,7 +815,7 @@ func (w *walk29) look(how string, n int) {
 	}
 	before := w.disk()
 	if at := w.at("Q!"); w.dim && len(at) > 0 && !w.shut(at[0]) {
-		w.moved, w.said = false, false // it can be listed again, and no look has found it otherwise
+		w.moved, w.said = w.moved && w.own && (w.seen || w.anew), false // it can be listed again
 	}
 	w.dim = false
 	inQ := strings.Contains(before["q.md"], "Q!")
@@ -882,12 +881,7 @@ func (w *walk29) look(how string, n int) {
 				return nil
 			})
 		})
-		if _, file := after["q.md"]; w.unseen != "" && (file || w.listed["q.md"]) && slices.Contains(w.at("Q!"), w.unseen) &&
-			(now.Held[w.unseen] || slices.ContainsFunc(upTo(w.unseen), func(d string) bool { return now.Uncertain[d] != nil })) {
-			w.moved = true
-			w.counts["asked about: over what waited, saved by a rename, and another at the old name"]++
-		}
-		w.said, w.fresh, w.unseen = w.moved, false, ""
+		w.said = w.moved
 		maps.DeleteFunc(w.listed, func(d string, _ bool) bool {
 			if w.shut(d + "/x") {
 				w.closed[d] = true
@@ -904,7 +898,7 @@ const (
 
 // starts: it is another Worker now, which remembers nothing.
 func (w *walk29) starts() {
-	if w.seen, w.anew, w.fresh, w.unseen = false, false, false, ""; !w.said {
+	if w.seen, w.anew = false, false; !w.said {
 		w.moved = false
 	}
 }
@@ -915,10 +909,10 @@ func (w *walk29) starts() {
 // It comes where it waits only for another case of the name, or for one of a directory; or at
 // a name that was empty when a look last said what is there; or below one that waits and that no
 // look has listed yet as a directory: the record says so, and no removal goes alone, whatever
-// becomes of the file, and whoever looks. Below a marked name the record says nothing, and only
-// a Worker that has seen that there was nothing can tell (fresh). In a directory that nobody can
-// list nobody sees it, and whoever looks while that is so says it. Else it is limit 28 of ADR-037, and nobody can
-// tell but by the file, where a look has seen it.
+// becomes of the file, and whoever looks. In a directory that nobody can list nobody sees it, and
+// whoever looks while that is so says it. At any other name that waits only a Worker can tell that
+// has seen the file at its old name (own): whatever waits there and is a file that its last look did not see
+// may be it, however it was saved. Another Worker cannot: that is limit 28 of ADR-037.
 func (w *walk29) moves(b string, any, shut bool) {
 	waits, _ := w.shown()
 	why, rec := w.statusOf(w.personal).Unsynced, w.record()
@@ -944,13 +938,9 @@ func (w *walk29) moves(b string, any, shut bool) {
 	case known:
 		w.moved, w.said = true, true
 	case shut && (w.seen || w.anew):
-		w.moved, w.said, w.dim = true, true, !(w.seen && own)
-	case marked && !any && !w.had[b] && w.had != nil:
-		w.moved, w.said, w.fresh = true, false, true
-	case w.seen && own:
+		w.moved, w.said, w.dim, w.own = true, true, true, own
+	case own && (w.seen || w.anew):
 		w.moved, w.said = true, false
-	case w.anew && own:
-		w.counts["not asked: a file saved by a rename, and moved before a look"]++
 	}
 }
 
@@ -1185,7 +1175,7 @@ func (w *walk29) does(s step29) {
 				held := w.record().Held
 				switch {
 				case w.speaksOf(s.b):
-				case waits[from], before.as == as38 && before.at == from: // (renamed again before a look: 762643)
+				case waits[from], held[from], before.as == as38 && before.at == from: // (the status has another word for one that cannot be read: 837720; renamed again before a look: 762643)
 					w.renamed[s.a] = name29{at: s.b, as: as38}
 				case hidden && slices.ContainsFunc(upTo(s.b)[1:], func(d string) bool { return held[d] && d != from && strings.EqualFold(d, from) }):
 					w.renamed[s.a] = name29{at: s.b, as: asBelow} // (706180)
@@ -1332,10 +1322,7 @@ func (w *walk29) does(s step29) {
 				saveByRename(w.t, in(at[0]), text)
 			}
 			w.say("save %s %s", at[0], s.b)
-			if s.a == "Q!" && s.b != "in place" { // ADR-037, limit 28: not the file a look saw
-				if w.moved && !w.said && !w.fresh {
-					w.moved, w.unseen = false, at[0] // but where another is at the old name as a look comes by
-				}
+			if s.a == "Q!" && s.b != "in place" { // not the file a look saw
 				w.anew, w.seen = w.anew || w.seen, false // until a look sees this one in place
 			}
 		})

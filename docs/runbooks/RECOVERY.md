@@ -133,6 +133,7 @@ Worker는 `aeos-worker run --sync-dir <dir>`로 띄웠을 때만 설정을 따�
   - `<이름>`이 목록을 읽을 수 없는 directory이면 **먼저 읽을 수 있게 하고**(`chmod u+rx <이름>`) look 하나를 기다린다. `config status`가 그 안에 무엇이 있는지 보인다. **그 뒤에** 정한다. 파일이 거기 있으면 제 이름으로 되돌리거나, 새 자리에서 올린다(`held back`이면 `config add <새 경로>`). 다른 PC에서도 옛 이름을 없애려면 `config resolve --mine <경로>`다.
   - 순서를 바꿔 `--mine`을 먼저 하면 그 지움이 다른 PC로 간다. 파일은 이 PC의 옮긴 자리에 그대로 있다.
   - **지운 것도 묻는 때가 있다.** 목록을 읽을 수 없는 directory가 있고 그 아래에 동기화된 파일이나 기다리는 파일의 directory가 있으면, 그것이 있는 동안 지우는 파일마다 한 번씩 묻는다(mode가 000이어도 그렇다). Worker를 시작하거나 그 directory가 그렇게 된 뒤 처음 몇 초와, 그 directory에 무엇이 생기거나 없어진 사이도 그렇다. 묻지 않게 하려면 그 directory를 읽을 수 있게 하거나 sync directory 밖으로 옮긴다.
+  - 그런 directory가 없어도 묻는 때가 하나 있다: 몇 초 사이에 그 파일과 기다리는 파일을 **둘 다** rename으로 저장했고(많은 편집기가 그렇게 저장한다), 그것이 나가기 전에 지웠다. macOS에서는 그 파일 대신 이름의 대소문자만 다른 새 파일이어도 그렇다. `<이름>`이 그 기다리는 파일이다. 정말 지운 것이면 `config resolve --mine <경로>` 하나로 끝난다([ADR-037](../adr/ADR-037.md) 한계 29 (차)).
   - 그런 directory가 있는 채로 Worker를 시작하면 **고친 파일마다** 나갈 때까지 같은 `not sent` 줄이 보인다. 할 일은 없다: 파일이 나가면 줄이 없어진다. 없어지지 않으면 그 파일을 규칙이 거절하는 것이다(고치거나 밖으로 옮긴다).
   - 정말 지웠으면 `config resolve --mine <경로>` 하나로 끝난다. 그것이 나가기 전에 Worker를 다시 띄우면 한 번 더 물을 수 있다.
 - (2026-12-30 추가) **목록을 읽을 수 없지만 들어갈 수는 있는 directory**(예: mode 0300) **아래의 directory로 파일을 옮기지 않는다.** 그 아래의 directory를 Worker가 모르면(그 안에 동기화된 파일도 기다리는 파일도 없으면) 옛 이름의 지움이 묻지 않고 다른 PC로 간다([소유자 결정 40](../../context/audits/2026-12-30_OWNER_DECISION_40.md) ■ 나가 한시적으로 받아들였다: 그 문서의 73–93행의 조건 모두). 내용은 이 PC의 옮긴 자리에 온전하다. **되찾는 길**: `chmod u+rx <directory>`, look 하나, `config status`. 그 파일이 `held back`이면 `config add <새 경로>`, 보이지 않으면 저절로 새 파일로 나간다. 옛 이름으로 되돌리려면 그 자리로 옮긴다: 새 파일로 나간다.
@@ -233,6 +234,22 @@ Worker는 `aeos-worker run --sync-dir <dir>`로 띄웠을 때만 설정을 따�
     - 무를 것이면 파일을 제자리로 돌린다. 내용이 그대로면 표시는 다음 look에 저절로 없어지고 아무것도 나가지 않는다. 고친 것이면 `--mine`이 그 고침을 내보낸다.
     - 옛 이름에 scope의 것을 다시 둘 것이면 `config resolve --personal --theirs <옛 이름>`이다. 새 이름의 파일은 그대로 있다.
     - **옮긴 적이 없어도 나올 수 있다**: 지운 파일의 번호를 다음 파일에 주는 file system(ext4)에서 지운 바로 뒤에 보류된 이름에 저장했거나, Worker가 멈춘 동안 지운 파일과 내용이 같은 파일이 그때 처음 보류되었거나 **전부터 `uncertain`이다**(2026-12-29 고침, 리뷰 22차 R22-L1)([ADR-037](../adr/ADR-037.md) 한계 29). `--mine` 한 번이면 지움이 나간다.
+    - (2026-12-31 더함) **여럿을 지웠더니 하나마다 묻는다.** 기다리는 파일을 rename으로 저장했고(편집기 대부분이 그렇게 저장한다. `git switch`가 다시 써도 같다), 그 앞의 몇 초나 뒤에 파일 여럿이 없어졌을 때다(`rm -r`, 그 파일들이 없는 branch로 간 `git switch`). 지운 것 가운데 하나를 기다리는 이름으로 옮기고 저장한 것일 수 있는데, 어느 것인지 Worker가 알 수 없다. 다른 PC에는 모두 그대로 있다.
+      - *되돌릴 것이면* 파일들을 제자리에 돌려놓는다(`git switch`로 돌아가도 된다). 모두 한 번에 없어지고 아무것도 나가지 않는다. 명령은 없다.
+      - *정말 지운 것이면* 물음마다 명령 하나다. `config add`, `config add --all`, 기다리는 파일을 밖으로 옮기는 것은 이 물음을 끝내지 않는다. sync directory **밖**의 directory에서, 먼저 목록을 만든다:
+
+```sh
+# aeos-removed-list
+aeos-worker config status | sed -n 's/^  uncertain, in personal: \(.*\) (no file here, the configuration has one)$/\1/p' > removed.txt
+```
+
+      `removed.txt`를 읽는다. 지우지 않은 것과 옮긴 것의 줄은 뺀다. 남은 줄의 파일은 **다른 PC에서도 지워진다**:
+
+```sh
+# aeos-removed-send
+while IFS= read -r p; do aeos-worker config resolve --personal --mine -- "$p" < /dev/null; done < removed.txt
+```
+
     - **거꾸로, Worker가 꺼져 있는 동안 옮기고 고치기까지 했으면 묻지 않는다**: 옛 이름이 다른 PC에서 지워진다. 새 이름을 `config add`하면 그 내용이 거기에도 간다. 묻지 않는 다른 때들은 한계 28에 있다.
   - (2026-12-29 고침, 리뷰 23차) **다른 PC가 더한 파일이 이 PC에 오지 않고 그 경로가 `file.unsafe`다**: 그 이름이나 대소문자만 다른 이름으로 이 PC의 파일이 기다린다(`held`, `uncertain`, 지움과의 충돌). 그 파일이 읽을 수 없는 directory 안에 있을 수 있을 때도 그렇고, 그때는 그 directory도 `file.unsafe`로 나온다. Worker는 그런 이름을 채우거나 덮어쓰지 않는다. 기다리는 것을 풀면(`config add`, `config resolve`, 다른 이름으로 옮기기, directory를 읽을 수 있게 하기) 다음 look에 온다. 나머지 파일은 그대로 온다([ADR-037](../adr/ADR-037.md) "23차 리뷰의 지적과 규칙").
   - (2026-12-29 고침, 리뷰 23차. 소유자 결정 38이 승인했다) **새로 만들거나 이름을 바꾼 파일이 `held`다**: 대소문자만 다른 이름의 파일이 기다리고 있다(`h.md`가 `held`인데 `H.md`를 만들었다). 어느 것이 기다리던 그 파일인지 이름으로는 알 수 없어 함께 기다린다.
@@ -258,6 +275,7 @@ Worker는 `aeos-worker run --sync-dir <dir>`로 띄웠을 때만 설정을 따�
   7. 답을 받지 못한 채 남은 제안(Control Plane에 닿지 않던 동안 이 PC가 보낸 것)은 `resolve`가 거두지 않는다. 그 경로의 표시가 풀리면 Worker는 그 제안을 다시 보내고, 게시될 수 있다: 그때 다음 revision(N+1)에 그 제안의 내용이 들어가고, 이 PC에서 정한 것(`--theirs`면 scope의 내용, `--mine`이면 지금 파일)이 그 다음 revision(N+2)으로 올라간다. 다른 PC는 N+1을 잠깐 받을 수 있다.
   8. 명령이 `a record cannot be read, so <path> names no scope by itself`로 답하면 어느 scope의 장부가 이 Worker가 읽을 수 없는 것이다(상했거나, 다른 scope·종류·version의 것이다): 아무것도 바꾸지 않았다. scope를 적으면(`--personal`·`--shared`) 장부를 읽을 수 있는 그 scope에서는 된다. `two records of the <personal|shared> scope are kept here`이면 같은 종류의 장부가 둘이다: 따르지 않는 scope의 장부를 아래 "Worker의 장부를 버린다"대로 지운다. `config status`도 읽을 수 없는 장부가 있으면 그 scope를 빼고 보여 주지 않고 오류로 답한다.
   9. (2026-12-27 추가. 소유자 결정 36이 승인했다: [ADR-037](../adr/ADR-037.md) "승인을 기다리는 것" 17) **`resolve`는 status가 보여 준 것에만 한다.** `is not what the Worker found there at its last look …: nothing is changed`로 거절하면 그 뒤에 저장했거나 지웠거나 만든 것이다. 아무것도 바뀌지 않았다. 몇 초 기다렸다가 `config status`를 다시 보고 한다. 손으로 합친 뒤의 `--mine`도 look 하나를 기다린다. **되풀이해 거절되면 그 파일을 계속 저장하는 프로그램이 있다**: 그것을 먼저 멈춘다.
+     - (2026-12-31 더함) **거절이 다른 것의 이름을 말하면** 그 경로를 다시 저장하거나 기다려서는 끝나지 않는다. 답이 말하는 것을 한다. 하나, "it is not put while `h.md` waits": 대소문자만 다른 이름(또는 그 위의 directory)이 보류되어 다른 PC의 파일이 놓이지 못한다. `config status`도 그 이름을 말한다. 그것을 sync directory 밖으로 옮기거나, 답이 `config add`를 말하면 그것으로 놓아 준다(그 내용이 다른 PC로 나간다). 다음 look에 이 경로의 파일이 놓이고 충돌이 끝난다. 지우려던 것이었으면 그 뒤에 다시 지운다. 둘, "may be in `d`, which cannot be listed": `ls -ld <그 directory>`로 권한을 보고 `chmod u+rwx <그 directory>`로 목록을 읽을 수 있게 하거나 밖으로 옮긴다. 셋, "a directory it would be in is here under another spelling of its name": 그 directory에 이 경로에 적힌 대소문자의 이름을 준다(대소문자만 바꿀 때는 다른 이름을 한 번 거친다). 파일이 거기 있어도 이 답이 올 수 있다: 대소문자를 가르지 않는 volume에서는 파일의 이름만 바꾸어서는 directory의 이름이 그대로이므로 끝나지 않는다. 셋 다 그 뒤에 Worker가 한 번 보게 하고 명령을 다시 한다.
      - `is a link, a directory, a file that is too large, something that cannot be read, or there under another spelling of its name`이면 그것을 이 이름의 읽을 수 있는 파일로 만들거나 directory 밖으로 옮긴다. (2026-12-30 더함) `would be in <이름>, which is a file here`면 directory가 있던 이름을 파일이 차지한 것이다: 그 파일 `<이름>`을 밖으로 옮기고, Worker가 한 번 보게 하고, 명령을 다시 한다. `--mine`이었으면 look 둘 뒤에 도로 놓을 수 있다(그보다 이르면 다시 막힌다). `--theirs`면 directory가 돌아오므로 그 이름에 도로 놓을 수 없다. **밖으로 옮긴 뒤가 함정이다**: 그 자리에는 이제 아무것도 없으므로 `--mine`은 다른 PC에서도 그 파일을 **지운다**. 저쪽의 내용을 받으려는 것이면 `--theirs`다. 내 내용을 올리려면 그 내용을 여느 파일로 제자리에 두고 look 하나를 기다린 뒤 `--mine`을 한다.
      - 그 자리에 목록을 읽을 수 있는 directory가 있으면 `--mine`이 된다: 충돌이 끝난다. scope에 그 이름의 파일이 있으면 그 이름은 `file.unsafe`로, 안의 파일은 `path.case_conflict`로 남는다(파일과 directory가 한 이름을 쓸 수 없다): directory의 이름을 바꾼다.
   명령은 Worker가 돌고 있어도 된다(state directory의 lock을 20초까지 기다린다). `… is not synced (scope.unsupported_filesystem)`로 거절되면 위 "`config status`가 `NOT SYNCED`를 말한다"다(그 scope에서는 Worker를 돌려도 아무것도 하지 않는다). `an application did not end`로 거절되면 중단된 적용이 남아 있다: Worker를 띄워 되돌리게 한 뒤 다시 한다. `config resolve`가 `<path> is not resolved: the writing failed before it ended`로 끝나면 그 명령이 파일을 쓰다가 실패한 것이다(disk, 권한): 그 경로는 풀리지 않았고, 보류나 충돌이나 표시였으면 그대로다. 그 자리에 있던 것은 그대로 있거나 `.aeos-kept`에 있고, 명령이 남긴 journal이 있으면 Worker가 다음 look에 끝낸다. (2026-12-29 고침, 리뷰 21차) 예외가 하나다: `--theirs`가 scope의 파일을 이미 놓았으면 있던 것은 `--theirs`가 끝났을 때처럼 버려진다. **그때도 명령은 실패했다고 말하고 경로는 기다린다.** 그 자리의 내용이 scope의 것과 같아도 그렇다: 그 순간에 저장한 것이 `.aeos-kept`에 있을 수 있다. 원인을 없애고 Worker를 한 번 돌린 뒤 `config status`를 보고 다시 한다. `the applied revision is not on this PC whole`이면 Worker가 접속해 있을 때 다시 한다.

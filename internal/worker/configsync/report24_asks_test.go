@@ -740,8 +740,9 @@ func TestReport25AFileInTheWayInTheSharedDirectory(t *testing.T) {
 }
 
 // A held file below an uncertain directory has a word of its own: when that directory can be
-// listed again it comes to light, and did not come there. The removal of another file in the same
-// interval is not asked about.
+// listed again it comes to light. No look could see which file it was, so it may be the one that is
+// gone, and the removal of another file in the same interval is asked about: a price of the rule, asked
+// of the owner on 2026-12-31, not answered yet. (Before, it went out unasked.) One command ends it.
 func TestReport25WhatComesToLightBelowAMarkWasThere(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
@@ -764,8 +765,13 @@ func TestReport25WhatComesToLightBelowAMarkWasThere(t *testing.T) {
 			must23(t, os.Chmod(r.path("personal/m"), 0o755))
 			r.rm("q.md")
 			r.looks(3)
-			if l = r.ledger(r.personal); l.Files["q.md"] != "" || !l.Held["m/s.md"] || !l.marks("m") {
-				t.Errorf("the removal of q.md is not sent, or what waits is let go of: %s", r.statusLines())
+			if l = r.ledger(r.personal); !r.asks("q.md") || !l.Held["m/s.md"] || !l.marks("m") {
+				t.Errorf("the removal of q.md is not asked about, or what waits is let go of: %s", r.statusLines())
+			}
+			r.cmd("mine", "q.md")
+			r.looks(3)
+			if l = r.ledger(r.personal); !r.removes("q.md") || !l.Held["m/s.md"] || !l.marks("m") || len(r.errs) > 0 {
+				t.Errorf("the removal of q.md is not sent, or what waits is let go of: %q; %s", r.errs, r.statusLines())
 			}
 		})
 	}
@@ -985,10 +991,10 @@ func TestReport25ASecondNameThatIsNotThereToReadStays(t *testing.T) {
 	}
 }
 
-// Limit 29 of ADR-037 as it is: --mine of a name beside which another waits holds what is there,
-// and the next look takes that for something that came. A file removed in that interval is asked
-// about once.
-func TestReport24MineBesideAnotherIsAskedAboutOnce(t *testing.T) {
+// --mine of a name beside which another waits holds what is there, and the next look knows that this was
+// there before. A file removed in that interval is not asked about. (Until 2026-12-31 it was, once: limit 29
+// of ADR-037.)
+func TestReport24MineBesideAnotherIsNoArrival(t *testing.T) {
 	t.Parallel()
 	if insensitive(t) {
 		t.Skip("there is one file")
@@ -1005,16 +1011,11 @@ func TestReport24MineBesideAnotherIsAskedAboutOnce(t *testing.T) {
 	r.cmd("mine", "h.md")
 	r.goes("q.md")
 	r.looks(2)
-	if !r.asks("q.md") {
-		t.Errorf("not asked: %s; sent %q", r.statusLines(), r.sentOf())
-	}
-	r.goes("o.md") // in any other interval nobody is asked
-	r.looks(2)
-	r.cmd("mine", "q.md")
+	r.goes("o.md")
 	r.looks(2)
 	l = r.ledger(r.personal)
-	if l.Files["q.md"] != "" || l.Files["o.md"] != "" || !l.Held["h.md"] || !l.Held["H.md"] || len(r.errs) > 0 {
-		t.Errorf("one --mine does not end it: %q; %s; sent %q", r.errs, r.statusLines(), r.sentOf())
+	if r.asks("q.md") || l.Files["q.md"] != "" || l.Files["o.md"] != "" || !l.Held["h.md"] || !l.Held["H.md"] || len(r.errs) > 0 {
+		t.Errorf("asked about, or not removed: %q; %s; sent %q", r.errs, r.statusLines(), r.sentOf())
 	}
 }
 

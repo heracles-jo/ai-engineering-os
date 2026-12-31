@@ -123,19 +123,6 @@ func (w words) over(p string) string {
 	return ""
 }
 
-// inOtherCases are the names that speak of p and are another case of it, or of a directory it
-// is in: not those that p is below by that very name.
-func (w words) inOtherCases(p string) (names []string) {
-	for _, at := range append(levels(p), p) {
-		for _, other := range w.names[fold(at)] {
-			if other != at {
-				names = append(names, other)
-			}
-		}
-	}
-	return names
-}
-
 // emptyWhenMarked says that p is marked and that nothing was there when that was said, or when
 // it was last looked at (Mine): then what waits by that name is no file that was there.
 func (l ledger) emptyWhenMarked(p string) bool {

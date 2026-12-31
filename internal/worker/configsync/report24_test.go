@@ -309,10 +309,11 @@ func TestReport24WhereAFileOfTheScopeMayBeMoved(t *testing.T) {
 	never := func(history) bool { return false }
 	always := func(history) bool { return true }
 	unread := func(h history) bool { return h.state == shut && h.saved == "" }
-	// Over a file that waited: the look finds another file there, or remembers none.
-	over := func(h history) bool { return h.saved == renames || h.off }
+	// Over a file that waited: the first look after a start remembers none. (Until 2026-12-31 also while it
+	// runs, where it was saved by a rename: that was accepted for a time, and is asked about now.)
+	over := func(h history) bool { return h.off }
 	// The same, where the record has what was at the name: the content tells an unchanged one.
-	overMarked := func(h history) bool { return h.saved == renames || h.off && (h.saved != "" || h.state == shut) }
+	overMarked := func(h history) bool { return h.off && (h.saved != "" || h.state == shut) }
 	// What waits by the mark above it has no word of its own: only the memory says when it came.
 	below := func(h history) bool { return h.off && (h.saved != "" || h.state == shut) }
 

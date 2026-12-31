@@ -26,8 +26,11 @@ import (
 //   - a walk that finds a fault: it is corrected, its number goes into failed29, the same walks run
 //     again, and once those kept for it: Linux 860001 to 872000, macOS 890001 to 892000. If one of
 //     these finds another, the structure is looked at anew, and no further condition is added (820165
-//     and 820924 did, of the sentence of a refusal: the owner's walks and both kept ranges run again on
-//     what corrects it, and Linux 900001 to 912000 and macOS 920001 to 922000 are kept now);
+//     and 820924 did, of the sentence of a refusal: the owner's walks and both kept ranges ran again on
+//     what corrected it. Of those 850823, 841903, 865460 and 866927 found a removal that went alone. The
+//     structure was looked at anew: one question took the place of the rules that were there
+//     (tree.cameTo). On that the owner's walks run again, both kept ranges, and Linux 900001 to 912000
+//     and macOS 920001 to 922000. Linux 930001 to 942000 and macOS 950001 to 952000 are kept now);
 //   - no others are run for this change. What has passed runs again only where a change reaches it.
 
 // Of whom a walk that failed says something. (The five of the instruction, and what was no commit.)
@@ -102,12 +105,16 @@ var failed29 = []struct {
 	{"25", []uint64{880527}, "macOS, b0c4ed92 and each build since: the same", []string{misjudged}},
 	{"25", []uint64{810013}, "Linux, 20c558c4: the walk itself read a name at which a pipe was, and waited for one who writes", []string{misjudged}},
 	{"25", []uint64{820165, 820924}, "macOS, 801dfeaa: a refusal that says to give a file its name where its directory has another", []string{candidate}},
+	{"25", []uint64{850823}, "macOS, 27bba67f and each build of this pull request: over a name that waits in a directory that could be listed again, and saved there by a rename", []string{regression}},
+	{"25", []uint64{841903, 865460}, "Linux, 27bba67f and b0c4ed92: the same, and no look had seen the directory shut", []string{regression}},
+	{"25", []uint64{866927}, "Linux, 27bba67f, b0c4ed92 and main: the same, and as a look came by its directory was elsewhere and a pipe stood there", []string{alsoMain}},
+	{"25", []uint64{837720}, "Linux, 27bba67f and main: what waits and cannot be read is renamed to a wholly different name", []string{misjudged, accepted}},
 	{"25", []uint64{762280}, "macOS, a draft after 02c7279c: q.md is moved to a name that a command let go of, and that another PC has in another case: main does the same", []string{misjudged, newLimit}},
 }
 
 // The steps of failed29, all of them. A walk is what its steps are: if what makes them
 // changes, a number is another walk, and the old way of making them has to stay (steps23).
-const stepsOfFailed29 = "fe2418a29c75828c7ff6e954abc153ae55cf8239936842d489dd322f5c1b0df3"
+const stepsOfFailed29 = "473eaee05e45a974de1f5c752ab1f6aaa133d31b6e8fb39f372b986d06867c1b"
 
 func TestTheWalksThatFailedPass(t *testing.T) {
 	t.Parallel()

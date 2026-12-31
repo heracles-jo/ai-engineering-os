@@ -83,13 +83,11 @@ func TestReport25AFileThatLeftItsNameIsNotRemovedElsewhere(t *testing.T) {
 							if w.apart {
 								caseCounts(t)
 							}
-							// Moved over a file that waits and saved there by a rename, both between two looks,
-							// and nothing came to the old name: nobody can tell that from a removal beside a
-							// save. The removal goes out by itself. That is limit 28 (a), accepted for a time
-							// (decision 38, 2 (2), and decision 39, 1), and asserted as it is. When BL-318 ends
-							// it these rows ask for what the others ask.
+							// Moved over a file that waits and saved there by a rename, both between two looks.
+							// Where nothing came to the old name, nobody can tell that from a removal beside a
+							// save, and until 2026-12-31 the removal went out by itself: limit 28 (a), accepted for
+							// a time (decision 38, 2 (2), and decision 39, 1). Now that is asked about as well.
 							unseen := w.was && how == "saved by a rename" && when == "before a look"
-							limit := unseen && at == "nothing"
 							r := &row23{env: newEnv(t)}
 							r.plane.scopes = []*Scope{r.personal}
 							r.looks(1)
@@ -138,15 +136,6 @@ func TestReport25AFileThatLeftItsNameIsNotRemovedElsewhere(t *testing.T) {
 							}
 							must23(t, os.RemoveAll(r.path("personal/q.md")))
 							r.someLooks(6)
-							if limit { // the removal goes out by itself; the content is whole here, waits, is shown and is not sent
-								here, l := filesBelow(t, r.path("personal")), r.ledger(r.personal)
-								_, shown := r.statusOf(r.personal).Unsynced[w.to]
-								_, sent := r.sentOf()[w.to]
-								if !r.removes("q.md") || r.asks("q.md") || here[w.to] != "Q\nmore\n" || !l.Held[w.to] || !shown || sent || len(r.errs) > 0 {
-									t.Errorf("it does something else than limit 28 says: %s holds %q; %q; %s; sent %v", w.to, here[w.to], r.errs, r.statusLines(), r.sentOf())
-								}
-								return
-							}
 							if r.removes("q.md") {
 								t.Fatalf("the removal went out: %s; sent %v", r.statusLines(), r.sentOf())
 							}
@@ -376,12 +365,13 @@ func TestReport25WhatElseMayComeBetween(t *testing.T) {
 			r.looks(1)
 			r.rm("q.md")
 		}, true},
-		// And what it does not.
-		{"removed while h.md is saved by a rename", false, func(r *row23) {
+		// Asked of the owner on 2026-12-31, not answered yet. Before, it went out unasked, and so did limit 28 (a).
+		{"price: removed while h.md is saved by a rename", false, func(r *row23) {
 			held(r)
 			saveByRename(r.t, r.path("personal/h.md"), "HELD\nmore\n")
 			r.rm("q.md")
-		}, false},
+		}, true},
+		// And what it does not.
 		{"h.md is saved by a rename, and removed at the next look", false, func(r *row23) {
 			held(r)
 			saveByRename(r.t, r.path("personal/h.md"), "HELD\nmore\n")

@@ -211,10 +211,10 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 	}
 }
 
-// A file that its editor saved by a rename, and that was moved before a look came by, is not the
-// file any look saw: its removal goes, which is limit 28 of ADR-037 (walk 409369), and the walks
-// do not ask. They do of the one a look has seen, whether by a look between the two or because
-// the save was in place: where the Worker forgets that one, the walk says that q.md went.
+// A file that was moved over one that waits, whether a look has seen it since it was saved, or its editor
+// saved it by a rename and it was moved before a look came by (walk 409369: until 2026-12-31 that was
+// limit 28 (c) of ADR-037, and the walks did not ask): its removal does not go alone, and where the Worker
+// forgets the file, the walk says that q.md went.
 func TestTheWalksAskOfAFileThatALookHasSeen(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
@@ -222,14 +222,13 @@ func TestTheWalksAskOfAFileThatALookHasSeen(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		steps []step29
-		asks  bool
 	}{
-		{"saved by a rename, and moved", []step29{saved, moved}, false},
-		{"saved by a rename twice, and moved", []step29{saved, look, saved, moved}, false},
-		{"saved by a rename, a look, and moved", []step29{saved, look, moved}, true},
-		{"moved", []step29{moved}, true},
-		{"saved in place, and moved", []step29{inPlace, moved}, true},
-		{"moved, and saved in place", []step29{moved, inPlace}, true},
+		{"saved by a rename, and moved", []step29{saved, moved}},
+		{"saved by a rename twice, and moved", []step29{saved, look, saved, moved}},
+		{"saved by a rename, a look, and moved", []step29{saved, look, moved}},
+		{"moved", []step29{moved}},
+		{"saved in place, and moved", []step29{inPlace, moved}},
+		{"moved, and saved in place", []step29{moved, inPlace}},
 	} {
 		for _, forgets := range []bool{false, true} {
 			t.Run(flat(c.name)+map[bool]string{false: "", true: ", and the Worker forgets"}[forgets], func(t *testing.T) {
@@ -250,14 +249,11 @@ func TestTheWalksAskOfAFileThatALookHasSeen(t *testing.T) {
 					w.look("", 0)
 				}
 				went := w.sentOf() != nil && w.sentOf()["q.md"] == ""
-				if went != (forgets || !c.asks) {
+				if went != forgets {
 					t.Errorf("q.md went from the other PCs: %v; %s", went, w.statusLines())
 				}
-				if said := slices.ContainsFunc(w.found, func(line string) bool { return strings.HasPrefix(line, "removed: q.md went") }); said != (went && c.asks) || len(w.found) > 0 && !said {
+				if said := slices.ContainsFunc(w.found, func(line string) bool { return strings.HasPrefix(line, "removed: q.md went") }); said != went || len(w.found) > 0 && !said {
 					t.Errorf("found %q\n%s", w.found, strings.Join(w.log, "\n"))
-				}
-				if n := w.counts["not asked: a file saved by a rename, and moved before a look"]; (n == 1) == c.asks {
-					t.Errorf("%d let off", n)
 				}
 			})
 		}
@@ -267,7 +263,9 @@ func TestTheWalksAskOfAFileThatALookHasSeen(t *testing.T) {
 // Whatever stands for a while where Q! was moved from, and wherever it went that it waits or nobody
 // can see it: the walks demand that its removal does not go alone, and where the Worker forgets that it
 // asked they say that q.md went (owner decision 39, rows 1 and 4: before, limit 28 (d), (h) and
-// (i) of ADR-037, which they left out).
+// (i) of ADR-037, which they left out). So where nothing stands there, and it was saved by a rename before a
+// look saw it: also over what waited in a directory that no look could list, or that somebody shut and
+// opened between two looks (850823, 841903: the walks let one off that was saved first, and not the other).
 func TestTheWalksAskWhereSomethingElseStoodAtTheOldName(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
@@ -275,10 +273,19 @@ func TestTheWalksAskWhereSomethingElseStoodAtTheOldName(t *testing.T) {
 	file, dir, gone := step29{"put", "q.md", "new", 0}, step29{"mkdir", "q.md", "", 0}, step29{"rm", "q.md", "", 0}
 	saved, again := step29{"save", "Q!", "by rename", 0}, step29{"restart", "", "", 0}
 	shut, into := step29{"chmod", "d", "", 0o300}, step29{"mv", "Q!", "d/q.md", 0}
+	opened, over := step29{"chmod", "d", "", 0o755}, step29{"mv", "Q!", "d/h.md", 0}
 	for _, c := range []struct {
 		name  string
 		steps []step29
 	}{
+		{"saved by a rename, and nothing", []step29{moved, saved}},
+		{"saved by a rename before, and nothing", []step29{saved, moved}},
+		{"saved by a rename, another file, and no look", []step29{moved, saved, file, gone}},
+		{"over what waits in a directory that no look could list, saved there, and it can be listed", []step29{shut, look, look, over, saved, opened}},
+		{"the same, and saved before", []step29{shut, look, look, saved, over, opened}},
+		{"the same, not saved", []step29{shut, look, look, over, opened}},
+		{"the same, and it could be listed before the move", []step29{shut, look, look, opened, over, saved}},
+		{"the same, shut and opened between two looks", []step29{shut, over, saved, opened}},
 		{"another file, and a look", []step29{moved, file, look, gone}},
 		{"another file, a look, and saved", []step29{moved, file, look, saved, gone}},
 		{"saved by a rename, another file, and a look", []step29{moved, saved, file, look, gone}},
@@ -420,17 +427,16 @@ func TestTheWalksCallNothingNewThatNoLookCouldSee(t *testing.T) {
 	}
 }
 
-// Moved over what waited and saved there by a rename, with no look between: where no look finds
-// another file at the old name, or another Worker looks first, that is limit 28 (a) of ADR-037. The
-// walks let it off, and only that (the rows of the test above that are saved before a look).
+// Moved over what waited and saved by a rename, and another Worker looks first: that is limit 28 (a) of
+// ADR-037. The walks let it off, and only that (the rows of the test above that are saved).
 func TestTheWalksLetOffAMoveThatNoLookCanTell(t *testing.T) {
 	t.Parallel()
+	mayListAll(t)
 	moved, saved, look := step29{"mv", "Q!", "h.md", 0}, step29{"save", "Q!", "by rename", 0}, step29{"look", "", "", 0}
 	file, gone, again := step29{"put", "q.md", "new", 0}, step29{"rm", "q.md", "", 0}, step29{"restart", "", "", 0}
 	for name, steps := range map[string][]step29{
-		"nothing is at the old name":            {moved, saved},
-		"another file was, and no look came by": {moved, saved, file, gone},
-		"another file is, and another Worker":   {moved, saved, file, again, look, gone},
+		"nothing is at the old name": {moved, saved, again},
+		"another file is":            {moved, saved, file, again, look, gone},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -487,6 +493,8 @@ func TestTheWalksLetOffASecondNameAHiddenOneAndADirectoryThatCame(t *testing.T) 
 		{"706180: from a name where nobody could look into the directory at the one it had", hidden(is("chmod", "D", "", 0o300)), nil, []step29{is("mv", "S2!", "d/h.md/s.md", 0)}, asBelow, "", true},
 		{"the same, and the Worker forgets that the name waits", hidden(is("chmod", "D", "", 0o300)), forgets("d/h.md"), []step29{is("mv", "S2!", "d/h.md/s.md", 0)}, "", "published: S2! at d/h.md/s.md", true},
 		{"the same from where a look saw it, and the Worker forgets that", hidden(), forgets("D/H.md"), []step29{is("mv", "S2!", "d/h.md/s.md", 0)}, "", "published: S2! at d/h.md/s.md", true},
+		{"837720: what waits and cannot be read is renamed to a wholly different name", []step29{is("start", "", "", 0), is("dark", "h.md", "", 0), look}, nil, []step29{is("mv", "S1!", "x.md", 0), is("light", "", "", 0)}, as38, "", false},
+		{"the same, and the record does not say that it waited", []step29{is("start", "", "", 0), is("dark", "h.md", "", 0), look}, forgets("h.md"), []step29{is("mv", "S1!", "x.md", 0), is("light", "", "", 0)}, "", "published: S1! at x.md", false},
 		{"1619: a second name and a new one, and no look between", []step29{is("start", "", "", 0), is("ln", "S1!", "x.md", 0)}, nil, []step29{is("mv", "S1!", "y.md", 0)}, asTwo, "", false},
 		{"the same, a look saw the second name, and the Worker forgets that", []step29{is("start", "", "", 0), is("ln", "S1!", "x.md", 0), look}, forgets("x.md", "h.md"), []step29{is("mv", "S1!", "y.md", 0)}, "", "published: S1! at x.md", false},
 		{"the same, and it is at a third name", []step29{is("start", "", "", 0), is("ln", "S1!", "x.md", 0)}, func(w *walk29) { must23(w.t, os.Link(w.path("personal/h.md"), w.path("personal/z1.md"))) }, []step29{is("mv", "S1!", "y.md", 0)}, "", "published: S1! at ", false},

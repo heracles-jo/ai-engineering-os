@@ -697,14 +697,10 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			// whatever is at the name now, and that stands (Why) until the user says what
 			// became of it, or a file of this name went out.
 			at := MovedTo(l.Why[p])
-			empty := now == absent && respelled[p] == "" // (a file at another case of it is at this name)
-			if at == "" && (empty || t.isAnother(p, came.born)) {
+			// (A file at another case of it is at this name.)
+			if at == "" && (now == absent && respelled[p] == "" || t.isAnother(p, came.born)) {
 				if at = t.wentTo(p, wait, since[was]); at == "" {
-					var over []string // (with nothing at the name it is as well removed)
-					if !empty {
-						over = wait
-					}
-					at = t.cameTo(p, came, over)
+					at = t.cameTo(p, came, wait)
 				}
 			}
 			if at != "" {
@@ -793,7 +789,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		// A file with its identity is at a name that waits: nothing else is it. Where
 		// only the content tells, for this Worker has not seen the file since it
 		// started, a new one that goes out with it is as good.
-		seen := t.last[p].id != ""
+		seen := t.lastAt(p).id != ""
 		var as []string
 		for q, sum := range lc.changes {
 			if !seen && sum == l.Files[p] && isNew(q) {
@@ -830,7 +826,20 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	if t.last != nil {
 		before := t.last[everyName].past
 		look := before.number() + 1
-		for p := range l.Files {
+		// With the files of the revision, those on their way to it: by the next survey they may be of the
+		// revision, and gone from their names.
+		ours, all := map[string]string{}, []map[string]string{l.Files, lc.changes}
+		for _, sent := range l.proposals() {
+			all = append(all, sent.Changes)
+		}
+		for _, files := range all {
+			for p, sum := range files {
+				if sum != absent && ours[p] == absent {
+					ours[p] = sum
+				}
+			}
+		}
+		for p := range ours {
 			was, id := t.last[p], t.ids[p].id
 			_, conflicting := l.Conflicts[p]
 			switch {
@@ -842,13 +851,13 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				t.last[p] = was
 			case id != "" && found[p] != absent:
 				now := sighting{id: id, look: look, agreed: was.agreed}
-				if found[p] == l.Files[p] {
+				if found[p] == ours[p] {
 					now.agreed = &sighting{id: id, look: look}
 				}
 				t.last[p] = now
 			}
 		}
-		maps.DeleteFunc(t.last, func(p string, _ sighting) bool { return l.Files[p] == absent })
+		maps.DeleteFunc(t.last, func(p string, _ sighting) bool { return ours[p] == absent })
 		asked := map[int]bool{}
 		for _, s := range t.last {
 			asked[s.look] = true
@@ -1023,6 +1032,17 @@ func (l ledger) knowsBelow(d string) bool {
 	return false
 }
 
+// lastAt is what is known of when the file was at p that is gone from there. Where no survey saw a file of the
+// revision there, it came since the last one: this PC sent it, or it was put there (an application, a command), or
+// nobody could look into its directory. Before the first survey after a start there is none.
+func (t tree) lastAt(p string) sighting {
+	last, past := t.last[p], t.last[everyName].past
+	if last.look == 0 && !last.decided && past != nil {
+		last.look, last.id = past.look, past.ids[p].id
+	}
+	return last
+}
+
 // wentTo is a name that waits (of wait: held or uncertain, and something is there)
 // at which the file is now that the revision has at p and that is gone from there,
 // "" for none: one with its identity, which it had not when the file was at p (that
@@ -1030,7 +1050,7 @@ func (l ledger) knowsBelow(d string) bool {
 // remembered: then it is one that waits since the look before and has the content the
 // revision has at p (alike).
 func (t tree) wentTo(p string, wait []string, alike string) string {
-	last := t.last[p]
+	last := t.lastAt(p)
 	switch {
 	case last.id == "" && last.decided:
 		return "" // the user said it, and nothing came to p since
@@ -1047,73 +1067,58 @@ func (t tree) wentTo(p string, wait []string, alike string) string {
 	return ""
 }
 
-// arrivals are what came since the survey before to where it waits: to a marked name at which
-// nothing was; to another case of a name that is held or marked, or below one, also below a
-// directory that is listed for the first time (hold: a survey says of each held name why, but
-// where it is marked too); and to a name below a marked one. One may be a file of the scope
-// that got the name, and was saved before any look saw it: with no such word it would have gone
-// out as a new file, together with the removal (cameTo).
+// arrivals are what a survey says once of what came to where it waits, or may have (cameTo).
 type arrivals struct {
-	at []arrival
+	// anew are the names that wait of which the record does not know what was there, or knows that it was nothing
+	// that waits: one that was held since the last look (another case of a held name, or a command or the
+	// application of a revision held it), a marked one, and one that nobody could see and that can be seen now. It
+	// is all there is to go by after a start.
+	anew []string
 	// shut are the directories that nobody can list. Something may have come to one that is
 	// another than it was, and to one of which nothing is remembered: in the first two looks that
 	// find it so, and where a directory is known below it (beforeReading).
 	shut []string
-	// names are those of the files this survey looked at, by which file it is.
-	names map[string][]string
+	// names are those of the files this survey looked at, by which file it is; before, all at which one of
+	// those before found a file, by which that was (known).
+	names, before map[string][]string
 	// born is when the file at a name was made, for those that stays asked it of: each once,
 	// however many files are gone.
 	born map[string]string
 }
 
-// arrival is a name, and those in another case of it by which it waits, if there are any.
-type arrival struct {
-	at     string
-	others []string
-	// below: it is below a marked name, and has no word of its own. Nothing says of it since
-	// when it is there but the memory of the file that is gone: of what there was then.
-	below bool
-}
-
-func (t tree) arrivals(l *ledger, found map[string]string, shut []string) (came arrivals) {
-	by := l.words()
+func (t tree) arrivals(l *ledger, found map[string]string, shut []string) arrivals {
+	came := arrivals{shut: shut, names: map[string][]string{}, before: map[string][]string{}, born: map[string]string{}}
 	for _, p := range slices.Sorted(maps.Keys(found)) {
-		anew := l.heldAnew(p) && by.over(p) != ""
-		below := !l.Held[p] && slices.ContainsFunc(levels(p), l.marks)
-		if found[p] != absent && (anew || below || l.emptyWhenMarked(p)) {
-			came.at = append(came.at, arrival{p, by.inOtherCases(p), below})
+		unseen := l.Held[p] && l.Why[p] == whyUnsafe && found[p] != unsafe
+		if found[p] != absent && (l.heldAnew(p) || l.emptyWhenMarked(p) || unseen) {
+			came.anew = append(came.anew, p)
 		}
 	}
-	came.shut, came.names, came.born = shut, map[string][]string{}, map[string]string{}
 	for p, s := range t.ids {
 		came.names[s.id] = append(came.names[s.id], p)
 	}
 	return came
 }
 
-// cameTo is one of came at which the file may be that was at p and is gone from there, "" for
-// none. None, where that file is known to be at another name than when it was last seen at p.
-// Nor is it one that is known to have waited in another case of the name: that was renamed.
-// The first look after a start knows nothing of either. Where another file is at p, over are the
-// names that wait: at one that has another file than it had then, that may be it as well.
-func (t tree) cameTo(p string, came arrivals, over []string) string {
-	last := t.last[p]
+// cameTo is where the file may be that was at p and is gone from there, "" for nowhere: one of
+// wait, the names that wait, or of the directories that nobody can list. Nowhere, where that file is
+// known to be at another name than when it was last seen at p. Else it may be each file that waits and
+// that the look which last saw p did not see at any other name: one that was saved by a rename since is
+// such a file, and one in a directory that nobody could look into. (With no such word the removal would
+// go out alone, or with what came as a new file.) After a start only the record tells of what came.
+func (t tree) cameTo(p string, came arrivals, wait []string) string {
+	last := t.lastAt(p)
 	then := func(q string) fileStamp { return t.then(last, q) }
 	if last.decided || slices.ContainsFunc(came.names[then(p).id], func(q string) bool {
 		return then(q).id != then(p).id && t.stays(then(p), q, came.born)
 	}) {
 		return ""
 	}
-	for _, c := range came.at {
-		if c.below && (last.look == 0 || then(c.at).id != "") {
-			continue // it was there, or nobody knows: asked then, it would be at every look
-		}
-		if !slices.ContainsFunc(c.others, func(q string) bool { return t.stays(then(q), c.at, came.born) }) {
-			return c.at
-		}
+	if last.look == 0 {
+		wait = came.anew
 	}
-	for _, q := range over {
-		if was := then(q); q != p && was.id != "" && !t.stays(was, q, came.born) {
+	for _, q := range wait {
+		if q != p && (last.look == 0 || t.ids[q].id != "" && !t.known(q, p, last.look, came)) {
 			return q
 		}
 	}
@@ -1123,6 +1128,24 @@ func (t tree) cameTo(p string, came arrivals, over []string) string {
 		}
 	}
 	return ""
+}
+
+// known says that the survey look saw the file that is at q now, at a name other than p.
+func (t tree) known(q, p string, look int, came arrivals) bool {
+	past := t.last[everyName].past
+	if len(came.before) == 0 {
+		for name, s := range past.ids {
+			came.before[s.id] = append(came.before[s.id], name)
+		}
+		for name, was := range past.was {
+			for _, u := range was {
+				came.before[u.stamp.id] = append(came.before[u.stamp.id], name)
+			}
+		}
+	}
+	return slices.ContainsFunc(came.before[t.ids[q].id], func(name string) bool {
+		return name != p && t.stays(past.at(name, look), q, came.born)
+	})
 }
 
 // stays says that the file at p is known to be the one that had the stamp was: it has its
