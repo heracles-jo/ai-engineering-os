@@ -904,6 +904,63 @@ func TestAnotherRevisionBeginsAtTheInterval(t *testing.T) {
 	other.wantFiles(want)
 }
 
+// The file that waits to be sent is written as a look reads it, and is the same as
+// before by the next. For that look there is nothing to send, and the wait goes on:
+// a program that writes the same file again and again has no more tries than none.
+func TestAWaitGoesOnWhileTheFileIsWritten(t *testing.T) {
+	t.Parallel()
+	e, _ := twoPCs(t, map[string]string{"notes.md": "v1\n"})
+	e.write("personal/notes.md", "v2\n")
+	p, pass := e.tried(eightSeconds)
+	p.judge = always(errServerFault)
+	e.goesOn(p, 20*time.Minute)
+	for n := len(p.at); len(p.at) == n; {
+		pass(eightSeconds)
+	}
+	n, until, written := len(p.at), e.syncer.failed[e.personal.ID].until, 0
+	for !p.c.at.Add(3 * eightSeconds).After(until) {
+		e.syncer.fault = func(step, path string) error {
+			if step == "read" && path == "notes.md" {
+				written++
+				e.write("personal/notes.md", "being written\n")
+			}
+			return nil
+		}
+		pass(eightSeconds)
+		e.syncer.fault = nil
+		e.write("personal/notes.md", "v2\n")
+		pass(2 * eightSeconds)
+	}
+	if written < 5 || len(p.at) != n {
+		t.Fatalf("written %d times as it was read, and sent %d times before %s", written, len(p.at)-n, until)
+	}
+}
+
+// Another save during a long fault is a commit of its own time, not of the time of
+// the one before it: it goes again as that one for as long as any other.
+func TestAnotherSaveHasItsOwnTime(t *testing.T) {
+	t.Parallel()
+	e, _ := twoPCs(t, map[string]string{"notes.md": "v1\n"})
+	e.write("personal/notes.md", "v2\n")
+	p, pass := e.tried(time.Minute)
+	p.judge = always(errServerFault)
+	pass(40 * time.Minute)
+	e.write("personal/notes.md", "v3\n")
+	n := len(p.at)
+	pass(40 * time.Minute)
+	if len(p.at) == n {
+		t.Fatal("the save was not sent")
+	}
+	if at, first := e.ledger(e.personal).Proposed.At, p.at[n].Unix(); at != first {
+		t.Errorf("the save has the time %s, and was first sent at %s", time.Unix(at, 0), time.Unix(first, 0))
+	}
+	for i, commit := range p.commits[n:] {
+		if commit != p.commits[n] || slices.Contains(p.commits[:n], commit) {
+			t.Fatalf("the save is sent as another commit after %s", p.at[n+i].Sub(p.at[n]))
+		}
+	}
+}
+
 // Between two tries nothing is made to be sent, and git is not run at all: a
 // change that waits costs the PC as little as none. So it is when the connection
 // is another one, which is handed the wait.
