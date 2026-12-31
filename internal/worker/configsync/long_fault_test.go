@@ -545,6 +545,30 @@ func TestWhatGoesAnewIsAskedAboutOnce(t *testing.T) {
 	}
 }
 
+// What goes anew waits for the interval as what failed does: a look that comes before,
+// for something else, does not send it.
+func TestWhatGoesAnewWaitsForTheInterval(t *testing.T) {
+	t.Parallel()
+	e, _ := changed(t)
+	p, pass := e.tried(eightSeconds)
+	p.judge = always(errServerFault)
+	pass(eightSeconds)
+	p.judge = always(configrepo.ErrUnknownCommit)
+	pass(eightSeconds)
+	if len(p.commits) != 2 || p.commits[0] != p.commits[1] {
+		t.Fatalf("sent %v", p.commits)
+	}
+	p.judge = nil
+	e.passes(p, time.Second, 5*time.Second)
+	if len(p.commits) != 2 {
+		t.Errorf("sent again %s after it was not found", p.at[2].Sub(p.at[1]))
+	}
+	pass(eightSeconds)
+	if len(p.commits) != 3 || p.commits[2] == p.commits[0] {
+		t.Errorf("at the interval: sent %v", p.commits)
+	}
+}
+
 // savedAndBack has the user of e save notes.md and, after some looks, put back what
 // was there.
 func (e *env) savedAndBack(pass func(time.Duration), looks time.Duration) {
