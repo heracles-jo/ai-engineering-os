@@ -174,6 +174,13 @@ const (
 	// work and no pause (Run). The heartbeat
 	// (workerproto.HeartbeatInterval) is another interval.
 	DefaultInterval = 4 * time.Second
+
+	// lookMargin is longer than it takes from the reading of a file to the record that tells of it: what
+	// changed in the time before a record was written it may not know (tree.touched). A directory of as many
+	// files as one may hold is read in a second or two. What may take longer is a publication: the record is written
+	// when that is done, and once more after the look that follows it. What is moved while one of more than
+	// this runs, and no look after it can write, is a limit (28 of ADR-037).
+	lookMargin = 30 * time.Second
 	// maxPackBytes is the largest pack the Worker takes. A revision is at
 	// most configspec.MaxTotalBytes of files.
 	maxPackBytes = 2 * configspec.MaxTotalBytes
@@ -338,6 +345,8 @@ type Syncer struct {
 	// zero, where the look before is all that is asked (as before
 	// ADR-034).
 	confirmAge time.Duration
+	// margin is lookMargin; tests of what the next look after a start knows set it to zero.
+	margin time.Duration
 	// unconfirmed says the last look left changes of the directory for
 	// the look that confirms them: Run looks again once they are old
 	// enough (ripe) and the directory is quiet, not at the interval.
@@ -462,7 +471,7 @@ func New(o Options) (*Syncer, error) {
 		return nil, err
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
-		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, unsureAge: defaultTiming.unsure, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
+		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, unsureAge: defaultTiming.unsure, margin: lookMargin, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
 		failed: o.Unpublished, handed: handed, stalled: map[string]stalledHead{}, probed: map[string]probedDir{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
@@ -771,6 +780,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	if err := keyfile.MakeDir(dir); err != nil {
 		return err
 	}
+	written, err := writtenAt(dir)
+	if err != nil {
+		return err
+	}
 	l, err := loadLedger(dir, sc.ID, sc.Kind)
 	if err != nil {
 		return err
@@ -818,7 +831,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	// What is remembered of a look is no more than the record has of it: ahead says that
 	// a survey found more, and after a look that ends so what is remembered is what was
 	// before it (Syncer.last). The next one would take for said what is nowhere written, and
-	// with nothing remembered it would not know where a file went (M23-1).
+	// with nothing remembered it would not know where a file went (M23-1). Before the first look
+	// that is written down, that is since when the record is as it is (touched).
+	if last := s.tree(sc.ID, root).last; last[everyName].past == nil {
+		last[everyName] = sighting{past: &past{since: textOf(written, -s.margin), written: textOf(written, 0)}}
+	}
 	ahead, before := false, maps.Clone(s.last[sc.ID])
 	defer func() {
 		if ahead {
@@ -1232,6 +1249,13 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			if stop, err := keep(); stop {
 				return err
 			}
+		} else if s.last[sc.ID][everyName].past.waitsTouched(l, textOf(written, -s.margin), textOf(time.Now(), -s.margin)) {
+			// Nothing is found but that: the record is written again as it is, for its date (tree.touched).
+			// Where that fails the old date stays, and at worst its user is asked once too often after a start.
+			if stop, err := allowed(); stop {
+				return err
+			}
+			_ = l.save(dir)
 		}
 		report.Drift, report.Pending, report.Unsynced = lc.drift, len(lc.changes), len(lc.unsynced)
 		report.Conflicts = l.conflicts()

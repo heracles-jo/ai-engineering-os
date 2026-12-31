@@ -787,12 +787,13 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			continue // what is there goes out in its place, as at the name itself, or nothing does (whyCase; no revision has both: repo.go refuses it)
 		}
 		// A file with its identity is at a name that waits: nothing else is it. Where
-		// only the content tells, for this Worker has not seen the file since it
-		// started, a new one that goes out with it is as good.
+		// only the content tells, for no look since the start has seen the file there, a new one
+		// that goes out with it may be the file, renamed, if it was made before the record that
+		// was found then: a copy made since is not, and the file is where it waits (28 (neo)).
 		seen := t.lastAt(p).id != ""
 		var as []string
 		for q, sum := range lc.changes {
-			if !seen && sum == l.Files[p] && isNew(q) {
+			if !seen && sum == l.Files[p] && isNew(q) && t.madeBefore(q, came.born) {
 				as = append(as, q)
 			}
 		}
@@ -840,7 +841,8 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			}
 		}
 		for p := range ours {
-			was, id := t.last[p], t.ids[p].id
+			was, known := t.last[p]
+			id := t.ids[p].id
 			_, conflicting := l.Conflicts[p]
 			switch {
 			case found[p] == absent && (conflicting || l.speaks(p) || slices.ContainsFunc(levels(p), l.marks)):
@@ -849,6 +851,12 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				}
 				was.decided = true
 				t.last[p] = was
+			case found[p] == unsafe && was.id == "":
+				// Something is at its name, or at that of a directory above it, and whether it is the file nobody
+				// can tell: what comes elsewhere from here on may be that (lastAt; 28 (deo)).
+				if !known {
+					t.last[p] = sighting{look: before.number()}
+				}
 			case id != "" && found[p] != absent:
 				now := sighting{id: id, look: look, agreed: was.agreed}
 				if found[p] == ours[p] {
@@ -887,7 +895,8 @@ func hiddenBy(unseen map[string]bool, p string) bool {
 }
 
 // sighting is what the surveys remember of a file of the revision: its identity in the
-// last one that found it there, and which survey that was (past tells of every other name then).
+// last one that found it there, and which survey that was (past tells of every other name then). Without an
+// identity none found it there, and look is the last survey before one that could not tell.
 type sighting struct {
 	id   string
 	look int
@@ -913,6 +922,33 @@ type past struct {
 	ids  map[string]fileStamp // what it found (tree.ids)
 	shut []string             // the directories it could not list
 	was  map[string][]until   // what the names had before, the oldest first
+	// written is when the record was written that this Worker found when it started; since is that
+	// less the margin: what came later than since it may not tell of (touched, madeBefore).
+	written, since string
+}
+
+// found is written and since, "" where nothing is remembered.
+func (h *past) found() (written, since string) {
+	if h == nil {
+		return "", ""
+	}
+	return h.written, h.since
+}
+
+// waitsTouched says that a file that waits was touched no earlier than since, which the record of l may not tell of,
+// and before until: written now, it tells that a look has seen the file, and a Worker that starts later asks of it
+// no more. So for a file that waits, is saved and then left alone, the record is written once.
+func (h *past) waitsTouched(l ledger, since, until string) bool {
+	if h == nil {
+		return false
+	}
+	waits := l.holding()
+	for q, is := range h.ids {
+		if is.changed != "" && !sooner(is.changed, since) && sooner(is.changed, until) && waits(q) {
+			return true
+		}
+	}
+	return false
 }
 
 // until says that a name had stamp (none: nothing was there) up to the survey look.
@@ -947,6 +983,7 @@ func (h *past) at(q string, look int) fileStamp {
 // that fails goes back to it.
 func (h *past) next(ids map[string]fileStamp, shut []string, asked map[int]bool) *past {
 	out := &past{look: h.number() + 1, ids: ids, shut: shut}
+	out.written, out.since = h.found()
 	looks := slices.Sorted(maps.Keys(asked))
 	looks = slices.DeleteFunc(looks, func(n int) bool { return n == 0 || n >= out.look })
 	if h == nil || len(looks) == 0 {
@@ -1034,10 +1071,10 @@ func (l ledger) knowsBelow(d string) bool {
 
 // lastAt is what is known of when the file was at p that is gone from there. Where no survey saw a file of the
 // revision there, it came since the last one: this PC sent it, or it was put there (an application, a command), or
-// nobody could look into its directory. Before the first survey after a start there is none.
+// nobody could look into its directory. Before the first survey after a start there is none (look 0).
 func (t tree) lastAt(p string) sighting {
-	last, past := t.last[p], t.last[everyName].past
-	if last.look == 0 && !last.decided && past != nil {
+	last, known := t.last[p]
+	if past := t.last[everyName].past; !known && past != nil {
 		last.look, last.id = past.look, past.ids[p].id
 	}
 	return last
@@ -1082,12 +1119,43 @@ type arrivals struct {
 	// those before found a file, by which that was (known).
 	names, before map[string][]string
 	// born is when the file at a name was made, for those that stays asked it of: each once,
-	// however many files are gone.
-	born map[string]string
+	// however many files are gone; touched, the answer of tree.touched, likewise.
+	born    map[string]string
+	touched map[string]bool
+}
+
+// touched says that the file at q may be the one that was at p, moved there since the record was written that
+// this Worker found when it started, less the margin. A rename sets the inode change time of what it moves (on
+// every file system this was measured on: ADR-037, limit 28), and no program can set that back. Of a directory
+// that is moved it sets the directory's own, not that of the files in it; they have the same names below it as
+// before. Other things set it too: writing the file, its mode, an extended attribute, a link to it. Then its
+// user is asked once too often. What hides a move: a clock that is set back, and a record that was written since
+// by what did not look (a command).
+func (t tree) touched(q, p string, asked map[string]bool) bool {
+	_, since := t.last[everyName].past.found()
+	return slices.ContainsFunc(append(levels(q), q), func(at string) bool {
+		if at != q && !strings.HasSuffix(p, q[len(at):]) {
+			return false
+		}
+		if _, known := asked[at]; !known {
+			info, err := t.lstat(at)
+			asked[at] = err != nil || touched(info).IsZero() || !sooner(stampOf(info).changed, since)
+		}
+		return asked[at]
+	})
+}
+
+// madeBefore says that the file at p was made no later than that record was written: one that was renamed since is.
+// (In the same moment too, for the clock of a file system may go by steps of milliseconds, and a look writes its
+// record right after it has put a file there.)
+func (t tree) madeBefore(p string, born map[string]string) bool {
+	written, _ := t.last[everyName].past.found()
+	made := t.made(p, born)
+	return made != "" && !sooner(written, made)
 }
 
 func (t tree) arrivals(l *ledger, found map[string]string, shut []string) arrivals {
-	came := arrivals{shut: shut, names: map[string][]string{}, before: map[string][]string{}, born: map[string]string{}}
+	came := arrivals{shut: shut, names: map[string][]string{}, before: map[string][]string{}, born: map[string]string{}, touched: map[string]bool{}}
 	for _, p := range slices.Sorted(maps.Keys(found)) {
 		unseen := l.Held[p] && l.Why[p] == whyUnsafe && found[p] != unsafe
 		if found[p] != absent && (l.heldAnew(p) || l.emptyWhenMarked(p) || unseen) {
@@ -1105,7 +1173,9 @@ func (t tree) arrivals(l *ledger, found map[string]string, shut []string) arriva
 // known to be at another name than when it was last seen at p. Else it may be each file that waits and
 // that the look which last saw p did not see at any other name: one that was saved by a rename since is
 // such a file, and one in a directory that nobody could look into. (With no such word the removal would
-// go out alone, or with what came as a new file.) After a start only the record tells of what came.
+// go out alone, or with what came as a new file.) Of a file that no look since the start has seen only the record
+// tells what came, and, where nothing is at p any more, the change times; nothing tells, where the look before
+// could not see p.
 func (t tree) cameTo(p string, came arrivals, wait []string) string {
 	last := t.lastAt(p)
 	then := func(q string) fileStamp { return t.then(last, q) }
@@ -1114,11 +1184,12 @@ func (t tree) cameTo(p string, came arrivals, wait []string) string {
 	}) {
 		return ""
 	}
-	if last.look == 0 {
-		wait = came.anew
-	}
 	for _, q := range wait {
-		if q != p && (last.look == 0 || t.ids[q].id != "" && !t.known(q, p, last.look, came)) {
+		may := last.look != 0 && t.ids[q].id != "" && !t.known(q, p, last.look, came)
+		if last.look == 0 {
+			may = slices.Contains(came.anew, q) || t.ids[p].id == "" && (t.why[p] == whyUnsafe || t.touched(q, p, came.touched))
+		}
+		if q != p && may {
 			return q
 		}
 	}
@@ -1153,18 +1224,25 @@ func (t tree) known(q, p string, look int, came arrivals) bool {
 // gives the number of a file that is gone to another. That one is made after was was read.)
 func (t tree) stays(was fileStamp, p string, born map[string]string) bool {
 	now := t.ids[p]
-	switch _, asked := born[p]; {
+	switch {
 	case was.id == "" || now.id != was.id:
 		return false
 	case now.written == was.written:
 		return true
-	case !asked:
+	}
+	made := t.made(p, born)
+	return made != "" && was.changed != "" && made <= was.changed
+}
+
+// made is when the file was made that this survey found at p, "" where nothing says so.
+func (t tree) made(p string, born map[string]string) string {
+	if _, asked := born[p]; !asked {
 		born[p] = ""
-		if o, err := t.entry(p); err == nil && o.ID == now.id {
+		if o, err := t.entry(p); err == nil && o.ID == t.ids[p].id {
 			born[p] = o.Born
 		}
 	}
-	return born[p] != "" && was.changed != "" && born[p] <= was.changed
+	return born[p]
 }
 
 // fitting returns the changes a revision that is to hold the paths of holds

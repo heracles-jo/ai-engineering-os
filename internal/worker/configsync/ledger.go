@@ -719,6 +719,31 @@ func (l *ledger) forward() bool {
 	return true
 }
 
+// writtenAt is when the record in dir was last written, zero where there is none.
+func writtenAt(dir string) (time.Time, error) {
+	info, err := os.Lstat(filepath.Join(dir, ledgerFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return info.ModTime(), nil
+}
+
+// textOf is the time at, and by more, as a time of making is told (bornText), "" for none.
+func textOf(at time.Time, by time.Duration) string {
+	if at.IsZero() {
+		return ""
+	}
+	at = at.Add(by)
+	return bornText(at.Unix(), int64(at.Nanosecond()))
+}
+
+// sooner says that a is before b, both as bornText has them ("" is before all). They are of the
+// clock of this PC, which may have begun at 1970: fewer digits are an earlier time.
+func sooner(a, b string) bool { return len(a) < len(b) || len(a) == len(b) && a < b }
+
 func (l ledger) save(dir string) error { return writeJSON(filepath.Join(dir, ledgerFile), l) }
 
 // errOlderBuild: main's build (journal version 1) stopped in an application
