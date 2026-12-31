@@ -33,6 +33,8 @@ type failedProposal struct {
 	// the same commit, which waits once at the Control Plane however often it
 	// is sent.
 	first time.Time
+	// sent says that this commit was sent, and not only made: it may wait there.
+	sent bool
 	// wait is the time from a look that sent it to the next, when that is more
 	// than retryAfter, and lasted what steadyRetries is compared with.
 	wait, lasted time.Duration
@@ -52,6 +54,13 @@ func (s *Syncer) firstTry(scopeID string) time.Time {
 	return s.began
 }
 
+// sentBefore says whether the commit this look sends for a scope is one that an
+// earlier look sent.
+func (s *Syncer) sentBefore(scopeID string) bool {
+	f := s.failed[scopeID]
+	return f.sent && f.first.Unix() == s.firstTry(scopeID).Unix()
+}
+
 // notTaken notes that the Control Plane, which told the heads in this look, did
 // not answer a publication.
 func (s *Syncer) notTaken(scopeID string) {
@@ -60,13 +69,27 @@ func (s *Syncer) notTaken(scopeID string) {
 		f.wait = min(2*max(f.wait, s.retryAfter), slowestRetry)
 	}
 	f.lasted += max(f.wait, s.retryAfter) + s.now().Sub(s.began)
+	f.first, f.sent = s.firstTry(scopeID), true
+	s.failed[scopeID] = f
+}
+
+// sendAnew has the next look send the same changes as another commit, for the
+// Control Plane does not find the one that was sent before. It is asked so once:
+// when it does not find that one either, that is a refusal, as for any commit that
+// is sent for the first time. The pace does not begin anew: when that one is not
+// taken, the wait after it is the one that was due.
+func (s *Syncer) sendAnew(scopeID string) {
+	f := s.failed[scopeID]
+	f.first = time.Time{}
+	f.lasted += s.retryAfter + s.now().Sub(s.began)
+	f.until = s.began.Add(s.retryAfter)
 	s.failed[scopeID] = f
 }
 
 // sendLater remembers that what said states was not published in this look.
 func (s *Syncer) sendLater(scopeID, said string) {
 	f := s.failed[scopeID]
-	f.said, f.first = said, s.firstTry(scopeID)
+	f.said, f.first, f.sent = said, s.firstTry(scopeID), s.sentBefore(scopeID)
 	f.until = s.began.Add(max(f.wait, s.retryAfter))
 	s.failed[scopeID] = f
 }

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -708,6 +709,136 @@ func TestRunSendsTheSameCommitWhenItIsCutOff(t *testing.T) {
 			change("v3\n")
 			waitForLogged(t, r, "the next publication", func() bool { return len(published()) == 2 })
 			r.stop()
+		})
+	}
+}
+
+// roomStore is a configStore before which the store of a Control Plane stands: a
+// commit waits there, among those of others, until it is published.
+type roomStore struct {
+	*configStore
+	room *configrepo.Store
+	key  configrepo.RepoKey
+	// away is why nothing is published, once the commit is there; it is asked for
+	// each upload.
+	away func(commit string) error
+	// found is what the store then said of each commit.
+	found []error
+}
+
+func (r *roomStore) WorkerPublish(ctx context.Context, p configrepo.WorkerPeer, scopeID, parent tenant.ID, bundle io.Reader) (configrepo.Revision, error) {
+	raw, err := io.ReadAll(bundle)
+	if err != nil {
+		return configrepo.Revision{}, err
+	}
+	staged, err := r.room.Receive(ctx, r.key, "", bytes.NewReader(raw))
+	if err == nil {
+		err = r.away(staged.Commit)
+	}
+	if err != nil {
+		return configrepo.Revision{}, err
+	}
+	_, err = r.room.Staged(r.key, staged.Commit)
+	r.mu.Lock()
+	r.found = append(r.found, err)
+	r.mu.Unlock()
+	if err != nil {
+		return configrepo.Revision{}, err
+	}
+	return r.configStore.WorkerPublish(ctx, p, scopeID, parent, bytes.NewReader(raw))
+}
+
+// A commit that was sent before has waited longer than seven that came since. One
+// more comes between its own upload and its publication, and the store forgets it.
+// The Worker hears NotFound of the gateway, sends the changes at the next look as
+// another commit, and that is published. When there is no such scope instead, it is
+// told so once more, and sends nothing for the hour of a refusal.
+func TestRunSendsAnewWhatLostItsPlace(t *testing.T) {
+	if _, err := exec.LookPath("gitleaks"); err != nil {
+		t.Skip("gitleaks is not installed")
+	}
+	for name, gone := range map[string]bool{"one more upload comes": false, "the scope is gone": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			room, err := configrepo.Open(context.Background(), t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			store := &roomStore{configStore: newConfigStore(t), room: room, key: configrepo.RepoKey{TenantID: tenant.ID{1}, ScopeID: tenant.ID{2}}}
+			comes := func(n int) {
+				commit, _ := store.author.Commit("", map[string]string{"theirs.md": fmt.Sprintf("%d\n", n)})
+				bundle := append([]byte("# v2 git bundle\n"+commit+" refs/heads/main\n\n"), store.author.Pack(commit)...)
+				if _, err := room.Receive(context.Background(), store.key, "", bytes.NewReader(bundle)); err != nil {
+					t.Errorf("another upload: %v", err)
+				}
+			}
+			var sent []string // under store.mu
+			over := false
+			store.away = func(commit string) error {
+				store.mu.Lock()
+				defer store.mu.Unlock()
+				sent = append(sent, commit)
+				switch {
+				case !over:
+					return errors.New("the database is away")
+				case gone:
+					return tenant.ErrNotFound
+				case len(store.found) == 0:
+					comes(8)
+				}
+				return nil
+			}
+			commits := func() []string {
+				store.mu.Lock()
+				defer store.mu.Unlock()
+				return slices.Clone(sent)
+			}
+			p := startConfigPlaneWithLease(t, store, 2*time.Minute)
+			dir := filepath.Join(t.TempDir(), "sync")
+			r := start(t, p.enroll(), followWithoutHeartbeats(dir, 400*time.Millisecond))
+			waitForLogged(t, r, "its first looks", func() bool {
+				lists, _, _ := store.counts()
+				return lists > 1
+			})
+			if err := os.WriteFile(filepath.Join(dir, "personal", "notes.md"), []byte("mine\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			waitForLogged(t, r, "a publication that fails", func() bool { return len(commits()) > 0 })
+			time.Sleep(1100 * time.Millisecond) // what comes now is younger, and another commit has another date
+			for n := range 7 {
+				comes(n + 1)
+			}
+			store.mu.Lock()
+			over = true
+			before := len(sent)
+			store.mu.Unlock()
+
+			if gone {
+				waitForLogged(t, r, "the refusal", func() bool { return strings.Contains(r.logs.String(), "changes were refused") })
+				time.Sleep(2 * time.Second) // five intervals
+				if got := commits(); len(got) != before+2 || got[before] != got[0] || got[before+1] == got[0] {
+					t.Errorf("sent %v; %d of them in the fault", got, before)
+				}
+				r.stop()
+				return
+			}
+			waitForLogged(t, r, "its publication", func() bool {
+				store.mu.Lock()
+				defer store.mu.Unlock()
+				return len(store.publications) == 1
+			})
+			got := commits()
+			store.mu.Lock()
+			defer store.mu.Unlock()
+			if len(got) != before+2 || got[before] != got[0] || got[before+1] == got[0] || store.publications[0] != got[before+1] {
+				t.Errorf("sent %v; %d of them in the fault; published %v", got, before, store.publications)
+			}
+			if len(store.found) != 2 || !errors.Is(store.found[0], configrepo.ErrUnknownCommit) || store.found[1] != nil {
+				t.Errorf("the store said %v", store.found)
+			}
+			if strings.Contains(r.logs.String(), "changes were refused") {
+				t.Errorf("it was taken for a refusal:\n%s", r.logs)
+			}
 		})
 	}
 }

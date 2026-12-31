@@ -185,8 +185,12 @@ func (c configSource) Publish(ctx context.Context, scopeID, expectedParentID str
 	case codes.PermissionDenied, codes.NotFound:
 		// The owner may not publish to this scope, or it is gone. That
 		// is an answer about these changes, not a call that failed:
-		// they are not built and sent again at every look.
-		return configsync.Published{Violations: []configsync.Violation{{Rule: "publish.forbidden"}}}, nil
+		// they are not built and sent again at every look. NotFound may
+		// also mean that the commit does not wait there any more.
+		return configsync.Published{
+			NotFound:   status.Code(err) == codes.NotFound,
+			Violations: []configsync.Violation{{Rule: "publish.forbidden"}},
+		}, nil
 	}
 	if err != nil {
 		return configsync.Published{}, err

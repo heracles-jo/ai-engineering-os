@@ -109,7 +109,7 @@ gateway listener의 gRPC service `engineering.worker.v1.WorkerConfig`. `Connect`
 | `Unimplemented` | 설정 저장소가 없거나 옛 서버가 `AwaitConfig`를 지원하지 않는다 | 저장소가 없으면 드물게 다시 묻는다. `AwaitConfig`만 없으면 기존 주기로 `ListConfig`를 부른다 |
 | `Unauthenticated` | 인증서가 없거나 받아들여지지 않는다 | stream도 같은 이유로 끝난다. 멈춘다 |
 | `PermissionDenied` | `scope`가 인증서와 다르다. 또는 주인의 역할로는 설정을 읽지 못한다. `PublishConfig`·`RollbackConfig`: 주인의 개인 scope가 아니다(공용 scope는 주인이 owner·admin이어도) | 다음 주기에 다시. `PublishConfig`의 것은 Worker가 그 변경에 대한 거부(`publish.forbidden`)로 기억한다: 변경이 달라지거나 1시간이 지나야 다시 보낸다 |
-| `NotFound` | 그런 scope나 revision이 없다(주인이 볼 수 없는 것도 같다) | 다음 주기에 다시. `PublishConfig`의 것은 `PermissionDenied`와 같이 기억한다 |
+| `NotFound` | 그런 scope나 revision이 없다(주인이 볼 수 없는 것도 같다) | 다음 주기에 다시. `PublishConfig`의 것은 `PermissionDenied`와 같이 기억한다. 앞서 보낸 commit에 온 것이면 먼저 같은 변경을 새 commit으로 한 번 더 보낸다: 그 commit이 더는 기다리지 않는다는 뜻일 수 있다 |
 | `InvalidArgument` | id나 commit의 형식, 상태의 조합이 틀렸다. `PublishConfig`: `start`가 첫 message가 아니다, bundle이 16 MiB를 넘는다 | 다음 주기에 다시 |
 | `Aborted` | `PublishConfig`: bundle이 끝까지 오지 않았다 | 다음 주기에 다시 |
 | `ResourceExhausted` | 너무 자주 불렀다. 같은 인증서로 대기·다운로드·게시(rollback 포함) 중 같은 종류의 요청이 겹쳤다. message가 64 KiB를 넘는다 | 다음 주기에 다시. `AwaitConfig`의 것만 다르다: 1초 뒤에 다시 부르고, 연달아 세 번째 거절부터 다음 주기를 기다린다(ADR-034 결정 3: 앞의 대기를 끝낸 직후에는 서버가 자리를 아직 비우지 않았을 수 있다) |

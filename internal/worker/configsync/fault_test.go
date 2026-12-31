@@ -20,8 +20,12 @@ import (
 
 var errServerFault = errors.New("rpc error: code = Unavailable")
 
+// notFound is what the Worker's client makes of the answer NotFound.
+var notFound = Published{NotFound: true, Violations: []Violation{{Rule: "publish.forbidden"}}}
+
 // tries is a plane that writes down when it was sent a commit, by the test's
-// clock, and which. An error of judge is its answer.
+// clock, and which. An error of judge is its answer: ErrUnknownCommit as the
+// gateway and the Worker's client tell it.
 type tries struct {
 	*plane
 	c       *clock
@@ -36,7 +40,9 @@ type tries struct {
 func (p *tries) Publish(ctx context.Context, scopeID, parentID string, bundle []byte) (Published, error) {
 	p.at, p.commits = append(p.at, p.c.at), append(p.commits, commitIn(bundle))
 	if p.judge != nil {
-		if err := p.judge(bundle); err != nil {
+		if err := p.judge(bundle); errors.Is(err, configrepo.ErrUnknownCommit) {
+			return notFound, nil
+		} else if err != nil {
 			return Published{}, err
 		}
 	}
@@ -467,29 +473,39 @@ func (r *waitingRoom) waits(commit string) bool {
 	return err == nil
 }
 
-// The store takes each upload for hours, and no publication succeeds. After fifty
-// minutes the Worker sends another commit, and has two of the eight places until
-// the hour of the one before is over: never three, and for ten minutes at most.
-// While there is room nothing of another PC goes before its hour. When there is
-// none the one that has waited longest goes, as for any upload (ADR-014, decision
-// 1), however short that was: it may be another PC's. Sent again it waits again,
-// and can be published.
-func TestALongFaultHasTwoPlacesForAWhile(t *testing.T) {
+// No publication succeeds for hours. Fifty minutes after the first try the Worker
+// sends another commit, and the one before waits until an hour after it came to the
+// store. When the first try came there, both wait for ten minutes and the time of a
+// call. When only later ones did it is longer, and there can be three. There are
+// never four: a commit is sent for fifty minutes and waits for sixty, so the first
+// is over long before the fourth, at 150. So nothing of five others goes before its
+// hour. When all eight places are taken the one that has waited longest goes, as for
+// any upload (ADR-014, decision 1), and it may be another PC's: with six others only
+// one that waited for 45 minutes or more, with seven there is no such bound. Sent
+// again it waits again, and can be published.
+func TestThePlacesOfALongFault(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("gitleaks"); err != nil {
 		t.Skip("gitleaks is not installed")
 	}
 	for name, c := range map[string]longFault{
 		"six others wait, and came before": {
-			others: 6, before: 2 * time.Minute, lasts: 108 * time.Minute, commits: 3, all: true},
+			others: 6, before: 2 * time.Minute, lasts: 108 * time.Minute, commits: 3, places: 2, all: true},
+		"five others wait, and came as the first try reached the store, late": {
+			others: 5, unreached: 45 * time.Minute, lasts: 170 * time.Minute, commits: 4, places: 3},
+		"six others wait, and came as the first try reached the store, late": {
+			others: 6, unreached: 45 * time.Minute, lasts: 108 * time.Minute, commits: 3, places: 3,
+			goes: []time.Duration{50 * time.Minute}},
 		"seven others wait, and came later": {
-			others: 7, before: -5 * time.Minute, lasts: 58 * time.Minute, commits: 2},
+			others: 7, before: -5 * time.Minute, lasts: 58 * time.Minute, commits: 2, places: 1},
 		"seven others wait, and came before": {
-			others: 7, before: 2 * time.Minute, lasts: 58 * time.Minute, commits: 2, goes: 1, waited: 50 * time.Minute, atMost: time.Hour},
+			others: 7, before: 2 * time.Minute, lasts: 58 * time.Minute, commits: 2, places: 2,
+			goes: []time.Duration{50 * time.Minute}},
 		"seven others wait, and came as the first try reached the store, late": {
-			others: 7, unreached: 45 * time.Minute, lasts: 56 * time.Minute, commits: 2, goes: 1, waited: 4 * time.Minute, atMost: 6 * time.Minute},
+			others: 7, unreached: 45 * time.Minute, lasts: 108 * time.Minute, commits: 3, places: 3,
+			goes: []time.Duration{0, 50 * time.Minute}},
 		"eight others wait, and came as the first try reached the store": {
-			others: 8, unreached: 2 * time.Minute, lasts: 4 * time.Minute, commits: 1, goes: 1, atMost: 2 * time.Minute},
+			others: 8, unreached: 2 * time.Minute, lasts: 4 * time.Minute, commits: 1, places: 1, goes: []time.Duration{0}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -510,10 +526,11 @@ type longFault struct {
 	// waitingRoom.
 	commits int
 	all     bool
-	// goes is how many of the others go before their hour is over, and waited and
-	// atMost between what times these had waited.
-	goes           int
-	waited, atMost time.Duration
+	// places is how many it has at once at most.
+	places int
+	// goes has a time for each of the others that goes before its hour is over, in
+	// the order they came: it had waited for that, and no more than ten minutes longer.
+	goes []time.Duration
 }
 
 func (c longFault) test(t *testing.T) {
@@ -544,7 +561,7 @@ func (c longFault) test(t *testing.T) {
 		return errServerFault
 	}
 
-	went := map[int]bool{}
+	went, places := map[int]bool{}, 0
 	var two time.Duration
 	for mine.c.at.Before(begins.Add(c.lasts)) {
 		pass(every)
@@ -558,29 +575,31 @@ func (c longFault) test(t *testing.T) {
 				have++
 			}
 		}
-		if have > 2 || have == 0 && len(sent) > 0 {
+		if have > 3 || have == 0 && len(sent) > 0 {
 			t.Fatalf("%s after the first try the Worker has %d places", mine.c.at.Sub(begins), have)
-		} else if have == 2 {
+		} else if have >= 2 {
 			two += every
 		}
+		places = max(places, have)
 		for i, commit := range others {
 			old := mine.c.at.Sub(room.came[commit])
 			if room.waits(commit) || old >= hour-every || went[i] {
 				continue
 			}
+			n := len(went)
 			went[i] = true
 			t.Logf("%s after the first try commit %d of the others goes, which waited %s", mine.c.at.Sub(begins), i+1, old)
-			if i != 0 || old < c.waited || old > c.atMost {
-				t.Errorf("it is not the one that waited longest, or not between %s and %s", c.waited, c.atMost)
+			if i != n || n >= len(c.goes) || old < c.goes[n] || old > c.goes[n]+10*time.Minute {
+				t.Errorf("it is not the one that waited longest, or not one of %v", c.goes)
 			}
 		}
 	}
-	t.Logf("sent %d times, as %d commits, two places for %s", len(mine.at), len(sent), two)
-	if len(went) != c.goes {
-		t.Errorf("%d of the others went before their hour was over, want %d", len(went), c.goes)
+	t.Logf("sent %d times, as %d commits, %d places at most, more than one for %s", len(mine.at), len(sent), places, two)
+	if len(went) != len(c.goes) || len(sent) != c.commits || places != c.places {
+		t.Errorf("%d of the others went before their hour was over; %d commits, %d places at most: want %+v", len(went), len(sent), places, c)
 	}
-	if len(sent) != c.commits || two > time.Duration(c.commits-1)*10*time.Minute || c.others < 7 && two < 5*time.Minute {
-		t.Errorf("%d commits, and two places for %s", len(sent), two)
+	if c.unreached == 0 && (two > time.Duration(c.commits-1)*10*time.Minute || c.others < 7 && two < 5*time.Minute) {
+		t.Errorf("more than one place for %s, and the first try reached the store", two)
 	}
 	// What went waits again when it is sent again, and can be published. So can
 	// what the Worker sent last.
@@ -621,10 +640,11 @@ func (e *env) uploads(n int) (bundles [][]byte) {
 // theirs. The second commit of one Worker is the ninth, and what goes for it is
 // what the other still sends. That Worker sends it again by itself, no later than
 // five minutes after: it waits again, and can be published. Its file is as it was,
-// and nothing is written down against it. For it the oldest of the person's goes.
-// Then there is room: the two do not push each other out in turns. When the fault
-// is over both changes reach both PCs, each as one revision.
-func TestTwoFailingWorkersDoNotTakeTurns(t *testing.T) {
+// and nothing is written down against it. For it the oldest of the person's goes,
+// and one more for the second commit of the other Worker. Here it ends with that,
+// for nobody uploads those again. When the fault is over both changes reach both
+// PCs, each as one revision.
+func TestWhatGoesOfAnotherWorkerIsSentAgain(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("gitleaks"); err != nil {
 		t.Skip("gitleaks is not installed")
@@ -889,6 +909,288 @@ func TestTheSameCommitIsNotSentForAnHour(t *testing.T) {
 			if len(first) != c.commits {
 				t.Errorf("%d commits", len(first))
 			}
+		})
+	}
+}
+
+// A commit that is sent again is as old as when it first came. So it can lose its
+// place between its own upload and its publication: one more upload comes, and it is
+// the one that has waited longest; or its hour ends, which the clocks of the PC did
+// not tell. The Control Plane does not find it then. That is no refusal of the
+// changes. The next look sends them as another commit, and they are published.
+func TestWhatLostItsPlaceIsSentAnew(t *testing.T) {
+	t.Parallel()
+	if _, err := exec.LookPath("gitleaks"); err != nil {
+		t.Skip("gitleaks is not installed")
+	}
+	const every = time.Minute
+	for name, c := range map[string]struct {
+		// others came after the commit, and one more comes between the two.
+		others int
+		// slept is what no clock of the PC tells after ten minutes: it slept, and
+		// its clock was set back by as much.
+		slept time.Duration
+		// second: after fifty minutes its clock is set to the second of the first
+		// try, and what it sends then is the same commit.
+		second bool
+		// at is how long the commit has waited when the fault is over.
+		at time.Duration
+	}{
+		"one more upload comes":                      {others: 7, at: 20 * time.Minute},
+		"its hour ends, for the PC slept":            {slept: 45 * time.Minute, at: 55 * time.Minute},
+		"its hour ends, for the clock was set to it": {slept: 4 * time.Minute, second: true, at: 55 * time.Minute},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.mustOnce()
+			bundles := e.uploads(c.others + 1)
+			e.write("personal/notes.md", "mine\n")
+			p, pass := e.tried(every)
+			begins := p.c.at.Add(every)
+			room := newWaitingRoom(t, &clock{at: begins})
+			lost := 0 // how many had been sent when it was not found
+			p.judge = func(bundle []byte) error {
+				ran := p.c.at.Sub(begins)
+				if room.c.at = begins.Add(ran); ran > 10*time.Minute {
+					room.c.pass(c.slept)
+				}
+				commit := room.takes(bundle)
+				if room.c.at.Sub(begins) < c.at {
+					return errServerFault
+				}
+				if lost > 0 {
+					return nil
+				}
+				lost = len(p.commits)
+				if c.others > 0 {
+					room.takes(bundles[c.others])
+				} else { // it takes as long as a call may
+					room.c.pass(5 * time.Minute)
+					p.c.pass(5 * time.Minute)
+					room.age()
+				}
+				_, err := room.store.Staged(room.key, commit)
+				return err
+			}
+			came := false
+			for lost == 0 && p.c.at.Sub(begins) < 58*time.Minute {
+				if ran := p.c.at.Sub(begins); c.second && ran >= sameCommit-every {
+					p.c.at = moved(t, p.c.at, begins.Round(0).Add(-every).Sub(p.c.at.Round(0)), 0)
+				} else if c.others > 0 && !came && ran >= 5*time.Minute {
+					came = true
+					room.take(bundles[:c.others], 0)
+				}
+				pass(every)
+			}
+			if lost < 2 || p.commits[lost-1] != p.commits[0] || e.personal.Head != nil {
+				t.Fatalf("it did not lose its place: sent %v, the head is %+v", p.commits, e.personal.Head)
+			}
+			t.Logf("sent %d times, and not found %s after the first try", lost, p.c.at.Sub(begins))
+			if l := e.ledger(e.personal); l.RefusedProposal != nil {
+				t.Errorf("written down as refused: %+v", l.RefusedProposal)
+			}
+			pass(every)
+			if h := e.personal.Head; len(p.commits) != lost+1 || h == nil || h.Seq != 1 || h.GitCommit != p.commits[lost] || h.GitCommit == p.commits[0] {
+				t.Errorf("sent %v, the head is %+v", p.commits[lost-1:], h)
+			}
+			if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || len(e.syncer.failed) != 0 {
+				t.Errorf("the record: %+v, and %v is remembered", l, e.syncer.failed)
+			}
+			e.wantFiles(map[string]string{"personal/notes.md": "mine\n"})
+		})
+	}
+}
+
+// Only a commit that was sent before is sent as another one when the Control Plane
+// does not find it, and only once: when it does not find that one either, that is a
+// refusal. It is asked no more than that when the scope is gone, over one connection
+// or more, until the hour of a refusal is over. Any other refusal is one at once.
+func TestWhatIsNotFoundIsAskedOnceMore(t *testing.T) {
+	t.Parallel()
+	forbidden := Published{Violations: []Violation{{Rule: "publish.forbidden"}}}
+	server := func(_ *env, p *tries) { p.judge = always(errServerFault) }
+	for name, c := range map[string]struct {
+		fault  func(*env, *tries) // before that answer, and for so long
+		lasts  time.Duration
+		answer Published
+		cut    bool // the connection ends with each answer
+		asks   int
+	}{
+		"after a fault of a minute":        {server, time.Minute, notFound, false, 2},
+		"after a fault of twenty minutes":  {server, 20 * time.Minute, notFound, false, 2},
+		"and each connection ends with it": {server, time.Minute, notFound, true, 2},
+		"at the first try":                 {nil, 0, notFound, false, 1},
+		"at the first try of the commit after fifty minutes": {func(_ *env, p *tries) {
+			p.judge = func([]byte) error {
+				if p.commits[len(p.commits)-1] != p.commits[0] {
+					p.judge, p.answer = nil, &notFound
+					return configrepo.ErrUnknownCommit
+				}
+				return errServerFault
+			}
+		}, 56 * time.Minute, notFound, false, 0}, // the one try was in that time
+		"when the PC's own git had failed": {func(e *env, _ *tries) {
+			e.syncer.git.Path, _ = killedWhenAsked(e.t, e.syncer.git.Path)
+		}, time.Minute, notFound, false, 1},
+		"when the PC's own git failed since": {func(e *env, p *tries) {
+			p.judge = func([]byte) error {
+				e.syncer.git.Path, _ = killedWhenAsked(e.t, e.syncer.git.Path)
+				return errServerFault
+			}
+		}, time.Minute, notFound, false, 2},
+		"it may not publish, after a fault": {server, time.Minute, forbidden, false, 1},
+		"a rule is broken, after a fault":   {server, time.Minute, Published{Violations: []Violation{{Rule: "tree.too_large"}}}, false, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e, _ := changed(t)
+			git := e.syncer.git.Path
+			p, pass := e.tried(DefaultInterval)
+			if c.fault != nil {
+				c.fault(e, p)
+			}
+			pass(c.lasts)
+			n := len(p.at)
+			if c.fault != nil && n == 0 && e.syncer.git.Path == git {
+				t.Fatal("nothing was sent during the fault")
+			}
+			e.syncer.git.Path = git
+			p.judge, p.answer = func([]byte) error {
+				if c.cut {
+					p.cut()
+				}
+				return nil
+			}, &c.answer
+			pass(50 * time.Minute)
+			if got := len(p.at) - n; got != c.asks {
+				t.Errorf("sent %d times, want %d: %v", got, c.asks, p.commits[n:])
+			}
+			next := DefaultInterval
+			if c.cut {
+				next *= 2 // the next connection's Syncer looks twice before it sends
+			}
+			for i := max(n, 1) + 1; i < len(p.at); i++ {
+				if p.commits[i] == p.commits[i-1] || p.at[i].Sub(p.at[i-1]) != next {
+					t.Errorf("after %s it was sent as %s, after %s as %s", p.at[i-1].Sub(p.at[0]), p.commits[i-1], p.at[i].Sub(p.at[0]), p.commits[i])
+				}
+			}
+			if l := e.ledger(e.personal); l.RefusedProposal == nil || l.RefusedProposal.Rule != c.answer.Violations[0].Rule || len(e.syncer.failed) != 0 {
+				t.Errorf("the record: %+v, and %v is remembered", l.RefusedProposal, e.syncer.failed)
+			}
+			// It is judged again when the hour is over, as any refusal: once.
+			n = len(p.at)
+			pass(20 * time.Minute)
+			if got := len(p.at) - n; got != 1 {
+				t.Errorf("after the hour it was sent %d times", got)
+			}
+		})
+	}
+}
+
+// A server that does not find what was sent before, and takes nothing new either,
+// is not asked at the interval again: each try that is not taken is followed by the
+// wait that was due, and only what is not found by one interval. So it is asked twice
+// where it was asked once, and never more; and the time in which that is done at the
+// interval is as long as without.
+func TestThePaceGoesOnWhenItIsNotFound(t *testing.T) {
+	t.Parallel()
+	for _, from := range []time.Duration{0, 20 * time.Minute} {
+		t.Run(fmt.Sprintf("from %s on", from), func(t *testing.T) {
+			t.Parallel()
+			e, _ := changed(t)
+			p, pass := e.tried(DefaultInterval)
+			was, lost := map[string]bool{}, map[int]bool{}
+			p.judge = func([]byte) error {
+				n := len(p.commits) - 1
+				defer func() { was[p.commits[n]] = true }()
+				if was[p.commits[n]] && p.at[n].Sub(p.at[0]) >= from {
+					lost[n] = true
+					return configrepo.ErrUnknownCommit
+				}
+				return errServerFault
+			}
+			// The time at the interval counts what a look waits at least, 6.4 s of 8.
+			const lasts, steady = 80 * time.Minute, steadyRetries * 5 / 4
+			pass(lasts)
+			var waits []time.Duration // after what was not taken
+			for i := 1; i < len(p.at); i++ {
+				wait, after := p.at[i].Sub(p.at[i-1]), p.at[i-1].Sub(p.at[0])
+				if lost[i-1] {
+					if wait != DefaultInterval {
+						t.Errorf("after %s it was not found, and sent anew %s later", after, wait)
+					}
+					continue
+				}
+				if n := len(waits); n > 0 && wait < waits[n-1] || wait > 5*time.Minute || after > steady && wait == DefaultInterval {
+					t.Errorf("after %s it waited %s; before that, %v", after, wait, waits)
+				}
+				waits = append(waits, wait)
+			}
+			t.Logf("sent %d times in %s, %d times not found, after waits of %v", len(p.at), lasts, len(lost), waits)
+			if len(lost) < 10 || len(lost) > len(waits)+1 || len(waits) > 70 {
+				t.Errorf("sent %d times, %d times not found", len(p.at), len(lost))
+			}
+			if l := e.ledger(e.personal); l.RefusedProposal != nil {
+				t.Errorf("written down as refused: %+v", l.RefusedProposal)
+			}
+			seq := e.personal.Head.Seq
+			p.judge = nil
+			pass(5 * time.Minute)
+			if len(p.published) != 1 || e.personal.Head.Seq != seq+1 {
+				t.Errorf("published %d times, the head is revision %d", len(p.published), e.personal.Head.Seq)
+			}
+		})
+	}
+}
+
+// An earlier call goes on at the Control Plane, and publishes the commit that this
+// one does not find: before the Worker looks again, or as it sends the other one.
+// There is one revision. The Worker finds its own changes at the head, sends nothing
+// again and has no conflict with itself.
+func TestWhatIsNotFoundWasPublished(t *testing.T) {
+	t.Parallel()
+	for name, anew := range map[string]bool{"before the next look": false, "as the other one comes": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e, other := changed(t)
+			seq, want := e.personal.Head.Seq, 2
+			p, pass := e.tried(DefaultInterval)
+			publishes := func(bundle []byte) {
+				if late, err := p.plane.Publish(context.Background(), e.personal.ID, e.personal.Head.ID, bundle); err != nil || late.Revision == nil {
+					t.Errorf("the earlier call: %+v, %v", late, err)
+				}
+			}
+			var first []byte
+			p.judge = func(bundle []byte) error {
+				switch len(p.commits) {
+				case 1:
+					first = bundle
+					return errServerFault
+				case 2:
+					if !anew {
+						publishes(first)
+					}
+					return configrepo.ErrUnknownCommit
+				}
+				publishes(first)
+				return nil
+			}
+			if anew {
+				want = 3
+			}
+			pass(10 * time.Minute)
+			if len(p.commits) != want || p.commits[1] != p.commits[0] || e.personal.Head.Seq != seq+1 || e.personal.Head.GitCommit != p.commits[0] {
+				t.Errorf("sent %v, the head is %+v", p.commits, e.personal.Head)
+			}
+			if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || len(e.syncer.failed) != 0 {
+				t.Errorf("the record: %+v, and %v is remembered", l, e.syncer.failed)
+			}
+			files := map[string]string{"personal/notes.md": "v2\n"}
+			e.wantFiles(files)
+			other.mustOnce()
+			other.wantFiles(files)
 		})
 	}
 }

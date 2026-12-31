@@ -105,7 +105,10 @@ type Violation struct {
 type Published struct {
 	Revision       *Revision
 	ParentMismatch bool
-	Violations     []Violation
+	// NotFound says that there is no such scope, or that the commit does not
+	// wait any more. Violations says what it is when it is not the latter.
+	NotFound   bool
+	Violations []Violation
 }
 
 // Source is the Control Plane as the Worker's configuration needs it.
@@ -693,7 +696,9 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		}
 		if current && len(sub.changes) > 0 && !s.began.Before(s.failed[sc.ID].until) {
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
-			if err != nil && became.ID == "" {
+			if errors.Is(err, errLostItsPlace) {
+				s.sendAnew(sc.ID)
+			} else if err != nil && became.ID == "" {
 				// Not sent: the Control Plane could not be reached, or an
 				// operation of this look ran out of its own time. Not
 				// before the interval again. So it is when ctx is over: that
@@ -1242,6 +1247,10 @@ func (l ledger) conflicts() []Conflict {
 	return out
 }
 
+// errLostItsPlace is why a commit that was sent before is not published: the
+// Control Plane does not find it. The changes go as another one (sendAnew).
+var errLostItsPlace = errors.New("configsync: publish: the commit does not wait at the control plane any more")
+
 // publish sends the changes of lc as a commit on the revision l follows
 // and, when the Control Plane made it the next revision, follows that one
 // like any other: fetched from the Control Plane and verified. said is
@@ -1284,6 +1293,11 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	case answer.Revision != nil:
 		s.log.Info("changes were published", "scope", l.ScopeID, "seq", answer.Revision.Seq, "changes", len(lc.changes))
 		return *answer.Revision, s.advance(ctx, dir, t, r, l, *answer.Revision, keys)
+	case answer.NotFound && s.sentBefore(l.ScopeID):
+		// No refusal: it kept the date it had when it first came, so it can
+		// be the one that has waited longest, and one upload between its own
+		// and this is enough to have it forgotten.
+		return Revision{}, errLostItsPlace
 	case answer.ParentMismatch:
 		// The scope moved on. The next look follows it and tries again:
 		// soon (Run), not at the interval.

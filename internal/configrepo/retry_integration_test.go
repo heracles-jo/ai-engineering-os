@@ -515,6 +515,125 @@ func TestASecondPublicationPastItsUpload(t *testing.T) {
 	}
 }
 
+// paused is a database in which a request waits at one of its transactions: at the
+// one whose number its context says, when it is there, until it may go on.
+type paused struct{ tenant.Beginner }
+
+type pausedKey struct{}
+
+type pause struct {
+	at, n       int
+	there, goOn chan struct{}
+}
+
+func (p paused) Begin(ctx context.Context) (pgx.Tx, error) {
+	if b, ok := ctx.Value(pausedKey{}).(*pause); ok {
+		if b.n++; b.n == b.at {
+			close(b.there)
+			<-b.goOn
+		}
+	}
+	return p.Beginner.Begin(ctx)
+}
+
+// A Worker's commit is there, and has waited longest of eight. One more comes
+// before it is published: it is forgotten, and the Worker is told that it is not
+// found. What the Worker sends then is another commit of the same change. That is
+// the one revision: a call that brought the first one, and only now goes on,
+// publishes nothing, whether that is before the other one comes or after, and
+// neither does the first one when it is sent once more.
+func TestWhatLostItsPlaceIsNotPublishedLater(t *testing.T) {
+	for name, before := range map[string]bool{"a call goes on before the other one comes": true, "a call goes on after it": false} {
+		t.Run(name, func(t *testing.T) {
+			f := setup(t)
+			still(f.store).scanner = scannerFunc(func(dir string) ([]finding, error) {
+				return (&fakeScanner{}).scan(ctx, dir, "")
+			})
+			now := time.Now()
+			still(f.store).now = func() time.Time { return now }
+			f.svc.db = paused{f.db.App}
+
+			alice := f.user("alice")
+			own, _ := f.scopes(alice)
+			c := newClient(t)
+			_, _, head := f.three(alice, own.ID, c)
+			peer, key := f.worker(alice, "pc"), RepoKey{TenantID: alice.TenantID, ScopeID: own.ID}
+			c.revision(map[string]string{"a.md": "the next\n"})
+			var bundles [2][]byte
+			var commits [2]string
+			for i := range bundles {
+				if i > 0 {
+					c.git("commit", "--quiet", "--amend", "-m", "the same once more")
+				}
+				bundles[i], commits[i] = c.bundle(head.GitCommit), c.git("rev-parse", "HEAD")
+			}
+			others := newClient(t)
+			f.follow(others, alice, own.ID, head)
+			comes := func(n int) {
+				now = now.Add(time.Second)
+				others.revision(map[string]string{"theirs.md": fmt.Sprintf("%d\n", n)})
+				others.git("reset", "--quiet", "--soft", head.GitCommit)
+				others.git("commit", "--quiet", "-m", fmt.Sprint("theirs ", n))
+				if _, err := f.upload(alice, own.ID, others, &head); err != nil {
+					t.Fatal(err)
+				}
+			}
+			type answer struct {
+				rev Revision
+				err error
+			}
+			// sends has the commit come, and what it returns has it published.
+			sends := func(which int) func() answer {
+				h := &pause{at: 2, there: make(chan struct{}), goOn: make(chan struct{})}
+				got := make(chan answer, 1)
+				go func() {
+					rev, err := f.svc.WorkerPublish(context.WithValue(ctx, pausedKey{}, h), peer, own.ID, head.ID, bytes.NewReader(bundles[which]))
+					got <- answer{rev, err}
+				}()
+				select {
+				case <-h.there:
+				case a := <-got:
+					t.Fatalf("it did not come to its publication: %+v", a)
+				}
+				return func() answer { close(h.goOn); return <-got }
+			}
+			was := f.made(alice, key)
+
+			earlier := sends(0)
+			for n := range 7 {
+				comes(n)
+			}
+			this := sends(0)
+			comes(7)
+			if a := this(); !errors.Is(a.err, ErrUnknownCommit) {
+				t.Errorf("it is answered %+v, %v", a.rev, a.err)
+			}
+			if before {
+				if a := earlier(); !errors.Is(a.err, ErrUnknownCommit) {
+					t.Errorf("the call that goes on is answered %+v, %v", a.rev, a.err)
+				}
+			}
+			if got := f.made(alice, key); got != was {
+				t.Errorf("there are %v revisions and records; there were %v", got, was)
+			}
+			if a := sends(1)(); a.err != nil || a.rev.GitCommit != commits[1] || a.rev.Seq != head.Seq+1 {
+				t.Errorf("the other one is answered %+v, %v", a.rev, a.err)
+			}
+			if !before {
+				if a := earlier(); !errors.Is(a.err, ErrParentMismatch) {
+					t.Errorf("the call that goes on is answered %+v, %v", a.rev, a.err)
+				}
+			}
+			if _, err := f.svc.WorkerPublish(ctx, peer, own.ID, head.ID, bytes.NewReader(bundles[0])); !errors.Is(err, ErrParentMismatch) {
+				t.Errorf("the first one, sent once more, is answered %v", err)
+			}
+			if got := f.made(alice, key); got != [2]int{was[0] + 1, was[1] + 1} || f.revisions(alice, own.ID)[0].GitCommit != commits[1] {
+				t.Errorf("there are %v revisions and records; there were %v", got, was)
+			}
+		})
+	}
+}
+
 // gitIs puts a script before the git of s, until back is called.
 func gitIs(t *testing.T, s *Store, script string) (back func()) {
 	t.Helper()
