@@ -53,7 +53,7 @@ var looksThatTell = func() map[string]string {
 			"manage.go records", "status.go refusedDir", "status.go refusedRoot tree", "status.go waitingIn tree",
 			"status_kept.go keptIn", "status_kept.go keptOf", "status_kept.go keptOf tree"},
 		"the Worker's records and its repository": {"ledger.go createLog", "ledger.go loadJournal", "ledger.go openLog", "ledger.go rebind",
-			"ledger.go syncDir", "lock_unix.go lockDir", "propose.go dropCrashReports", "propose.go keptContent", "propose.go store",
+			"ledger.go syncDir", "ledger.go writtenAt", "lock_unix.go lockDir", "propose.go dropCrashReports", "propose.go keptContent", "propose.go store",
 			"repo.go indexed", "repo.go keepOnly", "repo.go there", "repo.go unheld", "repo.go whole"},
 	} {
 		for _, at := range at {

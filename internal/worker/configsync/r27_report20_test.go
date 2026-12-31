@@ -296,7 +296,8 @@ func TestR27ReportAFailedCommandAtAPathALookMarked(t *testing.T) {
 
 // R20-M1: in the first look after a start the content tells where a file went. A new file
 // with that content says the other PCs have it, and is then left out by the rules about a
-// revision as a whole: the removal would go out alone.
+// revision as a whole: the removal would go out alone. (Since owner decision 44 a copy that was made since says
+// nothing of the kind also where it goes out: the last row.)
 func TestR27ReportWhatIsLeftOutHidesNoMove(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -357,7 +358,7 @@ func TestR27ReportWhatIsLeftOutHidesNoMove(t *testing.T) {
 					}
 				}
 				_, stays := e.sentOf()["q.md"]
-				if c.goes && then == "" && (e.sentOf()["zz.md"] != "Q\n" || stays || e.ledger(e.personal).marks("q.md")) {
+				if c.goes && then == "" && (e.sentOf()["zz.md"] != "Q\n" || !stays || !e.ledger(e.personal).marks("q.md")) {
 					t.Errorf("q.md stays %v, marked %v, and zz.md holds %q for the other PCs", stays, e.unsure(e.personal), e.sentOf()["zz.md"])
 				}
 			})

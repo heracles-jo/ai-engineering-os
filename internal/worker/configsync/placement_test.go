@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The reproductions of the second review of P1-003J, each as it was
@@ -49,6 +50,14 @@ func (e *env) stopAt(fault func(step, path string) error) (stopped bool) {
 // restart is a Worker started again on the same directories.
 func (e *env) restart() {
 	e.syncer = e.newSyncer()
+}
+
+// forgets starts the Worker anew, and has it take every file for older than its record of sc and made before it: it
+// knows nothing then of what was moved. (A fault that is planted.)
+func (e *env) forgets(sc *Scope) {
+	e.restart()
+	later := textOf(time.Now().Add(time.Hour), 0)
+	e.syncer.last = map[string]map[string]sighting{sc.ID: {everyName: {past: &past{written: later, since: later}}}}
 }
 
 func (e *env) holds(rel, want string) {

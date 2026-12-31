@@ -12,7 +12,8 @@ import (
 
 // Rows 2, 3 and 5 of the table that owner decision 39 answers are accepted for a time where what the
 // user has is here, whole, a change of it that was not published too, and can be brought back to
-// the others. This shows it, with the commands the runbook names.
+// the others. This shows it, with the commands the runbook names. Row 3 is asked about since owner decision 44:
+// the others keep the file until its user says so.
 func TestDecision39WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -23,6 +24,7 @@ func TestDecision39WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 		at    string // where its content is
 		has   string
 		sent  bool // it went out with it (row 5: not asked)
+		asks  bool // nothing goes out until its user says so
 		back  func(r *row23)
 	}{
 		{"row 2: copied over a waiting name with a change, and removed", false, func(r *row23) {
@@ -32,7 +34,7 @@ func TestDecision39WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 			r.wr("q.md", "Q\nmine\n")
 			r.wr("h.md", "Q\nmine\n")
 			r.rm("q.md")
-		}, "q.md", "h.md", "Q\nmine\n", false, func(r *row23) { r.cmd("add", "h.md") }},
+		}, "q.md", "h.md", "Q\nmine\n", false, false, func(r *row23) { r.cmd("add", "h.md") }},
 		{"row 3: moved below a marked directory and changed while the Worker is off", false, func(r *row23) {
 			r.wr("u/x.md", "HELD\n")
 			r.peer("q.md", "Q\n")
@@ -43,7 +45,7 @@ func TestDecision39WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 			r.mv("q.md", "u/q.md")
 			r.wr("u/q.md", "Q\nmine\n")
 			r.restart()
-		}, "q.md", "u/q.md", "Q\nmine\n", false, func(r *row23) { r.cmd("mine", "u") }},
+		}, "q.md", "u/q.md", "Q\nmine\n", false, true, func(r *row23) { r.cmd("mine", "u"); r.cmd("mine", "q.md") }},
 		{"row 5: both changed it, A.md, --theirs, removed on this PC", true, func(r *row23) {
 			r.peer("a.md", "BASE\n")
 			r.looks(3)
@@ -55,7 +57,7 @@ func TestDecision39WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 			r.cmd("theirs", "a.md")
 			r.looks(3)
 			r.rm("a.md")
-		}, "a.md", "A.md", "MINE\n", true, func(*row23) {}},
+		}, "a.md", "A.md", "MINE\n", true, false, func(*row23) {}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -66,7 +68,7 @@ func TestDecision39WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 			r.plane.scopes = []*Scope{r.personal}
 			c.do(r)
 			r.someLooks(6)
-			if sent := r.sentOf(); !r.removes(c.gone) || (sent[c.at] == c.has) != c.sent {
+			if sent := r.sentOf(); r.removes(c.gone) == c.asks || r.asks(c.gone) != c.asks || (sent[c.at] == c.has) != c.sent {
 				t.Fatalf("the limit is not as it was accepted: sent %v; %s", sent, r.statusLines())
 			}
 			if here := filesBelow(t, r.path("personal"))[c.at]; here != c.has {
@@ -74,7 +76,7 @@ func TestDecision39WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 			}
 			c.back(r)
 			r.someLooks(4)
-			if sent := r.sentOf(); sent[c.at] != c.has || len(r.errs) > 0 || filesBelow(t, r.path("personal"))[c.at] != c.has {
+			if sent := r.sentOf(); sent[c.at] != c.has || !r.removes(c.gone) || len(r.errs) > 0 || filesBelow(t, r.path("personal"))[c.at] != c.has {
 				t.Errorf("it did not come back: sent %v; %q; %s", sent, r.errs, r.statusLines())
 			}
 		})

@@ -109,7 +109,7 @@ func (e *env) nextSyncer(remembers Unpublished) {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	s.now, s.confirmAge, s.unsureAge, s.groupWait, s.retryAfter = was.now, was.confirmAge, was.unsureAge, was.groupWait, was.retryAfter
+	s.now, s.confirmAge, s.unsureAge, s.groupWait, s.retryAfter, s.margin = was.now, was.confirmAge, was.unsureAge, was.groupWait, was.retryAfter, was.margin
 	e.syncer = s
 }
 

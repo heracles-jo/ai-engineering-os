@@ -401,7 +401,7 @@ func TestAnotherCaseOfItsNameWithASecondNameWhereItWaits(t *testing.T) {
 // What it costs that a file that waits, and that no look saw before, may be the one that is gone (limit 29
 // of ADR-037): in the interval in which its user saved it by a rename, or a directory with it could be listed
 // again, a file that is removed is asked about, and one that was saved by a rename and has another name as well.
-// After a start that is so only of the directory: of that the record says that nobody could see it. A plain
+// After a start it is so of a file that was touched since the record was written (owner decision 44). A plain
 // new name, a save and a new file are never asked about. One command ends each question, and what is removed
 // two looks later is not asked about.
 func TestWhatNoLookSawMayBeWhatIsGone(t *testing.T) {
@@ -456,10 +456,7 @@ func TestWhatNoLookSawMayBeWhatIsGone(t *testing.T) {
 						r.restart()
 					}
 					r.looks(4)
-					var want []string
-					if opened || !anew {
-						want = c.asks
-					}
+					want := c.asks
 					if asked := slices.Sorted(maps.Keys(r.ledger(r.personal).Uncertain)); !slices.Equal(asked, want) {
 						t.Errorf("asked about %q, not %q; %s", asked, want, r.statusLines())
 					}

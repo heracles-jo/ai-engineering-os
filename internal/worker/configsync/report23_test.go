@@ -899,14 +899,12 @@ func TestReport23AMoveAndALookThatFails(t *testing.T) {
 	}
 }
 
-// What that cure does not reach, and what is NOT ACCEPTED: the look that sees the move cannot write
-// its record, and the Worker is started anew before another look can. Nothing remembers the move
-// then, as if no look had come by, and the removal of the old name goes out alone. Main does the
-// same. Owner decision 38 leaves a removal that spreads because the record was not written out of
-// what it accepts, by name, and the limits that are accepted speak of a move while the Worker is
-// off. The owner has been asked. Until they answer, these rows say what happens, not what is right:
-// one that changes is to be read beside that answer, not beside this test.
-func TestNotAcceptedAMoveThatNoRecordTellsOfBeforeAStart(t *testing.T) {
+// What that cure does not reach: the look that sees the move cannot write its record, and the Worker is
+// started anew before another look can. Nothing remembers the move then, as if no look had come by, and on
+// main the removal of the old name goes out alone; here too, until owner decision 44. Now the first look
+// after the start goes by the inode change time of what waits, and the removal waits for the user. (More
+// histories, and every way out: TestDecision44ARemovalThatNoRecordTellsOfWaits.)
+func TestDecision44AMoveThatNoRecordTellsOfBeforeAStart(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	for _, edited := range []bool{false, true} {
@@ -947,15 +945,8 @@ func TestNotAcceptedAMoveThatNoRecordTellsOfBeforeAStart(t *testing.T) {
 						t.Errorf("%s went out", p)
 					}
 				}
-				if alone != start || l.marks("q.md") == start || !l.Held["h.md"] {
+				if alone || !l.marks("q.md") || !l.Held["h.md"] {
 					t.Errorf("the removal went alone: %v, q.md is asked about: %v; %s", alone, l.marks("q.md"), r.statusLines())
-				}
-				if !start {
-					return
-				}
-				r.mv("h.md", "q.md") // the way back
-				if r.someLooks(6); r.sentOf()["q.md"] != text {
-					t.Errorf("q.md does not come back: %q; %s", r.sentOf()["q.md"], r.statusLines())
 				}
 			})
 		}

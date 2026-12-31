@@ -23,12 +23,10 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 	t.Parallel()
 	const (
 		renamed1 = "decision 38, 2 (1)"                   // a waiting file has a wholly different name: it goes out as a new one
-		removal2 = "decision 38, 2 (2), and 39, 1"        // moved to a waiting name: the removal of the old name goes out
 		item20   = "decision 36, 2-2"                     // moved to a name that is in conflict: the same
 		case20   = "decision 42, 4 (walk 762280)"         // the name is another PC's in another case: the same on main
 		theirs3  = "decision 38, 2 (3)"                   // both changed it, its case is changed, --theirs, another PC removes it: it goes out
 		copied2  = "decision 39, row 2"                   // copied over a waiting name, and removed: the removal goes out
-		off3     = "decision 39, row 3"                   // moved below a marked directory and written while the Worker is off: the same
 		here5    = "decision 39 and its amendment, row 5" // as theirs3, and it is removed on this PC
 		mine6    = "decision 39's amendment, row 6"
 		link7    = "decision 39's amendment, row 7"
@@ -38,7 +36,9 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 		below11  = "decision 39's amendment, row 11"
 		closed   = "closed"
 		closed38 = closed + "; decision 38, 2 (2), and 39, 1, accepted for a time that the removal went out"
-		twin42   = "decision 42, 2 (limit 28 (k))" // worse than main, which sends the content of the new name too
+		// Accepted for a time too (decision 38, 2 (2); 39, row 3; 42, 2), and closed by decision 44: moved while the
+		// Worker is off, the removal went out.
+		closed44 = closed + "; decision 44"
 	)
 	type files = map[string]string
 	held := func(r *row23) { r.wr("h.md", "HELD\n"); r.peer("q.md", "Q\n"); r.looks(3) }
@@ -155,8 +155,8 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 		{"the same, and D can be listed", closed, "", true, func(r *row23) { cased(r, 0o755) }, nil, files{"h.md": "HELD\n", "d/h.md/s.md": "HELD 2\n"}},
 
 		// (2), limit 28. Which file the Worker cannot tell: it was off and remembers none, or it has just put
-		// the file and no look saw it at the old name (the last (f)). Of any other it asks: what waits and
-		// is a file that its last look did not see may be the one that is gone.
+		// the file and no look saw it at the old name (the last (f)). Of each it asks: what waits and is a file
+		// that its last look did not see, or that was touched since the record was written, may be the one that is gone.
 		{"28 (a): moved and saved by a rename, between two looks", closed38, "", false, func(r *row23) {
 			held(r)
 			r.mv("q.md", "h.md")
@@ -170,7 +170,7 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.looks(1)
 			rm(r, "q.md")
 		}, nil, files{"h.md": "Q\nmore\n"}},
-		{"28 (a): the same, all of it while the Worker is off", removal2, "BL-318", false, func(r *row23) {
+		{"28 (a): the same, all of it while the Worker is off", closed44, "", false, func(r *row23) {
 			held(r)
 			r.mv("q.md", "h.md")
 			saveByRename(r.t, r.path("personal/h.md"), "Q\nmore\n")
@@ -178,7 +178,7 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.restart()
 			r.looks(1)
 			rm(r, "q.md")
-		}, files{}, files{"h.md": "Q\nmore\n"}},
+		}, nil, files{"h.md": "Q\nmore\n"}},
 		{"28 (a): moved to another case of a waiting name whose file is taken away, and saved by a rename", closed, "", true, func(r *row23) {
 			r.held("k.md")
 			r.peer("q.md", "Q\n")
@@ -199,8 +199,8 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			saveByRename(r.t, r.path("personal/U.md"), "Q\nmore\n")
 		}, nil, files{"U.md": "Q\nmore\n"}},
 		{"28 (a): moved and written in place, between two looks", closed, "", false, func(r *row23) { held(r); r.mv("q.md", "h.md"); appendTo(r, "h.md", "more\n") }, nil, files{"h.md": "Q\nmore\n"}},
-		{"28 (a): moved and written, while the Worker is off", removal2, "BL-318", false, func(r *row23) { held(r); r.mv("q.md", "h.md"); appendTo(r, "h.md", "more\n"); r.restart() }, files{}, files{"h.md": "Q\nmore\n"}},
-		{"28 (b): moved to a name that waited before, while the Worker is off", removal2, "BL-318", false, func(r *row23) { held(r); r.mv("q.md", "h.md"); r.restart() }, files{}, files{"h.md": "Q\n"}},
+		{"28 (a): moved and written, while the Worker is off", closed44, "", false, func(r *row23) { held(r); r.mv("q.md", "h.md"); appendTo(r, "h.md", "more\n"); r.restart() }, nil, files{"h.md": "Q\nmore\n"}},
+		{"28 (b): moved to a name that waited before, while the Worker is off", closed44, "", false, func(r *row23) { held(r); r.mv("q.md", "h.md"); r.restart() }, nil, files{"h.md": "Q\n"}},
 		{"28 (b): the same while it runs", closed, "", false, func(r *row23) { held(r); r.mv("q.md", "h.md") }, nil, files{"h.md": "Q\n"}},
 		{"28 (c): saved by a rename and moved, between two looks", closed38, "", false, func(r *row23) {
 			held(r)
@@ -224,12 +224,12 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.cmd("mine", "q.md")
 			r.mv("q.md", "h.md")
 		}, nil, files{"h.md": "HELD 2\n", "h2.md": "HELD 2\n"}},
-		{"28 (g): moved below a marked directory and written, while the Worker is off", off3, "BL-318", false, func(r *row23) {
+		{"28 (g): moved below a marked directory and written, while the Worker is off", closed44, "", false, func(r *row23) {
 			below(r)
 			r.mv("q.md", "u/q.md")
 			appendTo(r, "u/q.md", "more\n")
 			r.restart()
-		}, files{}, files{"u/q.md": "Q\nmore\n", "u/x.md": "HELD\n"}},
+		}, nil, files{"u/q.md": "Q\nmore\n", "u/x.md": "HELD\n"}},
 		{"28 (g): moved there while it is off, and not written", closed, "", false, func(r *row23) { below(r); r.mv("q.md", "u/q.md"); r.restart() }, nil, files{"u/q.md": "Q\n"}},
 		{"28 (g): moved there and saved by a rename, while it runs", closed, "", false, func(r *row23) {
 			below(r)
@@ -343,13 +343,13 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 		{"28 (j): it was elsewhere as a look came by, and a file stood at its name (866927)", closed, "", false, func(r *row23) { away(r) }, nil, files{"m/s.md": "Q\nmore\n"}},
 		{"28 (j): that, and the Worker was started anew", closed, "", false, func(r *row23) { away(r); r.restart() }, nil, files{"m/s.md": "Q\nmore\n"}},
 		{"28 (j): the same, over another case of what waits", closed, "", true, func(r *row23) { r.wr("m/S.md", "HELD 2\n"); opened(r, 0, "m/S.md") }, nil, files{"m/S.md": "Q\nmore\n", "m/s.md": "HELD\n"}},
-		{"28 (k): moved over another case of what waits, while the Worker is off", twin42, "BL-296", true, func(r *row23) {
+		{"28 (k): moved over another case of what waits, while the Worker is off", closed44, "", true, func(r *row23) {
 			held(r)
 			r.wr("H.md", "HELD 2\n")
 			r.looks(2)
 			r.mv("q.md", "H.md")
 			r.restart()
-		}, files{}, files{"h.md": "HELD\n", "H.md": "Q\n"}},
+		}, nil, files{"h.md": "HELD\n", "H.md": "Q\n"}},
 		{"28 (k): the same while it runs", closed, "", true, func(r *row23) { held(r); r.wr("H.md", "HELD 2\n"); r.looks(2); r.mv("q.md", "H.md") }, nil, files{"h.md": "HELD\n", "H.md": "Q\n"}},
 		{"28 (l): a new file, moved over what waits before it could be sent, and the Worker was started anew", closed, "", false, func(r *row23) {
 			held(r)

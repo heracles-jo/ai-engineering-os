@@ -55,8 +55,8 @@ func (r *row23) becameOf(p, to string) unseenIs {
 	return unseenAlone
 }
 
-// TestAFileThatMovesWhileItsRevisionIsSent: 108 states. After a start only the record is there to go by, and ten of
-// them are alone, unasked, as on main: accepted for a time (limit 28 (m) of ADR-037, owner decision 42, 2; BL-296). What could not be sent
+// TestAFileThatMovesWhileItsRevisionIsSent: 108 states, none of them alone. (After a start ten were, limit 28 (m) of
+// ADR-037, accepted for a time by owner decision 42, 2, until decision 44: the change times tell.) What could not be sent
 // before it moved is not sent any more (ADR-037 B), so the others never have it; what it was renamed from they have.
 func TestAFileThatMovesWhileItsRevisionIsSent(t *testing.T) {
 	t.Parallel()
@@ -127,11 +127,8 @@ func TestAFileThatMovesWhileItsRevisionIsSent(t *testing.T) {
 							}
 							r.looks(5)
 							want := unseenAsks
-							switch {
-							case to == "k.md":
+							if to == "k.md" {
 								want = unseenBoth
-							case to == "h.md" && start && when != "while it is sent": // (that look had asked before the start)
-								want = unseenAlone
 							}
 							wants := map[string]unseenIs{n: want}
 							if when == "it could not be sent yet" && n == "n.md" && to != "k.md" {
@@ -311,7 +308,7 @@ func TestEveryWayANameComesToBeOfTheRevisionUnseen(t *testing.T) {
 			r.failsAfterItPut()
 			act()
 		}},
-		{"nobody could look into its directory since the start", func(r *row23, act func()) {
+		{shutSince, func(r *row23, act func()) {
 			r.peer("n.md", "N\n", "o.md", "O\n", "d/n.md", "N\n")
 			r.looks(3)
 			r.sh("d", 0o300)
@@ -344,7 +341,7 @@ func TestEveryWayANameComesToBeOfTheRevisionUnseen(t *testing.T) {
 					r.looks(3)
 				}
 				n := "n.md"
-				if way.name == "nobody could look into its directory since the start" {
+				if way.name == shutSince {
 					n = "d/n.md"
 				}
 				done := false
@@ -384,6 +381,14 @@ func TestEveryWayANameComesToBeOfTheRevisionUnseen(t *testing.T) {
 					// to go by. It is a price as well, and as short as the rest of that look: limit 29 of ADR-037.
 					want = unseenAsks
 				}
+				if way.name == shutSince && what.to == "" {
+					// The file was in it at the last look that could tell, before the start: what waits may be it.
+					want = unseenAsks
+				}
+				if way.name == theFirstLook && what.to == "k.md" {
+					// A file that came to be here in the first look of all: nothing says that it is no copy.
+					want = unseenAsks
+				}
 				if is := r.becameOf(n, what.to); is != want {
 					t.Errorf("%s: %s, not %s; %s", n, is, want, r.statusLines())
 				}
@@ -409,17 +414,16 @@ func (r *row23) failsAfterItPut() {
 	r.syncer.fault, r.syncer.observe = nil, nil
 }
 
-// What that rule does not reach, and what NOBODY HAS ACCEPTED: limit 28 (neo) and (deo) of ADR-037. Another PC's
-// p.md is put here, and before any look has seen it at its name it is moved onto h.md, which waits. These rows say
-// what happens then, not what is right. In none of them is anything lost here: h.md is whole and held.
+// What that rule did not reach: limit 28 (neo) and (deo) of ADR-037. Another PC's p.md is put here, and before any look
+// has seen it at its name it is moved onto h.md, which waits. In all of these rows the removal of p.md waits for the
+// user, and h.md is whole and held. Until owner decision 44 it went out in two of them:
 //
-// With a copy at a new name, the removal of p.md goes out with the copy: only the content tells where the file went.
-// Without the copy it is asked about. (The record that could not be written is one of the ways there; owner decision
-// 38 leaves a removal that spreads because of it out of what it accepts.)
+// With a copy at a new name it went out with the copy: only the content told where the file went. Now a copy that was
+// made since tells nothing, and goes out as the new file that it is.
 //
-// Without a copy the removal goes out alone, if the move comes after that same look listed the directory and before
-// it read h.md: the look saw the name of p.md, not the file.
-func TestNotAcceptedAMoveOfAFileThatNoLookSawAtItsName(t *testing.T) {
+// Without a copy it went out alone, if the move came after that same look listed the directory and before it read
+// h.md: the look saw the name of p.md, not the file. Now that is no sighting of it.
+func TestDecision44AMoveOfAFileThatNoLookSawAtItsName(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	const unread, unwritten, meanwhile = "a file could not be read after it was put there", "the record could not be written after it was put there", "moved before the look saw it"
@@ -427,9 +431,6 @@ func TestNotAcceptedAMoveOfAFileThatNoLookSawAtItsName(t *testing.T) {
 	for _, when := range []string{unread, unwritten, meanwhile, listed} {
 		for _, copied := range []bool{false, true} {
 			for _, saved := range []string{"", "in place", "by a rename"} {
-				if when == listed && copied {
-					continue
-				}
 				name := when + map[bool]string{false: "", true: ", a copy"}[copied]
 				if saved != "" {
 					name += ", saved " + saved
@@ -502,18 +503,22 @@ func TestNotAcceptedAMoveOfAFileThatNoLookSawAtItsName(t *testing.T) {
 					if at := r.sentWith("nobody else"); len(at) > 0 {
 						t.Errorf("what was saved after the move is out, at %v", at)
 					}
-					goes := copied || when == listed
-					if r.removes("p.md") != goes || r.asks("p.md") == goes {
+					if r.removes("p.md") || !r.asks("p.md") {
 						t.Fatalf("p.md removed %v, asked about %v; %s", r.removes("p.md"), r.asks("p.md"), r.statusLines())
 					}
 					if copied && r.sentOf()["x.md"] != "P\n" {
 						t.Errorf("the others do not have the copy: %v", r.sentOf())
 					}
-					if goes {
-						r.mv("h.md", "p.md") // the way back
-						if r.looks(6); r.sentOf()["p.md"] != text {
-							t.Errorf("p.md does not come back: %q; %s", r.sentOf()["p.md"], r.statusLines())
+					if r.cmd("mine", "p.md"); saved != "" { // both ends of the question, each in some of the rows
+						r.looks(3)
+						if !r.removes("p.md") || r.asks("p.md") || len(r.errs) > 0 {
+							t.Errorf("--mine does not send the removal: %q; %s", r.errs, r.statusLines())
 						}
+						return
+					}
+					r.mv("h.md", "p.md")
+					if r.looks(4); r.filesOf(r.personal)["p.md"] != text || r.asks("p.md") {
+						t.Errorf("p.md does not come back: %q; %s", r.filesOf(r.personal)["p.md"], r.statusLines())
 					}
 				})
 			}
@@ -602,5 +607,6 @@ const (
 	theirsAfterRemoved = "--theirs put it back that this PC had removed"
 	failedAsItMoved    = "it moved as the sending failed"
 	notSentYet         = "not sent yet, and looks in between"
+	shutSince          = "nobody could look into its directory since the start"
 	theFirstLook       = "the first look of this PC put it there"
 )

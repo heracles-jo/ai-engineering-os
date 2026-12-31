@@ -341,6 +341,7 @@ type walk29 struct {
 	// Q! : seen in place by the look before, moved from there, and a look has written that
 	seen, moved, said bool
 	anew              bool            // Q! was seen in place, and is another file since: saved by a rename
+	fresh             bool            // the Worker was started anew, and no look has ended since
 	dim               bool            // it was moved into a directory that nobody could list, and no look that wrote its record has come by since
 	plain             bool            // and it could be listed again before one had: it has an ordinary new name
 	own               bool            // and what waits is at the name it got there: asked about also where the directory can be listed again
@@ -887,6 +888,11 @@ func (w *walk29) look(how string, n int) {
 	if stopped {
 		w.starts()
 	} else if ended {
+		if _, other := after["q.md"]; w.fresh && other && !inQ && w.moved && !w.said {
+			w.moved = false
+			w.counts[asOther]++
+		}
+		w.fresh = false
 		w.seen, w.anew = inQ && strings.Contains(after["q.md"], "Q!") && w.inPlace("q.md"), false
 		w.listed, w.closed, w.had = map[string]bool{}, map[string]bool{}, map[string]bool{}
 		for p := range after {
@@ -915,11 +921,32 @@ const (
 	cameDir29 = "--mine, and a directory has come to the name: it lets go of nothing in there"
 )
 
-// starts: it is another Worker now, which remembers nothing.
+const (
+	asWritten = "not asked: the record was written after Q! was moved, by what did not look, and another Worker looks first" // limit 28 (b)
+	asOther   = "not asked: another file is at the old name of Q! when another Worker looks first"                           // limit 28
+)
+
+// starts: it is another Worker now, which remembers nothing. It has the record, and the inode change
+// times tell what was moved since that was written. So it cannot tell only of a move after which
+// something wrote the record that did not look: a command, or a look before it came to its survey.
 func (w *walk29) starts() {
-	if w.seen, w.anew = false, false; !w.said {
+	if w.seen, w.anew, w.fresh = false, false, true; !w.said && w.moved && !w.newer("Q!") {
 		w.moved = false
+		w.counts[asWritten]++
 	}
+}
+
+// newer says that the file with text was touched when the record was there already as it is now.
+func (w *walk29) newer(text string) (is bool) {
+	written, err := writtenAt(filepath.Join(w.stateDir, "config", w.personal.ID))
+	must23(w.t, err)
+	w.open(func() {
+		for _, at := range w.at(text) {
+			info, err := os.Lstat(w.path("personal/" + at))
+			is = is || err == nil && !sooner(stampOf(info).changed, textOf(written, 0))
+		}
+	})
+	return is
 }
 
 // moves says what the next look can know of Q!, which was moved to the name b, where there was
@@ -931,7 +958,7 @@ func (w *walk29) starts() {
 // becomes of the file, and whoever looks. In a directory that nobody can list nobody sees it, and
 // whoever looks while that is so says it. At any other name that waits only a Worker can tell that
 // has seen the file at its old name (own): whatever waits there and is a file that its last look did not see
-// may be it, however it was saved. Another Worker cannot: that is limit 28 of ADR-037.
+// may be it, however it was saved. So can another Worker that looks for the first time (starts).
 func (w *walk29) moves(b string, any, shut bool) {
 	w.plain = false
 	waits, _ := w.shown()
@@ -959,7 +986,7 @@ func (w *walk29) moves(b string, any, shut bool) {
 		w.moved, w.said = true, true
 	case shut && (w.seen || w.anew):
 		w.moved, w.said, w.dim, w.own = true, true, true, own
-	case own && (w.seen || w.anew):
+	case own && (w.seen || w.anew || w.fresh):
 		w.moved, w.said = true, false
 	}
 }

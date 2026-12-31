@@ -23,11 +23,8 @@ var movedToWhatWaits = map[string]struct {
 	// with is the file to is another name of, which has to be added too.
 	with string
 	root bool // as root nothing is hidden, and the row is none
-	// known says that the name to was held already: what was moved there
-	// while the Worker did not run cannot be told from what was there before.
-	known bool
 }{
-	"onto a held name": {known: true,
+	"onto a held name": {
 		first: func(e *env) error { e.write("personal/h.md", "held\n"); return nil },
 		move:  func(e *env) error { return os.Rename(e.path("personal/q.md"), e.path("personal/h.md")) }, to: "h.md"},
 	"onto the other case of a held name": {
@@ -124,12 +121,6 @@ func TestR21ARemovalWaitsForWhereTheFileIsHeld(t *testing.T) {
 						t.Fatal(err)
 					}
 					e.looks(4)
-					if c.known && how == "moved in the first look after a start" { // a limit (ADR-037, limit 28)
-						if n, why := len(e.plane.published), e.unsynced(); n != 1 || why["q.md"] != "" || why[c.to] != Held {
-							t.Errorf("%d revisions, the status says %v", n, why)
-						}
-						return
-					}
 					e.nothingPublished()
 					if why := e.unsynced(); !e.ledger(e.personal).marks("q.md") || why[c.to] != Held {
 						t.Fatalf("the status says %v", why)

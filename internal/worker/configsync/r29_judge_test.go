@@ -37,7 +37,7 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 		}
 		change(&l)
 		must23(w.t, l.save(w.recordsOf(w.personal)))
-		w.restart()
+		w.forgets(w.personal) // or the Worker would hold back by the change times what the record does not tell of
 	}
 	forgets := func(names ...string) func(w *walk29) {
 		return func(w *walk29) {
@@ -58,7 +58,7 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 	// What these histories begin with is that a name waits by another case of it.
 	apart := []string{"another case of one", "marked name", "a word of its own", "held itself", "(1145)", "(1778)", "(5256)", "(60935)", "(108999)"}
 	nothing := func(*walk29) {}
-	forgetsAll := func(w *walk29) { w.restart() } // and the walk is not told
+	forgetsAll := func(w *walk29) { w.forgets(w.personal) } // and the walk is not told
 	second := []step29{is("start", "m", "", 0), is("chmod", "m", "", 0o755), is("look", "", "", 0), is("ln", "S3!", "m/l.md", 0), is("add", "all", "", 0)}
 	link := []step29{is("start", "m", "", 0), is("ln", "S3!", "", 0), is("mv", "Q!", "m/s.md", 0), is("look", "", "", 0), is("look", "", "", 0),
 		is("mv", "S3!", "m/S.md", 0), is("theirs", "that", "", 0), is("chmod", "m", "", 0o755), is("look", "", "", 0), is("look", "", "", 0)}
@@ -246,8 +246,9 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 
 // A file that was moved over one that waits, whether a look has seen it since it was saved, or its editor
 // saved it by a rename and it was moved before a look came by (walk 409369: until 2026-12-31 that was
-// limit 28 (c) of ADR-037, and the walks did not ask): its removal does not go alone, and where the Worker
-// forgets the file, the walk says that q.md went.
+// limit 28 (c) of ADR-037, and the walks did not ask): its removal does not go alone, also where another Worker
+// looks first (until owner decision 44 that was 28 (a) and (b)), and where that one takes no file for newer than
+// its record, the walk says that q.md went.
 func TestTheWalksAskOfAFileThatALookHasSeen(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
@@ -263,9 +264,10 @@ func TestTheWalksAskOfAFileThatALookHasSeen(t *testing.T) {
 		{"saved in place, and moved", []step29{inPlace, moved}},
 		{"moved, and saved in place", []step29{moved, inPlace}},
 	} {
-		for _, forgets := range []bool{false, true} {
-			t.Run(flat(c.name)+map[bool]string{false: "", true: ", and the Worker forgets"}[forgets], func(t *testing.T) {
+		for _, then := range []string{"", ", and another Worker", ", and the Worker forgets"} {
+			t.Run(flat(c.name)+then, func(t *testing.T) {
 				t.Parallel()
+				forgets := strings.HasSuffix(then, "forgets")
 				w := start29(t, false)
 				for _, s := range c.steps {
 					// The files that a save replaces stay open, so that none gets the number of one
@@ -276,7 +278,9 @@ func TestTheWalksAskOfAFileThatALookHasSeen(t *testing.T) {
 					w.step(s)
 				}
 				if forgets {
-					w.restart() // and the walk is not told
+					w.forgets(w.personal) // and the walk is not told
+				} else if then != "" {
+					w.step(step29{"restart", "", "", 0})
 				}
 				for range 4 {
 					w.look("", 0)
@@ -460,29 +464,33 @@ func TestTheWalksCallNothingNewThatNoLookCouldSee(t *testing.T) {
 	}
 }
 
-// Moved over what waited and saved by a rename, and another Worker looks first: that is limit 28 (a) of
-// ADR-037. The walks let it off, and only that (the rows of the test above that are saved).
+// Moved over what waited, and another Worker looks first, which cannot tell: a command wrote the record in between,
+// or another file is at the old name (limit 28 of ADR-037). The walks let that off, and count it by its name.
 func TestTheWalksLetOffAMoveThatNoLookCanTell(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	moved, saved, look := step29{"mv", "Q!", "h.md", 0}, step29{"save", "Q!", "by rename", 0}, step29{"look", "", "", 0}
 	file, gone, again := step29{"put", "q.md", "new", 0}, step29{"rm", "q.md", "", 0}, step29{"restart", "", "", 0}
-	for name, steps := range map[string][]step29{
-		"nothing is at the old name": {moved, saved, again},
-		"another file is":            {moved, saved, file, again, look, gone},
+	add := step29{"add", "", "", 0} // d/h.md, which waits as well
+	for name, c := range map[string]struct {
+		steps []step29
+		as    string
+	}{
+		"a command wrote the record": {[]step29{moved, saved, add, again}, asWritten},
+		"another file is":            {[]step29{moved, saved, file, again, look, gone}, asOther},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := start29(t, false)
 			w.look("", 0)
-			for _, s := range steps {
+			for _, s := range c.steps {
 				w.step(s)
 			}
 			for range 7 {
 				w.look("", 0)
 			}
-			if sent := w.sentOf(); sent == nil || sent["q.md"] != "" || len(w.found) > 0 {
-				t.Errorf("sent %v, found %q; %s", sent, w.found, w.statusLines())
+			if sent := w.sentOf(); sent == nil || sent["q.md"] != "" || len(w.found) > 0 || w.counts[c.as] != 1 {
+				t.Errorf("sent %v, found %q, counts %v\n%s", sent, w.found, w.counts, strings.Join(w.log, "\n"))
 			}
 		})
 	}

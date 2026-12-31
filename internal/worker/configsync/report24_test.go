@@ -308,14 +308,9 @@ func TestReport24WhereAFileOfTheScopeMayBeMoved(t *testing.T) {
 	}
 	never := func(history) bool { return false }
 	always := func(history) bool { return true }
-	unread := func(h history) bool { return h.state == shut && h.saved == "" }
-	// Over a file that waited: the first look after a start remembers none. (Until 2026-12-31 also while it
-	// runs, where it was saved by a rename: that was accepted for a time, and is asked about now.)
-	over := func(h history) bool { return h.off }
-	// The same, where the record has what was at the name: the content tells an unchanged one.
-	overMarked := func(h history) bool { return h.off && (h.saved != "" || h.state == shut) }
-	// What waits by the mark above it has no word of its own: only the memory says when it came.
-	below := func(h history) bool { return h.off && (h.saved != "" || h.state == shut) }
+	// (Moved over a file that waits, or below a marked directory, while the Worker is off, it went out alone until
+	// owner decision 44: the change times tell the first look after a start. Those were 28 (a), (b) and (g).)
+	unread := func(h history) bool { return h.state == shut && h.saved == "" && !h.off }
 
 	marks := func(r *row23, p string) {
 		r.looks(2)
@@ -339,13 +334,13 @@ func TestReport24WhereAFileOfTheScopeMayBeMoved(t *testing.T) {
 		by    string
 		goes  func(h history) bool
 	}{
-		{"over a held file", nil, held, nil, nil, "h.md", "28 (a), (b)", over},
+		{"over a held file", nil, held, nil, nil, "h.md", "", never},
 		{"beside a held file", nil, held, nil, nil, "H.md", "", never},
-		{"where a held file was", nil, held, func(r *row23) { r.rm("h.md") }, nil, "h.md", "28 (a), (b)", over},
+		{"where a held file was", nil, held, func(r *row23) { r.rm("h.md") }, nil, "h.md", "", never},
 		{"to another case of where a held file was", nil, held, func(r *row23) { r.rm("h.md") }, nil, "H.md", "", never},
 		{"into a directory made where a held file was", nil, held, func(r *row23) { r.rm("h.md"); r.mkdir("h.md") }, nil, "h.md/q.md", "", never},
 		{"into a held directory that a look has listed", nil, func(r *row23) { cannot("m")(r); r.peer(); r.looks(2); r.sh("m", 0o755) }, nil, nil, "m/q.md", "20", unread},
-		{"over a held file in one", nil, func(r *row23) { cannot("m")(r); r.peer(); r.looks(2); r.sh("m", 0o755) }, nil, nil, "m/s.md", "28 (a), (b)", over},
+		{"over a held file in one", nil, func(r *row23) { cannot("m")(r); r.peer(); r.looks(2); r.sh("m", 0o755) }, nil, nil, "m/s.md", "", never},
 		{"into a directory that can be listed again", nil, cannot("m"), opens("m"), nil, "m/q.md", "", never},
 		{"over what waited in one", nil, cannot("m"), opens("m"), nil, "m/s.md", "", never},
 		{"deeper into one", nil, cannot("m"), opens("m"), nil, "m/e/q.md", "", never},
@@ -356,13 +351,13 @@ func TestReport24WhereAFileOfTheScopeMayBeMoved(t *testing.T) {
 		{"to an empty marked name", nil, func(r *row23) { r.peer(); marks(r, "u.md") }, nil, nil, "u.md", "", never},
 		{"to another case of one", nil, func(r *row23) { r.peer(); marks(r, "u.md") }, nil, nil, "U.md", "", never},
 		{"into a directory of one", nil, func(r *row23) { r.peer(); marks(r, "u.md") }, nil, nil, "u.md/q.md", "", never},
-		{"over a marked file", nil, func(r *row23) { r.wr("u.md", "HELD\n"); r.peer(); marks(r, "u.md") }, nil, nil, "u.md", "28 (a)", overMarked},
+		{"over a marked file", nil, func(r *row23) { r.wr("u.md", "HELD\n"); r.peer(); marks(r, "u.md") }, nil, nil, "u.md", "", never},
 		{"beside a marked file", nil, func(r *row23) { r.wr("u.md", "HELD\n"); r.peer(); marks(r, "u.md") }, nil, nil, "U.md", "", never},
-		{"where a marked file was", nil, func(r *row23) { r.wr("u.md", "HELD\n"); r.peer(); marks(r, "u.md") }, func(r *row23) { r.rm("u.md") }, nil, "u.md", "28 (a)", overMarked},
-		{"into a marked directory", nil, func(r *row23) { r.wr("u/x.md", "HELD\n"); r.peer(); marks(r, "u") }, nil, nil, "u/q.md", "28 (g)", below},
-		{"over a file in one", nil, func(r *row23) { r.wr("u/x.md", "HELD\n"); r.peer(); marks(r, "u") }, nil, nil, "u/x.md", "28 (a), (b)", over},
+		{"where a marked file was", nil, func(r *row23) { r.wr("u.md", "HELD\n"); r.peer(); marks(r, "u.md") }, func(r *row23) { r.rm("u.md") }, nil, "u.md", "", never},
+		{"into a marked directory", nil, func(r *row23) { r.wr("u/x.md", "HELD\n"); r.peer(); marks(r, "u") }, nil, nil, "u/q.md", "", never},
+		{"over a file in one", nil, func(r *row23) { r.wr("u/x.md", "HELD\n"); r.peer(); marks(r, "u") }, nil, nil, "u/x.md", "", never},
 		{"into another case of one", nil, func(r *row23) { r.wr("u/x.md", "HELD\n"); r.peer(); marks(r, "u") }, nil, nil, "U/q.md", "", never},
-		{"into a marked directory that can be listed again", nil, func(r *row23) { cannot("u")(r); r.peer(); marks(r, "u") }, opens("u"), nil, "u/q.md", "28 (g)", below},
+		{"into a marked directory that can be listed again", nil, func(r *row23) { cannot("u")(r); r.peer(); marks(r, "u") }, opens("u"), nil, "u/q.md", "", never},
 		{"over a file that another PC removed and this one changed", nil, func(r *row23) { r.conflict("c.md") }, nil, nil, "c.md", "20", always},
 		{"beside one", nil, func(r *row23) { r.conflict("c.md") }, nil, nil, "C.md", "", never},
 		{"into a directory made where one was", nil, func(r *row23) { r.conflict("c.md") }, func(r *row23) { r.rm("c.md") }, nil, "c.md/q.md", "", never},

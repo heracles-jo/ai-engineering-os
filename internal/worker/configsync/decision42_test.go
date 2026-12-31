@@ -130,7 +130,8 @@ func (e *env) filesOf(sc *Scope) map[string]string {
 
 // What owner decision 42, 2 and 4, accepts for a time, in its exact histories: what the user has is here,
 // whole, a change of it that was never published too; the status names it; and it comes to the others by the
-// steps of RECOVERY.md.
+// steps of RECOVERY.md. The removal in 28 (k) and 28 (m) is held back since owner decision 44: the others keep the
+// file under its old name until its user says so, and the same steps lead out.
 func TestDecision42WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
@@ -142,6 +143,7 @@ func TestDecision42WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 		do    func(r *row23)
 		says  string   // of at, in the status
 		adds  []string // what 'config add' names; nil: a name that is free is given, with no command
+		asks  bool     // the removal waits for the user
 	}
 	var scenes []scene
 	for how, save := range map[string]func(r *row23, p string){
@@ -160,7 +162,7 @@ func TestDecision42WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 				r.mv("q.md", over[1])
 				save(r, over[1])
 				r.restart()
-			}, whyHeld, nil}) // (with 'config add': TestDecision42TheWaysOutBesideATwin)
+			}, whyHeld, nil, true}) // (with 'config add': TestDecision42TheWaysOutBesideATwin)
 		}
 		// Limit 28 (m)
 		for _, file := range []string{"a new file, sent", "a file, renamed and sent", "a file, changed and sent", "a file, renamed, and that was not sent", "a file, changed, and that was not sent"} {
@@ -189,7 +191,7 @@ func TestDecision42WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 				r.mv(n, "h.md")
 				save(r, "h.md")
 				r.restart()
-			}, whyHeld, []string{"h.md"}})
+			}, whyHeld, []string{"h.md"}, true})
 		}
 		// Limit 28 (n)
 		scenes = append(scenes, scene{"28 (n): --theirs put back what this PC had removed, moved over what waits" + how, false, "q.md", "h.md", func(r *row23) {
@@ -202,7 +204,7 @@ func TestDecision42WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 			r.cmd("theirs", "q.md")
 			r.mv("q.md", "h.md")
 			save(r, "h.md")
-		}, whyHeld, []string{"h.md"}})
+		}, whyHeld, []string{"h.md"}, false})
 		// Item 20, walk 762280
 		scenes = append(scenes, scene{"20: moved to a name that another PC has in another case" + how, false, "q.md", "d/h.md", func(r *row23) {
 			r.peer("q.md", "Q\n", "d/k.md", "K\n")
@@ -210,7 +212,7 @@ func TestDecision42WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 			r.peer("q.md", "Q\n", "d/k.md", "K\n", "d/H.md", "PEER\n")
 			r.mv("q.md", "d/h.md")
 			save(r, "d/h.md")
-		}, whyCase, nil})
+		}, whyCase, nil, false})
 	}
 	for _, c := range scenes {
 		for _, back := range []string{"config add", "a free name"} {
@@ -232,8 +234,8 @@ func TestDecision42WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 				there := func(p string) bool { _, is := r.filesOf(r.personal)[p]; return is }
 				was := there(c.gone)
 				r.someLooks(6)
-				if !was || there(c.gone) || slices.Contains(slices.Collect(maps.Values(r.filesOf(r.personal))), has) {
-					t.Fatalf("the limit is not as it was accepted: %s was there %v; there is %v; %s", c.gone, was, r.filesOf(r.personal), r.statusLines())
+				if !was || there(c.gone) != c.asks || r.asks(c.gone) != c.asks || there(c.at) || !c.asks && slices.Contains(slices.Collect(maps.Values(r.filesOf(r.personal))), has) {
+					t.Fatalf("it is not as it was decided: %s was there %v; there is %v; %s", c.gone, was, r.filesOf(r.personal), r.statusLines())
 				}
 				// It is here, whole, and the status names it.
 				if here := filesBelow(t, r.path("personal"))[c.at]; here != has {
@@ -251,7 +253,11 @@ func TestDecision42WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 					r.mv(c.at, at)
 				}
 				r.someLooks(5)
-				if sent := r.filesOf(r.personal); sent[at] != has || len(r.errs) > 0 || filesBelow(t, r.path("personal"))[at] != has {
+				if c.asks {
+					r.cmd("mine", c.gone)
+					r.someLooks(3)
+				}
+				if sent := r.filesOf(r.personal); sent[at] != has || there(c.gone) || len(r.errs) > 0 || filesBelow(t, r.path("personal"))[at] != has {
 					t.Errorf("it did not come back: the others have %v; %q; %s", sent, r.errs, r.statusLines())
 				}
 				if why, still := r.statusOf(r.personal).Unsynced[at]; still {
@@ -263,8 +269,9 @@ func TestDecision42WhatIsAcceptedIsHereAndComesBack(t *testing.T) {
 }
 
 // The same for limit 28 (k), where the file is beside another that waits by the same name but for its case, and a
-// revision holds one of the two. Each way that the refusal of 'config add' names, and the one that RECOVERY.md puts
-// first: what is here then, and what the others have. No revision has both names at any time, so that a PC whose volume
+// revision holds one of the two. The removal of the old name waits since owner decision 44, and goes with 'config
+// resolve --mine', or ends when the file is back. Each way that the refusal of 'config add' names, and the one that
+// RECOVERY.md puts first: what is here then, and what the others have. No revision has both names at any time, so that a PC whose volume
 // folds case gets a revision like any other.
 func TestDecision42TheWaysOutBesideATwin(t *testing.T) {
 	t.Parallel()
@@ -297,8 +304,15 @@ func TestDecision42TheWaysOutBesideATwin(t *testing.T) {
 						return has
 					}
 					has := here(at)
-					if has == "" || strings.HasPrefix(has, "HELD") || len(others()) != 0 || !r.ledger(r.personal).Held[twin] || !r.ledger(r.personal).Held[at] {
+					if has == "" || strings.HasPrefix(has, "HELD") || !maps.Equal(others(), map[string]string{"q.md": "Q\n"}) || !r.asks("q.md") ||
+						!r.ledger(r.personal).Held[twin] || !r.ledger(r.personal).Held[at] {
 						t.Fatalf("it does not begin so: %q here, there %v; %s", has, others(), r.statusLines())
+					}
+					if way != "its old name" {
+						r.cmd("mine", "q.md")
+						if r.looks(3); len(r.errs) > 0 || len(others()) != 0 || r.asks("q.md") {
+							t.Fatalf("%q; there %v; %s", r.errs, others(), r.statusLines())
+						}
 					}
 					sent := len(r.plane.published)
 					goes, stays := map[string]string{at: has}, "HELD\n" // what the others get, and what is here at twin
@@ -308,8 +322,14 @@ func TestDecision42TheWaysOutBesideATwin(t *testing.T) {
 						r.mkdir("free")
 						r.mv(at, "free/again.md")
 						goes = map[string]string{"free/again.md": has}
-					case "its old name":
+					case "its old name": // as it was that ends the question; else what it holds now is asked about
 						r.mv(at, "q.md")
+						if r.looks(3); r.asks("q.md") != (has != "Q\n") {
+							t.Fatalf("asked about %v; %s", r.asks("q.md"), r.statusLines())
+						}
+						if has != "Q\n" {
+							r.cmd("mine", "q.md")
+						}
 						goes = map[string]string{"q.md": has}
 					case "add alone is refused":
 						for range 2 {

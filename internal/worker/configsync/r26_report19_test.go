@@ -365,8 +365,9 @@ func TestR26ReportAMoveToWhatWaitsBelowAMark(t *testing.T) {
 // R19-H1, the last of sequence D: in the first look after a start the content tells
 // where a file went. One that does not go out (it waits below a mark, is in conflict or
 // refused, or nobody can tell whether it waits) says nothing of that, and no more does
-// a file of the revision that has it by a change. Where a new file does go out with it,
-// of whatever name, the other PCs have it, and the removal needs nobody.
+// a file of the revision that has it by a change. And where a new file does go out with it, of
+// whatever name, it was made since, so it is not the one that went (owner decision 44; one that was
+// renamed is: TestR24WhatIsKnownOfAFileThatIsGone): the others get it, and the removal waits.
 func TestR26ReportWhatWaitsBelowAMarkHidesNoMove(t *testing.T) {
 	t.Parallel()
 	for _, copied := range []string{"", "below the mark", "in conflict", "not to be told", "refused", "over z.md", "at copy.md", "at zz.md"} {
@@ -408,12 +409,11 @@ func TestR26ReportWhatWaitsBelowAMarkHidesNoMove(t *testing.T) {
 			}
 			e.restart()
 			e.someLooks(6)
-			goes := strings.HasPrefix(copied, "at ")
-			if got, sent := e.sentOf()["q.md"]; goes && (e.sentOf()[at] != "Q\n" || sent) || !goes && late != sent {
+			if got, sent := e.sentOf()["q.md"]; late != sent || late && copied != "over z.md" && e.sentOf()[at] != "Q\n" {
 				t.Errorf("%d revisions, the last %q (q.md %q)", len(e.plane.published), e.sentOf(), got)
 			}
-			if e.ledger(e.personal).marks("q.md") == goes {
-				t.Errorf("q.md waits for its user: %v, not sent %v", !goes, e.unsynced())
+			if !e.ledger(e.personal).marks("q.md") {
+				t.Errorf("q.md does not wait for its user, not sent %v", e.unsynced())
 			}
 		})
 	}
