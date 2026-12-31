@@ -667,7 +667,7 @@ func TestD31AFileKeepsItsPermissions(t *testing.T) {
 		return info.Mode()
 	}
 	for _, perm := range []fs.FileMode{0o600, 0o400, 0o666, 0o755 | fs.ModeSetuid} {
-		for _, how := range []string{"changed elsewhere", "changed here and there", "resolved", "taken back", "put back anew"} {
+		for _, how := range []string{"changed elsewhere", "changed here and there", "resolved", "taken back", "taken back from under one that was opened", "put back anew"} {
 			t.Run(fmt.Sprintf("%v/%s", perm, how), func(t *testing.T) {
 				t.Parallel()
 				e := newEnv(t)
@@ -697,10 +697,13 @@ func TestD31AFileKeepsItsPermissions(t *testing.T) {
 					if err := Resolve(context.Background(), e.stateDir, "k.md", false); err != nil {
 						t.Fatal(err)
 					}
-				case "taken back", "put back anew":
+				case "taken back", "taken back from under one that was opened", "put back anew":
 					want = base["k.md"]
 					e.failing("personal")
 					e.syncer.fault = func(step, p string) error {
+						if strings.HasSuffix(how, "opened") && step == "undo" && p == "k.md" {
+							return os.Chmod(e.path(here), 0o777)
+						}
 						if how == "put back anew" && step == "undo" && p == "k.md" {
 							// What stood there is gone from the staging
 							// directory: it is made again.
@@ -720,7 +723,7 @@ func TestD31AFileKeepsItsPermissions(t *testing.T) {
 				}
 				e.holds(here, want)
 				wantMode := perm.Perm()
-				if how == "taken back" {
+				if strings.HasPrefix(how, "taken back") {
 					wantMode = perm // the file that was there
 				}
 				if got := mode(e, here); got != wantMode {

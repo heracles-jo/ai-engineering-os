@@ -233,6 +233,7 @@ func TestDecision44ARemovalThatNoRecordTellsOfWaits(t *testing.T) {
 func TestNotAcceptedWhatNoChangeTimeTellsOf(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
+	step := func() { time.Sleep(20 * time.Millisecond) } // the clock of the files goes by steps, and in the same one it asks
 	for _, c := range []struct {
 		name string
 		do   func(r *row23)
@@ -245,7 +246,7 @@ func TestNotAcceptedWhatNoChangeTimeTellsOf(t *testing.T) {
 		}, func(*row23) {}, ""},
 		{"a command writes the record later than the margin after it was moved", func(r *row23) {
 			r.mv("p.md", "h.md")
-		}, func(r *row23) { r.cmd("add", "w.md") }, ""},
+		}, func(r *row23) { step(); r.cmd("add", "w.md") }, ""},
 		{"it is moved in a look that lasts longer than the margin, and that writes its record", func(r *row23) {
 			r.wr("new.md", "NEW\n") // so that there is something to write
 			read, done := false, false
@@ -253,6 +254,7 @@ func TestNotAcceptedWhatNoChangeTimeTellsOf(t *testing.T) {
 				if read = read || p == "p.md"; read && p == "z.md" && !done {
 					done = true
 					r.mv("p.md", "h.md")
+					step()
 				}
 				return nil
 			}
@@ -466,6 +468,44 @@ func TestDecision44WhatIsMadeInTheMomentOfTheRecord(t *testing.T) {
 			r.looks(5)
 			if asks := r.asks("p.md"); asks != (by < 0) || r.filesOf(r.personal)["n.md"] != "P\n" {
 				t.Errorf("asked about %v; the others have %v; %s", asks, r.filesOf(r.personal), r.statusLines())
+			}
+		})
+	}
+}
+
+// The directory of a file that waits is touched by everything that is made and removed beside it. It tells of a move of
+// the directory itself, and so only of a file that would be where the waiting one is after such a move.
+func TestDecision44ADirectoryIsTouchedByWhatIsBesideTheFile(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		do   func(r *row23)
+		asks string
+	}{
+		"a file beside it is removed":                            {func(r *row23) { r.rm("d/n.md") }, ""},
+		"a file is made beside it, and one elsewhere is removed": {func(r *row23) { r.wr("d/new.md", "NEW\n"); r.rm("p.md") }, ""},
+		"the same, and what is gone has its name":                {func(r *row23) { r.wr("d/new.md", "NEW\n"); r.rm("x/h.md") }, "x/h.md"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.wr("d/h.md", "WAITS\n")
+			r.peer("d/n.md", "N\n", "p.md", "P\n", "x/h.md", "X\n")
+			r.looks(3)
+			time.Sleep(20 * time.Millisecond) // the clock of the files goes by steps
+			c.do(r)
+			r.restart()
+			r.looks(5)
+			for _, p := range []string{"d/n.md", "p.md", "x/h.md"} {
+				if r.asks(p) != (p == c.asks) {
+					t.Errorf("%s is asked about: %v; %s", p, r.asks(p), r.statusLines())
+				}
+			}
+			if c.asks != "" {
+				r.cmd("mine", c.asks)
+				if r.looks(3); r.filesOf(r.personal)[c.asks] != "" || r.asks(c.asks) {
+					t.Errorf("one command does not end it: %s", r.statusLines())
+				}
 			}
 		})
 	}
