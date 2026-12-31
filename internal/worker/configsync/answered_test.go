@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -15,10 +16,16 @@ import (
 // became of it; landed has it become a revision.
 func asked(t *testing.T, late bool) (e, other *env, pass func(looks int), landed func()) {
 	t.Helper()
+	return askedAt(t, "q.md", late)
+}
+
+// askedAt is asked for a file of another name.
+func askedAt(t *testing.T, at string, late bool) (e, other *env, pass func(looks int), landed func()) {
+	t.Helper()
 	e = newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.write("personal/h.md", "WAITS\n")
-	e.plane.publish(e.personal, map[string]string{"q.md": "Q\n", "k.md": "K\n", "z.md": "z\n"})
+	e.plane.publish(e.personal, map[string]string{at: "Q\n", "k.md": "K\n", "z.md": "z\n"})
 	e.mustOnce()
 	other = e.peer()
 	other.mustOnce()
@@ -31,7 +38,7 @@ func asked(t *testing.T, late bool) (e, other *env, pass func(looks int), landed
 			t.Fatal(err)
 		}
 	}
-	if moved("personal/q.md", "gone q.md"); late {
+	if moved("personal/"+at, "gone q.md"); late {
 		if pass(4); len(e.plane.delayed) == 0 {
 			t.Fatal("the removal was not sent")
 		}
@@ -41,7 +48,7 @@ func asked(t *testing.T, late bool) (e, other *env, pass func(looks int), landed
 	e.write("personal/h.md", "WAITS on\n")
 	pass(3)
 	e.plane.delay = nil
-	if l := e.ledger(e.personal); !l.marks("q.md") || l.Files["q.md"] == "" {
+	if l := e.ledger(e.personal); !l.marks(at) || l.Files[at] == "" {
 		t.Fatalf("nothing is asked, or the removal went: %s", e.statusLines())
 	}
 	return e, other, pass, func() {
@@ -115,6 +122,78 @@ func TestAQuestionEndsWhenTheFileIsGoneThereToo(t *testing.T) {
 				if got := other.has("q.md"); got != "NEW\n" {
 					t.Errorf("the other PC has %q", got)
 				}
+			})
+		}
+	}
+}
+
+// "Nothing is here" is what a look has to see. While something else stands at the name, or its directory cannot be
+// listed, the question stands although the configuration has no such file any more, over a start too. It ends once
+// a look can say that nothing is there.
+func TestAQuestionStandsWhileNoLookCanSayThatNothingIsThere(t *testing.T) {
+	t.Parallel()
+	mode := func(is os.FileMode) func(e *env, at string) error {
+		return func(e *env, at string) error { return os.Chmod(e.path("personal/d"), is) }
+	}
+	taken := func(e *env, at string) error { return os.Remove(e.path("personal/" + at)) }
+	for state, c := range map[string]struct {
+		at           string
+		stands, ends func(e *env, at string) error
+	}{
+		"its directory cannot be listed":                  {"d/q.md", mode(0), mode(0o755)},
+		"its directory can be entered, and not be listed": {"d/q.md", mode(0o300), mode(0o755)},
+		"a directory at the name":                         {"q.md", func(e *env, at string) error { return os.Mkdir(e.path("personal/"+at), 0o755) }, taken},
+		"a pipe at the name":                              {"q.md", func(e *env, at string) error { return syscall.Mkfifo(e.path("personal/"+at), 0o600) }, taken},
+		"a file that cannot be read": {"q.md", func(e *env, at string) error {
+			return os.WriteFile(e.path("personal/"+at), []byte("SHUT\n"), 0)
+		}, taken},
+		"the name in another case": {"q.md", func(e *env, _ string) error {
+			return os.WriteFile(e.path("personal/Q.md"), []byte("CASE\n"), 0o600)
+		}, func(e *env, _ string) error { return os.Remove(e.path("personal/Q.md")) }},
+	} {
+		for _, first := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s, before it is gone there: %v", state, first), func(t *testing.T) {
+				t.Parallel()
+				if state == "the name in another case" && !insensitive(t) {
+					t.Skip("a file of its own on this volume")
+				}
+				e, other, _, _ := askedAt(t, c.at, false)
+				t.Cleanup(func() { _ = os.Chmod(e.path("personal/d"), 0o755) })
+				does := func(f func(e *env, at string) error) {
+					t.Helper()
+					if err := f(e, c.at); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if first {
+					does(c.stands)
+					e.looks(3)
+				}
+				other.looks(1)
+				other.remove("personal/" + c.at)
+				other.looks(3)
+				if other.has(c.at) != "" || len(other.plane.published) == 0 {
+					t.Fatal("the other PC did not remove it")
+				}
+				if !first {
+					does(c.stands) // the next look sees both
+				}
+				sent := len(e.plane.published)
+				for _, starts := range []bool{false, true} {
+					if starts {
+						e.restart()
+					}
+					e.looks(3)
+					if l := e.ledger(e.personal); !l.marks(c.at) || l.Files[c.at] != "" {
+						t.Fatalf("a look ended the question, or it is not gone there (after a start: %v): %s", starts, e.statusLines())
+					}
+				}
+				does(c.ends)
+				e.looks(3)
+				if l := e.ledger(e.personal); len(l.Uncertain)+len(l.Conflicts) != 0 || len(e.plane.published) != sent {
+					t.Errorf("still asked, or something went: %s, %d and %d sent", e.statusLines(), sent, len(e.plane.published))
+				}
+				e.heldAsItWas(other)
 			})
 		}
 	}

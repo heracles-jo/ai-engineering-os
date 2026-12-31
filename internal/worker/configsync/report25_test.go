@@ -365,7 +365,7 @@ func TestReport25WhatElseMayComeBetween(t *testing.T) {
 			r.looks(1)
 			r.rm("q.md")
 		}, true},
-		// Asked of the owner on 2026-12-31, not answered yet. Before, it went out unasked, and so did limit 28 (a).
+		// Accepted for a time (owner decision 42, 1; BL-296). Before, it went out unasked, and so did limit 28 (a).
 		{"price: removed while h.md is saved by a rename", false, func(r *row23) {
 			held(r)
 			saveByRename(r.t, r.path("personal/h.md"), "HELD\nmore\n")

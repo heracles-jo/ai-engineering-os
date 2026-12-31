@@ -742,7 +742,7 @@ func TestReport25AFileInTheWayInTheSharedDirectory(t *testing.T) {
 // A held file below an uncertain directory has a word of its own: when that directory can be
 // listed again it comes to light. No look could see which file it was, so it may be the one that is
 // gone, and the removal of another file in the same interval is asked about: a price of the rule, asked
-// of the owner on 2026-12-31, not answered yet. (Before, it went out unasked.) One command ends it.
+// of the owner on 2026-12-31, and accepted for a time (decision 42, 1). (Before, it went out unasked.) One command ends it.
 func TestReport25WhatComesToLightBelowAMarkWasThere(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)

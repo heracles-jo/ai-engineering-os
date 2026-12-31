@@ -22,10 +22,10 @@ import (
 func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 	t.Parallel()
 	const (
-		renamed1 = "decision 38, 2 (1)"            // a waiting file has a wholly different name: it goes out as a new one
-		removal2 = "decision 38, 2 (2), and 39, 1" // moved to a waiting name: the removal of the old name goes out
-		item20   = "decision 36, 2-2"              // moved to a name that is in conflict: the same
-		open20   = "found on 2026-12-30 (walk 762280), the same on main, and not decided by the owner"
+		renamed1 = "decision 38, 2 (1)"                   // a waiting file has a wholly different name: it goes out as a new one
+		removal2 = "decision 38, 2 (2), and 39, 1"        // moved to a waiting name: the removal of the old name goes out
+		item20   = "decision 36, 2-2"                     // moved to a name that is in conflict: the same
+		case20   = "decision 42, 4 (walk 762280)"         // the name is another PC's in another case: the same on main
 		theirs3  = "decision 38, 2 (3)"                   // both changed it, its case is changed, --theirs, another PC removes it: it goes out
 		copied2  = "decision 39, row 2"                   // copied over a waiting name, and removed: the removal goes out
 		off3     = "decision 39, row 3"                   // moved below a marked directory and written while the Worker is off: the same
@@ -38,7 +38,7 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 		below11  = "decision 39's amendment, row 11"
 		closed   = "closed"
 		closed38 = closed + "; decision 38, 2 (2), and 39, 1, accepted for a time that the removal went out"
-		worse    = "found on 2026-12-31 (walks 841903 and 865460), worse than main, and not accepted by anybody"
+		twin42   = "decision 42, 2 (limit 28 (k))" // worse than main, which sends the content of the new name too
 	)
 	type files = map[string]string
 	held := func(r *row23) { r.wr("h.md", "HELD\n"); r.peer("q.md", "Q\n"); r.looks(3) }
@@ -343,7 +343,7 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 		{"28 (j): it was elsewhere as a look came by, and a file stood at its name (866927)", closed, "", false, func(r *row23) { away(r) }, nil, files{"m/s.md": "Q\nmore\n"}},
 		{"28 (j): that, and the Worker was started anew", closed, "", false, func(r *row23) { away(r); r.restart() }, nil, files{"m/s.md": "Q\nmore\n"}},
 		{"28 (j): the same, over another case of what waits", closed, "", true, func(r *row23) { r.wr("m/S.md", "HELD 2\n"); opened(r, 0, "m/S.md") }, nil, files{"m/S.md": "Q\nmore\n", "m/s.md": "HELD\n"}},
-		{"28 (k): moved over another case of what waits, while the Worker is off", worse, "BL-296", true, func(r *row23) {
+		{"28 (k): moved over another case of what waits, while the Worker is off", twin42, "BL-296", true, func(r *row23) {
 			held(r)
 			r.wr("H.md", "HELD 2\n")
 			r.looks(2)
@@ -419,7 +419,7 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.mv("q.md", "C.md")
 		}, files{"c.md": "THEIRS\n"}, files{"C.md": "Q\n", "c.md": "MINE\n"}},
 
-		{"20: moved to a name that another PC has in another case", open20, "BL-318", false, func(r *row23) {
+		{"20: moved to a name that another PC has in another case", case20, "BL-318", false, func(r *row23) {
 			r.peer("q.md", "Q\n", "d/k.md", "K\n")
 			r.looks(3)
 			r.peer("q.md", "Q\n", "d/k.md", "K\n", "d/H.md", "PEER\n")
@@ -499,7 +499,7 @@ func TestAFreeNameEndsTheHalfOfAMove(t *testing.T) {
 // nothing beside it: after the twelve seconds, and a removal after the two (owner decision 38,
 // 1, the conditions on ordinary saves and on time). But for one, since what waits and was saved by a
 // rename may be the file that is gone: of a removal between the same two looks the user is asked. That is a
-// price of the rule, asked of the owner on 2026-12-31, not answered yet. Before, it went out at the look at
+// price of the rule, accepted for a time (owner decision 42, 1; BL-296). Before, it went out at the look at
 // which it goes out alone, as the others here do.
 func TestDecision38WhatWaitsCostsAnOrdinarySaveNothing(t *testing.T) {
 	t.Parallel()

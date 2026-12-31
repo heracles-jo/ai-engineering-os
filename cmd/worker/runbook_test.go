@@ -136,3 +136,21 @@ func TestTheRunbooksWayOutOfManyRemovals(t *testing.T) {
 		t.Errorf("given (%v):\n%s\nwant:\n%s\nthe status:\n%s", err, got, want, status.String())
 	}
 }
+
+// Owner decision 42, 1: --theirs replaces a file of the user's, so no command that the runbook gives to be run as it
+// stands does it. It is named in sentences only, for one path the user has looked at.
+func TestNoCommandOfTheRunbookRunsTheirs(t *testing.T) {
+	raw, err := os.ReadFile("../../docs/runbooks/RECOVERY.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	blocks := strings.Split(string(raw), "```")
+	if len(blocks) < 5 || len(blocks)%2 == 0 {
+		t.Fatalf("%d parts between the marks of a block", len(blocks))
+	}
+	for i := 1; i < len(blocks); i += 2 {
+		if strings.Contains(blocks[i], "--theirs") {
+			t.Errorf("a block of commands runs --theirs:\n%s", blocks[i])
+		}
+	}
+}

@@ -108,7 +108,8 @@ func TestR5S4ASendingAgainThatIsRefusedHoldsItsStatement(t *testing.T) {
 // of the scope that is moved onto a held one in the meantime becomes a question, so that
 // what is to be published is what was refused: b.md waits for an hour after the refusal,
 // though the user did something since. On main the removal goes at the next look, and
-// b.md with it. Open, and worse than on main: ADR-037, limit 44. What is asserted here
+// b.md with it. Worse than on main, and accepted for a time: ADR-037, limit 44, owner
+// decision 42, 2 (BL-332). What is asserted here
 // is what the Worker does, not what it should do.
 func TestARefusalOutlivesAQuestion(t *testing.T) {
 	t.Parallel()

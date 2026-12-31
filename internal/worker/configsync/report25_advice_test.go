@@ -5,7 +5,9 @@ package configsync
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
+	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -53,6 +55,19 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 		then()
 		r.looks(2)
 		r.rm(p)
+	}
+	// Another name for p: what has a name of its own goes out, or is added by it, and the others have it.
+	another := func(p string) func(r *row23) {
+		return func(r *row23) {
+			must23(r.t, os.Rename(in(r, p), in(r, "another.md")))
+			if r.looks(3); r.waitsNow("another.md") {
+				r.cmd("add", "another.md")
+				r.looks(3)
+			}
+			if r.filesOf(r.personal)["another.md"] == "" {
+				r.t.Errorf("by another name it does not go out: %s", r.statusLines())
+			}
+		}
 	}
 	type next struct {
 		says string
@@ -253,14 +268,14 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 			r.peer("H.md", "PEER\n")
 			r.looks(2)
 			must23(r.t, os.Link(in(r, "x.md"), in(r, "h.md")))
-		}, "'config add h.md H.md' names both, or move h.md out of the directory", "one of them out",
-			map[string]func(r *row23){"moved out": out("h.md")}, nil, false, ""},
+		}, "give h.md another name, by which it goes out or can be added, or move h.md out of the directory", "config add h.md H.md",
+			map[string]func(r *row23){"another name": another("h.md"), "moved out": out("h.md")}, nil, false, ""},
 		{"held beside one that is held", []bool{false}, "h.md", []string{"add"}, func(r *row23) {
 			must23(r.t, os.Link(in(r, "x.md"), in(r, "h.md")))
 			must23(r.t, os.Link(in(r, "x.md"), in(r, "H.md")))
 			r.looks(2)
-		}, "'config add h.md H.md' names both, or move one of them out of the directory", "move h.md out",
-			map[string]func(r *row23){"this one moved out": out("h.md"), "the other moved out": out("H.md")}, nil, false, ""},
+		}, "give h.md another name, by which it goes out or can be added, or move one of them out of the directory, let the Worker look at it", "move h.md out",
+			map[string]func(r *row23){"another name": another("h.md"), "this one moved out": out("h.md"), "the other moved out": out("H.md")}, nil, false, ""},
 		{"a second name of one in conflict, and nobody can read it", []bool{false, true}, "second.md", sides, func(r *row23) {
 			r.wr("H.md", "MINE\n")
 			r.peer("H.md", "PEER\n")
@@ -356,6 +371,115 @@ func TestReport25ARefusalNamesWhatEndsIt(t *testing.T) {
 	}
 }
 
+// What 'config add' says of a path beside, or below, another that waits by the same name but for its case, or by the
+// name of its directory, and each way that it names, in each place where it says that: only on a volume that tells
+// cases apart. The way that stands first
+// publishes that file and nothing else. The last one, which is said with what it does, lets go of both, and one of
+// two names that differ in case only goes out: that is not always the one that was asked for.
+func TestReport25TheWaysOutBesideWhatWaitsByTheSameName(t *testing.T) {
+	t.Parallel()
+	move := func(from, to string) func(r *row23) {
+		return func(r *row23) {
+			must23(r.t, os.MkdirAll(path.Dir(r.path("personal/"+to)), 0o755))
+			r.mv(from, to)
+		}
+	}
+	out := func(p string) func(r *row23) {
+		return func(r *row23) { must23(r.t, os.Rename(r.path("personal/"+p), r.path("moved out"))) }
+	}
+	type files = map[string]string
+	type way struct {
+		do    func(r *row23)
+		again bool  // a look, and then the same command
+		goes  files // what the others have then
+	}
+	for _, c := range []struct {
+		name     string
+		p, other string
+		make     func(r *row23)
+		ways     map[string]way
+	}{
+		{"two files", "h.md", "H.md", func(r *row23) {
+			r.wr("H.md", "OTHER\n")
+			r.wr("h.md", "THIS\n")
+			r.looks(2)
+		}, map[string]way{
+			"another name":  {move("h.md", "free.md"), false, files{"free.md": "THIS\n"}},
+			"the other out": {out("H.md"), true, files{"h.md": "THIS\n"}},
+			"this one out":  {out("h.md"), false, files{}},
+			"both":          {func(r *row23) { r.cmd("add", "h.md", "H.md") }, false, files{"H.md": "OTHER\n"}},
+		}},
+		{"two files, the other way round", "H.md", "h.md", func(r *row23) {
+			r.wr("h.md", "OTHER\n")
+			r.wr("H.md", "THIS\n")
+			r.looks(2)
+		}, map[string]way{
+			"another name":  {move("H.md", "free.md"), false, files{"free.md": "THIS\n"}},
+			"the other out": {out("h.md"), true, files{"H.md": "THIS\n"}},
+			"both":          {func(r *row23) { r.cmd("add", "H.md", "h.md") }, false, files{"H.md": "THIS\n"}},
+		}},
+		{"a file in a directory, and a file by the name of that directory", "K/n.md", "k", func(r *row23) {
+			r.wr("k", "OTHER\n")
+			r.wr("K/n.md", "THIS\n")
+			r.looks(2)
+		}, map[string]way{
+			"another name":                  {move("K/n.md", "free.md"), false, files{"free.md": "THIS\n"}},
+			"another name of its directory": {move("K", "free"), false, files{"free/n.md": "THIS\n"}},
+			"the other out":                 {out("k"), true, files{"K/n.md": "THIS\n"}},
+			"both":                          {func(r *row23) { r.cmd("add", "K/n.md", "k") }, false, files{"K/n.md": "THIS\n"}},
+		}},
+	} {
+		for name, w := range c.ways {
+			t.Run(c.name+"; "+name, func(t *testing.T) {
+				t.Parallel()
+				caseCounts(t)
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				r.peer()
+				c.make(r)
+				had := r.ledger(r.personal)
+				if r.cmd("add", c.p); len(r.errs) != 1 || !strings.Contains(r.errs[0], c.p+" is not added: "+c.other+" waits by the same name but for its case, or is the directory it is in, and a revision holds one of them: give "+c.p+" another name, by which it goes out or can be added, or move one of them out of the directory, let the Worker look at it, see 'config status', then try again. ('config add "+c.p+" "+c.other+"' lets go of both, and of two names that differ in case only one goes out, the first by name, capitals first.)") {
+					t.Fatalf("it says %q; %s", r.errs, r.statusLines())
+				}
+				if r.errs = nil; !reflect.DeepEqual(had, r.ledger(r.personal)) {
+					t.Errorf("the refusal changed the record: %s", r.statusLines())
+				}
+				w.do(r)
+				if w.again {
+					r.looks(1)
+					r.cmd("add", c.p)
+				}
+				r.looks(6)
+				others := r.filesOf(r.personal)
+				delete(others, "z.md")
+				if len(r.errs) > 0 || !maps.Equal(others, w.goes) {
+					t.Errorf("%q; the others have %v, not %v; %s", r.errs, others, w.goes, r.statusLines())
+				}
+				if name != "both" && r.sentWith("OTHER") != nil {
+					t.Errorf("the other went out too: %v", r.sentWith("OTHER"))
+				}
+			})
+		}
+	}
+	// Where the directory has the very name by which a file waited, the command is taken: that file is not there.
+	t.Run("a file in a directory, where a file was that waits", func(t *testing.T) {
+		t.Parallel()
+		r := &row23{env: newEnv(t)}
+		r.plane.scopes = []*Scope{r.personal}
+		r.peer()
+		r.wr("k", "OTHER\n")
+		r.looks(2)
+		r.rm("k")
+		r.wr("k/n.md", "THIS\n")
+		r.looks(2)
+		r.cmd("add", "k/n.md")
+		r.looks(4)
+		if len(r.errs) > 0 || r.filesOf(r.personal)["k/n.md"] != "THIS\n" || r.sentWith("OTHER") != nil {
+			t.Errorf("%q; the others have %v; %s", r.errs, r.filesOf(r.personal), r.statusLines())
+		}
+	})
+}
+
 // Where a look does end it, a refusal says so as ever, and names nothing else: one look later the
 // same command is taken.
 func TestReport25ARefusalSendsToALookWhereOneEndsIt(t *testing.T) {
@@ -441,7 +565,9 @@ func TestReport25ARefusalSendsToALookWhereOneEndsIt(t *testing.T) {
 				r.errs = nil
 				r.looks(2)
 				if does == "add" { // (the look found the two that differ: it is a conflict now, and add says so)
-					if r.cmd(does, c.p); len(r.errs) != 1 || !strings.Contains(r.errs[0], "'config resolve --mine "+c.p+"' (what is here goes out)") {
+					if r.cmd(does, c.p); len(r.errs) != 1 || !strings.Contains(r.errs[0], "'config resolve --mine "+c.p+"' (what is here goes out)") ||
+						!strings.Contains(r.errs[0], "'config resolve --theirs "+c.p+"' (a file that is here is REPLACED by what the configuration has") ||
+						!strings.Contains(r.errs[0], "copy it out of the sync directory first") { // (owner decision 42, 1)
 						t.Fatalf("after a look add says %q; %s", r.errs, r.statusLines())
 					}
 					does, r.errs = "mine", nil

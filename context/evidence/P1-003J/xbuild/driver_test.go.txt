@@ -401,6 +401,8 @@ func TestXB(t *testing.T) {
 		xbFinish(t, e, r, &logs, nil)
 	case "write-quiet":
 		xbWriteQuiet(t, dir, r, logger)
+	case "write-unanswered":
+		xbWriteUnanswered(t, dir, arg, r, logger)
 	case "head-back":
 		// Another PC published what the first revision held again.
 		e := newEnv(t)
@@ -409,7 +411,7 @@ func TestXB(t *testing.T) {
 		xbDump(t, e, filepath.Join(dir, "plane"))
 		xbFinish(t, e, r, &logs, nil)
 	// --- reading ---
-	case "follow", "follow-faulted", "follow-crash", "refuse", "dropped", "settle", "work":
+	case "follow", "follow-faulted", "follow-crash", "refuse", "dropped", "settle", "work", "take-over":
 		e := newEnv(t)
 		xbLoad(t, e, dir)
 		e.syncer.log = logger
@@ -449,6 +451,8 @@ func TestXB(t *testing.T) {
 			}
 			r.Looks = append(r.Looks, said(e.once()))
 			e.syncer.fault = nil
+		case "take-over":
+			xbTakeOver(t, e, dir, arg, r, said)
 		case "settle":
 			xbSettle(e, r, said)
 		case "work":
@@ -478,6 +482,7 @@ func TestXB(t *testing.T) {
 				r.Looks = append(r.Looks, said(e.once()))
 			}
 		}
+		xbHistory(e, r)
 		r.StateChanged = xbChanged(stateBefore, xbTree(t, e.stateDir))
 		r.SyncChanged = xbChanged(syncBefore, xbTree(t, e.syncDir))
 		xbDump(t, e, filepath.Join(dir, "plane"))

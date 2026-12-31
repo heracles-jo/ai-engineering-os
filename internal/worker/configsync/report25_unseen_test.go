@@ -54,7 +54,7 @@ func (r *row23) becameOf(p, to string) unseenIs {
 }
 
 // TestAFileThatMovesWhileItsRevisionIsSent: 108 states. After a start only the record is there to go by, and ten of
-// them are alone, unasked, as on main: OPEN, accepted by nobody (limit 28 of ADR-037, BL-296). What could not be sent
+// them are alone, unasked, as on main: accepted for a time (limit 28 (m) of ADR-037, owner decision 42, 2; BL-296). What could not be sent
 // before it moved is not sent any more (ADR-037 B), so the others never have it; what it was renamed from they have.
 func TestAFileThatMovesWhileItsRevisionIsSent(t *testing.T) {
 	t.Parallel()
@@ -331,7 +331,7 @@ func TestEveryWayANameComesToBeOfTheRevisionUnseen(t *testing.T) {
 				want := what.want
 				if way.name == theirsAfterRemoved && want == unseenAsks {
 					// Nothing says that the command was --theirs and not --mine, which says that it is removed: the same
-					// record, and nothing at the name before and after. Open, as on main (limit 28 of ADR-037, BL-296).
+					// record, and nothing at the name before and after. Accepted for a time, as on main (limit 28 (n), owner decision 42, 2; BL-296).
 					if want = unseenAlone; what.to == "" {
 						want = unseenGoes
 					}
@@ -374,10 +374,13 @@ func (r *row23) failsAfterItPut() {
 
 // TestARemovalInTheFirstLook: the price of the rule in the first look of a PC, or of a scope (limit 29 of ADR-037).
 // Until that look ends, and for as long as it keeps failing, a file that it put there and that is removed is asked
-// about if any file that was here before is held, touched or not. main asks nothing there. Then what ends it.
+// about if any file that was here before is held, touched or not: also after a start in between, and in a scope that
+// comes while the Worker runs. Not a file that was here before as the revision has it. main asks nothing there. Then
+// what ends it. (Told to the owner on 2026-12-31, and no part of decision 42.)
 func TestARemovalInTheFirstLook(t *testing.T) {
 	t.Parallel()
 	type files = map[string]string
+	const late, start, same = "the scope comes later", "a start in between", "n.md was here before, the same"
 	for _, c := range []struct {
 		name  string
 		held  bool
@@ -391,13 +394,23 @@ func TestARemovalInTheFirstLook(t *testing.T) {
 		{"a file is held; --mine", true, false, true, func(r *row23) { r.cmd("mine", "n.md") }, files{"o.md": "O\n", "z.md": "z\n"}},
 		{"a file is held; --theirs", true, false, true, func(r *row23) { r.cmd("theirs", "n.md") }, nil},
 		{"a file is held; it is put back", true, false, true, func(r *row23) { r.wr("n.md", "N\n") }, nil},
+		{"a file is held; " + late, true, false, true, func(r *row23) { r.cmd("mine", "n.md") }, files{"o.md": "O\n", "z.md": "z\n"}},
+		{"a file is held; " + start, true, false, true, func(r *row23) { r.cmd("mine", "n.md") }, files{"o.md": "O\n", "z.md": "z\n"}},
+		{"a file is held; " + same, true, false, false, nil, nil}, // (that look had not put it there)
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			r := &row23{env: newEnv(t)}
+			if strings.HasSuffix(c.name, late) {
+				r.plane.scopes = nil
+				r.looks(3)
+			}
 			r.plane.scopes = []*Scope{r.personal}
 			if c.held {
 				r.wr("h.md", "S1\n")
+			}
+			if strings.HasSuffix(c.name, same) {
+				r.wr("n.md", "N\n")
 			}
 			r.peer("n.md", "N\n", "o.md", "O\n")
 			r.failsAfterItPut()
@@ -412,6 +425,9 @@ func TestARemovalInTheFirstLook(t *testing.T) {
 				r.looks(1)
 			}
 			r.rm("n.md")
+			if strings.HasSuffix(c.name, start) {
+				r.restart()
+			}
 			r.looks(5)
 			if is := r.asks("n.md"); is != c.asks {
 				t.Fatalf("asks %v; %s", is, r.statusLines())
@@ -426,7 +442,7 @@ func TestARemovalInTheFirstLook(t *testing.T) {
 			if sent := r.sentOf(); r.asks("n.md") || (sent == nil) != (c.sent == nil) || !maps.Equal(sent, c.sent) {
 				t.Errorf("at the end sent %q, not %q; %s", sent, c.sent, r.statusLines())
 			}
-			if here := filesBelow(t, r.path("personal"))["n.md"]; (here == "N\n") != (c.asks && c.sent == nil) {
+			if here := filesBelow(t, r.path("personal"))["n.md"]; (here == "N\n") != (c.sent == nil) {
 				t.Errorf("at the end n.md is %q here", here)
 			}
 		})

@@ -3,8 +3,8 @@
 #
 #   XB_HOME=<an empty scratch directory> XB_REPO=<this repository> sh run.sh prep
 #     (with the Go of the repository: mise exec -- sh run.sh prep; XB_DEVS="" leaves the trees of section i out)
-#   XB_HOME=... sh run.sh all        (or one section: a b c d e f g h i j k l)
-#   python3 analyse_af.py "$XB_HOME/xbrun"; python3 analyse_gi.py "$XB_HOME/xbrun"; python3 analyse_k.py "$XB_HOME/xbrun"; python3 analyse_l.py "$XB_HOME/xbrun"
+#   XB_HOME=... sh run.sh all        (or one section: a b c d e f g h i j k l m)
+#   python3 analyse_af.py "$XB_HOME/xbrun"; python3 analyse_gi.py "$XB_HOME/xbrun"; python3 analyse_k.py "$XB_HOME/xbrun"; python3 analyse_l.py "$XB_HOME/xbrun"; python3 analyse_m.py "$XB_HOME/xbrun"
 #
 # prep checks out a tree of each build under XB_HOME, copies the driver
 # into its package and builds its test binary. Nothing is written in the
@@ -25,7 +25,7 @@ prep1() {
   mkdir -p "$S/xbbin"
   cp "$HERE/driver_test.go.txt" "$d/xb_test.go"; cp "$HERE/quiet_common.go.txt" "$d/xb_quiet_common_test.go"
   # the scenario at rest: with the paths that wait and the proposal not answered where the build has them
-  cp "$HERE/quiet_new.go.txt" "$d/xb_quiet_test.go"
+  cp "$HERE/quiet_new.go.txt" "$d/xb_quiet_test.go"; cp "$HERE/unanswered.go.txt" "$d/xb_unanswered_test.go"
   if ! (cd "$t" && go test -c -o "$S/xbbin/$b.test" ./internal/worker/configsync/ >/dev/null 2>&1); then
     cp "$HERE/quiet_main.go.txt" "$d/xb_quiet_test.go"
     (cd "$t" && go test -c -o "$S/xbbin/$b.test" ./internal/worker/configsync/) && echo "$c: built with main's scenario at rest"
@@ -185,9 +185,33 @@ sec_l() {
   done
 }
 
+# M. (2026-12-31, owner's decision 42, 2) what this build does with what was sent and not answered under the build of main
+# and under the build of this branch that kept it (sent.bundle). The user saved on after the sending, seen by that build
+# or not. What was sent never lands, or lands before this build's first look, or after one or two of its looks. Then the
+# way back to that build as RECOVERY has it, and to this one again. The reference is that build going on by itself (-ref).
+sec_m() {
+  for o in main prev; do
+    if [ $o = main ]; then y=$M; else y=$P; fi
+    for s in unseen looked; do
+      for w in never first-before last-before first-between last-between first-after last-after; do
+        n=m-$o-$s-$w; h=$R/$n
+        xb $y $n-ref write-unanswered $s; xb $y $n-ref take-over $w
+        xb $y $n write-unanswered $s; ls "$h"/state/config/*/sent.bundle > "$h/kept.txt" 2>/dev/null
+        xb $N $n take-over $w
+        xb $N $n settle
+        ls "$h"/state/config/*/journal.json "$h"/sync/*/.aeos-tmp > "$h/left.txt" 2>/dev/null
+        away "$h" "$h/aside"; tree "$h/aside" > "$h/aside-before.txt"
+        xb $y $n follow; xb $y $n work under-the-other
+        xb $N $n follow; xb $N $n work under-this-build
+        tree "$h/aside" > "$h/aside-after.txt"
+      done
+    done
+  done
+}
+
 case "$1" in
   prep) prep1 $MAIN $M; prep1 $NEW $N; prep1 $PREV $P; for c in $DEVS; do prep1 $c dev_$c; done ;;
-  all) for s in a b c d e f g h i j k l; do sec_$s; done ;;
-  a|b|c|d|e|f|g|h|i|j|k|l) sec_$1 ;;
+  all) for s in a b c d e f g h i j k l m; do sec_$s; done ;;
+  a|b|c|d|e|f|g|h|i|j|k|l|m) sec_$1 ;;
   *) echo "usage: run.sh prep | all | a..l" >&2; exit 2 ;;
 esac

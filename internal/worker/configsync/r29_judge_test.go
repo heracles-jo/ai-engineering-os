@@ -815,7 +815,7 @@ func stopped29(t *testing.T) *walk29 {
 // anything else that waits then, there is no way out.
 func TestTheWalksMoveOutWhatTheCommandSays(t *testing.T) {
 	t.Parallel()
-	const said = "configsync: h.md is not added: H.md waits by the same name but for its case: 'config add h.md H.md' names both, or move one of them out of the directory\n" +
+	const said = "configsync: h.md is not added: H.md waits by the same name but for its case: give h.md another name, by which it goes out or can be added, or move one of them out of the directory\n" +
 		"configsync: d/h.md is not added: d/H.md is there too, and the Worker has not looked at it yet: let it look"
 	for p, moves := range map[string]bool{"h.md": true, "H.md": false, "d/h.md": false, "k.md": false} {
 		if saysMove(said, p) != moves {

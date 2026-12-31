@@ -217,7 +217,7 @@ func TestDescribeConfig(t *testing.T) {
 		"  conflict: unread.md (what stands here is no plain file or cannot be read, the configuration changed it)\n" +
 		"  not sent: big.bin (file.binary)\n" +
 		"  not sent: old.md (held back; 'config add' publishes it)\n" +
-		"  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.\n"
+		"  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.\n" + theirsReplaces + "\n"
 	if out.String() != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
 	}
@@ -234,7 +234,7 @@ func TestStatusNamesWhatKeepsAFileOut(t *testing.T) {
 		"  not sent: K.md (file.unsafe; the configuration's file is not put here while k.md waits)\n" +
 		"  not sent: h.md (held back; 'config add' publishes it)\n" +
 		"  not sent: k.md (held back; 'config add' publishes it)\n" +
-		"  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.\n"
+		"  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.\n" + theirsReplaces + "\n"
 	if out.String() != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
 	}

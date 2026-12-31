@@ -457,10 +457,13 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			uncertain[u.Path] = u
 		}
 		conflicts, said, gone := 0, map[string]bool{}, false
+		over := false // a file of the user's is here, and --theirs would take it away
 		notSent := map[string]string{}
 		maps.Copy(notSent, sc.Unsynced)
 		for _, c := range sc.Conflicts {
-			if u, waits := uncertain[c.Path]; waits {
+			u, waits := uncertain[c.Path]
+			over = over || u.NoFile || c.Mine != "" && c.Mine != c.Theirs
+			if waits {
 				fmt.Fprintf(out, "  uncertain, in %s: %s (%s)\n", sc.Name, c.Path, holds(c, u))
 				if u.Asked && notSent[c.Path] == "" {
 					notSent[c.Path] = askedBefore
@@ -473,7 +476,7 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			// conflict of two changes is of the owner's own scope only.
 			here := "this PC " + side(c.Mine, c.Base)
 			if sc.Unsynced[c.Path] != "" {
-				here = unreadHere // what was read last is not what is here
+				here, over = unreadHere, true // what was read last is not what is here
 			}
 			if by := sc.NotPut[c.Path]; by != "" {
 				here = fmt.Sprintf("nothing is put here while %s waits; what is here, if anything, is no plain file or cannot be read", by)
@@ -515,9 +518,16 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 				fmt.Fprintln(out, "  Of one that is not here, --mine removes it on the other PCs too, and --theirs writes here what the configuration has. If you moved it to a name that is held back, that name is published only by 'config add'.")
 			}
 		}
+		if over {
+			fmt.Fprintln(out, theirsReplaces)
+		}
 		describeKept(out, sc)
 	}
 }
+
+// theirsReplaces is said wherever the status offers --theirs for a path that has a file of
+// the user's: what it takes away may be in no revision (owner decision 42, 1).
+const theirsReplaces = "  Where a file is here, --theirs REPLACES it by what the configuration has, or takes it away if that has none: what you wrote here is gone. Copy it out of the sync directory first if you may want it."
 
 // keptShown is how many files are listed of one keeping, and of the rest.
 const keptShown = 20

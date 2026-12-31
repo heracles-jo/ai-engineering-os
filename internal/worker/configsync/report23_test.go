@@ -1014,42 +1014,112 @@ func TestReport23AMoveToAnotherCaseOfWhatWaits(t *testing.T) {
 	}
 }
 
-// A file that waits at h.md, a mark on H.md, and then a revision that has h.md: what waits has
-// its word until the mark ends, and is in conflict then. (A walk found it: the hold ended and
-// nothing took its place, so that the status said nothing of h.md, and --mine of H.md was
-// refused for a file that no look had seen.)
+// A file that waits at h.md, a mark on H.md, and then a revision that has h.md and no H.md: what waits has a word at
+// every look, its own or that of a conflict, and is neither sent nor written over; also when the Worker starts anew in
+// between. (A walk found it: the hold ended and nothing took its place, so that the status said nothing of h.md, and
+// --mine of H.md was refused for a file that no look had seen.) A mark that needs a word stands, and h.md is held until
+// that is given. A look's own mark ends when nothing is at H.md here or in the revision (uncertain.go, marked), and
+// h.md is in conflict from that look on.
 func TestReport23WhatWaitsBesideAMarkKeepsItsWord(t *testing.T) {
 	t.Parallel()
 	caseCounts(t)
-	for _, then := range []string{"mine", "theirs"} {
-		t.Run(then, func(t *testing.T) {
-			t.Parallel()
-			r := &row23{env: newEnv(t)}
-			r.plane.scopes = []*Scope{r.personal}
-			r.peer("H.md", "BASE\n")
-			r.looks(3)
-			l := r.ledger(r.personal)
-			base := l.Files["H.md"]
-			l.mark(map[string]conflict{"H.md": {Base: base, Mine: absent, Theirs: base}}, "")
-			l.hold("h.md")
-			must23(t, l.save(r.recordsOf(r.personal)))
-			must23(t, os.Remove(r.path("personal/H.md")))
-			r.wr("h.md", "SECRET\n")
-			r.looks(2)
-			r.peer("h.md", "PEER\n")
-			r.looks(3)
-			if l := r.ledger(r.personal); !l.Held["h.md"] || !l.marks("H.md") {
-				t.Errorf("%s", r.statusLines())
+	const looks = 4 // after the revision of the other PC
+	for _, own := range []bool{false, true} {
+		for start := -1; start <= looks; start++ { // the Worker starts anew before this look; -1: never
+			for _, then := range []string{"mine", "theirs"} {
+				t.Run(fmt.Sprintf("a look's own mark %v, a start before look %d, %s", own, start, then), func(t *testing.T) {
+					t.Parallel()
+					r := &row23{env: newEnv(t)}
+					r.plane.scopes = []*Scope{r.personal}
+					r.peer("H.md", "BASE\n")
+					r.looks(3)
+					l := r.ledger(r.personal)
+					base := l.Files["H.md"]
+					mark := conflict{Base: base, Mine: absent, Theirs: base}
+					if !own {
+						mark.Theirs = sha256Hex([]byte("what was being put there\n"))
+					}
+					l.mark(map[string]conflict{"H.md": mark}, "")
+					l.hold("h.md")
+					must23(t, l.save(r.recordsOf(r.personal)))
+					must23(t, os.Remove(r.path("personal/H.md")))
+					r.wr("h.md", "SECRET\n")
+					r.looks(2)
+					if l := r.ledger(r.personal); !l.Held["h.md"] || !l.marks("H.md") {
+						t.Fatalf("it does not begin so: %s", r.statusLines())
+					}
+					// word is what the record and the status say of h.md; it is there as it was, and nobody has it.
+					word := func(at string) (held bool) {
+						t.Helper()
+						l := r.ledger(r.personal)
+						_, against := l.Conflicts["h.md"]
+						if held = l.Held["h.md"]; !held && !against || !strings.Contains(r.statusLines(), "h.md") {
+							t.Errorf("%s: nothing is said of h.md: %s", at, r.statusLines())
+						}
+						if text := filesBelow(t, r.path("personal"))["h.md"]; text != "SECRET\n" {
+							t.Errorf("%s: h.md is %q", at, text)
+						}
+						if out := r.sentWith("SECRET"); out != nil {
+							t.Errorf("%s: it is out at %v", at, out)
+						}
+						t.Logf("%s: held %v, in conflict %v, H.md is asked about %v", at, held, against, l.marks("H.md"))
+						return held
+					}
+					steps := 0
+					within := func() { // at every step of the looks as well: a stop there leaves what is there then
+						r.syncer.fault = func(step, p string) error { steps++; word(step + " " + p); return nil }
+					}
+					within()
+					r.peer("h.md", "PEER\n")
+					for n := range looks {
+						if n == start {
+							r.restart()
+							within()
+						}
+						r.looks(1)
+						word(fmt.Sprintf("look %d", n))
+					}
+					if start == looks {
+						r.restart()
+					}
+					if r.syncer.fault = nil; steps == 0 {
+						t.Error("no step was seen")
+					}
+					if held := word("in the end"); held == own || r.ledger(r.personal).marks("H.md") == own {
+						t.Errorf("held is %v: %s", held, r.statusLines())
+					}
+					if !own {
+						if r.cmd(then, "H.md"); len(r.errs) > 0 {
+							t.Errorf("no way out: %v", r.errs)
+						}
+						word("after the command")
+						r.looks(1)
+						word("a look after the command")
+						r.looks(1)
+					}
+					r.conflicting(r.personal, "h.md")
+					r.let = nil
+					r.judge()
+					// And the conflict does what it says.
+					if r.cmd(then, "h.md"); len(r.errs) > 0 {
+						t.Errorf("no way out: %v", r.errs)
+					}
+					r.looks(4)
+					want := map[string]string{"mine": "SECRET\n", "theirs": "PEER\n"}[then]
+					here, others := filesBelow(t, r.path("personal")), r.filesOf(r.personal)
+					if _, twin := others["H.md"]; twin || here["h.md"] != want || others["h.md"] != want {
+						t.Errorf("--%s: here %v, at the others %v", then, here, others)
+					}
+					if out := r.sentWith("SECRET"); (out != nil) != (then == "mine") {
+						t.Errorf("--%s: SECRET is out at %v", then, out)
+					}
+					if l := r.ledger(r.personal); l.Held["h.md"] || l.marks("h.md") || l.marks("H.md") || len(l.Conflicts) > 0 {
+						t.Errorf("--%s: something waits still: %s", then, r.statusLines())
+					}
+					r.judge()
+				})
 			}
-			r.cmd(then, "H.md")
-			if len(r.errs) > 0 {
-				t.Errorf("no way out: %v", r.errs)
-			}
-			r.looks(2)
-			r.conflicting(r.personal, "h.md")
-			r.let = nil
-			r.judge()
-		})
+		}
 	}
 }
 

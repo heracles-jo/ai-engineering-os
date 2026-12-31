@@ -453,7 +453,7 @@ func (d *desk) add(paths []string, all bool) (Added, error) {
 		why := ""
 		switch {
 		case conflicting || d.l.marks(p):
-			why = fmt.Sprintf("it also waits for a decision, which 'config resolve --mine %s' (what is here goes out) or 'config resolve --theirs %s' gives, and that lets go of it too", p, p)
+			why = fmt.Sprintf("it also waits for a decision, and that lets go of it too: 'config resolve --mine %s' (what is here goes out), or 'config resolve --theirs %s' (a file that is here is REPLACED by what the configuration has, or taken away if that has none: copy it out of the sync directory first if you may want it)", p, p)
 		case d.l.waits(p):
 			why = "it is below a path that waits for a decision, or is that path under another spelling: see 'config status', and resolve the path it shows first"
 		case d.l.Unplaced[p]:
@@ -579,11 +579,13 @@ func (d *desk) lets(names []string) (letting, error) {
 			}
 		}
 		if other := left.over(p); other != "" && !next.inPlace(p) {
-			move := "one of them"
+			// (What waited is let go of by a look that finds it gone.) Naming both comes last: it lets go of the
+			// other file too, and it may be the other one that goes out.
+			move := fmt.Sprintf("one of them out of the directory, %s. ('config add %s %s' lets go of both, and of two names that differ in case only one goes out, the first by name, capitals first.)", saysAgain, p, other)
 			if _, conflicting := next.Conflicts[other]; conflicting {
-				move = p // (a conflict waits on when nothing is there; a mark has said so before this)
+				move = p + " out of the directory" // (a conflict waits on when nothing is there; a mark has said so before this)
 			}
-			out.beside[p] = fmt.Sprintf("%s waits by the same name but for its case, or is the directory it is in, and a revision holds one of them: 'config add %s %s' names both, or move %s out of the directory", other, p, other, move)
+			out.beside[p] = fmt.Sprintf("%s waits by the same name but for its case, or is the directory it is in, and a revision holds one of them: give %s another name, by which it goes out or can be added, or move %s", other, p, move)
 		}
 		for _, q := range anew {
 			if covers(p, q) && !strings.HasPrefix(q+"/", p+"/") {

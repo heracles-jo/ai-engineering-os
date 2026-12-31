@@ -40,12 +40,12 @@ func TestDescribeChangesNamesTheScopeOfWhatIsUncertain(t *testing.T) {
 		"  uncertain, in personal: same.md (this PC holds what the configuration has)\n" +
 		"  uncertain, in personal: z.md (this PC holds something else than the configuration has, and that is not the file that was here before: the configuration changed it)\n" +
 		"  Settle a conflict with 'config diff <path>' and 'config resolve --mine|--theirs <path>'.\n" +
-		"  What is uncertain is neither published nor written over. Say which stays with 'config resolve --personal --mine|--theirs <path>'.\n" +
+		"  What is uncertain is neither published nor written over. Say which stays with 'config resolve --personal --mine|--theirs <path>'.\n" + theirsReplaces + "\n" +
 		"  uncertain, in shared: a.md (this PC holds something else than the configuration has, and that is not the file that was here before: the configuration changed it)\n" +
 		"  uncertain, in shared: gone.md (no file here, the configuration has one, and that is not the file that was here before: the configuration changed it)\n" +
 		"  uncertain, in shared: never.md (no file here, the configuration has one)\n" +
 		"  uncertain, in shared: new.md (a file here, the configuration has none)\n" +
-		"  What is uncertain is neither published nor written over. Say which stays with 'config resolve --shared --mine|--theirs <path>'.\n"
+		"  What is uncertain is neither published nor written over. Say which stays with 'config resolve --shared --mine|--theirs <path>'.\n" + theirsReplaces + "\n"
 	if out.String() != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", out.String(), want)
 	}
@@ -154,10 +154,77 @@ func TestTheStatusOfAFileThatIsGone(t *testing.T) {
 		"  not sent: q.md (the file that was at this name may now be at or in h/q.md, which waits or cannot be listed: it is removed on the other PCs only together with a new file that holds the same, or when you say so. What is put here now waits for that word too)\n" +
 		"  not sent: r.md (you are asked because the file that was here may be at another name, or be another name of a file, that waits or cannot be listed)\n" +
 		"  What is uncertain is neither published nor written over. Say which stays with 'config resolve --personal --mine|--theirs <path>'.\n" +
-		"  Of one that is not here, --mine removes it on the other PCs too, and --theirs writes here what the configuration has. If you moved it to a name that is held back, that name is published only by 'config add'.\n" +
+		"  Of one that is not here, --mine removes it on the other PCs too, and --theirs writes here what the configuration has. If you moved it to a name that is held back, that name is published only by 'config add'.\n" + theirsReplaces + "\n" +
 		"  uncertain, in shared: q.md (no file here, the configuration has one)\n" +
 		"  What is uncertain is neither published nor written over. Say which stays with 'config resolve --shared --mine|--theirs <path>'.\n"
 	if out.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+}
+
+// Owner decision 42, 1: whoever is offered --theirs for a path that has a file of theirs here is told, in the same
+// answer, that it replaces the file and that a copy has to be made first. The help says it too. Where nothing here
+// can be lost, nothing is said of it.
+func TestTheStatusSaysWhatTheirsTakesAway(t *testing.T) {
+	sum := func(c string) string { return strings.Repeat(c, 64) }
+	says := func(sc configsync.ScopeStatus) bool {
+		var out bytes.Buffer
+		describeChanges(&out, []configsync.ScopeStatus{sc})
+		return strings.Contains(out.String(), "--theirs REPLACES it by what the configuration has, or takes it away if that has none") &&
+			strings.Contains(out.String(), "Copy it out of the sync directory first")
+	}
+	for what, c := range map[string]struct {
+		conflict configsync.Conflict
+		unread   bool
+		want     bool
+	}{
+		"a file here, another there":           {configsync.Conflict{Mine: sum("m"), Theirs: sum("t")}, false, true},
+		"a file here, changed on both":         {configsync.Conflict{Base: sum("b"), Mine: sum("m"), Theirs: sum("t")}, false, true},
+		"a file here, none there":              {configsync.Conflict{Base: sum("b"), Mine: sum("m")}, false, true},
+		"a file here as it was, another there": {configsync.Conflict{Base: sum("b"), Mine: sum("b"), Theirs: sum("t")}, false, true},
+		"what is here cannot be read":          {configsync.Conflict{Base: sum("b"), Theirs: sum("t")}, true, true},
+		"the same file here and there":         {configsync.Conflict{Base: sum("b"), Mine: sum("t"), Theirs: sum("t")}, false, false},
+		"no file here":                         {configsync.Conflict{Base: sum("b"), Theirs: sum("t")}, false, false},
+		"no file here and none there":          {configsync.Conflict{Base: sum("b")}, false, false},
+	} {
+		c.conflict.Path = "a.md"
+		for _, scope := range []string{configsync.ScopePersonal, configsync.ScopeShared} {
+			sc := configsync.ScopeStatus{Name: scope, Conflicts: []configsync.Conflict{c.conflict}, Uncertain: []configsync.UncertainPath{{Path: "a.md", NoFile: c.unread}}}
+			if got := says(sc); got != c.want {
+				t.Errorf("uncertain, in %s, %s: said %v, want %v", scope, what, got, c.want)
+			}
+		}
+		sc := configsync.ScopeStatus{Name: configsync.ScopePersonal, Conflicts: []configsync.Conflict{c.conflict}}
+		if c.unread {
+			sc.Unsynced = map[string]string{"a.md": "file.unsafe"}
+		}
+		if got := says(sc); got != c.want {
+			t.Errorf("in conflict, %s: said %v, want %v", what, got, c.want)
+		}
+	}
+	// Of several, one is enough, wherever it stands; and another scope's is not this one's.
+	file, none := configsync.Conflict{Path: "b.md", Mine: sum("m"), Theirs: sum("t")}, configsync.Conflict{Theirs: sum("t")}
+	for _, other := range []string{"a.md", "c.md"} {
+		none.Path = other
+		of := []configsync.Conflict{file, none}
+		if other == "a.md" {
+			of = []configsync.Conflict{none, file}
+		}
+		if !says(configsync.ScopeStatus{Name: configsync.ScopePersonal, Conflicts: of, Uncertain: []configsync.UncertainPath{{Path: "b.md"}, {Path: other}}}) ||
+			!says(configsync.ScopeStatus{Name: configsync.ScopePersonal, Conflicts: of}) {
+			t.Errorf("not said of b.md beside %s", other)
+		}
+	}
+	if says(configsync.ScopeStatus{Name: configsync.ScopePersonal, Unsynced: map[string]string{"h.md": configsync.Held}}) {
+		t.Error("said although --theirs is offered for nothing")
+	}
+	resolve, _, err := newRootCmd().Find([]string{"config", "resolve"})
+	if err != nil || resolve.Name() != "resolve" {
+		t.Fatalf("no such command: %v", err)
+	}
+	for _, said := range []string{"With --theirs the file on this PC is REPLACED", "copy the file out of\n<sync-dir> first", "The Worker never does --theirs by itself."} {
+		if !strings.Contains(resolve.Long, said) {
+			t.Errorf("the help does not say %q", said)
+		}
 	}
 }

@@ -11,3 +11,5 @@
 (2026-12-28 추가) 절 K는 소유자 결정 36 뒤에 더했다: RECOVERY "Worker를 옛 build로 되돌린다"를 끝까지 밟고(이 build로 모두 풀기 → 옆으로 옮기기 → main의 build가 처음부터 받아 일하기) 다시 이 build로 돌아온다.
 
 (2026-12-29 추가, 리뷰 23차 뒤) 절 L은 이 branch의 그 앞 build(`72c3912`, `XB_PREV`)와 이 build를 두 방향으로 돌린다. 두 build의 장부는 version이 같고 저장 형식이 같다: 쉬고 있는 PC와 적용의 일곱 걸음에서 멈춘 PC를 서로 이어받는다. 보류된 파일 곁에 대소문자만 다른 이름이 하나 더 있다(가르는 volume에서). 표는 `analyse_l.py`가 만든다.
+
+(2026-12-31 추가, 소유자 결정 42) 절 M은 답을 받지 못한 제안을 지닌 state directory를 이어받는다. main의 build(`XB_MAIN`)와 이 branch의 push된 build(`XB_PREV`. `sent.bundle`을 남긴다)가 제안을 하나나 여럿 보내고 답을 받지 못한 채 멈춘다. 그 뒤의 저장을 그 build가 본 것과 보지 못한 것이 있고, 보낸 것은 끝내 게시되지 않거나, 그 첫째나 마지막이 이 build의 첫 look 앞, look 사이, look 둘 뒤에 게시된다: 이력 스물여덟이다. 이어받은 뒤에는 RECOVERY의 되돌리는 걸음을 밟아 앞 build로 갔다가 다시 온다. 이력마다 앞 build가 저 혼자 계속한 것(`-ref`)을 나란히 두고 견준다. driver의 더한 부분은 `unanswered.go.txt`이고 표는 `analyse_m.py`가 만든다. 이 절은 Linux container에서도 돌렸다(`prep`에 `GOOS=linux GOARCH=arm64 CGO_ENABLED=0`, 실행은 container 안).
