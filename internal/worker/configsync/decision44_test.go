@@ -215,6 +215,16 @@ func TestDecision44ARemovalThatNoRecordTellsOfWaits(t *testing.T) {
 			return "a/p.md", "h.md", "P\n"
 		})
 	}
+	run("moved with the Worker off, a copy too, and nothing says when that was made", func(r *row23) (string, string, string) {
+		r.wr("h.md", "WAITS\n")
+		r.peer("p.md", "P\n")
+		r.looks(3)
+		r.mv("p.md", "h.md")
+		r.wr("x.md", "P\n")
+		r.restart()
+		r.untold("personal", r.path("personal/x.md"))
+		return "p.md", "h.md", "P\n"
+	})
 	run("moved, and the record is dated from before the clock of this PC was set", func(r *row23) (string, string, string) {
 		r.wr("h.md", "WAITS\n")
 		r.peer("p.md", "P\n")
@@ -387,6 +397,17 @@ func TestDecision44TheMargin(t *testing.T) {
 			t.Error("the record was written for its date alone, and h.md was saved a moment ago")
 		}
 	})
+	t.Run("it is not written again where the file system refuses the scope", func(t *testing.T) {
+		t.Parallel()
+		r, date := begin(t)
+		countsQuestions(t, r.path("personal"), func() error { return errNoSwap })
+		writeInPlace(t, r.path("personal/h.md"), "WAITS 2\n")
+		time.Sleep(20 * time.Millisecond) // the clock of the files goes by steps
+		at := date()
+		if r.someLooks(3); !date().Equal(at) {
+			t.Error("the record of a scope that is refused was written")
+		}
+	})
 	t.Run("it is not written again for a file that does not wait", func(t *testing.T) {
 		t.Parallel()
 		r, date := begin(t)
@@ -508,6 +529,37 @@ func TestDecision44ADirectoryIsTouchedByWhatIsBesideTheFile(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// What the look saw to wait is gone when it asks when that was touched: it may be the file, as one that was touched since.
+func TestDecision44WhatIsGoneWhenItIsAskedMayBeTheFile(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("h.md", "WAITS\n")
+	r.peer("p.md", "P\n", "z.md", "Z\n")
+	r.looks(3)
+	r.mv("p.md", "h.md")
+	r.restart()
+	gone := false
+	r.syncer.observe = func(_, p string) error {
+		if p == "z.md" && !gone { // the last that the look reads
+			gone = true
+			r.rm("h.md")
+		}
+		return nil
+	}
+	r.looks(1)
+	if r.syncer.observe = nil; !gone {
+		t.Fatal("the moment was not met")
+	}
+	if r.looks(4); !r.asks("p.md") || r.filesOf(r.personal)["p.md"] != "P\n" {
+		t.Errorf("p.md is not asked about, or gone there; %s", r.statusLines())
+	}
+	r.cmd("theirs", "p.md")
+	if r.looks(3); filesBelow(t, r.path("personal"))["p.md"] != "P\n" || r.asks("p.md") {
+		t.Errorf("--theirs does not bring it back; %s", r.statusLines())
 	}
 }
 
