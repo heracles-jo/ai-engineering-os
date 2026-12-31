@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,9 @@ import (
 
 // What these tests are for was found by reading the store as an attacker
 // would: each is a bundle a real git client does not make.
+
+// deflaters are used again: a new one costs more than most objects do.
+var deflaters = sync.Pool{New: func() any { return zlib.NewWriter(nil) }}
 
 // packObject is one object as it lies in a pack.
 func packObject(kind int, size int, prefix []byte, data []byte) []byte {
@@ -37,9 +41,11 @@ func packObject(kind int, size int, prefix []byte, data []byte) []byte {
 	}
 	out.WriteByte(b)
 	out.Write(prefix)
-	z := zlib.NewWriter(&out)
+	z := deflaters.Get().(*zlib.Writer)
+	z.Reset(&out)
 	_, _ = z.Write(data)
 	_ = z.Close()
+	deflaters.Put(z)
 	return out.Bytes()
 }
 
@@ -191,6 +197,7 @@ func TestInspectPackReadsWhatGitWrites(t *testing.T) {
 // The bundle is a sound one with such objects added, so a store that hands
 // it to git unseen accepts it: the commit does not even reach them.
 func TestReceiveRefusesAPackThatUnpacksToTooMuch(t *testing.T) {
+	t.Parallel()
 	megabyte := make([]byte, 1<<20)
 	base := objectID("blob", megabyte)
 	for name, tt := range map[string]struct {
@@ -368,6 +375,7 @@ const emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 // A directory with nothing in it has a name no file's path shows. Every
 // rule about names would miss it.
 func TestReceiveRefusesAnEmptyDirectory(t *testing.T) {
+	t.Parallel()
 	for name, dir := range map[string]string{
 		"an ordinary name":      "empty",
 		"a hidden name":         ".ssh",
@@ -439,6 +447,7 @@ func contains(list []string, s string) bool {
 // git prints 100664 and its like as 100644. The mode that is stored is the
 // one that counts.
 func TestReceiveRefusesAFileModeGitWouldTidy(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []string{"100664", "100600", "100640", "100666", "100000", "0100644"} {
 		t.Run(mode, func(t *testing.T) {
 			s, c := newStore(t), newClient(t)
@@ -713,6 +722,7 @@ func TestTheStoreRunsTheGitItChecked(t *testing.T) {
 // What waits is the revision: not what else the bundle held, and not what
 // git copied from the repository to complete a thin pack.
 func TestWhatWaitsIsNoLargerThanTheRevision(t *testing.T) {
+	t.Parallel()
 	s, c := newStore(t), newClient(t)
 	big := strings.Repeat("0123456789abcdef0123456789abcde\n", 28_000) // 896 KiB
 	for i := range 8 {
@@ -769,9 +779,21 @@ func mustStaged(t *testing.T, s *Store, commit string) Staged {
 	return st
 }
 
+// writtenAt gives the record of a waiting commit the date of the store's
+// clock. A test that sets that clock has two: the file system uses the
+// machine's, and what waits goes by the latest date it has.
+func writtenAt(t *testing.T, s *Store, commit string) {
+	t.Helper()
+	record := filepath.Join(s.stagingDir(testKey), commit, stagedFile)
+	if err := os.Chtimes(record, s.now(), s.now()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // Only so many commits of a scope wait at once, and a scope nobody uploads
 // to again is still cleared.
 func TestStagingIsBounded(t *testing.T) {
+	t.Parallel()
 	s := newStore(t)
 	at := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 	// The store counts the time to the next sweep from when it was opened,
@@ -785,7 +807,7 @@ func TestStagingIsBounded(t *testing.T) {
 	ctx := context.Background()
 	var commits []string
 	for i := range maxStaged + 3 {
-		s.now = fixedClock(at.Add(time.Duration(i) * time.Second))
+		still(s).now = fixedClock(at.Add(time.Duration(i) * time.Second))
 		c := newClient(t)
 		c.write(basic)
 		commit := c.commit("settings " + itoa(i))
@@ -793,6 +815,7 @@ func TestStagingIsBounded(t *testing.T) {
 			t.Fatal(err)
 		}
 		commits = append(commits, commit)
+		writtenAt(t, s, commit)
 	}
 	for i, commit := range commits {
 		_, err := s.Staged(testKey, commit)
@@ -806,7 +829,7 @@ func TestStagingIsBounded(t *testing.T) {
 
 	// Two days on, an upload to another scope. What waited here is past
 	// its time and is removed, though nobody came back to this scope.
-	s.now = fixedClock(at.Add(48 * time.Hour))
+	still(s).now = fixedClock(at.Add(48 * time.Hour))
 	other := RepoKey{TenantID: testKey.TenantID, ScopeID: testKey.TenantID}
 	c := newClient(t)
 	c.revision(basic)
@@ -835,6 +858,7 @@ func (s *slowly) Read(p []byte) (int, error) {
 
 // How the bundle arrives is no part of what git is given time for.
 func TestReceiveOfAnUploadThatLingers(t *testing.T) {
+	t.Parallel()
 	s, c := newStore(t), newClient(t)
 	c.revision(basic)
 	bundle := &slowly{r: bytes.NewReader(c.bundle("")), wait: 2500 * time.Millisecond}
@@ -860,7 +884,7 @@ func TestReceiveWaitsItsTurn(t *testing.T) {
 		t.Fatalf("%d entries left in staging", len(left))
 	}
 	// Nor does it wait for ever when its request goes on.
-	s.turnWait = 100 * time.Millisecond
+	still(s).turnWait = 100 * time.Millisecond
 	if _, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(c.bundle(""))); !errors.Is(err, ErrBusy) {
 		t.Fatalf("with every place taken and the wait over: %v", err)
 	}

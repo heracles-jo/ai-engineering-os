@@ -28,7 +28,7 @@ func TestR11NothingStoredOfAScopeChangesOnceItIsRefused(t *testing.T) {
 				e.plane.scopes = []*Scope{sc}
 				e.plane.publish(sc, map[string]string{"a.md": "A\n", "b.md": "B\n"})
 				e.looks(3)
-				counted(t, e.path(kind), func() error { return errNoSwap })
+				countsQuestions(t, e.path(kind), func() error { return errNoSwap })
 				state := filepath.Join(e.stateDir, ledgerDir, sc.ID)
 				was := storedTree(t, state)
 				switch what {

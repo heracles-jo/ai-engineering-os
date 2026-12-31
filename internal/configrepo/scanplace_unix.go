@@ -34,3 +34,18 @@ func isOwn(info fs.FileInfo) bool {
 	st, ok := info.Sys().(*syscall.Stat_t)
 	return ok && int(st.Uid) == os.Geteuid()
 }
+
+// writable gives the directory of that name the mode the store makes its own
+// with, when it may not be written to: macOS 15 renames none such, wherever it
+// is to go. It asks and changes what it opened, follows no link, and
+// touches nothing of another user. When it cannot, the rename fails.
+func writable(name string) {
+	dir, err := openDir(name)
+	if err != nil {
+		return
+	}
+	defer func() { _ = dir.Close() }()
+	if info, err := dir.Stat(); err == nil && info.IsDir() && isOwn(info) && info.Mode().Perm()&0o200 == 0 {
+		_ = dir.Chmod(0o700)
+	}
+}

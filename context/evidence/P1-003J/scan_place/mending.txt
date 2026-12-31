@@ -1,0 +1,81 @@
+# TestTheTimeOfMending at 9dd81f3, Mac 1, 1,900 files, load 19, three times: AEOS_TEST_TIME=1 go test -run '^TestTheTimeOfMending$' -v ./internal/configrepo
+=== RUN   TestTheTimeOfMending
+    mend_test.go:819: an upload: 2.5706s
+    mend_test.go:834: under the lock, as it is: 16.4ms
+    mend_test.go:834: under the lock, v1 index: 55.9ms
+    mend_test.go:834: under the lock, loose: 189.4ms
+    mend_test.go:848: the first publication: 343.7ms
+    mend_test.go:854: a publication of one changed file: 156.4ms
+    mend_test.go:855: reading the revision alone: 127.8ms
+    mend_test.go:819: an upload: 2.5387s
+    mend_test.go:834: under the lock, as it is: 15ms
+    mend_test.go:834: under the lock, v1 index: 54.8ms
+    mend_test.go:834: under the lock, loose: 215.7ms
+    mend_test.go:848: the first publication: 326.6ms
+    mend_test.go:854: a publication of one changed file: 178.1ms
+    mend_test.go:855: reading the revision alone: 108.5ms
+    mend_test.go:819: an upload: 2.6734s
+    mend_test.go:834: under the lock, as it is: 15.2ms
+    mend_test.go:834: under the lock, v1 index: 44.9ms
+    mend_test.go:834: under the lock, loose: 207.9ms
+    mend_test.go:848: the first publication: 381.7ms
+    mend_test.go:854: a publication of one changed file: 156.3ms
+    mend_test.go:855: reading the revision alone: 123.4ms
+--- PASS: TestTheTimeOfMending (35.30s)
+
+# The same after round 17 (the new order of mend), Mac 1 (macOS 26.5.2), 1,900 files, load 13 at the start and 24 over the five minutes before
+=== RUN   TestTheTimeOfMending
+    mend_test.go:1352: an upload: 2.23s
+    mend_test.go:1367: under the lock, as it is: 7.1ms
+    mend_test.go:1367: under the lock, v1 index: 32.5ms
+    mend_test.go:1367: under the lock, loose: 187.4ms
+    mend_test.go:1381: the first publication: 330.3ms
+    mend_test.go:1387: a publication of one changed file: 357.4ms
+    mend_test.go:1388: reading the revision alone: 203.1ms
+    mend_test.go:1352: an upload: 1.9713s
+    mend_test.go:1367: under the lock, as it is: 7.9ms
+    mend_test.go:1367: under the lock, v1 index: 36.1ms
+    mend_test.go:1367: under the lock, loose: 189.3ms
+    mend_test.go:1381: the first publication: 285.5ms
+    mend_test.go:1387: a publication of one changed file: 165.4ms
+    mend_test.go:1388: reading the revision alone: 129.6ms
+    mend_test.go:1352: an upload: 1.9223s
+    mend_test.go:1367: under the lock, as it is: 7.9ms
+    mend_test.go:1367: under the lock, v1 index: 39.7ms
+    mend_test.go:1367: under the lock, loose: 178.4ms
+    mend_test.go:1381: the first publication: 270.1ms
+    mend_test.go:1387: a publication of one changed file: 126.2ms
+    mend_test.go:1388: reading the revision alone: 97.3ms
+--- PASS: TestTheTimeOfMending (28.33s)
+
+# The same and the trial after round 18 (2026-12-30), Mac 2 (macOS 27.0.1), nothing beside it, three times: AEOS_TEST_TIME=1 go test -v -run 'TestTheTimeOf(Mending|TheTrial)$'
+an upload: 1.4404s
+under the lock, as it is: 4.4ms
+under the lock, v1 index: 19.3ms
+under the lock, loose: 138.4ms
+the first publication: 221.7ms
+a publication of one changed file: 99.8ms
+reading the revision alone: 76.4ms
+an upload: 1.4201s
+under the lock, as it is: 4ms
+under the lock, v1 index: 20.3ms
+under the lock, loose: 129.1ms
+the first publication: 213.8ms
+a publication of one changed file: 98.9ms
+reading the revision alone: 74.6ms
+an upload: 1.3684s
+under the lock, as it is: 4.1ms
+under the lock, v1 index: 20.4ms
+under the lock, loose: 130.7ms
+the first publication: 215ms
+a publication of one changed file: 98ms
+reading the revision alone: 74.7ms
+1 files: an upload 115.8ms, the trial in it 38ms, its one pack 0s (git verify-pack: 10.4ms)
+1 files: an upload 114.7ms, the trial in it 37.8ms, its one pack 0s (git verify-pack: 10.2ms)
+1 files: an upload 114ms, the trial in it 37.2ms, its one pack 0s (git verify-pack: 10.5ms)
+1000 files: an upload 779.8ms, the trial in it 140.9ms, its one pack 2.6ms (git verify-pack: 67.2ms)
+1000 files: an upload 793.4ms, the trial in it 140.4ms, its one pack 2.7ms (git verify-pack: 67ms)
+1000 files: an upload 789.8ms, the trial in it 140ms, its one pack 2.7ms (git verify-pack: 67ms)
+1999 files: an upload 1.4365s, the trial in it 237ms, its one pack 5.2ms (git verify-pack: 123.7ms)
+1999 files: an upload 1.4458s, the trial in it 235.6ms, its one pack 5.2ms (git verify-pack: 123.7ms)
+1999 files: an upload 1.4655s, the trial in it 234.9ms, its one pack 5.3ms (git verify-pack: 123.8ms)

@@ -77,9 +77,7 @@ func TestATakenNameNeverHoldsASweepUp(t *testing.T) {
 			go func() { defer close(swept); s.scans.sweep(context.Background()) }()
 			inTime(t, "the wait for the sweep", func() {
 				for {
-					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Millisecond)
-					unlock, err := dirlock.Lock(ctx, s.scans.records, scanLockFile)
-					cancel()
+					unlock, err := dirlock.Try(s.scans.records, scanLockFile)
 					if errors.Is(err, dirlock.ErrBusy) {
 						return
 					}
@@ -156,16 +154,16 @@ func TestOnlyTheDirectoryItselfIsHeld(t *testing.T) {
 // Were a layout gone while it is laid out and its name somebody's
 // directory, nothing is written there: a pipe in it would hold the check up,
 // and a link would have the server write to its own files, or make new ones
-// among them. The name is taken before the first directory is made, and
-// after each file but the last.
+// among them. The name is taken after each file that is written, the first
+// of which (the rules) is there before any directory is.
 func TestNothingIsWrittenToWhatTookTheName(t *testing.T) {
-	const files = 1 + 2*3 // the commit, and the three files under both names
-	names := []string{filepath.Join(scanPaths, filepath.FromSlash(ManifestPath))}
+	const files = 1 + 1 + 2*3 // the rules, the commit, and the three files under both names
+	names := []string{scanRules, filepath.Join(scanNamed, firstPiece, filepath.FromSlash(ManifestPath))}
 	for path := range basic {
-		names = append(names, filepath.Join(scanPaths, filepath.FromSlash(path)))
+		names = append(names, filepath.Join(scanNamed, firstPiece, filepath.FromSlash(path)))
 	}
 	for i := range 4 {
-		names = append(names, filepath.Join(scanNeutral, neutralName(i)))
+		names = append(names, filepath.Join(scanNeutral, fmt.Sprintf("%06d-%s.txt", i, firstPiece)))
 	}
 	put := func(t *testing.T, in string, name func(t *testing.T, at string)) {
 		for _, n := range names {
@@ -182,12 +180,12 @@ func TestNothingIsWrittenToWhatTookTheName(t *testing.T) {
 			put(t, layout, func(t *testing.T, at string) { mustLink(t, filepath.Join(own, "own"), at) })
 		},
 		"links to a directory": func(t *testing.T, layout, own string) {
-			for _, d := range []string{scanNeutral, scanPaths} {
+			for _, d := range []string{scanNeutral, scanNamed} {
 				mustLink(t, own, filepath.Join(layout, d))
 			}
 		},
 	} {
-		for after := range files {
+		for after := 1; after <= files; after++ {
 			t.Run(fmt.Sprintf("%s, after %d files", kind, after), func(t *testing.T) {
 				tempPlace(t)
 				s, c := newStore(t), newClient(t)
@@ -216,14 +214,6 @@ func TestNothingIsWrittenToWhatTookTheName(t *testing.T) {
 					}
 				}
 				defer func() { scanStep = func(string, string) {} }()
-				was := layScanDir
-				defer func() { layScanDir = was }()
-				layScanDir = func(root *os.Root, name string, mode os.FileMode) error {
-					if after == 0 && theirs == "" {
-						swap(filepath.Clean(root.Name()))
-					}
-					return was(root, name, mode)
-				}
 				inTime(t, "the check", func() {
 					if _, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(raw)); !errors.Is(err, ErrScanner) {
 						t.Errorf("got %v, want ErrScanner", err)
@@ -357,12 +347,27 @@ func TestRemoveEmptyRemovesNothingElse(t *testing.T) {
 	}
 }
 
-// What is no file among the records is not read.
+// What is no file among the records is not read, not where a link leads
+// either, nor is one longer than any record. A sweep leaves them: they are not
+// the server's.
 func TestARecordThatIsNoFileIsNotRead(t *testing.T) {
 	tempPlace(t)
 	s := newStore(t)
-	mustMkfifo(t, filepath.Join(s.scans.records, scanDirPrefix+strings.Repeat("0", 32)))
+	name := func(n string) string { return filepath.Join(s.scans.records, scanDirPrefix+strings.Repeat(n, 32)) }
+	mustMkfifo(t, name("0"))
+	said := filepath.Join(t.TempDir(), "said")
+	mustWrite(t, said, "not a place\n") // a record that says this goes
+	mustWrite(t, name("1"), "not a place\n")
+	if err := os.Symlink(said, name("2")); err != nil {
+		t.Fatal(err)
+	}
+	mustWrite(t, name("3"), strings.Repeat("x", maxRecord+1))
 	inTime(t, "the sweep", func() { s.scans.sweep(context.Background()) })
+	for n, stays := range map[string]bool{"0": true, "1": false, "2": true, "3": true} {
+		if _, err := os.Lstat(name(n)); (err == nil) != stays {
+			t.Errorf("%s: %v", n, err)
+		}
+	}
 }
 
 // What is locked is what is held: the lock goes with that descriptor, and
@@ -375,9 +380,7 @@ func TestTheLockIsOfWhatIsHeld(t *testing.T) {
 	}
 	defer l.unlock()
 	busy := func() bool {
-		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-		defer cancel()
-		unlock, err := dirlock.Lock(ctx, dir, scanLockFile)
+		unlock, err := dirlock.Try(dir, scanLockFile)
 		if err == nil {
 			unlock()
 		}

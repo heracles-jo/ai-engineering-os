@@ -8,6 +8,9 @@ import (
 	"crypto/tls"
 	"errors"
 	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -534,6 +537,25 @@ func publishConfig(t *testing.T, wss bool) {
 		t.Fatalf("refused: %+v, %v", res, err)
 	}
 
+	// Of a scan that did not come to the end of every file the log has the
+	// numbers; the Worker is told what it is told of any failure.
+	for _, tt := range []struct {
+		err  error
+		line string
+	}{
+		{&configrepo.NotScannedError{Missed: 2, Files: 9, First: 4}, `"errorClass":"scan.failed","notScanned":2,"files":9,"firstNotScanned":4}`},
+		{&configrepo.NotScannedError{Files: 9, Commit: true}, `"errorClass":"scan.failed","commitNotScanned":true}`},
+		{telemetry.WithCode(configrepo.ErrScanner, telemetry.CodeScanTimeout), `"errorClass":"scan.timeout"}`},
+	} {
+		answer(tt.err)
+		if _, err := publish(ctx, c, startOf(testScope)); status.Code(err) != codes.Unavailable {
+			t.Errorf("%v: %v", tt.err, err)
+		}
+		if !strings.Contains(h.logs.String(), tt.line) {
+			t.Errorf("the log lacks %s:\n%s", tt.line, h.logs.String())
+		}
+	}
+
 	// A piece is a message of a Worker, and no larger than any other.
 	if _, err := publish(ctx, c, startOf(testScope), bytes.Repeat([]byte{7}, maxMessageBytes)); status.Code(err) != codes.ResourceExhausted {
 		t.Fatalf("a piece larger than a message may be: %v", err)
@@ -933,6 +955,59 @@ func TestConfigErrors(t *testing.T) {
 	c, ctx = h.configClient(&cert)
 	if _, err := publish(ctx, c, startOf(testScope), []byte("BUNDLE")); status.Code(err) != codes.ResourceExhausted || h.logs.String() != logs {
 		t.Fatalf("an upload that was told to wait: %v\n%s", err, strings.TrimPrefix(h.logs.String(), logs))
+	}
+}
+
+// git index-pack says something nobody here knows. The Worker is told what it
+// is told of any fault, and tries again; the log names the cause by its class,
+// and nothing of what git said.
+func TestAnUnknownSentenceOfGitIsLoggedByItsClass(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const said = "fatal: a sentence of another git about /srv/aeos/notes.md"
+	dir, repo := t.TempDir(), t.TempDir()
+	for _, args := range [][]string{
+		{"init", "--quiet", "-b", "main"},
+		{"-c", "user.name=a", "-c", "user.email=a@example.invalid", "commit", "--quiet", "--allow-empty", "-m", "settings"},
+		{"bundle", "create", "--quiet", "b.bundle", "main"},
+	} {
+		cmd := exec.Command(git, args...)
+		cmd.Dir = repo
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %s: %v %s", args[0], err, out)
+		}
+	}
+	bundle, err := os.ReadFile(filepath.Join(repo, "b.bundle"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := "#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = index-pack ] && { cat >/dev/null; echo '" + said + "' >&2; exit 128; }; done\nexec '" + git + "' \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.Command(filepath.Join(dir, "git"), "version").Run(); err != nil {
+		t.Skip("this system runs no script")
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	real, err := configrepo.Open(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := &fakeConfigStore{publish: func(scopeID, _ tenant.ID, bundle io.Reader) (configrepo.Revision, error) {
+		_, err := real.Receive(context.Background(), configrepo.RepoKey{TenantID: testTenant, ScopeID: scopeID}, "", bundle)
+		return configrepo.Revision{}, err
+	}}
+	h := startConfig(t, nil, time.Nanosecond, store)
+	cert := h.ca.client(t)
+	c, ctx := h.configClient(&cert)
+	if res, err := publish(ctx, c, startOf(testScope), bundle); status.Code(err) != codes.Unavailable || strings.Contains(err.Error(), "sentence") {
+		t.Errorf("the Worker is told %v, %v", res, err)
+	}
+	if logs := h.logs.String(); !strings.Contains(logs, `"scopeId":"`+tenant.FormatID(testConfigScope)+`","errorClass":"git.failed"`) ||
+		strings.Contains(logs, "sentence") || strings.Contains(logs, "/srv/") || strings.Contains(logs, "index-pack") {
+		t.Errorf("the log:\n%s", logs)
 	}
 }
 

@@ -15,16 +15,24 @@ import (
 // gateway and over each transport. The interval is an hour here, so that
 // only the glances of the PC that saved and the held call of the PC that
 // receives can have brought the file across. The pace is the product's
-// own: a glance a second and two seconds of quiet.
+// own: a glance a second and two seconds of quiet. The connection stays: the
+// heartbeats of the other tests, ten in a second, would cut it on a busy machine.
+// When it is cut while a file is sent, the next try comes after a wait that is as
+// long as the interval asks for. That has tests of its own, at the product's
+// interval: TestRunTriesAgainWhenTheWaitIsOver, and in configsync
+// TestThreeLostConnectionsKeepAChangeForThreeWaits.
 func TestRunPassesASavedFileOnWithoutTheInterval(t *testing.T) {
 	for _, tr := range []Transport{GRPC, WSS} {
 		t.Run(string(tr), func(t *testing.T) {
 			store := newConfigStore(t)
-			p := startConfigPlane(t, store)
+			p := startConfigPlaneWithLease(t, store, 2*time.Minute)
 			store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
 			laptop, desktop := filepath.Join(t.TempDir(), "sync"), filepath.Join(t.TempDir(), "sync")
 			follow := func(dir string) func(*RunOptions) {
-				return func(o *RunOptions) { o.SyncDir, o.SyncInterval, o.Transport = dir, time.Hour, tr }
+				return func(o *RunOptions) {
+					followWithoutHeartbeats(dir, time.Hour)(o)
+					o.Transport = tr
+				}
 			}
 			first := start(t, p.enroll(), follow(laptop))
 			second := start(t, p.enroll(), follow(desktop))

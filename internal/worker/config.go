@@ -176,8 +176,12 @@ func (c configSource) Publish(ctx context.Context, scopeID, expectedParentID str
 	case codes.PermissionDenied, codes.NotFound:
 		// The owner may not publish to this scope, or it is gone. That
 		// is an answer about these changes, not a call that failed:
-		// they are not built and sent again at every look.
-		return configsync.Published{Violations: []configsync.Violation{{Rule: "publish.forbidden"}}}, nil
+		// they are not built and sent again at every look. NotFound may
+		// also mean that the commit does not wait there any more.
+		return configsync.Published{
+			NotFound:   status.Code(err) == codes.NotFound,
+			Violations: []configsync.Violation{{Rule: "publish.forbidden"}},
+		}, nil
 	}
 	if err != nil {
 		return configsync.Published{}, err
@@ -226,12 +230,12 @@ func (c configSource) send(ctx context.Context, scopeID, expectedParentID string
 
 // followConfig applies the owner's configuration to syncDir for as long as
 // ctx lasts, which is as long as the stream does: a Worker whose stream
-// the Control Plane ended follows nothing.
-func followConfig(ctx context.Context, conn grpc.ClientConnInterface, scope *workerv1.Scope, stateDir, syncDir string, interval time.Duration, memory *configsync.Memory, log *slog.Logger) {
+// the Control Plane ended follows nothing. The next stream gets unpublished too.
+func followConfig(ctx context.Context, conn grpc.ClientConnInterface, scope *workerv1.Scope, stateDir, syncDir string, interval time.Duration, memory *configsync.Memory, unpublished configsync.Unpublished, log *slog.Logger) {
 	syncer, err := configsync.New(configsync.Options{
 		StateDir: stateDir, SyncDir: syncDir, TenantID: scope.GetTenantId(),
 		Source: configSource{client: workerv1.NewWorkerConfigClient(conn), scope: scope},
-		Logger: log, Interval: interval, Memory: memory,
+		Logger: log, Interval: interval, Memory: memory, Unpublished: unpublished,
 	})
 	if errors.Is(err, gitexec.ErrNotInstalled) {
 		log.Error("configuration is not followed: git is not installed or not in PATH")

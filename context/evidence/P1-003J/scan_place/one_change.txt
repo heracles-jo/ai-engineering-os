@@ -1,0 +1,90 @@
+One file changes on one PC and arrives on another: 2026-12-30, Mac 1, one machine. Each server has its own database,
+store and two Workers. Seconds from the save on one Worker's side to the file on the other's. "main" is 603b33a, "control" is
+a second copy of the same main, "here" is this change (its product code is the final one). The servers run side by side and
+are asked in a random order, one change at a time. Other work ran on the machine: "load" is the average over 1, 5 and
+15 minutes, before and after each part; it was above the number of processors all the time. Every single value is listed.
+
+z is the rank test of Mann and Whitney (normal approximation, two sided; beyond 1.96 is the usual 5 per cent):
+  10 files:    main against control  0.93, here against both together -0.08: no difference that separates from the scatter
+  1,000 files: main against control -0.24, here against both together  1.72
+  1,999 files: main against control -1.00, here against both together  3.03
+Without a control (the first part): 10 files z 2.95, 1,000 files z 1.57. The control was added because of it; with the
+control the difference at 10 files did not come back.
+
+== the first part, without a control
+10 files, server main: filled in 4.7 s
+  10 files, server here: filled in 4.7 s
+1000 files, server main: filled in 19.7 s
+1000 files, server here: filled in 19.7 s
+one of 10 files changed; load 42.4 57.2 57.8
+  server main: n=20 median 6.17 s, p95 7.36 s, max 8.65 s, over 30 s: 0 | 4.98 5.30 5.42 5.46 5.50 5.66 5.83 5.93 6.04 6.10 6.24 6.24 6.29 6.43 6.66 6.70 7.13 7.32 7.36 8.65
+  server here: n=20 median 7.23 s, p95 9.02 s, max 10.81 s, over 30 s: 0 | 5.34 5.43 6.19 6.23 6.35 6.64 6.74 6.95 7.21 7.22 7.24 7.57 7.78 8.05 8.25 8.35 8.44 8.74 9.02 10.81
+  load 44.7 48.7 52.9
+one of 1000 files changed; load 44.7 48.7 52.9
+  server main: n=20 median 6.87 s, p95 8.08 s, max 11.34 s, over 30 s: 0 | 4.22 4.54 5.43 5.81 5.88 6.02 6.24 6.36 6.46 6.73 7.02 7.05 7.34 7.45 7.60 7.70 7.71 8.01 8.08 11.34
+  server here: n=20 median 8.09 s, p95 10.91 s, max 11.26 s, over 30 s: 0 | 4.25 5.01 5.48 5.51 5.98 6.07 6.50 6.84 7.03 8.06 8.11 8.23 8.47 8.52 8.69 9.05 9.22 10.04 10.91 11.26
+  load 89.7 68.0 60.4
+
+== 10 files, with the control
+10 files, server main: filled in 4.5 s
+  10 files, server here: filled in 4.1 s
+  10 files, server control: filled in 5.1 s
+one of 10 files changed; load 40.4 55.9 61.0
+  server main: save to published, published to there: median 4.32 and 0.38 s, mean 4.47 and 0.35 s, n=24
+  server here: save to published, published to there: median 4.60 and 0.36 s, mean 4.56 and 0.35 s, n=24
+  server control: save to published, published to there: median 4.55 and 0.33 s, mean 4.70 and 0.33 s, n=24
+  server control: n=24 median 4.88 s, p95 6.66 s, max 7.19 s, over 30 s: 0 | 3.69 3.88 3.90 4.00 4.03 4.41 4.49 4.58 4.65 4.78 4.79 4.87 4.89 4.96 5.05 5.30 5.49 5.52 5.71 5.90 6.03 6.05 6.66 7.19
+  server here: n=24 median 4.96 s, p95 6.27 s, max 6.42 s, over 30 s: 0 | 3.54 3.60 3.71 3.81 3.99 4.14 4.17 4.21 4.29 4.43 4.60 4.95 4.97 5.06 5.17 5.28 5.46 5.49 5.73 6.03 6.24 6.26 6.27 6.42
+  server main: n=24 median 4.69 s, p95 5.75 s, max 6.99 s, over 30 s: 0 | 3.59 3.87 3.88 4.00 4.31 4.36 4.39 4.45 4.54 4.57 4.58 4.64 4.73 4.77 4.88 4.93 4.97 5.06 5.52 5.62 5.65 5.74 5.75 6.99
+  load 31.5 41.1 51.0
+
+== 1,000 and 1,999 files, with the control
+1000 files, server main: filled in 15.8 s
+1000 files, server control: filled in 15.5 s
+1000 files, server here: filled in 15.1 s
+one of 1000 files changed; load 40.6 45.8 48.6
+  server main: save to published, published to there: median 5.39 and 0.58 s, mean 5.62 and 0.61 s, n=20
+  server control: save to published, published to there: median 5.36 and 0.50 s, mean 5.52 and 0.56 s, n=20
+  server here: save to published, published to there: median 6.13 and 0.63 s, mean 6.22 and 0.60 s, n=20
+  server control: n=20 median 5.88 s, p95 7.87 s, max 7.96 s, over 30 s: 0 | 4.17 4.77 4.80 4.96 5.22 5.27 5.35 5.49 5.54 5.80 5.96 6.10 6.35 6.39 6.61 7.56 7.59 7.78 7.87 7.96
+  server here: n=20 median 6.74 s, p95 8.20 s, max 12.09 s, over 30 s: 0 | 5.02 5.21 5.33 5.55 5.69 5.80 5.86 5.88 6.59 6.68 6.79 6.88 7.03 7.05 7.16 7.67 7.76 7.98 8.20 12.09
+  server main: n=20 median 5.95 s, p95 8.11 s, max 9.04 s, over 30 s: 0 | 4.30 4.70 4.93 4.97 4.99 5.28 5.31 5.55 5.57 5.68 6.22 6.66 6.68 6.85 7.39 7.44 7.45 7.53 8.11 9.04
+  load 52.6 51.6 49.4
+1999 files, server main: filled in 21.4 s
+1999 files, server control: filled in 20.7 s
+1999 files, server here: filled in 20.7 s
+one of 1999 files changed; load 62.4 54.4 50.6
+  server main: save to published, published to there: median 7.76 and 0.82 s, mean 7.49 and 0.85 s, n=20
+  server control: save to published, published to there: median 7.22 and 0.76 s, mean 7.14 and 0.79 s, n=20
+  server here: save to published, published to there: median 8.62 and 0.90 s, mean 8.38 and 0.86 s, n=20
+  server control: n=20 median 8.04 s, p95 9.10 s, max 9.28 s, over 30 s: 0 | 6.21 6.31 6.86 6.92 6.93 7.07 7.45 7.76 7.82 7.96 8.11 8.23 8.55 8.64 8.67 8.84 8.90 9.01 9.10 9.28
+  server here: n=20 median 9.42 s, p95 10.67 s, max 10.84 s, over 30 s: 0 | 6.52 7.72 7.77 8.15 8.33 8.73 8.78 8.95 9.22 9.34 9.51 9.67 9.86 9.88 10.09 10.09 10.15 10.58 10.67 10.84
+  server main: n=20 median 8.66 s, p95 10.73 s, max 11.04 s, over 30 s: 0 | 5.44 5.99 6.26 6.71 6.77 7.30 7.33 8.27 8.29 8.59 8.73 8.85 8.97 9.03 9.09 9.24 9.91 10.18 10.73 11.04
+  load 75.6 64.0 58.0
+
+== the server alone: 20 changes a run, no Worker, the two trees in turn; medians and, in brackets, the shortest and the longest
+main load 60.92: 1000 files: upload median 2400 ms (1499 to 3844), publication median 252 ms (95 to 552)
+here load 79.33: 1000 files: upload median 2977 ms (1739 to 4276), publication median 320 ms (132 to 637)
+main load 60.70: 10 files: upload median 1029 ms (822 to 1989), publication median 195 ms (94 to 431)
+here load 62.12: 10 files: upload median 1230 ms (1001 to 2334), publication median 254 ms (144 to 565)
+main load 68.65: 1000 files: upload median 1577 ms (1402 to 2677), publication median 139 ms (99 to 232)
+here load 49.94: 1000 files: upload median 2254 ms (1748 to 4578), publication median 267 ms (137 to 703)
+main load 62.81: 10 files: upload median 1130 ms (975 to 2553), publication median 254 ms (143 to 335)
+here load 64.18: 10 files: upload median 1420 ms (1006 to 2087), publication median 327 ms (193 to 617)
+main load 60.61: 1000 files: upload median 2607 ms (1580 to 3380), publication median 232 ms (107 to 478)
+here load 57.56: 1000 files: upload median 2920 ms (1637 to 4719), publication median 257 ms (126 to 756)
+main load 62.17: 10 files: upload median 915 ms (779 to 1388), publication median 126 ms (86 to 325)
+here load 48.35: 10 files: upload median 882 ms (833 to 1171), publication median 125 ms (110 to 290)
+
+== the stages of an upload in the server alone, from the times at which git and gitleaks start and end; medians in ms (shortest-longest)
+before: to the start of the first gitleaks; gitleaks: both runs of it; between: from the end of the first to the start of the
+second; after: to the end of the request. Both trees run gitleaks two times for an ordinary revision.
+1,000 files, three rounds
+main n=57 before 837 (484-2187)  gitleaks 872 (716-1502)  between 13 (5-35)  after 485 (296-1823)  whole 2389 (1541-4271)
+here n=57 before 605 (257-1221)  gitleaks 1042 (835-2218)  between 501 (222-1275)  after 817 (387-1653)  whole 3251 (1762-5471)
+10 files, three rounds
+main n=57 before 215 (116-490)  gitleaks 744 (615-2022)  between 12 (5-42)  after 263 (122-540)  whole 1299 (875-2843)
+here n=57 before 158 (78-328)  gitleaks 724 (617-1734)  between 16 (8-45)  after 456 (234-1014)  whole 1414 (952-2897)
+1,999 files, one round
+main n=19 before 1791 (1043-2647)  gitleaks 1256 (878-1942)  between 15 (6-58)  after 1033 (535-1598)  whole 4233 (2919-5692)
+here n=19 before 1500 (421-3179)  gitleaks 1458 (1054-3119)  between 696 (429-1404)  after 994 (576-1469)  whole 4546 (2494-7884)

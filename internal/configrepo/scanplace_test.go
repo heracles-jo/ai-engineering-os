@@ -77,7 +77,7 @@ func TestTheScanIsLaidOutInAPrivateTemporaryDirectory(t *testing.T) {
 		rel, err := filepath.Rel(temp, real)
 		if err != nil || strings.HasPrefix(rel, "..") {
 			t.Errorf("scanned %s, which is not in the temporary directory", dir)
-			return inner.scan(context.Background(), dir)
+			return inner.scan(context.Background(), dir, "")
 		}
 		own, _, _ := strings.Cut(rel, string(filepath.Separator))
 		scanned = append(scanned, own)
@@ -101,7 +101,7 @@ func TestTheScanIsLaidOutInAPrivateTemporaryDirectory(t *testing.T) {
 		if err != nil {
 			t.Error(err)
 		}
-		return inner.scan(context.Background(), dir)
+		return inner.scan(context.Background(), dir, "")
 	})
 	s, c := newStoreWith(t, scan), newClient(t)
 	if len(scanned) != 2 || scanned[0] != scanned[1] {
@@ -169,7 +169,7 @@ func TestTheScanLeavesNothingOnEveryWayOut(t *testing.T) {
 						}
 					}
 				}
-				return inner.scan(ctx, dir)
+				return inner.scan(ctx, dir, "")
 			})), newClient(t)
 			opened = true
 			c.revision(tt.files)
@@ -210,7 +210,7 @@ func TestAFullTemporarySpaceRefuses(t *testing.T) {
 	commit := c.revision(basic)
 	raw := c.bundle("")
 	defer func() { layScanFile = (*os.Root).WriteFile }()
-	refused := func(t *testing.T) {
+	refused := func(t *testing.T, scans int) {
 		t.Helper()
 		calls := inner.calls
 		_, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(raw))
@@ -220,7 +220,7 @@ func TestAFullTemporarySpaceRefuses(t *testing.T) {
 		if strings.Contains(err.Error(), "settings.json") || strings.Contains(err.Error(), temp) {
 			t.Fatalf("the error names the file: %v", err)
 		}
-		if inner.calls != calls {
+		if inner.calls != calls+scans {
 			t.Fatal("a layout that is not whole was scanned")
 		}
 		if _, err := s.Staged(testKey, commit); !errors.Is(err, ErrUnknownCommit) {
@@ -230,9 +230,11 @@ func TestAFullTemporarySpaceRefuses(t *testing.T) {
 			t.Fatalf("left in staging: %v", left)
 		}
 	}
-	// The commit, then each of the three files (two and the manifest)
-	// under both names.
-	const writes = 1 + 2*3
+	// The rules, the three files (two and the manifest) and the commit under
+	// neutral names, which are scanned then, and the three files under
+	// their own.
+	const neutral = 1 + 3 + 1
+	const writes = neutral + 3
 	for at := range writes {
 		// Nothing fits any more; or this file does not and the smaller ones
 		// after it do.
@@ -246,7 +248,7 @@ func TestAFullTemporarySpaceRefuses(t *testing.T) {
 				}
 				return root.WriteFile(name, data, mode)
 			}
-			refused(t)
+			refused(t, at/neutral)
 			layScanFile = (*os.Root).WriteFile
 			nothingLeft(t, s, temp)
 		}
@@ -268,7 +270,7 @@ func TestAFullTemporarySpaceRefuses(t *testing.T) {
 			}
 			return root.WriteFile(name, data, mode)
 		}
-		refused(t)
+		refused(t, min(at, 1))
 		layScanDir, layScanFile = (*os.Root).MkdirAll, (*os.Root).WriteFile
 		if n <= at || after != 0 {
 			t.Fatalf("directory %d: %d were made, and %d files written after the one that failed", at, n, after)
@@ -280,7 +282,7 @@ func TestAFullTemporarySpaceRefuses(t *testing.T) {
 		if err := os.Chmod(temp, 0o500); err != nil {
 			t.Fatal(err)
 		}
-		refused(t)
+		refused(t, 0)
 		if err := os.Chmod(temp, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -306,7 +308,7 @@ func TestAReallyFullTemporarySpaceRefuses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.scans = place
+	scansIn(s, place)
 	files := map[string]string{}
 	for i := range 8 {
 		files["f"+string(rune('a'+i))+".txt"] = strings.Repeat("x y z\n", 80<<10)
@@ -378,7 +380,7 @@ func TestHelperServerInAScan(t *testing.T) {
 			_, _ = os.Stdout.WriteString("scanning " + dir + "\n")
 			time.Sleep(time.Minute)
 		}
-		return inner.scan(context.Background(), dir)
+		return inner.scan(context.Background(), dir, "")
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -419,7 +421,7 @@ func TestAStartRemovesWhatAKilledServerLaidOut(t *testing.T) {
 		if left := listed(t, temp); len(left) != 0 {
 			t.Errorf("still there when the self-test runs: %v", left)
 		}
-		return inner.scan(context.Background(), d)
+		return inner.scan(context.Background(), d, "")
 	}))
 	if err != nil {
 		t.Fatal(err)
@@ -687,7 +689,7 @@ func TestTheSelfTestLooksAtItsPlaceAgain(t *testing.T) {
 	}
 	inner, scans := &fakeScanner{}, 0
 	_, err = open(context.Background(), root, g, scannerFunc(func(dir string) ([]finding, error) {
-		found, err := inner.scan(context.Background(), dir)
+		found, err := inner.scan(context.Background(), dir, "")
 		if scans++; scans == 2 {
 			own := filepath.Dir(dir)
 			if err := os.RemoveAll(own); err != nil {
@@ -717,7 +719,7 @@ func TestTheTemporaryDirectoryIsDecidedAtTheStart(t *testing.T) {
 		if real, err := filepath.EvalSymlinks(dir); err != nil || !filepath.IsAbs(dir) || !strings.HasPrefix(real, temp+string(filepath.Separator)) {
 			t.Errorf("scanned %s, %v", dir, err)
 		}
-		return inner.scan(context.Background(), dir)
+		return inner.scan(context.Background(), dir, "")
 	})), newClient(t)
 	tempPlace(t) // another, too late
 	c.revision(basic)
@@ -739,7 +741,7 @@ func TestTheSelfTestSpeaksForThePlaceOfTheScan(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("TMPDIR", temp)
-	if _, err := Open(context.Background(), t.TempDir()); err == nil || !strings.Contains(err.Error(), "did not find the test secret") {
+	if _, err := Open(context.Background(), t.TempDir()); err == nil || !strings.Contains(err.Error(), "did not come to the end of every test file") {
 		t.Fatalf("the store opened where gitleaks looks at nothing: %v", err)
 	}
 }

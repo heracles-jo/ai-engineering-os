@@ -46,7 +46,7 @@ func TestHelperTaker(t *testing.T) {
 		for name := range seen {
 			if !here[name] && os.Mkdir("/tmp/"+name, 0o777) == nil {
 				taken[name] = true
-				_ = os.Mkdir("/tmp/"+name+"/scan-paths", 0o777)
+				_ = os.Mkdir("/tmp/"+name+"/"+scanNamed, 0o777)
 			}
 			if !here[name] {
 				delete(seen, name)
@@ -76,7 +76,7 @@ func TestAnotherUserNeverGetsAScan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.scans = place
+	scansIn(s, place)
 	stop := make(chan bool)
 	var wg sync.WaitGroup
 	wg.Go(func() {
@@ -116,46 +116,72 @@ func TestAnotherUserNeverGetsAScan(t *testing.T) {
 // How much four checks at once take in /tmp and in the kernel, for
 // revisions at both limits, the manifest counted.
 func TestTheMemoryOfFourScans(t *testing.T) {
-	depth := 0
-	if _, err := fmt.Sscan(os.Getenv("AEOS_TEST_MEMORY_DEPTH"), &depth); err != nil {
-		t.Skip("needs a /tmp of its own: set AEOS_TEST_MEMORY_DEPTH to the directories for each file")
+	depth, ending, kind := 0, "", ""
+	if _, err := fmt.Sscan(os.Getenv("AEOS_TEST_MEMORY_DEPTH"), &depth, &ending, &kind); err != nil {
+		t.Skip("needs a /tmp of its own: set AEOS_TEST_MEMORY_DEPTH to the directories for each file, the ending of its name, and \"alike\" or \"mixed\"")
 	}
 	const page = 4096
-	// Files of a page and a byte, or of two, take the most pages for what
-	// they count: as many of the larger as the total allows.
+	const n = configspec.MaxFiles // and the manifest
 	files, content := map[string]string{}, map[string][]byte{}
-	path := func(i int) string {
-		dir := ""
-		for d := range depth {
-			dir += fmt.Sprintf("d%d-%d/", i, d)
+	path := func(i int) string { return fmt.Sprintf("%x/%sf%s", i, strings.Repeat("d/", depth-1), ending) }
+	if kind == "mixed" {
+		// The most room (worst_space.py): as many bytes as may be in large
+		// files whose lines end where the pieces take the most pages for
+		// what they are further on, and every other file empty.
+		large := []byte(strings.Repeat("words ", configspec.MaxFileBytes/6+1)[:configspec.MaxFileBytes])
+		for from := 0; from+81_874 < len(large); from += 46_876 {
+			large[from+46_875], large[from+81_874] = '\n', '\n'
 		}
-		return fmt.Sprintf("%sf%d.txt", dir, i)
-	}
-	text := func(i, size int) string { return fmt.Sprintf("%07d\n", i) + strings.Repeat("x y\n", size/4)[:size-8] }
-	const n = configspec.MaxFiles - 1 // and the manifest
-	for i := range n {
-		content[path(i)] = []byte(text(i, page+1))
-	}
-	manifest, _ := BuildManifest(content) // its length does not depend on the content
-	room, larger := configspec.MaxTotalBytes-len(manifest)-n*(page+1), 0
-	for i := range n {
-		size := page + 1
-		if room >= page {
-			size, room, larger = size+page, room-page, larger+1
+		for i := range n {
+			content[path(i)] = nil
 		}
-		files[path(i)] = text(i, size)
+		manifest, _ := BuildManifest(content) // its length does not depend on the content, but for the digits
+		room := configspec.MaxTotalBytes - len(manifest) - 200
+		for i := range n {
+			size := min(room, len(large))
+			files[path(i)], room = string(large[:size]), room-size
+		}
+	} else {
+		// Files of a page and a byte, or of two, take the most pages for
+		// what they count: as many of the larger as the total allows.
+		text := func(i, size int) string { return fmt.Sprintf("%07d\n", i) + strings.Repeat("x y\n", size/4)[:size-8] }
+		for i := range n {
+			content[path(i)] = []byte(text(i, page+1))
+		}
+		manifest, _ := BuildManifest(content)
+		room := configspec.MaxTotalBytes - len(manifest) - n*(page+1)
+		for i := range n {
+			size := page + 1
+			if room >= page {
+				size, room = size+page, room-page
+			}
+			files[path(i)] = text(i, size)
+		}
 	}
-	total := len(manifest)
-	pages := (len(manifest) + page - 1) / page
-	for _, c := range files {
-		total, pages = total+len(c), pages+(len(c)+page-1)/page
+	for path, c := range files {
+		content[path] = []byte(c)
 	}
-	t.Logf("a revision: %d files with the manifest (limit %d), %d bytes with the manifest's %d (limit %d), %d directories for each file; %d files of %d bytes, %d of %d",
-		n+1, configspec.MaxFiles, total, len(manifest), configspec.MaxTotalBytes, depth, larger, 2*page+1, n-larger, page+1)
+	manifest, _ := BuildManifest(content)
+	content[ManifestPath] = manifest
+	total, large, pieces, uncut := 0, 0, 0, 0
+	for _, c := range content {
+		total += len(c)
+		cut := inPieces(0, c)
+		for _, p := range cut {
+			pieces += (len(p.data) + maxLead + 45 + page - 1) / page
+		}
+		if len(cut) > 1 {
+			large++
+			uncut += (len(c) + page - 1) / page
+		}
+	}
 	if total > configspec.MaxTotalBytes {
 		t.Fatal("over the limit")
 	}
-	t.Logf("calculated: 2 copies of %d pages, 4 checks: %.0f MiB of files", pages, float64(8*pages*page)/(1<<20))
+	mib := func(pages int) float64 { return float64(4*pages*page) / (1 << 20) }
+	t.Logf("a revision: %d files with the manifest, %d bytes with the manifest's %d (limit %d), %d directories for each file, names %s; %d files in more than one piece",
+		len(content), total, len(manifest), configspec.MaxTotalBytes, depth, ending, large)
+	t.Logf("calculated for 4 checks: pieces %.0f MiB, the uncut copies of the large files %.0f MiB, together %.0f MiB", mib(pieces), mib(uncut), mib(pieces+uncut))
 	c := newClient(t)
 	c.revision(files)
 	raw := c.bundle("")
@@ -165,7 +191,7 @@ func TestTheMemoryOfFourScans(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.scans = place
+	scansIn(s, place)
 
 	type sample struct{ files, inodes, slab, all float64 } // MiB, but the inodes
 	look := func() (now sample) {

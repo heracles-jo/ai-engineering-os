@@ -113,6 +113,12 @@ type PublishInput struct {
 	// restores is the number of the revision the commit restores, when
 	// the commit is one Rollback made. Zero otherwise.
 	restores int64
+	// made is that commit: it does not wait, and is this request's own.
+	made Restored
+	// checked is what this request's own check found of the commit: of one
+	// it brought, or of one that waited and that it had checked. The zero
+	// value: it has checked nothing yet.
+	checked outcome
 }
 
 // RollbackInput asks to make what an earlier revision of a scope holds the
@@ -149,7 +155,30 @@ func NewService(db tenant.Beginner, policy authz.Policy, store *Store, signer *S
 	if logger == nil {
 		logger = slog.New(slog.DiscardHandler)
 	}
-	return &Service{db: db, policy: policy, store: store, signer: signer, log: logger, unverifiedWait: unverifiedAuditWait}, nil
+	s := &Service{db: db, policy: policy, store: store, signer: signer, log: logger, unverifiedWait: unverifiedAuditWait}
+	s.logTrimmed()
+	return s, nil
+}
+
+// logTrimmed says how many waiting commits the sweeps set aside because more
+// waited than may: an older server, or one that was killed, left them. How many
+// entries have to go and are still there. And that something could not be put back
+// (undo).
+func (s *Service) logTrimmed() {
+	s.store.mu.Lock()
+	defer s.store.mu.Unlock()
+	for scope, count := range s.store.trimmed {
+		s.log.Warn("commits beyond the limit were set aside", "scope", scope, "count", count)
+	}
+	clear(s.store.trimmed)
+	for scope, count := range s.store.stuck {
+		s.log.Warn("entries of the staging directory have to go and are still there", "scope", scope, "count", count)
+	}
+	clear(s.store.stuck)
+	for scope, count := range s.store.kept {
+		s.log.Error("a waiting commit was changed while it was mended, and could not be put back", "scope", scope, "count", count)
+	}
+	clear(s.store.kept)
 }
 
 // canPublish is the rule of ADR-014: one's own scope is one's own, and the
@@ -305,10 +334,20 @@ func (s *Service) Upload(ctx context.Context, scope tenant.Scope, scopeID tenant
 	if err != nil {
 		return Staged{}, err
 	}
+	return s.receive(ctx, scope, scopeID, head, bundle)
+}
+
+// receive has the store check a bundle and keep its commit waiting. That it
+// was refused is audited.
+func (s *Service) receive(ctx context.Context, scope tenant.Scope, scopeID tenant.ID, head string, bundle io.Reader) (Staged, error) {
 	staged, err := s.store.Receive(ctx, RepoKey{TenantID: scope.TenantID, ScopeID: scopeID}, head, bundle)
+	s.logTrimmed()
 	var rejection *RejectedError
 	if errors.As(err, &rejection) {
 		s.auditRejection(ctx, scope, scopeID, rejection)
+	}
+	if errors.Is(err, errStagingHeld) {
+		s.log.Warn("an upload waited in vain for the lock of its scope's staging directory", "scope", tenant.FormatID(scopeID))
 	}
 	return staged, err
 }
@@ -359,12 +398,45 @@ func (s *Service) Publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 	return s.publish(ctx, scope, m, in, nil)
 }
 
-// publish is Publish for a commit this package staged or was given. failed,
-// when not nil, is why there is no commit to publish: it is what a request
-// that was not answered before is answered with. One that was is answered
-// as it was then, so a rollback sent twice gets its revision twice and not
-// a refusal for the head having moved.
+// errNotChecked is what publishChecked says of a commit that waits and that
+// this process has not checked itself.
+var errNotChecked = errors.New("configrepo: the waiting commit was not checked by this process")
+
+// publish is publishChecked, and once more when what it lacked was a check
+// by this process. The check is between the two and in no transaction: it
+// may take minutes, and the scope and the database are not held for it.
+// Whatever changed meanwhile the second one sees, and it is asked also when
+// the check failed: an identical request may have been answered since, the
+// head may have moved, or the caller may no longer publish.
+//
+// One request checks a commit once. What it found goes with the request,
+// and does not depend on how long the store remembers it.
 func (s *Service) publish(ctx context.Context, scope tenant.Scope, m tenant.Mutation, in PublishInput, failed error) (Revision, bool, error) {
+	rev, replayed, err := s.publishChecked(ctx, scope, m, in, failed, nil)
+	if !errors.Is(err, errNotChecked) {
+		return rev, replayed, err
+	}
+	staged, uncheckable := s.store.CheckAgain(ctx, RepoKey{TenantID: scope.TenantID, ScopeID: in.ScopeID}, in.GitCommit)
+	var rejection *RejectedError
+	if errors.As(uncheckable, &rejection) {
+		s.auditRejection(ctx, scope, in.ScopeID, rejection)
+	}
+	in.checked = outcomeOf(staged)
+	return s.publishChecked(ctx, scope, m, in, failed, uncheckable)
+}
+
+// publishChecked is Publish for a commit this package staged or was given,
+// and errNotChecked, with nothing done, for one this process did not check.
+// failed, when not nil, is why there is no commit to publish: it is what a
+// request that was not answered before is answered with. One that was is
+// answered as it was then, so a rollback sent twice gets its revision twice
+// and not a refusal for the head having moved.
+//
+// uncheckable, when not nil, is why the commit that waited did not pass the
+// check of this request. It is the answer where the check was asked for:
+// after the same as failed, and after the head, which is a better answer to
+// a request that is behind.
+func (s *Service) publishChecked(ctx context.Context, scope tenant.Scope, m tenant.Mutation, in PublishInput, failed, uncheckable error) (Revision, bool, error) {
 	key := RepoKey{TenantID: scope.TenantID, ScopeID: in.ScopeID}
 	authorize := func(tx pgx.Tx) error {
 		if in.byWorker != (tenant.ID{}) {
@@ -400,9 +472,16 @@ func (s *Service) publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		if in.ExpectedParent != rev.ParentID {
 			return Revision{}, ErrParentMismatch
 		}
-		staged, err := s.store.Staged(key, in.GitCommit)
-		if err != nil {
-			return Revision{}, err
+		if uncheckable != nil {
+			return Revision{}, uncheckable
+		}
+		staged, promote := in.made.Staged, func() error { return s.store.PromoteRestored(ctx, key, in.made) }
+		if in.restores == 0 {
+			var err error
+			if staged, err = s.store.Staged(key, in.GitCommit); err != nil {
+				return Revision{}, err
+			}
+			promote = func() error { return s.store.Promote(ctx, key, staged) }
 		}
 		switch {
 		case staged.PolicyVersion != PolicyVersion:
@@ -411,10 +490,17 @@ func (s *Service) publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 			return Revision{}, ErrManifestMismatch
 		case staged.Parent != headCommit:
 			return Revision{}, ErrParentMismatch
+		case in.restores != 0: // made and checked by this request
+		case in.checked != (outcome{}):
+			if in.checked != outcomeOf(staged) {
+				return Revision{}, fmt.Errorf("configrepo: the record of the waiting commit %s is not what was checked", staged.Commit)
+			}
+		case !s.store.Checked(key, staged):
+			return Revision{}, errNotChecked
 		}
 		// The objects go in before the row: a revision in the database
 		// always has its commit in the repository.
-		if err := s.store.Promote(ctx, key, staged); err != nil {
+		if err := promote(); err != nil {
 			return Revision{}, err
 		}
 		if err := tx.QueryRow(ctx, `SELECT uuidv7()`).Scan(&rev.ID); err != nil {
@@ -511,7 +597,9 @@ func (s *Service) publish(ctx context.Context, scope tenant.Scope, m tenant.Muta
 		if err := s.store.SetHead(ctx, key, rev.GitCommit); err != nil {
 			s.log.Warn("the repository's branch was not moved to the new revision", "scope", tenant.FormatID(in.ScopeID), "errorClass", telemetry.Class(err))
 		}
-		s.store.Discard(key, rev.GitCommit)
+		if in.restores == 0 { // what a rollback made does not wait
+			s.store.Discard(key, rev.GitCommit)
+		}
 	}
 	return rev, replayed, nil
 }
@@ -534,38 +622,27 @@ func (s *Service) Rollback(ctx context.Context, scope tenant.Scope, m tenant.Mut
 	if err := m.Validate(); err != nil {
 		return Revision{}, false, err
 	}
-	staged, target, failed := s.prepareRollback(ctx, scope, in, false)
-	rev, replayed, err := s.publish(ctx, scope, m, PublishInput{
-		ScopeID: in.ScopeID, ExpectedParent: in.ExpectedParent, ManifestHash: staged.ManifestHash, GitCommit: staged.Commit,
-		restores: target.Seq,
+	ctx, cancel := context.WithTimeout(ctx, rollbackTimeout)
+	defer cancel()
+	made, target, failed := s.prepareRollback(ctx, scope, in, false)
+	defer s.store.Drop(made)
+	return s.publish(ctx, scope, m, PublishInput{
+		ScopeID: in.ScopeID, ExpectedParent: in.ExpectedParent, ManifestHash: made.ManifestHash, GitCommit: made.Commit,
+		restores: target.Seq, made: made,
 	}, failed)
-	return rev, replayed, s.afterRollback(scope, in.ScopeID, staged, replayed, err)
 }
 
-// afterRollback forgets a commit that was made for a rollback and not
-// published: one whose request failed, and one made for a request that was
-// then answered as an earlier one of the same key was (replayed). Of a
-// commit that stopped waiting before it could be published it says that
-// the server was too busy: there is no bundle its caller could send again.
-func (s *Service) afterRollback(scope tenant.Scope, scopeID tenant.ID, staged Staged, replayed bool, err error) error {
-	if err == nil && !replayed {
-		return nil
-	}
-	s.store.Discard(RepoKey{TenantID: scope.TenantID, ScopeID: scopeID}, staged.Commit)
-	if err == nil {
-		return nil
-	}
-	if errors.Is(err, ErrUnknownCommit) {
-		return ErrBusy
-	}
-	return err
-}
+// rollbackTimeout is how long a rollback may take in all: its turn, its
+// check and its publication, which waits for others of its scope. It is
+// shorter than unfinished, so that no sweep takes the commit of one that is
+// still going on for one that was left.
+const rollbackTimeout = 10 * time.Minute
 
 // prepareRollback checks that the caller may roll the scope back and that
 // its head is the one the caller saw, finds the revision to restore and
 // has the store make and check the commit. byWorker says the caller is a
 // Worker, which rolls back its owner's own scope and no other.
-func (s *Service) prepareRollback(ctx context.Context, scope tenant.Scope, in RollbackInput, byWorker bool) (Staged, Revision, error) {
+func (s *Service) prepareRollback(ctx context.Context, scope tenant.Scope, in RollbackInput, byWorker bool) (Restored, Revision, error) {
 	var head, target Revision
 	err := tenant.InScope(ctx, s.db, scope, func(tx pgx.Tx) error {
 		head, target = Revision{}, Revision{}
@@ -608,21 +685,21 @@ func (s *Service) prepareRollback(ctx context.Context, scope tenant.Scope, in Ro
 		return nil
 	})
 	if err != nil {
-		return Staged{}, Revision{}, err
+		return Restored{}, Revision{}, err
 	}
 	if target.Seq == head.Seq {
-		return Staged{}, Revision{}, ErrNothingToRestore
+		return Restored{}, Revision{}, ErrNothingToRestore
 	}
-	staged, err := s.store.Restore(ctx, RepoKey{TenantID: scope.TenantID, ScopeID: in.ScopeID}, head.GitCommit, target.GitCommit,
+	made, err := s.store.Restore(ctx, RepoKey{TenantID: scope.TenantID, ScopeID: in.ScopeID}, head.GitCommit, target.GitCommit,
 		fmt.Sprintf("configuration restored to revision %d", target.Seq))
 	var rejection *RejectedError
 	if errors.As(err, &rejection) {
 		s.auditRejection(ctx, scope, in.ScopeID, rejection)
 	}
 	if err != nil {
-		return Staged{}, Revision{}, err
+		return Restored{}, Revision{}, err
 	}
-	return staged, target, nil
+	return made, target, nil
 }
 
 // ListRevisions returns revisions of a scope, newest first: up to limit of

@@ -199,8 +199,9 @@ func (h *handler) publishConfig(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// The answer may wait for the checks, as that to an upload does.
 	control := http.NewResponseController(w)
-	_ = control.SetWriteDeadline(time.Now().Add(bundleTimeout))
+	_ = control.SetWriteDeadline(time.Now().Add(answerTimeout))
 
 	revision, replayed, err := h.config.Publish(r.Context(), principalOf(r).Scope(), mutation, in)
 	if err != nil {

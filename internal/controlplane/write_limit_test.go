@@ -10,7 +10,9 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/identity"
+	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
 )
 
 type recordingDeadlines struct {
@@ -197,6 +199,49 @@ func TestEventWriteFailureClearsDeadline(t *testing.T) {
 			if want := append(slices.Clone(steps[:i+1]), "clear", "set"); !slices.Equal(w.steps, want) {
 				t.Errorf("got %v, want %v", w.steps, want)
 			}
+		})
+	}
+}
+
+// checking is the configuration service while a publication or a rollback
+// waits as long as a check may: for its place, and then for the check.
+type checking struct{ *fakeConfig }
+
+func (c checking) Publish(ctx context.Context, s tenant.Scope, m tenant.Mutation, in configrepo.PublishInput) (configrepo.Revision, bool, error) {
+	time.Sleep(2*configrepo.CheckTimeout - time.Second)
+	return c.fakeConfig.Publish(ctx, s, m, in)
+}
+
+func (c checking) Rollback(ctx context.Context, s tenant.Scope, m tenant.Mutation, in configrepo.RollbackInput) (configrepo.Revision, bool, error) {
+	time.Sleep(2*configrepo.CheckTimeout - time.Second)
+	return c.fakeConfig.Rollback(ctx, s, m, in)
+}
+
+// The answer to a request that has a commit checked is still sent when the
+// check took all the time it has.
+func TestTheAnswerWaitsForTheCheck(t *testing.T) {
+	for path, body := range map[string]string{
+		"/v1/config/revisions":                           publishBody,
+		"/v1/config/scopes/" + testScopeID + "/rollback": rollbackBody,
+	} {
+		t.Run(path, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				start := time.Now()
+				fake := newFakeIdentity()
+				fake.put(testToken, fake.principal(), true)
+				router := NewRouter(Options{Identity: fake, Config: checking{&fakeConfig{}}})
+				ctx := context.WithValue(context.Background(), http.ServerContextKey, &http.Server{WriteTimeout: 30 * time.Second})
+				r := httptest.NewRequestWithContext(ctx, "POST", path, strings.NewReader(body))
+				r.ProtoMajor = 2
+				r.Header.Set("Content-Type", "application/json")
+				r.Header.Set("Idempotency-Key", testKey)
+				r.AddCookie(&http.Cookie{Name: loopbackCookieName, Value: testToken})
+				w := &recordingDeadlines{ResponseRecorder: httptest.NewRecorder()}
+				TrackWriteLimit(w, r, router)
+				if w.Code != http.StatusAccepted || !slices.Equal(w.deadlines, []time.Time{{}, start.Add(answerTimeout)}) {
+					t.Errorf("%d after %s, deadlines %v: %s", w.Code, time.Since(start), w.deadlines, w.Body)
+				}
+			})
 		})
 	}
 }

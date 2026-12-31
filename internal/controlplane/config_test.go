@@ -553,6 +553,7 @@ func TestConfigErrors(t *testing.T) {
 		"the key was used":           {tenant.ErrKeyReused, http.StatusConflict, "idempotency_key_reused", false},
 		"a bad field":                {&tenant.InputError{Field: "gitCommit", Reason: "must be a commit id"}, http.StatusBadRequest, "invalid_request", false},
 		"git failed":                 {errors.New("git index-pack: fatal: " + secret), http.StatusServiceUnavailable, "unavailable", true},
+		"a revision with a gap":      {telemetry.WithCode(errors.New("git index-pack: fatal: "+secret), telemetry.CodeStoreUnreadable), http.StatusServiceUnavailable, "unavailable", true},
 	} {
 		config.failWith = tt.err
 		for _, rec := range []*httptest.ResponseRecorder{
@@ -756,6 +757,8 @@ func TestAFailureIsLoggedByItsClass(t *testing.T) {
 		"the repository cannot be read":     {telemetry.WithCode(&gitexec.Error{Command: "cat-file", Stderr: "fatal: " + inside, Err: errors.New("exit status 128")}, telemetry.CodeStoreUnreadable), "store.unreadable"},
 		"the scan failed":                   {fmt.Errorf("%w: gitleaks said %s", configrepo.ErrScanner, inside), "scan.failed"},
 		"the scan ran out of time":          {telemetry.WithCode(fmt.Errorf("%w: %s", configrepo.ErrScanner, inside), telemetry.CodeScanTimeout), "scan.timeout"},
+		"not every file was scanned":        {fmt.Errorf("%s: %w", inside, &configrepo.NotScannedError{Missed: 2, Files: 9, First: 4}), `scan.failed","notScanned":2,"files":9,"firstNotScanned":4}` + "\n"},
+		"the commit was not scanned":        {fmt.Errorf("%s: %w", inside, &configrepo.NotScannedError{Files: 9, Commit: true}), `scan.failed","commitNotScanned":true}` + "\n"},
 		"git failed":                        {&gitexec.Error{Command: "index-pack", Stderr: "fatal: " + inside, Err: errors.New("exit status 128")}, "git.failed"},
 		"the database refused":              {fmt.Errorf("publish: %w", sqlFailure{inside}), "db.53300"},
 		"the disk is full":                  {&fs.PathError{Op: "write", Path: inside, Err: syscall.ENOSPC}, "fs.no_space"},
@@ -765,7 +768,10 @@ func TestAFailureIsLoggedByItsClass(t *testing.T) {
 		config.failWith = tt.err
 		rec := upload(router, cookie, bundlePath, strings.NewReader("x"), "application/octet-stream")
 		body := wantError(t, rec, http.StatusServiceUnavailable, "unavailable")
-		want := `"msg":"request failed","traceId":"` + body.TraceID + `","errorClass":"` + tt.class + `"`
+		want := `"msg":"request failed","traceId":"` + body.TraceID + `","errorClass":"` + tt.class
+		if !strings.HasSuffix(tt.class, "\n") {
+			want += `"}`
+		}
 		if out := logs.String(); !strings.Contains(out, want) {
 			t.Errorf("%s: the log lacks %s:\n%s", name, want, out)
 		}

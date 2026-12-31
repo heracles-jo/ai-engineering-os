@@ -60,38 +60,40 @@ func waiting(t *testing.T, s *Store) []string {
 // the revision to restore, on the head. It waits like an uploaded commit
 // and is published like one.
 func TestRestoreMakesACommitOfTheOldContent(t *testing.T) {
+	t.Parallel()
 	s, c := newStore(t), newClient(t)
 	ctx := context.Background()
 	first, _, third := history(t, s, c)
 	at := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
-	s.now = fixedClock(at)
+	still(s).now = fixedClock(at)
 
 	staged, err := s.Restore(ctx, testKey, third.Commit, first.Commit, "configuration restored to revision 1")
 	if err != nil {
 		t.Fatalf("Restore: %v (%+v)", err, violationsOf(err))
 	}
 	if staged.Parent != third.Commit || staged.ManifestHash != first.ManifestHash || staged.PolicyVersion != PolicyVersion ||
-		staged.Files != len(basic) || !staged.StagedAt.Equal(at) {
+		staged.Files != len(basic) {
 		t.Fatalf("staged %+v, the revision to restore %+v", staged, first)
 	}
 	if staged.Commit == first.Commit || staged.Commit == third.Commit || !isObjectID(staged.Commit) {
 		t.Fatalf("the commit is %q", staged.Commit)
 	}
-	// It waits outside the repository, and nothing of the check is left.
+	// It is outside the repository, and nothing of the check is left.
 	if inRepo(t, s, staged.Commit) {
 		t.Fatal("a commit that was only made is in the repository")
 	}
-	if got, err := s.Staged(testKey, staged.Commit); err != nil || got != staged {
+	// It is its request's own, and does not wait under its name.
+	if got, err := s.Staged(testKey, staged.Commit); !errors.Is(err, ErrUnknownCommit) {
 		t.Fatalf("Staged = %+v, %v", got, err)
 	}
 	if left, _ := filepath.Glob(filepath.Join(s.stagingDir(testKey), "*", "scan-*")); len(left) != 0 {
 		t.Fatalf("the scan's copies were left behind: %v", left)
 	}
-	if got := waiting(t, s); len(got) != 1 || got[0] != staged.Commit {
+	if got := waiting(t, s); len(got) != 1 || got[0] != filepath.Base(staged.work) || !strings.HasPrefix(got[0], incomingPrefix) {
 		t.Fatalf("staging holds %v", got)
 	}
 
-	if err := s.Promote(ctx, testKey, staged); err != nil {
+	if err := s.PromoteRestored(ctx, testKey, staged); err != nil {
 		t.Fatal(err)
 	}
 	repo := view{gitDir: s.repoDir(testKey)}
@@ -105,7 +107,7 @@ func TestRestoreMakesACommitOfTheOldContent(t *testing.T) {
 	}
 	// One parent, the head; the four headers every commit has; the
 	// server named as who made it, at the store's time.
-	parents, ok := commitParents(raw)
+	_, parents, ok := commitLinks(raw)
 	if !ok || len(parents) != 1 || parents[0] != third.Commit {
 		t.Fatalf("parents %v (headers ok: %v)", parents, ok)
 	}
@@ -135,16 +137,17 @@ func TestRestoreMakesACommitOfTheOldContent(t *testing.T) {
 // The same rollback asked twice within a second is the same commit: the
 // one that waits stays.
 func TestRestoreTwice(t *testing.T) {
+	t.Parallel()
 	s, c := newStore(t), newClient(t)
 	ctx := context.Background()
 	first, second, third := history(t, s, c)
-	s.now = fixedClock(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC))
+	still(s).now = fixedClock(time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC))
 	one, err := s.Restore(ctx, testKey, third.Commit, first.Commit, "configuration restored to revision 1")
 	if err != nil {
 		t.Fatal(err)
 	}
 	two, err := s.Restore(ctx, testKey, third.Commit, first.Commit, "configuration restored to revision 1")
-	if err != nil || two != one {
+	if err != nil || two.Staged != one.Staged || two.work == one.work {
 		t.Fatalf("the same again: %+v, %v; first %+v", two, err, one)
 	}
 	// Another revision to restore is another commit.
@@ -152,14 +155,25 @@ func TestRestoreTwice(t *testing.T) {
 	if err != nil || other.Commit == one.Commit || other.ManifestHash != second.ManifestHash {
 		t.Fatalf("another revision: %+v, %v", other, err)
 	}
-	if got := waiting(t, s); len(got) != 2 {
+	// Each has its own, and drops that and no other.
+	if got := waiting(t, s); len(got) != 3 {
 		t.Fatalf("staging holds %v", got)
+	}
+	s.Drop(one)
+	s.Drop(other)
+	s.Drop(Restored{})
+	if got := waiting(t, s); len(got) != 1 {
+		t.Fatalf("staging holds %v", got)
+	}
+	if err := s.PromoteRestored(ctx, testKey, two); err != nil {
+		t.Fatal(err)
 	}
 }
 
 // ADR-017, decision 1: a revision that holds what the head holds is not
 // restored: the head itself, or an older one with the same files.
 func TestRestoreOfWhatTheHeadHolds(t *testing.T) {
+	t.Parallel()
 	s, c := newStore(t), newClient(t)
 	ctx := context.Background()
 	first, _, third := history(t, s, c)
@@ -189,8 +203,8 @@ type laterScanner struct {
 
 const laterMarker = "internal-codename"
 
-func (l *laterScanner) scan(ctx context.Context, dir string) ([]finding, error) {
-	out, err := l.fakeScanner.scan(ctx, dir)
+func (l *laterScanner) scan(ctx context.Context, dir, rules string) ([]finding, error) {
+	out, err := l.fakeScanner.scan(ctx, dir, rules)
 	if err != nil || !l.strict.Load() {
 		return out, err
 	}
@@ -217,6 +231,7 @@ func (l *laterScanner) scan(ctx context.Context, dir string) ([]finding, error) 
 // checked again by the rules of now. A content that was accepted then and
 // is refused today cannot be restored, and nothing of the attempt is kept.
 func TestRestoreChecksTheContentAgain(t *testing.T) {
+	t.Parallel()
 	scan := &laterScanner{}
 	s, c := newStoreWith(t, scan), newClient(t)
 	ctx := context.Background()
@@ -228,16 +243,15 @@ func TestRestoreChecksTheContentAgain(t *testing.T) {
 	third := publish(t, s, c, second.Commit)
 
 	// Under the rules it was accepted by, it is restored.
-	if _, err := s.Restore(ctx, testKey, third.Commit, first.Commit, "configuration restored to revision 1"); err != nil {
+	made, err := s.Restore(ctx, testKey, third.Commit, first.Commit, "configuration restored to revision 1")
+	if err != nil {
 		t.Fatalf("under the old rules: %v", err)
 	}
-	for _, name := range waiting(t, s) {
-		s.Discard(testKey, name)
-	}
+	s.Drop(made)
 
 	scan.strict.Store(true)
 	calls := scan.calls
-	_, err := s.Restore(ctx, testKey, third.Commit, first.Commit, "configuration restored to revision 1")
+	_, err = s.Restore(ctx, testKey, third.Commit, first.Commit, "configuration restored to revision 1")
 	got := violationsOf(err)
 	if len(got) != 1 || got[0] != (Violation{Rule: "secret.later-rule", Path: "a.md", Line: 2}) {
 		t.Fatalf("under the new rules: %v, violations %+v", err, got)
@@ -263,6 +277,7 @@ func TestRestoreChecksTheContentAgain(t *testing.T) {
 // The commit object itself is checked like an uploaded one: the message is
 // part of what is published.
 func TestRestoreChecksItsOwnCommit(t *testing.T) {
+	t.Parallel()
 	s, c := newStore(t), newClient(t)
 	first, _, third := history(t, s, c)
 	_, err := s.Restore(context.Background(), testKey, third.Commit, first.Commit, "see "+fakeMarker+"0123456789")
@@ -273,6 +288,7 @@ func TestRestoreChecksItsOwnCommit(t *testing.T) {
 }
 
 func TestRestoreNeedsCommitsOfTheRepository(t *testing.T) {
+	t.Parallel()
 	s, c := newStore(t), newClient(t)
 	ctx := context.Background()
 	first, _, third := history(t, s, c)
@@ -344,6 +360,7 @@ func twice(objects map[string]int) []string {
 // pack of "the commit, less its parent" holds every file the parent does
 // not, although the repository has them from the revision restored.)
 func TestARestoredCommitAddsOnlyItself(t *testing.T) {
+	t.Parallel()
 	s, c := newStore(t), newClient(t)
 	ctx := context.Background()
 	first, _, third := history(t, s, c)
@@ -356,9 +373,9 @@ func TestARestoredCommitAddsOnlyItself(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// What waits is one object.
+	// What was made is one object.
 	var kept []string
-	root := filepath.Join(s.stagingDir(testKey), staged.Commit, "objects")
+	root := filepath.Join(staged.work, "objects")
 	err = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
 			kept = append(kept, strings.TrimPrefix(path, root))
@@ -368,7 +385,7 @@ func TestARestoredCommitAddsOnlyItself(t *testing.T) {
 	if want := string(filepath.Separator) + filepath.Join(staged.Commit[:2], staged.Commit[2:]); err != nil || len(kept) != 1 || kept[0] != want {
 		t.Fatalf("what waits: %v, %v; want the commit %s alone", kept, err, want)
 	}
-	if err := s.Promote(ctx, testKey, staged); err != nil {
+	if err := s.PromoteRestored(ctx, testKey, staged); err != nil {
 		t.Fatal(err)
 	}
 	after := stored(t, s)
@@ -384,7 +401,7 @@ func TestARestoredCommitAddsOnlyItself(t *testing.T) {
 	}
 	// Promoted again, as after a publication whose transaction failed: the
 	// repository has it all, and nothing is written.
-	if err := s.Promote(ctx, testKey, staged); err != nil {
+	if err := s.PromoteRestored(ctx, testKey, staged); err != nil {
 		t.Fatalf("Promote of a commit the repository has: %v", err)
 	}
 	if again := stored(t, s); len(again) != len(after) || len(twice(again)) != 0 {
@@ -393,7 +410,7 @@ func TestARestoredCommitAddsOnlyItself(t *testing.T) {
 	if err := s.SetHead(ctx, testKey, staged.Commit); err != nil {
 		t.Fatal(err)
 	}
-	s.Discard(testKey, staged.Commit)
+	s.Drop(staged)
 
 	// An uploaded commit that brings a file of an earlier revision back
 	// does not store that file a second time either. The client builds
@@ -419,6 +436,7 @@ func TestARestoredCommitAddsOnlyItself(t *testing.T) {
 // caller is not told that the revision cannot be restored, and no refusal
 // is recorded. (Found in review.)
 func TestRestoreFromARepositoryThatLostAnObject(t *testing.T) {
+	t.Parallel()
 	s, c := newStore(t), newClient(t)
 	ctx := context.Background()
 	first, _, third := history(t, s, c)
@@ -480,7 +498,7 @@ func TestRestoreWaitsItsTurn(t *testing.T) {
 	if _, err := s.Restore(ctx, testKey, third.Commit, first.Commit, "m"); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("with every place taken: %v", err)
 	}
-	s.turnWait = 100 * time.Millisecond
+	still(s).turnWait = 100 * time.Millisecond
 	if _, err := s.Restore(context.Background(), testKey, third.Commit, first.Commit, "m"); !errors.Is(err, ErrBusy) {
 		t.Fatalf("with every place taken and the wait over: %v", err)
 	}
@@ -507,8 +525,8 @@ func olderGit(t *testing.T, s *Store) (undo func()) {
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	s.git.exec.Path = path
-	return func() { s.git.exec.Path = real }
+	still(s).git.exec.Path = path
+	return func() { still(s).git.exec.Path = real }
 }
 
 // oddRevision makes the client's next commit of files one whose tree gives
@@ -562,6 +580,7 @@ func door(t *testing.T, s *Store) []string {
 // nothing changes: not the head, not the repository, not what waits.
 // (Found in the review of P1-002B: ADR-028, limit 3.)
 func TestRestoreChecksTheRawTreeAsTheDoorDoes(t *testing.T) {
+	t.Parallel()
 	for _, odd := range []string{"odd.md", "sub/odd.md"} {
 		t.Run(odd, func(t *testing.T) {
 			s, c := newStore(t), newClient(t)
@@ -591,7 +610,7 @@ func TestRestoreChecksTheRawTreeAsTheDoorDoes(t *testing.T) {
 			c.revision(map[string]string{"notes.md": "# Notes\n\nmore\n", "other.md": "o\n"})
 			third := publish(t, s, c, second.Commit)
 
-			before := stored(t, s)
+			before, was := stored(t, s), looksLike(s.root)
 			_, err := s.Restore(ctx, testKey, third.Commit, made, "configuration restored to revision 1")
 			if !reflect.DeepEqual(violationsOf(err), violationsOf(refused)) {
 				t.Fatalf("the rollback to the tree: %v (%+v); the upload of it: %+v", err, violationsOf(err), violationsOf(refused))
@@ -605,6 +624,9 @@ func TestRestoreChecksTheRawTreeAsTheDoorDoes(t *testing.T) {
 			if after := stored(t, s); !reflect.DeepEqual(after, before) {
 				t.Fatalf("the repository held %d objects and holds %d", len(before), len(after))
 			}
+			if fmt.Sprint(looksLike(s.root)) != fmt.Sprint(was) {
+				t.Fatal("something of the check is left, or was changed")
+			}
 
 			// A revision whose tree is canonical is restored as before, also
 			// in a repository that holds the other tree, and what waits holds
@@ -616,7 +638,7 @@ func TestRestoreChecksTheRawTreeAsTheDoorDoes(t *testing.T) {
 			if left := door(t, s); len(left) != 0 {
 				t.Fatalf("the check's directory was left behind: %v", left)
 			}
-			if err := s.Promote(ctx, testKey, staged); err != nil {
+			if err := s.PromoteRestored(ctx, testKey, staged); err != nil {
 				t.Fatal(err)
 			}
 			if err := s.SetHead(ctx, testKey, staged.Commit); err != nil {
@@ -659,7 +681,7 @@ func TestRestoreChecksTheRawTreeFirstAndInTurn(t *testing.T) {
 	for range maxChecks {
 		s.checks <- struct{}{}
 	}
-	s.turnWait = 100 * time.Millisecond
+	still(s).turnWait = 100 * time.Millisecond
 	if _, err := s.Restore(ctx, testKey, second.Commit, made, "m"); !errors.Is(err, ErrBusy) {
 		t.Fatalf("with every place taken: %v (%+v)", err, violationsOf(err))
 	}

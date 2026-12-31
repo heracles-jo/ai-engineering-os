@@ -16,10 +16,10 @@ import (
 // no look acts on a yes an earlier look was given, and a look that does
 // nothing asks nothing.
 
-// counted counts the questions put to the file system of dir, and makes
+// countsQuestions counts the questions put to the file system of dir, and makes
 // each answer what answer returns (nil: as the file system does), until
 // the test ends.
-func counted(t *testing.T, dir string, answer func() error) *int {
+func countsQuestions(t *testing.T, dir string, answer func() error) *int {
 	t.Helper()
 	var mu sync.Mutex
 	n := 0
@@ -53,7 +53,7 @@ func TestR10AnIdleWorkerAsksNothingAndLeavesTheDirectoryAsItWas(t *testing.T) {
 		if err := os.MkdirAll(e.path(name), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		asked[name] = counted(t, e.path(name), nil)
+		asked[name] = countsQuestions(t, e.path(name), nil)
 	}
 	e.looks(3)
 	e.holds("personal/a.md", "A\n")
@@ -206,7 +206,7 @@ func TestR10AQuestionWithoutAnAnswerAtALaterLookStopsOnlyTheActing(t *testing.T)
 	e.plane.publish(e.personal, map[string]string{"a.md": "A\n"})
 	e.looks(3)
 	answers := false
-	asked := counted(t, e.path("personal"), func() error {
+	asked := countsQuestions(t, e.path("personal"), func() error {
 		if answers {
 			return nil
 		}

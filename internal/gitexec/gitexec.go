@@ -27,6 +27,13 @@ type Error struct {
 	Err     error
 }
 
+// Refused reports whether git ended by itself and said no, as it does (128):
+// it was not killed, and it started.
+func (e *Error) Refused() bool {
+	var exit *exec.ExitError
+	return errors.As(e.Err, &exit) && exit.ExitCode() == 128
+}
+
 func (e *Error) Error() string {
 	return fmt.Sprintf("git %s: %v: %s", e.Command, e.Err, e.Stderr)
 }
@@ -156,8 +163,8 @@ func (g Git) RunHeeding(ctx context.Context, v View, stdin io.Reader, args ...st
 	return stdout.buf.Bytes(), stderr.buf.Len() > 0, nil
 }
 
-// OK reports whether a git command succeeded: true, false when git ran and
-// said no, and an error when it could not be asked.
+// OK reports whether a git command succeeded: true, false when git ended by
+// itself and said no, and an error when it could not be asked or was killed.
 func (g Git) OK(ctx context.Context, v View, args ...string) (bool, error) {
 	_, err := g.Run(ctx, v, nil, args...)
 	var failed *Error
@@ -165,7 +172,7 @@ func (g Git) OK(ctx context.Context, v View, args ...string) (bool, error) {
 	switch {
 	case err == nil:
 		return true, nil
-	case errors.As(err, &failed) && errors.As(failed.Err, &exit):
+	case errors.As(err, &failed) && errors.As(failed.Err, &exit) && exit.Exited():
 		return false, nil
 	default:
 		return false, err

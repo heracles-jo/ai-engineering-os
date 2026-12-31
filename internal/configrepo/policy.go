@@ -26,6 +26,7 @@ const (
 	maxBundleBytes = MaxBundleBytes
 	maxSegment     = configspec.MaxSegment
 	maxDepth       = configspec.MaxDepth
+	maxPathBytes   = configspec.MaxPathBytes
 	maxCommitBytes = 8 << 10
 	// MaxViolations is how many violations a rejection reports.
 	MaxViolations = 50

@@ -350,7 +350,7 @@ func (s *Syncer) propose(ctx context.Context, dir string, r repo, l ledger, lc l
 		fmt.Fprintf(&commit, "parent %s\n", l.GitCommit)
 	}
 	if at == 0 {
-		at = s.now().UTC().Unix()
+		at = s.firstTry(l.ScopeID).Unix()
 	}
 	fmt.Fprintf(&commit, "author %s %d +0000\ncommitter %s %d +0000\n\nconfiguration changed on a PC\n", committer, at, committer, at)
 	wrote, err := r.git.Run(ctx, view, &commit, "hash-object", "-t", "commit", "-w", "--stdin")

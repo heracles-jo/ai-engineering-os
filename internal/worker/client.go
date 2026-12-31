@@ -220,6 +220,8 @@ func Run(ctx context.Context, o RunOptions) error {
 	// outlives a stream: a Worker that connects again does not begin the
 	// quiet time of every change again (N4).
 	memory := configsync.NewMemory()
+	var unpublished configsync.Unpublished
+	var of [3]string // whose it is
 	for {
 		// Read for every stream: a renewal, a pin, trust-server or another
 		// enrollment changes it.
@@ -229,6 +231,10 @@ func Run(ctx context.Context, o RunOptions) error {
 		}
 		if err != nil {
 			return err
+		}
+		if now := [...]string{state.Server, state.TenantID, state.WorkerID}; now != of {
+			// Another Control Plane, or another Worker of it, was sent nothing yet.
+			of, unpublished = now, configsync.Unpublished{}
 		}
 		log := o.Logger.With("workerId", state.WorkerID, "server", state.Server, "transport", string(attempt))
 		w := &session{
@@ -240,8 +246,8 @@ func Run(ctx context.Context, o RunOptions) error {
 			ctx:      ctx,
 			syncDir:  o.SyncDir,
 			syncWait: o.SyncInterval,
-			memory:   memory,
-			version:  o.Version,
+			memory:   memory, unpublished: unpublished,
+			version: o.Version,
 		}
 		if !o.Now().Before(cert.NotAfter) {
 			return ErrCertificateExpired
@@ -396,6 +402,8 @@ type session struct {
 	syncWait time.Duration
 	// memory is what the configuration's looks found, kept across streams.
 	memory *configsync.Memory
+	// unpublished outlives the stream: one at a time uses it.
+	unpublished configsync.Unpublished
 	// peerPin is the pin of the certificate the gateway presented on the
 	// connection that carries this stream, read from the stream itself
 	// once the gateway answered Hello. It does not change while the stream
@@ -651,7 +659,7 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 						following = make(chan struct{})
 						go func() {
 							defer close(following)
-							followConfig(ctx, conn, scope, s.stateDir, s.syncDir, s.syncWait, s.memory, s.log)
+							followConfig(ctx, conn, scope, s.stateDir, s.syncDir, s.syncWait, s.memory, s.unpublished, s.log)
 						}()
 					}
 				}

@@ -1,0 +1,568 @@
+Long faults of publications and the eight waiting places (2026-12-31, decision 41, and rounds 20 and 21 of the review).
+The clock is the test's; the store and gitleaks are real. Mac 1: macOS 26.5.2, git 2.56.1. Mac 2: macOS 27.0.1, git 2.54.0. Both were busy with other work.
+The tests and the variants are those of the code after round 21. What follows them, from "One failing PC" on, was measured on the code of e822b5e: the rule of sending is the same.
+This file replaces the one of b0a3d96. Its bounds came from runs that ended too early: "never three places", "two for ten minutes at most" and "eight PCs: 5 times, and then it stops" were false.
+
+== The tests of the places, of a commit that is not found, and of the wait over a new connection, Mac 2, with the race detector ==
+TestTheLongestWaitGoesOnOverTheNextConnection: 48 tries in 6m20.300474076s, 62 in 57m22.437426398s, with 428 looks
+TestThePaceGoesOnWhenItIsNotFound/from_0s_on: sent 85 times in 1h20m0s, 42 times not found, after waits of [8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 16s 32s 56s 1m44s 3m28s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s]
+TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on: sent 37 times in 1h40m0s, 13 times not found, after waits of [1m0s 1m0s 1m0s 1m0s 1m0s 1m0s 1m0s 2m0s 4m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s]
+TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store: 2m0s after the first try commit 1 of the others goes, which waited 8s
+TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store: sent 5 times, as 1 commits, 1 places at most, more than one for 0s, 0s of it at a stretch
+TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 41 times, as 4 commits, 3 places at most, more than one for 1h10m0s, 1h0m0s of it at a stretch
+TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 53m0s after the first try commit 1 of the others goes, which waited 5m7s
+TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 1h43m0s after the first try commit 2 of the others goes, which waited 55m6s
+TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 29 times, as 3 commits, 3 places at most, more than one for 56m0s, 56m0s of it at a stretch
+TestThePlacesOfALongFault/seven_others_wait,_and_came_before: 53m0s after the first try commit 1 of the others goes, which waited 55m7s
+TestThePlacesOfALongFault/seven_others_wait,_and_came_before: sent 19 times, as 2 commits, 2 places at most, more than one for 6m0s, 6m0s of it at a stretch
+TestThePlacesOfALongFault/seven_others_wait,_and_came_later: sent 19 times, as 2 commits, 1 places at most, more than one for 0s, 0s of it at a stretch
+TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 1h43m0s after the first try commit 1 of the others goes, which waited 55m6s
+TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 29 times, as 3 commits, 3 places at most, more than one for 56m0s, 56m0s of it at a stretch
+TestThePlacesOfALongFault/six_others_wait,_and_came_before: sent 29 times, as 3 commits, 2 places at most, more than one for 13m0s, 7m0s of it at a stretch
+TestWhatGoesOfAnotherWorkerIsSentAgain: 53m0s after the first try Worker 1 looks, and what Worker 2 sent last goes, which waited 15m0s
+TestWhatGoesOfAnotherWorkerIsSentAgain: 56m0s after the first try commit 1 of the person goes, which waited 14m6s
+TestWhatGoesOfAnotherWorkerIsSentAgain: 1h31m0s after the first try commit 2 of the person goes, which waited 49m5s
+TestWhatGoesOfAnotherWorkerIsSentAgain: sent 31 and 23 times; what each sent last went 0 and 1 times, and was gone for 3m0s at most
+TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept: sent 10 times, and not found 18m0s after the first try
+TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it: sent 18 times, and not found 58m0s after the first try
+TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes: sent 12 times, and not found 23m0s after the first try
+--- PASS: TestAWaitThatEndsForNothingCallsForNoLook (0.77s)
+--- PASS: TestTheFirstWaitThatEndsCounts (0.00s)
+--- PASS: TestTheLongestWaitGoesOnOverTheNextConnection (10.43s)
+--- PASS: TestThePaceGoesOnWhenItIsNotFound (0.00s)
+--- PASS: TestThePaceGoesOnWhenItIsNotFound/from_0s_on (11.14s)
+--- PASS: TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on (5.18s)
+--- PASS: TestThePlacesOfALongFault (0.00s)
+--- PASS: TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store (3.83s)
+--- PASS: TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late (7.88s)
+--- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late (8.48s)
+--- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_before (6.22s)
+--- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_later (5.37s)
+--- PASS: TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late (7.42s)
+--- PASS: TestThePlacesOfALongFault/six_others_wait,_and_came_before (19.65s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection (0.01s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_ends_sooner (0.91s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_wait_is_over (0.83s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/and_something_else_calls_for_a_look (0.82s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/which_is_lost_at_once (0.87s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/which_is_lost_before_that (0.99s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/which_stays (0.87s)
+--- PASS: TestThreeLostConnectionsKeepAChangeForThreeWaits (1.32s)
+--- PASS: TestWhatGoesOfAnotherWorkerIsSentAgain (21.84s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore (0.01s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/a_rule_is_broken,_after_a_fault (1.89s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_three_minutes (1.96s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes (3.13s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it (2.03s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try (1.31s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes (3.86s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/it_may_not_publish,_after_a_fault (1.93s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since (2.07s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_had_failed (1.79s)
+--- PASS: TestWhatIsNotFoundWasPublished (0.00s)
+--- PASS: TestWhatIsNotFoundWasPublished/as_the_other_one_comes (1.17s)
+--- PASS: TestWhatIsNotFoundWasPublished/before_the_next_look (1.09s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew (0.00s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept (4.14s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it (4.91s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes (5.09s)
+TestRunTriesAgainWhenTheWaitIsOver: the next try came after 6.404381083s, and then after 6.401358125s
+--- PASS: TestRunSendsAnewWhatLostItsPlace (0.00s)
+--- PASS: TestRunSendsAnewWhatLostItsPlace/one_more_upload_comes (16.97s)
+--- PASS: TestRunSendsAnewWhatLostItsPlace/the_scope_is_gone (21.35s)
+--- PASS: TestRunTriesAgainWhenTheWaitIsOver (15.20s)
+
+== The same tests in the Linux container (git 2.49.1), with the whole packages ==
+TestTheLongestWaitGoesOnOverTheNextConnection: 48 tries in 6m2.719134732s, 62 in 57m7.136150548s, with 435 looks
+TestThePaceGoesOnWhenItIsNotFound/from_0s_on: sent 85 times in 1h20m0s, 42 times not found, after waits of [8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 16s 32s 56s 1m44s 3m28s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s]
+TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on: sent 37 times in 1h40m0s, 13 times not found, after waits of [1m0s 1m0s 1m0s 1m0s 1m0s 1m0s 1m0s 2m0s 4m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s]
+TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store: 2m0s after the first try commit 1 of the others goes, which waited 8s
+TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store: sent 5 times, as 1 commits, 1 places at most, more than one for 0s, 0s of it at a stretch
+TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 41 times, as 4 commits, 3 places at most, more than one for 1h10m0s, 1h0m0s of it at a stretch
+TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 53m0s after the first try commit 1 of the others goes, which waited 5m7s
+TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 1h43m0s after the first try commit 2 of the others goes, which waited 55m6s
+TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 29 times, as 3 commits, 3 places at most, more than one for 56m0s, 56m0s of it at a stretch
+TestThePlacesOfALongFault/seven_others_wait,_and_came_before: 53m0s after the first try commit 1 of the others goes, which waited 55m7s
+TestThePlacesOfALongFault/seven_others_wait,_and_came_before: sent 19 times, as 2 commits, 2 places at most, more than one for 6m0s, 6m0s of it at a stretch
+TestThePlacesOfALongFault/seven_others_wait,_and_came_later: sent 19 times, as 2 commits, 1 places at most, more than one for 0s, 0s of it at a stretch
+TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 1h43m0s after the first try commit 1 of the others goes, which waited 55m6s
+TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 29 times, as 3 commits, 3 places at most, more than one for 56m0s, 56m0s of it at a stretch
+TestThePlacesOfALongFault/six_others_wait,_and_came_before: sent 29 times, as 3 commits, 2 places at most, more than one for 13m0s, 7m0s of it at a stretch
+TestWhatGoesOfAnotherWorkerIsSentAgain: 53m0s after the first try Worker 1 looks, and what Worker 2 sent last goes, which waited 15m0s
+TestWhatGoesOfAnotherWorkerIsSentAgain: 56m0s after the first try commit 1 of the person goes, which waited 14m6s
+TestWhatGoesOfAnotherWorkerIsSentAgain: 1h31m0s after the first try commit 2 of the person goes, which waited 49m5s
+TestWhatGoesOfAnotherWorkerIsSentAgain: sent 31 and 23 times; what each sent last went 0 and 1 times, and was gone for 3m0s at most
+TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept: sent 10 times, and not found 18m0s after the first try
+TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it: sent 18 times, and not found 58m0s after the first try
+TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes: sent 12 times, and not found 23m0s after the first try
+--- PASS: TestAWaitThatEndsForNothingCallsForNoLook (0.43s)
+--- PASS: TestTheFirstWaitThatEndsCounts (0.00s)
+--- PASS: TestTheLongestWaitGoesOnOverTheNextConnection (3.68s)
+--- PASS: TestThePaceGoesOnWhenItIsNotFound (0.00s)
+--- PASS: TestThePaceGoesOnWhenItIsNotFound/from_0s_on (2.45s)
+--- PASS: TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on (1.03s)
+--- PASS: TestThePlacesOfALongFault (0.00s)
+--- PASS: TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store (1.89s)
+--- PASS: TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late (4.10s)
+--- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late (3.25s)
+--- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_before (3.56s)
+--- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_later (3.31s)
+--- PASS: TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late (3.22s)
+--- PASS: TestThePlacesOfALongFault/six_others_wait,_and_came_before (8.96s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection (0.00s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_ends_sooner (0.12s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_wait_is_over (0.11s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/and_something_else_calls_for_a_look (0.11s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/which_is_lost_at_once (0.11s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/which_is_lost_before_that (0.11s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/which_stays (0.14s)
+--- PASS: TestThreeLostConnectionsKeepAChangeForThreeWaits (0.57s)
+--- PASS: TestWhatGoesOfAnotherWorkerIsSentAgain (7.36s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore (0.00s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/a_rule_is_broken,_after_a_fault (0.23s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_three_minutes (0.19s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes (0.40s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it (0.27s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try (0.11s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes (0.48s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/it_may_not_publish,_after_a_fault (0.32s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since (0.25s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_had_failed (0.21s)
+--- PASS: TestWhatIsNotFoundWasPublished (0.00s)
+--- PASS: TestWhatIsNotFoundWasPublished/as_the_other_one_comes (0.33s)
+--- PASS: TestWhatIsNotFoundWasPublished/before_the_next_look (0.30s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew (0.00s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept (2.87s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it (3.19s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes (1.56s)
+TestRunTriesAgainWhenTheWaitIsOver: the next try came after 6.39755367s, and then after 6.429697628s
+--- PASS: TestRunSendsAnewWhatLostItsPlace (0.00s)
+--- PASS: TestRunSendsAnewWhatLostItsPlace/one_more_upload_comes (14.16s)
+--- PASS: TestRunSendsAnewWhatLostItsPlace/the_scope_is_gone (19.02s)
+--- PASS: TestRunTriesAgainWhenTheWaitIsOver (17.13s)
+
+== What is not published later, with PostgreSQL, Mac 1, with the race detector ==
+--- PASS: TestWhatLostItsPlaceIsNotPublishedLater (52.63s)
+--- PASS: TestWhatLostItsPlaceIsNotPublishedLater/a_call_goes_on_after_it (24.27s)
+--- PASS: TestWhatLostItsPlaceIsNotPublishedLater/a_call_goes_on_before_the_other_one_comes (28.36s)
+
+== Variants of the code against these tests, Mac 2 (each through an overlay; the tree was not changed) ==
+caught | what is not found is a refusal, as on main | TestWhatIsNotFoundWasPublished/as_the_other_one_comes; TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes; TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_three_minutes; TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept; TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it; TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes
+caught | what is not found is sent anew, first time or not | TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_three_minutes; TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_had_failed; TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes; TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes
+caught | any refusal of a commit sent before is sent anew | TestWhatIsNotFoundIsAskedOnceMore/it_may_not_publish,_after_a_fault; TestWhatIsNotFoundIsAskedOnceMore/a_rule_is_broken,_after_a_fault
+caught | a commit that was only made counts as sent | TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_had_failed
+caught | a fault of the PC itself makes it forget that the commit was sent | TestWhatIsNotFoundWasPublished/as_the_other_one_comes; TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_three_minutes; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes; TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept; TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it; TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes
+caught | another commit counts as the one that was sent | TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes
+caught | the same second is not the same commit | TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it
+caught | what is sent anew is the same commit | TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept; TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_three_minutes; TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on
+caught | what is sent anew waits as long as was due | TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes; TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes
+caught | what is sent anew begins the pace anew | TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on
+caught | what is sent anew does not count for the pace | TestThePaceGoesOnWhenItIsNotFound/from_0s_on
+caught | what is sent anew is forgotten as a failure | TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on
+caught | the client does not tell NotFound | TestRunSendsAnewWhatLostItsPlace/the_scope_is_gone; TestRunSendsAnewWhatLostItsPlace/one_more_upload_comes; TestConfigSourcePublish
+caught | the client tells PermissionDenied as NotFound | TestConfigSourcePublish
+caught | any commit with a date counts as the one that was sent | TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes
+caught | the log says nothing of a lost place | TestRunSendsAnewWhatLostItsPlace/one_more_upload_comes
+caught | each try is another commit | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/six_others_wait,_and_came_before; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store
+caught | another commit after 25 minutes | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
+caught | another commit after 70 minutes | TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
+caught | the same commit without end | TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
+caught | the slowest wait is 20 minutes | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
+caught | the youngest goes | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late
+caught | nine may wait | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late
+caught | seven may wait | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
+caught | one waits two hours | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
+caught | the interval begins anew with the next connection | TestAWaitThatEndsForNothingCallsForNoLook; TestThreeLostConnectionsKeepAChangeForThreeWaits; TestTheWaitGoesOnOverTheNextConnection/and_something_else_calls_for_a_look; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_ends_sooner; TestTheWaitGoesOnOverTheNextConnection/which_is_lost_at_once; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_wait_is_over; TestTheWaitGoesOnOverTheNextConnection/which_stays; TestTheLongestWaitGoesOnOverTheNextConnection
+caught | the same, with the real client | TestRunTriesAgainWhenTheWaitIsOver
+caught | the wait is not kept over a connection, with the real client | TestRunTriesAgainWhenTheWaitIsOver
+caught | the wait is not kept over a connection | TestAWaitThatEndsForNothingCallsForNoLook; TestThreeLostConnectionsKeepAChangeForThreeWaits; TestTheWaitGoesOnOverTheNextConnection/which_is_lost_at_once; TestTheWaitGoesOnOverTheNextConnection/and_something_else_calls_for_a_look; TestTheWaitGoesOnOverTheNextConnection/which_is_lost_before_that; TestTheWaitGoesOnOverTheNextConnection/which_stays; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_wait_is_over; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_ends_sooner; TestTheLongestWaitGoesOnOverTheNextConnection
+caught | the looks between are left out | TestTheLongestWaitGoesOnOverTheNextConnection
+caught | no pause after a look | TestTheWaitGoesOnOverTheNextConnection/and_something_else_calls_for_a_look; TestTheWaitGoesOnOverTheNextConnection/which_is_lost_at_once; TestTheLongestWaitGoesOnOverTheNextConnection
+caught | a look after each pause until the wait ends | TestAWaitThatEndsForNothingCallsForNoLook; TestThreeLostConnectionsKeepAChangeForThreeWaits; TestTheWaitGoesOnOverTheNextConnection/which_is_lost_before_that; TestTheWaitGoesOnOverTheNextConnection/which_stays; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_wait_is_over; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_ends_sooner; TestTheLongestWaitGoesOnOverTheNextConnection
+caught | a failure of this connection is one handed on | TestTheFirstWaitThatEndsCounts; TestTheLongestWaitGoesOnOverTheNextConnection
+caught | what is handed on stays so after a try | TestTheLongestWaitGoesOnOverTheNextConnection
+caught | the last wait that ends counts | TestTheFirstWaitThatEndsCounts
+caught | the scope looked at last counts | TestTheFirstWaitThatEndsCounts
+caught | the end of a wait is kept over a look | TestAWaitThatEndsForNothingCallsForNoLook; TestTheLongestWaitGoesOnOverTheNextConnection
+caught | any failure that is remembered counts | TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_ends_sooner; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_wait_is_over
+caught | git runs in the looks between | TestBetweenTheTriesNoGitRuns
+not caught: 0
+
+== One failing PC, 230 minutes, a look every 8 s, Mac 2 ==
+"unreached": how long its tries did not reach the store. "others went [..]": commits of others that left before their hour, in each 50 minutes from the first try.
+one PC, unreached 0 min, 5 others once: most places of one 2, two or more for 7m20s, three for 0s
+one PC, unreached 0 min, 6 others once: most places of one 2, two or more for 7m20s, three for 0s
+one PC, unreached 0 min, 7 others once: most places of one 2, two or more for 5m44s, three for 0s; others went [0 0 1 0 0], the youngest had waited 54m24s
+one PC, unreached 1 min, 5 others once: most places of one 2, two or more for 8m24s, three for 0s
+one PC, unreached 1 min, 6 others once: most places of one 2, two or more for 8m24s, three for 0s
+one PC, unreached 1 min, 7 others once: most places of one 2, two or more for 8m24s, three for 0s; others went [0 1 0 0 0], the youngest had waited 51m44s
+one PC, unreached 10 min, 5 others once: most places of one 2, two or more for 20m32s, three for 0s
+one PC, unreached 10 min, 6 others once: most places of one 2, two or more for 20m32s, three for 0s
+one PC, unreached 10 min, 7 others once: most places of one 2, two or more for 20m32s, three for 0s; others went [0 1 0 0 0], the youngest had waited 39m36s
+one PC, unreached 25 min, 5 others once: most places of one 2, two or more for 35m20s, three for 0s
+one PC, unreached 25 min, 6 others once: most places of one 2, two or more for 35m20s, three for 0s
+one PC, unreached 25 min, 7 others once: most places of one 2, two or more for 35m20s, three for 0s; others went [0 1 0 0 0], the youngest had waited 24m48s
+one PC, unreached 40 min, 5 others once: most places of one 2, two or more for 50m8s, three for 0s
+one PC, unreached 40 min, 6 others once: most places of one 2, two or more for 50m8s, three for 0s
+one PC, unreached 40 min, 7 others once: most places of one 2, two or more for 50m8s, three for 0s; others went [0 1 0 0 0], the youngest had waited 10m0s
+one PC, unreached 41 min, 5 others once: most places of one 2, two or more for 50m8s, three for 0s
+one PC, unreached 41 min, 6 others once: most places of one 2, two or more for 50m8s, three for 0s
+one PC, unreached 41 min, 7 others once: most places of one 2, two or more for 50m8s, three for 0s; others went [0 1 0 0 0], the youngest had waited 10m0s
+one PC, unreached 45 min, 5 others once: most places of one 3, two or more for 1h0m0s, three for 48s
+one PC, unreached 45 min, 6 others once: most places of one 3, two or more for 1h0m0s, three for 48s; others went [0 0 1 0 0], the youngest had waited 59m20s
+one PC, unreached 45 min, 7 others once: most places of one 3, two or more for 1h0m0s, three for 48s; others went [0 1 1 0 0], the youngest had waited 5m4s
+one PC, unreached 49 min, 5 others once: most places of one 2, two or more for 5m44s, three for 0s
+one PC, unreached 49 min, 6 others once: most places of one 2, two or more for 5m44s, three for 0s
+one PC, unreached 49 min, 7 others once: most places of one 2, two or more for 5m44s, three for 0s; others went [0 0 1 0 0], the youngest had waited 54m24s
+one PC, unreached 0 min, 5 others that come again: most places of one 2, two or more for 7m20s, three for 0s
+one PC, unreached 0 min, 6 others that come again: most places of one 2, two or more for 7m20s, three for 0s
+one PC, unreached 0 min, 7 others that come again: most places of one 2, two or more for 5m44s, three for 0s; others went [0 0 0 0 6], the youngest had waited 54m28s
+one PC, unreached 1 min, 5 others that come again: most places of one 2, two or more for 8m24s, three for 0s
+one PC, unreached 1 min, 6 others that come again: most places of one 2, two or more for 8m24s, three for 0s
+one PC, unreached 1 min, 7 others that come again: most places of one 2, two or more for 7m0s, three for 0s; others went [0 7 0 0 0], the youngest had waited 52m0s
+one PC, unreached 10 min, 5 others that come again: most places of one 2, two or more for 20m32s, three for 0s
+one PC, unreached 10 min, 6 others that come again: most places of one 2, two or more for 20m32s, three for 0s
+one PC, unreached 10 min, 7 others that come again: most places of one 2, two or more for 7m0s, three for 0s; others went [0 7 0 0 0], the youngest had waited 39m40s
+one PC, unreached 25 min, 5 others that come again: most places of one 2, two or more for 35m20s, three for 0s
+one PC, unreached 25 min, 6 others that come again: most places of one 2, two or more for 35m20s, three for 0s
+one PC, unreached 25 min, 7 others that come again: most places of one 2, two or more for 7m0s, three for 0s; others went [0 7 0 0 0], the youngest had waited 25m0s
+one PC, unreached 40 min, 5 others that come again: most places of one 2, two or more for 50m8s, three for 0s
+one PC, unreached 40 min, 6 others that come again: most places of one 2, two or more for 50m8s, three for 0s
+one PC, unreached 40 min, 7 others that come again: most places of one 2, two or more for 7m0s, three for 0s; others went [0 7 0 0 0], the youngest had waited 10m0s
+one PC, unreached 41 min, 5 others that come again: most places of one 2, two or more for 50m8s, three for 0s
+one PC, unreached 41 min, 6 others that come again: most places of one 2, two or more for 50m8s, three for 0s
+one PC, unreached 41 min, 7 others that come again: most places of one 2, two or more for 7m0s, three for 0s; others went [0 7 0 0 0], the youngest had waited 10m0s
+one PC, unreached 45 min, 5 others that come again: most places of one 3, two or more for 1h0m0s, three for 48s
+one PC, unreached 45 min, 6 others that come again: most places of one 3, two or more for 1h0m0s, three for 48s; others went [0 0 1 0 0], the youngest had waited 59m16s
+one PC, unreached 45 min, 7 others that come again: most places of one 2, two or more for 7m0s, three for 0s; others went [0 7 0 0 0], the youngest had waited 5m20s
+one PC, unreached 49 min, 5 others that come again: most places of one 2, two or more for 5m44s, three for 0s
+one PC, unreached 49 min, 6 others that come again: most places of one 2, two or more for 5m44s, three for 0s
+one PC, unreached 49 min, 7 others that come again: most places of one 2, two or more for 5m44s, three for 0s; others went [0 0 0 0 6], the youngest had waited 54m28s
+
+== Several failing PCs of one owner, 260 minutes, a look every 8 s, Mac 2 ==
+"the last sent went [..]": how often what a PC had sent last left before its hour, in each 50 minutes. The worst first tries were looked for with a model of the rule of the store, 3000 for each number of PCs, and replayed here at the real store.
+2 PCs begin together and reach the store 3 min apart: most places of one 2, two or more for 10m24s, three for 0s; the last sent went [0 0 0 0 0 0] youngest 1h0m0s (its last try 1h0m0s before)
+4 PCs begin together and reach the store 3 min apart: most places of one 2, two or more for 17m4s, three for 0s; the last sent went [0 0 0 0 0 0] youngest 1h0m0s (its last try 1h0m0s before)
+5 PCs begin together and reach the store 3 min apart: most places of one 2, two or more for 20m32s, three for 0s; the last sent went [0 0 0 0 1 0] youngest 54m16s (its last try 4m56s before)
+6 PCs begin together and reach the store 3 min apart: most places of one 2, two or more for 25m28s, three for 0s; the last sent went [0 0 0 1 1 0] youngest 54m16s (its last try 4m56s before)
+7 PCs begin together and reach the store 3 min apart: most places of one 2, two or more for 25m28s, three for 0s; the last sent went [0 0 1 2 2 0] youngest 54m16s (its last try 4m56s before)
+8 PCs begin together and reach the store 3 min apart: most places of one 2, two or more for 0s, three for 0s; the last sent went [0 1 1 4 3 0] youngest 34m32s (its last try 4m56s before)
+9 PCs begin together and reach the store 3 min apart: most places of one 2, two or more for 0s, three for 0s; the last sent went [13 26 22 25 32 7] youngest 0s (its last try 0s before)
+2 PCs, no upload is taken for 51 min, the worst first tries of 3000: most places of one 2, two or more for 40m16s, three for 0s; the last sent went [0 0 0 0 0 0] youngest 1h0m0s (its last try 1h0m0s before)
+4 PCs, no upload is taken for 51 min, the worst first tries of 3000: most places of one 2, two or more for 45m12s, three for 0s; the last sent went [0 0 0 0 0 0] youngest 1h0m0s (its last try 1h0m0s before)
+5 PCs, no upload is taken for 14 min, the worst first tries of 3000: most places of one 2, two or more for 20m32s, three for 0s; the last sent went [0 1 0 0 0 0] youngest 48m38s (its last try 1m26s before)
+6 PCs, no upload is taken for 43 min, the worst first tries of 3000: most places of one 3, two or more for 1h0m0s, three for 0s; the last sent went [0 3 0 0 0 0] youngest 38m31s (its last try 56s before)
+7 PCs, no upload is taken for 48 min, the worst first tries of 3000: most places of one 2, two or more for 18m29s, three for 0s; the last sent went [0 11 15 11 14 5] youngest 9m45s (its last try 12s before)
+8 PCs, no upload is taken for 49 min, the worst first tries of 3000: most places of one 2, two or more for 9m10s, three for 0s; the last sent went [0 23 22 21 23 6] youngest 6m27s (its last try 1s before)
+2 PCs and 2 others that come again, the worst of 3000: most places of one 2, two or more for 30m24s, three for 0s; the last sent went [0 0 0 0 0 0] youngest 1h0m0s (its last try 1h0m0s before)
+2 PCs and 3 others that come again, the worst of 3000: most places of one 2, two or more for 30m24s, three for 0s; the last sent went [0 0 0 0 0 0] youngest 1h0m0s (its last try 1h0m0s before)
+2 PCs and 4 others that come again, the worst of 3000: most places of one 2, two or more for 30m24s, three for 0s; the last sent went [0 0 0 0 0 0] youngest 1h0m0s (its last try 1h0m0s before)
+2 PCs and 6 others that come again, the worst of 3000: most places of one 2, two or more for 10m38s, three for 0s; the last sent went [0 2 1 2 2 1] youngest 13m46s (its last try 18s before); others went [0 10 2 12 6 2], the youngest had waited 18m44s
+3 PCs and 2 others that come again, the worst of 3000: most places of one 2, two or more for 40m16s, three for 0s; the last sent went [0 0 0 0 0 0] youngest 1h0m0s (its last try 1h0m0s before)
+3 PCs and 5 others that come again, the worst of 3000: most places of one 2, two or more for 9m25s, three for 0s; the last sent went [0 6 5 5 6 1] youngest 10m59s (its last try 1m7s before); others went [0 12 8 10 15 0], the youngest had waited 13m48s
+
+== The same with the rule of sending of main: each try another commit, always at the interval ==
+A look a minute, where main asks every 8 s, so this is less than main does. It ends 70 minutes after the last PC reached the store.
+one PC, unreached 0 min, 5 others once: most places of one 9, two or more for 1h9m0s, three for 1h8m0s; others went [5 0], the youngest had waited 3m0s
+one PC, unreached 0 min, 6 others once: most places of one 9, two or more for 1h9m0s, three for 1h8m0s; others went [6 0], the youngest had waited 2m0s
+one PC, unreached 0 min, 7 others once: most places of one 9, two or more for 1h9m0s, three for 1h7m0s; others went [7 0], the youngest had waited 1m0s
+one PC, unreached 45 min, 5 others once: most places of one 9, two or more for 1h9m0s, three for 1h8m0s; others went [2 3 0], the youngest had waited 3m10s
+one PC, unreached 45 min, 6 others once: most places of one 9, two or more for 1h9m0s, three for 1h8m0s; others went [3 3 0], the youngest had waited 2m10s
+one PC, unreached 45 min, 7 others once: most places of one 9, two or more for 1h9m0s, three for 1h8m0s; others went [4 3 0], the youngest had waited 1m10s
+5 PCs begin together and reach the store 3 min apart: most places of one 6, two or more for 11m0s, three for 7m0s; the last sent went [12 3] youngest 1m0s (its last try 1m0s before)
+6 PCs begin together and reach the store 3 min apart: most places of one 6, two or more for 11m0s, three for 7m0s; the last sent went [38 34] youngest 1m0s (its last try 1m0s before)
+7 PCs begin together and reach the store 3 min apart: most places of one 6, two or more for 11m0s, three for 7m0s; the last sent went [77 84] youngest 1m0s (its last try 1m0s before)
+8 PCs begin together and reach the store 3 min apart: most places of one 6, two or more for 11m0s, three for 7m0s; the last sent went [111 149] youngest 1m0s (its last try 1m0s before)
+5 PCs, no upload is taken for 14 min, the worst first tries of 3000: most places of one 2, two or more for 44s, three for 0s; the last sent went [0 0] youngest 1h0m0s (its last try 1h0m0s before)
+6 PCs, no upload is taken for 43 min, the worst first tries of 3000: most places of one 2, two or more for 29s, three for 0s; the last sent went [0 0 0] youngest 1h0m0s (its last try 1h0m0s before)
+7 PCs, no upload is taken for 48 min, the worst first tries of 3000: most places of one 2, two or more for 23s, three for 0s; the last sent went [0 0 0] youngest 1h0m0s (its last try 1h0m0s before)
+8 PCs, no upload is taken for 49 min, the worst first tries of 3000: most places of one 2, two or more for 0s, three for 0s; the last sent went [0 0 0] youngest 1h0m0s (its last try 1h0m0s before)
+2 PCs and 6 others that come again, the worst of 3000: most places of one 3, two or more for 8m0s, three for 1m0s; the last sent went [0 0 0] youngest 1h0m0s (its last try 1h0m0s before); others went [1 101 20], the youngest had waited 1m10s
+Nine PCs, 60 minutes, Mac 1, the test of b0a3d96: 549 sends, 201 times what a PC had sent last went before its hour.
+
+== The rule of sending of main at 8 s against seven commits of others that came before, two minutes, Mac 1 ==
+From the file of b0a3d96. An earlier form of TestThePlacesOfALongFault, changed for this run.
+8s after the first try commit 1 of the other PC goes, which waited 2m8s
+16s after the first try commit 2 of the other PC goes, which waited 2m15s
+24s after the first try commit 3 of the other PC goes, which waited 2m22s
+32s after the first try commit 4 of the other PC goes, which waited 2m29s
+40s after the first try commit 5 of the other PC goes, which waited 2m36s
+48s after the first try commit 6 of the other PC goes, which waited 2m43s
+56s after the first try commit 7 of the other PC goes, which waited 2m50s
+sent 16 times, as 16 commits, two places for 8s
+
+== A commit that loses its place between its upload and its publication ==
+Seven others wait, the fault ends 20 minutes after the first try, and one more upload comes at that moment. The answer of the gateway is simulated; the test of the repository with the real one is TestRunSendsAnewWhatLostItsPlace. "before" is b0a3d96.
+before, a look every 8 s: NotFound met, published 1h3m4s after the end of the fault
+before, a look a minute: NotFound met, published 1h3m0s after the end of the fault
+now, a look every 8 s: NotFound met, published 3m12s after the end of the fault (Mac 2, the code of this commit)
+now, a look a minute: NotFound met, published 4m0s after the end of the fault (Mac 2, the code of this commit)
+not taken, the new commit waits for the turn that was due, a look every 8 s: NotFound met, published 8m0s after the end of the fault
+the rule of sending of main, a look a minute: NotFound not met, published 0s after the end of the fault
+the rule of sending of main, a look every 8 s: not measured, the test met Go's limit of 10 minutes
+
+== A server that cannot take one certain commit, a look every 8 s, Mac 1 ==
+The answer of the server is simulated: 5xx for the first commit, whenever it is sent, and for no other. "the hand" is what is done 20 minutes after the first try.
+this change, nothing: published 52m40s after the first try, 61 tries
+this change, saves the same content again: published 52m40s after the first try, 32m48s after the hand, 61 tries
+this change, saves another content: published 20m0s after the first try, 8s after the hand, 55 tries
+this change, makes another file: published 20m8s after the first try, 16s after the hand, 55 tries
+this change, starts the Worker again: published 20m8s after the first try, 16s after the hand, 55 tries
+the rule of sending of main put into this code, nothing: published 8s after the first try, 2 tries
+
+== The test of the parts with several PCs (not in the package: it records the sends of Workers once and gives them to a real store) ==
+package configsync
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"sort"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
+)
+
+// Not for the repository. Real Workers are recorded while every try fails, and
+// what they sent is given to the real store, with any first tries.
+
+type sentOnce struct {
+	At     time.Duration // since the first try
+	Commit string
+	Bundle []byte // of the first time only
+}
+
+// TestZZRecord: N Workers of one owner, every try of which fails, for so long.
+func TestZZRecord(t *testing.T) {
+	n, _ := strconv.Atoi(os.Getenv("N"))
+	every, _ := time.ParseDuration(os.Getenv("EVERY"))
+	lasts, _ := time.ParseDuration(os.Getenv("LASTS"))
+	one := newEnv(t)
+	one.plane.scopes = []*Scope{one.personal}
+	es := []*env{one}
+	one.mustOnce()
+	for i := 1; i < n; i++ {
+		e := one.peer()
+		e.mustOnce()
+		es = append(es, e)
+	}
+	out := make([][]sentOnce, n)
+	for i, e := range es {
+		t.Run(strconv.Itoa(i), func(t *testing.T) {
+			e.write(fmt.Sprintf("personal/n%d.md", i), "x\n")
+			p, pass := e.tried(every)
+			var begins time.Time
+			had := map[string]bool{}
+			p.judge = func(bundle []byte) error {
+				if begins.IsZero() {
+					begins = p.c.at
+				}
+				s := sentOnce{At: p.c.at.Sub(begins), Commit: commitIn(bundle)}
+				if !had[s.Commit] {
+					s.Bundle, had[s.Commit] = bundle, true
+				}
+				out[i] = append(out[i], s)
+				return errServerFault
+			}
+			pass(lasts)
+			var firsts []string
+			for _, s := range out[i] {
+				if s.Bundle != nil && len(firsts) < 8 {
+					firsts = append(firsts, s.At.String())
+				}
+			}
+			t.Logf("Worker %d: %d tries, %d commits, first tries of them at %v", i, len(out[i]), len(had), firsts)
+		})
+	}
+	raw, err := json.Marshal(out)
+	if err == nil {
+		err = os.WriteFile(os.Getenv("REC"), raw, 0o600)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+type scenario struct {
+	Name   string
+	Starts []int // of each Worker, seconds
+	Reach  []int // before this its tries do not reach the store
+	Others []int // when a commit of somebody else comes, seconds, one each
+	Again  int   // how long after such a one is gone (for either reason) it comes again; 0: never
+	Lasts  int
+}
+
+// TestZZReplay gives what was recorded to the store, for each scenario.
+func TestZZReplay(t *testing.T) {
+	var rec [][]sentOnce
+	var scs []scenario
+	for path, into := range map[string]any{os.Getenv("REC"): &rec, os.Getenv("SCS"): &scs} {
+		raw, err := os.ReadFile(path)
+		if err == nil {
+			err = json.Unmarshal(raw, into)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var theirs [][]byte
+	most := 0
+	for _, sc := range scs {
+		most = max(most, len(sc.Others))
+	}
+	if most > 0 {
+		e := newEnv(t)
+		e.plane.scopes = []*Scope{e.personal}
+		e.mustOnce()
+		theirs = e.uploads(most)
+	}
+	for _, sc := range scs {
+		t.Run(strings.ReplaceAll(sc.Name, " ", "_"), func(t *testing.T) {
+			t.Parallel()
+			sc.replay(t, rec, theirs)
+		})
+	}
+}
+
+type happens struct {
+	at     time.Duration
+	who, k int // who < 0: the others' k-th
+	commit string
+	bundle []byte
+}
+
+func (sc scenario) replay(t *testing.T, rec [][]sentOnce, theirs [][]byte) {
+	began := time.Unix(time.Now().Unix(), 0)
+	c := &clock{at: began}
+	room := newWaitingRoom(t, c)
+	lasts := time.Duration(sc.Lasts) * time.Second
+	var evs []happens
+	for i, start := range sc.Starts {
+		bundles := map[string][]byte{}
+		for _, s := range rec[i] {
+			if s.Bundle != nil {
+				bundles[s.Commit] = s.Bundle
+			}
+			at := s.At + time.Duration(start)*time.Second
+			if at >= time.Duration(sc.Reach[i])*time.Second && at <= lasts {
+				evs = append(evs, happens{at: at, who: i, commit: s.Commit, bundle: bundles[s.Commit]})
+			}
+		}
+	}
+	for k, at := range sc.Others {
+		evs = append(evs, happens{at: time.Duration(at) * time.Second, who: -1, k: k, commit: commitIn(theirs[k]), bundle: theirs[k]})
+	}
+	inOrder := func() {
+		sort.SliceStable(evs, func(i, j int) bool {
+			if evs[i].at != evs[j].at {
+				return evs[i].at < evs[j].at
+			}
+			return evs[i].who < evs[j].who
+		})
+	}
+	inOrder()
+	last, lastSent := map[int]string{}, map[int]time.Duration{}
+	mine, alive, came := map[string]int{}, map[string]bool{}, map[string]time.Duration{}
+	places, mostPlaces := make([]int, len(sc.Starts)), 0
+	since, longest := map[[2]int]time.Duration{}, [5]time.Duration{}
+	count := func(i, now int, at time.Duration) {
+		was := places[i]
+		places[i], mostPlaces = now, max(mostPlaces, now)
+		for lvl := 2; lvl <= 4; lvl++ {
+			if now >= lvl && was < lvl {
+				since[[2]int{i, lvl}] = at
+			} else if now < lvl && was >= lvl {
+				longest[lvl] = max(longest[lvl], at-since[[2]int{i, lvl}])
+			}
+		}
+	}
+	leaves := func(commit string, at time.Duration) {
+		delete(alive, commit)
+		if who, ok := mine[commit]; ok {
+			count(who, places[who]-1, at)
+		}
+	}
+	const stretch = 50 * time.Minute
+	lost, person, old := map[int]int{}, map[int]int{}, map[int]int{}
+	young, youngPerson, fresh := time.Hour, time.Hour, time.Hour
+	var said []string
+	for len(evs) > 0 && evs[0].at <= lasts {
+		ev := evs[0]
+		evs = evs[1:]
+		var ends []string // whose hour ended before this
+		for commit := range alive {
+			if came[commit]+configrepo.StagingTTL <= ev.at {
+				ends = append(ends, commit)
+			}
+		}
+		sort.Slice(ends, func(i, j int) bool { return came[ends[i]] < came[ends[j]] })
+		for _, commit := range ends {
+			leaves(commit, came[commit]+configrepo.StagingTTL)
+		}
+		c.at = began.Add(ev.at)
+		if ev.who >= 0 {
+			last[ev.who], lastSent[ev.who] = ev.commit, ev.at
+		}
+		if alive[ev.commit] {
+			continue // sent again: it changes nothing (a test in the repository shows it)
+		}
+		room.takes(ev.bundle)
+		alive[ev.commit], came[ev.commit] = true, ev.at
+		if ev.who >= 0 {
+			mine[ev.commit] = ev.who
+			count(ev.who, places[ev.who]+1, ev.at)
+		} else if sc.Again > 0 {
+			ev.at += configrepo.StagingTTL + time.Duration(sc.Again)*time.Second
+			evs = append(evs, ev)
+			ev.at -= configrepo.StagingTTL + time.Duration(sc.Again)*time.Second
+			inOrder()
+		}
+		for commit := range alive {
+			_, err := room.store.Staged(room.key, commit)
+			if err == nil {
+				continue
+			}
+			if !errors.Is(err, configrepo.ErrUnknownCommit) {
+				t.Fatal(err)
+			}
+			waited, s := ev.at-came[commit], int(ev.at/stretch)
+			who, ofWorker := mine[commit]
+			switch {
+			case !ofWorker:
+				person[s]++
+				youngPerson = min(youngPerson, waited)
+				said = append(said, fmt.Sprintf("%.1f(%.1f)", ev.at.Minutes(), waited.Minutes()))
+				for i := range evs {
+					if sc.Again > 0 && evs[i].who < 0 && evs[i].commit == commit {
+						evs[i].at = ev.at + time.Duration(sc.Again)*time.Second
+					}
+				}
+				inOrder()
+			case last[who] == commit:
+				lost[s]++
+				young, fresh = min(young, waited), min(fresh, ev.at-lastSent[who])
+			default:
+				old[s]++
+			}
+			leaves(commit, ev.at)
+		}
+		if len(alive) > 8 {
+			t.Fatalf("%d wait", len(alive))
+		}
+	}
+	for commit := range alive {
+		leaves(commit, min(came[commit]+configrepo.StagingTTL, lasts))
+	}
+	row := func(m map[int]int) (out []int) {
+		for s := 0; s <= int(lasts/stretch); s++ {
+			out = append(out, m[s])
+		}
+		return out
+	}
+	t.Logf("RESULT %s | most places of one %d | two or more %s | three %s | last sent went %v youngest %s sent %s before | others went %v youngest %s %v | superseded went %v",
+		sc.Name, mostPlaces, longest[2], longest[3], row(lost), young, fresh, row(person), youngPerson, said, row(old))
+}
