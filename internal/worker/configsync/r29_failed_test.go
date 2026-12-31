@@ -115,11 +115,12 @@ var failed29 = []struct {
 	{"25", []uint64{762280}, "macOS, a draft after 02c7279c: q.md is moved to a name that a command let go of, and that another PC has in another case: main does the same", []string{misjudged, newLimit}},
 	{"25", []uint64{213582046985284}, "macOS, 559fb34d: a file that waits and its directory both have another case, and --mine says the one and then the other. main takes --mine at once", []string{misjudged, newLimit}},
 	{"25", []uint64{936607}, "Linux, 3d43de80, and bd1012dc, 27bba67f, 523717eb: q.md is moved into a directory that nobody can list, a look cannot write its record, the directory is opened, and another PC has it in another case. The same without the first two, and main does the same: item 20 (2) of owner decision 36, which names the state and no moment", []string{misjudged, accepted}},
+	{"25", []uint64{934464}, "Linux, 78d5339f: the walk did not keep what the first of two surveys of a look had found, and a sighting was of that", []string{misjudged}},
 }
 
 // The steps of failed29, all of them. A walk is what its steps are: if what makes them
 // changes, a number is another walk, and the old way of making them has to stay (steps23).
-const stepsOfFailed29 = "bc8d3edfd66066cb63249715ca2b5ca7fac547edc4fe5f53d721f484ee63f3d6"
+const stepsOfFailed29 = "831728591b487a27578aef55326fa5443623d98f44364098d6d1c6acdfff79c1"
 
 func TestTheWalksThatFailedPass(t *testing.T) {
 	t.Parallel()

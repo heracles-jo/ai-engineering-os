@@ -367,10 +367,7 @@ func (w *walk29) remembers() {
 	if h == nil {
 		return
 	}
-	if h.look == 1 {
-		w.whole29 = map[int]map[string]fileStamp{} // a start, or another directory
-	}
-	w.whole29[h.look] = h.ids
+	w.surveyed()
 	of := func(p string, s sighting) {
 		all, known := w.whole29[s.look]
 		if s.look == 0 {
@@ -378,6 +375,7 @@ func (w *walk29) remembers() {
 		}
 		if !known {
 			w.wrong("the memory", "%s was seen by survey %d, and that is not known", p, s.look)
+			return
 		}
 		names := maps.Clone(all)
 		maps.Copy(names, h.ids)
@@ -395,6 +393,18 @@ func (w *walk29) remembers() {
 			of(p, *s.agreed)
 		}
 	}
+}
+
+// surveyed keeps what the last survey found. A look may survey twice, and a sighting be of the first (934464).
+func (w *walk29) surveyed() {
+	h := w.syncer.last[w.personal.ID][everyName].past
+	if h.number() == 0 {
+		return
+	}
+	if h.look == 1 {
+		w.whole29 = map[int]map[string]fileStamp{} // a start, or another directory
+	}
+	w.whole29[h.look] = h.ids
 }
 
 func (w *walk29) say(f string, a ...any) { w.log = append(w.log, fmt.Sprintf(f, a...)) }
@@ -813,8 +823,18 @@ func (w *walk29) look(how string, n int) {
 	defer func() { w.other = nil }()
 	calls, hit := 0, false
 	records := filepath.Join(w.stateDir, "config", w.personal.ID)
+	with := func(planted func(string, string) error) func(string, string) error {
+		return func(step, p string) error {
+			if w.surveyed(); planted != nil {
+				return planted(step, p)
+			}
+			return nil
+		}
+	}
+	w.syncer.fault, w.syncer.observe = with(w.syncer.fault), with(w.syncer.observe)
 	if how != "" {
 		at := func(string, string) error {
+			w.surveyed()
 			if calls++; calls != n {
 				return nil
 			}
