@@ -713,6 +713,60 @@ func TestRunSendsTheSameCommitWhenItIsCutOff(t *testing.T) {
 	}
 }
 
+// The gateway goes in two publications, one after the other, and is back at once.
+// Everything else is as in the product, but for the heartbeats. The next try comes
+// when the wait after the last one is over, 6.4 seconds after it. An interval that
+// began with a look on the new stream would end 9.2 seconds after it at the soonest,
+// and without a wait it would come after three. A PC that is slow makes one gap
+// longer, so the shortest counts.
+func TestRunTriesAgainWhenTheWaitIsOver(t *testing.T) {
+	t.Parallel()
+	store := newConfigStore(t)
+	p := startConfigPlaneWithLease(t, store, 2*time.Minute)
+	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
+	dir := filepath.Join(t.TempDir(), "sync")
+	r := start(t, p.enroll(), func(o *RunOptions) {
+		followWithoutHeartbeats(dir, 0)(o)
+		o.MinBackoff, o.MaxBackoff = 0, 0
+	})
+	waitForLogged(t, r, "the first revision", holds(dir, "personal/notes.md", "v1\n"))
+	var tries []time.Time // under store.mu
+	store.mu.Lock()
+	store.during = func(is string) error {
+		if is != "asked" {
+			return nil
+		}
+		if tries = append(tries, time.Now()); len(tries) > 2 {
+			return nil
+		}
+		p.stop()
+		p.serveSame()
+		return errors.New("the gateway is gone")
+	}
+	store.mu.Unlock()
+	if err := os.WriteFile(filepath.Join(dir, "personal", "notes.md"), []byte("v2\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for end := time.Now().Add(time.Minute); ; time.Sleep(5 * time.Millisecond) {
+		store.mu.Lock()
+		at, published := slices.Clone(tries), len(store.publications)
+		store.mu.Unlock()
+		if published == 0 && time.Now().Before(end) {
+			continue
+		}
+		if published != 1 || len(at) != 3 {
+			t.Fatalf("published %d times, tried at %v; the Worker's log:\n%s", published, at, r.logs)
+		}
+		one, two := at[1].Sub(at[0]), at[2].Sub(at[1])
+		t.Logf("the next try came after %s, and then after %s", one, two)
+		if least := min(one, two); least < 4*time.Second || least > 9*time.Second {
+			t.Errorf("the next try came after %s, and then after %s", one, two)
+		}
+		break
+	}
+	r.stop()
+}
+
 // roomStore is a configStore before which the store of a Control Plane stands: a
 // commit waits there, among those of others, until it is published.
 type roomStore struct {
@@ -796,14 +850,16 @@ func TestRunSendsAnewWhatLostItsPlace(t *testing.T) {
 			p := startConfigPlaneWithLease(t, store, 2*time.Minute)
 			dir := filepath.Join(t.TempDir(), "sync")
 			r := start(t, p.enroll(), followWithoutHeartbeats(dir, 400*time.Millisecond))
-			waitForLogged(t, r, "its first looks", func() bool {
+			// Each try runs gitleaks: long on a busy machine. How long is not asked here.
+			const long = 90 * time.Second
+			waitLong(t, r, long, "its first looks", func() bool {
 				lists, _, _ := store.counts()
 				return lists > 1
 			})
 			if err := os.WriteFile(filepath.Join(dir, "personal", "notes.md"), []byte("mine\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			waitForLogged(t, r, "a publication that fails", func() bool { return len(commits()) > 0 })
+			waitLong(t, r, long, "a publication that fails", func() bool { return len(commits()) > 0 })
 			time.Sleep(1100 * time.Millisecond) // what comes now is younger, and another commit has another date
 			for n := range 7 {
 				comes(n + 1)
@@ -814,15 +870,15 @@ func TestRunSendsAnewWhatLostItsPlace(t *testing.T) {
 			store.mu.Unlock()
 
 			if gone {
-				waitForLogged(t, r, "the refusal", func() bool { return strings.Contains(r.logs.String(), "changes were refused") })
-				time.Sleep(2 * time.Second) // five intervals
+				waitLong(t, r, long, "the refusal", func() bool { return strings.Contains(r.logs.String(), "changes were refused") })
+				time.Sleep(5 * time.Second) // two looks: the quiet time is longer than the interval here
 				if got := commits(); len(got) != before+2 || got[before] != got[0] || got[before+1] == got[0] {
 					t.Errorf("sent %v; %d of them in the fault", got, before)
 				}
 				r.stop()
 				return
 			}
-			waitForLogged(t, r, "its publication", func() bool {
+			waitLong(t, r, long, "its publication", func() bool {
 				store.mu.Lock()
 				defer store.mu.Unlock()
 				return len(store.publications) == 1
@@ -836,8 +892,9 @@ func TestRunSendsAnewWhatLostItsPlace(t *testing.T) {
 			if len(store.found) != 2 || !errors.Is(store.found[0], configrepo.ErrUnknownCommit) || store.found[1] != nil {
 				t.Errorf("the store said %v", store.found)
 			}
-			if strings.Contains(r.logs.String(), "changes were refused") {
-				t.Errorf("it was taken for a refusal:\n%s", r.logs)
+			if logs := r.logs.String(); strings.Contains(logs, "changes were refused") || strings.Contains(logs, `"errorClass":"internal"`) ||
+				!strings.Contains(logs, "no longer holds the commit that was sent before") {
+				t.Errorf("it was taken for a refusal, or for a fault of the PC:\n%s", logs)
 			}
 		})
 	}

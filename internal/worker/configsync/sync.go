@@ -243,6 +243,12 @@ type Syncer struct {
 	// (ADR-034, decision 5). Another look, for a hint say, applies what
 	// is new but does not send them again before then.
 	failed Unpublished
+	// handed has the scopes whose failure is one of a connection before, until
+	// a publication is tried here, and resume, when it is not zero, the first
+	// time at which changes that such a failure kept back in the last look may
+	// be sent: Run looks then, and not at the interval after that look.
+	handed map[string]bool
+	resume time.Time
 	// retryAfter is that time, until it lasts (resend.go). New makes it the
 	// least interval of Run (80% of it); only tests that call Once
 	// themselves set it to zero.
@@ -336,6 +342,10 @@ func New(o Options) (*Syncer, error) {
 	if o.Unpublished == nil {
 		o.Unpublished = Unpublished{}
 	}
+	handed := map[string]bool{}
+	for scopeID := range o.Unpublished {
+		handed[scopeID] = true
+	}
 	git, err := gitexec.Find()
 	if err != nil {
 		return nil, err
@@ -368,7 +378,7 @@ func New(o Options) (*Syncer, error) {
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
 		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
-		failed: o.Unpublished, stalled: map[string]stalledHead{}, retryAfter: o.Interval * 4 / 5}, nil
+		failed: o.Unpublished, handed: handed, stalled: map[string]stalledHead{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -400,7 +410,7 @@ func (s *Syncer) Once(ctx context.Context) error {
 	// A look that fails leaves nothing to confirm soon: the interval
 	// tries again.
 	s.unconfirmed, s.ripe, s.alone = false, time.Time{}, time.Time{}
-	s.mismatched, s.mismatchedOn = false, ""
+	s.mismatched, s.mismatchedOn, s.resume = false, "", time.Time{}
 	s.began = s.now()
 	if s.begun != nil {
 		s.begun(s.began)
@@ -694,7 +704,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if (len(sub.changes) > 0 && s.failed[sc.ID].said != said) || (len(lc.changes) == 0 && !lc.moving) {
 			delete(s.failed, sc.ID)
 		}
-		if current && len(sub.changes) > 0 && !s.began.Before(s.failed[sc.ID].until) {
+		if current && len(sub.changes) > 0 && s.began.Before(s.failed[sc.ID].until) {
+			s.keptBack(sc.ID)
+		} else if current && len(sub.changes) > 0 {
+			delete(s.handed, sc.ID)
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
 			if errors.Is(err, errLostItsPlace) {
 				s.sendAnew(sc.ID)
@@ -720,6 +733,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				// The revision the changes became was not applied.
 				current, failed = false, true
 				s.applyFailed(&report, sc.ID, became, err)
+			case errors.Is(err, errLostItsPlace):
+				s.log.Warn("the control plane no longer holds the commit that was sent before; the changes go as another one", "scope", sc.ID)
 			default:
 				s.log.Warn("changes were not published this time", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			}

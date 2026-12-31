@@ -547,7 +547,12 @@ func TestRenewedCertificateIsTakenUp(t *testing.T) {
 // waitForLogged is waitFor that shows the Worker's log when it times out.
 func waitForLogged(t *testing.T, r *running, what string, ok func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	waitLong(t, r, 10*time.Second, what, ok)
+}
+
+func waitLong(t *testing.T, r *running, long time.Duration, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(long)
 	for !ok() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out waiting for %s; the Worker's log:\n%s", what, r.logs)

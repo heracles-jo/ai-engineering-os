@@ -1,22 +1,24 @@
-Long faults of publications and the eight waiting places (2026-12-31, decision 41, and round 20 of the review).
+Long faults of publications and the eight waiting places (2026-12-31, decision 41, and rounds 20 and 21 of the review).
 The clock is the test's; the store and gitleaks are real. Mac 1: macOS 26.5.2, git 2.56.1. Mac 2: macOS 27.0.1, git 2.54.0. Both were busy with other work.
+The tests and the variants are those of the code after round 21. What follows them, from "One failing PC" on, was measured on the code of e822b5e: the rule of sending is the same.
 This file replaces the one of b0a3d96. Its bounds came from runs that ended too early: "never three places", "two for ten minutes at most" and "eight PCs: 5 times, and then it stops" were false.
 
-== The tests of the places and of a commit that is not found, Mac 2, with the race detector ==
+== The tests of the places, of a commit that is not found, and of the wait over a new connection, Mac 2, with the race detector ==
+TestTheLongestWaitGoesOnOverTheNextConnection: 48 tries in 6m20.300474076s, 62 in 57m22.437426398s, with 428 looks
 TestThePaceGoesOnWhenItIsNotFound/from_0s_on: sent 85 times in 1h20m0s, 42 times not found, after waits of [8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 16s 32s 56s 1m44s 3m28s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s]
-TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on: sent 78 times in 1h20m0s, 12 times not found, after waits of [8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 16s 32s 56s 1m44s 3m28s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s]
+TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on: sent 37 times in 1h40m0s, 13 times not found, after waits of [1m0s 1m0s 1m0s 1m0s 1m0s 1m0s 1m0s 2m0s 4m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s]
 TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store: 2m0s after the first try commit 1 of the others goes, which waited 8s
-TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store: sent 5 times, as 1 commits, 1 places at most, more than one for 0s
-TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 41 times, as 4 commits, 3 places at most, more than one for 1h10m0s
+TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store: sent 5 times, as 1 commits, 1 places at most, more than one for 0s, 0s of it at a stretch
+TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 41 times, as 4 commits, 3 places at most, more than one for 1h10m0s, 1h0m0s of it at a stretch
 TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 53m0s after the first try commit 1 of the others goes, which waited 5m7s
 TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 1h43m0s after the first try commit 2 of the others goes, which waited 55m6s
-TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 29 times, as 3 commits, 3 places at most, more than one for 56m0s
+TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 29 times, as 3 commits, 3 places at most, more than one for 56m0s, 56m0s of it at a stretch
 TestThePlacesOfALongFault/seven_others_wait,_and_came_before: 53m0s after the first try commit 1 of the others goes, which waited 55m7s
-TestThePlacesOfALongFault/seven_others_wait,_and_came_before: sent 19 times, as 2 commits, 2 places at most, more than one for 6m0s
-TestThePlacesOfALongFault/seven_others_wait,_and_came_later: sent 19 times, as 2 commits, 1 places at most, more than one for 0s
+TestThePlacesOfALongFault/seven_others_wait,_and_came_before: sent 19 times, as 2 commits, 2 places at most, more than one for 6m0s, 6m0s of it at a stretch
+TestThePlacesOfALongFault/seven_others_wait,_and_came_later: sent 19 times, as 2 commits, 1 places at most, more than one for 0s, 0s of it at a stretch
 TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 1h43m0s after the first try commit 1 of the others goes, which waited 55m6s
-TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 29 times, as 3 commits, 3 places at most, more than one for 56m0s
-TestThePlacesOfALongFault/six_others_wait,_and_came_before: sent 29 times, as 3 commits, 2 places at most, more than one for 13m0s
+TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 29 times, as 3 commits, 3 places at most, more than one for 56m0s, 56m0s of it at a stretch
+TestThePlacesOfALongFault/six_others_wait,_and_came_before: sent 29 times, as 3 commits, 2 places at most, more than one for 13m0s, 7m0s of it at a stretch
 TestWhatGoesOfAnotherWorkerIsSentAgain: 53m0s after the first try Worker 1 looks, and what Worker 2 sent last goes, which waited 15m0s
 TestWhatGoesOfAnotherWorkerIsSentAgain: 56m0s after the first try commit 1 of the person goes, which waited 14m6s
 TestWhatGoesOfAnotherWorkerIsSentAgain: 1h31m0s after the first try commit 2 of the person goes, which waited 49m5s
@@ -24,54 +26,68 @@ TestWhatGoesOfAnotherWorkerIsSentAgain: sent 31 and 23 times; what each sent las
 TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept: sent 10 times, and not found 18m0s after the first try
 TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it: sent 18 times, and not found 58m0s after the first try
 TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes: sent 12 times, and not found 23m0s after the first try
+--- PASS: TestAWaitThatEndsForNothingCallsForNoLook (0.77s)
+--- PASS: TestTheFirstWaitThatEndsCounts (0.00s)
+--- PASS: TestTheLongestWaitGoesOnOverTheNextConnection (10.43s)
 --- PASS: TestThePaceGoesOnWhenItIsNotFound (0.00s)
---- PASS: TestThePaceGoesOnWhenItIsNotFound/from_0s_on (24.03s)
---- PASS: TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on (22.36s)
+--- PASS: TestThePaceGoesOnWhenItIsNotFound/from_0s_on (11.14s)
+--- PASS: TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on (5.18s)
 --- PASS: TestThePlacesOfALongFault (0.00s)
---- PASS: TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store (21.23s)
---- PASS: TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late (29.03s)
---- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late (30.02s)
---- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_before (25.37s)
---- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_later (21.72s)
---- PASS: TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late (26.13s)
---- PASS: TestThePlacesOfALongFault/six_others_wait,_and_came_before (66.03s)
---- PASS: TestWhatGoesOfAnotherWorkerIsSentAgain (42.14s)
+--- PASS: TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store (3.83s)
+--- PASS: TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late (7.88s)
+--- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late (8.48s)
+--- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_before (6.22s)
+--- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_later (5.37s)
+--- PASS: TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late (7.42s)
+--- PASS: TestThePlacesOfALongFault/six_others_wait,_and_came_before (19.65s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection (0.01s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_ends_sooner (0.91s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_wait_is_over (0.83s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/and_something_else_calls_for_a_look (0.82s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/which_is_lost_at_once (0.87s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/which_is_lost_before_that (0.99s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/which_stays (0.87s)
+--- PASS: TestThreeLostConnectionsKeepAChangeForThreeWaits (1.32s)
+--- PASS: TestWhatGoesOfAnotherWorkerIsSentAgain (21.84s)
 --- PASS: TestWhatIsNotFoundIsAskedOnceMore (0.01s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/a_rule_is_broken,_after_a_fault (13.47s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_a_minute (12.16s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes (24.69s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it (12.75s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try (9.54s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes (23.06s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/it_may_not_publish,_after_a_fault (13.32s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since (11.10s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_had_failed (9.01s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/a_rule_is_broken,_after_a_fault (1.89s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_three_minutes (1.96s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes (3.13s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it (2.03s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try (1.31s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes (3.86s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/it_may_not_publish,_after_a_fault (1.93s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since (2.07s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_had_failed (1.79s)
 --- PASS: TestWhatIsNotFoundWasPublished (0.00s)
---- PASS: TestWhatIsNotFoundWasPublished/as_the_other_one_comes (2.65s)
---- PASS: TestWhatIsNotFoundWasPublished/before_the_next_look (2.43s)
+--- PASS: TestWhatIsNotFoundWasPublished/as_the_other_one_comes (1.17s)
+--- PASS: TestWhatIsNotFoundWasPublished/before_the_next_look (1.09s)
 --- PASS: TestWhatLostItsPlaceIsSentAnew (0.00s)
---- PASS: TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept (9.08s)
---- PASS: TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it (10.69s)
---- PASS: TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes (23.04s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept (4.14s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it (4.91s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes (5.09s)
+TestRunTriesAgainWhenTheWaitIsOver: the next try came after 6.404381083s, and then after 6.401358125s
 --- PASS: TestRunSendsAnewWhatLostItsPlace (0.00s)
---- PASS: TestRunSendsAnewWhatLostItsPlace/one_more_upload_comes (23.35s)
---- PASS: TestRunSendsAnewWhatLostItsPlace/the_scope_is_gone (23.87s)
+--- PASS: TestRunSendsAnewWhatLostItsPlace/one_more_upload_comes (16.97s)
+--- PASS: TestRunSendsAnewWhatLostItsPlace/the_scope_is_gone (21.35s)
+--- PASS: TestRunTriesAgainWhenTheWaitIsOver (15.20s)
 
 == The same tests in the Linux container (git 2.49.1), with the whole packages ==
+TestTheLongestWaitGoesOnOverTheNextConnection: 48 tries in 6m2.719134732s, 62 in 57m7.136150548s, with 435 looks
 TestThePaceGoesOnWhenItIsNotFound/from_0s_on: sent 85 times in 1h20m0s, 42 times not found, after waits of [8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 16s 32s 56s 1m44s 3m28s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s]
-TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on: sent 78 times in 1h20m0s, 12 times not found, after waits of [8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 8s 16s 32s 56s 1m44s 3m28s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s 4m56s]
+TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on: sent 37 times in 1h40m0s, 13 times not found, after waits of [1m0s 1m0s 1m0s 1m0s 1m0s 1m0s 1m0s 2m0s 4m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s 5m0s]
 TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store: 2m0s after the first try commit 1 of the others goes, which waited 8s
-TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store: sent 5 times, as 1 commits, 1 places at most, more than one for 0s
-TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 41 times, as 4 commits, 3 places at most, more than one for 1h10m0s
+TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store: sent 5 times, as 1 commits, 1 places at most, more than one for 0s, 0s of it at a stretch
+TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 41 times, as 4 commits, 3 places at most, more than one for 1h10m0s, 1h0m0s of it at a stretch
 TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 53m0s after the first try commit 1 of the others goes, which waited 5m7s
 TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 1h43m0s after the first try commit 2 of the others goes, which waited 55m6s
-TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 29 times, as 3 commits, 3 places at most, more than one for 56m0s
+TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 29 times, as 3 commits, 3 places at most, more than one for 56m0s, 56m0s of it at a stretch
 TestThePlacesOfALongFault/seven_others_wait,_and_came_before: 53m0s after the first try commit 1 of the others goes, which waited 55m7s
-TestThePlacesOfALongFault/seven_others_wait,_and_came_before: sent 19 times, as 2 commits, 2 places at most, more than one for 6m0s
-TestThePlacesOfALongFault/seven_others_wait,_and_came_later: sent 19 times, as 2 commits, 1 places at most, more than one for 0s
+TestThePlacesOfALongFault/seven_others_wait,_and_came_before: sent 19 times, as 2 commits, 2 places at most, more than one for 6m0s, 6m0s of it at a stretch
+TestThePlacesOfALongFault/seven_others_wait,_and_came_later: sent 19 times, as 2 commits, 1 places at most, more than one for 0s, 0s of it at a stretch
 TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 1h43m0s after the first try commit 1 of the others goes, which waited 55m6s
-TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 29 times, as 3 commits, 3 places at most, more than one for 56m0s
-TestThePlacesOfALongFault/six_others_wait,_and_came_before: sent 29 times, as 3 commits, 2 places at most, more than one for 13m0s
+TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 29 times, as 3 commits, 3 places at most, more than one for 56m0s, 56m0s of it at a stretch
+TestThePlacesOfALongFault/six_others_wait,_and_came_before: sent 29 times, as 3 commits, 2 places at most, more than one for 13m0s, 7m0s of it at a stretch
 TestWhatGoesOfAnotherWorkerIsSentAgain: 53m0s after the first try Worker 1 looks, and what Worker 2 sent last goes, which waited 15m0s
 TestWhatGoesOfAnotherWorkerIsSentAgain: 56m0s after the first try commit 1 of the person goes, which waited 14m6s
 TestWhatGoesOfAnotherWorkerIsSentAgain: 1h31m0s after the first try commit 2 of the person goes, which waited 49m5s
@@ -79,38 +95,51 @@ TestWhatGoesOfAnotherWorkerIsSentAgain: sent 31 and 23 times; what each sent las
 TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept: sent 10 times, and not found 18m0s after the first try
 TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it: sent 18 times, and not found 58m0s after the first try
 TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes: sent 12 times, and not found 23m0s after the first try
+--- PASS: TestAWaitThatEndsForNothingCallsForNoLook (0.43s)
+--- PASS: TestTheFirstWaitThatEndsCounts (0.00s)
+--- PASS: TestTheLongestWaitGoesOnOverTheNextConnection (3.68s)
 --- PASS: TestThePaceGoesOnWhenItIsNotFound (0.00s)
---- PASS: TestThePaceGoesOnWhenItIsNotFound/from_0s_on (4.83s)
---- PASS: TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on (4.47s)
+--- PASS: TestThePaceGoesOnWhenItIsNotFound/from_0s_on (2.45s)
+--- PASS: TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on (1.03s)
 --- PASS: TestThePlacesOfALongFault (0.00s)
---- PASS: TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store (9.11s)
---- PASS: TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late (9.42s)
---- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late (7.74s)
---- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_before (11.13s)
---- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_later (9.31s)
---- PASS: TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late (9.95s)
---- PASS: TestThePlacesOfALongFault/six_others_wait,_and_came_before (19.08s)
---- PASS: TestWhatGoesOfAnotherWorkerIsSentAgain (7.44s)
+--- PASS: TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store (1.89s)
+--- PASS: TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late (4.10s)
+--- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late (3.25s)
+--- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_before (3.56s)
+--- PASS: TestThePlacesOfALongFault/seven_others_wait,_and_came_later (3.31s)
+--- PASS: TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late (3.22s)
+--- PASS: TestThePlacesOfALongFault/six_others_wait,_and_came_before (8.96s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection (0.00s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_ends_sooner (0.12s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_wait_is_over (0.11s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/and_something_else_calls_for_a_look (0.11s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/which_is_lost_at_once (0.11s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/which_is_lost_before_that (0.11s)
+--- PASS: TestTheWaitGoesOnOverTheNextConnection/which_stays (0.14s)
+--- PASS: TestThreeLostConnectionsKeepAChangeForThreeWaits (0.57s)
+--- PASS: TestWhatGoesOfAnotherWorkerIsSentAgain (7.36s)
 --- PASS: TestWhatIsNotFoundIsAskedOnceMore (0.00s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/a_rule_is_broken,_after_a_fault (0.96s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_a_minute (0.93s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes (3.61s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it (0.98s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try (0.68s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes (3.10s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/it_may_not_publish,_after_a_fault (0.82s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since (1.38s)
---- PASS: TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_had_failed (0.49s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/a_rule_is_broken,_after_a_fault (0.23s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_three_minutes (0.19s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes (0.40s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it (0.27s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try (0.11s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes (0.48s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/it_may_not_publish,_after_a_fault (0.32s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since (0.25s)
+--- PASS: TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_had_failed (0.21s)
 --- PASS: TestWhatIsNotFoundWasPublished (0.00s)
---- PASS: TestWhatIsNotFoundWasPublished/as_the_other_one_comes (0.45s)
---- PASS: TestWhatIsNotFoundWasPublished/before_the_next_look (0.44s)
+--- PASS: TestWhatIsNotFoundWasPublished/as_the_other_one_comes (0.33s)
+--- PASS: TestWhatIsNotFoundWasPublished/before_the_next_look (0.30s)
 --- PASS: TestWhatLostItsPlaceIsSentAnew (0.00s)
---- PASS: TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept (1.90s)
---- PASS: TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it (2.17s)
---- PASS: TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes (3.42s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept (2.87s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it (3.19s)
+--- PASS: TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes (1.56s)
+TestRunTriesAgainWhenTheWaitIsOver: the next try came after 6.39755367s, and then after 6.429697628s
 --- PASS: TestRunSendsAnewWhatLostItsPlace (0.00s)
---- PASS: TestRunSendsAnewWhatLostItsPlace/one_more_upload_comes (21.33s)
---- PASS: TestRunSendsAnewWhatLostItsPlace/the_scope_is_gone (24.40s)
+--- PASS: TestRunSendsAnewWhatLostItsPlace/one_more_upload_comes (14.16s)
+--- PASS: TestRunSendsAnewWhatLostItsPlace/the_scope_is_gone (19.02s)
+--- PASS: TestRunTriesAgainWhenTheWaitIsOver (17.13s)
 
 == What is not published later, with PostgreSQL, Mac 1, with the race detector ==
 --- PASS: TestWhatLostItsPlaceIsNotPublishedLater (52.63s)
@@ -118,29 +147,45 @@ TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes: sent 12 times, and not fou
 --- PASS: TestWhatLostItsPlaceIsNotPublishedLater/a_call_goes_on_before_the_other_one_comes (28.36s)
 
 == Variants of the code against these tests, Mac 2 (each through an overlay; the tree was not changed) ==
-caught | what is not found is a refusal, as on main | TestWhatIsNotFoundWasPublished/as_the_other_one_comes; TestThePaceGoesOnWhenItIsNotFound/from_0s_on; TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it; TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes; TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_a_minute; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes
-caught | what is not found is sent anew, first time or not | TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_had_failed; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try; TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_a_minute
-caught | any refusal of a commit sent before is sent anew | TestWhatIsNotFoundIsAskedOnceMore/a_rule_is_broken,_after_a_fault; TestWhatIsNotFoundIsAskedOnceMore/it_may_not_publish,_after_a_fault
+caught | what is not found is a refusal, as on main | TestWhatIsNotFoundWasPublished/as_the_other_one_comes; TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes; TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_three_minutes; TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept; TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it; TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes
+caught | what is not found is sent anew, first time or not | TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_three_minutes; TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_had_failed; TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes; TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes
+caught | any refusal of a commit sent before is sent anew | TestWhatIsNotFoundIsAskedOnceMore/it_may_not_publish,_after_a_fault; TestWhatIsNotFoundIsAskedOnceMore/a_rule_is_broken,_after_a_fault
 caught | a commit that was only made counts as sent | TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_had_failed
-caught | a fault of the PC itself makes it forget that the commit was sent | TestWhatIsNotFoundWasPublished/as_the_other_one_comes; TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it; TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept; TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes; TestThePaceGoesOnWhenItIsNotFound/from_0s_on; TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_a_minute
-caught | another commit counts as the one that was sent | TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_a_minute; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes
+caught | a fault of the PC itself makes it forget that the commit was sent | TestWhatIsNotFoundWasPublished/as_the_other_one_comes; TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_three_minutes; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes; TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept; TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it; TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes
+caught | another commit counts as the one that was sent | TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes
 caught | the same second is not the same commit | TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_clock_was_set_to_it
-caught | what is sent anew is the same commit | TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept; TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes; TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_a_minute; TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on
-caught | what is sent anew waits as long as was due | TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on; TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes
+caught | what is sent anew is the same commit | TestWhatLostItsPlaceIsSentAnew/its_hour_ends,_for_the_PC_slept; TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_three_minutes; TestWhatIsNotFoundIsAskedOnceMore/and_each_connection_ends_with_it; TestWhatIsNotFoundIsAskedOnceMore/when_the_PC's_own_git_failed_since; TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on
+caught | what is sent anew waits as long as was due | TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on; TestWhatIsNotFoundIsAskedOnceMore/after_a_fault_of_twenty_minutes; TestWhatLostItsPlaceIsSentAnew/one_more_upload_comes
 caught | what is sent anew begins the pace anew | TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on
 caught | what is sent anew does not count for the pace | TestThePaceGoesOnWhenItIsNotFound/from_0s_on
 caught | what is sent anew is forgotten as a failure | TestThePaceGoesOnWhenItIsNotFound/from_20m0s_on; TestThePaceGoesOnWhenItIsNotFound/from_0s_on
 caught | the client does not tell NotFound | TestRunSendsAnewWhatLostItsPlace/the_scope_is_gone; TestRunSendsAnewWhatLostItsPlace/one_more_upload_comes; TestConfigSourcePublish
 caught | the client tells PermissionDenied as NotFound | TestConfigSourcePublish
-caught | each try is another commit | TestThePlacesOfALongFault/six_others_wait,_and_came_before; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestWhatGoesOfAnotherWorkerIsSentAgain
-caught | another commit after 25 minutes | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/six_others_wait,_and_came_before
-caught | another commit after 70 minutes | TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late
-caught | the same commit without end | TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
+caught | any commit with a date counts as the one that was sent | TestWhatIsNotFoundIsAskedOnceMore/at_the_first_try_of_the_commit_after_fifty_minutes
+caught | the log says nothing of a lost place | TestRunSendsAnewWhatLostItsPlace/one_more_upload_comes
+caught | each try is another commit | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/six_others_wait,_and_came_before; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store
+caught | another commit after 25 minutes | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
+caught | another commit after 70 minutes | TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
+caught | the same commit without end | TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
 caught | the slowest wait is 20 minutes | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
-caught | the youngest goes | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late
-caught | nine may wait | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late
-caught | seven may wait | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store; TestThePlacesOfALongFault/six_others_wait,_and_came_before
+caught | the youngest goes | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late
+caught | nine may wait | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late
+caught | seven may wait | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/eight_others_wait,_and_came_as_the_first_try_reached_the_store; TestThePlacesOfALongFault/seven_others_wait,_and_came_later; TestThePlacesOfALongFault/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/seven_others_wait,_and_came_before; TestThePlacesOfALongFault/six_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
 caught | one waits two hours | TestWhatGoesOfAnotherWorkerIsSentAgain; TestThePlacesOfALongFault/five_others_wait,_and_came_as_the_first_try_reached_the_store,_late; TestThePlacesOfALongFault/six_others_wait,_and_came_before
+caught | the interval begins anew with the next connection | TestAWaitThatEndsForNothingCallsForNoLook; TestThreeLostConnectionsKeepAChangeForThreeWaits; TestTheWaitGoesOnOverTheNextConnection/and_something_else_calls_for_a_look; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_ends_sooner; TestTheWaitGoesOnOverTheNextConnection/which_is_lost_at_once; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_wait_is_over; TestTheWaitGoesOnOverTheNextConnection/which_stays; TestTheLongestWaitGoesOnOverTheNextConnection
+caught | the same, with the real client | TestRunTriesAgainWhenTheWaitIsOver
+caught | the wait is not kept over a connection, with the real client | TestRunTriesAgainWhenTheWaitIsOver
+caught | the wait is not kept over a connection | TestAWaitThatEndsForNothingCallsForNoLook; TestThreeLostConnectionsKeepAChangeForThreeWaits; TestTheWaitGoesOnOverTheNextConnection/which_is_lost_at_once; TestTheWaitGoesOnOverTheNextConnection/and_something_else_calls_for_a_look; TestTheWaitGoesOnOverTheNextConnection/which_is_lost_before_that; TestTheWaitGoesOnOverTheNextConnection/which_stays; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_wait_is_over; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_ends_sooner; TestTheLongestWaitGoesOnOverTheNextConnection
+caught | the looks between are left out | TestTheLongestWaitGoesOnOverTheNextConnection
+caught | no pause after a look | TestTheWaitGoesOnOverTheNextConnection/and_something_else_calls_for_a_look; TestTheWaitGoesOnOverTheNextConnection/which_is_lost_at_once; TestTheLongestWaitGoesOnOverTheNextConnection
+caught | a look after each pause until the wait ends | TestAWaitThatEndsForNothingCallsForNoLook; TestThreeLostConnectionsKeepAChangeForThreeWaits; TestTheWaitGoesOnOverTheNextConnection/which_is_lost_before_that; TestTheWaitGoesOnOverTheNextConnection/which_stays; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_wait_is_over; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_ends_sooner; TestTheLongestWaitGoesOnOverTheNextConnection
+caught | a failure of this connection is one handed on | TestTheFirstWaitThatEndsCounts; TestTheLongestWaitGoesOnOverTheNextConnection
+caught | what is handed on stays so after a try | TestTheLongestWaitGoesOnOverTheNextConnection
+caught | the last wait that ends counts | TestTheFirstWaitThatEndsCounts
+caught | the scope looked at last counts | TestTheFirstWaitThatEndsCounts
+caught | the end of a wait is kept over a look | TestAWaitThatEndsForNothingCallsForNoLook; TestTheLongestWaitGoesOnOverTheNextConnection
+caught | any failure that is remembered counts | TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_ends_sooner; TestTheWaitGoesOnOverTheNextConnection/and_another_scope's_wait_is_over
+caught | git runs in the looks between | TestBetweenTheTriesNoGitRuns
 not caught: 0
 
 == One failing PC, 230 minutes, a look every 8 s, Mac 2 ==

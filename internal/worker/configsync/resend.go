@@ -80,7 +80,7 @@ func (s *Syncer) notTaken(scopeID string) {
 // taken, the wait after it is the one that was due.
 func (s *Syncer) sendAnew(scopeID string) {
 	f := s.failed[scopeID]
-	f.first = time.Time{}
+	f.first, f.sent = time.Time{}, false
 	f.lasted += s.retryAfter + s.now().Sub(s.began)
 	f.until = s.began.Add(s.retryAfter)
 	s.failed[scopeID] = f
@@ -92,4 +92,14 @@ func (s *Syncer) sendLater(scopeID, said string) {
 	f.said, f.first, f.sent = said, s.firstTry(scopeID), s.sentBefore(scopeID)
 	f.until = s.began.Add(max(f.wait, s.retryAfter))
 	s.failed[scopeID] = f
+}
+
+// keptBack notes that a scope has changes which wait for the end of a failure's
+// time. When that began on a connection before, the looks of this one do not fall
+// on it: the first is made at once, and the interval begins anew with it.
+func (s *Syncer) keptBack(scopeID string) {
+	until := s.failed[scopeID].until
+	if s.handed[scopeID] && (s.resume.IsZero() || until.Before(s.resume)) {
+		s.resume = until
+	}
 }

@@ -6,11 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"testing/fstest"
 	"time"
 	memory "unsafe" // the package has something else of that name
 
@@ -57,18 +61,31 @@ func (e *env) tried(every time.Duration) (p *tries, pass func(time.Duration)) {
 	p = &tries{plane: e.plane, c: c}
 	e.syncer.o.Source, e.syncer.retryAfter = p, every*4/5
 	e.mustOnce()
-	return p, func(d time.Duration) {
-		for end := c.at.Add(d); !c.at.Add(every).After(end); {
-			c.pass(every)
-			ctx, cut := context.WithCancel(context.Background())
-			p.cut = cut
-			_ = e.syncer.Once(ctx)
-			if ctx.Err() != nil {
-				e.nextSyncer(e.syncer.failed)
-			}
-			cut()
+	return p, func(d time.Duration) { e.passes(p, every, d) }
+}
+
+func (e *env) passes(p *tries, every, d time.Duration) {
+	for end := p.c.at.Add(d); !p.c.at.Add(every).After(end); {
+		p.c.pass(every)
+		ctx, cut := context.WithCancel(context.Background())
+		p.cut = cut
+		_ = e.syncer.Once(ctx)
+		if ctx.Err() != nil {
+			e.nextSyncer(e.syncer.failed)
 		}
+		cut()
 	}
+}
+
+// goesOn is pass of tried with an interval of a minute, for a fault that is long
+// already when a test begins: the wait has grown as much, after ten tries and not
+// after fifty, and a try is most of what a test costs.
+func (e *env) goesOn(p *tries, d time.Duration) {
+	e.t.Helper()
+	was := e.syncer.retryAfter
+	e.syncer.retryAfter = time.Minute * 4 / 5
+	e.passes(p, time.Minute, d)
+	e.syncer.retryAfter = was
 }
 
 // changed is a PC on which a file was changed and one removed.
@@ -145,26 +162,28 @@ func TestAfterAFault(t *testing.T) {
 	server := func(_ *env, p *tries) { p.judge = always(errServerFault) }
 	for name, c := range map[string]struct {
 		lasts time.Duration
+		// long: the test begins when it is long already (goesOn).
+		long  bool
 		fault func(*env, *tries)
 		// then is what else happens as it ends.
 		then   func(*env, *tries)
 		within time.Duration
 	}{
-		"of a minute":          {time.Minute, server, nil, DefaultInterval},
-		"of twenty minutes":    {20 * time.Minute, server, nil, 5 * time.Minute},
-		"a file is saved":      {20 * time.Minute, server, func(e *env, _ *tries) { e.write("personal/notes.md", "v3\n") }, 2 * DefaultInterval},
-		"another file is made": {20 * time.Minute, server, func(e *env, _ *tries) { e.write("personal/more.md", "m\n") }, 2 * DefaultInterval},
-		"the Worker starts": {20 * time.Minute, server, func(e *env, _ *tries) {
+		"of a minute":          {time.Minute, false, server, nil, DefaultInterval},
+		"of twenty minutes":    {20 * time.Minute, true, server, nil, 5 * time.Minute},
+		"a file is saved":      {20 * time.Minute, true, server, func(e *env, _ *tries) { e.write("personal/notes.md", "v3\n") }, 2 * DefaultInterval},
+		"another file is made": {20 * time.Minute, true, server, func(e *env, _ *tries) { e.write("personal/more.md", "m\n") }, 2 * DefaultInterval},
+		"the Worker starts": {20 * time.Minute, true, server, func(e *env, _ *tries) {
 			e.nextSyncer(Unpublished{})
 		}, 2 * DefaultInterval},
-		"its connection is a new one": {20 * time.Minute, server, func(e *env, _ *tries) {
+		"its connection is a new one": {20 * time.Minute, true, server, func(e *env, _ *tries) {
 			e.nextSyncer(e.syncer.failed)
 		}, 5 * time.Minute},
-		"ten minutes without a network": {10 * time.Minute, func(_ *env, p *tries) { p.listErr = errServerFault }, nil, DefaultInterval},
-		"the network goes while it is sent": {10 * time.Minute, func(_ *env, p *tries) {
+		"ten minutes without a network": {10 * time.Minute, false, func(_ *env, p *tries) { p.listErr = errServerFault }, nil, DefaultInterval},
+		"the network goes while it is sent": {10 * time.Minute, false, func(_ *env, p *tries) {
 			p.judge = func([]byte) error { p.listErr = errServerFault; return p.listErr }
 		}, nil, DefaultInterval},
-		"the network goes while it is sent, and is not steady when it is back": {10 * time.Minute, func(_ *env, p *tries) {
+		"the network goes while it is sent, and is not steady when it is back": {10 * time.Minute, false, func(_ *env, p *tries) {
 			p.judge = func([]byte) error { p.listErr = errServerFault; return p.listErr }
 		}, func(_ *env, p *tries) {
 			p.judge = func([]byte) error {
@@ -172,10 +191,10 @@ func TestAfterAFault(t *testing.T) {
 				return errServerFault
 			}
 		}, 3 * DefaultInterval},
-		"the connection breaks each time it is sent": {20 * time.Minute, func(_ *env, p *tries) {
+		"the connection breaks each time it is sent": {20 * time.Minute, true, func(_ *env, p *tries) {
 			p.judge = func([]byte) error { p.cut(); return errServerFault }
 		}, nil, 5 * time.Minute},
-		"twenty minutes of a git that is killed on the PC": {20 * time.Minute, func(e *env, _ *tries) {
+		"twenty minutes of a git that is killed on the PC": {20 * time.Minute, false, func(e *env, _ *tries) {
 			e.syncer.git.Path, _ = killedWhenAsked(e.t, e.syncer.git.Path)
 		}, nil, DefaultInterval},
 	} {
@@ -185,7 +204,11 @@ func TestAfterAFault(t *testing.T) {
 			seq, git := e.personal.Head.Seq, e.syncer.git.Path
 			p, pass := e.tried(DefaultInterval)
 			c.fault(e, p)
-			pass(c.lasts)
+			if c.long {
+				e.goesOn(p, c.lasts)
+			} else {
+				pass(c.lasts)
+			}
 			if e.personal.Head.Seq != seq {
 				t.Fatal("it was published during the fault")
 			}
@@ -243,7 +266,7 @@ func TestWhatWasPublishedAsTheConnectionBrokeHoldsNothingBack(t *testing.T) {
 				seq := e.personal.Head.Seq
 				p, pass := e.tried(DefaultInterval)
 				p.judge = always(errServerFault)
-				pass(faulty)
+				e.goesOn(p, faulty)
 				p.judge, p.loseAnswer = func([]byte) error { p.cut(); return nil }, true
 				for range 40 {
 					if pass(DefaultInterval); e.personal.Head.Seq != seq {
@@ -278,7 +301,7 @@ func TestAFaultAfterARefusal(t *testing.T) {
 	e, _ := changed(t)
 	p, pass := e.tried(DefaultInterval)
 	p.judge = always(errServerFault)
-	pass(20 * time.Minute)
+	e.goesOn(p, 20*time.Minute)
 	p.judge, p.answer = nil, &Published{Violations: []Violation{{Rule: "tree.too_large"}}}
 	pass(5 * time.Minute)
 	p.judge, p.answer = always(errServerFault), nil
@@ -299,7 +322,7 @@ func TestAFaultAfterARefusal(t *testing.T) {
 // minutes in which a store took the commit each time and the publication
 // failed. What is published in the end is that commit. So it is when the
 // connection breaks each minute, or in each publication: before the commit came
-// or after.
+// or after. There the store is not given again what waits in it (waitingRoom.all).
 func TestAFailingWorkerTakesOnePlace(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("gitleaks"); err != nil {
@@ -318,6 +341,9 @@ func takesOnePlace(t *testing.T, breaks string) {
 	}
 	key := configrepo.RepoKey{TenantID: tenant.ID{1}, ScopeID: tenant.ID{2}}
 	receive := func(bundle []byte) error {
+		if _, err := store.Staged(key, commitIn(bundle)); err == nil && breaks != "never" {
+			return errServerFault
+		}
 		if _, err := store.Receive(context.Background(), key, "", bytes.NewReader(bundle)); err != nil {
 			t.Errorf("the store: %v", err)
 		}
@@ -451,14 +477,26 @@ func (r *waitingRoom) takes(bundle []byte) string {
 	return st.Commit
 }
 
-// take has bundles come one after the other, a second apart, the last a second
-// before so long ago.
-func (r *waitingRoom) take(bundles [][]byte, ago time.Duration) (commits []string) {
+// take has uploads come one after the other, a second apart, the last a second
+// before so long ago. Each waits as one store kept it that took it (uploads): the
+// checks are not made again. No more may come than have a place, for nothing goes.
+func (r *waitingRoom) take(come []upload, ago time.Duration) (commits []string) {
 	r.t.Helper()
-	now := r.c.at
-	for i, bundle := range bundles {
-		r.c.at = now.Add(time.Duration(i-len(bundles))*time.Second - ago)
-		commits = append(commits, r.takes(bundle))
+	now, scope := r.c.at, filepath.Join(r.root, "staging", tenant.FormatID(r.key.TenantID), tenant.FormatID(r.key.ScopeID))
+	for i, u := range come {
+		r.c.at = now.Add(time.Duration(i-len(come))*time.Second - ago)
+		r.age()
+		if err := os.CopyFS(filepath.Join(scope, u.commit), u.kept); err != nil {
+			r.t.Fatal(err)
+		}
+		r.age()
+		if !r.waits(u.commit) {
+			r.t.Errorf("%s came and does not wait", u.commit)
+		}
+		commits = append(commits, u.commit)
+	}
+	if all, err := os.ReadDir(scope); err != nil || len(all) > 8 {
+		r.t.Fatalf("%d wait, more than have a place: %v", len(all), err)
 	}
 	r.c.at = now
 	return commits
@@ -538,14 +576,14 @@ func (c longFault) test(t *testing.T) {
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.mustOnce()
-	bundles := e.uploads(c.others)
+	uploads := uploads(t)[:c.others]
 	e.write("personal/notes.md", "mine\n")
 	mine, pass := e.tried(every)
 	room := newWaitingRoom(t, mine.c)
 	room.all = c.all
 	begins := mine.c.at.Add(every) // the first try
 	var others []string
-	come := func(ago time.Duration) { others = room.take(bundles, ago) }
+	come := func(ago time.Duration) { others = room.take(uploads, ago) }
 	if c.before > 0 {
 		come(c.before - every)
 	}
@@ -562,7 +600,8 @@ func (c longFault) test(t *testing.T) {
 	}
 
 	went, places := map[int]bool{}, 0
-	var two time.Duration
+	// two is the time with more than one place, and longest the most of it at a stretch.
+	var two, stretch, longest time.Duration
 	for mine.c.at.Before(begins.Add(c.lasts)) {
 		pass(every)
 		if c.before < 0 && others == nil && !mine.c.at.Before(begins.Add(-c.before)) {
@@ -577,8 +616,11 @@ func (c longFault) test(t *testing.T) {
 		}
 		if have > 3 || have == 0 && len(sent) > 0 {
 			t.Fatalf("%s after the first try the Worker has %d places", mine.c.at.Sub(begins), have)
-		} else if have >= 2 {
-			two += every
+		}
+		if stretch += every; have < 2 {
+			stretch = 0
+		} else {
+			two, longest = two+every, max(longest, stretch)
 		}
 		places = max(places, have)
 		for i, commit := range others {
@@ -594,7 +636,7 @@ func (c longFault) test(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("sent %d times, as %d commits, %d places at most, more than one for %s", len(mine.at), len(sent), places, two)
+	t.Logf("sent %d times, as %d commits, %d places at most, more than one for %s, %s of it at a stretch", len(mine.at), len(sent), places, two, longest)
 	if len(went) != len(c.goes) || len(sent) != c.commits || places != c.places {
 		t.Errorf("%d of the others went before their hour was over; %d commits, %d places at most: want %+v", len(went), len(sent), places, c)
 	}
@@ -605,7 +647,7 @@ func (c longFault) test(t *testing.T) {
 	// what the Worker sent last.
 	last := mine.commits[len(mine.commits)-1]
 	for i := range went {
-		room.takes(bundles[i])
+		room.takes(uploads[i].bundle)
 		room.canBePublished(others[i])
 	}
 	room.canBePublished(last)
@@ -618,22 +660,57 @@ func (c longFault) test(t *testing.T) {
 	}
 }
 
-// uploads are bundles of so many commits that somebody else made on the head,
-// and nobody has sent yet.
-func (e *env) uploads(n int) (bundles [][]byte) {
-	e.t.Helper()
-	other := e.peer()
-	other.mustOnce()
-	made, look := other.tried(time.Minute)
-	made.judge = func(bundle []byte) error { bundles = append(bundles, bundle); return errServerFault }
-	for i := range n {
-		other.write("personal/theirs.md", fmt.Sprintf("theirs, %d\n", i))
-		look(2 * time.Minute)
+// upload is a commit that somebody else made, the first of its repository: its
+// bundle, and what the store of a Control Plane keeps of it while it waits.
+type upload struct {
+	bundle []byte
+	commit string
+	kept   fstest.MapFS
+}
+
+// uploads are eight, made once: the tests share them.
+func uploads(t *testing.T) []upload {
+	t.Helper()
+	eightUploads.Do(func() {
+		e := newEnv(t)
+		e.plane.scopes = []*Scope{e.personal}
+		e.mustOnce()
+		p, look := e.tried(time.Minute)
+		room := newWaitingRoom(t, p.c)
+		p.judge = func(bundle []byte) error {
+			u := upload{bundle: bundle, commit: room.takes(bundle), kept: fstest.MapFS{}}
+			files, err := filepath.Glob(filepath.Join(room.root, "staging", "*", "*", u.commit))
+			if err == nil && len(files) == 1 {
+				kept := os.DirFS(files[0])
+				err = fs.WalkDir(kept, ".", func(path string, d fs.DirEntry, err error) error {
+					if err != nil || d.IsDir() {
+						return err
+					}
+					raw, err := fs.ReadFile(kept, path)
+					u.kept[path] = &fstest.MapFile{Data: raw, Mode: 0o600}
+					return err
+				})
+			}
+			if err != nil || u.kept["staged.json"] == nil {
+				t.Errorf("the store keeps %v: %v", files, err)
+			}
+			eightUploads.all = append(eightUploads.all, u)
+			return errServerFault
+		}
+		for i := range 8 {
+			e.write("personal/theirs.md", fmt.Sprintf("theirs, %d\n", i))
+			look(2 * time.Minute)
+		}
+	})
+	if len(eightUploads.all) != 8 {
+		t.Fatalf("made %d commits of 8", len(eightUploads.all))
 	}
-	if len(bundles) != n {
-		e.t.Fatalf("made %d commits of %d", len(bundles), n)
-	}
-	return bundles
+	return eightUploads.all
+}
+
+var eightUploads struct {
+	sync.Once
+	all []upload
 }
 
 // Two PCs of one owner fail for hours, and six commits of a person wait beside
@@ -655,7 +732,7 @@ func TestWhatGoesOfAnotherWorkerIsSentAgain(t *testing.T) {
 	two := one.peer()
 	one.mustOnce()
 	two.mustOnce()
-	bundles := one.uploads(6)
+	uploads := uploads(t)[:6]
 	one.write("personal/one.md", "one\n")
 	first, _ := one.tried(every)
 	second, _ := two.tried(every)
@@ -709,7 +786,7 @@ func TestWhatGoesOfAnotherWorkerIsSentAgain(t *testing.T) {
 		case 36 * time.Minute:
 			two.write("personal/two.md", "two\n")
 		case 42 * time.Minute:
-			persons = room.take(bundles, 0)
+			persons = room.take(uploads, 0)
 		}
 		look()
 		for i, commit := range persons {
@@ -823,17 +900,22 @@ func TestAnotherRevisionBeginsAtTheInterval(t *testing.T) {
 }
 
 // Between two tries nothing is made to be sent, and git is not run at all: a
-// change that waits costs the PC as little as none.
+// change that waits costs the PC as little as none. So it is when the connection
+// is another one, which is handed the wait.
 func TestBetweenTheTriesNoGitRuns(t *testing.T) {
 	t.Parallel()
 	e, _ := changed(t)
 	p, pass := e.tried(DefaultInterval)
 	p.judge = always(errServerFault)
-	pass(20 * time.Minute)
+	e.goesOn(p, 20*time.Minute)
 	path, times := counted(t, e.syncer.git.Path)
 	e.syncer.git.Path = path
 	n, looks := len(p.at), int(30*time.Minute/DefaultInterval)
-	for range looks {
+	for i := range looks {
+		if i%50 == 49 {
+			e.nextSyncer(e.syncer.failed)
+			e.syncer.git.Path = path
+		}
 		ran, tries := times(), len(p.at)
 		pass(DefaultInterval)
 		if ran = times() - ran; len(p.at) == tries && ran != 0 || len(p.at) != tries && ran == 0 {
@@ -945,7 +1027,7 @@ func TestWhatLostItsPlaceIsSentAnew(t *testing.T) {
 			e := newEnv(t)
 			e.plane.scopes = []*Scope{e.personal}
 			e.mustOnce()
-			bundles := e.uploads(c.others + 1)
+			uploads := uploads(t)
 			e.write("personal/notes.md", "mine\n")
 			p, pass := e.tried(every)
 			begins := p.c.at.Add(every)
@@ -965,7 +1047,7 @@ func TestWhatLostItsPlaceIsSentAnew(t *testing.T) {
 				}
 				lost = len(p.commits)
 				if c.others > 0 {
-					room.takes(bundles[c.others])
+					room.takes(uploads[c.others].bundle)
 				} else { // it takes as long as a call may
 					room.c.pass(5 * time.Minute)
 					p.c.pass(5 * time.Minute)
@@ -980,7 +1062,7 @@ func TestWhatLostItsPlaceIsSentAnew(t *testing.T) {
 					p.c.at = moved(t, p.c.at, begins.Round(0).Add(-every).Sub(p.c.at.Round(0)), 0)
 				} else if c.others > 0 && !came && ran >= 5*time.Minute {
 					came = true
-					room.take(bundles[:c.others], 0)
+					room.take(uploads[:c.others], 0)
 				}
 				pass(every)
 			}
@@ -1010,6 +1092,7 @@ func TestWhatLostItsPlaceIsSentAnew(t *testing.T) {
 func TestWhatIsNotFoundIsAskedOnceMore(t *testing.T) {
 	t.Parallel()
 	forbidden := Published{Violations: []Violation{{Rule: "publish.forbidden"}}}
+	const every = time.Minute
 	server := func(_ *env, p *tries) { p.judge = always(errServerFault) }
 	for name, c := range map[string]struct {
 		fault  func(*env, *tries) // before that answer, and for so long
@@ -1018,9 +1101,9 @@ func TestWhatIsNotFoundIsAskedOnceMore(t *testing.T) {
 		cut    bool // the connection ends with each answer
 		asks   int
 	}{
-		"after a fault of a minute":        {server, time.Minute, notFound, false, 2},
+		"after a fault of three minutes":   {server, 3 * time.Minute, notFound, false, 2},
 		"after a fault of twenty minutes":  {server, 20 * time.Minute, notFound, false, 2},
-		"and each connection ends with it": {server, time.Minute, notFound, true, 2},
+		"and each connection ends with it": {server, 3 * time.Minute, notFound, true, 2},
 		"at the first try":                 {nil, 0, notFound, false, 1},
 		"at the first try of the commit after fifty minutes": {func(_ *env, p *tries) {
 			p.judge = func([]byte) error {
@@ -1030,29 +1113,34 @@ func TestWhatIsNotFoundIsAskedOnceMore(t *testing.T) {
 				}
 				return errServerFault
 			}
-		}, 56 * time.Minute, notFound, false, 0}, // the one try was in that time
+		}, 56 * time.Minute, notFound, false, 1},
 		"when the PC's own git had failed": {func(e *env, _ *tries) {
 			e.syncer.git.Path, _ = killedWhenAsked(e.t, e.syncer.git.Path)
-		}, time.Minute, notFound, false, 1},
+		}, 3 * time.Minute, notFound, false, 1},
 		"when the PC's own git failed since": {func(e *env, p *tries) {
 			p.judge = func([]byte) error {
 				e.syncer.git.Path, _ = killedWhenAsked(e.t, e.syncer.git.Path)
 				return errServerFault
 			}
-		}, time.Minute, notFound, false, 2},
-		"it may not publish, after a fault": {server, time.Minute, forbidden, false, 1},
-		"a rule is broken, after a fault":   {server, time.Minute, Published{Violations: []Violation{{Rule: "tree.too_large"}}}, false, 1},
+		}, 3 * time.Minute, notFound, false, 2},
+		"it may not publish, after a fault": {server, 3 * time.Minute, forbidden, false, 1},
+		"a rule is broken, after a fault":   {server, 3 * time.Minute, Published{Violations: []Violation{{Rule: "tree.too_large"}}}, false, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			e, _ := changed(t)
 			git := e.syncer.git.Path
-			p, pass := e.tried(DefaultInterval)
+			p, pass := e.tried(every)
 			if c.fault != nil {
 				c.fault(e, p)
 			}
 			pass(c.lasts)
 			n := len(p.at)
+			// In the row with fifty minutes that answer began in that time, with the
+			// second commit, and each try since then counts.
+			if i := slices.IndexFunc(p.commits, func(commit string) bool { return commit != p.commits[0] }); i >= 0 {
+				n = i
+			}
 			if c.fault != nil && n == 0 && e.syncer.git.Path == git {
 				t.Fatal("nothing was sent during the fault")
 			}
@@ -1067,7 +1155,7 @@ func TestWhatIsNotFoundIsAskedOnceMore(t *testing.T) {
 			if got := len(p.at) - n; got != c.asks {
 				t.Errorf("sent %d times, want %d: %v", got, c.asks, p.commits[n:])
 			}
-			next := DefaultInterval
+			next := every
 			if c.cut {
 				next *= 2 // the next connection's Syncer looks twice before it sends
 			}
@@ -1096,39 +1184,42 @@ func TestWhatIsNotFoundIsAskedOnceMore(t *testing.T) {
 // interval is as long as without.
 func TestThePaceGoesOnWhenItIsNotFound(t *testing.T) {
 	t.Parallel()
-	for _, from := range []time.Duration{0, 20 * time.Minute} {
-		t.Run(fmt.Sprintf("from %s on", from), func(t *testing.T) {
+	for _, c := range []struct{ from, every, lasts time.Duration }{
+		{0, DefaultInterval, 80 * time.Minute},
+		{20 * time.Minute, time.Minute, 100 * time.Minute},
+	} {
+		t.Run(fmt.Sprintf("from %s on", c.from), func(t *testing.T) {
 			t.Parallel()
 			e, _ := changed(t)
-			p, pass := e.tried(DefaultInterval)
+			p, pass := e.tried(c.every)
 			was, lost := map[string]bool{}, map[int]bool{}
 			p.judge = func([]byte) error {
 				n := len(p.commits) - 1
 				defer func() { was[p.commits[n]] = true }()
-				if was[p.commits[n]] && p.at[n].Sub(p.at[0]) >= from {
+				if was[p.commits[n]] && p.at[n].Sub(p.at[0]) >= c.from {
 					lost[n] = true
 					return configrepo.ErrUnknownCommit
 				}
 				return errServerFault
 			}
-			// The time at the interval counts what a look waits at least, 6.4 s of 8.
-			const lasts, steady = 80 * time.Minute, steadyRetries * 5 / 4
-			pass(lasts)
+			// The time at the interval counts what a look waits at least, 80 % of it.
+			const steady = steadyRetries * 5 / 4
+			pass(c.lasts)
 			var waits []time.Duration // after what was not taken
 			for i := 1; i < len(p.at); i++ {
 				wait, after := p.at[i].Sub(p.at[i-1]), p.at[i-1].Sub(p.at[0])
 				if lost[i-1] {
-					if wait != DefaultInterval {
+					if wait != c.every {
 						t.Errorf("after %s it was not found, and sent anew %s later", after, wait)
 					}
 					continue
 				}
-				if n := len(waits); n > 0 && wait < waits[n-1] || wait > 5*time.Minute || after > steady && wait == DefaultInterval {
+				if n := len(waits); n > 0 && wait < waits[n-1] || wait > 5*time.Minute || after > steady && wait == c.every {
 					t.Errorf("after %s it waited %s; before that, %v", after, wait, waits)
 				}
 				waits = append(waits, wait)
 			}
-			t.Logf("sent %d times in %s, %d times not found, after waits of %v", len(p.at), lasts, len(lost), waits)
+			t.Logf("sent %d times in %s, %d times not found, after waits of %v", len(p.at), c.lasts, len(lost), waits)
 			if len(lost) < 10 || len(lost) > len(waits)+1 || len(waits) > 70 {
 				t.Errorf("sent %d times, %d times not found", len(p.at), len(lost))
 			}
