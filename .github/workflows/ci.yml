@@ -31,6 +31,12 @@ env:
   # name fits neither.
   REVIEW_TESTS: ^TestR([0-9]|eport2[23])
   WALK_TESTS: ^Test(Report2[45]|Decision39|(What)?TheWalks)
+  # Each of those jobs runs its tests in two commands: Go gives each command
+  # its ten minutes for the package. What the first runs (-run) the second
+  # leaves out (-skip), so each test is in one of the six, whatever its name.
+  REVIEW_FIRST: ^TestR(1|2[0-2])
+  WALK_FIRST: ^TestReport2[45]
+  OTHER_FIRST: ^Test[A-M]
 
 # Every job runs on a standard GitHub-hosted runner (ADR-032,
 # docs/runbooks/CI_RUNNERS.md): a new virtual machine for each job, thrown
@@ -299,7 +305,7 @@ jobs:
     name: macos arm64 (configsync)
     runs-on: macos-15
     if: github.event_name == 'pull_request'
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -309,7 +315,9 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
-      - run: go test -skip "$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+      - run: go test -run "$OTHER_FIRST" -skip "$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+      - run: go test -skip "$OTHER_FIRST|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+        if: ${{ !cancelled() }} # also after a red first half; the job stays red
 
   macos-configsync-reviews:
     name: macos arm64 (configsync, reviews)
@@ -325,7 +333,9 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
-      - run: go test -run "$REVIEW_TESTS" ./internal/worker/configsync
+      - run: go test -run "$REVIEW_FIRST" ./internal/worker/configsync
+      - run: go test -run "$REVIEW_TESTS" -skip "$REVIEW_FIRST" ./internal/worker/configsync
+        if: ${{ !cancelled() }} # also after a red first half; the job stays red
 
   macos-configsync-walks:
     name: macos arm64 (configsync, walks)
@@ -341,4 +351,6 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
-      - run: go test -run "$WALK_TESTS" -skip "$REVIEW_TESTS" ./internal/worker/configsync
+      - run: go test -run "$WALK_FIRST" -skip "$REVIEW_TESTS" ./internal/worker/configsync
+      - run: go test -run "$WALK_TESTS" -skip "$REVIEW_TESTS|$WALK_FIRST" ./internal/worker/configsync
+        if: ${{ !cancelled() }} # also after a red first half; the job stays red
