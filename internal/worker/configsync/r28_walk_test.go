@@ -397,6 +397,55 @@ func TestWhatWaitsOnAWalk(t *testing.T) {
 	}
 }
 
+// Walks 200950849649550 and 200950849649714, without the steps they do not need: the look that finds what waits
+// at another case of a name, in a directory that nobody could list before, does not put the revision's file there. The
+// status names that file at once, and not a look later.
+func TestWhatIsNotPutIsShownAtOnce(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	caseCounts(t)
+	for _, c := range []struct{ steps, p, by string }{
+		{"mv d/h.md D/h.md, shut D, mv D/h.md d/h.md, rev H.md d/h.md q.md, ln d/h.md l.md, look, look, mv d/h.md d/H.md, rev D/h.md q.md, open D, look", "D/h.md", "d/H.md"},
+		{"mv d/h.md D/h.md, shut D, ln D/h.md l.md, mv D/h.md d/H.md, rev d/H.md, look, look, mv d/H.md D/h.md, rev d/h.md h.md q.md, open D, look", "d/h.md", "D/h.md"},
+	} {
+		r := &row23{env: newEnv(t)}
+		r.plane.scopes = []*Scope{r.personal}
+		r.wr("h.md", "SECRET1\n")
+		r.wr("d/h.md", "SECRET2\n")
+		r.peer("q.md", "Q\n")
+		r.looks(2)
+		r.mkdir("D")
+		for i, step := range strings.Split(c.steps, ", ") {
+			switch f := strings.Fields(step); f[0] {
+			case "mv":
+				r.mv(f[1], f[2])
+			case "ln":
+				must23(t, os.Link(r.path("personal/"+f[1]), r.path("personal/"+f[2])))
+			case "shut":
+				r.sh(f[1], 0o300)
+			case "open":
+				r.sh(f[1], 0o755)
+			case "rev":
+				var files []string
+				for _, p := range f[1:] {
+					files = append(files, p, fmt.Sprintf("PEER%d\n", i))
+				}
+				r.peer(files...)
+			default:
+				r.looks(1)
+			}
+		}
+		st := r.statusOf(r.personal)
+		if by := st.NotPut[c.p]; by != c.by || st.Unsynced[c.p] != whyUnsafe {
+			t.Errorf("%s: %q keeps %s out; %s", c.steps, by, c.p, r.statusLines())
+		}
+		here := filesBelow(t, r.path("personal"))
+		if _, put := here[c.p]; put || r.sentWith("SECRET") != nil {
+			t.Errorf("%s: %v; %v", c.steps, here, r.sentWith("SECRET"))
+		}
+	}
+}
+
 // walk28 is the walk of that number.
 func walk28(t *testing.T, walk uint64) {
 	r := rand.New(rand.NewPCG(walk, 22))

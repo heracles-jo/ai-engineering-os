@@ -57,6 +57,7 @@ var failed29 = []struct {
 	is    []string
 }{
 	{"22", []uint64{2738, 2814, 3078, 3094, 3290, 3768, 3910, 8354}, "Linux, draft: what waits goes out by another case of its name (2738: by a second name)", []string{candidate}},
+	{"22", []uint64{200950849649550, 200950849649714}, "Linux, 3d43de80 to 9759d0e2, and not e586a0bb: the status names a file of the revision that is not put a look late (TestWhatIsNotPutIsShownAtOnce). Found at random", []string{regression}},
 
 	{"23 early", []uint64{22, 24, 33, 35, 38, 41, 60, 63, 67, 75, 80, 82, 84, 95, 99}, "Linux, 72c3912e: the findings of review 23", []string{reviewed}},
 	{"23 early", []uint64{679}, "Linux, draft: a stopped look, and then the directory is renamed: nothing says that the revision's file is not here", []string{candidate}},

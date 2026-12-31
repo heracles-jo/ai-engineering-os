@@ -562,6 +562,13 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 						st.NotPut = map[string]string{}
 					}
 					st.NotPut[p] = other
+					// The look that found what waits says nothing of p yet, and the next one this.
+					if _, conflicting := l.Conflicts[p]; l.Why[p] == "" && !conflicting && !l.marks(p) {
+						if st.Unsynced == nil {
+							st.Unsynced = map[string]string{}
+						}
+						st.Unsynced[p] = whyUnsafe
+					}
 				}
 			}
 			if l.RefusedProposal != nil {
