@@ -1084,3 +1084,151 @@ func TestReport24AFileAtTheNameOfADirectory(t *testing.T) {
 		}
 	}
 }
+
+// The word on a removal holds for that name, whatever comes by another case of it: on a volume
+// that takes the two for one, the look finds K.md where it asks for k.md, and what the user moves
+// next is K.md. Nobody is asked about k.md a second time, and the removal goes.
+func TestTheWordOnARemovalHoldsForItsName(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("h.md", "HELD\n")
+	r.peer("k.md", "K\n")
+	r.looks(3)
+	r.decide("k.md", "marked")
+	if !r.asks("k.md") {
+		t.Fatalf("k.md is not asked about; %s", r.statusLines())
+	}
+	r.cmd("mine", "k.md")
+	r.wr("K.md", "OTHER\n")
+	r.looks(1)
+	r.mv("K.md", "h.md")
+	for i := range 3 {
+		r.looks(1)
+		if r.asks("k.md") {
+			t.Fatalf("look %d: k.md is asked about again; %s", i+1, r.statusLines())
+		}
+	}
+	if !r.removes("k.md") {
+		t.Errorf("the removal did not go; %s", r.statusLines())
+	}
+	if at := append(r.sentWith("HELD"), r.sentWith("OTHER")...); len(at) > 0 {
+		t.Errorf("what waits at h.md was sent: %q", at)
+	}
+}
+
+// A look that fails after it wrote the revision down has seen none of its files (Syncer.last goes
+// back). A file that was here before as none of the revision's, refused for what it holds, and that
+// another PC published meanwhile, is known only from what the survey before found at its name. Moved
+// onto a name that waits, it is asked about: it is not removed on the other PCs.
+func TestAMoveAfterALookThatFailedIsNoRemoval(t *testing.T) {
+	t.Parallel()
+	for name, then := range map[string]func(r *row23){
+		"moved":             func(*row23) {},
+		"moved and written": func(r *row23) { writeInPlace(r.t, r.path("personal/h.md"), "P\nmore\n") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.wr("h.md", "HELD\n")
+			r.peer("k.md", "K\n")
+			r.looks(3)
+			r.wr("p.md", "P\n")
+			r.plane.answer = &Published{Violations: []Violation{{Rule: "secret.found", Path: "p.md"}}}
+			r.looks(3)
+			if r.ledger(r.personal).RefusedFiles["p.md"].Rule == "" {
+				t.Fatalf("p.md was not refused; %s", r.statusLines())
+			}
+			r.plane.answer = nil
+			r.peer("k.md", "K\n", "p.md", "P\n")
+			r.syncer.observe = func(string, string) error {
+				if r.ledger(r.personal).Files["p.md"] == "" {
+					return nil
+				}
+				return errors.New("the disk said no")
+			}
+			if r.once() == nil || r.ledger(r.personal).Files["p.md"] == "" {
+				t.Fatalf("no look failed after the revision was written down; %s", r.statusLines())
+			}
+			r.syncer.observe = nil
+			r.mv("p.md", "h.md")
+			then(r)
+			r.looks(3)
+			if !r.asks("p.md") || r.removes("p.md") {
+				t.Fatalf("p.md is asked about %v, removed %v; %s", r.asks("p.md"), r.removes("p.md"), r.statusLines())
+			}
+			r.cmd("mine", "p.md")
+			r.looks(3)
+			if !r.removes("p.md") || r.asks("p.md") {
+				t.Errorf("after --mine the removal did not go; %s", r.statusLines())
+			}
+		})
+	}
+}
+
+// What the surveys remember of a file begins while it is on its way to the revision, and the file that the
+// revision has is remembered on while another is at its name. So where it was moved onto a name that waits, the
+// removal of its old name is asked about, whatever was done between the looks.
+func TestAMoveIsKnownWhateverIsAtItsOldNameSince(t *testing.T) {
+	t.Parallel()
+	// sent has n.md sent, and does act while it is on its way.
+	sent := func(r *row23, act func()) {
+		done := false
+		r.wr("n.md", "N\n")
+		r.plane.receive = func(string, []byte) *Published {
+			if !done {
+				done = true
+				act()
+			}
+			return nil
+		}
+		for i := 0; !done && i < 4; i++ {
+			r.looks(1)
+		}
+		r.plane.receive = nil
+		if !done || r.ledger(r.personal).Files["n.md"] == "" {
+			r.t.Fatalf("n.md was not sent; %s", r.statusLines())
+		}
+	}
+	for name, do := range map[string]func(r *row23){
+		"another put there and removed before it was sent": func(r *row23) {
+			sent(r, func() {})
+			r.looks(2)
+			r.mv("n.md", "g.md")
+			r.wr("n.md", "OTHER\n")
+			r.looks(1)
+			r.mv("g.md", "h.md")
+			r.rm("n.md")
+		},
+		"another put there while it was sent, and removed": func(r *row23) {
+			sent(r, func() {
+				r.mv("n.md", "g.md")
+				r.wr("n.md", "OTHER\n")
+			})
+			r.mv("g.md", "h.md")
+			r.rm("n.md")
+		},
+		"moved to a new name while it was sent, and from there": func(r *row23) {
+			sent(r, func() { r.mv("n.md", "g.md") })
+			r.mv("g.md", "h.md")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.wr("h.md", "HELD\n")
+			r.peer("o.md", "O\n")
+			r.looks(3)
+			do(r)
+			if has := r.sentOf()["n.md"]; has != "N\n" {
+				t.Fatalf("the others have n.md %q", has)
+			}
+			r.looks(4)
+			if !r.asks("n.md") || r.removes("n.md") {
+				t.Errorf("n.md is asked about %v, removed %v; %s", r.asks("n.md"), r.removes("n.md"), r.statusLines())
+			}
+		})
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -171,6 +172,32 @@ func (l *lossy) Publish(ctx context.Context, scope, parent string, bundle []byte
 	return out, err
 }
 
+// late is the Control Plane of a PC whose first sending is on its way until it arrives.
+type late struct {
+	*plane
+	scope, parent string
+	bundle        []byte
+	there         bool
+}
+
+func (l *late) Publish(ctx context.Context, scope, parent string, bundle []byte) (Published, error) {
+	if l.there {
+		return l.plane.Publish(ctx, scope, parent, bundle)
+	}
+	if l.bundle == nil {
+		l.scope, l.parent, l.bundle = scope, parent, slices.Clone(bundle)
+	}
+	return Published{}, errors.New("no answer yet")
+}
+
+func (l *late) arrives(t *testing.T) {
+	t.Helper()
+	l.there = true
+	if out, err := l.plane.Publish(t.Context(), l.scope, l.parent, l.bundle); err != nil || out.Revision == nil {
+		t.Fatalf("the first sending: %+v, %v", out, err)
+	}
+}
+
 // TestEveryWayANameComesToBeOfTheRevisionUnseen: each way, and what is done to the file before a look sees it there.
 func TestEveryWayANameComesToBeOfTheRevisionUnseen(t *testing.T) {
 	t.Parallel()
@@ -223,6 +250,15 @@ func TestEveryWayANameComesToBeOfTheRevisionUnseen(t *testing.T) {
 			r.plane.listErr = offline
 			_, _ = r.once(), r.once()
 			r.plane.listErr, source.lost = nil, false
+		}},
+		{"sent, and it arrived two looks later", func(r *row23, act func()) {
+			r.wr("n.md", "N\n")
+			source := &late{plane: r.plane}
+			r.syncer.o.Source = source
+			r.looks(2)
+			act()
+			r.looks(2)
+			source.arrives(r.t)
 		}},
 		{"another PC sent it", func(r *row23, act func()) {
 			r.peer("n.md", "N\n", "o.md", "O\n")

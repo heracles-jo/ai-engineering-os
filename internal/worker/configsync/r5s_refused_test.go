@@ -104,6 +104,38 @@ func TestR5S4ASendingAgainThatIsRefusedHoldsItsStatement(t *testing.T) {
 	}
 }
 
+// A clock that went back does not hold refused changes for longer, as it does not hold a
+// refused revision (TestARefusalIsOfWhatTheHeadSaid): what was refused in what is now the
+// future is sent again at once. (The Worker starts in between: what one process measures
+// goes on by its own clock when the wall clock is set back, and the clock of the tests
+// has no such second one.)
+func TestChangesRefusedInTheFutureAreSentAgain(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.plane.scopes = []*Scope{e.personal}
+	e.plane.publish(e.personal, map[string]string{"a.md": "0\n"})
+	e.looks(2)
+	c := r5Clock(e)
+	e.write("personal/a.md", "1\n")
+	e.plane.answer = &Published{Violations: []Violation{{Rule: forbidden}}}
+	before := e.plane.attempts
+	looks := func() int {
+		for range 3 {
+			_ = e.once()
+			c.pass(5 * time.Second)
+		}
+		return e.plane.attempts - before
+	}
+	if n := looks(); n != 1 {
+		t.Fatalf("%d sendings in three looks; want one", n)
+	}
+	c.at = c.at.Add(-24 * time.Hour)
+	e.nextSyncer(Unpublished{})
+	if n := looks(); n != 2 {
+		t.Errorf("%d sendings after the clock went back; want one more", n-1)
+	}
+}
+
 // The changes of this PC (b.md) were refused as a whole, and the reason is gone. A file
 // of the scope that is moved onto a held one in the meantime becomes a question, so that
 // what is to be published is what was refused: b.md waits for an hour after the refusal,
