@@ -230,7 +230,7 @@ func TestAPackIsNotRefusedInAnyWords(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if out, err := s.git.run(context.Background(), view{}, bytes.NewReader(raw), "show-index"); err != nil {
+			if out, err := s.git.run(context.Background(), view{}, bytes.NewReader(raw), "show-index", "--object-format=sha1"); err != nil {
 				t.Fatal(err)
 			} else if strings.Contains(string(out), w.first.Commit) {
 				away++

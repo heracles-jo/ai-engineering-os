@@ -71,7 +71,7 @@ func damagedInItsPack(t *testing.T, s *Store, id string) (back func()) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, err := s.git.run(context.Background(), view{}, bytes.NewReader(raw), "show-index")
+		out, err := s.git.run(context.Background(), view{}, bytes.NewReader(raw), "show-index", "--object-format=sha1")
 		if err != nil {
 			t.Fatal(err)
 		}
