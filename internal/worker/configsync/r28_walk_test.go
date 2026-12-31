@@ -446,6 +446,30 @@ func TestWhatIsNotPutIsShownAtOnce(t *testing.T) {
 	}
 }
 
+// Where a command has said that a name waits, the status says that until a look comes by, though the revision's file of
+// that name is not put (walk 1119): it is a file of the user's that waits, not one that nobody can read.
+func TestWhatACommandHeldIsShownAsHeld(t *testing.T) {
+	t.Parallel()
+	caseCounts(t)
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("h.md", "SECRET1\n")
+	r.wr("w.md", "SECRET2\n")
+	r.peer("q.md", "Q\n")
+	r.looks(2)
+	r.peer("q.md", "Q\n", "H.md", "PEER\n")
+	r.looks(2)
+	r.mv("h.md", "H.md")
+	r.cmd("add", "w.md")
+	l, st := r.ledger(r.personal), r.statusOf(r.personal)
+	if !l.Held["H.md"] || !l.Unplaced["H.md"] || l.Why["H.md"] != "" || st.NotPut["H.md"] != "h.md" {
+		t.Fatalf("the test does not run what it names: %s", r.statusLines())
+	}
+	if why := st.Unsynced["H.md"]; why != whyHeld {
+		t.Errorf("H.md is shown as %q; %s", why, r.statusLines())
+	}
+}
+
 // walk28 is the walk of that number.
 func walk28(t *testing.T, walk uint64) {
 	r := rand.New(rand.NewPCG(walk, 22))

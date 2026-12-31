@@ -546,15 +546,19 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 		st.Conflicts, st.Uncertain = l.shown()
 		if l.Kind == "user" {
 			st.Pending, st.Unsynced = l.Pending, maps.Clone(l.Why)
-			for p := range l.Held {
-				// Also where no look has said it yet, or it is below a path that waits:
-				// 'config add --all' lets go of nothing that is not shown.
-				if _, conflicting := l.Conflicts[p]; l.Why[p] == "" && !conflicting && !l.marks(p) {
-					if st.Unsynced == nil {
-						st.Unsynced = map[string]string{}
-					}
-					st.Unsynced[p] = whyHeld
+			// A name that waits, and of which nothing here says so yet: no look has come by since, or it is below
+			// a path that waits ('config add --all' lets go of nothing that is not shown).
+			says := func(p, why string) {
+				if _, conflicting := l.Conflicts[p]; st.Unsynced[p] != "" || conflicting || l.marks(p) {
+					return
 				}
+				if st.Unsynced == nil {
+					st.Unsynced = map[string]string{}
+				}
+				st.Unsynced[p] = why
+			}
+			for p := range l.Held {
+				says(p, whyHeld)
 			}
 			for p := range l.Unplaced {
 				if other := l.keptOut(p); other != "" {
@@ -562,13 +566,7 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 						st.NotPut = map[string]string{}
 					}
 					st.NotPut[p] = other
-					// The look that found what waits says nothing of p yet, and the next one this.
-					if _, conflicting := l.Conflicts[p]; l.Why[p] == "" && !conflicting && !l.marks(p) {
-						if st.Unsynced == nil {
-							st.Unsynced = map[string]string{}
-						}
-						st.Unsynced[p] = whyUnsafe
-					}
+					says(p, whyUnsafe) // as the next look does
 				}
 			}
 			if l.RefusedProposal != nil {
