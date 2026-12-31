@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -406,6 +407,118 @@ func (r *row23) failsAfterItPut() {
 		r.t.Fatal("the look did not fail after it")
 	}
 	r.syncer.fault, r.syncer.observe = nil, nil
+}
+
+// What that rule does not reach, and what NOBODY HAS ACCEPTED: limit 28 (neo) and (deo) of ADR-037. Another PC's
+// p.md is put here, and before any look has seen it at its name it is moved onto h.md, which waits. These rows say
+// what happens then, not what is right. In none of them is anything lost here: h.md is whole and held.
+//
+// With a copy at a new name, the removal of p.md goes out with the copy: only the content tells where the file went.
+// Without the copy it is asked about. (The record that could not be written is one of the ways there; owner decision
+// 38 leaves a removal that spreads because of it out of what it accepts.)
+//
+// Without a copy the removal goes out alone, if the move comes after that same look listed the directory and before
+// it read h.md: the look saw the name of p.md, not the file.
+func TestNotAcceptedAMoveOfAFileThatNoLookSawAtItsName(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	const unread, unwritten, meanwhile = "a file could not be read after it was put there", "the record could not be written after it was put there", "moved before the look saw it"
+	const listed = "moved after the look listed it"
+	for _, when := range []string{unread, unwritten, meanwhile, listed} {
+		for _, copied := range []bool{false, true} {
+			for _, saved := range []string{"", "in place", "by a rename"} {
+				if when == listed && copied {
+					continue
+				}
+				name := when + map[bool]string{false: "", true: ", a copy"}[copied]
+				if saved != "" {
+					name += ", saved " + saved
+				}
+				t.Run(name, func(t *testing.T) {
+					t.Parallel()
+					r := &row23{env: newEnv(t)}
+					r.plane.scopes = []*Scope{r.personal}
+					r.wr("h.md", "HELD\n")
+					r.peer("k.md", "K\n")
+					r.looks(3)
+					text := "P\n"
+					move := func() {
+						r.mv("p.md", "h.md")
+						if copied {
+							r.wr("x.md", text)
+						}
+						switch saved {
+						case "in place":
+							text = "P and what nobody else has\n"
+							writeInPlace(t, r.path("personal/h.md"), text)
+						case "by a rename":
+							text = "P and what nobody else has\n"
+							saveByRename(t, r.path("personal/h.md"), text)
+						}
+					}
+					r.peer("k.md", "K\n", "p.md", "P\n")
+					// after has act done once p.md is put there and written down: at the first file that the look then looks at.
+					after := func(act func() error) {
+						done := false
+						r.syncer.observe = func(string, string) error {
+							if done || r.ledger(r.personal).Files["p.md"] == "" || r.journalLeft(r.personal) {
+								return nil
+							}
+							done = true
+							return act()
+						}
+						err := r.once()
+						r.syncer.observe = nil
+						if !done || (err != nil) != (when == unread || when == unwritten) {
+							t.Fatalf("the look: %v, %v", done, err)
+						}
+					}
+					switch when {
+					case unread:
+						after(func() error { return errors.New("the disk said no") })
+						move()
+					case unwritten:
+						r.wr("w.md", "W\n") // so that there is something else to write down
+						dir := r.recordsOf(r.personal)
+						after(func() error { return os.Chmod(dir, 0o500) })
+						must23(t, os.Chmod(dir, 0o700))
+						move()
+					case meanwhile:
+						r.syncer.fault = func(step, _ string) error {
+							if step == "recorded" {
+								move()
+							}
+							return nil
+						}
+						r.looks(1)
+						r.syncer.fault = nil
+					case listed:
+						after(func() error { move(); return nil })
+					}
+					r.looks(6)
+					if here, err := os.ReadFile(r.path("personal/h.md")); err != nil || string(here) != text || !r.ledger(r.personal).Held["h.md"] {
+						t.Errorf("h.md is %q, %v; %s", here, err, r.statusLines())
+					}
+					if at := r.sentWith("nobody else"); len(at) > 0 {
+						t.Errorf("what was saved after the move is out, at %v", at)
+					}
+					goes := copied || when == listed
+					if r.removes("p.md") != goes || r.asks("p.md") == goes {
+						t.Fatalf("p.md removed %v, asked about %v; %s", r.removes("p.md"), r.asks("p.md"), r.statusLines())
+					}
+					if copied && r.sentOf()["x.md"] != "P\n" {
+						t.Errorf("the others do not have the copy: %v", r.sentOf())
+					}
+					if goes {
+						r.mv("h.md", "p.md") // the way back
+						if r.looks(6); r.sentOf()["p.md"] != text {
+							t.Errorf("p.md does not come back: %q; %s", r.sentOf()["p.md"], r.statusLines())
+						}
+					}
+				})
+			}
+		}
+	}
 }
 
 // TestARemovalInTheFirstLook: the price of the rule in the first look of a PC, or of a scope (limit 29 of ADR-037).
