@@ -114,11 +114,10 @@ func TestASaveOnAPublicationsWayMeetsAnotherPCsChangeOfIt(t *testing.T) {
 
 // A proposal the Control Plane refused is no part of what came before: a
 // file it removed, put back here as it was, and removed later by another
-// PC, is removed here, not published again as a file of this PC. One
-// whose answer is not known (it never arrived; the head was said to have
-// moved, and had not) is sent again, as the same commit, though the
-// directory was put back since (ADR-037 B): it lands, and what was put
-// back is published after it.
+// PC, is removed here, not published again as a file of this PC. So it is
+// with one whose answer is not known (it never arrived; the head was said to
+// have moved, and had not) and that did not land: the directory was put back
+// since, so nothing is sent (ADR-037 B).
 func TestARefusedProposalIsNoBaseline(t *testing.T) {
 	t.Parallel()
 	for _, how := range []string{"a file of it refused", "all of it refused", "the head had moved", "it never arrived"} {
@@ -160,14 +159,9 @@ func TestARefusedProposalIsNoBaseline(t *testing.T) {
 			e.write("personal/notes.md", "0\n")
 			e.remove("personal/bad.md")
 			e.looks(3)
-			again := 0
-			if how == "the head had moved" || how == "it never arrived" {
-				again = 2
+			if n := len(e.plane.published); n != sent {
+				t.Fatalf("%d sent, and nothing differs from the revision", n-sent)
 			}
-			if n := len(e.plane.published); n != sent+again {
-				t.Fatalf("%d sent; want %d", n-sent, again)
-			}
-			sent += again
 			e.plane.publish(e.personal, map[string]string{"other.md": "o\n"})
 			e.syncer = e.newSyncer()
 			e.looks(4)

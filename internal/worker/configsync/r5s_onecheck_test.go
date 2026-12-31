@@ -119,7 +119,7 @@ func TestR5S2TheRecordIsAskedInOnePlace(t *testing.T) {
 	allowed := map[string]bool{"sync.go mark": true, "manage.go resolve": true}
 	for _, at := range reads {
 		if !strings.HasPrefix(at, "uncertain.go ") && !allowed[at] {
-			t.Errorf("%s reads the map of what waits for the user for itself; ask ledger.waits, waiting, waitingAmong or noneWaits (uncertain.go)", at)
+			t.Errorf("%s reads the map of what waits for the user for itself; ask ledger.waits, waiting or noneWaits (uncertain.go)", at)
 		}
 	}
 	if len(reads) == 0 {
@@ -150,9 +150,6 @@ func TestR5S2WhatDidNotAskIsStopped(t *testing.T) {
 	}
 	if err := l.noneWaits("write", "b.md", "a.md"); err == nil {
 		t.Fatal("a path that waits was let through")
-	}
-	if got := l.waitingAmong(map[string]string{"a.md": "x", "b.md": "y"}); len(got) != 1 || got[0] != "a.md" {
-		t.Fatalf("waitingAmong: %v", got)
 	}
 
 	e := newEnv(t)

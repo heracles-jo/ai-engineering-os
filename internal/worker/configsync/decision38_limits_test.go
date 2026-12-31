@@ -39,7 +39,6 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 		closed   = "closed"
 		closed38 = closed + "; decision 38, 2 (2), and 39, 1, accepted for a time that the removal went out"
 		worse    = "found on 2026-12-31 (walks 841903 and 865460), worse than main, and not accepted by anybody"
-		unsent   = "found on 2026-12-31 (TestAFileThatMovesWhileItsRevisionIsSent), main sends neither the file nor its removal, and not accepted by anybody"
 	)
 	type files = map[string]string
 	held := func(r *row23) { r.wr("h.md", "HELD\n"); r.peer("q.md", "Q\n"); r.looks(3) }
@@ -352,7 +351,7 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.restart()
 		}, files{}, files{"h.md": "HELD\n", "H.md": "Q\n"}},
 		{"28 (k): the same while it runs", closed, "", true, func(r *row23) { held(r); r.wr("H.md", "HELD 2\n"); r.looks(2); r.mv("q.md", "H.md") }, nil, files{"h.md": "HELD\n", "H.md": "Q\n"}},
-		{"28 (l): a new file, moved over what waits before it could be sent, and the Worker was started anew", unsent, "BL-296", false, func(r *row23) {
+		{"28 (l): a new file, moved over what waits before it could be sent, and the Worker was started anew", closed, "", false, func(r *row23) {
 			held(r)
 			r.wr("n.md", "N\n")
 			r.plane.publishErr = errors.New("this PC is offline")
@@ -360,7 +359,7 @@ func TestTheLimitsOfDecision38AsTheyAre(t *testing.T) {
 			r.mv("n.md", "h.md")
 			r.plane.publishErr = nil
 			r.restart()
-		}, files{"q.md": "Q\n"}, files{"q.md": "Q\n", "h.md": "N\n"}},
+		}, nil, files{"q.md": "Q\n", "h.md": "N\n"}},
 		{"28 (e): copied over h.md, and then removed", copied2, "BL-318", false, func(r *row23) { held(r); r.wr("h.md", "Q\n"); rm(r, "q.md") }, files{}, files{"h.md": "Q\n"}},
 		{"28 (f): moved right after the Worker put it, before any look saw it", closed38, "", false, func(r *row23) {
 			r.wr("h.md", "HELD\n")

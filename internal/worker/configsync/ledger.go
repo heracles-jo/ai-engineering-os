@@ -34,10 +34,6 @@ const (
 	// outgoingDir is where a commit to publish is built. Nothing of it
 	// stays.
 	outgoingDir = "outgoing"
-	// sentFile is the bundle of the proposal sent last (ledger.Proposed),
-	// kept to be sent again as the same commit while its answer is not
-	// known (publish).
-	sentFile = "sent.bundle"
 	// whereFile, in the directory of all scopes, names the directory
 	// configuration is applied to, for the commands a person runs.
 	whereFile = "where.json"
@@ -154,11 +150,8 @@ type ledger struct {
 	// the head), or the Control Plane answered it in a way only a
 	// commit that cannot land is answered (publish). Making the directory
 	// the record's again (rebind) does not drop it. A ledger without it
-	// (written before P1-003J's second round) has none. While any is not
-	// answered, the last is sent again and nothing new is made (publish);
-	// a new one is made beside it only when it cannot be sent again, or not
-	// as the commit it is (goesAgain). With Proposed, at most maxUnanswered,
-	// but for what publish says of a last one that waits for the user.
+	// (written before P1-003J's second round) has none. One that can land no
+	// more is let go when another is made (mayLand).
 	Unanswered []proposed `json:"unanswered,omitempty"`
 	// Pending and Unsynced are how many changes waited to be published
 	// and how many files were not sent, at the last look. Why is the
@@ -194,21 +187,6 @@ type proposed struct {
 	// in a ledger written before P1-003J's second round).
 	At int64 `json:"at,omitempty"`
 }
-
-// maxUnanswered is how many sent proposals whose answer did not come the
-// ledger of a scope keeps, the last (Proposed) included, while no bundle
-// of a proposal is kept to be sent again (publish).
-//
-// A bundle that is kept need not be the bundle of a proposal that still
-// waits (Codex round 6 §5): a later proposal's stays after that one was
-// refused, and names a commit no proposal of the record holds. Then the
-// limit stops nothing (keptBundle) and the last is not sent again
-// (sentBundle): one new proposal is made for the event, kept with its
-// bundle and sent again until an answer. The ones before it are never
-// sent again; they stay, one more for each such event, until a revision
-// is applied (the next record drops them). TestR6RAKeptBundleNeedNotBeOfAProposalThatWaits
-// pins the distinction.
-const maxUnanswered = 8
 
 // proposals are the proposals of l whose answer is not known, the last
 // sent last.

@@ -478,11 +478,11 @@ func TestAFileThatALookSawOnItsWayToWhatWaits(t *testing.T) {
 				r.syncer.confirmAge = time.Hour
 			}
 		}, "q.md", map[string]string{"n.md": "", "q.md": "Q\n"}},
-		{"it could not be sent, and goes first", func(r *row23, hold bool) {
+		{"it could not be sent, and is not sent any more", func(r *row23, hold bool) {
 			if r.plane.publishErr = nil; hold {
 				r.plane.publishErr = errors.New("the connection broke before it arrived")
 			}
-		}, "n.md", map[string]string{"n.md": "Q 2\n", "q.md": ""}},
+		}, "q.md", map[string]string{"n.md": "", "q.md": "Q\n"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

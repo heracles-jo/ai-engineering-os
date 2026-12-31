@@ -86,33 +86,3 @@ func (e *env) records() []byte {
 	}
 	return all
 }
-
-// Codex round 6 §5, the proposal queue's residual: a bundle kept in
-// sentFile need not be the bundle of a proposal still waiting. A later
-// proposal's bundle stays after that proposal was refused, and names a
-// commit no proposal of the record holds. keptBundle (the proposal limit
-// is not used) and sentBundle (the last proposal is sent again) answer
-// two questions, and here they answer differently: the limit does not
-// stop a new proposal, and the last is not sent again. What then holds
-// the queue to one new proposal per event is publish, as
-// TestR6S6AProposalRefusedLeavesNoneToSendAndNothingBlocked shows; the
-// proposals before the last are never sent again and are dropped when a
-// revision is applied (ledger.Unanswered). This pins the distinction.
-func TestR6RAKeptBundleNeedNotBeOfAProposalThatWaits(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	waiting := "1111111111111111111111111111111111111111"
-	refused := "2222222222222222222222222222222222222222"
-	if err := keyfile.Replace(filepath.Join(dir, sentFile), []byte(refused+" refs/heads/main\n\nPACK")); err != nil {
-		t.Fatal(err)
-	}
-	if !keptBundle(dir) {
-		t.Fatal("a bundle is kept, but keptBundle says none is")
-	}
-	if _, ok := sentBundle(dir, waiting); ok {
-		t.Fatal("the bundle of another commit was taken for the waiting proposal's")
-	}
-	if _, ok := sentBundle(dir, refused); !ok {
-		t.Fatal("the kept bundle is not found by its own commit")
-	}
-}

@@ -79,9 +79,6 @@ var mayFail = map[string]string{
 	"lock_unix.go lockDir· syscall.Flock":         "closing the file, which follows, ends the lock",
 	"cmd/worker defaultStateDir os.UserConfigDir": "no default: the flag is asked for",
 	// The Worker's own copies of what the Control Plane or git has.
-	"sync.go keptBundle keyfile.Read":        "no: the proposal is built again",
-	"sync.go sentBundle keyfile.Read":        "no: the proposal is built again",
-	"sync.go sentLeft os.Lstat":              "a bundle that stays is replaced by the next",
 	"propose.go dropKept os.RemoveAll":       "a copy that stays is read by its digest, and goes with the next journal",
 	"propose.go dropCrashReports os.ReadDir": "a report that stays is found by the next look",
 	"propose.go dropCrashReports os.Remove":  "a report that stays is found by the next look",

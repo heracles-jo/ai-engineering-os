@@ -2144,10 +2144,9 @@ func TestTheProductsPace(t *testing.T) {
 	if tm.unsure != 12*time.Second || tm.poll != 4*time.Second || tm.poll < DefaultInterval {
 		t.Fatalf("unsure %s, poll %s", tm.unsure, tm.poll)
 	}
-	// The bound of ADR-037 B 4: eight proposals in all, the last
-	// included; a forbidden sending of the last is sent again an hour on.
-	if maxUnanswered != 8 || refusalRetry != time.Hour {
-		t.Fatalf("maxUnanswered %d, refusalRetry %s", maxUnanswered, refusalRetry)
+	// What is refused for who sends is sent again an hour on (ADR-037 B).
+	if refusalRetry != time.Hour {
+		t.Fatalf("refusalRetry %s", refusalRetry)
 	}
 	const work = 2 * time.Second
 	// What Run's own times give, a look having ended just before (ε).
@@ -2282,14 +2281,11 @@ func TestAFailedPublicationIsRemembered(t *testing.T) {
 				e, _ := start(t)
 				e.write("personal/notes.md", "v3\n")
 				e.looks(2)
-				// The proposal that was not sent goes first, as it was
-				// made; what the look before found goes on the revision
-				// it became, by the same look (K3).
-				if e.plane.attempts != 3 || len(e.plane.published) != 2 {
+				if e.plane.attempts != 2 || len(e.plane.published) != 1 {
 					t.Fatalf("%d attempts, %d publications", e.plane.attempts, len(e.plane.published))
 				}
-				if first, second := e.plane.sentFiles(t, 0), e.plane.sentFiles(t, 1); first["notes.md"] != "v2\n" || second["notes.md"] != "v3\n" {
-					t.Fatalf("published %v, then %v", first, second)
+				if sent := e.plane.sentFiles(t, 0); sent["notes.md"] != "v3\n" {
+					t.Fatalf("published %v", sent)
 				}
 			})
 			t.Run("the same on another revision", func(t *testing.T) {

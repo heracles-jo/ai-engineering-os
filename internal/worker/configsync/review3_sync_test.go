@@ -583,57 +583,40 @@ func TestR3CodexN2AParentReplacedDuringARemovalIsNotApplied(t *testing.T) {
 	}
 }
 
-// Codex M3: where the bundle of a proposal is written down there is a
-// directory that is not empty, so that writing it fails. Nothing that was
-// not sent becomes a proposal: the queue of unanswered proposals does not
-// fill with them, the saves go, and what stood there is not deleted.
-func TestR3CodexM3ABundleThatCannotBeWrittenDownFillsNoQueue(t *testing.T) {
+// A Worker built from this work before kept the bundle it had sent last beside its
+// record ("sent.bundle"; Codex M3 was about a directory at that name). None is kept
+// or read any more: whatever is left there, the saves go, and nothing of it is sent.
+func TestWhatIsLeftOfAKeptBundleStopsNothing(t *testing.T) {
 	t.Parallel()
-	e := newEnv(t)
-	e.plane.scopes = []*Scope{e.personal}
-	e.plane.publish(e.personal, map[string]string{"a.md": "0\n"})
-	e.looks(2)
-	dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
-	if err := os.MkdirAll(filepath.Join(dir, sentFile, "x"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	for i := range maxUnanswered + 1 {
-		e.write("personal/a.md", fmt.Sprintf("%d\n", i+1))
-		e.someLooks(2)
-		// A proposal is one that was sent.
-		if n := len(e.ledger(e.personal).proposals()); n > e.plane.attempts {
-			t.Fatalf("after save %d: %d proposals of %d sendings", i+1, n, e.plane.attempts)
-		}
-	}
-	e.restart()
-	e.write("personal/a.md", "last\n")
-	e.someLooks(4)
-	if n := len(e.plane.published); n == 0 || e.plane.sentFiles(t, n-1)["a.md"] != "last\n" {
-		t.Fatalf("%d publications; the last save did not go", n)
-	}
-	if l := e.ledger(e.personal); l.Files["a.md"] != sha256Hex([]byte("last\n")) || len(l.proposals()) != 0 {
-		t.Fatalf("the record has %q at a.md, %d proposals", l.Files["a.md"], len(l.proposals()))
-	}
-	// What stood where the bundle goes is beside it still.
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	aside := false
-	for _, entry := range entries {
-		if entry.IsDir() {
-			if _, err := os.Stat(filepath.Join(dir, entry.Name(), "x")); err == nil {
-				aside = true
+	for name, leave := range map[string]func(at string) error{
+		"a bundle":    func(at string) error { return os.WriteFile(at, []byte("# v2 git bundle\n"), 0o600) },
+		"a directory": func(at string) error { return os.MkdirAll(filepath.Join(at, "x"), 0o700) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, map[string]string{"a.md": "0\n"})
+			e.looks(2)
+			at := filepath.Join(e.stateDir, ledgerDir, e.personal.ID, "sent.bundle")
+			if err := leave(at); err != nil {
+				t.Fatal(err)
 			}
-		}
-	}
-	if !aside {
-		t.Fatal("the directory that stood where the bundle goes is gone")
+			e.restart()
+			e.write("personal/a.md", "1\n")
+			e.looks(3)
+			if n := len(e.plane.published); n != 1 || e.plane.sentFiles(t, 0)["a.md"] != "1\n" {
+				t.Fatalf("published %d times", n)
+			}
+			if _, err := os.Lstat(at); (err == nil) != (name == "a directory") {
+				t.Errorf("what was left is there: %v", err == nil)
+			}
+		})
 	}
 }
 
-// Codex N3, Claude R3-L7: a proposal sent again and refused for who sends
-// it (publish.forbidden) is held back as that statement, for its time. A
+// Codex N3, Claude R3-L7: changes that are refused for who sends them
+// (publish.forbidden) are held back as that statement, for its time. A
 // change made after it is another statement: it is sent, and not held
 // back for the hour.
 func TestR3CodexN3ARefusedSendingDoesNotHoldBackOtherChanges(t *testing.T) {
@@ -651,8 +634,7 @@ func TestR3CodexN3ARefusedSendingDoesNotHoldBackOtherChanges(t *testing.T) {
 	if len(e.plane.delayed) != 1 {
 		t.Fatal("the first sending was not made")
 	}
-	// The file is saved again, so that the proposal is sent again as it
-	// was (ADR-037 B 3); that sending is refused for who sends it.
+	// The file is saved again, and that sending is refused for who sends it.
 	e.write("personal/a.md", "2\n")
 	e.plane.answer = &Published{Violations: []Violation{{Rule: forbidden}}}
 	before := e.plane.attempts

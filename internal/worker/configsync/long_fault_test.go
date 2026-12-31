@@ -4,13 +4,16 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
+	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
 
 // allBut fails on the commits of bad, and takes every other.
@@ -53,27 +56,22 @@ func (e *env) settledWith(other *env, want map[string]string) {
 }
 
 // The Control Plane fails on one commit whenever it comes, and takes every other.
-// The changes in it, and all that is changed after, go fifty minutes after it was
-// made, as another commit: a save or a start of the Worker does not bring that
-// forward, for until then the first may have become a revision and nothing said so
-// (ADR-037 B 3). What was taken back meanwhile does not go at all, and is not sent
-// again after that time.
-func TestOneCommitThatIsNotTakenKeepsNothingBackForLong(t *testing.T) {
+// What the directory holds then goes as another commit: at once when it is another
+// change, and fifty minutes after the first when it is the same, for until then the
+// first may have become a revision and nothing said so. A change that was taken back
+// does not go at all, nothing is said to wait, and the next one meets no pace of the
+// fault before it.
+func TestOneCommitThatIsNotTakenKeepsNothingBack(t *testing.T) {
 	t.Parallel()
 	const every = time.Minute
-	takenBack := func(e *env, _ *tries) {
-		e.write("personal/notes.md", "v1\n")
-		e.write("personal/gone.md", "g\n")
-	}
 	for name, c := range map[string]struct {
 		then func(*env, *tries)
-		back string // it is taken back, and what notes.md holds two hours later
+		back string // what notes.md holds two hours after the change was taken back
+		same bool   // it is the same change still
 	}{
-		"nothing else happens": {},
-		"it is saved again":    {then: func(e *env, _ *tries) { e.write("personal/notes.md", "v3\n") }},
-		"another file is made": {then: func(e *env, _ *tries) { e.write("personal/more.md", "m\n") }},
-		"the Worker starts":    {then: func(e *env, _ *tries) { e.nextSyncer(Unpublished{}) }},
-		"the connection is another one, again and again": {then: func(e *env, p *tries) {
+		"nothing else happens": {same: true},
+		"the Worker starts":    {same: true, then: func(e *env, _ *tries) { e.nextSyncer(Unpublished{}) }},
+		"the connection is another one, again and again": {same: true, then: func(e *env, p *tries) {
 			fails := p.judge
 			p.judge = func(bundle []byte) error {
 				err := fails(bundle)
@@ -83,8 +81,11 @@ func TestOneCommitThatIsNotTakenKeepsNothingBackForLong(t *testing.T) {
 				return err
 			}
 		}},
-		"it is taken back":                           {back: "v4\n", then: takenBack},
-		"it is taken back, and later made once more": {back: "v2\n", then: takenBack},
+		"it is saved again":                          {then: func(e *env, _ *tries) { e.write("personal/notes.md", "v3\n") }},
+		"another file is made":                       {then: func(e *env, _ *tries) { e.write("personal/more.md", "m\n") }},
+		"a part of it is taken back":                 {then: func(e *env, _ *tries) { e.write("personal/gone.md", "g\n") }},
+		"it is taken back":                           {back: "v4\n"},
+		"it is taken back, and later made once more": {back: "v2\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -93,41 +94,58 @@ func TestOneCommitThatIsNotTakenKeepsNothingBackForLong(t *testing.T) {
 			p, pass := e.tried(every)
 			bad := map[string]bool{}
 			p.judge = func(bundle []byte) error { bad[commitIn(bundle)] = true; p.judge = allBut(bad); return errServerFault }
-			pass(10 * time.Minute)
+			pass(20 * time.Minute)
+			first, n := p.commits[0], len(p.commits)
 			if c.then != nil {
 				c.then(e, p)
 			}
 			left := e.files()
-			pass(39 * time.Minute)
-			if e.personal.Head.Seq != seq || len(p.commits) < 10 {
-				t.Fatalf("the head is revision %d, sent %d times", e.personal.Head.Seq, len(p.commits))
-			}
-			for i, commit := range p.commits {
-				if commit != p.commits[0] {
-					t.Fatalf("try %d, %s after the first, is of another commit", i+1, p.at[i].Sub(p.at[0]))
+			switch {
+			case c.same:
+				pass(29 * time.Minute)
+				for i, commit := range p.commits {
+					if commit != first {
+						t.Fatalf("try %d, %s after the first, is of another commit", i+1, p.at[i].Sub(p.at[0]))
+					}
 				}
-			}
-			n := len(p.commits)
-			pass(7 * time.Minute)
-			if c.back != "" {
-				e.passes(p, 10*time.Minute, 2*time.Hour)
-				if late := p.at[len(p.at)-1].Sub(p.at[0]); late >= sameCommit || e.personal.Head.Seq != seq || len(e.ledger(e.personal).proposals()) != 1 {
-					t.Errorf("it was sent until %s after the first try, the head is revision %d", late, e.personal.Head.Seq)
+				if e.personal.Head.Seq != seq || len(p.commits) < 10 {
+					t.Fatalf("the head is revision %d, sent %d times", e.personal.Head.Seq, len(p.commits))
 				}
-				// Nothing is said to wait, and the next change does not wait
-				// for what nobody wants any more.
+				n = len(p.commits)
+				pass(7 * time.Minute)
+			case c.back != "":
+				e.write("personal/notes.md", "v1\n")
+				e.write("personal/gone.md", "g\n")
+				pass(2 * time.Hour)
 				report := e.last(e.personal)
 				if st := e.statusOf(e.personal); st.Pending+len(st.Unsynced)+len(st.Conflicts)+report.Pending+report.Unsynced != 0 || st.ProposalRefused != "" || report.Failed {
 					t.Errorf("said to wait: %+v, and to the Control Plane %+v", st, report)
+				}
+				if len(p.commits) != n || e.personal.Head.Seq != seq {
+					t.Errorf("sent %d times more, the head is revision %d", len(p.commits)-n, e.personal.Head.Seq)
 				}
 				e.write("personal/notes.md", c.back)
 				if c.back == "v2\n" {
 					e.remove("personal/gone.md")
 				}
 				left = e.files()
-				pass(2 * every)
+				// It meets one connection that is lost, and goes at the interval after that.
+				lost := false
+				p.judge = func([]byte) error { p.judge, lost = nil, true; return errServerFault }
+				pass(3 * every)
+				if !lost {
+					t.Error("it was not sent")
+				}
+				n++
+			default:
+				// What was there before goes, and what the user did now after
+				// it or with it.
+				if pass(every); e.personal.Head.Seq == seq {
+					pass(every)
+				}
+				n++
 			}
-			if e.personal.Head.Seq != seq+1 || len(p.published) != 1 || c.back == "" && len(p.commits) > n+2 {
+			if e.personal.Head.Seq != seq+1 || len(p.published) != 1 || len(p.commits) > n+2 {
 				t.Errorf("the head is revision %d, published %d times, sent %d times more", e.personal.Head.Seq, len(p.published), len(p.commits)-n)
 			}
 			e.settledWith(other, left)
@@ -135,7 +153,37 @@ func TestOneCommitThatIsNotTakenKeepsNothingBackForLong(t *testing.T) {
 	}
 }
 
-// The proposal of before and the one made after fifty minutes are on one revision,
+// Nothing that holds one certain file is taken: it is too large for the line, or a
+// check does not end on it. While it is there nothing goes, for what is sent is the
+// directory whole. When it is gone the rest goes at once, however long it was there.
+func TestAFileTheServerDoesNotTakeKeepsNothingBackOnceItIsGone(t *testing.T) {
+	t.Parallel()
+	const every = 10 * time.Minute
+	e, other := twoPCs(t, map[string]string{"notes.md": "v1\n"})
+	seq := e.personal.Head.Seq
+	e.write("personal/large.md", "large\n")
+	p, pass := e.tried(every)
+	p.judge = func([]byte) error {
+		if _, err := os.Lstat(e.path("personal/large.md")); err == nil {
+			return errServerFault
+		}
+		return nil
+	}
+	pass(8 * time.Hour)
+	if e.personal.Head.Seq != seq || len(p.at) < 40 {
+		t.Fatalf("sent %d times, the head is revision %d", len(p.at), e.personal.Head.Seq)
+	}
+	e.remove("personal/large.md")
+	e.write("personal/notes.md", "v2\n")
+	pass(2 * every)
+	if e.personal.Head.Seq != seq+1 {
+		t.Fatalf("the head is revision %d", e.personal.Head.Seq)
+	}
+	e.settledWith(other, map[string]string{"personal/notes.md": "v2\n"})
+}
+
+// A proposal of before and the one made after it, for the changes are others or fifty
+// minutes are over, are on one revision,
 // and the Control Plane takes no commit whose parent is not the head: so one of them
 // at most becomes a revision, in whatever order they come there and whoever hears of
 // it. Whichever it is, the Worker finds its own change at the head. What the user did
@@ -212,11 +260,8 @@ func TestTheProposalOfBeforeAndTheOneAfter(t *testing.T) {
 						pass(every)
 						then(e)
 						left := e.files()
-						pass(every) // the next try is fifty minutes after the first
-						for _, commit := range p.commits {
-							if first == nil || commit != commitIn(first) {
-								t.Fatalf("sent %v", p.commits)
-							}
+						if first == nil {
+							t.Fatal("nothing was sent")
 						}
 						landed := 0
 						old := func() {
@@ -233,6 +278,15 @@ func TestTheProposalOfBeforeAndTheOneAfter(t *testing.T) {
 							p.judge = nil
 						} else {
 							o.next(p, old)
+							// Until another is made, the first is not answered.
+							next := p.judge
+							p.judge = func(bundle []byte) error {
+								if commitIn(bundle) == commitIn(first) {
+									return errServerFault
+								}
+								p.judge = next
+								return next(bundle)
+							}
 						}
 						if restart {
 							e.nextSyncer(Unpublished{})
@@ -268,64 +322,85 @@ func headOf(sc *Scope) string {
 	return sc.Head.ID
 }
 
-// The record of a fault of a day holds maxUnanswered proposals and no more. None is
-// let go to make room, and the last is sent on until the fault ends.
-func TestTheProposalsOfALongFaultAreFew(t *testing.T) {
+// The record of a fault holds what may still land and nothing else: a commit is let
+// go two hours after it was sent last, by the clock of the process, and not before.
+// Nothing is kept back for the number of them.
+func TestTheRecordOfALongFaultHoldsWhatMayLand(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		every   time.Duration
+		saves   bool // another change at each look
 		lost    bool // what was sent before is not found
 		undated bool // the record has a proposal of a Worker that wrote no date
-		commits int
+		cut     bool // the connection ends with each try
+		most    int
 	}{
-		"nothing is taken":                      {every: sameCommit / 2, commits: maxUnanswered},
-		"and one before is of an unknown time":  {every: sameCommit / 2, undated: true, commits: maxUnanswered - 1},
-		"and what was sent before is not found": {every: 10 * time.Minute, lost: true, commits: maxUnanswered},
+		"nothing is taken":                      {every: sameCommit / 2, most: 4},
+		"and what was sent before is not found": {every: 10 * time.Minute, lost: true, most: 13},
+		"and the user goes on saving":           {every: 10 * time.Minute, saves: true, most: 13},
+		"and each try ends the connection":      {every: 10 * time.Minute, undated: true, cut: true, saves: true, most: 14},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			e, other := changed(t)
-			seq := e.personal.Head.Seq
+			seq, older := e.personal.Head.Seq, strings.Repeat("a", 40)
 			if c.undated {
 				l := e.ledger(e.personal)
-				l.Unanswered = []proposed{{Commit: strings.Repeat("a", 40), Changes: map[string]string{"notes.md": sha256Hex([]byte("older"))}}}
+				l.Unanswered = []proposed{{Commit: older, Changes: map[string]string{"notes.md": sha256Hex([]byte("older"))}}}
 				if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 					t.Fatal(err)
 				}
 			}
 			p, pass := e.tried(c.every)
-			was, again := map[string]bool{}, false
+			again := false
 			p.judge = func(bundle []byte) error {
-				commit := commitIn(bundle)
-				if again = !again && was[commit]; again && c.lost {
+				n := len(p.commits) - 1
+				if again = !again && slices.Contains(p.commits[:n], p.commits[n]); again && c.lost {
 					return configrepo.ErrUnknownCommit
 				}
-				was[commit] = true
+				if c.cut {
+					p.cut()
+				}
 				return errServerFault
 			}
-			before := e.ledger(e.personal).proposals()
-			for range 24 * time.Hour / c.every {
-				pass(c.every)
-				now := e.ledger(e.personal).proposals()
-				if len(now) > maxUnanswered || len(now) < len(before) {
-					t.Fatalf("the record holds %d proposals, after %d", len(now), len(before))
+			holds := func() (out []string) {
+				for _, sent := range e.ledger(e.personal).proposals() {
+					out = append(out, sent.Commit)
 				}
-				for i := range before {
-					if now[i].Commit != before[i].Commit {
-						t.Fatalf("proposal %d was let go", i)
+				return out
+			}
+			most := 0
+			for i := range 5 * time.Hour / c.every {
+				if c.saves {
+					e.write("personal/notes.md", fmt.Sprintf("save %d\n", i))
+				}
+				pass(c.every)
+				now := holds()
+				most = max(most, len(now))
+				if len(now) > c.most {
+					t.Fatalf("the record holds %d proposals", len(now))
+				}
+				for i, commit := range p.commits {
+					if p.c.at.Sub(p.at[i]) < landsWithin && !slices.Contains(now, commit) {
+						t.Fatalf("a commit sent %s ago is not in the record", p.c.at.Sub(p.at[i]))
 					}
 				}
-				before = now
+				if c.undated && (p.c.at.Sub(p.at[0]) < landsWithin) != slices.Contains(now, older) {
+					t.Fatalf("%s after the first try the one before is there: %v", p.c.at.Sub(p.at[0]), slices.Contains(now, older))
+				}
 			}
-			if len(was) != c.commits || e.personal.Head.Seq != seq || e.ledger(e.personal).RefusedProposal != nil {
-				t.Errorf("%d commits were sent, the head is revision %d", len(was), e.personal.Head.Seq)
+			commits := map[string]bool{}
+			for _, commit := range p.commits {
+				commits[commit] = true
 			}
-			t.Logf("sent %d times, as %d commits", len(p.at), len(was))
-			e.write("personal/more.md", "m\n")
+			t.Logf("sent %d times, as %d commits, %d in the record at the most", len(p.at), len(commits), most)
+			if e.personal.Head.Seq != seq || e.ledger(e.personal).RefusedProposal != nil {
+				t.Errorf("the head is revision %d", e.personal.Head.Seq)
+			}
 			left := e.files()
 			p.judge = nil
-			pass(4 * c.every)
-			if e.personal.Head.Seq != seq+2 {
+			pass(2 * c.every)
+			if e.personal.Head.Seq != seq+1 {
 				t.Errorf("the head is revision %d", e.personal.Head.Seq)
 			}
 			e.settledWith(other, left)
@@ -333,37 +408,37 @@ func TestTheProposalsOfALongFaultAreFew(t *testing.T) {
 	}
 }
 
-// When the record is full, a scope that is gone is still asked twice in an hour and
-// no more, and one that is there again takes what waited.
-func TestAFullRecordAsksAScopeThatIsGoneTwiceAnHour(t *testing.T) {
+// Nothing limits the size of the record. This one is of 225 commits, each of every
+// file a scope may hold, and what waits for the user in it is read back. It is not
+// the largest there can be: saves of many files in turn make ten times as many
+// commits in two hours (ADR-037, limit 43).
+func TestARecordOfManyProposalsIsReadBack(t *testing.T) {
 	t.Parallel()
-	const every = time.Minute
-	e, other := changed(t)
-	seq, left := e.personal.Head.Seq, e.files()
-	p, pass := e.tried(every)
-	was := map[string]bool{}
-	p.judge = func(bundle []byte) error {
-		if commit := commitIn(bundle); !was[commit] {
-			was[commit] = true
-			return errServerFault
-		}
-		return configrepo.ErrUnknownCommit
+	dir, id := t.TempDir(), "73000000-0000-7000-8000-000000000001"
+	l := ledger{Version: ledgerVersion, ScopeID: id, Kind: "user", RevisionID: id, Seq: 1, GitCommit: strings.Repeat("c", 40),
+		Files: map[string]string{"notes.md": sha256Hex(nil)}, Held: map[string]bool{"held.md": true},
+		Uncertain: map[string]conflict{"asked.md": {Mine: sha256Hex(nil)}}}
+	changes := map[string]string{}
+	for i := range configspec.MaxFiles {
+		changes[fmt.Sprintf("claude/skills/one/file-%04d.md", i)] = sha256Hex([]byte{byte(i)})
 	}
-	for len(e.ledger(e.personal).proposals()) < maxUnanswered {
-		pass(every)
+	const sent = 225
+	for i := range sent {
+		l.Unanswered = append(l.Unanswered, proposed{Commit: fmt.Sprintf("%040d", i), Changes: changes, At: int64(i)})
 	}
-	n := len(p.at)
-	p.judge = always(configrepo.ErrUnknownCommit)
-	pass(2 * time.Hour)
-	if more := len(p.at) - n; more < 2 || more > 6 || len(e.ledger(e.personal).proposals()) != maxUnanswered {
-		t.Errorf("asked %d times in two hours", more)
+	if err := l.save(dir); err != nil {
+		t.Fatal(err)
 	}
-	p.judge = nil
-	e.passes(p, 5*time.Minute, 65*time.Minute)
-	if e.personal.Head.Seq != seq+1 {
-		t.Errorf("the head is revision %d", e.personal.Head.Seq)
+	back, err := loadLedger(dir, id, "user")
+	if err != nil {
+		t.Fatal(err)
 	}
-	e.settledWith(other, left)
+	if info, err := os.Stat(filepath.Join(dir, ledgerFile)); err == nil {
+		t.Logf("%d MB", info.Size()>>20)
+	}
+	if len(back.proposals()) != sent || !back.Held["held.md"] || !back.waits("asked.md") || !maps.Equal(back.Unanswered[sent-1].Changes, changes) {
+		t.Errorf("%d proposals, held %v, asked %v", len(back.proposals()), back.Held, back.Uncertain)
+	}
 }
 
 // A commit that is not found and a Worker that starts anew, in turn. Who starts
@@ -389,7 +464,7 @@ func TestNotFoundAndARestartInTurnIsNoRefusal(t *testing.T) {
 			}
 			for range 30 {
 				pass(time.Duration(looks) * every)
-				if l := e.ledger(e.personal); l.RefusedProposal != nil || len(l.proposals()) > maxUnanswered {
+				if l := e.ledger(e.personal); l.RefusedProposal != nil || len(l.proposals()) > len(was) {
 					t.Fatalf("%d proposals, refused %+v", len(l.proposals()), l.RefusedProposal)
 				}
 				e.nextSyncer(Unpublished{})
@@ -398,13 +473,58 @@ func TestNotFoundAndARestartInTurnIsNoRefusal(t *testing.T) {
 			n := len(p.at)
 			p.judge = nil
 			pass(2 * every)
-			if e.personal.Head.Seq != seq+1 || n < 30 {
+			if e.personal.Head.Seq != seq+1 || n < 30 || n > 30*looks {
 				t.Errorf("the head is revision %d, after %d tries", e.personal.Head.Seq, n)
 			}
 			t.Logf("sent %d times, as %d commits", n, len(was))
 			e.settledWith(other, left)
 		})
 	}
+}
+
+// The Control Plane does not find a commit that was sent before, however often it is
+// sent again, and takes one that comes for the first time. The look after the first
+// such answer sends another, also when what was sent before is known from the record
+// alone: the Worker started since, or something else was saved and taken back.
+func TestWhatIsNotFoundGoesAsAnotherCommit(t *testing.T) {
+	t.Parallel()
+	for name, before := range map[string]func(e *env, pass func(time.Duration)) int{
+		"nothing before":          func(*env, func(time.Duration)) int { return 2 },
+		"after a start":           func(e *env, _ func(time.Duration)) int { e.nextSyncer(Unpublished{}); return 3 }, // its first look sends nothing
+		"another save, and back":  func(e *env, pass func(time.Duration)) int { e.savedAndBack(pass, 3); return 3 },  // nor the one that finds it back
+		"another save, soon back": func(e *env, pass func(time.Duration)) int { e.savedAndBack(pass, 1); return 3 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e, other := changed(t)
+			seq, left := e.personal.Head.Seq, e.files()
+			p, pass := e.tried(eightSeconds)
+			p.judge = always(errServerFault)
+			pass(5 * eightSeconds)
+			looks := before(e, func(d time.Duration) { pass(d * eightSeconds) })
+			p.judge = func([]byte) error {
+				if n := len(p.commits) - 1; slices.Contains(p.commits[:n], p.commits[n]) {
+					return configrepo.ErrUnknownCommit
+				}
+				return nil
+			}
+			n := len(p.commits)
+			pass(time.Duration(looks) * eightSeconds)
+			if e.personal.Head.Seq != seq+1 || len(p.commits)-n > looks {
+				t.Errorf("after %d looks and %d tries the head is revision %d", looks, len(p.commits)-n, e.personal.Head.Seq)
+			}
+			e.settledWith(other, left)
+		})
+	}
+}
+
+// savedAndBack has the user of e save notes.md and, after some looks, put back what
+// was there.
+func (e *env) savedAndBack(pass func(time.Duration), looks time.Duration) {
+	was := e.files()["personal/notes.md"]
+	e.write("personal/notes.md", "another\n")
+	pass(looks)
+	e.write("personal/notes.md", was)
 }
 
 // The wait after a long fault goes on when the next connection comes after it was
@@ -475,41 +595,166 @@ func TestAClockSetForwardForgetsNoProposal(t *testing.T) {
 	e.write("personal/notes.md", "v2\n")
 	e.remove("personal/gone.md")
 	p, pass := e.tried(time.Minute)
-	// The answer is lost, and the next one is that it is not found: each time
-	// another commit is made, and the record is full in minutes.
-	var bundles [][]byte
-	was := map[string]bool{}
+	var first []byte
 	p.judge = func(bundle []byte) error {
-		commit := commitIn(bundle)
-		if was[commit] {
-			return configrepo.ErrUnknownCommit
+		if first == nil {
+			first = bundle
 		}
-		was[commit] = true
-		bundles = append(bundles, bundle)
 		return errServerFault
 	}
-	for len(e.ledger(e.personal).proposals()) < maxUnanswered {
-		pass(time.Minute)
+	for i := range 4 {
+		pass(3 * time.Minute)
+		p.c.at = moved(t, p.c.at, 6*time.Hour, 0)
+		e.write("personal/z.md", fmt.Sprintf("z %d\n", i))
 	}
-	for range 3 {
-		p.c.pass(6 * time.Hour)
-		pass(2 * time.Minute)
-	}
+	pass(3 * time.Minute)
 	e.write("personal/notes.md", "v1\n")
 	e.write("personal/gone.md", "g\n")
 	left := e.files()
-	p.judge = always(errServerFault)
-	pass(3 * time.Minute)
-	if answer, err := p.plane.Publish(context.Background(), e.personal.ID, parent, bundles[0]); err != nil || answer.Revision == nil {
+	if answer, err := p.plane.Publish(context.Background(), e.personal.ID, parent, first); err != nil || answer.Revision == nil {
 		t.Fatal(answer, err)
 	}
 	p.judge = nil
-	pass(10 * time.Minute)
+	pass(5 * time.Minute)
 	if got := e.files(); !maps.Equal(got, left) {
 		t.Errorf("the PC holds %q; want %q", got, left)
 	}
-	if e.personal.Head.Seq != seq+2 {
+	// The first commit; then z.md, which had been as it is for some looks; and then
+	// the two that were put back a moment ago.
+	if e.personal.Head.Seq != seq+3 {
 		t.Errorf("the head is revision %d", e.personal.Head.Seq)
 	}
 	e.settledWith(other, left)
+}
+
+// Neither is it for the number that came since. The removal of a file is sent and the
+// connection ends; the user puts the file back and saves others, more often than the
+// limit of before allowed; then the first call lands. The file stays.
+func TestNoNumberOfSavesForgetsWhatWasSent(t *testing.T) {
+	t.Parallel()
+	e, other := twoPCs(t, map[string]string{"gone.md": "g\n", "notes.md": "v1\n"})
+	parent := headOf(e.personal)
+	e.remove("personal/gone.md")
+	p, pass := e.tried(eightSeconds)
+	var first []byte
+	p.judge = func(bundle []byte) error {
+		if first == nil {
+			first = bundle
+		}
+		return errServerFault
+	}
+	pass(eightSeconds)
+	if first == nil {
+		t.Fatal("the removal was not sent")
+	}
+	e.write("personal/gone.md", "g\n")
+	const limit = 8 // that once stood here
+	for i := range limit + 2 {
+		e.write("personal/notes.md", fmt.Sprintf("save %d\n", i))
+		pass(2 * eightSeconds) // two looks have to find the same
+	}
+	left := e.files()
+	if n := len(e.ledger(e.personal).proposals()); n <= limit {
+		t.Fatalf("%d proposals: the test does not come to what it asks about", n)
+	}
+	if answer, err := p.plane.Publish(context.Background(), e.personal.ID, parent, first); err != nil || answer.Revision == nil {
+		t.Fatal(answer, err)
+	}
+	p.judge = nil
+	pass(4 * eightSeconds)
+	e.settledWith(other, left)
+}
+
+// Eight fixed sequences of saves, removals, starts, connections that end, a clock that
+// is set, calls that fail, are not found, or land without an answer or later, in any
+// order. (The walks of names have no step in which a publication fails.) What the user
+// left is what both PCs hold in the end, nobody is asked, and no revision repeats the one
+// before it.
+func TestPublicationsThatFailInAnyOrder(t *testing.T) {
+	t.Parallel()
+	const every = 4 * time.Minute
+	for seed := range uint64(8) {
+		t.Run(fmt.Sprint(seed), func(t *testing.T) {
+			t.Parallel()
+			r := rand.New(rand.NewPCG(seed, 41))
+			e, other := twoPCs(t, map[string]string{"notes.md": "v1\n", "z.md": "z\n"})
+			p, _ := e.tried(every)
+			type call struct {
+				parent string
+				bundle []byte
+			}
+			var late []call
+			var steps []string
+			lands := func(c call) {
+				answer, err := p.plane.Publish(context.Background(), e.personal.ID, c.parent, c.bundle)
+				steps = append(steps, fmt.Sprintf("%.6s lands: %v, %v", commitIn(c.bundle), answer.Revision != nil, err))
+			}
+			mode := "fails"
+			p.judge = func(bundle []byte) error {
+				n, now := len(p.commits)-1, call{headOf(e.personal), bundle}
+				steps = append(steps, fmt.Sprintf("%.6s sent: %s", p.commits[n], mode))
+				switch mode {
+				case "taken":
+					return nil
+				case "taken, and not heard":
+					lands(now)
+				case "goes on":
+					late = append(late, now)
+				case "not found":
+					if slices.Contains(p.commits[:n], p.commits[n]) {
+						return configrepo.ErrUnknownCommit
+					}
+				}
+				return errServerFault
+			}
+			names := []string{"personal/notes.md", "personal/a.md", "personal/z.md"}
+			for range 24 {
+				at := names[r.IntN(3)]
+				switch k := r.IntN(12); {
+				case k < 3:
+					steps = append(steps, "saved "+at)
+					e.write(at, fmt.Sprintf("s%d\n", r.IntN(4)))
+				case k == 3:
+					if _, there := e.files()[at]; there {
+						steps = append(steps, "removed "+at)
+						e.remove(at)
+					}
+				case k == 4:
+					steps = append(steps, "started")
+					e.nextSyncer(Unpublished{})
+				case k == 5:
+					steps = append(steps, "connected")
+					e.nextSyncer(e.syncer.failed)
+				case k == 6 && len(late) > 0:
+					lands(late[0])
+					late = late[1:]
+				case k == 7 && seed%2 == 1:
+					set := time.Duration(r.IntN(13)-6) * time.Hour
+					steps = append(steps, "clock "+set.String())
+					p.c.at = moved(t, p.c.at, set, 0)
+				default:
+					mode = []string{"taken", "fails", "taken, and not heard", "goes on", "not found"}[r.IntN(5)]
+				}
+				e.passes(p, every, time.Duration(1+r.IntN(5))*every)
+			}
+			for _, i := range r.Perm(len(late)) {
+				lands(late[i])
+			}
+			mode = "taken"
+			left := e.files()
+			e.passes(p, every, 8*every)
+			e.settledWith(other, left)
+			tree := ""
+			for commit := e.personal.Head.GitCommit; commit != ""; commit = e.plane.author.Git(nil, "log", "-1", "--format=%P", commit) {
+				before := tree
+				if tree = e.plane.author.Git(nil, "rev-parse", commit+"^{tree}"); tree == before {
+					t.Errorf("%.6s and the revision after it hold the same", commit)
+				}
+			}
+			t.Logf("sent %d times, revision %d", len(p.commits), e.personal.Head.Seq)
+			if t.Failed() {
+				t.Log(strings.Join(steps, "\n"))
+			}
+		})
+	}
 }

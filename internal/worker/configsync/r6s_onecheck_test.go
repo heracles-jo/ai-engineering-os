@@ -155,7 +155,7 @@ func TestR6S9TheRecordIsAskedInOnePlaceByWhatItIs(t *testing.T) {
 		fset, files := sourcesFor(t, goos)
 		sends, plans, reads := whereDone(t, fset, files)
 		for _, wrong := range outOfPlace(sends, plans, reads) {
-			t.Errorf("%s: %s; ask uncertain.go (offer, planFor, waits, waiting, waitingAmong, noneWaits, lastFound, settled)", goos, wrong)
+			t.Errorf("%s: %s; ask uncertain.go (offer, planFor, waits, waiting, noneWaits, lastFound, settled)", goos, wrong)
 		}
 		// What the check is to find is found where it is: else it no
 		// longer reads the package as it is written.

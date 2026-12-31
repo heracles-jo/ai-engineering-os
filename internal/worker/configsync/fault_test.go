@@ -289,7 +289,7 @@ func TestWhatWasPublishedAsTheConnectionBrokeHoldsNothingBack(t *testing.T) {
 				if len(p.commits) != n+1 || e.personal.Head.Seq != seq+2 {
 					t.Errorf("sent %d times more, the head is %+v", len(p.commits)-n, e.personal.Head)
 				}
-				if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || len(e.syncer.failed) != 0 {
+				if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || e.syncer.failed[e.personal.ID].said != "" {
 					t.Errorf("the record: %+v, and %v is remembered", l, e.syncer.failed)
 				}
 				e.wantFiles(map[string]string{"personal/notes.md": "next\n"})
@@ -705,12 +705,6 @@ func uploads(t *testing.T) []upload {
 		for i := range 8 {
 			e.write("personal/theirs.md", fmt.Sprintf("theirs, %d\n", i))
 			look(2 * time.Minute)
-			// Each is another PC's: this one does not send the one before again.
-			l := e.ledger(e.personal)
-			l.Proposed, l.Unanswered = nil, nil
-			if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
-				t.Error(err)
-			}
 		}
 	})
 	if len(eightUploads.all) != 8 {
@@ -877,7 +871,7 @@ func TestTheCommitBeforeIsPublishedAfterAll(t *testing.T) {
 	if n := len(p.commits); n != two+1 || e.personal.Head.Seq != seq+2 || e.personal.Head.GitCommit != p.commits[n-1] {
 		t.Errorf("sent %v, the head is %+v", p.commits[two-1:], e.personal.Head)
 	}
-	if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || len(e.syncer.failed) != 0 {
+	if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || e.syncer.failed[e.personal.ID].said != "" {
 		t.Errorf("the record: %+v, and %v is remembered", l, e.syncer.failed)
 	}
 	want := map[string]string{"personal/notes.md": "v3\n"}
@@ -1088,7 +1082,7 @@ func TestWhatLostItsPlaceIsSentAnew(t *testing.T) {
 			if h := e.personal.Head; len(p.commits) != lost+1 || h == nil || h.Seq != 1 || h.GitCommit != p.commits[lost] || h.GitCommit == p.commits[0] {
 				t.Errorf("sent %v, the head is %+v", p.commits[lost-1:], h)
 			}
-			if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || len(e.syncer.failed) != 0 {
+			if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || e.syncer.failed[e.personal.ID].said != "" {
 				t.Errorf("the record: %+v, and %v is remembered", l, e.syncer.failed)
 			}
 			e.wantFiles(map[string]string{"personal/notes.md": "mine\n"})
@@ -1175,7 +1169,7 @@ func TestWhatIsNotFoundIsAskedOnceMore(t *testing.T) {
 					t.Errorf("after %s it was sent as %s, after %s as %s", p.at[i-1].Sub(p.at[0]), p.commits[i-1], p.at[i].Sub(p.at[0]), p.commits[i])
 				}
 			}
-			if l := e.ledger(e.personal); l.RefusedProposal == nil || l.RefusedProposal.Rule != c.answer.Violations[0].Rule || len(e.syncer.failed) != 0 {
+			if l := e.ledger(e.personal); l.RefusedProposal == nil || l.RefusedProposal.Rule != c.answer.Violations[0].Rule || e.syncer.failed[e.personal.ID].said != "" {
 				t.Errorf("the record: %+v, and %v is remembered", l.RefusedProposal, e.syncer.failed)
 			}
 			// It is judged again when the hour is over, as any refusal: once.
@@ -1206,15 +1200,11 @@ func TestThePaceGoesOnWhenItIsNotFound(t *testing.T) {
 			was, lost := map[string]bool{}, map[int]bool{}
 			p.judge = func([]byte) error {
 				n := len(p.commits) - 1
-				commit := p.commits[n]
-				if was[commit] && p.at[n].Sub(p.at[0]) >= c.from {
-					// It is forgotten: when it comes again, as it does once
-					// the record is full (goesAgain), it is taken as a new one.
-					delete(was, commit)
+				defer func() { was[p.commits[n]] = true }()
+				if was[p.commits[n]] && p.at[n].Sub(p.at[0]) >= c.from {
 					lost[n] = true
 					return configrepo.ErrUnknownCommit
 				}
-				was[commit] = true
 				return errServerFault
 			}
 			// The time at the interval counts what a look waits at least, 80 % of it.
@@ -1290,7 +1280,7 @@ func TestWhatIsNotFoundWasPublished(t *testing.T) {
 			if len(p.commits) != want || p.commits[1] != p.commits[0] || e.personal.Head.Seq != seq+1 || e.personal.Head.GitCommit != p.commits[0] {
 				t.Errorf("sent %v, the head is %+v", p.commits, e.personal.Head)
 			}
-			if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || len(e.syncer.failed) != 0 {
+			if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || e.syncer.failed[e.personal.ID].said != "" {
 				t.Errorf("the record: %+v, and %v is remembered", l, e.syncer.failed)
 			}
 			files := map[string]string{"personal/notes.md": "v2\n"}

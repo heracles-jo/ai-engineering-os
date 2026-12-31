@@ -8,8 +8,8 @@ import (
 )
 
 // The reproductions of the fourth review of P1-003J (of d02c806) on the
-// Syncer's side: nothing is sent for a path that waits for the user, by
-// either way of sending (Codex R4-H6). The path comes to wait as decision
+// Syncer's side: nothing is sent for a path that waits for the user, nor
+// what was sent before it did (Codex R4-H6). The path comes to wait as decision
 // 28 has it, right after an exchange: where the exchange is (the tests of
 // the placement that make that moment are of these systems too).
 

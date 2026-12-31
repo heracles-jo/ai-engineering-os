@@ -401,9 +401,6 @@ var storedStates = []struct {
 		if len(e.plane.delayed) == 0 {
 			t.Fatal("nothing was sent")
 		}
-		if _, err := os.Stat(filepath.Join(e.stateDir, ledgerDir, e.personal.ID, sentFile)); err != nil {
-			t.Fatalf("no bundle is kept: %v", err)
-		}
 		return e
 	}},
 	{"a record of main, after the first look", false, func(t *testing.T) *env {

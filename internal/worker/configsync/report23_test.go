@@ -23,6 +23,8 @@ type row23 struct {
 	let  []string // what the commands let go of, by the names it has
 	errs []string
 	rev  string
+	// peers are the names another PC sent a file at.
+	peers map[string]bool
 }
 
 func (r *row23) mv(from, to string)         { r.does(renamed(from, to)) }
@@ -33,6 +35,12 @@ func (r *row23) peer(files ...string) { // name, text, …: with the files that 
 	at := map[string]string{"z.md": "z\n"}
 	for i := 0; i < len(files); i += 2 {
 		at[files[i]] = files[i+1]
+	}
+	if r.peers == nil {
+		r.peers = map[string]bool{}
+	}
+	for p := range at {
+		r.peers[p] = true
 	}
 	r.rev = r.plane.publish(r.personal, at).ID
 }

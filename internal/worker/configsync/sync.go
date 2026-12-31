@@ -14,7 +14,6 @@
 package configsync
 
 import (
-	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -381,9 +380,6 @@ type Syncer struct {
 	// is asked once a directory, and said once. taken: nothing was asked,
 	// for a directory stands at the name of the mark (markTaken).
 	probed map[string]probedDir
-	// crowded are the scopes whose changes are not sent for the
-	// proposals not answered (publish): said once in the log.
-	crowded map[string]bool
 	// stalled is, by scope, the memory of a failure to write into its
 	// directory: of applying a head (not a refusal by rule: that has its
 	// own memory, l.Refused), of placing files of the revision, or of
@@ -467,7 +463,7 @@ func New(o Options) (*Syncer, error) {
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
 		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, unsureAge: defaultTiming.unsure, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
-		failed: o.Unpublished, handed: handed, stalled: map[string]stalledHead{}, probed: map[string]probedDir{}, crowded: map[string]bool{}, retryAfter: o.Interval * 4 / 5}, nil
+		failed: o.Unpublished, handed: handed, stalled: map[string]stalledHead{}, probed: map[string]probedDir{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -1157,13 +1153,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			said := statementOf(l.GitCommit, sub.changes)
 			// Forgotten when something else may be sent, or nothing is left
 			// to: not at its time, and not when nothing may be, for a moment.
-			// A proposal sent before and not answered is left to be sent.
-			if was := s.failed[sc.ID].said; (len(sub.changes) > 0 && was != "" && was != said) || (len(lc.changes) == 0 && !lc.moving && len(l.proposals()) == 0) {
-				delete(s.failed, sc.ID)
+			if (len(sub.changes) > 0 && s.failed[sc.ID].said != said) || (len(lc.changes) == 0 && !lc.moving) {
+				s.forget(sc.ID)
 			}
-			// A proposal sent before and not answered is sent again,
-			// whether or not anything changed here (publish).
-			if _, again := s.toSettle(&l); !current || (len(sub.changes) == 0 && !again) {
+			if !current || len(sub.changes) == 0 {
 				break
 			}
 			if s.began.Before(s.failed[sc.ID].until) {
@@ -1183,21 +1176,16 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				return err
 			}
 			if errors.Is(err, errLostItsPlace) {
-				s.sendAnew(sc.ID)
+				s.sendAnew(sc.ID, said)
 			} else if err != nil && became.ID == "" {
 				// Not sent: the Control Plane could not be reached, or an
 				// operation of this look ran out of its own time. Not
 				// before the interval again. So it is when ctx is over: that
 				// is the connection's, and the next one's Syncer is handed
 				// this. When the Worker itself ends, nobody is.
-				if len(sub.changes) == 0 {
-					// The proposal before was sent, and nothing changed here
-					// is ripe: that is no other change than was remembered.
-					said = s.failed[sc.ID].said
-				}
 				s.sendLater(sc.ID, said)
 			} else {
-				delete(s.failed, sc.ID)
+				s.forget(sc.ID)
 			}
 			switch {
 			case err == nil && became.ID != "":
@@ -1244,15 +1232,6 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			if stop, err := keep(); stop {
 				return err
 			}
-		}
-		// The bundle kept of a proposal is what is sent again while its
-		// answer is not known. Once no proposal waits for one it has no
-		// use, and does not stay (Codex §7 of the fourth review).
-		if len(l.proposals()) == 0 && sentLeft(dir) {
-			if stop, err := allowed(); stop {
-				return err
-			}
-			_ = os.Remove(filepath.Join(dir, sentFile))
 		}
 		report.Drift, report.Pending, report.Unsynced = lc.drift, len(lc.changes), len(lc.unsynced)
 		report.Conflicts = l.conflicts()
@@ -2116,91 +2095,36 @@ var errLostItsPlace = errors.New("configsync: publish: the commit does not wait 
 // the statement of the changes. An error that is a refusal names the
 // revision the changes became, in failed.
 func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *ledger, lc local, said string, keys map[string]ed25519.PublicKey) (failed Revision, err error) {
-	// A refusal of who sends (forbidden) is of this PC sending to the
-	// scope at all, whatever the commit: while the directory holds the
-	// same changes on the same revision (said, which no time is part of),
-	// nothing is sent on either way below, and nothing is built to be
-	// sent (ADR-016 decision 3, ADR-037 B 3). Other changes there try
-	// again at once, and find out whether the owner may publish again (N3).
-	if rp := l.RefusedProposal; rp != nil && rp.Rule == forbidden && s.heldBack(*rp, said) {
-		return Revision{}, nil
-	}
-	// What was sent before and not answered is settled first: while the
-	// head is the revision it was made on, the last of it is sent again,
-	// as the same commit, whatever the directory holds now; nothing new
-	// is made until an answer says what became of it (ADR-037 B).
-	//
-	// Not when a path it changes waits for the user since (Codex R4-H6):
-	// the proposal stays written down (an earlier sending may have landed,
-	// and the revision applied next tells: accepted), and it is not sent
-	// again. What else was changed here goes as a proposal of its own,
-	// which holds for that path what the revision has.
-	//
-	// And not when its date is fifty minutes ago, or the Control Plane does
-	// not find it (goesAgain): it stays written down in the same way, and
-	// what the directory holds then goes as another commit. A Control Plane
-	// that fails on that one commit alone keeps this PC from publishing for
-	// no longer (ADR-037 B 9). Once maxUnanswered were not answered, the last
-	// is sent on.
-	if last, again := s.toSettle(l); again && !maps.Equal(last.Changes, lc.changes) {
-		if bundle, ok := sentBundle(dir, last.Commit); ok {
-			return s.resend(ctx, dir, t, r, l, last, bundle, said, keys)
-		}
-	}
-	if len(lc.changes) == 0 {
-		return Revision{}, nil
-	}
+	// A refusal is of the changes on the revision they are made on (said),
+	// whatever the commit: while the directory holds them, nothing is built to
+	// be sent, for its time (ADR-016 decision 3). Other changes go at once.
 	if rp := l.RefusedProposal; rp != nil {
 		if s.heldBack(*rp, said) {
 			return Revision{}, nil
 		}
 		l.RefusedProposal = nil
 	}
-	// What a failure below leaves of l is what it was (M3): the
-	// proposal is written down only once its bundle is kept.
+	// What a failure below leaves of l is what it was: a commit that is not
+	// sent is no proposal.
 	wasUnanswered, wasProposed := slices.Clone(l.Unanswered), l.Proposed
-	// lost: no bundle of a proposal is kept to be sent again (a ledger of
-	// an older Worker, which kept none, or the file went or cannot be
-	// read). Only then does the limit stop a new proposal (below).
-	lost := !keptBundle(dir)
-	// What was sent before and not answered stays (ledger.Unanswered):
-	// until a revision is applied, any of it may still be published.
-	// The same changes sent again are the same commit, made at the same
-	// time, and stay one proposal.
+	// What is sent is what the directory holds. What was sent before and not
+	// answered is not sent again for its own sake: it stays written down, for as
+	// long as it may land, and when it does it is known as this PC's (accepted;
+	// ADR-037 B). The same changes are the same commit, of the same time, while
+	// that may go again.
 	if l.Proposed != nil {
 		l.Unanswered, l.Proposed = append(l.Unanswered, *l.Proposed), nil
 	}
+	l.Unanswered = s.mayLand(l.ScopeID, l.Unanswered)
 	var at int64
 	for _, p := range slices.Backward(l.Unanswered) {
 		if maps.Equal(p.Changes, lc.changes) {
-			if s.goesAgain(l, p) {
+			if s.goesAgain(l.ScopeID, p) {
 				at = p.At
 			}
 			break
 		}
 	}
-	if at == 0 && lost && len(l.Unanswered) >= maxUnanswered {
-		// Only the last proposal is ever sent again (above). When it
-		// cannot be because it waits for the user (Codex R4-H6), or
-		// because a later one replaced its bundle and was answered (a
-		// refusal of what it holds), a new one is made: kept with its
-		// bundle first, it is the last, sent again until an answer, and
-		// nothing more is made meanwhile. One event, one proposal; the
-		// limit does not stop it (Codex R5-M3, and its follow-up: the
-		// ones before the last are never sent again, waiting or not).
-		// What the limit stops is the case it was set for (ADR-037 B5):
-		// no bundle is kept at all, so that every look would make
-		// another. None is let go to make room: nothing
-		// new is sent until one of them is known to be in the line of
-		// the head or no longer able to be published (a revision
-		// applied, an answer).
-		if !s.crowded[l.ScopeID] {
-			s.crowded[l.ScopeID] = true
-			s.log.Warn("changes are not sent: proposals sent before were not answered", "scope", l.ScopeID, "proposals", len(l.Unanswered))
-		}
-		return Revision{}, nil
-	}
-	delete(s.crowded, l.ScopeID)
 	// earlier says that the commit made was sent before, unanswered.
 	earlier := false
 	refuseAll := func(rule string) error {
@@ -2212,9 +2136,9 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		}
 		// A refused proposal is no part of what came before (sentFrom).
 		// What is held back is the statement of the changes on their
-		// revision, whichever rule refused them and on either way of
-		// sending (heldBack): not the commit, which is another at every
-		// second it is built again (Codex R4-M7, Claude R4-L1).
+		// revision, whichever rule refused them (heldBack): not the
+		// commit, which is another at every second it is built again
+		// (Codex R4-M7, Claude R4-L1).
 		l.RefusedProposal, l.Proposed = &refusedProposal{Statement: said, Rule: rule, At: s.now().UTC()}, nil
 		s.log.Warn("changes were refused", "scope", l.ScopeID)
 		return l.save(dir)
@@ -2231,21 +2155,16 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 		l.Unanswered, l.Proposed = wasUnanswered, wasProposed
 		return Revision{}, err
 	}
-	// Written down before it is sent: the answer may not arrive, and the
-	// commit may be the head all the same. Its bundle is kept first, to be
-	// sent again while the answer is not known: where it cannot be, the
-	// proposal is not written down, nothing is sent, and l is as it was
-	// (M3).
-	if err := keepSent(dir, made.bundle); err != nil {
-		l.Unanswered, l.Proposed = wasUnanswered, wasProposed
-		return Revision{}, fmt.Errorf("configsync: keep the proposal: %w", err)
-	}
 	earlier = slices.ContainsFunc(l.Unanswered, func(p proposed) bool { return p.Commit == made.commit })
 	l.Unanswered = slices.DeleteFunc(l.Unanswered, func(p proposed) bool { return p.Commit == made.commit })
 	l.Proposed = &proposed{Commit: made.commit, Changes: lc.changes, At: made.at}
+	// Written down before it is sent: the answer may not arrive, and the
+	// commit may be the head all the same.
 	if err := l.save(dir); err != nil {
 		return Revision{}, err
 	}
+	// A build of this work before kept the bundle it sent last beside the record.
+	_ = os.Remove(filepath.Join(dir, "sent.bundle"))
 	answer, err := s.offer(ctx, l, *l.Proposed, made.bundle)
 	switch {
 	case err != nil:
@@ -2253,7 +2172,7 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	case answer.Revision != nil:
 		s.log.Info("changes were published", "scope", l.ScopeID, "seq", answer.Revision.Seq, "changes", len(lc.changes))
 		return *answer.Revision, s.advance(ctx, dir, t, r, l, *answer.Revision, keys)
-	case earlier && s.lostItsPlace(l, answer):
+	case earlier && s.lostItsPlace(l.ScopeID, answer):
 		// No refusal: it kept the date it had when it first came, so it can
 		// be the one that has waited longest, and one upload between its own
 		// and this is enough to have it forgotten.
@@ -2306,104 +2225,12 @@ const forbidden = "publish.forbidden"
 // statement said (statementOf: the changes of the directory and the commit
 // they are made on) now: it is of that statement, and within its retry
 // time. It is the one identity of "the same refused changes", for every
-// rule and on both ways of sending (publish, resend). Nothing that changes
-// when the same changes are built again is part of it: a commit says when
-// it was made, and one built a second later is another commit.
+// rule. Nothing that changes when the same changes are built again is part
+// of it: a commit says when it was made, and one built a second later is
+// another commit.
 func (s *Syncer) heldBack(rp refusedProposal, said string) bool {
 	age := s.now().Sub(rp.At)
 	return rp.Statement == said && age >= 0 && age < refusalRetry
-}
-
-// keepSent keeps the bundle of a proposal (sentFile), durably. What stands
-// at that name and is no file the Worker can replace (a directory) is
-// moved aside first, not deleted (M3).
-func keepSent(dir string, bundle []byte) error {
-	at := filepath.Join(dir, sentFile)
-	if info, err := os.Lstat(at); err == nil && !info.Mode().IsRegular() {
-		if err := os.Rename(at, at+".aside-"+strconv.FormatInt(time.Now().UnixNano(), 10)); err != nil {
-			return err
-		}
-	}
-	return keyfile.Replace(at, bundle)
-}
-
-// sentLeft says whether a bundle kept of a proposal (sentFile) is there, as a
-// file. One that cannot be looked at is not removed.
-func sentLeft(dir string) bool {
-	info, err := os.Lstat(filepath.Join(dir, sentFile))
-	return err == nil && info.Mode().IsRegular()
-}
-
-// keptBundle says whether a bundle of a proposal is kept (sentFile) and
-// can be read: the one of the newest proposal this Worker made.
-func keptBundle(dir string) bool {
-	raw, err := keyfile.Read(filepath.Join(dir, sentFile))
-	if err != nil {
-		return false
-	}
-	_, _, found := bytes.Cut(raw, []byte("\n\n"))
-	return found
-}
-
-// sentBundle is the bundle kept of the proposal commit, when it is the one
-// kept (sentFile).
-func sentBundle(dir, commit string) ([]byte, bool) {
-	raw, err := keyfile.Read(filepath.Join(dir, sentFile))
-	if err != nil {
-		return nil, false
-	}
-	header, _, found := bytes.Cut(raw, []byte("\n\n"))
-	if !found {
-		return nil, false
-	}
-	for _, line := range strings.Split(string(header), "\n") {
-		if id, _, _ := strings.Cut(line, " "); id == commit {
-			return raw, true
-		}
-	}
-	return nil, false
-}
-
-// resend sends last, the proposal sent last and not answered, again as
-// the same commit, while the head is the revision it was made on. An
-// answer settles it: published (the head is that commit now), the head
-// moved (the next look follows it, and tells by its line which proposal
-// landed), or refused by what it holds. A refusal of who sends says
-// nothing of an earlier sending, and nothing is dropped then; it is not
-// sent again for a while (refusalRetry) while the directory holds the
-// changes of the statement said (publish holds it back before it comes
-// here: heldBack). With no answer, nothing new is sent: the next look
-// sends it again.
-func (s *Syncer) resend(ctx context.Context, dir string, t tree, r repo, l *ledger, last proposed, bundle []byte, said string, keys map[string]ed25519.PublicKey) (Revision, error) {
-	answer, err := s.offer(ctx, l, last, bundle)
-	switch {
-	case err != nil:
-		return Revision{}, fmt.Errorf("configsync: publish: %w", err)
-	case answer.Revision != nil:
-		s.log.Info("changes were published", "scope", l.ScopeID, "seq", answer.Revision.Seq, "changes", len(last.Changes))
-		return *answer.Revision, s.advance(ctx, dir, t, r, l, *answer.Revision, keys)
-	case s.lostItsPlace(l, answer):
-		return Revision{}, errLostItsPlace // as in publish
-	case answer.ParentMismatch:
-		s.mismatched, s.mismatchedOn = true, l.RevisionID
-		return Revision{}, l.save(dir)
-	}
-	for _, v := range answer.Violations {
-		if v.Rule == forbidden {
-			l.RefusedProposal = &refusedProposal{Statement: said, Rule: forbidden, At: s.now().UTC()}
-			s.log.Warn("changes were refused", "scope", l.ScopeID)
-			return Revision{}, l.save(dir)
-		}
-	}
-	// Refused for what it holds: the Control Plane judges that only
-	// after it found the head to be the commit's parent, and it judges
-	// the same bytes by the same rules. No sending of this commit lands.
-	if l.Proposed != nil && l.Proposed.Commit == last.Commit {
-		l.Proposed = nil
-	}
-	l.Unanswered = slices.DeleteFunc(l.Unanswered, func(p proposed) bool { return p.Commit == last.Commit })
-	s.log.Warn("changes sent before were refused", "scope", l.ScopeID)
-	return Revision{}, l.save(dir)
 }
 
 // reasonText is what a rule of the Control Plane looks like. The rules of

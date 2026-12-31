@@ -17,7 +17,7 @@ func TestThePaceAtTheInterval(t *testing.T) {
 		var gaps []time.Duration
 		for at.Sub(start) < 3*time.Hour {
 			s.began = at
-			s.notTaken("s", start.Unix())
+			s.notTaken("s", proposed{At: start.Unix()})
 			s.sendLater("s", "said")
 			was := at
 			for at.Before(s.failed["s"].until) || at.Equal(was) {

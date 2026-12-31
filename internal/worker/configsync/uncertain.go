@@ -279,19 +279,6 @@ func (l *ledger) settled(p string) {
 // waiting returns the paths that wait for the user in l.
 func (l ledger) waiting() map[string]bool { return keys(l.Uncertain) }
 
-// waitingAmong returns the paths of changes that wait for the user in l,
-// sorted.
-func (l ledger) waitingAmong(changes map[string]string) []string {
-	var out []string
-	for p := range changes {
-		if l.waits(p) {
-			out = append(out, p)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
 // errWaits is why nothing is sent or put for a path that waits for the
 // user. No consumer is meant to come by it: each leaves such a path out
 // before (survey, plan, place, publish). It is what stops one that did
@@ -331,8 +318,7 @@ func pathsOf(changes []change) []string {
 
 // offer sends bundle, the commit of p that changes its paths on the
 // revision l follows, to become the next revision of the scope. It is the
-// one place a Syncer sends content, whichever way it came to (a proposal
-// built now, or one sent before and sent again), and it sends none for a
+// one place a Syncer sends content, and it sends none for a
 // path that waits for the user (ADR-037 I3; owner decision 28: such a
 // path is not published by itself). So it is also the one place where a
 // try that the Control Plane does not take is counted (notTaken).
@@ -341,8 +327,9 @@ func (s *Syncer) offer(ctx context.Context, l *ledger, p proposed, bundle []byte
 		return Published{}, err
 	}
 	answer, err := s.o.Source.Publish(ctx, l.ScopeID, l.RevisionID, bundle)
+	s.wasSent(l.ScopeID, p.Commit)
 	if err != nil {
-		s.notTaken(l.ScopeID, p.At)
+		s.notTaken(l.ScopeID, p)
 	}
 	return answer, err
 }

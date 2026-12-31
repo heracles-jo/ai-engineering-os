@@ -24,6 +24,7 @@ const (
 	unseenGoes  unseenIs = "it is gone there" // as its user removed it
 	unseenBoth  unseenIs = "both"             // it is at its new name at the others too
 	unseenAlone unseenIs = "ALONE"            // moved here to where it waits, and removed at the others, unasked
+	unseenNever unseenIs = "never there"      // the others never had it: there is nothing to ask about
 )
 
 // becameOf says what became of p, which was moved to to, "" for removed. The content that waits is out in no case.
@@ -43,13 +44,18 @@ func (r *row23) becameOf(p, to string) unseenIs {
 	case l.Files[to] != "":
 		return unseenBoth
 	}
+	for i := range r.plane.published {
+		r.peers[p] = r.peers[p] || r.plane.sentFiles(r.t, i)[p] != ""
+	}
+	if !r.peers[p] {
+		return unseenNever
+	}
 	return unseenAlone
 }
 
-// TestAFileThatMovesWhileItsRevisionIsSent: 108 states. After a start only the record is there to go by, and twelve of
-// them are alone, unasked: OPEN, accepted by nobody (limit 28 of ADR-037, BL-296). In ten main is alone too. In two it
-// is not: a new file that could not be sent yet, moved over what waits, saved there by a rename or not, and a start.
-// This PC sends the revision it had made, and then the removal; main sends neither, and the others never have the file.
+// TestAFileThatMovesWhileItsRevisionIsSent: 108 states. After a start only the record is there to go by, and ten of
+// them are alone, unasked, as on main: OPEN, accepted by nobody (limit 28 of ADR-037, BL-296). What could not be sent
+// before it moved is not sent any more (ADR-037 B), so the others never have it; what it was renamed from they have.
 func TestAFileThatMovesWhileItsRevisionIsSent(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
@@ -125,8 +131,17 @@ func TestAFileThatMovesWhileItsRevisionIsSent(t *testing.T) {
 							case to == "h.md" && start && when != "while it is sent": // (that look had asked before the start)
 								want = unseenAlone
 							}
-							if is := r.becameOf(n, to); is != want {
-								t.Errorf("%s: %s, not %s; %s", n, is, want, r.statusLines())
+							wants := map[string]unseenIs{n: want}
+							if when == "it could not be sent yet" && n == "n.md" && to != "k.md" {
+								wants[n] = unseenNever
+								if file != "a new file" {
+									wants["g.md"] = want
+								}
+							}
+							for p, want := range wants {
+								if is := r.becameOf(p, to); is != want {
+									t.Errorf("%s: %s, not %s; %s", p, is, want, r.statusLines())
+								}
 							}
 						})
 					}
@@ -184,14 +199,14 @@ func TestEveryWayANameComesToBeOfTheRevisionUnseen(t *testing.T) {
 			r.looks(3)
 			r.plane.receive = nil
 		}},
-		{"it moved as the sending failed", func(r *row23, act func()) {
+		{failedAsItMoved, func(r *row23, act func()) {
 			r.wr("n.md", "N\n")
 			source := &lossy{plane: r.plane, fails: func() error { act(); return offline }}
 			r.syncer.o.Source = source
 			r.looks(2)
 			source.fails = nil
 		}},
-		{"not sent yet, and looks in between", func(r *row23, act func()) {
+		{notSentYet, func(r *row23, act func()) {
 			r.wr("n.md", "N\n")
 			r.plane.publishErr = offline
 			r.looks(2)
@@ -321,6 +336,12 @@ func TestEveryWayANameComesToBeOfTheRevisionUnseen(t *testing.T) {
 						want = unseenGoes
 					}
 				}
+				if (way.name == failedAsItMoved || way.name == notSentYet) && want == unseenAsks {
+					// It is not sent any more, and the others never had it.
+					if want = unseenNever; what.to == "" {
+						want = unseenGoes
+					}
+				}
 				if strings.HasPrefix(way.name, theFirstLook) && what.to == "" {
 					// h.md is held, and no look has said yet what is there: as after a start, only the record is there
 					// to go by. It is a price as well, and as short as the rest of that look: limit 29 of ADR-037.
@@ -414,5 +435,7 @@ func TestARemovalInTheFirstLook(t *testing.T) {
 
 const (
 	theirsAfterRemoved = "--theirs put it back that this PC had removed"
+	failedAsItMoved    = "it moved as the sending failed"
+	notSentYet         = "not sent yet, and looks in between"
 	theFirstLook       = "the first look of this PC put it there"
 )

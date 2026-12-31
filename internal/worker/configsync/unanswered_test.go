@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -82,9 +81,9 @@ func TestASendingThatLandsLateIsWhatCameBefore(t *testing.T) {
 }
 
 // The mirror: the first sending never lands, the one after does and its
-// answer is lost. While the first is not answered, the one after is the
-// first sent again, the same commit (publish): what it sent is what came
-// before, and what was changed since is published after it.
+// answer is lost. It holds what was changed since as well (what is sent is
+// what the directory holds): what it sent is what came before, and what
+// is changed after that is published after it.
 func TestTheSecondSendingLandsAndTheFirstNever(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -115,8 +114,8 @@ func TestTheSecondSendingLandsAndTheFirstNever(t *testing.T) {
 	}
 	e.plane.loseAnswer = false
 	e.write("personal/notes.md", "0\n")
-	if l := e.ledger(e.personal); len(l.proposals()) != 1 {
-		t.Fatalf("%d proposals kept; want the one sent twice", len(l.proposals()))
+	if l := e.ledger(e.personal); len(l.proposals()) != 2 {
+		t.Fatalf("%d proposals kept; want both that were sent", len(l.proposals()))
 	}
 	e.syncer = e.newSyncer()
 	e.looks(4)
@@ -168,53 +167,53 @@ func TestALedgerOfOneProposalLoads(t *testing.T) {
 	}
 }
 
-// Proposals that are not answered are settled first (ADR-037 B): while
-// the head is the revision they were made on, the last is sent again, as
-// the same commit, at every look, whatever was saved since; nothing new
-// is made. The list stays one proposal, however long no answer comes.
-// When the Control Plane answers again, it lands, and the save made last
-// is published after it: no other PC has to move the head.
-func TestUnansweredProposalsAreSentAgainUntilAnswered(t *testing.T) {
+// What is sent is what the directory holds (ADR-037 B): each save goes as a
+// commit of its own while no answer comes, however many there were (Codex M3,
+// Claude N1: nine kept the next from being sent). All are kept, for any may
+// still land. When the Control Plane answers again, the save made last is
+// published, once: no other PC has to move the head.
+func TestASaveGoesWhileNothingIsAnswered(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.plane.publish(e.personal, map[string]string{"notes.md": "0\n"})
 	e.looks(2)
 	e.plane.delay = func([]byte) bool { return true }
-	last := ""
-	for i := range maxUnanswered + 4 {
+	const saves = 12
+	last, sent := "", map[string]int{}
+	for i := range saves {
 		last = strings.Repeat("x", i+1) + "\n"
 		e.write("personal/notes.md", last)
-		_ = e.once()
-		_ = e.once()
-	}
-	if n := len(e.plane.delayed); n < 2*(maxUnanswered+4)-1 {
-		t.Fatalf("sent %d times", n)
-	}
-	for _, d := range e.plane.delayed {
-		if !bytes.Equal(d.bundle, e.plane.delayed[0].bundle) {
-			t.Fatal("something else was sent while the first was not answered")
+		for range 3 {
+			_ = e.once()
 		}
 	}
-	if l := e.ledger(e.personal); len(l.proposals()) != 1 {
-		t.Fatalf("%d proposals kept", len(l.proposals()))
+	for _, d := range e.plane.delayed {
+		sent[commitIn(d.bundle)]++
+	}
+	l := e.ledger(e.personal)
+	if len(sent) != saves || len(l.proposals()) != saves {
+		t.Fatalf("%d saves were sent as %d commits; %d proposals kept", saves, len(sent), len(l.proposals()))
+	}
+	for _, p := range l.proposals() {
+		if sent[p.Commit] != 2 {
+			t.Fatalf("a commit was sent %d times in three looks", sent[p.Commit])
+		}
 	}
 	e.plane.delay = nil
 	e.looks(3)
-	l := e.ledger(e.personal)
+	l = e.ledger(e.personal)
 	if l.Files["notes.md"] != sha256Hex([]byte(last)) || l.RevisionID != e.personal.Head.ID || len(l.proposals()) != 0 {
 		t.Fatalf("after the answers: %+v", l)
 	}
-	if n := len(e.plane.published); n != 2 {
-		t.Fatalf("published %d times; want the first proposal, then the last save", n)
+	if n := len(e.plane.published); n != 1 {
+		t.Fatalf("published %d times; want the last save alone", n)
 	}
 }
 
-// A ledger of an older Worker can hold proposals whose bundle was not
-// kept: then none is let go to make room, and past maxUnanswered (all of
-// them, the last included) nothing new is sent, and the log says so once.
-// A revision applied (the head moved) ends them all.
-func TestUnansweredProposalsOfAnOlderLedgerAreBounded(t *testing.T) {
+// What a Worker of before left in its ledger as not answered, with no date and
+// more than its limit was, keeps nothing back, and none of it is let go for it.
+func TestUnansweredProposalsOfAnOlderLedgerHoldNothingBack(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
@@ -222,30 +221,32 @@ func TestUnansweredProposalsOfAnOlderLedgerAreBounded(t *testing.T) {
 	e.looks(2)
 	dir := filepath.Join(e.stateDir, ledgerDir, e.personal.ID)
 	l := e.ledger(e.personal)
-	for i := range maxUnanswered {
+	const older = 9
+	for i := range older {
 		l.Unanswered = append(l.Unanswered, proposed{Commit: strings.Repeat(strconv.Itoa(i), 40), Changes: map[string]string{"notes.md": sha256Hex([]byte(strconv.Itoa(i)))}})
 	}
 	if err := l.save(dir); err != nil {
 		t.Fatal(err)
 	}
-	var logs bytes.Buffer
-	e.syncer.log = slog.New(slog.NewJSONHandler(&logs, nil))
+	e.plane.delay = func([]byte) bool { return true }
 	e.write("personal/notes.md", "new\n")
-	e.looks(4)
-	if e.plane.attempts != 0 {
-		t.Fatalf("sent %d times", e.plane.attempts)
+	for range 3 {
+		_ = e.once()
 	}
-	if got := len(e.ledger(e.personal).proposals()); got != maxUnanswered {
-		t.Fatalf("%d proposals kept; want %d", got, maxUnanswered)
+	if got := len(e.ledger(e.personal).proposals()); got != older+1 || len(e.plane.delayed) != 2 {
+		t.Fatalf("%d proposals kept, sent %d times", got, len(e.plane.delayed))
 	}
-	if n := strings.Count(logs.String(), `"msg":"changes are not sent: proposals sent before were not answered"`); n != 1 {
-		t.Fatalf("said %d times:\n%s", n, logs.String())
+	e.plane.delay = nil
+	e.looks(2)
+	if l := e.ledger(e.personal); l.Files["notes.md"] != sha256Hex([]byte("new\n")) || len(l.proposals()) != 0 {
+		t.Fatalf("after the answer: %+v", l)
 	}
 }
 
 // The same changes sent again on the same revision, while no answer
-// comes (the Control Plane cannot be reached), are the same commit: one
-// proposal, however often, and the bound is not reached.
+// comes (the Control Plane cannot be reached), are the same commit, byte for
+// byte, also when the Worker starts in between: one proposal, however often.
+// (Of one git: another version may pack the same objects in another way.)
 func TestTheSameChangesSentAgainAreOneProposal(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -254,10 +255,13 @@ func TestTheSameChangesSentAgainAreOneProposal(t *testing.T) {
 	e.looks(2)
 	e.write("personal/notes.md", "1\n")
 	e.plane.delay = func([]byte) bool { return true }
-	for range 2 * (maxUnanswered + 2) {
+	for i := range 20 {
+		if i == 10 {
+			e.syncer = e.newSyncer()
+		}
 		_ = e.once()
 	}
-	if n := len(e.plane.delayed); n < maxUnanswered+2 {
+	if n := len(e.plane.delayed); n < 15 {
 		t.Fatalf("sent %d times", n)
 	}
 	if l := e.ledger(e.personal); len(l.proposals()) != 1 {
@@ -412,7 +416,6 @@ func TestAProposalSentAgainAndRefusedForWhatItHoldsIsOver(t *testing.T) {
 	if len(e.plane.delayed) == 0 {
 		t.Fatal("nothing was sent")
 	}
-	e.write("personal/notes.md", "2\n")
 	e.plane.delay = nil
 	e.plane.receive = func(string, []byte) *Published {
 		return &Published{Violations: []Violation{{Rule: "content.secret", Path: "notes.md"}}}
@@ -422,6 +425,7 @@ func TestAProposalSentAgainAndRefusedForWhatItHoldsIsOver(t *testing.T) {
 		t.Fatalf("%d proposals kept after the refusal", len(l.proposals()))
 	}
 	e.plane.receive = nil
+	e.write("personal/notes.md", "2\n")
 	e.looks(3)
 	if l := e.ledger(e.personal); l.Files["notes.md"] != sha256Hex([]byte("2\n")) || len(l.proposals()) != 0 {
 		t.Fatalf("after the refusal: %+v", l)
