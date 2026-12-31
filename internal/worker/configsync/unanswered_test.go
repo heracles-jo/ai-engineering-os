@@ -404,6 +404,18 @@ func TestAProposalRefusedInPartIsNotKept(t *testing.T) {
 // save made since is sent next, as a proposal of its own.
 func TestAProposalSentAgainAndRefusedForWhatItHoldsIsOver(t *testing.T) {
 	t.Parallel()
+	for name, refusal := range map[string]Violation{
+		"one file":  {Rule: "content.secret", Path: "notes.md"},
+		"the whole": {Rule: "tree.too_large"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			refusedForWhatItHoldsIsOver(t, refusal)
+		})
+	}
+}
+
+func refusedForWhatItHoldsIsOver(t *testing.T, refusal Violation) {
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	e.plane.publish(e.personal, map[string]string{"notes.md": "0\n"})
@@ -418,7 +430,7 @@ func TestAProposalSentAgainAndRefusedForWhatItHoldsIsOver(t *testing.T) {
 	}
 	e.plane.delay = nil
 	e.plane.receive = func(string, []byte) *Published {
-		return &Published{Violations: []Violation{{Rule: "content.secret", Path: "notes.md"}}}
+		return &Published{Violations: []Violation{refusal}}
 	}
 	_ = e.once()
 	if l := e.ledger(e.personal); len(l.proposals()) != 0 {
