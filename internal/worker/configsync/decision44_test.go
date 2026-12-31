@@ -236,18 +236,16 @@ func TestNotAcceptedWhatNoChangeTimeTellsOf(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		do   func(r *row23)
-		copy string // the others get it at this name
+		then func(r *row23) // after the look that fails, or with the Worker off
+		copy string         // the others get it at this name
 	}{
 		{"the clock is set back past the last writing of the record, and then it is moved", func(r *row23) {
 			r.dated(time.Now().Add(time.Hour))
 			r.mv("p.md", "h.md")
-			r.cannotWrite(1)
-		}, ""},
+		}, func(*row23) {}, ""},
 		{"a command writes the record later than the margin after it was moved", func(r *row23) {
 			r.mv("p.md", "h.md")
-			r.cannotWrite(1)
-			r.cmd("add", "w.md")
-		}, ""},
+		}, func(r *row23) { r.cmd("add", "w.md") }, ""},
 		{"it is moved in a look that lasts longer than the margin, and that writes its record", func(r *row23) {
 			r.wr("new.md", "NEW\n") // so that there is something to write
 			read, done := false, false
@@ -262,40 +260,44 @@ func TestNotAcceptedWhatNoChangeTimeTellsOf(t *testing.T) {
 				r.t.Fatal(err, done)
 			}
 			r.syncer.observe = nil
-			r.cannotWrite(1)
-		}, ""},
+		}, func(*row23) {}, ""},
 		{"a copy that keeps the time of making is made too", func(r *row23) {
 			if runtime.GOOS != "darwin" {
 				r.t.Skip("no program here keeps it")
 			}
 			must23(r.t, exec.Command("cp", "-p", r.path("personal/p.md"), r.path("personal/x.md")).Run())
 			r.mv("p.md", "h.md")
-			r.cannotWrite(1)
-		}, "x.md"},
+		}, func(*row23) {}, "x.md"},
 	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			r := &row23{env: newEnv(t)} // (its margin is zero: a test does not last longer than the real one)
-			r.plane.scopes = []*Scope{r.personal}
-			r.wr("h.md", "WAITS\n")
-			r.wr("w.md", "WAITS too\n")
-			r.peer("p.md", "P\n")
-			r.looks(3)
-			c.do(r)
-			r.restart()
-			r.someLooks(6)
-			has := r.filesOf(r.personal)
-			if !r.removes("p.md") || r.asks("p.md") || has["h.md"] != "" || c.copy != "" && has[c.copy] != "P\n" {
-				t.Fatalf("it is not as ADR-037 says: the others have %v; %s", has, r.statusLines())
-			}
-			if here := filesBelow(t, r.path("personal"))["h.md"]; here != "P\n" || !r.ledger(r.personal).Held["h.md"] {
-				t.Errorf("h.md holds %q; %s", here, r.statusLines())
-			}
-			r.mv("h.md", "p.md")
-			if r.someLooks(5); r.filesOf(r.personal)["p.md"] != "P\n" {
-				t.Errorf("p.md does not come back: %v; %s", r.filesOf(r.personal), r.statusLines())
-			}
-		})
+		for _, fails := range []bool{false, true} { // whether anything has to fail for it
+			t.Run(fmt.Sprintf("%s; a look that cannot write its record: %v", c.name, fails), func(t *testing.T) {
+				t.Parallel()
+				r := &row23{env: newEnv(t)} // (its margin is zero: a test does not last longer than the real one)
+				r.plane.scopes = []*Scope{r.personal}
+				r.wr("h.md", "WAITS\n")
+				r.wr("w.md", "WAITS too\n")
+				r.peer("p.md", "P\n")
+				r.looks(3)
+				c.do(r)
+				if fails {
+					r.cannotWrite(1)
+				}
+				c.then(r)
+				r.restart()
+				r.someLooks(6)
+				has := r.filesOf(r.personal)
+				if !r.removes("p.md") || r.asks("p.md") || has["h.md"] != "" || c.copy != "" && has[c.copy] != "P\n" {
+					t.Fatalf("it is not as ADR-037 says: the others have %v; %s", has, r.statusLines())
+				}
+				if here := filesBelow(t, r.path("personal"))["h.md"]; here != "P\n" || !r.ledger(r.personal).Held["h.md"] {
+					t.Errorf("h.md holds %q; %s", here, r.statusLines())
+				}
+				r.mv("h.md", "p.md")
+				if r.someLooks(5); r.filesOf(r.personal)["p.md"] != "P\n" {
+					t.Errorf("p.md does not come back: %v; %s", r.filesOf(r.personal), r.statusLines())
+				}
+			})
+		}
 	}
 }
 
@@ -371,6 +373,32 @@ func TestDecision44TheMargin(t *testing.T) {
 			if writes != 1 {
 				t.Errorf("a save of what waits had the record written %d times", writes)
 			}
+		}
+	})
+	t.Run("it is not written again before what waits has been left alone for the margin", func(t *testing.T) {
+		t.Parallel()
+		r, date := begin(t)
+		r.syncer.margin = time.Hour
+		writeInPlace(t, r.path("personal/h.md"), "WAITS 2\n")
+		at := date()
+		if r.looks(5); !date().Equal(at) {
+			t.Error("the record was written for its date alone, and h.md was saved a moment ago")
+		}
+	})
+	t.Run("it is not written again for a file that does not wait", func(t *testing.T) {
+		t.Parallel()
+		r, date := begin(t)
+		time.Sleep(margin)
+		r.looks(1) // what h.md needs is done
+		anew(r)
+		time.Sleep(margin)
+		r.dated(time.Now())
+		at := date()
+		now := time.Now()
+		must23(t, os.Chtimes(r.path("personal/p.md"), now, now))
+		time.Sleep(margin)
+		if r.looks(5); !date().Equal(at) {
+			t.Error("the record was written for its date alone, and only p.md was touched")
 		}
 	})
 	t.Run("it cannot be written again: the old date stays, and it asks", func(t *testing.T) {
