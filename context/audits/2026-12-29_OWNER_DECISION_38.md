@@ -99,7 +99,7 @@ ADR-038의 필수 조건 충족 시 추가 승인 없이 P2로 진입하고 BL-2
 
 | 조건 | 무엇이 보는가 (`internal/worker/configsync`) |
 |---|---|
-| 여느 저장의 사용성 | `TestDecision38WhatWaitsCostsAnOrdinarySaveNothing`, `TestReport23WhatAnActCosts` |
+| 여느 저장의 사용성 | `TestDecision38WhatWaitsCostsAnOrdinarySaveNothing`, `TestReport23WhatAnActCosts` (2026-12-31 더함) 앞의 시험의 줄 하나는 이제 반대를 말한다: 파일을 지우는 것과 기다리는 `h.md`를 rename으로 저장하는 것이 같은 look 사이에 있으면 지운 파일마다 한 번 묻는다. 규칙의 값이고 2026-12-31에 소유자에게 물었다. **답이 없으므로 그 줄은 이 조건의 증거가 아니다.** [ADR-037](../../docs/adr/ADR-037.md) 한계 29 (카) |
 | 보류와 무관한 이름 바꾸기와 folder 옮기기 | 같은 둘 |
 | 대소문자를 가르는 file system과 가르지 않는 것 모두 | 아래의 시험을 Linux(가른다)와 macOS(가르지 않는다)에서 돌린다. 무작위 걸음(`TestWalkOfNamesInEveryCase`)도 둘 다에서 돈다(2026-12-30 고침: 전에는 Linux에서만 돌았고, 가르지 않는 volume의 결함 R24-H1을 놓쳤다) |
 | 고르지 않은 파일의 보류를 풀지 않는다 | `TestDecision38ACommandEndsNoOtherHold` |
