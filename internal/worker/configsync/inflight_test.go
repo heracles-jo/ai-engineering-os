@@ -1,22 +1,32 @@
 package configsync
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"testing"
 )
 
+// stopsAsItSends is a plane that takes a commit, and the Worker is stopped then.
+type stopsAsItSends struct{ *plane }
+
+func (p stopsAsItSends) Publish(ctx context.Context, scopeID, parentID string, bundle []byte) (Published, error) {
+	_, _ = p.plane.Publish(ctx, scopeID, parentID, bundle)
+	panic(crash{})
+}
+
 // ADR-037 B: while a publication of this PC is on its way, the file it
 // sends is saved again here as the revision before had it (put back, or
 // made again after it was removed). That save is a change of this PC: the
 // revision the publication became is applied around it, the file keeps
 // what was saved, and the next publication sends it. So when the answer
-// arrives, when it is lost (the revision is the head all the same), and
-// when the Worker is started again before it applies that head.
+// arrives, when it is lost (the revision is the head all the same), when
+// the Worker is started again before it applies that head, and when it was
+// stopped before the answer could come: the record has what was sent by then.
 func TestASaveWhileAPublicationIsOnItsWayIsKept(t *testing.T) {
 	t.Parallel()
-	for _, how := range []string{"the answer arrives", "the answer is lost", "the answer is lost, and the Worker starts again"} {
+	for _, how := range []string{"the answer arrives", "the answer is lost", "the answer is lost, and the Worker starts again", "the Worker is stopped as it waits for the answer"} {
 		for _, change := range []string{"a change put back", "a removal made again"} {
 			t.Run(how+", "+change, func(t *testing.T) {
 				t.Parallel()
@@ -38,8 +48,11 @@ func TestASaveWhileAPublicationIsOnItsWayIsKept(t *testing.T) {
 					}
 				}
 				e.plane.loseAnswer = how != "the answer arrives"
+				if how == "the Worker is stopped as it waits for the answer" {
+					e.syncer.o.Source = stopsAsItSends{e.plane}
+				}
 				for look := 0; look < 2 && !saved; look++ {
-					_ = e.once()
+					e.stoppable(func() { _ = e.once() })
 				}
 				if !saved {
 					t.Fatal("nothing was published")
