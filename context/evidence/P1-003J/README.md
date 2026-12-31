@@ -488,7 +488,32 @@
 
 **762280이 만난 제품의 동작**은 그것과 따로다. 새 이름이 다른 PC의 파일과 대소문자만 다르면 옛 이름의 지움이 나가고 새 이름은 이 PC에 남는다. main을 포함한 다섯 build가 두 종류의 volume에서 같다. ADR-037 항목 20에 있고, **소유자가 정하지 않았다**. 2026-12-30에 소유자에게 물었다.
 
-**call 안에서 잊힌 commit** (`b0310fd`). 게시가 두 번째로 보내질 때, Control Plane이 처음 받은 때부터 한 시간을 지닌 commit을 그 call의 도중에 잊을 수 있었다. 답은 "그런 scope나 revision이 없다"이고, Worker는 그것을 "허락되지 않는다"로 읽어 한 시간 동안 보류했다. 이제 같은 call의 남은 시간 안에서 한 번 더 보낸다(ADR-037 B, 항목 8). Worker 쪽은 `TestConfigSourcePublishWhenTheCommitWasForgottenMeanwhile`이, 실제 저장소와 PostgreSQL은 저장소의 시계를 옮기는 `TestACommitForgottenWhileAWorkerSendsItAgain`이 본다. gateway를 거쳐 실제로 한 시간이 끝나게 해 보지는 않았다. **둘째 게시에 그 call의 시간과 따로 제 시간을 주는 mutant가 `b0310fd`의 시험에서 살아남았다**: 조건은 code에 있었고 지키는 시험이 없었다. `91f076e`가 두 게시의 끝나는 때가 같은지 본다. 그 조건의 mutant 여섯(보내지 않는다, 거절도 다시 묻는다, 끝없이 되풀이한다, 제 시간을 준다, 여느 시간을 다시 준다, 내용 없이 보낸다)이 이제 모두 잡힌다. 끝없이 되풀이하는 것은 시험의 제한 시간 15분이 잡았다.
+**call 안에서 잊힌 commit** (`b0310fd`). 게시가 두 번째로 보내질 때, Control Plane이 처음 받은 때부터 한 시간을 지닌 commit을 그 call의 도중에 잊을 수 있었다. 답은 "그런 scope나 revision이 없다"이고, Worker는 그것을 "허락되지 않는다"로 읽어 한 시간 동안 보류했다. 이제 같은 call의 남은 시간 안에서 한 번 더 보낸다(ADR-037 B, 항목 8). Worker 쪽은 `TestConfigSourcePublishWhenTheCommitWasForgottenMeanwhile`이, 실제 저장소와 PostgreSQL은 저장소의 시계를 옮기는 `TestACommitForgottenWhileAWorkerSendsItAgain`이 본다. gateway를 거쳐 실제로 한 시간이 끝나게 해 보지는 않았다. **둘째 게시에 그 call의 시간과 따로 제 시간을 주는 mutant가 `b0310fd`의 시험에서 살아남았다**: 조건은 code에 있었고 지키는 시험이 없었다. `91f076e`가 두 게시의 끝나는 때가 같은지 본다. 그 조건의 mutant 여섯(보내지 않는다, 거절도 다시 묻는다, 끝없이 되풀이한다, 제 시간을 준다, 여느 시간을 다시 준다, 내용 없이 보낸다)이 이제 모두 잡힌다. 끝없이 되풀이하는 것은 시험의 제한 시간 15분이 잡았다. **(2026-12-31: 이 고침은 뺐다.)** PR #70이 같은 답을 다른 길로 다룬다: 다음 확인에 새 commit을 보낸다. 두 길을 다 두지 않고 그 길로 했다(ADR-037 결정 B 8). `TestConfigSourcePublishWhenTheCommitWasForgottenMeanwhile`은 함께 뺐고, 저장소와 PostgreSQL의 시험은 새 길에 맞추어 남겼다.
+
+**한 commit만 받지 못하는 서버** (작성자가 PR #70과 견주다가 찾았다. 어느 reviewer도 보고하지 않았고, push된 head `bd1012d`에도 그 code가 있다). 답을 받지 못한 제안이 있으면 새 제안을 만들지 않는다는 규칙(ADR-037 B 3) 때문에, 서버가 어떤 commit 하나에만 늘 5xx로 답하면 이 PC는 아무것도 게시하지 못했다. 시험의 시계로, 게시된 revision에서 시작해 `a.md`를 저장하고 그 첫 commit만 늘 실패하게 한 것이다(저장소에 두지 않은 시험).
+
+| 한 일 | main (`603b33a`) | `523717e` |
+|---|---|---|
+| `a.md`를 저장하고 40초 | 둘째 commit이 게시되었다 | 같은 commit 4번, 게시 0 |
+| 두 시간 더 | 그대로다 | 같은 commit 904번, 게시 0 |
+| `a.md`와 `b.md`를 저장하고 80초 | 게시되었다 | 914번, 게시 0 |
+| Worker를 다시 띄우고 80초 | 그대로다 | 924번, 게시 0 |
+| 다른 PC가 `c.md`를 게시하고 80초 | 그대로다 | 게시되었다 |
+
+고친 것은 `ADR-037` 결정 B 9다: 그 commit의 시각에서 50분이 지나면 지금의 변경이 새 commit으로 간다. 남는 것은 한계 43이다(50분 동안은 저장도 다시 띄우기도 끝내지 못한다. main보다 나쁘고, 열려 있다).
+
+*고치는 도중에 틀렸던 것 셋.* (1) 처음에는 장부의 제안이 여덟에 이르면 시각에서 다섯 시간이 지난 것을 버렸다. 날짜가 없는 제안(옛 Worker의 장부)도 버려서 `TestUnansweredProposalsOfAnOlderLedgerAreBounded`가 실패했다. (2) 그것을 고친 뒤에도 조정 agent가 물었다: 시계가 앞으로 뛰면 어떤가. 시험으로 만들어 보니 되돌려 놓은 파일 하나가 덮이고 하나가 지워졌다(`TestAClockSetForwardForgetsNoProposal`). 그래서 버리는 규칙을 빼고, 여덟에 이르면 새로 만들지 않고 여덟째를 계속 보낸다. (3) 그러자 PR #70의 `TestThePaceGoesOnWhenItIsNotFound`가 실패했다: 그 시험의 서버는 한 번 본 commit을 다시 받아도 찾지 못한다고 답했다. 진짜 서버는 잊은 commit이 다시 오면 새로 온 것으로 받는다. 시험의 서버를 그렇게 고쳤고, 그 시험이 세는 수(80분에 85번, 그 가운데 42번이 찾지 못한다는 답)는 PR #70에서와 같다.
+
+**PR #70과 합친 자리.** 두 쪽을 다 둔 것과 하나로 한 것이다.
+
+| 자리 | 어떻게 했나 |
+|---|---|
+| 연결에서 연결로 넘기는 것 | 둘 다 넘긴다: look이 본 것(`Memory`)과 받지 못한 게시(`Unpublished`) |
+| 앞서 보낸 commit인가 | 장부가 말한다(전의 PR #70은 memory가 말했다): 다시 띄운 뒤에도 같다 |
+| 찾지 못한다는 답 | PR #70의 길이다 |
+| 실패의 기억을 지우는 때 | 보낼 것이 남지 않았고 **답을 받지 못한 제안도 없을 때**다 |
+| 빠르기를 세는 곳 | 한 곳이다(`offer`): 새로 보내는 것도 다시 보내는 것도 거기를 지난다 |
+| 주기 | 이 PR의 4초다. PR #70의 시험은 그 PR이 잰 8초로 돈다. 4초의 빠르기는 `TestThePaceAtTheInterval`이 본다: 주기마다 94번, 세 시간에 134번이나 135번 |
 
 **전체 시험을 통과한 적이 없는 commit 둘.** `644beed`는 scope의 root를 이름 끝에 `/`를 붙여 연다. 시험 둘(`TestR9NothingIsDoneWhereTheFileSystemCouldNotBeAsked`, `TestD29ACommandChangesNothingInARefusedScope`)은 제 고리를 root가 열린 이름으로 걸었고, 제품은 `/`가 없는 이름으로 찾는다. 그래서 `644beed`와 `b0310fd`에서 둘은 늘 실패한다. 그 두 commit의 앞에 돌린 것은 건드린 시험만이었고 이 둘을 고르지 않았다. CI의 시간을 재려고 전체를 돌리다가 나왔다. 제품의 결함이 아니다. `91f076e`가 제품과 같은 이름(`rootName`)으로 건다.
 
