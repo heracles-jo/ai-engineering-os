@@ -569,8 +569,8 @@ func TestReport23MineOfANameWhoseFileWaitsByAnother(t *testing.T) {
 }
 
 // While another file of the class waits, --mine ends the conflict and says that the file is
-// held with the other, and by which command both go; --theirs has the revision's side, and
-// the other waits on. Where the revision has a file by the name, --mine sends the one here.
+// held with the other, and by which ways it goes: each is tried, also where the other is in
+// conflict and "both" is no way; --theirs has the revision's side, and the other waits on. Where the revision has a file by the name, --mine sends the one here.
 func TestReport23ResolveBesideWhatWaits(t *testing.T) {
 	t.Parallel()
 	caseCounts(t)
@@ -623,7 +623,7 @@ func TestReport23ResolveBesideWhatWaits(t *testing.T) {
 	}
 	for name, start := range starts {
 		for _, pair := range [][2]string{{"h.md", "H.md"}, {"H.md", "h.md"}} {
-			for _, end := range []string{"theirs", "mine, then both", "mine, then the other moves out"} {
+			for _, end := range []string{"theirs", "mine, then both", "mine, then the other moves out", "mine, then another name"} {
 				t.Run(name+" "+pair[0]+" "+end, func(t *testing.T) {
 					t.Parallel()
 					r := &row23{env: newEnv(t)}
@@ -635,8 +635,9 @@ func TestReport23ResolveBesideWhatWaits(t *testing.T) {
 						t.Fatal(err)
 					}
 					waits, now := end != "theirs" && !start.goes, r.statusLines()
-					names := "'config add " + a + " " + b + "'"
-					if strings.Contains(did.Beside, names) != waits || did.Beside != "" && (!waits || did.Own) {
+					_, against := r.ledger(r.personal).Conflicts[b]
+					free, both := strings.Contains(did.Beside, "give "+a+" another name"), strings.Contains(did.Beside, "'config add "+a+" "+b+"'")
+					if free != waits || both != (waits && !against) || did.Beside != "" && (!waits || did.Own) {
 						t.Errorf("--%s says %+v", end, did)
 					}
 					if slices.Contains(r.heldNow(), a) != waits {
@@ -664,6 +665,18 @@ func TestReport23ResolveBesideWhatWaits(t *testing.T) {
 						// A revision has one of them: the first by name.
 						if first := r.sentOf(); len(r.errs) > 0 || first["H.md"] == "" || first["h.md"] != "" || r.unsynced()["h.md"] != whyCase {
 							t.Errorf("%v; sent %v; %s", r.errs, first, r.statusLines())
+						}
+						return
+					}
+					if end == "mine, then another name" {
+						must23(t, os.Rename(r.path("personal/"+a), r.path("personal/w.md")))
+						r.looks(4)
+						if slices.Contains(r.heldNow(), "w.md") {
+							r.cmd("add", "w.md")
+							r.looks(4)
+						}
+						if len(r.errs) > 0 || r.sentOf()["w.md"] != "SECRET\n" || r.publishes("OTHER") || !strings.Contains(r.statusLines(), b) {
+							t.Errorf("%v; sent %v; %s", r.errs, r.sentOf(), r.statusLines())
 						}
 						return
 					}
