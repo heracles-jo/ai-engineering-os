@@ -637,6 +637,53 @@ func TestDecision44TheRecordIsStillAKeyFile(t *testing.T) {
 	}
 }
 
+// It is on the disk, with its date, before it has its name: where the drive cannot be asked for that, the record there was
+// stays. And its name is, before the writing is done.
+func TestDecision44TheRecordIsFlushedBeforeItHasItsName(t *testing.T) {
+	t.Parallel()
+	for name, write := range map[string]func(l ledger, dir string) error{
+		"save":     func(l ledger, dir string) error { return l.save(dir) },
+		"surveyed": func(l ledger, dir string) error { return l.surveyed(dir, start{at: time.Now()}) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			must23(t, os.Chmod(dir, 0o700))
+			must23(t, write(ledger{Kind: "user"}, dir))
+			was, err := os.ReadFile(filepath.Join(dir, ledgerFile))
+			must23(t, err)
+			swapped := 0
+			dateFaults.Store(dir, func() error {
+				written, err := filepath.Glob(filepath.Join(dir, "."+ledgerFile+".*"))
+				if err != nil || len(written) != 1 {
+					t.Errorf("being written: %v, %v", written, err)
+					return err
+				}
+				swapped = swapHandle(t, written[0])
+				return nil
+			})
+			err = write(ledger{Kind: "project"}, dir)
+			dateFaults.Delete(dir)
+			if swapped != 1 || err == nil {
+				t.Errorf("%d handles were made ones that cannot be flushed, and the writing says %v", swapped, err)
+			}
+			if is, err := os.ReadFile(filepath.Join(dir, ledgerFile)); err != nil || string(is) != string(was) {
+				t.Errorf("the record is %q, not %q; %v", is, was, err)
+			}
+			if in, err := os.ReadDir(dir); err != nil || len(in) != 1 {
+				t.Errorf("there is %v, %v", in, err)
+			}
+			no := errors.New("the names are not flushed")
+			syncFaults.Store(dir, func() error { return no })
+			err = write(ledger{Kind: "project"}, dir)
+			if syncFaults.Delete(dir); !errors.Is(err, no) {
+				t.Errorf("its name is not asked of the drive: %v", err)
+			}
+			must23(t, write(ledger{Kind: "project"}, dir))
+		})
+	}
+}
+
 // A file that a revision put here and that is renamed while the Worker is off goes as a rename, also beside a file that
 // waits and was touched since: it was made before the record was written, and the look surveyed right after. The clock of
 // the files goes by steps, and to write takes a while, here so long that the start of that survey, reckoned back from the

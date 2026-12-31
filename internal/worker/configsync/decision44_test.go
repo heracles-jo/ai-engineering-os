@@ -374,6 +374,27 @@ func TestDecision44TheMargin(t *testing.T) {
 			t.Error("the record was written for its date alone, and h.md was saved a moment ago")
 		}
 	})
+	t.Run("nor in a look that itself takes longer than the margin", func(t *testing.T) {
+		t.Parallel()
+		r, date := begin(t)
+		anew(r)
+		r.looks(1)
+		writeInPlace(t, r.path("personal/h.md"), "WAITS 2\n")
+		at, slow := date(), true
+		r.syncer.observe = func(_, p string) error {
+			if slow && p == "h.md" { // it surveys
+				slow = false
+				time.Sleep(2 * margin)
+			}
+			return nil
+		}
+		if r.looks(1); slow || !date().Equal(at) {
+			t.Errorf("it was slow: %v; the record was written for its date, which is when the look began, and h.md was saved just before", !slow)
+		}
+		if r.looks(1); date().Equal(at) {
+			t.Error("the look after it does not write it")
+		}
+	})
 	t.Run("it is not written again where the file system refuses the scope", func(t *testing.T) {
 		t.Parallel()
 		r, date := begin(t)
