@@ -59,8 +59,10 @@ jobs:
   linux:
     name: linux amd64 (go, web, docs)
     runs-on: ubuntu-24.04
-    # Took 1m54s with nothing restored but the tools (ADR-032 decision 5).
-    timeout-minutes: 10
+    # Took 1m54s when it was set to 10 (2026-12-22), and 7m03s with the tests of
+    # 2026-12-30 (run 52684717578); 10m18s to 11m07s is expected of those that
+    # came since. More than twice that, in steps of five (ADR-032 decision 5).
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -126,9 +128,10 @@ jobs:
     # Took 6m09s when this job was split out (2026-12-22); with the tests
     # main has gained since, 12m40s to 14m45s (2026-12-24, six runs: five of
     # this branch and main, one of another branch), the longest package
-    # 4m02s, under Go's own 10 minutes for one package.
-    # More than twice the longest run, in steps of five (ADR-032 decision 5).
-    timeout-minutes: 30
+    # 4m02s, under Go's own 10 minutes for one package. 19m47s on 2026-12-30
+    # (run 52684717578); 25m47s to 26m28s is expected of the tests that came
+    # since. More than twice that, in steps of five (ADR-032 decision 5).
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -6,14 +6,14 @@ CI(`.github/workflows/ci.yml`)는 GitHub의 Standard hosted runner에서만 돈�
 
 | check의 이름 | `runs-on` | 돌리는 것 | 언제 | 한도 |
 |---|---|---|---|---|
-| `linux amd64 (go, web, docs)` | `ubuntu-24.04` (x64) | `make check`(Compose 구성 검사 `make compose-check`가 들어 있다), Linux binary 둘의 실행과 `make supply-chain`(P1-006, ADR-025), pull request에서 `make contract-breaking` | pull request, main의 push | 10분 |
-| `linux amd64 (integration)` | `ubuntu-24.04` | console의 build(`make web-install web-dist`), `make test-integration` | pull request, main의 push | 30분 (2026-12-24: 지금 12분 40초–14분 45초 걸린다. ADR-032 결정 5) |
+| `linux amd64 (go, web, docs)` | `ubuntu-24.04` (x64) | `make check`(Compose 구성 검사 `make compose-check`가 들어 있다), Linux binary 둘의 실행과 `make supply-chain`(P1-006, ADR-025), pull request에서 `make contract-breaking` | pull request, main의 push | 25분 (2026-12-31, ADR-032 결정 5. 2026-12-30에 7분 3초) |
+| `linux amd64 (integration)` | `ubuntu-24.04` | console의 build(`make web-install web-dist`), `make test-integration` | pull request, main의 push | 55분 (2026-12-31, ADR-032 결정 5. 2026-12-30에 19분 47초) |
 | `linux amd64 (e2e)` | `ubuntu-24.04` | Chromium 설치, `make test-e2e` | pull request, main의 push | 10분 |
 | `linux amd64 (compose)` | `ubuntu-24.04` | `make test-compose`: ADR-025의 개발 배포를 Linux host에서 실제로 띄웠다 내린다(P1-006) | pull request, main의 push | 15분 |
 | `macos arm64 (go)` | `macos-15` (arm64) | `make fmt-check vet test-others build build-linux`: `make go-check`에서 아래 두 줄의 package 하나를 뺀 것 | pull request | 20분 (2026-12-28, 나눈 뒤 run 하나: 3분 30초. 나누기 전 2026-12-24: 7분 41초–8분 21초) |
 | `macos arm64 (configsync)` | `macos-15` (arm64) | `go test -skip "$REVIEW_TESTS|$WALK_TESTS"`: `internal/worker/configsync`의 test에서 아래 두 줄의 것을 뺀 것 (2026-12-28, ADR-032 결정 2의 추가 둘) | pull request | 20분 |
 | `macos arm64 (configsync, reviews)` | `macos-15` (arm64) | `go test -run "$REVIEW_TESTS"`: 같은 package에서 이름이 `TestR`와 숫자, `TestReport22`, `TestReport23`으로 시작하는 test | pull request | 20분 |
-| `macos arm64 (configsync, walks)` | `macos-15` (arm64) | `go test -run "$WALK_TESTS" -skip "$REVIEW_TESTS"`: 같은 package의 무작위 걸음과 표 (2026-12-30, ADR-032 결정 2의 추가 셋. **소유자의 승인을 기다린다**) | pull request | 20분 |
+| `macos arm64 (configsync, walks)` | `macos-15` (arm64) | `go test -run "$WALK_TESTS" -skip "$REVIEW_TESTS"`: 같은 package의 무작위 걸음과 표 (2026-12-30, ADR-032 결정 2의 추가 셋. 소유자 결정 42 ■ 3이 승인했다) | pull request | 20분 |
 
 - job은 서로 기다리지 않고 나란히 돈다. **"CI 통과"는 그 commit의 run 전체의 성공이다**: `linux amd64 (go, web, docs)` 하나의 성공은 통합 test와 e2e test의 통과를 뜻하지 않는다.
 - 같은 branch에 새 commit이 오면 앞의 run은 취소된다(`concurrency`).
