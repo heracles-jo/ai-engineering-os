@@ -605,6 +605,54 @@ func TestD31WhereNothingCanBeKeptNothingIsDeleted(t *testing.T) {
 	}
 }
 
+// What stood at a path is gone from the staging directory and is made again from the revision, and the file system
+// gives the new file the number of the one that is gone: it is a new file all the same, and gets the permission bits
+// that the one before had, not those it was made with (run on Linux 2027-01-01: "put back anew" below was red once).
+//
+// Not in parallel with the other tests: they would take the number.
+func TestAFileMadeAgainUnderTheSameNumberHasItsMode(t *testing.T) {
+	base := map[string]string{"z.md": "z\n", "k.md": "one\ntwo\n", "zz/a.md": "a\n"}
+	for _, perm := range []fs.FileMode{0o600, 0o400, 0o644, 0o666, 0o755} {
+		t.Run(perm.String(), func(t *testing.T) {
+			e := newEnv(t)
+			e.plane.scopes = []*Scope{e.personal}
+			e.plane.publish(e.personal, base)
+			e.looks(2)
+			here := e.path("personal/k.md")
+			if err := os.Chmod(here, perm); err != nil {
+				t.Fatal(err)
+			}
+			e.failing("personal")
+			e.plane.publish(e.personal, with(base, "k.md", "ONE\ntwo\n", "zz/new.md", "n\n"))
+			var gone uint64
+			e.syncer.fault = func(step, p string) error {
+				if step != "undo" || p != "k.md" || gone != 0 {
+					return nil
+				}
+				staging := e.path("personal/.aeos-tmp")
+				for _, f := range holdsUnder(t, staging, base["k.md"]) {
+					gone = dirIno(t, filepath.Join(staging, f))
+					if err := os.Remove(filepath.Join(staging, f)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return nil
+			}
+			_ = e.once()
+			if gone == 0 {
+				t.Fatal("what stood there was not in the staging directory: the test does not run what it names")
+			}
+			if dirIno(t, here) != gone {
+				t.Skip("this file system did not give the number again")
+			}
+			e.holds("personal/k.md", base["k.md"])
+			if info, err := os.Lstat(here); err != nil || info.Mode().Perm() != perm {
+				t.Errorf("its mode is %v, %v; it was %v", info.Mode(), err, perm)
+			}
+		})
+	}
+}
+
 // A file only its owner may read stays one when another PC changes it, and
 // every other permission stays with it. What is kept, nobody else may reach.
 func TestD31AFileKeepsItsPermissions(t *testing.T) {

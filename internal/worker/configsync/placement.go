@@ -2207,7 +2207,7 @@ func (p *placer) untake(c change, st *step) error {
 		st.Back = true
 		return p.rec(c.Path, false)
 	}
-	back, err := p.before(c, st)
+	back, _, err := p.before(c, st)
 	if err != nil {
 		return err
 	}
@@ -2249,19 +2249,22 @@ func (p *placer) untake(c change, st *step) error {
 // before holds what goes back at the path of c: what the Worker took out
 // of it, where that is still the object and content recorded; else a new
 // file of the Worker's with the content the path held before, from the
-// revision before. nil where neither is.
-func (p *placer) before(c change, st *step) (*pin, error) {
+// revision before. nil where neither is. was says that it is the one that was
+// taken out: the number of the new one does not, for a file system may give it that
+// of the one that is gone.
+func (p *placer) before(c change, st *step) (o *pin, was bool, err error) {
 	if o, err := p.taken(c, st); err != nil || o != nil {
-		return o, err
+		return o, true, err
 	}
 	if p.old == nil {
-		return nil, nil
+		return nil, false, nil
 	}
 	data, ok := p.old(c.Before)
 	if !ok {
-		return nil, nil
+		return nil, false, nil
 	}
-	return p.make(c.Path, st, data, c.Before)
+	o, err = p.make(c.Path, st, data, c.Before)
+	return o, false, err
 }
 
 // taken holds what the Worker took out of the path of c, where that is
@@ -2324,7 +2327,8 @@ func (p *placer) unplace(c change, st *step) error {
 	}
 	var back *pin
 	for try := 0; ; try++ {
-		back, err = p.before(c, st)
+		var was bool
+		back, was, err = p.before(c, st)
 		if err != nil {
 			return err
 		}
@@ -2343,7 +2347,7 @@ func (p *placer) unplace(c change, st *step) error {
 		}
 		// What stood here has its own permission bits still; a file made
 		// again for it has none to go by but those of the Worker's file.
-		if st.Out != nil && back.o.ID == st.Out.ID {
+		if was {
 			err = back.within(now.o)
 		} else {
 			err = back.like(now)
