@@ -521,6 +521,30 @@ func TestWhatIsNotFoundGoesAsAnotherCommit(t *testing.T) {
 	}
 }
 
+// The other commit has the second of one that was sent before, for the clock is set
+// back to it, and so it is that one. Not found again it is refused as any other:
+// what goes anew is asked about once.
+func TestWhatGoesAnewIsAskedAboutOnce(t *testing.T) {
+	t.Parallel()
+	e, _ := changed(t)
+	p, pass := e.tried(eightSeconds)
+	p.judge = always(errServerFault)
+	pass(eightSeconds)
+	p.judge = always(configrepo.ErrUnknownCommit)
+	pass(eightSeconds)
+	if l := e.ledger(e.personal); len(p.commits) != 2 || p.commits[0] != p.commits[1] || l.RefusedProposal != nil {
+		t.Fatalf("sent %v, refused %+v", p.commits, l.RefusedProposal)
+	}
+	p.c.at = moved(t, p.c.at, p.at[0].Round(0).Sub(p.c.at.Round(0))-eightSeconds, 0)
+	pass(eightSeconds)
+	if len(p.commits) != 3 || p.commits[2] != p.commits[0] {
+		t.Fatalf("the commit is not the one of before: %v", p.commits)
+	}
+	if e.ledger(e.personal).RefusedProposal == nil {
+		t.Error("it was not found a second time, and is no refusal")
+	}
+}
+
 // savedAndBack has the user of e save notes.md and, after some looks, put back what
 // was there.
 func (e *env) savedAndBack(pass func(time.Duration), looks time.Duration) {
