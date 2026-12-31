@@ -32,6 +32,7 @@ import (
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 	"github.com/heracles-jo/ai-engineering-os/internal/keyfile"
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
+	"github.com/heracles-jo/ai-engineering-os/internal/worker/configsync"
 	"github.com/heracles-jo/ai-engineering-os/internal/workerproto"
 	"github.com/heracles-jo/ai-engineering-os/internal/workertransport"
 )
@@ -215,6 +216,8 @@ func Run(ctx context.Context, o RunOptions) error {
 	// does not make this Worker connect without end (the third review's
 	// B-M12).
 	quick := 0
+	var unpublished configsync.Unpublished
+	var of [3]string // whose it is
 	for {
 		// Read for every stream: a renewal, a pin, trust-server or another
 		// enrollment changes it.
@@ -225,6 +228,10 @@ func Run(ctx context.Context, o RunOptions) error {
 		if err != nil {
 			return err
 		}
+		if now := [...]string{state.Server, state.TenantID, state.WorkerID}; now != of {
+			// Another Control Plane, or another Worker of it, was sent nothing yet.
+			of, unpublished = now, configsync.Unpublished{}
+		}
 		log := o.Logger.With("workerId", state.WorkerID, "server", state.Server, "transport", string(attempt))
 		w := &session{
 			transport: attempt,
@@ -234,8 +241,8 @@ func Run(ctx context.Context, o RunOptions) error {
 			stateDir: dir,
 			ctx:      ctx,
 			syncDir:  o.SyncDir,
-			syncWait: o.SyncInterval,
-			version:  o.Version,
+			syncWait: o.SyncInterval, unpublished: unpublished,
+			version: o.Version,
 		}
 		if !o.Now().Before(cert.NotAfter) {
 			return ErrCertificateExpired
@@ -388,6 +395,8 @@ type session struct {
 	stateDir string
 	syncDir  string
 	syncWait time.Duration
+	// unpublished outlives the stream: one at a time uses it.
+	unpublished configsync.Unpublished
 	// peerPin is the pin of the certificate the gateway presented on the
 	// connection that carries this stream, read from the stream itself
 	// once the gateway answered Hello. It does not change while the stream
@@ -643,7 +652,7 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 						following = make(chan struct{})
 						go func() {
 							defer close(following)
-							followConfig(ctx, conn, scope, s.stateDir, s.syncDir, s.syncWait, s.log)
+							followConfig(ctx, conn, scope, s.stateDir, s.syncDir, s.syncWait, s.unpublished, s.log)
 						}()
 					}
 				}

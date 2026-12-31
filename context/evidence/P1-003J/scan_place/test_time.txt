@@ -1,0 +1,79 @@
+After the first review: 4ea8d2c against the code after it, both started at the same moment.
+
+Linux (Mac 1, the image of the Compose stack), with the integration tests, each with a database of its own, without TestBackupRestore:
+round 1  load 32.65 45.61 53.03  4ea8d2c 103 s (173 passed)  after 111 s (179 passed)  ratio 1.08
+round 2  load 27.59 39.52 49.66  4ea8d2c 80 s (173 passed)  after 88 s (179 passed)  ratio 1.10
+round 3  load 21.16 33.54 46.24  4ea8d2c 83 s (173 passed)  after 93 s (179 passed)  ratio 1.12
+
+macOS (Mac 2), without a database, while others worked on it:
+round 1  4ea8d2c 419.69 s (processors 171 s)  after 458.32 s (processors 199 s)  ratio 1.09
+round 2  4ea8d2c 247.69 s (processors 117 s)  after 287.46 s (processors 160 s)  ratio 1.16
+
+macOS (Mac 1), without a database, load 26.54 at the start and 43.77 at the end:
+round 1  4ea8d2c 400.98 s (processors 132 s)  after 499.59 s (processors 232 s)  ratio 1.25
+
+Before it:
+The time of internal/configrepo's tests: 7f955e0 against 2d4dea8, both started at the same moment, so that
+whatever else runs on the machine slows both.
+
+Linux (Mac 1, the image of the Compose stack), with the integration tests, each with a database of its own,
+without TestBackupRestore (there is no Docker in the container):
+round 1  load 20.51 20.60 28.84  7f955e0 83 s (155 passed)  2d4dea8 89 s (173 passed)  ratio 1.07
+round 2  load 24.60 22.10 28.56  7f955e0 79 s (155 passed)  2d4dea8 87 s (173 passed)  ratio 1.10
+round 3  load 24.42 22.44 28.02  7f955e0 76 s (155 passed)  2d4dea8 83 s (173 passed)  ratio 1.09
+
+macOS (Mac 1), without a database:
+round 1  7f955e0 144.59 s (processors 94 s)  2d4dea8 166.02 s (processors 119 s)  ratio 1.15
+round 2  7f955e0 142.66 s (processors 94 s)  2d4dea8 163.28 s (processors 118 s)  ratio 1.14
+round 3  7f955e0 143.46 s (processors 94 s)  2d4dea8 164.65 s (processors 120 s)  ratio 1.15
+round 4  7f955e0 143.15 s (processors 94 s)  2d4dea8 165.18 s (processors 121 s)  ratio 1.15
+
+macOS (Mac 2), without a database:
+round 1  7f955e0 200.8 s (processors 118 s)  2d4dea8 224.65 s (processors 144 s)  ratio 1.12
+round 2  7f955e0 124.18 s (processors 82 s)  2d4dea8 138.15 s (processors 101 s)  ratio 1.11
+round 3  7f955e0 84.18 s (processors 58 s)  2d4dea8 97.32 s (processors 75 s)  ratio 1.16
+round 4  7f955e0 82.09 s (processors 57 s)  2d4dea8 98.13 s (processors 79 s)  ratio 1.20
+
+The same Linux run, one after the other (the sum of the tests):
+round 1  7f955e0  114.8 s (155 passed, 0 failed, load 79.42 to 47.69)   2d4dea8  119.5 s (173 passed, 0 failed, load 47.07 to 60.34)   ratio 1.04, the tests that only 2d4dea8 has 11.9 s
+round 2  7f955e0  120.1 s (155 passed, 0 failed, load 58.42 to 39.65)   2d4dea8  143.6 s (173 passed, 0 failed, load 55.62 to 65.57)   ratio 1.20, the tests that only 2d4dea8 has 16.9 s
+round 3  7f955e0   98.8 s (155 passed, 0 failed, load 38.75 to 32.95)   2d4dea8   81.3 s (173 passed, 0 failed, load 32.55 to 21.57)   ratio 0.82, the tests that only 2d4dea8 has 9.4 s
+round 4  7f955e0   61.8 s (155 passed, 0 failed, load 19.31 to 14.22)   2d4dea8   79.7 s (173 passed, 0 failed, load 22.49 to 19.25)   ratio 1.29, the tests that only 2d4dea8 has 8.0 s
+median  7f955e0 106.8 s, 2d4dea8 100.4 s, ratio of the medians 0.94, median of the ratios 1.12; least 61.8 and 79.7 s
+
+
+Before that, in turn, which says less on a machine where others work: the load changes between two runs.
+
+go test ./internal/configrepo on Mac 2, the three versions in turn. Another agent's tests ran on it at times:
+the load is the one at the start (1, 5, 15 minutes). -count=1, no database.
+
+round 1  7f955e0  load 3.61 7.90 6.05       84.7 s
+round 1  6a4fa5e  load 3.22 6.67 5.75      152.0 s
+round 1  f4c38fe  load 5.05 6.31 5.77      113.2 s
+round 2  7f955e0  load 5.98 6.27 5.81       90.1 s
+round 2  6a4fa5e  load 5.02 5.74 5.64      242.2 s
+round 2  f4c38fe  load 17.11 12.43 8.57    106.0 s
+round 3  7f955e0  load 5.81 9.88 8.03       84.3 s
+round 3  6a4fa5e  load 3.21 8.04 7.49      200.6 s
+round 3  f4c38fe  load 13.40 9.77 8.24     202.6 s
+round 4  7f955e0  load 14.79 16.00 19.87   129.5 s, of the processors 40.5 s user and 36.3 s system
+round 4  6a4fa5e  load 6.72 13.31 18.31    151.2 s, of the processors 121.9 s user and 39.6 s system
+round 4  f4c38fe  load 8.57 10.54 16.30    200.1 s, of the processors 70.8 s user and 64.2 s system
+round 5  7f955e0  load 13.75 13.09 16.23   131.3 s, of the processors 49.8 s user and 46.2 s system
+round 5  6a4fa5e  load 11.08 11.86 15.26   258.6 s, of the processors 143.9 s user and 69.4 s system
+round 5  f4c38fe  load 13.37 13.44 15.10    99.4 s, of the processors 50.4 s user and 27.3 s system
+
+round 1, 6a4fa5e against 7f955e0: the 119 tests both have 85 -> 103 s, the new ones 49.0 s
+round 1, f4c38fe against 7f955e0: the 119 tests both have 85 -> 98 s, the new ones 15.5 s
+round 2, 6a4fa5e against 7f955e0: the 119 tests both have 90 -> 137 s, the new ones 105.0 s
+round 2, f4c38fe against 7f955e0: the 119 tests both have 90 -> 90 s, the new ones 15.6 s
+round 3, 6a4fa5e against 7f955e0: the 119 tests both have 84 -> 107 s, the new ones 93.1 s
+round 3, f4c38fe against 7f955e0: the 119 tests both have 84 -> 170 s, the new ones 32.7 s
+
+After 2d4dea8, in turn on Mac 2, while another agent's tests ran:
+round 1  7f955e0  load 5.82 6.12 5.62       94.3 s
+round 1  2d4dea8  load 4.46 5.64 5.48      201.6 s
+round 2  7f955e0  load 16.18 11.47 8.03     94.4 s
+round 2  2d4dea8  load 7.89 10.20 7.91     108.3 s
+round 3  7f955e0  load 6.76 8.68 7.56       84.9 s
+round 3  2d4dea8  load 4.26 7.30 7.13      182.1 s

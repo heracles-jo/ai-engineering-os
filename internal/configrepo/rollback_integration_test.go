@@ -624,9 +624,9 @@ func TestARollbackAnsweredAsAnEarlierOneLeavesNothing(t *testing.T) {
 	// make two commits; and the scan lets nobody through until both are in.
 	var ticks atomic.Int64
 	began := time.Now()
-	f.store.now = func() time.Time { return began.Add(time.Duration(ticks.Add(1)) * time.Second) }
+	still(f.store).now = func() time.Time { return began.Add(time.Duration(ticks.Add(1)) * time.Second) }
 	entered, open := make(chan struct{}, 8), make(chan struct{})
-	f.store.scanner = scannerFunc(func(string) ([]finding, error) {
+	still(f.store).scanner = scannerFunc(func(string) ([]finding, error) {
 		entered <- struct{}{}
 		<-open
 		return nil, nil

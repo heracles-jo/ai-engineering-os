@@ -105,7 +105,10 @@ type Violation struct {
 type Published struct {
 	Revision       *Revision
 	ParentMismatch bool
-	Violations     []Violation
+	// NotFound says that there is no such scope, or that the commit does not
+	// wait any more. Violations says what it is when it is not the latter.
+	NotFound   bool
+	Violations []Violation
 }
 
 // Source is the Control Plane as the Worker's configuration needs it.
@@ -192,6 +195,9 @@ type Options struct {
 	Logger   *slog.Logger
 	// Interval is the time between two looks. Zero means DefaultInterval.
 	Interval time.Duration
+	// Unpublished is what the Syncer before this one remembered. It must have
+	// ended. Nil: there was none.
+	Unpublished Unpublished
 }
 
 // Syncer follows the configuration for one Worker.
@@ -236,9 +242,16 @@ type Syncer struct {
 	// when the same changes on the same revision may be sent again
 	// (ADR-034, decision 5). Another look, for a hint say, applies what
 	// is new but does not send them again before then.
-	failed map[string]failedProposal
-	// retryAfter is that time. New makes it the least interval of Run
-	// (80% of it); only tests that call Once themselves set it to zero.
+	failed Unpublished
+	// handed has the scopes whose failure is one of a connection before, until
+	// a publication is tried here, and resume, when it is not zero, the first
+	// time at which changes that such a failure kept back in the last look may
+	// be sent: Run looks then, and not at the interval after that look.
+	handed map[string]bool
+	resume time.Time
+	// retryAfter is that time, until it lasts (resend.go). New makes it the
+	// least interval of Run (80% of it); only tests that call Once
+	// themselves set it to zero.
 	retryAfter time.Duration
 	// confirmAge is that age. New makes it the quiet time of Run, and Run
 	// sets it to its own; only tests that call Once themselves set it to
@@ -326,6 +339,13 @@ func New(o Options) (*Syncer, error) {
 	if o.Interval <= 0 {
 		o.Interval = DefaultInterval
 	}
+	if o.Unpublished == nil {
+		o.Unpublished = Unpublished{}
+	}
+	handed := map[string]bool{}
+	for scopeID := range o.Unpublished {
+		handed[scopeID] = true
+	}
 	git, err := gitexec.Find()
 	if err != nil {
 		return nil, err
@@ -358,7 +378,7 @@ func New(o Options) (*Syncer, error) {
 	}
 	return &Syncer{o: o, git: git, log: o.Logger, sent: map[string]Report{}, logged: map[string]failure{}, maxBundle: maxBundleBytes, now: time.Now, timing: defaultTiming, glanceLimit: maxScanned,
 		ages: map[string]map[string]pathAge{}, confirmAge: defaultTiming.quiet, groupWait: time.Duration(defaultTiming.deferMost) * defaultTiming.quiet,
-		failed: map[string]failedProposal{}, stalled: map[string]stalledHead{}, retryAfter: o.Interval * 4 / 5}, nil
+		failed: o.Unpublished, handed: handed, stalled: map[string]stalledHead{}, retryAfter: o.Interval * 4 / 5}, nil
 }
 
 // realDir makes dir if it is not there and requires it to be a directory
@@ -390,7 +410,7 @@ func (s *Syncer) Once(ctx context.Context) error {
 	// A look that fails leaves nothing to confirm soon: the interval
 	// tries again.
 	s.unconfirmed, s.ripe, s.alone = false, time.Time{}, time.Time{}
-	s.mismatched, s.mismatchedOn = false, ""
+	s.mismatched, s.mismatchedOn, s.resume = false, "", time.Time{}
 	s.began = s.now()
 	if s.begun != nil {
 		s.begun(s.began)
@@ -679,19 +699,27 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// the rest keeps changing, those alone (settled).
 		sub := lc.only(s.settled(sc.ID, l, lc, current))
 		said := statementOf(l.GitCommit, sub.changes)
-		// Forgotten at its time, or when something else may be sent:
-		// not when nothing may be, for a moment.
-		if f, ok := s.failed[sc.ID]; ok && ((len(sub.changes) > 0 && f.said != said) || !s.began.Before(f.until)) {
+		// Forgotten when something else may be sent, or nothing is left
+		// to: not at its time, and not when nothing may be, for a moment.
+		if (len(sub.changes) > 0 && s.failed[sc.ID].said != said) || (len(lc.changes) == 0 && !lc.moving) {
 			delete(s.failed, sc.ID)
 		}
-		if _, waits := s.failed[sc.ID]; current && len(sub.changes) > 0 && !waits {
+		if current && len(sub.changes) > 0 && s.began.Before(s.failed[sc.ID].until) {
+			s.keptBack(sc.ID)
+		} else if current && len(sub.changes) > 0 {
+			delete(s.handed, sc.ID)
 			became, err := s.publish(ctx, dir, t, r, &l, sub, said, keys)
-			if err != nil && became.ID == "" && ctx.Err() == nil {
+			if errors.Is(err, errLostItsPlace) {
+				s.sendAnew(sc.ID)
+			} else if err != nil && became.ID == "" {
 				// Not sent: the Control Plane could not be reached, or an
-				// operation of this look ran out of its own time (its
-				// deadline, not the Worker's). Not before the interval
-				// again.
-				s.failed[sc.ID] = failedProposal{said: said, until: s.began.Add(s.retryAfter)}
+				// operation of this look ran out of its own time. Not
+				// before the interval again. So it is when ctx is over: that
+				// is the connection's, and the next one's Syncer is handed
+				// this. When the Worker itself ends, nobody is.
+				s.sendLater(sc.ID, said)
+			} else {
+				delete(s.failed, sc.ID)
 			}
 			switch {
 			case err == nil && became.ID != "":
@@ -705,6 +733,8 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 				// The revision the changes became was not applied.
 				current, failed = false, true
 				s.applyFailed(&report, sc.ID, became, err)
+			case errors.Is(err, errLostItsPlace):
+				s.log.Warn("the control plane no longer holds the commit that was sent before; the changes go as another one", "scope", sc.ID)
 			default:
 				s.log.Warn("changes were not published this time", "scope", sc.ID, "errorClass", telemetry.Class(err))
 			}
@@ -1166,14 +1196,6 @@ func (s *Syncer) send(ctx context.Context, report Report) error {
 	return nil
 }
 
-// failedProposal is a publication that failed: the statement of its
-// changes, on the revision they were made on, and when it may be sent
-// again.
-type failedProposal struct {
-	said  string
-	until time.Time
-}
-
 // failure is what the log said of a revision that was not applied: which
 // revision, by which rule, and for a failure that is no judgement of the
 // revision, of which class.
@@ -1240,6 +1262,10 @@ func (l ledger) conflicts() []Conflict {
 	return out
 }
 
+// errLostItsPlace is why a commit that was sent before is not published: the
+// Control Plane does not find it. The changes go as another one (sendAnew).
+var errLostItsPlace = errors.New("configsync: publish: the commit does not wait at the control plane any more")
+
 // publish sends the changes of lc as a commit on the revision l follows
 // and, when the Control Plane made it the next revision, follows that one
 // like any other: fetched from the Control Plane and verified. said is
@@ -1277,10 +1303,16 @@ func (s *Syncer) publish(ctx context.Context, dir string, t tree, r repo, l *led
 	answer, err := s.o.Source.Publish(ctx, l.ScopeID, l.RevisionID, made.bundle)
 	switch {
 	case err != nil:
+		s.notTaken(l.ScopeID)
 		return Revision{}, fmt.Errorf("configsync: publish: %w", err)
 	case answer.Revision != nil:
 		s.log.Info("changes were published", "scope", l.ScopeID, "seq", answer.Revision.Seq, "changes", len(lc.changes))
 		return *answer.Revision, s.advance(ctx, dir, t, r, l, *answer.Revision, keys)
+	case answer.NotFound && s.sentBefore(l.ScopeID):
+		// No refusal: it kept the date it had when it first came, so it can
+		// be the one that has waited longest, and one upload between its own
+		// and this is enough to have it forgotten.
+		return Revision{}, errLostItsPlace
 	case answer.ParentMismatch:
 		// The scope moved on. The next look follows it and tries again:
 		// soon (Run), not at the interval.

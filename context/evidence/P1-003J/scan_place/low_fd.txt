@@ -1,0 +1,6 @@
+=== RUN   TestAGitleaksWithTooFewDescriptorsHidesNothing
+    scanwhole_unix_test.go:47: 16 descriptors: configrepo: the secret scan could not be completed: gitleaks did not finish (exit status 2)
+    scanwhole_unix_test.go:47: 24 descriptors: configrepo: the secret scan could not be completed: 24 of 121 files were not scanned to their end, the first is number 15
+--- PASS: TestAGitleaksWithTooFewDescriptorsHidesNothing (11.25s)
+PASS
+ok  	github.com/heracles-jo/ai-engineering-os/internal/configrepo	11.663s

@@ -80,7 +80,9 @@ var defaultTiming = timing{quiet: 2 * time.Second, glance: time.Second, hint: ti
 // an Awaiter, holds one wait for the heads to move (ADR-034). It looks
 //   - at the interval (±20%; twenty times it while the Control Plane has no
 //     configuration store), counted from the start of the look before,
-//     but not sooner after its end than it took, or the quiet time;
+//     but not sooner after its end than it took, or the quiet time; and
+//     sooner than that where the time ends that a publication which failed
+//     on a connection before is to wait (Syncer.resume);
 //   - when a glance found the directories changed, at once, but not
 //     sooner than the quiet time after the look before;
 //   - when the look before left changes to be confirmed, once they are old
@@ -260,6 +262,9 @@ func (s *Syncer) Run(ctx context.Context) {
 				wait *= 20
 			}
 			next = tm.nextLook(started, last, wait, rand.Float64())
+			if !s.resume.IsZero() {
+				next = earlier(next, later(s.resume, tm.pause(started, last)))
+			}
 			// A publication that met a head that moved on is tried again
 			// on the head as it is then. Made on another revision than the
 			// one before it that met a moved head (the head moved: another
@@ -408,7 +413,13 @@ func spread(d time.Duration, f float64) time.Duration {
 // least the quiet time: one that takes longer than the interval does not
 // make the Worker look all the time.
 func (tm timing) nextLook(started, ended time.Time, wait time.Duration, f float64) time.Time {
-	return later(started.Add(spread(wait, f)), ended.Add(max(tm.quiet, ended.Sub(started))))
+	return later(started.Add(spread(wait, f)), tm.pause(started, ended))
+}
+
+// pause is when a look that nothing but the time calls for may follow at the
+// soonest: one at the interval, or at the end of a wait (Syncer.resume).
+func (tm timing) pause(started, ended time.Time) time.Time {
+	return ended.Add(max(tm.quiet, ended.Sub(started)))
 }
 
 // confirmAt is when changes left to be confirmed may be looked at, a

@@ -172,7 +172,9 @@ func (c *configServer) fail(ctx context.Context, p configrepo.WorkerPeer, scopeI
 	if scopeID != (tenant.ID{}) {
 		attrs = append(attrs, "scopeId", tenant.FormatID(scopeID))
 	}
-	c.gateway.log.Error(what, append(attrs, "errorClass", telemetry.Class(err))...)
+	attrs = append(attrs, "errorClass", telemetry.Class(err))
+	attrs = append(attrs, configrepo.NotScanned(err)...)
+	c.gateway.log.Error(what, attrs...)
 	return status.Error(codes.Unavailable, "the gateway cannot serve the configuration now")
 }
 

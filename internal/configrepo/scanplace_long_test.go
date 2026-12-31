@@ -67,7 +67,7 @@ func TestAFileGitleaksCannotOpenIsNotAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fits := limit - len("/"+scanDirPrefix) - 32 - len("/scan-paths/"+path)
+	fits := limit - len("/"+scanDirPrefix) - 32 - len("/"+scanNamed+"/"+firstPiece+"/"+path)
 	t.Logf("a path may have %d bytes, and the temporary directory %d", limit, fits)
 	// Given through a link, as the short name of a long place.
 	link := func(name string, to string) string {
@@ -103,7 +103,7 @@ func TestAFileGitleaksCannotOpenIsNotAccepted(t *testing.T) {
 		})
 		t.Run("when the start did not look", func(t *testing.T) {
 			s := newRealStore(t)
-			s.scans.dir = long
+			scansIn(s, scanPlace{dir: long, records: s.scans.records})
 			_, err := s.Receive(context.Background(), testKey, "", bytes.NewReader(raw))
 			if !errors.Is(err, ErrScanner) || telemetry.Class(err) != telemetry.CodeScanFailed || strings.Contains(err.Error(), "ppp") {
 				t.Errorf("got %v, want ErrScanner", err)

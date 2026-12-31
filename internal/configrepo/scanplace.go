@@ -38,10 +38,6 @@ const (
 	// layout says this and never a path: that may be one of the revision's.
 	inTemp    = "in the temporary directory (TMPDIR)"
 	inRecords = "in scanner/ of the configuration directory (--config-dir), where they are noted first"
-
-	// The two copies of a revision in its layout.
-	scanNeutral = "scan-neutral"
-	scanPaths   = "scan-paths"
 )
 
 // ownLockWait is how long a check waits for its turn to make a layout:
@@ -141,7 +137,7 @@ func (p scanPlace) longestFits() error {
 	for i := configspec.MaxSegment; i < len(longest); i += configspec.MaxSegment + 1 {
 		longest[i] = '/'
 	}
-	_, err := os.Lstat(filepath.Join(p.dir, newScanDirName(), scanPaths, filepath.FromSlash(string(longest))))
+	_, err := os.Lstat(filepath.Join(p.dir, newScanDirName(), scanNamed, firstPiece, filepath.FromSlash(string(longest))))
 	if err == nil || errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
@@ -388,7 +384,7 @@ func (p scanPlace) left(ctx context.Context, e fs.DirEntry) *layout {
 		}
 		return nil
 	}
-	raw, err := os.ReadFile(record)
+	raw, err := readSmall(record)
 	if err != nil {
 		return nil
 	}

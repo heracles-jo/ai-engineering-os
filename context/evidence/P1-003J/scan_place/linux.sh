@@ -35,7 +35,7 @@ TMP=/tmp:mode=1777,nosuid,nodev
 echo "== a full tmpfs of 2 MiB"
 run -u 501:20 --tmpfs $TMP,size=2m -e AEOS_TEST_SMALL_TMP=1 -e AEOS_TEST_LARGE_TMP=/big --entrypoint /t/product.test $IMAGE -test.v -test.run TestAReallyFull
 echo "== the package's tests of the scan's place, as the Compose user, /tmp a tmpfs"
-run -u 501:20 --tmpfs $TMP,exec --entrypoint /t/product.test $IMAGE -test.run 'Scan|Place|Temporary|Sweep|AStart|Record|ALink|Open|Receive|Gitleaks|Layout|NoSecret|Waiting|Descriptor|TakenName|ItselfIsHeld|NothingIsWritten|TheRoot|TheLockIs|ToldSo|RemoveEmpty'
+run -u 501:20 --tmpfs $TMP,exec --entrypoint /t/product.test $IMAGE -test.run 'Scan|Place|Temporary|Sweep|AStart|Record|ALink|Open|Receive|Gitleaks|Layout|NoSecret|Waiting|Descriptor|TakenName|ItselfIsHeld|NothingIsWritten|TheRoot|TheLockIs|ToldSo|RemoveEmpty|AText|AFile|ARule|ASecret|TheLine|Pieces|TheEnd|Names|NoOrdinary|WhatIsFound|OutOfTime|FailedQuestion|ManySuch|WhatCannot|AWaiting|SameCommitSent|WhatWasChecked'
 root() { run --cap-add CHOWN --cap-add DAC_OVERRIDE -u 0:0 --tmpfs $TMP --entrypoint "/t/$1.test" $IMAGE -test.v -test.run "TestAStartLeavesAnotherUsers|TestAnotherUsersDirectoryIsNotHeld"; }
 echo "== root: another user's directory"; root product
 echo "== the same when nothing looks at the owner: must fail"
@@ -68,7 +68,11 @@ for i in 1 2 3 4 5 none; do
 	[ $i != none ] || { echo SURVIVED; exit 1; }
 	if beside neither; then echo "run $i: no failure"; else echo "run $i: detected"; break; fi
 done
-for depth in 1 15; do
-	echo "== the memory of four scans, $depth directories for each file"
-	run -u 501:20 --tmpfs $TMP -e TMPDIR=/big -e AEOS_TEST_MEMORY_DEPTH=$depth --entrypoint /t/product.test $IMAGE -test.v -test.run TestTheMemoryOfFourScans
+for shape in "1 .md alike" "15 .md alike" "15 .svg alike" "1 .md mixed" "15 .svg mixed"; do
+	echo "== the memory of four scans: directories for each file, the ending of its name, and files alike or the worst mix: $shape"
+	run -u 501:20 --tmpfs $TMP -e TMPDIR=/big -e AEOS_TEST_MEMORY_DEPTH="$shape" --entrypoint /t/product.test $IMAGE -test.v -test.run TestTheMemoryOfFourScans
 done
+echo "== the time of four checks"
+run -u 501:20 --tmpfs $TMP -e AEOS_TEST_TIME=1 --entrypoint /t/product.test $IMAGE -test.v -test.run TestTheTimeOfFourChecks
+echo "== 2,000 files and a gitleaks with 24 descriptors"
+run -u 501:20 --tmpfs $TMP,exec -e AEOS_TEST_DESCRIPTOR_RUNS=20 --entrypoint /t/product.test $IMAGE -test.v -test.run TestManyFilesWithFewDescriptors

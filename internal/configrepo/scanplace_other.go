@@ -19,3 +19,6 @@ func namesAreSafe(fs.FileInfo) bool { return true }
 func openDir(name string) (*os.File, error) { return os.Open(name) }
 
 func isOwn(fs.FileInfo) bool { return true }
+
+// writable does nothing: no mode keeps a directory from being renamed here.
+func writable(string) {}

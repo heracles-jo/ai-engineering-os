@@ -3,10 +3,14 @@ package configrepo
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,28 +32,62 @@ type fakeScanner struct {
 
 const fakeMarker = "ghp_"
 
-func (f *fakeScanner) scan(_ context.Context, dir string) ([]finding, error) {
+// endLine is the last line of a copy, as every scan draws it.
+var endLine = regexp.MustCompile(`^#aeos-end-[a-z]{32}#$`)
+
+func (f *fakeScanner) scan(_ context.Context, dir, _ string) ([]finding, error) {
 	f.calls++
 	if f.err != nil {
 		return nil, f.err
 	}
 	var out []finding
 	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+		if err != nil || !d.Type().IsRegular() {
+			return err // as gitleaks does
 		}
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			return err
 		}
 		for i, line := range strings.Split(string(raw), "\n") {
-			if strings.Contains(line, fakeMarker) {
+			if endLine.MatchString(line) {
+				rel, _ := filepath.Rel(dir, path)
+				out = append(out, finding{Rule: endRule, File: filepath.ToSlash(rel), Line: i + 1})
+			}
+			// A rule that looks at the file's name.
+			if line == "kind: Secret" && strings.HasSuffix(path, ".yaml") {
+				rel, _ := filepath.Rel(dir, path)
+				out = append(out, finding{Rule: "fake-secret", File: filepath.ToSlash(rel), Line: i + 1})
+			}
+			if strings.Contains(line, fakeMarker) || strings.Contains(line, "-----BEGIN PRIVATE KEY") {
 				rel, _ := filepath.Rel(dir, path)
 				out = append(out, finding{Rule: "fake-token", File: filepath.ToSlash(rel), Line: i + 1})
 			}
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrScanner, err)
+	}
+	return out, nil
+}
+
+// passesOver: it looks at every file but the pictures, as gitleaks does.
+func (f *fakeScanner) passesOver(_ context.Context, dir, _ string) ([]string, error) {
+	var out []string
+	there, err := os.ReadDir(dir)
+	names := map[string]bool{}
+	for _, d := range there {
+		// One file where a file system takes them for one name.
+		if folded := strings.ToLower(d.Name()); names[folded] {
+			return nil, fmt.Errorf("two files are called %s", folded)
+		} else {
+			names[folded] = true
+		}
+		if strings.HasSuffix(d.Name(), ".svg") {
+			out = append(out, d.Name())
+		}
+	}
 	return out, err
 }
 
@@ -61,28 +99,108 @@ func newStore(t *testing.T) *Store {
 
 func newStoreWith(t *testing.T, s scanner) *Store {
 	t.Helper()
-	root := t.TempDir()
+	return newStoreOn(t, t.TempDir(), s)
+}
+
+var fakeTried atomic.Bool
+
+// foundGits is the git each PATH has, looked for once: the tests open thousands
+// of stores.
+var foundGits sync.Map
+
+func foundGit(t *testing.T) git {
+	t.Helper()
+	on := os.Getenv("PATH")
+	if g, ok := foundGits.Load(on); ok {
+		return g.(git)
+	}
 	g, err := findGit()
 	if err != nil {
 		t.Fatal(err)
 	}
+	foundGits.Store(on, g)
+	return g
+}
+
+// newStoreOn opens the store at root: another process on it, when one has it
+// open already.
+func newStoreOn(t *testing.T, root string, s scanner) *Store {
+	t.Helper()
 	if err := prepareRoot(root); err != nil {
 		t.Fatal(err)
 	}
-	store, err := open(context.Background(), root, g, s)
+	// The scanner is tried at every start. This one is the tests' own, always the
+	// same, and is tried once.
+	fake, plain := s.(*fakeScanner)
+	plain = plain && fake.err == nil
+	var store *Store
+	var err error
+	if plain && fakeTried.Load() {
+		var scans scanPlace
+		if scans, err = newScanPlace(os.TempDir(), filepath.Join(root, "scanner")); err == nil {
+			scans.sweep(context.Background())
+			store = storeOn(root, foundGit(t), s, scans)
+		}
+	} else if store, err = open(context.Background(), root, foundGit(t), s); err == nil && plain {
+		fakeTried.Store(true)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(store.sweeping.Wait) // before the directory is removed
 	return store
 }
 
-// newRealStore opens a store as the server does: with gitleaks.
+// still is s once the sweep has ended that an upload or a check began in the
+// background. An open store never changes its fields, and so what runs in the
+// background reads them without a lock. A test that changes one of a store that
+// was used waits first.
+func still(s *Store) *Store {
+	s.sweeping.Wait()
+	return s
+}
+
+// scansIn has the scans of s in another place, until back is called.
+func scansIn(s *Store, place scanPlace) (back func()) {
+	was := s.scans
+	still(s).scans = place
+	return func() { still(s).scans = was }
+}
+
+// watched is a scanner that notes which directories it was given.
+type watched struct {
+	scanner
+	looks []string
+	// before, when set, is called before each.
+	before func()
+}
+
+func (w *watched) scan(ctx context.Context, dir, rules string) ([]finding, error) {
+	w.looks = append(w.looks, filepath.Base(dir))
+	if w.before != nil {
+		w.before()
+	}
+	return w.scanner.scan(ctx, dir, rules)
+}
+
+// watch puts one in the store s.
+func watch(s *Store) *watched {
+	w := &watched{scanner: s.scanner}
+	s.scanner = w
+	return w
+}
+
+// newRealStore opens a store that scans with gitleaks, as the server's does.
+// That gitleaks passes the self-test is not asked for every store: the
+// tests that call Open ask it.
 func newRealStore(t *testing.T) *Store {
 	t.Helper()
-	store, err := Open(context.Background(), t.TempDir())
+	store := newStore(t)
+	leaks, err := findGitleaks(filepath.Join(store.root, "scanner"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	store.scanner = leaks
 	return store
 }
 
