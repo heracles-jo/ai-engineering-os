@@ -1,0 +1,224 @@
+Long faults of publications and the eight waiting places (2026-12-31, decision 41).
+The clock is the test's; the store and gitleaks are real. Mac 1: macOS 26.5.2, git 2.56.1. Mac 2: macOS 27.0.1, git 2.54.0. Both were busy with other work.
+
+== The five new tests and two older ones beside them, Mac 2, with the race detector ==
+TestBetweenTheTriesNoGitRuns: 225 looks, 6 tries, git ran 43 times
+--- PASS: TestBetweenTheTriesNoGitRuns (10.76s)
+--- PASS: TestAnotherRevisionBeginsAtTheInterval (10.99s)
+--- PASS: TestTheCommitBeforeIsPublishedAfterAll (4.18s)
+TestTwoFailingWorkersDoNotTakeTurns: 53m0s after the first try Worker 1 looks, and what Worker 2 sent last goes, which waited 15m0s
+TestTwoFailingWorkersDoNotTakeTurns: 56m0s after the first try commit 1 of the person goes, which waited 14m6s
+TestTwoFailingWorkersDoNotTakeTurns: 1h31m0s after the first try commit 2 of the person goes, which waited 49m5s
+TestTwoFailingWorkersDoNotTakeTurns: sent 31 and 23 times; what each sent last went 0 and 1 times, and was gone for 3m0s at most
+--- PASS: TestTwoFailingWorkersDoNotTakeTurns (23.85s)
+TestALongFaultHasTwoPlacesForAWhile/eight_others_wait,_and_came_as_the_first_try_reached_the_store: 2m0s after the first try commit 1 of the others goes, which waited 8s
+TestALongFaultHasTwoPlacesForAWhile/eight_others_wait,_and_came_as_the_first_try_reached_the_store: sent 5 times, as 1 commits, two places for 0s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 53m0s after the first try commit 1 of the others goes, which waited 5m7s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 18 times, as 2 commits, two places for 4m0s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: 53m0s after the first try commit 1 of the others goes, which waited 55m7s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: sent 19 times, as 2 commits, two places for 6m0s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_later: sent 19 times, as 2 commits, two places for 0s
+TestALongFaultHasTwoPlacesForAWhile/six_others_wait,_and_came_before: sent 29 times, as 3 commits, two places for 13m0s
+--- PASS: TestALongFaultHasTwoPlacesForAWhile (0.00s)
+--- PASS: TestALongFaultHasTwoPlacesForAWhile/eight_others_wait,_and_came_as_the_first_try_reached_the_store (14.91s)
+--- PASS: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late (16.42s)
+--- PASS: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before (16.97s)
+--- PASS: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_later (15.77s)
+--- PASS: TestALongFaultHasTwoPlacesForAWhile/six_others_wait,_and_came_before (45.27s)
+--- PASS: TestAFailingWorkerTakesOnePlace (0.00s)
+--- PASS: TestAFailingWorkerTakesOnePlace/the_connection_breaks_after_the_upload (21.64s)
+--- PASS: TestAFailingWorkerTakesOnePlace/the_connection_breaks_before_the_upload (5.58s)
+--- PASS: TestAFailingWorkerTakesOnePlace/the_connection_breaks_never (30.27s)
+--- PASS: TestAFailingWorkerTakesOnePlace/the_connection_breaks_each_minute (28.55s)
+--- PASS: TestAfterAFault (0.00s)
+--- PASS: TestAfterAFault/of_a_minute (3.05s)
+--- PASS: TestAfterAFault/the_network_goes_while_it_is_sent,_and_is_not_steady_when_it_is_back (2.50s)
+--- PASS: TestAfterAFault/twenty_minutes_of_a_git_that_is_killed_on_the_PC (5.57s)
+--- PASS: TestAfterAFault/the_connection_breaks_each_time_it_is_sent (10.92s)
+--- PASS: TestAfterAFault/the_Worker_starts (11.14s)
+--- PASS: TestAfterAFault/the_network_goes_while_it_is_sent (2.14s)
+--- PASS: TestAfterAFault/ten_minutes_without_a_network (1.97s)
+--- PASS: TestAfterAFault/another_file_is_made (10.49s)
+--- PASS: TestAfterAFault/a_file_is_saved (10.25s)
+--- PASS: TestAfterAFault/its_connection_is_a_new_one (6.48s)
+--- PASS: TestAfterAFault/of_twenty_minutes (5.66s)
+
+== The same tests in the Linux container (linux.sh, git 2.49.1), with the whole package ==
+--- PASS: TestTheCommitBeforeIsPublishedAfterAll (1.25s)
+TestBetweenTheTriesNoGitRuns: 225 looks, 6 tries, git ran 43 times
+--- PASS: TestBetweenTheTriesNoGitRuns (4.78s)
+--- PASS: TestAnotherRevisionBeginsAtTheInterval (4.99s)
+TestTwoFailingWorkersDoNotTakeTurns: 53m0s after the first try Worker 1 looks, and what Worker 2 sent last goes, which waited 15m0s
+TestTwoFailingWorkersDoNotTakeTurns: 56m0s after the first try commit 1 of the person goes, which waited 14m6s
+TestTwoFailingWorkersDoNotTakeTurns: 1h31m0s after the first try commit 2 of the person goes, which waited 49m5s
+TestTwoFailingWorkersDoNotTakeTurns: sent 31 and 23 times; what each sent last went 0 and 1 times, and was gone for 3m0s at most
+--- PASS: TestTwoFailingWorkersDoNotTakeTurns (14.66s)
+TestALongFaultHasTwoPlacesForAWhile/eight_others_wait,_and_came_as_the_first_try_reached_the_store: 2m0s after the first try commit 1 of the others goes, which waited 8s
+TestALongFaultHasTwoPlacesForAWhile/eight_others_wait,_and_came_as_the_first_try_reached_the_store: sent 5 times, as 1 commits, two places for 0s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: 53m0s after the first try commit 1 of the others goes, which waited 5m7s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late: sent 18 times, as 2 commits, two places for 4m0s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: 53m0s after the first try commit 1 of the others goes, which waited 55m7s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: sent 19 times, as 2 commits, two places for 6m0s
+TestALongFaultHasTwoPlacesForAWhile/six_others_wait,_and_came_before: sent 29 times, as 3 commits, two places for 13m0s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_later: sent 19 times, as 2 commits, two places for 0s
+--- PASS: TestALongFaultHasTwoPlacesForAWhile (0.00s)
+--- PASS: TestALongFaultHasTwoPlacesForAWhile/eight_others_wait,_and_came_as_the_first_try_reached_the_store (15.89s)
+--- PASS: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late (14.58s)
+--- PASS: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before (16.41s)
+--- PASS: TestALongFaultHasTwoPlacesForAWhile/six_others_wait,_and_came_before (43.56s)
+--- PASS: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_later (16.80s)
+
+== Variants of the code against the new tests, Mac 2 (each through an overlay; the tree was not changed) ==
+caught | each try is another commit | --- FAIL: TestALongFaultHasTwoPlacesForAWhile; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/six_others_wait,_and_came_before; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_l
+caught | another commit after 25 minutes | --- FAIL: TestTwoFailingWorkersDoNotTakeTurns; --- FAIL: TestALongFaultHasTwoPlacesForAWhile; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_later; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/six_others_wait,_and_came_before; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before
+caught | the slowest wait is 20 minutes | --- FAIL: TestTwoFailingWorkersDoNotTakeTurns; --- FAIL: TestALongFaultHasTwoPlacesForAWhile; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_later; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before; --- FAIL: TestALongFaultHas
+caught | no try is the last to be slower: always at the interval | --- FAIL: TestBetweenTheTriesNoGitRuns
+caught | the youngest goes | --- FAIL: TestTwoFailingWorkersDoNotTakeTurns; --- FAIL: TestALongFaultHasTwoPlacesForAWhile; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_later; --- FAIL: TestALongFaultHas
+caught | nine may wait | --- FAIL: TestTwoFailingWorkersDoNotTakeTurns; --- FAIL: TestALongFaultHasTwoPlacesForAWhile; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/eight_others_wait,_and_came_as_the_first_try_reached_the_store; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before
+caught | seven may wait | --- FAIL: TestTwoFailingWorkersDoNotTakeTurns; --- FAIL: TestALongFaultHasTwoPlacesForAWhile; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_as_the_first_try_reached_the_store,_late; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before; --- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_later; --- FAIL: TestALongFaultHas
+caught | what was sent counts only when that commit is the head | --- FAIL: TestTheCommitBeforeIsPublishedAfterAll
+caught | what failed is remembered whatever may be sent | --- FAIL: TestAnotherRevisionBeginsAtTheInterval
+caught | a commit is made at every look | --- FAIL: TestBetweenTheTriesNoGitRuns
+not caught: 0
+
+== The retry rule of main (each try another commit, always at the interval of 8 s) against seven commits of others that came before, Mac 1 ==
+An earlier form of the test, changed for this run: two minutes long, and it goes on when there are more than two places. "FAIL" is what is expected of main's rule.
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: 8s after the first try commit 1 of the other PC goes, which waited 2m8s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: 16s after the first try commit 2 of the other PC goes, which waited 2m15s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: 24s after the first try commit 3 of the other PC goes, which waited 2m22s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: 32s after the first try commit 4 of the other PC goes, which waited 2m29s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: 40s after the first try commit 5 of the other PC goes, which waited 2m36s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: 48s after the first try commit 6 of the other PC goes, which waited 2m43s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: 56s after the first try commit 7 of the other PC goes, which waited 2m50s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: sent 16 times, as 16 commits, two places for 8s
+TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before: 16 commits, and two places for 8s
+--- FAIL: TestALongFaultHasTwoPlacesForAWhile (0.00s)
+--- FAIL: TestALongFaultHasTwoPlacesForAWhile/seven_others_wait,_and_came_before (54.68s)
+
+== More failing Workers of one owner, and nobody else: measured once each, with a test that is not in the repository (below), Mac 2 ==
+A look a minute, 150 minutes. Worker n reaches the store 3n minutes after the first.
+4 Workers: 148 sends, 0 times what a Worker sent last went before its hour, by half hours map[], the youngest had waited 1h0m0s, the longest it was gone 0s
+after the fault all 4 were published in 3m0s
+6 Workers: 222 sends, 1 times what a Worker sent last went before its hour, by half hours map[3:1], the youngest had waited 50m0s, the longest it was gone 0s
+after the fault all 6 were published in 3m0s
+8 Workers: 296 sends, 5 times what a Worker sent last went before its hour, by half hours map[1:1 3:4], the youngest had waited 35m0s, the longest it was gone 0s
+after the fault all 8 were published in 3m0s
+9 Workers: 333 sends, 64 times what a Worker sent last went before its hour, by half hours map[0:1 1:21 2:12 3:17 4:13], the youngest had waited 0s, the longest it was gone 5m0s
+after the fault all 9 were published in 3m0s
+10 Workers: 370 sends, 114 times what a Worker sent last went before its hour, by half hours map[0:2 1:31 2:29 3:25 4:27], the youngest had waited 0s, the longest it was gone 5m0s
+after the fault all 10 were published in 3m0s
+
+== Nine Workers with the retry rule of main, 60 minutes, Mac 1 ==
+Also a look a minute: main asks every 8 s, so this is less than main does.
+9 Workers: 549 sends, 201 times what a Worker sent last went before its hour, by half hours map[0:44 1:151 2:6], the youngest had waited 0s, the longest it was gone 1m0s
+after the fault all 9 were published in 1m0s
+
+== The test of the last two parts ==
+package configsync
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
+)
+
+// Not for the repository: several failing Workers of one owner, and nobody else.
+func TestZZMany(t *testing.T) {
+	n, _ := strconv.Atoi(os.Getenv("MANY"))
+	const every, lasts = time.Minute, 150 * time.Minute
+	one := newEnv(t)
+	one.plane.scopes = []*Scope{one.personal}
+	es := []*env{one}
+	one.mustOnce()
+	for i := 1; i < n; i++ {
+		e := one.peer()
+		e.mustOnce()
+		es = append(es, e)
+	}
+	var c *clock
+	var ps []*tries
+	for i, e := range es {
+		e.write(fmt.Sprintf("personal/n%d.md", i), "x\n")
+		p, _ := e.tried(every)
+		if c == nil {
+			c = p.c
+		}
+		p.c, e.syncer.now = c, c.now
+		ps = append(ps, p)
+	}
+	begins := c.at.Add(every)
+	room := newWaitingRoom(t, c)
+	last, gone := make([]string, n), make([]time.Time, n)
+	var longest time.Duration
+	youngest := time.Hour
+	for i, p := range ps {
+		p.judge = func(bundle []byte) error {
+			if c.at.Before(begins.Add(time.Duration(i) * 3 * time.Minute)) {
+				return errServerFault
+			}
+			last[i] = room.takes(bundle)
+			if !gone[i].IsZero() {
+				longest, gone[i] = max(longest, c.at.Sub(gone[i])), time.Time{}
+			}
+			return errServerFault
+		}
+	}
+	per := map[int]int{}
+	total := 0
+	for c.at.Before(begins.Add(lasts)) {
+		c.pass(every)
+		for _, e := range es {
+			_ = e.syncer.Once(context.Background())
+			room.age()
+			for j := range es {
+				if last[j] != "" && gone[j].IsZero() && !room.waits(last[j]) {
+					gone[j] = c.at
+					old := c.at.Sub(room.came[last[j]])
+					if old < configrepo.StagingTTL-every {
+						total++
+						per[int(c.at.Sub(begins)/(30*time.Minute))]++
+						youngest = min(youngest, old)
+					}
+				}
+			}
+		}
+	}
+	sends := 0
+	for _, p := range ps {
+		sends += len(p.at)
+	}
+	t.Logf("%d Workers: %d sends, %d times what a Worker sent last went before its hour, by half hours %v, the youngest had waited %s, the longest it was gone %s", n, sends, total, per, youngest, longest)
+	for _, p := range ps {
+		p.judge = nil
+	}
+	took := time.Duration(0)
+	for ; took < 30*time.Minute; took += every {
+		if h := one.personal.Head; h != nil && int(h.Seq) >= n {
+			break
+		}
+		c.pass(every)
+		for _, e := range es {
+			_ = e.syncer.Once(context.Background())
+		}
+	}
+	h := one.personal.Head
+	t.Logf("after the fault all %d were published in %s: head %+v", n, took, h)
+	for range 3 {
+		c.pass(every)
+		for _, e := range es {
+			_ = e.syncer.Once(context.Background())
+		}
+	}
+	want := map[string]string{}
+	for i := range es {
+		want[fmt.Sprintf("personal/n%d.md", i)] = "x\n"
+	}
+	for _, e := range es {
+		e.wantFiles(want)
+	}
+}
