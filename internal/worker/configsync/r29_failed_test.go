@@ -39,8 +39,9 @@ const (
 	regression = "a fault this change made, corrected"
 	alsoMain   = "a fault that main has too, corrected"
 	misjudged  = "the walks asked the wrong thing"
-	accepted   = "a limit its owner accepted"
-	newLimit   = "a limit not accepted when it was found"
+	accepted   = "a limit in the words of an owner decision (38, 39 or 42), most of which name no walk"
+	newLimit   = "a limit that no owner decision covers: the walk has it, and is no pass (open29)"
+	closed     = "a limit then, and closed by a rule since"
 	candidate  = "a fault of a draft that was never pushed, corrected"
 	reviewed   = "a fault of the reviewed code, corrected; main was asked of the findings, not of the walk"
 )
@@ -71,9 +72,9 @@ var failed29 = []struct {
 	{"23", []uint64{70073}, "Linux, 7fb3e25e: a marked name that the status does not name and no command ends", []string{regression}},
 	{"23", []uint64{80729}, "Linux, 7fb3e25e: a directory where the revision has a file is shown as what it is", []string{misjudged}},
 	{"23", []uint64{80762, 101019}, "Linux, 3efc8833 and 7fb3e25e: q.md is moved to another case of what waits and saved by a rename: its removal goes alone", []string{regression}},
-	{"23", []uint64{106325, 108170}, "Linux, 3efc8833: q.md is moved over what waits where no look could read it, and saved by a rename", []string{misjudged, accepted}},
+	{"23", []uint64{106325, 108170}, "Linux, 3efc8833: q.md is moved over what waits where no look could read it, and saved by a rename", []string{misjudged, closed}},
 	{"23", []uint64{108999}, "Linux, 3efc8833: a second name that --theirs gave back to the revision's file does not wait", []string{misjudged, accepted}},
-	{"23", []uint64{409369}, "Linux, 3fa99d9a: q.md is moved over what waits by another case, with no look in between", []string{misjudged, accepted}},
+	{"23", []uint64{409369}, "Linux, 3fa99d9a: q.md is moved over what waits by another case, with no look in between", []string{misjudged, closed}},
 
 	{"24", []uint64{1524}, "Linux, b0c4ed92: R24-M1", []string{regression}},
 	{"24", []uint64{196, 234, 269, 700, 742, 767, 795, 803, 931, 1146, 1454, 1709, 1826, 2057, 2145, 2472, 2528, 2577, 2717, 2811, 2849, 3050, 3126, 3243, 3440, 3512, 3519, 3674, 3677}, "Linux, b0c4ed92: M24-1", []string{regression}},
@@ -86,20 +87,21 @@ var failed29 = []struct {
 	{"24", []uint64{1778}, "Linux, draft: another case of the name is to be decided anew after the command", []string{misjudged}},
 	{"24", []uint64{255, 571, 616, 785, 1403, 1444, 1529, 1834, 1948, 2189, 2211, 2336, 2531, 2581, 2603, 3612, 3698, 3891}, "Linux, draft: a new file put at q.md goes out, and that is no removal", []string{misjudged}},
 	{"24", []uint64{5256}, "Linux, draft: what waits is renamed to a wholly different name", []string{misjudged, accepted}},
-	{"24", []uint64{1619}, "Linux, draft: a second name, and the first is renamed before a look", []string{misjudged, newLimit}},
+	{"24", []uint64{1619}, "Linux, draft: a second name, and the first is renamed before a look", []string{misjudged, accepted}},
 	{"24", []uint64{184186038454288}, "macOS, draft: another case of what waits is taken for its second name, and no command ends it", []string{candidate}},
 	{"24", []uint64{705599}, "Linux, 06e4036b: a removal that was decided is asked about again", []string{regression}},
 	{"24", []uint64{705797}, "Linux, 06e4036b: --mine of a name at which a directory is now", []string{misjudged}},
-	{"24", []uint64{706180}, "Linux, 06e4036b: moved out of a directory that nobody can list, below a name of its class", []string{newLimit}},
+	{"24", []uint64{706180}, "Linux, 06e4036b: moved out of a directory that nobody can list, below a name of its class", []string{accepted}},
 	{"24", []uint64{707327}, "Linux, 06e4036b: a second name, another file at the first, and the directory in another case", []string{misjudged, newLimit}},
 	{"24", []uint64{720419}, "macOS, 06e4036b: a removal is asked about, and --mine of it refused", []string{regression}},
 	{"24", []uint64{720481, 720848, 720901, 721524, 721860}, "macOS, 06e4036b: a change that is here in another case is asked about as a removal, and no command ends it", []string{regression}},
 	{"24", []uint64{730172}, "Linux, c20f26b7: what the revision has too is held, and one command more ends it", []string{newLimit}},
-	{"24", []uint64{731922}, "Linux, c20f26b7: the refusal names what does not end it, and what does is there", []string{alsoMain}},
+	{"24", []uint64{731922}, "Linux, c20f26b7: the refusal names what does not end it, and what does is there", []string{alsoMain, newLimit}},
 	{"24", []uint64{732875}, "Linux, c20f26b7: the hold of a command before is taken for what a look has seen, and a removal goes alone", []string{regression}},
 	{"24", []uint64{760865}, "Linux, 26c6e9b1: a directory above a stopped application was removed: the scope waits, and the runbook ends it", []string{misjudged, accepted}},
 	{"24", []uint64{762643}, "Linux, 26c6e9b1: what waited below a decided name is renamed to a wholly different name", []string{misjudged, accepted}},
-	{"24", []uint64{780874, 781291, 781690}, "macOS, 26c6e9b1: a refusal that says which name to give the file first", []string{misjudged, newLimit}},
+	{"24", []uint64{780874}, "macOS, 26c6e9b1: a refusal that says which name to give the file first", []string{misjudged, closed}},
+	{"24", []uint64{781291, 781690}, "macOS, 26c6e9b1: the same, and the refusal stands", []string{misjudged, newLimit}},
 	{"24", []uint64{145866592843621}, "macOS, a draft of another for the removals of owner decision 39, not this one: asked about a file that is here by another case and cannot be read, and no command ends it", []string{candidate}},
 
 	{"25", []uint64{780614}, "Linux, b0c4ed92 and each build since: a second name of a file of the scope waited and is renamed to a wholly different name", []string{misjudged, accepted}},
@@ -112,16 +114,18 @@ var failed29 = []struct {
 	{"25", []uint64{841903, 865460}, "Linux, 27bba67f and b0c4ed92: the same, and no look had seen the directory shut", []string{regression}},
 	{"25", []uint64{866927}, "Linux, 27bba67f, b0c4ed92 and main: the same, and as a look came by its directory was elsewhere and a pipe stood there", []string{alsoMain}},
 	{"25", []uint64{837720}, "Linux, 27bba67f and main: what waits and cannot be read is renamed to a wholly different name", []string{misjudged, accepted}},
-	{"25", []uint64{762280}, "macOS, a draft after 02c7279c: q.md is moved to a name that a command let go of, and that another PC has in another case: main does the same", []string{misjudged, newLimit}},
+	{"25", []uint64{762280}, "macOS, a draft after 02c7279c: q.md is moved to a name that a command let go of, and that another PC has in another case: main does the same", []string{misjudged, accepted}},
 	{"25", []uint64{213582046985284}, "macOS, 559fb34d: a file that waits and its directory both have another case, and --mine says the one and then the other. main takes --mine at once", []string{misjudged, newLimit}},
-	{"25", []uint64{936607}, "Linux, 3d43de80, and bd1012dc, 27bba67f, 523717eb: q.md is moved into a directory that nobody can list, a look cannot write its record, the directory is opened, and another PC has it in another case. The same without the first two, and main does the same: item 20 (2) of owner decision 36, which names the state and no moment", []string{misjudged, accepted}},
+	{"25", []uint64{936607}, "Linux, 3d43de80, and bd1012dc, 27bba67f, 523717eb: q.md is moved into a directory that nobody can list, a look cannot write its record, the directory is opened, and another PC has it in another case. The same without the first two, and main does the same: item 20 (2) of owner decision 36, which names the state and no moment", []string{misjudged, newLimit}},
 	{"25", []uint64{934464}, "Linux, 78d5339f: the walk did not keep what the first of two surveys of a look had found, and a sighting was of that", []string{misjudged}},
 	{"25", []uint64{934601}, "Linux, 78d5339f, and d2b959a0 and main: Q! is moved onto a name that waits, a look is killed before it writes, a command writes the record more than the margin later, and the next Worker takes the file for older than it", []string{alsoMain}},
+	{"25", []uint64{951850}, "macOS, d9e072af: q.md is moved over what waits, another file comes to its name, and the Worker is started anew: its removal goes alone", []string{reviewed}},
+	{"25", []uint64{930096}, "Linux, d9e072af and main: q.md is moved below a name that is a file of the revision in another case, and its removal goes alone", []string{misjudged, newLimit}},
 }
 
 // The steps of failed29, all of them. A walk is what its steps are: if what makes them
 // changes, a number is another walk, and the old way of making them has to stay (steps23).
-const stepsOfFailed29 = "7a06d13ab09dba707212f7dbb58f14aad09503154c87b5b0d906fc1b55b99906"
+const stepsOfFailed29 = "1ea9e1ab44476ad85ec68f675ef6ccfb9b5c73a443b8167813efa52272562630"
 
 func TestTheWalksThatFailedPass(t *testing.T) {
 	t.Parallel()
@@ -164,6 +168,7 @@ func TestTheWalksThatFailedPass(t *testing.T) {
 				if found := w.found; len(found) > 0 {
 					t.Errorf("%s (%s)\n%s", f.what, strings.Join(f.is, "; "), strings.Join(found, "\n"))
 				}
+				w.unaccepted(t)
 			})
 		}
 	}

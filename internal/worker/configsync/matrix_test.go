@@ -298,6 +298,9 @@ type matrixCell struct {
 	// decision 28: the path keeps it, marked).
 	stagingMade map[string]bool
 	into28      string
+	// open is what the outcome has that no decision covers and that is not
+	// judged a fault: counted and said by the test, and no pass.
+	open string
 }
 
 // tampered notes that an outside action changed the staging directory.
@@ -933,6 +936,15 @@ func (res matrixResult) check(run matrixRun) []string {
 			bad = append(bad, fmt.Sprintf("lost %q", c))
 		}
 	}
+	// And what the path held before the application: a revision of its scope
+	// has it, for a file with a change of this PC is not applied over. (What its user does at the path takes its place.)
+	if c := run.op.before; c != "" && !m.acted && !present[c] && !m.gone[c] && res.ledger.GitCommit != matrixTo {
+		if at := res.files[matrixPath]; m.staged && res.ledger.Uncertain[matrixPath].Mine != "" && (m.stagingMade[at] || res.links[matrixPath]) {
+			m.open = "what the path held before is only in the history: another program's file, put in the staging directory while the application was undone, is in its place, marked"
+		} else {
+			bad = append(bad, fmt.Sprintf("lost %q, which the path held before", c))
+		}
+	}
 	if res.files["other.md"] != "o\n" {
 		bad = append(bad, "other.md changed")
 	}
@@ -995,8 +1007,13 @@ func (res matrixResult) check(run matrixRun) []string {
 	decided29 := uncertain && m.second && !m.afterLast
 	switch {
 	case asBefore:
-		// The path's content is not judged; the mark and the record are.
+		// The path's content is the user's last, and what it was before they
+		// began; the mark and the record are judged below.
 	case acted && (decided28 || decided29):
+		// Something is there, where the user left something, and it is somebody's.
+		if (at != run.op.before && at != run.op.then && !m.made[at] && !res.links[matrixPath]) || !there && m.latest != "" {
+			bad = append(bad, fmt.Sprintf("the path holds %q (there %v), which nobody put there; the user's latest was %q", at, there, m.latest))
+		}
 	case acted && (there != (m.latest != "") || (there && at != m.latest)):
 		// I1.
 		bad = append(bad, fmt.Sprintf("the user's latest %q is not at the path, which holds %q (there %v)", m.latest, at, there))
@@ -1107,7 +1124,7 @@ func (res matrixResult) check(run matrixRun) []string {
 		bad = append(bad, "not recorded as applied, and nothing disturbed the application")
 	}
 	if _, left := res.files["z.md"]; left && run.fail == failMid {
-		if _, marked := res.ledger.Uncertain["z.md"]; !marked {
+		if _, marked := res.ledger.Uncertain["z.md"]; !marked || !m.staged {
 			bad = append(bad, "z.md, a file of the revision that failed, is left")
 		}
 	}
@@ -1157,6 +1174,7 @@ type matrixJudged struct {
 	bad             []string
 	inert, errs     []string
 	hung            bool
+	open            string
 }
 
 // judgeMatrix runs the cells, as many at a time as there are processors,
@@ -1205,7 +1223,7 @@ func judgeMatrix(t *testing.T, cells []matrixCellSpec) []matrixJudged {
 					// of the test, they are removed one after another.
 					_ = os.RemoveAll(res.cell.dir)
 					_ = os.RemoveAll(res.cell.state)
-					done <- matrixJudged{res.trace, res.recTrace, res.able, res.recAble, res.disks, bad, res.inert, res.errs, false}
+					done <- matrixJudged{res.trace, res.recTrace, res.able, res.recAble, res.disks, bad, res.inert, res.errs, false, res.cell.open}
 				}()
 				select {
 				case out[i] = <-done:
@@ -1248,7 +1266,9 @@ func TestPlacementInterleavings(t *testing.T) {
 		// they are judged, and not counted as cells that show what they
 		// name.
 		ran, inertRan int
-		inert         = map[string]int{}
+		// open counts the cells whose outcome no decision covers, by what it is.
+		open  = map[string]int{}
+		inert = map[string]int{}
 		// unrun counts the cells counted as inert and not run, by what
 		// does nothing in them; checks are those of them that are run all
 		// the same, and seen how many there were of each action.
@@ -1269,6 +1289,9 @@ func TestPlacementInterleavings(t *testing.T) {
 				continue
 			case len(g.bad) > 0:
 				failed = append(failed, cells[i].name+": "+strings.Join(g.bad, "; ")+fmt.Sprintf(" (the runs returned %q)", g.errs))
+			}
+			if g.open != "" {
+				open[g.open]++
 			}
 			if !counted {
 				continue
@@ -1504,6 +1527,9 @@ func TestPlacementInterleavings(t *testing.T) {
 	// A cell whose injected action did nothing shows nothing of what it
 	// names: it is not counted.
 	cells := ran + unrunCells
+	for what, n := range open {
+		t.Logf("OPEN, accepted by nobody, and no pass: %d cells: %s", n, what)
+	}
 	t.Logf("%d cells counted (every action in them did something); %d more have an action that does nothing, and are not counted", ran-inertRan, inertRan+unrunCells)
 	t.Logf("%d cells: %d were run and judged, %d of them inert (%d of those as a check of the ones not run); %d were not run, their action finding nothing to act on in the run they continue; and the %d runs nobody disturbs were judged", cells, ran, inertRan, len(checks), unrunCells, len(bases))
 	t.Logf("%d of the crashes leave the disk of the one before: each was run, and the actions in the recovery after it only in the recovery after that one", diedBefore)

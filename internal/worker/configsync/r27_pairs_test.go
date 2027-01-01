@@ -621,19 +621,23 @@ func (e *pairs) goesThrough(r *rand.Rand) {
 // judge holds what went out against what the user asked for.
 func (e *pairs) judge() {
 	sent, gone := map[string][]string{}, map[string]bool{} // where each first line went; which paths a revision has no more
+	had, l := map[string]string{}, e.ledger(e.personal)
 	for i := range e.plane.published {
 		files := e.plane.sentFiles(e.t, i)
 		for p, text := range files {
 			line, _, _ := strings.Cut(text, "\n")
-			sent[line] = append(sent[line], p)
+			if sent[line] = append(sent[line], p); strings.HasPrefix(line, "S") && text != had[p] && e.before.Held[p] && l.Held[p] {
+				e.t.Errorf("%s was held before and is held now, and %q went out at it", p, line) // whatever was said of another name
+			}
 		}
+		had = files
 		for _, c := range e.cells {
 			if _, there := files[c.at()]; !there {
 				gone[c.id] = true
 			}
 		}
 	}
-	l, revisions := e.ledger(e.personal), strings.HasSuffix(e.run.does, " the path")
+	revisions := strings.HasSuffix(e.run.does, " the path")
 	for _, c := range e.cells {
 		s := e.was[c.id]
 		linked, was, by := c.other != "none", wordOf(e.before, c.at()), wordOf(e.before, c.by())
@@ -663,8 +667,15 @@ func (e *pairs) judge() {
 		if e.run.next == "" && !revisions && !s.saved && (asked || free && e.run.does != "theirs" && e.run.how == "") && len(sent["S"+c.id+".0"]) == 0 {
 			e.t.Errorf("%+v: S%s.0 did not go out, and nothing is to keep it: %q, held %v, marked %v", c, c.id, l.Why[c.at()], l.Held[c.at()], l.marks(c.at()))
 		}
-		if c.agreed && was != 0 && !s.done && !revisions && gone[c.id] {
+		renamed := free && e.run.next == "rename" && len(sent["S"+c.id+".0"]) > 0
+		if c.agreed && !s.done && !renamed && e.run.does != "takes the path" && gone[c.id] {
 			e.t.Errorf("%+v: the file is gone for the other PCs without a word", c)
+		}
+		// A conflict that no word ended is at an end where this PC and the revision agree.
+		if was&saysConflict != 0 && !s.done && !s.all && !revisions && e.run.does != "theirs" && wordOf(l, c.at())&saysConflict == 0 {
+			if here := fileHoldsOrNone(e.path("personal"), c.at()); here == "" && l.Files[c.at()] != "" || here != "" && l.Files[c.at()] != sha256Hex([]byte(here)) {
+				e.t.Errorf("%+v: the path is in conflict no more without a word, and holds %q", c, here)
+			}
 		}
 		// What waits by the other name waits still, and so does what is at the path.
 		if now := wordOf(l, c.by()); linked && !s.all && by&^now&^saysConflict != 0 {

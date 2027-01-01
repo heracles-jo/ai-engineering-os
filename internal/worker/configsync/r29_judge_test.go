@@ -5,6 +5,7 @@ package configsync
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -541,7 +542,7 @@ func TestTheWalksLetOffASecondNameAHiddenOneAndADirectoryThatCame(t *testing.T) 
 		finds string
 		apart bool
 	}{
-		{"707327: a second name, another file at the first, and the directory has another case", []step29{is("start", "", "", 0), is("ln", "S2!", "d/l.md", 0), is("mv", "Q!", "d/h.md", 0)}, nil, []step29{is("mvdir", "d", "", 0)}, asLink, "", false},
+		{"707327: a second name, another file at the first, and the directory has another case", []step29{is("start", "", "", 0), is("ln", "S2!", "d/l.md", 0), is("mv", "Q!", "d/h.md", 0)}, nil, []step29{is("mvdir", "d", "", 0)}, linkDir, "", false},
 		{"the same, a look saw both names, and the Worker forgets the second", []step29{is("start", "", "", 0), is("ln", "S2!", "d/l.md", 0), look, is("mv", "Q!", "d/h.md", 0)}, forgets("d/l.md"), []step29{is("mvdir", "d", "", 0)}, "", "published: S2! at D/l.md", false},
 		{"706180: from a name where nobody could look into the directory at the one it had", hidden(is("chmod", "D", "", 0o300)), nil, []step29{is("mv", "S2!", "d/h.md/s.md", 0)}, asBelow, "", true},
 		{"the same, and the Worker forgets that the name waits", hidden(is("chmod", "D", "", 0o300)), forgets("d/h.md"), []step29{is("mv", "S2!", "d/h.md/s.md", 0)}, "", "published: S2! at d/h.md/s.md", true},
@@ -576,7 +577,7 @@ func TestTheWalksLetOffASecondNameAHiddenOneAndADirectoryThatCame(t *testing.T) 
 			for range 4 {
 				w.look("", 0)
 			}
-			for _, let := range []string{as38, asLink, asBelow, asTwo, cameDir29} {
+			for _, let := range []string{as38, conflict38, marked38, asLink, linkDir, asBelow, asTwo, cameDir29} {
 				if n := w.counts[let]; n != map[bool]int{true: 1}[let == c.let] {
 					t.Errorf("%d times: %s", n, let)
 				}
@@ -979,5 +980,185 @@ func TestTheWalksWaitAtNoPipeAndMissNone(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// sends has the others get files as a revision of this Worker's, whatever it did, and asks the walk about it.
+func (w *walk29) sends(files map[string]string) {
+	w.plane.published = append(w.plane.published, sent{commit: w.plane.publish(w.personal, files).GitCommit})
+	w.judge(true)
+}
+
+// Why q.md may go to the others without Q!, and that nothing else is let off: each reason of item 20 by its name, those that
+// nobody has accepted among them, and each state that is next to one and is none.
+func TestTheWalksNameWhyAMoveGoesAlone(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	const k, peer = "d/k.md", "PEER\n"
+	// of a peer: the files of start29, with what is named
+	peers := func(files ...string) func(w *walk29) {
+		return func(w *walk29) {
+			w.rev = maps.Clone(w.rev)
+			for i := 0; i < len(files); i += 2 {
+				w.rev[files[i]] = files[i+1]
+			}
+			w.plane.publish(w.personal, w.rev)
+		}
+	}
+	does := func(do, a, b string, n int) func(w *walk29) { return func(w *walk29) { w.step(step29{do, a, b, n}) } }
+	look, moved := does("look", "", "", 0), func(to string) func(w *walk29) { return does("mv", "Q!", to, 0) }
+	type does29 = []func(w *walk29)
+	for _, c := range []struct {
+		name  string
+		cased bool // both names are there only where case tells them apart
+		do    does29
+		as    string // the reason it has, "" where it is a fault
+		free  string // and the name by which it goes out in the end, without a command
+	}{
+		{"another PC's file is at the new name", false, does29{moved("d/n.md"), peers("d/n.md", peer)}, itemConflict, "n.md"},
+		{"a directory has another case in the revision", true, does29{does("mkdir", "D", "", 0), moved("D/q.md")}, itemDir, "n.md"},
+		{"a directory gets another case in the revision", false, does29{does("mkdir", "e", "", 0), moved("e/q.md"), peers("E/k.md", peer)}, lateDir, "n.md"},
+		{"a file is there in another case", true, does29{moved("d/K.md")}, earlyFile, "n.md"},
+		{"a file comes in another case", false, does29{moved("d/n.md"), peers("d/N.md", peer)}, itemFile, "n.md"},
+		{"its directory is a file of the revision in another case", true, does29{moved("K.md/q.md")}, elseCase, "n.md"},
+		{"it cannot be read there", false, does29{moved("n.md"), does("dark", "Q!", "", 0)}, itemDark, ""},
+	} {
+		t.Run(flat(c.name), func(t *testing.T) {
+			t.Parallel()
+			if c.cased && insensitive(t) {
+				t.Skip("the two are one file here")
+			}
+			w := start29(t, false)
+			for _, do := range c.do {
+				do(w)
+			}
+			for range 4 {
+				w.look("", 0)
+			}
+			if sent := w.sentOf(); sent == nil || sent["q.md"] != "" {
+				t.Fatalf("q.md is there for the others: %q\n%s", sent, strings.Join(w.log, "\n"))
+			}
+			if len(w.found) > 0 || w.counts[c.as] != 1 {
+				t.Errorf("found %q, counted %v\n%s", w.found, w.counts, strings.Join(w.log, "\n"))
+			}
+			open := slices.Contains([]string{lateDir, earlyFile, elseCase}, c.as)
+			if t.Run("open", w.unaccepted); open != slices.Contains(open29, c.as) {
+				t.Errorf("%s is open: %v", c.as, !open)
+			}
+			if c.free != "" {
+				must23(t, os.Rename(w.path("personal/"+w.at("Q!")[0]), w.path("personal/"+c.free)))
+				for range 4 {
+					w.look("", 0)
+				}
+				if got := w.sentOf()[c.free]; !strings.Contains(got, "Q!") {
+					t.Errorf("it is not out by its free name: %q", w.sentOf())
+				}
+			}
+		})
+	}
+	gone := map[string]string{"z.md": "z\n", "k.md": "k\n", k: "dk\n"}
+	for _, c := range []struct {
+		name string
+		do   does29
+		as   string // what it is counted as, "" for a fault
+	}{
+		{"to a new name, and nothing says why", does29{moved("n.md")}, ""},
+		{"over what waits", does29{moved("h.md")}, ""},
+		{"over what waits, and the Worker is another", does29{moved("h.md"), does("restart", "", "", 0)}, ""},
+		{"into a directory that nobody can list, the Worker is another and another file waits there", does29{does("chmod", "d", "", 0o300), does("restart", "", "", 0), moved("d/h.md")}, ""},
+		{"over what waits, and --theirs had put it there before a look", does29{func(w *walk29) { w.back = true }, moved("h.md")}, letBack},
+		{"the same, and a look has ended since", does29{func(w *walk29) { w.back = true }, look, moved("h.md")}, ""},
+		{"over what waits, and its user said so of q.md", does29{moved("h.md"), func(w *walk29) { w.free["Q!"] = true }}, "said"},
+		{"its user said so before a look, and it is moved since", does29{func(w *walk29) { w.free["Q!"] = true }, look, moved("h.md")}, ""},
+	} {
+		t.Run("sent all the same, "+flat(c.name), func(t *testing.T) {
+			t.Parallel()
+			w := start29(t, false)
+			for _, do := range c.do {
+				do(w)
+			}
+			w.sends(gone)
+			if fault := slices.ContainsFunc(w.found, func(line string) bool { return kind29(line) == "removed" }); fault != (c.as == "") || c.as == letBack && w.counts[letBack] != 1 {
+				t.Errorf("found %q, counted %v\n%s", w.found, w.counts, strings.Join(w.log, "\n"))
+			}
+		})
+	}
+}
+
+// What waits goes to nobody at the name by which it waits, whatever was said of it at another one; a command that stops or
+// fails did all of what it names or nothing; and what it said is asked about, but where another PC changed that very name.
+func TestTheWalksHoldTheRecordAndTheCommandsToTheirWord(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	waits := func(t *testing.T) (*walk29, map[string]string) {
+		w := start29(t, false)
+		now := w.record()
+		w.was = &now
+		return w, map[string]string{"z.md": "z\n", "q.md": "Q!\n", "k.md": "k\n", "d/k.md": "dk\n"}
+	}
+	finds := func(w *walk29, kind string) {
+		t := w.t
+		t.Helper()
+		if got := slices.ContainsFunc(w.found, func(line string) bool { return kind29(line) == kind }); got != (kind != "") || kind == "" && len(w.found) > 0 {
+			t.Errorf("found %q, and not %q alone", w.found, kind)
+		}
+	}
+	t.Run("at the name that waits", func(t *testing.T) {
+		w, files := waits(t)
+		w.free["S1!"] = true // it was let go of at another name
+		files["h.md"] = "S1!\n"
+		w.sends(files)
+		finds(w, "published what waits")
+	})
+	t.Run("at another name", func(t *testing.T) {
+		w, files := waits(t)
+		w.free["S1!"] = true
+		files["n.md"] = "S1!\n"
+		w.sends(files)
+		finds(w, "")
+	})
+	for _, c := range []struct {
+		name string
+		goes []string // what the record holds no more
+		says []string // what the command says it did
+		err  string
+		all  bool
+		kind string
+	}{
+		{"stopped, and did both", []string{"h.md", "d/h.md"}, nil, stopped29s, false, ""},
+		{"stopped, and did neither", nil, nil, stopped29s, false, ""},
+		{"stopped, and did the half", []string{"h.md"}, nil, stopped29s, false, "half done"},
+		{"stopped, for all that waits", []string{"h.md"}, nil, stopped29s, true, ""},
+		{"failed, and names the half", []string{"h.md"}, []string{"h.md"}, "no", false, "failed"},
+		{"failed, for all that waits", []string{"h.md"}, []string{"h.md"}, "no", true, ""},
+	} {
+		t.Run(flat(c.name), func(t *testing.T) {
+			w, _ := waits(t)
+			was, l := w.record(), w.ledger(w.personal)
+			for _, p := range c.goes {
+				delete(l.Held, p)
+			}
+			must23(t, l.forged(w.recordsOf(w.personal)))
+			w.every = c.all
+			w.after([]string{"h.md", "d/h.md"}, c.says, errors.New(c.err), was, w.linked(), "")
+			finds(w, c.kind)
+		})
+	}
+	for _, c := range []struct {
+		changed string
+		kind    string
+	}{{"z.md", "not told"}, {"H.md", ""}, {"h.md/x.md", ""}, {"", "not told"}} {
+		t.Run(flat("told, and another PC changed "+c.changed), func(t *testing.T) {
+			w, files := waits(t)
+			if c.changed != "" {
+				w.others = map[string]bool{strings.ToLower(c.changed): true}
+			}
+			if !w.touchedByOthers("h.md") {
+				w.told = append(w.told, "h.md")
+			}
+			_ = files
+			w.judge(true)
+			finds(w, c.kind)
+		})
 	}
 }

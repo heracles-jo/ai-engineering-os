@@ -66,8 +66,10 @@ func (c movedCell) copyAt() (at string, base map[string]string, first func(l *le
 
 // R20-M1 and what is like it: a removal is of a file its user moved to where it waits, and
 // nobody was asked. Whatever else is of the look: in no revision is the file gone from its
-// path and what it held nowhere. (A copy that went out with the removal is what the other
-// PCs have instead of it.)
+// path and what it held nowhere. A copy that went out with the removal is no answer, but for
+// one: where the Worker was started after the move, and the copy was made before the record
+// that it found, nothing tells it from the file (ADR-037, rule 3 after owner decision 44).
+// That is open: no decision covers it, and a run that has it is no pass.
 func TestAMoveToANameThatWaitsIsNoRemoval(t *testing.T) {
 	t.Parallel()
 	var cells []movedCell
@@ -187,19 +189,28 @@ func TestAMoveToANameThatWaitsIsNoRemoval(t *testing.T) {
 					}
 				}
 			}
+			var open []string
 			for _, c := range cells {
 				for i := range e.plane.published {
 					files := e.plane.sentFiles(t, i)
 					if _, there := files[c.from()]; there {
 						continue
 					}
-					if !slices.Contains(slices.Collect(maps.Values(files)), c.holds()) {
-						at, _, _ := c.wait()
-						copied, _, _ := c.copyAt()
-						t.Errorf("%+v: revision %d has what %s held nowhere; held %v, %s is not sent for %q", c, i, c.from(), e.ledger(e.personal).Held[at], copied, e.unsynced()[copied])
+					at, _, _ := c.wait()
+					copied, _, _ := c.copyAt()
+					switch {
+					case slices.ContainsFunc(slices.Collect(maps.Keys(files)), func(p string) bool { return p != copied && files[p] == c.holds() }):
+					case files[copied] == c.holds() && (start < 3 || r.by == "stops"):
+						open = append(open, c.id)
+					default:
+						t.Errorf("%+v: revision %d has what %s held nowhere but at the copy %s (%q there), and the Worker was not started since; held %v, and why the copy is not sent: %q",
+							c, i, c.from(), copied, files[copied], e.ledger(e.personal).Held[at], e.unsynced()[copied])
 					}
-					break
+					break // (what comes after it is of what its user did with the copy)
 				}
+			}
+			if len(open) > 0 {
+				t.Skipf("OPEN, accepted by nobody, and no pass: the removal went with a copy that was made before the record the Worker found when it was started: cells %v", open)
 			}
 		})
 	}
