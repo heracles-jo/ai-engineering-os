@@ -13,7 +13,7 @@ import (
 )
 
 // The date of the record, round 26 of the review: where it is made, read and compared there is one rule (ledger.surveyed,
-// writtenAt, before). Each of these failed on 02ab16aa.
+// writtenAt, before). Each of these failed on 02ab16aa, but for one that says so.
 
 // real gives the Syncer the margin that the product has.
 func (r *row23) real() { r.syncer.margin = lookMargin }
@@ -122,6 +122,20 @@ func TestReport26TheClockGoesBackWhileItSurveys(t *testing.T) {
 	}
 }
 
+// Whatever the clocks say of when a survey began, also that it is still to come, its record is this Worker's: the date is
+// before the file was made. One of that very time would be taken for another program's (writtenAt).
+func TestReport26TheDateIsAlwaysBeforeTheMaking(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	must23(t, os.Chmod(dir, 0o700))
+	must23(t, ledger{Version: ledgerVersion}.surveyed(dir, start{at: time.Now().Add(time.Hour)}))
+	date, last, err := writtenAt(dir)
+	must23(t, err)
+	if date.Equal(undated) || !date.Before(last) || last.Sub(date) > time.Minute {
+		t.Errorf("the record is of %v, %v before it was written", date, last.Sub(date))
+	}
+}
+
 // What a command puts back in quiet is a new file, and the command has nothing to write into the record. The next look that
 // is through dates it. Until round 26 the date stayed of before the file, no clock having gone wrong, and its plain
 // rename was asked about after a start.
@@ -167,6 +181,43 @@ func (r *row23) looksLikeTheLastOne() {
 		var err error
 		past.reads, past.last, err = writtenAt(r.recordsOf(r.personal))
 		must23(r.t, err)
+	}
+}
+
+// Another program writes the record while the Worker runs, and its date is none that is known. Nothing of the files says
+// so, and the next look dates it again all the same: else each rename of after the next start would be asked about. (So
+// it was on 02ab16aa as well.)
+func TestReport26AnotherProgramWritesTheRecord(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for name, write := range map[string]func(at string, raw []byte) error{
+		"into the file": func(at string, raw []byte) error { return os.WriteFile(at, raw, 0o600) },
+		"a new file":    func(at string, raw []byte) error { return errors.Join(os.Remove(at), os.WriteFile(at, raw, 0o600)) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.real()
+			r.plane.scopes = []*Scope{r.personal}
+			r.peer("p.md", "P\n")
+			r.looks(3)
+			aStep()
+			dir := r.recordsOf(r.personal)
+			at := filepath.Join(dir, ledgerFile)
+			raw, err := os.ReadFile(at)
+			must23(t, err)
+			must23(t, write(at, raw))
+			aStep()
+			r.looks(1)
+			if date, _, err := writtenAt(dir); err != nil || date.Equal(undated) {
+				t.Errorf("after a look the record is of %v, %v", date, err)
+			}
+			was := r.recordIs()
+			if r.looks(3); r.recordIs() != was {
+				t.Errorf("a look that found nothing wrote the record: %v, and before %v", r.recordIs(), was)
+			}
+			r.plainRename()
+		})
 	}
 }
 
