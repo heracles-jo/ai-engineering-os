@@ -5,6 +5,7 @@ package configsync
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -171,6 +172,51 @@ func TestReport26PutBackByACommand(t *testing.T) {
 				t.Errorf("a look that found nothing wrote the record: %v, and before %v", r.recordIs(), was)
 			}
 			r.plainRename()
+		})
+	}
+}
+
+// Whether the record is to be written again for its date is asked of the survey as it is remembered, and that stays what
+// it was: a file that is saved after the survey and before the question is no file that the survey saw. (Walk 934512.)
+func TestReport26TheQuestionOfTheDateChangesNoMemory(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, then := range []string{"nothing", "saved by a rename", "saved in place"} {
+		t.Run(then, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.real()
+			r.plane.scopes = []*Scope{r.personal}
+			r.peer("p.md", "P\n")
+			r.looks(3)
+			aStep()
+			at := time.Now()
+			aStep()
+			saveByRename(t, r.path("personal/p.md"), "P\n")
+			aStep()
+			r.looks(1)
+			past := r.syncer.last[r.personal.ID][everyName].past
+			past.dated = at // the file was made since, and nothing else
+			saw := maps.Clone(past.ids)
+			if saw["p.md"].all == "" {
+				t.Errorf("that look remembers p.md as %+v", saw["p.md"])
+			}
+			switch then {
+			case "saved by a rename":
+				saveByRename(t, r.path("personal/p.md"), "P 2\n")
+			case "saved in place":
+				r.wr("p.md", "P 2\n")
+			}
+			root, err := os.OpenRoot(r.path("personal"))
+			must23(t, err)
+			defer root.Close()
+			tr := tree{root: root, last: r.syncer.last[r.personal.ID]}
+			if got := tr.outdated(r.ledger(r.personal), past.reads, past.last, time.Now(), lookMargin); got != (then != "saved by a rename") {
+				t.Errorf("to be written again: %v", got)
+			}
+			if !maps.Equal(past.ids, saw) {
+				t.Errorf("the survey saw %+v, and is said to have seen %+v", saw["p.md"], past.ids["p.md"])
+			}
 		})
 	}
 }

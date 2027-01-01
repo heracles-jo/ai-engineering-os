@@ -1256,11 +1256,14 @@ func (t tree) stays(was fileStamp, p string, born map[string]string) bool {
 	return made != "" && was.changed != "" && !sooner(was.changed, made)
 }
 
-// made is when the file was made that this survey found at p, "" where nothing says so.
+// made is when the file was made that this survey found at p, "" where nothing says so, or another file is there by now.
+// To ask it is no look of the survey: what that saw stays as it was (sighted).
 func (t tree) made(p string, born map[string]string) string {
 	if _, asked := born[p]; !asked {
 		born[p] = ""
-		if o, err := t.entry(p); err == nil && o.ID == t.ids[p].id {
+		found := t.ids[p].id
+		t.ids = nil
+		if o, err := t.entry(p); err == nil && o.ID == found {
 			born[p] = o.Born
 		}
 	}
