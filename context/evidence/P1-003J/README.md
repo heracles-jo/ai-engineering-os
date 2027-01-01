@@ -156,6 +156,136 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 리뷰 26차 (`02ab16a`, 2027-01-01)
+
+`02ab16a`에 두 reviewer 모두 **FAIL**이다: Antigravity(R26-M1, R26-M2, R17-M2, R9-M4, low 둘), 새 문맥의 Claude(M26-1, M26-2, M25-2, R9-M4, low 넷). 지적마다의 까닭, 고친 것과 시험은 [ADR-037](../../../docs/adr/ADR-037.md)의 "26차 리뷰의 지적", 장부는 [review_findings.json](review_findings.json)이다. 아래는 구현한 agent의 실행이고 독립 검증이 아니다. **이 수정을 본 reviewer는 아직 없다.**
+
+| commit | 무엇 |
+|---|---|
+| `7a766f7` | 장부의 날짜: 만들기, 읽기, 견주기를 하나씩으로 (R26-M1 = L26-2, 성긴 시각, R26-M2, R26-L2) |
+| `0b7957e` | 시험의 준비 셋과 `go vet` (M26-2, L26-3) |
+| `a36da0b` | `config status`가 막은 규칙을 옮겼다는 말과 함께 보인다 (M26-1, R26-L1) |
+| `2d3bca1` | `7a766f7`이 만든 결함을 고쳤다: 아래의 "걸음이 찾은 것". **제품의 마지막 commit이다** |
+| `6d99d7f`, `54f6092`, `4653f48`, `4605daa` | 시험의 이름(결정 46), 교차 실행의 판정과 값의 시험, 받아들여지지 않은 둘의 시험, 구조 시험의 줄 하나 |
+| `0774585`, `30a5300`, `6c404e8`, `b6f9768` | 시험의 준비 둘(아래의 빨강), 심은 결함이 살아서 더한 줄. **시험의 마지막 commit은 `b6f9768`이다** |
+
+**그 head의 CI (run 53113154882, 첫 시도)는 빨갛다.** 여덟 job 가운데 여섯이 통과했다. 다시 돌리지 않았다.
+
+| job | 실패 | 까닭 |
+|---|---|---|
+| linux (go, web, docs) | `TestDecision44OnlyASurveyDatesTheRecord`의 한 줄 | 시험은 훑기가 시작한 같은 시계 걸음에 파일을 옮겼고 여유를 0으로 두었다. 지움이 나간 것은 제품의 비교에 걸음이 없어서이기도 했다: 제품의 여유 30초에서도 곧바로 만든 사본이 있으면 나갔다 |
+| linux (integration) | `TestAnAnswerGitDoesNotGiveIsNotAMissingCommit`이 `text file busy` | 시험이 쓴 가짜 git을 곧바로 실행했고, 그 사이 다른 시험의 fork가 쓰기 handle을 쥐고 있었다 |
+
+`TestWhatAGlanceSawIsNotReadAgain`은 앞서 부하에서 한 번 빨갰던 것이다. 준비가 실패한 적용을 놓치고 뒤의 판정이 빨개지는 것은 고쳤다. **그 한 번이 왜 실패했는지는 정해지지 않았다.**
+
+### 고치기 전과 뒤
+
+| 무엇 | `02ab16a` | 고친 뒤 |
+|---|---|---|
+| 날짜의 시험(`TestReport26…`)을 제품만 앞의 것으로 | 지적마다의 줄이 실패하고 대조하는 줄은 통과한다 | 모두 통과 |
+| 옮기고 곧바로 사본을 만든다, 여유 30초, 시각을 만지지 않는다, 300번 (Linux) | 묻지 않은 지움 **53** | 0 |
+| CI에서 빨간 그 줄 300번 (Linux) | 3번 실패 | 제품만 고치면 4번(날짜의 판정만이고 나간 지움은 0), 시험의 걸음까지 넣으면 300번 통과 |
+| `text file busy`, 쓰고 곧바로 실행하기 32,000번 (Linux) | 2,135 | 0 |
+| 막은 규칙이 status에 보이는가, 스무 줄 | 14줄 실패(나머지 여섯은 대조하는 줄이다) | 모두 통과 |
+
+### 판정을 바꾼 것 (결정 45 ■ 4)
+
+| 시험 | 앞의 기대 | 지금의 기대 | 까닭 |
+|---|---|---|---|
+| `TestDecision44WhatIsSavedWhileTheWorkerIsOffGoesOut` | 글이 아닌 파일의 status가 `file.moved`이기만 하면 된다 | `file.moved`이고 **`content.not_text`도** 말한다 | M26-1: 앞의 기대가 결함을 붙들고 있었다 |
+| `TestDecision44WhatIsMadeInTheMomentOfTheRecord` | 장부와 같은 걸음에 만든 파일은 묻지 않는다. "한참 앞"은 날짜를 한 시간 뒤로 놓아 만들었다 | macOS는 그대로다. Linux에서는 같은 걸음이면 묻는다. 한 걸음 앞의 줄을 더했고, "한참 앞"은 앞날의 날짜를 쓰지 않는다 | 같은 걸음에서는 앞뒤를 말할 수 없다. look이 놓은 파일의 날짜는 그렇게 되지 않는다(`TestReport26EveryFileThatIsPutHereIsOfBeforeTheDate`). 앞날의 날짜는 이제 모르는 것이다(R26-M1) |
+| `TestDecision44WhoseDateItIs` | 초 단위이고 둘이 같으면 이 Worker의 것이다 | Linux에서는 남의 것이다. 이 Worker의 것은 앞의 초다 | 이 Worker의 날짜는 언제나 만들어진 시각보다 이르다: 따로 둔 줄이 없어졌다 |
+| `TestDecision44OnlyASurveyDatesTheRecord` | - | 기대는 그대로다. 훑기의 시작과 이동 사이에 시계의 한 걸음을 둔다 | 위의 CI |
+| `TestDecision44WhatWasPutHereInTheStepOfTheDate` | - | 기대는 그대로다. 훑기가 두 걸음 뒤에 시작하는 것을 시험의 준비에 넣었다 | 제품이 이제 그렇게 한다 |
+| `TestTheWalksFollowAMoveThatAnotherWorkerSeesFirst`의 두 줄 | - | 기대는 그대로다. 시험이 적는 날짜를 이동보다 한 걸음 뒤로 | 옮긴 것과 같은 걸음의 날짜를 적고 있었다. 그러면 제품은 묻는다. Linux에서 백 번씩: 앞은 600줄 가운데 187줄 실패, 뒤는 0 (`0774585`의 글은 이 수를 287과 700으로 적었다. 상위 시험의 줄까지 센 것이고 틀렸다) |
+| 손으로 만든 장부를 쓰는 시험 모두(`forged`) | - | 기대는 그대로다. 장부를 쓰기 전에 시계의 두 걸음을 둔다. macOS에서는 바뀌는 것이 없다 | 방금 만든 파일과 같은 걸음의 날짜를 적고 있었다: 제품의 훑기는 그렇게 하지 않는다(`starts`). `TestR16NoWordLetsARenamedFileGoUnasked`를 Linux에서 혼자 60번씩: 앞은 55번 실패, 뒤는 0 |
+| 절 M의 `analyse_m.py` | 지움은 모든 이력에서 head에 있다 | 기다리는 것이 있고 새 revision이 오지 않은 열두 이력에서는 묻고 `--mine` 하나로 끝난다 | 결정 44의 보호다: 아래 |
+
+**결정 46이 받아들인 것**은 이름만 바꾸었다: 시험은 `A LIMIT, accepted for a time by owner decision 46`이라고 말하고 여전히 건너뛴다. 통과로 세지 않는다.
+
+### 날짜를 만들고 읽고 견주는 자리 모두 × 시계와 시각
+
+자리를 code에서 모두 찾았다: 만들기 `surveyed`, 읽기 `writtenAt`, 견주기 `before`. 견주는 곳은 셋이다: 기다리는 파일이 건드려졌는가(`touched`), 새 파일이 사본인가(`madeBefore`), 다시 쓸 것인가(`outdated`).
+
+| | 만들기 | 읽기 | 견주기 |
+|---|---|---|---|
+| 시계가 뒤로 간다 | `TestReport26TheClockGoesBackWhileItSurveys`: 0, 1 ns, 10 ms, 1초, 한 시간 | `TestReport26ADateThatIsStillToCome` | 30초 안은 ADR-037의 (g), 넘는 것은 (c): 남는 것 |
+| 같은 걸음 | `TestReport26EveryFileThatIsPutHereIsOfBeforeTheDate`, `TestReport26TheRecordIsWrittenAgainInOneStep` | `TestDecision44WhoseDateItIs` | `TestReport26ACopyMadeInTheStepOfTheDate`: 0, 1 ns, 1 ms, 한 걸음보다 1 ns 적게, 한 걸음 |
+| 초 단위 | 표로만 | `TestDecision44WhoseDateItIs`: 표로만 | `TestReport26WhatIsBeforeTheDate`: 표로만 |
+| 앞날 | - | `TestReport26EveryWayTheDateIsRead` | `TestReport26WhatIsBeforeTheDate` |
+| 읽지 못한다, 말하지 않는다 | `TestDecision44TheDateOfTheRecordCannotBeSet` | `TestReport26EveryWayTheDateIsRead`, `TestDecision44ALookThatCannotAskWhenTheRecordWasMade` | `TestReport26WhatIsBeforeTheDate`: 모르면 먼저가 아니다 |
+
+**찾았고 고치지 않은 것.** 결정 46의 글을 시험의 줄에 대다가 ADR-037의 (f)를 찾았다: 기다리는 이름 위로 옮긴 **뒤에** 같은 내용의 새 파일을 만들고, look이 꼭 하나 지나간 뒤 다시 시작하면 지움이 사본과 함께 묻지 않고 나간다. `02ab16a`도 같다. look이 없었거나 둘이면 묻는다. 시계를 30초 안으로 되돌린 (g)도 그렇다. 둘 다 표에 없고 아무도 받아들이지 않았다. 26차 수정의 중단 규칙(같은 부류가 또 나오면 멈추고 보고한다)에 따라 고치지 않았다. `TestNotAcceptedACopyMadeAfterTheMove`가 `OPEN`이라고 말하고 건너뛴다.
+
+### 여느 일의 물음 수
+
+`TestDecision42OrdinaryWorkAsksNothing`(80칸, 물음 0)과 `TestDecision44TheQuestionsOfOrdinaryWork`(일마다 정확한 수)의 기대를 **한 글자도 바꾸지 않았고**, 두 commit에서 같은 줄이 통과한다: macOS에서 저마다 298 통과, 0 실패, 0 건너뜀(`02ab16a`와 `4329f4d`. 그 뒤의 제품 `2d3bca1`에서는 아래의 전체 실행에 들어 있고 모두 통과했다). 새로 적은 값은 L26-1의 둘이다(한계 29 (파), 규칙 7). 첫째는 25차의 고침이 만들었다(`d9e072a`는 묻지 않는다): `TestReport26WhatWasSavedWhileItWasOffGetsAnotherName`이 이름 하나 1, 셋이 든 directory 3, 지움 1, 기다리는 파일을 건드리지 않았으면 0이라고 고정한다.
+
+### 절 M을 지금의 build로 (L26-4)
+
+새 build 자리에 `a36da0b`, 그리고 마지막 제품 `2d3bca1`로 다시(같은 결과다), main `6393ad4`, 앞 head `bd1012d`. 이력 스물여덟, 실행 252번. 앞의 판정은 reviewer가 본 그 열두 검사에서 실패한다("지움이 head에 있다"). 기다리는 파일(`mine.md`)이 있고 새 revision이 오지 않았으므로 결정 44의 보호가 `b.md`를 묻는다: main의 장부는 날짜를 모르는 것이고(규칙 7), 앞 head의 것에서는 기다리는 파일이 여유 안에 저장되었다(규칙 4). 묻지 않고 나간 것도 두 번 게시된 것도 잃은 것도 없고, `config resolve --personal --mine b.md` 하나로 끝난다. 고친 판정: macOS 252번 모두 기대대로이고 스물여덟 가운데 열둘을 묻는다. 판정에 틀린 결과 넷을 심었고 넷을 모두 말한다. Linux(container의 file system): 252번 모두 기대대로이고 같은 열둘을 묻는다.
+
+### 걸음이 찾은 것: 이 고침이 만든 결함 하나
+
+정해진 걸음을 `a36da0b`의 제품으로 Linux에서 돌리자 934512가 실패했다(930001–936000의 6,000개 가운데 하나. 나머지 6,000개는 제품이 바뀌어 멈추었고 아래에서 처음부터 다시 돌렸다): `the memory`, 훑기 11이 본 파일 셋을 기억이 다르게 말한다.
+
+까닭은 제품의 것이고 `7a766f7`이 만들었다. 장부를 날짜 때문에 다시 쓸지 묻는 일(`outdated`)이 파일의 만들어진 때를 물으면서 **기억해 둔 훑기**에 지금 본 것을 적었다. 그 사이 저장된 파일이면 훑기가 보지 못한 파일을 본 것으로 적는다. `2d3bca1`이 묻는 일에서 적는 것을 뺐다.
+
+| 본 것 | `6c404e8`(앞) | `b6f9768`(뒤) |
+|---|---|---|
+| `TestReport26TheQuestionOfTheDateChangesNoMemory`, 세 줄을 다섯 번 (macOS) | 15 실패 | 15 통과 |
+| 그 물음을 언제나 하게 만든 사본으로 걸음 934401–934600 (macOS) | 200 가운데 59 실패, 모두 `the memory` | 0 실패 |
+| 씨 934512를 혼자 60번 (Linux) | 60 통과 | 60 통과 |
+
+씨 하나를 다시 돌려서는 나오지 않는다: 시각이 걸음의 경계에 놓일 때만 묻는다. 그래서 고쳤다는 근거는 셋째 줄이 아니라 앞의 둘이다. 묻지 않은 지움이 이것으로 나간 이력은 보지 못했다.
+
+### 규칙을 깨 본 것
+
+모은 규칙과 status의 까닭에 결함 열다섯을 하나씩 심어(제품 `a36da0b`) Linux에서 가까운 시험(1,722줄)을 돌렸다.
+
+| 심은 것 | 처음 | 지금 |
+|---|---|---|
+| 시작을 벽시계로만 셈한다, 마지막으로 쓴 때보다 앞선 날짜를 적는다, 앞날의 날짜를 믿는다, 남이 준 날짜를 믿는다, 시계의 걸음을 두지 않는다, 초 단위의 시각을 그대로 견준다, 훑기가 시계를 기다리지 않는다 | 모두 잡혔다 | |
+| 뒤에 만든 revision의 파일이 있어도, 건드린 기다리는 파일이 있어도 다시 쓰지 않는다 | 둘 다 잡혔다 | |
+| 막은 규칙을 말하지 않는다, 규칙만 말하고 있을지 모르는 자리를 말하지 않는다 | 둘 다 잡혔다 | |
+| 장부를 만든 바로 그 시각을 날짜로 준다 | **살았다** | `TestReport26TheDateIsAlwaysBeforeTheMaking`. Linux에서만 결함이다(macOS는 같은 시각도 이 Worker의 것으로 읽는다) |
+| 켜져 있는 동안 남이 쓴 장부를 다시 쓰지 않는다 | **살았다** | `TestReport26AnotherProgramWritesTheRecord`의 둘. `02ab16a`의 제품도 이것은 맞았다 |
+| 없는 이름에 대고 대소문자의 규칙을 말한다 | **살았다** | `TestAnotherCaseOfItsNameIsNoQuestion`에 판정을 더했다(기대를 더한 것이고 바꾼 것이 아니다) |
+| `held`를 막은 규칙으로 말한다 | **살았다** | 살아 있다. 시험 전체를 돌려도 이 줄에 이르는 것이 없다(줄에 닿으면 적는 사본으로 macOS에서 보았다). 그런 이력을 만들지 못했다. 틀려도 status의 낱말 하나이고 나가는 것은 바뀌지 않는다 |
+
+### 돌린 것
+
+제품은 `2d3bca1`, 시험은 `b6f9768`의 것이다. 건너뛴 것은 통과가 아니다.
+
+**빨갰던 것.** 다시 돌려 얻은 초록으로 덮지 않는다. 까닭은 모두 시험의 것이다. 제품의 결함을 말한 빨강은 위의 걸음 하나이고 여기에 다시 적지 않는다.
+
+| 실행 | 빨간 것 | 까닭 |
+|---|---|---|
+| Linux 전체(`54f6092`), macOS의 `^TestR(1\|2[0-2])`(`6d99d7f`) | `TestR15AFunctionThatCannotFailAsksNothingThatCan` | 제품이 새로 부르는 `strconv.ParseInt`를 시험의 목록에 적지 않았다. `4605daa` |
+| Linux 전체(`54f6092`) | `TestTheWalksFollowAMoveThatAnotherWorkerSeesFirst`의 두 줄 | 위의 표. `0774585` |
+| Linux 전체(`6c404e8`): 12,374 통과, 226 건너뜀 | `TestR16NoWordLetsARenamedFileGoUnasked`의 두 줄 | 위의 표(`forged`). `b6f9768` |
+| Linux의 configrepo, gateway(`54f6092`): 44줄 | gitleaks를 쓰는 시험 모두 | container에 gitleaks가 없었다. 넣고 돌린 것이 아래다 |
+
+Linux의 시험 셋(CI의 한 줄, 위의 둘)이 차례로 빨갰던 까닭은 하나다: 이제 제품이 같은 걸음을 앞이라고 치지 않는데, 시험이 제 준비와 날짜를 같은 걸음에 두고 있었다. 장부의 날짜를 시험이 정하는 자리를 모두 찾아 보았고 남은 것은 정한 시각이거나 묻기를 기대하는 것이다.
+
+| 무엇 | 통과 | 실패 | 건너뜀 | |
+|---|---|---|---|---|
+| Linux container(processor 여섯), configsync와 internal/worker, cmd/worker | 12,379 | 0 | 229 | `scripts/go-test.sh`. 명령의 시간은 아래 |
+| Linux container, configrepo, gitexec, gateway, backup, cmd/controlplane (`6c404e8`. 그 뒤 이 package들은 바뀌지 않았다) | 3,187 | 0 | 13 | gitleaks 8.30.1을 넣었다 |
+| macOS(둘째 Mac, processor 셋), configsync를 CI의 여덟 명령으로 | 10,521 | 0 | 649 | 641, 1,996, 1,441, 1,111, 2,003, 1,527, 1,313, 489 |
+| macOS, 같은 일곱 package | 3,480 | 0 | 10 | |
+| macOS, 놓은 파일의 시험(`^TestDecision44WhatWasPutHere`) 40번 | 880 | 0 | 0 | |
+| macOS `-race`, 가까운 시험(`^Test(Decision4[246]\|Report26\|NotAccepted)`) | 796 | 0 | 14 | race 0. **`-race` 전체는 이 제품으로 돌리지 않았다** |
+| 걸음, Linux 930001–942000 | 11,772 | 0 | 228 | 3,000개씩 넷 |
+| 걸음, macOS 950001–952000 | 1,975 | 0 | 25 | |
+| 고치기 전과 뒤의 표에 있는 둘, 300번씩 (Linux) | 300과 300 | 0 | 0 | 묻지 않은 지움 0 |
+
+**Go의 10분에 대어**: 앞의 전체 실행(load 24에서 12로)에서 Linux의 긴 명령 둘은 226초와 324초, 마지막 실행(load 25–35)에서 431초와 435초, 첫 실행(load 40–90)에서 339초와 584초였다. 이 Mac의 다른 일이 시간을 정한다. CI에서 얼마인지는 다음 run이 말한다. 시험에 더한 기다림은 Linux에서만 있고, 손으로 만든 장부 하나에 0.02초다.
+
+**이름마다 한 번**(`b6f9768`): macOS의 여덟 명령에 31, 200, 148, 110, 206, 257, 56, 15, Linux의 둘에 553과 470, 모두 1,023개이고 저마다 정확히 한 명령에 든다. 이름을 이은 것의 sha256은 `840a57cd6151fe0b`로 시작한다.
+
+**하지 않은 것**: 두 Mac의 측정(R9-M4), `-race` 전체, 모든 조합(`AEOS_PAIRS=all`), 이 수정의 CI(push하지 않았다).
+
 ## 리뷰 25차 (`d9e072a`, 2027-01-01)
 
 구현한 agent의 자체 검증이고 **독립 리뷰가 아니다**. 아래의 수정을 본 reviewer는 아직 없고, 여기서 닫은 finding도 없다.
