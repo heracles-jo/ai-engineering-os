@@ -357,6 +357,7 @@ type walk29 struct {
 	counts            map[string]int
 	listed, closed    map[string]bool   // the directories that the last look could list, and those that it could not
 	had               map[string]bool   // the names there were then
+	before            record29          // the record as the last 'add' found it
 	dark              map[uint64]string // what the files hold that cannot be read
 	owed              map[string]uint64 // the files with more than one name, and a command was stopped
 	// what each survey found, all of it, by its number (remembers)
@@ -1030,6 +1031,12 @@ func (w *walk29) moves(b string, any, shut bool) {
 	}
 }
 
+// speaks says whether the record has a word for the name p, in any case.
+func (r record29) speaks(p string) bool {
+	is := func(q string) bool { return strings.EqualFold(p, q) }
+	return slices.ContainsFunc(slices.Collect(maps.Keys(r.Held)), is) || slices.ContainsFunc(slices.Collect(maps.Keys(r.Conflicts)), is) || slices.ContainsFunc(slices.Collect(maps.Keys(r.Uncertain)), is)
+}
+
 func (w *walk29) lets(paths []string, all bool, named map[string]bool) {
 	w.t.Helper()
 	held := w.record().Held
@@ -1051,9 +1058,10 @@ func (w *walk29) lets(paths []string, all bool, named map[string]bool) {
 				case strings.HasPrefix(at, p+"/") && !all && !w.shut(at):
 					w.free[text] = true
 				case all && below(p, at, func(d string) bool { return w.closed[d] && held[d] }): // that directory waits by its own name, and still does
-				case all && strings.HasPrefix(at, p+"/") && w.listed[p] && !below(p, at, func(d string) bool { return w.closed[d] }) && !w.had[at]:
+				case all && strings.HasPrefix(at, p+"/") && w.listed[p] && !below(p, at, func(d string) bool { return w.closed[d] }) && (!w.had[at] || text == "Q!" && !w.before.speaks(at)):
 					// It goes out by itself: it is new in a directory that a look has listed (a second name:
 					// 873975, 880527). In one below that, which the look could not list, it may have been.
+					// And so does q.md, renamed into it, that a look saw there and gave no word (216).
 					w.counts["not asked: it is new in a directory that was listed"]++
 				case all && !w.free[text] && !named[at] && (at == p || strings.HasPrefix(at, p+"/")):
 					w.wrong("unshown", "add --all let go of %s, and %s is there, which nothing showed", p, at)
@@ -1550,7 +1558,7 @@ func (w *walk29) does(s step29) {
 		w.say("add %v %s %d: %v, %v", names, s.b, s.n/100, a.Paths, err)
 		w.every = names == nil
 		let := w.after(asked, a.Paths, err, was, linked, "")
-		w.every = false
+		w.every, w.before = false, was
 		w.lets(let, names == nil, named)
 		for _, p := range let {
 			if p = strings.TrimSuffix(p, "/"); !w.touchedByOthers(p) {

@@ -163,6 +163,11 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 				w.listed = nil
 				w.lets([]string{"h.md"}, true, nil)
 			}, nothing, "unshown: add --all let go of h.md, and h.md/q.md is there"},
+		{"the same, a look saw it there, and a command held it that no look has shown", []step29{is("start", "", "", 0), is("mv", "S1!", "h.md/s.md", 0), is("look", "", "", 0), is("mv", "Q!", "h.md/q.md", 0), is("look", "", "", 0), is("add", "all", "", 0)},
+			func(w *walk29) {
+				w.before = record29{Held: map[string]bool{"H.md/q.md": true}}
+				w.lets([]string{"h.md"}, true, nil)
+			}, nothing, "unshown: add --all let go of h.md, and h.md/q.md is there"},
 		{"a second name in a directory that a look has listed, and 'add --all' of that (873975, 880527)", second,
 			func(w *walk29) {
 				clear(w.free)
