@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -502,32 +501,40 @@ type ScopeStatus struct {
 // decision 2, and what ADR-037 adds to it).
 const Held = whyHeld
 
+// Changing is why a file is not sent that changed while it was read: nobody has anything to put right.
+const Changing = whyMoving
+
 // A reason (ScopeStatus.Unsynced) says one thing or two: the rule that keeps back what is
 // at the path now, and the held name where the file that was there before may be (whyMoved).
 // The one is for the user, who can put the file right; by the other its removal waits, also
 // after a start. So neither is written over the other. No rule has a colon in it (reasonText).
+//
+// It is a type of its own, which a rule (whyHeld and the others, each a string) does not compare with: whoever
+// wants to know the rule asks RuleOf, and whether there is anything that keeps the file back is asked by "". What
+// had compared the whole with a rule no longer saw it once the reason said both (round 27).
+type reason string
 
 // because is the reason that says both, each where there is one.
-func because(rule, at string) string {
+func because(rule, at string) reason {
 	switch {
 	case at == "":
-		return rule
+		return reason(rule)
 	case rule == "":
-		return whyMoved + at
+		return reason(whyMoved + at)
 	}
-	return rule + " " + whyMoved + at
+	return reason(rule + " " + whyMoved + at)
 }
 
 // RuleOf is the rule that the reason why names, "" where it names none.
-func RuleOf(why string) string {
-	rule, _, _ := strings.Cut(why, whyMoved)
+func RuleOf[T ~string](why T) string {
+	rule, _, _ := strings.Cut(string(why), whyMoved)
 	return strings.TrimSuffix(rule, " ")
 }
 
 // MovedTo is the held name of what looks like the file whose removal waits for
 // that reason why (tree.wentTo), "" where why says nothing of that.
-func MovedTo(why string) string {
-	_, at, _ := strings.Cut(why, whyMoved)
+func MovedTo[T ~string](why T) string {
+	_, at, _ := strings.Cut(string(why), whyMoved)
 	return at
 }
 
@@ -564,7 +571,13 @@ func ReadStatus(stateDir string) ([]ScopeStatus, error) {
 		}
 		st.Conflicts, st.Uncertain = l.shown()
 		if l.Kind == "user" {
-			st.Pending, st.Unsynced = l.Pending, maps.Clone(l.Why)
+			st.Pending = l.Pending
+			if len(l.Why) > 0 {
+				st.Unsynced = make(map[string]string, len(l.Why))
+			}
+			for p, why := range l.Why {
+				st.Unsynced[p] = string(why) // (RuleOf and MovedTo read it there too)
+			}
 			// A name that waits, and of which nothing here says so yet: no look has come by since, or it is below
 			// a path that waits ('config add --all' lets go of nothing that is not shown).
 			says := func(p, why string) {

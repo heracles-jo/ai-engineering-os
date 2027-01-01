@@ -56,11 +56,11 @@ func TestR17AKnownNameBelowWhatIsNoDirectory(t *testing.T) {
 	words := []wordOf{
 		{"held", false, false, func(l *ledger, p, _ string) {
 			l.Held = word(l.Held, p)
-			l.Why[p] = whyHeld
+			l.Why[p] = reason(whyHeld)
 		}, func(l ledger, p string) bool { return l.Held[p] }},
 		{"held, never read", false, false, func(l *ledger, p, _ string) {
 			l.Held = word(l.Held, p)
-			l.Why[p] = whyUnsafe
+			l.Why[p] = reason(whyUnsafe)
 		}, func(l ledger, p string) bool { return l.Held[p] }},
 		{"refused", false, false, func(l *ledger, p, _ string) {
 			if l.RefusedFiles == nil {
@@ -164,7 +164,7 @@ func TestR17AKnownNameBelowWhatIsNoDirectory(t *testing.T) {
 				must(err)
 				l := e.ledger(sc)
 				if l.Why == nil {
-					l.Why = map[string]string{}
+					l.Why = map[string]reason{}
 				}
 				for _, c := range cells {
 					e.write(kind+"/"+c.p, c.holds)

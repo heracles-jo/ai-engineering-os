@@ -395,7 +395,7 @@ func TestAnotherCaseOfItsNameWithASecondNameWhereItWaits(t *testing.T) {
 			r.mv("a.md", "A.md")
 			for range 4 {
 				r.looks(1)
-				if l = r.ledger(r.personal); l.Why["a.md"] != whyCase || r.asks("a.md") || r.removes("a.md") || r.sentOf() != nil {
+				if l = r.ledger(r.personal); l.Why["a.md"] != reason(whyCase) || r.asks("a.md") || r.removes("a.md") || r.sentOf() != nil {
 					t.Fatalf("%s; why %q; sent %q", r.statusLines(), l.Why["a.md"], r.sentOf())
 				}
 			}

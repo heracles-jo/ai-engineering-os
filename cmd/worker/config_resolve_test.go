@@ -137,6 +137,7 @@ func TestConfigResolveScopeFlags(t *testing.T) {
 // each command does with it. It does not say that the file was moved: on a file system
 // that gives the number of a deleted file to the next one, a new file looks the same.
 // Where a rule keeps back what is at the name now, that rule is named first: the user can put it right (M26-1 in round 26).
+// One that was being written there is nothing to put right (R27-M1).
 // A path that a look asks about says so too where the record names no reason: a new file
 // is at the name, and waits with it.
 func TestTheStatusOfAFileThatIsGone(t *testing.T) {
@@ -145,12 +146,13 @@ func TestTheStatusOfAFileThatIsGone(t *testing.T) {
 	gone := configsync.Conflict{Path: "q.md", Base: q, Theirs: q}
 	here := configsync.Conflict{Path: "r.md", Base: q, Mine: strings.Repeat("b", 64), Theirs: q}
 	describeChanges(&out, []configsync.ScopeStatus{{Name: configsync.ScopePersonal, Unsynced: map[string]string{
-		"h/q.md": configsync.Held, "p.md": "file.moved:h/q.md", "q.md": "file.moved:h/q.md", "o.md": "content.not_text file.moved:h/q.md", "n.md": "content.not_text",
+		"h/q.md": configsync.Held, "p.md": "file.moved:h/q.md", "q.md": "file.moved:h/q.md", "o.md": "content.not_text file.moved:h/q.md", "n.md": "content.not_text", "m.md": "file.changing file.moved:h/q.md",
 	}, Conflicts: []configsync.Conflict{gone, here}, Uncertain: []configsync.UncertainPath{{Path: "q.md", Asked: true}, {Path: "r.md", Asked: true}}},
 		{Name: configsync.ScopeShared, Conflicts: []configsync.Conflict{gone}, Uncertain: []configsync.UncertainPath{{Path: "q.md"}}}})
 	want := "  uncertain, in personal: q.md (no file here, the configuration has one)\n" +
 		"  uncertain, in personal: r.md (this PC holds something else than the configuration has)\n" +
 		"  not sent: h/q.md (held back; 'config add' publishes it)\n" +
+		"  not sent: m.md (file.changing: what is here now changed while it was read, and is read again at the next look. And the file that was at this name may now be at or in h/q.md, which waits or cannot be listed: it is removed on the other PCs only together with a new file that holds the same, or when you say so)\n" +
 		"  not sent: n.md (content.not_text)\n" +
 		"  not sent: o.md (content.not_text: what is here now is not sent until that is put right. And the file that was at this name may now be at or in h/q.md, which waits or cannot be listed: it is removed on the other PCs only together with a new file that holds the same, or when you say so)\n" +
 		"  not sent: p.md (the file that was at this name may now be at or in h/q.md, which waits or cannot be listed: it is removed on the other PCs only together with a new file that holds the same, or when you say so. If something is here now, it is sent as ever, where the rules take it)\n" +

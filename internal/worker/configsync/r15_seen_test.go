@@ -206,7 +206,7 @@ func TestR15AHeldDirectoryIsWhatIsInIt(t *testing.T) {
 			if how == "one in it not listed at first" {
 				was = "d/sub"
 			}
-			want := map[string]string{was: whyCase, "d/local.md": whyHeld, "d/sub/x.md": whyHeld}
+			want := map[string]reason{was: reason(whyCase), "d/local.md": reason(whyHeld), "d/sub/x.md": reason(whyHeld)}
 			if got := slices.Sorted(maps.Keys(l.Held)); !slices.Equal(got, slices.Sorted(maps.Keys(want))) {
 				t.Errorf("held %v", got)
 			}
@@ -378,7 +378,7 @@ func TestR15AFileRemovedThereIsHeldUnderEitherSpelling(t *testing.T) {
 						t.Errorf("the other PC has %v", got)
 					}
 					e.holds("personal/"+k, holds)
-					if l := e.ledger(e.personal); !maps.Equal(l.Held, map[string]bool{k: true}) || l.Why[k] != whyHeld {
+					if l := e.ledger(e.personal); !maps.Equal(l.Held, map[string]bool{k: true}) || l.Why[k] != reason(whyHeld) {
 						t.Errorf("held %v, and the status says %v", l.Held, l.Why)
 					}
 				})
@@ -396,7 +396,7 @@ func TestR15ARenameThatDoesNotFitRemovesNothing(t *testing.T) {
 		holds[fmt.Sprintf("f%04d.md", i)] = true
 	}
 	changes := map[string]string{"z.md": absent, "z.MD": "1"}
-	got := fitting(holds, changes, map[string][]need{"z.md": {{[]string{"z.MD"}, whyCase}}}, func(p string) bool { return p == "z.MD" })
+	got := fitting(holds, changes, map[string][]need{"z.md": {{[]string{"z.MD"}, reason(whyCase)}}}, func(p string) bool { return p == "z.MD" })
 	if got["z.md"] == "" || got["z.MD"] == "" || len(got) != 2 {
 		t.Errorf("left out %v", got)
 	}
@@ -526,10 +526,10 @@ func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 		say    func(l *ledger, self string)
 	}{
 		{"held", "", func(l *ledger, _ string) {
-			l.Held, l.Why = map[string]bool{p: true}, map[string]string{p: whyHeld}
+			l.Held, l.Why = map[string]bool{p: true}, map[string]reason{p: reason(whyHeld)}
 		}},
 		{"held, never seen", "", func(l *ledger, _ string) {
-			l.Held, l.Why = map[string]bool{p: true}, map[string]string{p: whyUnsafe}
+			l.Held, l.Why = map[string]bool{p: true}, map[string]reason{p: reason(whyUnsafe)}
 		}},
 		{"conflict, removed there", "", func(l *ledger, _ string) {
 			l.Conflicts = map[string]conflict{p: {Base: sha256Hex([]byte("b")), Mine: mine}}
@@ -646,7 +646,7 @@ func TestR15WhatStandsAtANameTheRecordKnows(t *testing.T) {
 					}
 				}
 				for q, why := range l.Why {
-					got = append(got, q+": "+why)
+					got = append(got, q+": "+string(why))
 				}
 				slices.Sort(got)
 				if got := strings.Join(got, "; "); got != want[w.name][i] {

@@ -88,7 +88,7 @@ func TestR19AFileRemovedElsewhereIsHeldWhateverHidesIt(t *testing.T) {
 					}
 					e.plane.publish(e.personal, without)
 					e.looks(3)
-					if l := e.ledger(e.personal); !l.Held[p] || l.Why[p] != whyUnsafe {
+					if l := e.ledger(e.personal); !l.Held[p] || l.Why[p] != reason(whyUnsafe) {
 						t.Errorf("while it cannot be seen: held %v, the status %q", l.Held[p], l.Why[p])
 					}
 					// It is not in the revision, and is not to be sent.
@@ -156,7 +156,7 @@ func TestR19AFileRemovedElsewhereIsHeldWhateverHidesIt(t *testing.T) {
 					if got := fileHoldsOrNone(d, "w.md"); got != holds {
 						t.Errorf("it holds %q here, not %q", got, holds)
 					}
-					if l.Held[p] != stays || (l.Why[p] == whyHeld) != stays || !stays && l.Why[p] != "" {
+					if l.Held[p] != stays || (l.Why[p] == reason(whyHeld)) != stays || !stays && l.Why[p] != "" {
 						t.Errorf("held %v, the status %q; it is there: %v", l.Held[p], l.Why[p], stays)
 					}
 				})

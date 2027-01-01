@@ -160,7 +160,7 @@ type ledger struct {
 	// rule each file not sent breaks, by path.
 	Pending  int               `json:"pending,omitempty"`
 	Unsynced int               `json:"unsynced,omitempty"`
-	Why      map[string]string `json:"why,omitempty"`
+	Why      map[string]reason `json:"why,omitempty"`
 }
 
 // conflict is one file that was changed here and in the scope. Each of

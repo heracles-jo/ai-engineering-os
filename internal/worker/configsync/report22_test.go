@@ -418,7 +418,7 @@ func TestReport22SettledIsAllOfIt(t *testing.T) {
 	t.Parallel()
 	with := map[string]bool{"h.md": true, "o.md": true}
 	of := map[string]conflict{"h.md": {}, "o.md": {}}
-	l := ledger{Held: maps.Clone(with), Unplaced: maps.Clone(with), Conflicts: maps.Clone(of), Uncertain: maps.Clone(of), Why: map[string]string{"h.md": whyHeld, "o.md": whyHeld}}
+	l := ledger{Held: maps.Clone(with), Unplaced: maps.Clone(with), Conflicts: maps.Clone(of), Uncertain: maps.Clone(of), Why: map[string]reason{"h.md": reason(whyHeld), "o.md": reason(whyHeld)}}
 	l.settled("h.md")
 	for word, has := range map[string]map[string]bool{"held": l.Held, "unplaced": l.Unplaced, "in conflict": keys(l.Conflicts), "uncertain": keys(l.Uncertain), "why": keys(l.Why)} {
 		if !maps.Equal(has, map[string]bool{"o.md": true}) {

@@ -504,7 +504,11 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 				} else if rule == "" {
 					why += ". If something is here now, it is sent as ever, where the rules take it"
 				}
-				if rule != "" { // first: it is what the user can put right
+				switch rule { // first: it is what the user can put right
+				case "":
+				case configsync.Changing: // but for this one, which ends by itself
+					why = fmt.Sprintf("%s: what is here now changed while it was read, and is read again at the next look. And %s", rule, why)
+				default:
 					why = fmt.Sprintf("%s: what is here now is not sent until that is put right. And %s", rule, why)
 				}
 			}

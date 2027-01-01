@@ -31,7 +31,7 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 	record := func(w *walk29, change func(l *ledger)) {
 		l := w.ledger(w.personal)
 		if l.Why == nil {
-			l.Why = map[string]string{}
+			l.Why = map[string]reason{}
 		}
 		if l.Held == nil {
 			l.Held = map[string]bool{}
@@ -54,7 +54,7 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 	// The record says that p waits since before the last look: what came there in between is
 	// not asked about, and a removal that was seen with it goes alone.
 	longHeld := func(p string) func(w *walk29) {
-		return func(w *walk29) { record(w, func(l *ledger) { l.Held[p], l.Why[p] = true, whyHeld }) }
+		return func(w *walk29) { record(w, func(l *ledger) { l.Held[p], l.Why[p] = true, reason(whyHeld) }) }
 	}
 	// What these histories begin with is that a name waits by another case of it.
 	apart := []string{"another case of one", "marked name", "a word of its own", "held itself", "(1145)", "(1778)", "(5256)", "(60935)", "(108999)"}
@@ -90,7 +90,7 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 			delete(l.Uncertain, "q.md")
 			delete(l.Why, "q.md")
 			for p := range l.Held { // and nothing came since that may be it
-				l.Why[p] = whyHeld
+				l.Why[p] = reason(whyHeld)
 			}
 		})
 	}

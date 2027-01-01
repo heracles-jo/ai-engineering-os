@@ -476,7 +476,7 @@ func TestR25TheFileThatIsReadIsTheOneThatWasAskedOf(t *testing.T) {
 				t.Fatal("the step is not reached: the test does not run what it names")
 			}
 			l := e.ledger(e.personal)
-			if step == "read" && l.Why["k.md"] != whyMoving {
+			if step == "read" && l.Why["k.md"] != reason(whyMoving) {
 				t.Errorf("the look that read another file says %v", l.Why)
 			}
 			if r := e.last(e.personal); step == "merge" && r.Reason != "apply.changed_meanwhile" {

@@ -102,7 +102,7 @@ func (l ledger) words() words {
 				continue
 			}
 			out.names[fold(p)] = append(out.names[fold(p)], p)
-			out.listed[p] = !l.marks(p) && l.Why[p] == whyCase
+			out.listed[p] = !l.marks(p) && RuleOf(l.Why[p]) == whyCase
 		}
 	}
 	return out
@@ -253,7 +253,7 @@ func (l ledger) lastFound(p string) string {
 	if c, waits := l.Uncertain[p]; waits {
 		return c.Mine
 	}
-	if why := l.Why[p]; why == whyUnsafe || why == whyCase { // the latter: a directory is there
+	if rule := RuleOf(l.Why[p]); rule == whyUnsafe || rule == whyCase { // the latter: a directory is there
 		return unsafe
 	}
 	return l.Conflicts[p].Mine

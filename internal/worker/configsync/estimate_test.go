@@ -87,7 +87,7 @@ func TestWhatSurveyTakesByTheSizeOfARevision(t *testing.T) {
 			e.looks(1)
 			// What the look that found them takes.
 			l := e.ledger(e.personal)
-			why := map[string]string{}
+			why := map[string]reason{}
 			for _, p := range c.tooBig {
 				why[p] = "tree.too_large"
 			}

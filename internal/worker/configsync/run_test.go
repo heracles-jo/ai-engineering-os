@@ -919,10 +919,10 @@ func TestTheAgeOfChanges(t *testing.T) {
 	c := e.clocked(10 * time.Second)
 	const scope = "scope"
 	at := func(digest string) local {
-		return local{changes: map[string]string{"notes.md": digest}, unsynced: map[string]string{}}
+		return local{changes: map[string]string{"notes.md": digest}, unsynced: map[string]reason{}}
 	}
-	moving := local{changes: map[string]string{}, unsynced: map[string]string{"notes.md": whyMoving}}
-	none := local{changes: map[string]string{}, unsynced: map[string]string{}}
+	moving := local{changes: map[string]string{}, unsynced: map[string]reason{"notes.md": reason(whyMoving)}}
+	none := local{changes: map[string]string{}, unsynced: map[string]reason{}}
 	first := c.at
 	steps := []struct {
 		what    string
@@ -997,9 +997,9 @@ func TestTheAgeOfChanges(t *testing.T) {
 func TestWhatIsRipeMayGoAlone(t *testing.T) {
 	t.Parallel()
 	look := func(s *Syncer, l ledger, changes map[string]string, moving ...string) []string {
-		lc := local{changes: changes, unsynced: map[string]string{}}
+		lc := local{changes: changes, unsynced: map[string]reason{}}
 		for _, p := range moving {
-			lc.unsynced[p] = whyMoving
+			lc.unsynced[p] = reason(whyMoving)
 		}
 		// A look of its own, as Once numbers them.
 		s.look = looks.Add(1)

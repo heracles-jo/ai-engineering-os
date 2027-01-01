@@ -34,7 +34,7 @@ func TestR16NoWordLetsARenamedFileGoUnasked(t *testing.T) {
 		{"conflict, removed there", "", func(l *ledger, p, _ string) {
 			l.Conflicts[p] = conflict{Base: sha256Hex([]byte("b")), Mine: mine}
 		}},
-		{"held", "", func(l *ledger, p, _ string) { l.Held[p], l.Why[p] = true, whyHeld }},
+		{"held", "", func(l *ledger, p, _ string) { l.Held[p], l.Why[p] = true, reason(whyHeld) }},
 		{"refused", "", func(l *ledger, p, _ string) {
 			l.RefusedFiles[p] = refusedFile{SHA256: mine, Rule: "content.secret"}
 		}},
@@ -89,7 +89,7 @@ func TestR16NoWordLetsARenamedFileGoUnasked(t *testing.T) {
 			}
 			l := e.ledger(sc)
 			l.Conflicts, l.Uncertain, l.RefusedFiles = map[string]conflict{}, map[string]conflict{}, map[string]refusedFile{}
-			l.Held, l.Unplaced, l.Why = map[string]bool{}, map[string]bool{}, map[string]string{}
+			l.Held, l.Unplaced, l.Why = map[string]bool{}, map[string]bool{}, map[string]reason{}
 			next := maps.Clone(files)
 			next["z.md"] = "z2\n"
 			for i, c := range cells {

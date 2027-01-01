@@ -243,7 +243,7 @@ func TestR26WhoWaitsIsAskedOfEveryName(t *testing.T) {
 			return err == nil && info.Mode().IsRegular() && files[p] == "" && !strings.HasPrefix(p, "l/")
 		})
 		word := func() string { return names[r.IntN(len(names))] }
-		l := ledger{Held: map[string]bool{word(): true, word(): true}, Conflicts: map[string]conflict{word(): {}}, Uncertain: map[string]conflict{word(): {}}, Why: map[string]string{}}
+		l := ledger{Held: map[string]bool{word(): true, word(): true}, Conflicts: map[string]conflict{word(): {}}, Uncertain: map[string]conflict{word(): {}}, Why: map[string]reason{}}
 		if both {
 			l.Held["a/f"] = true
 		}

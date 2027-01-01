@@ -525,13 +525,13 @@ func (w *walk29) aWhollyDifferentName() (names map[string]name29) {
 
 // speaksOf says that something waits by p, or by another case of it, or by a directory above in
 // any case, but for one of that very name that a look has listed: what comes there later is
-// as any new file.
+// as any new file. That it was listed is a rule (RuleOf), whatever else the reason says (R27-M2).
 func (w *walk29) speaksOf(p string) bool {
 	waits, _ := w.shown()
 	why, rec := w.statusOf(w.personal).Unsynced, w.record()
 	for q := range waits {
 		for _, at := range upTo(p) {
-			if strings.EqualFold(q, at) && !w.bothChanged(q) && (q != at || at == p || rec.Uncertain[q] != nil || why[q] != whyCase) {
+			if strings.EqualFold(q, at) && !w.bothChanged(q) && (q != at || at == p || rec.Uncertain[q] != nil || RuleOf(why[q]) != whyCase) {
 				return true
 			}
 		}
@@ -746,7 +746,7 @@ func (w *walk29) shown() (waits, named map[string]bool) {
 		waits[c.Path], named[c.Path] = true, true
 	}
 	for p, why := range st.Unsynced {
-		if named[p] = true; why == "held" {
+		if named[p] = true; RuleOf(why) == whyHeld {
 			waits[p] = true
 		}
 	}
@@ -954,7 +954,7 @@ func (w *walk29) look(how string, n int) {
 	w.syncer.fault, w.syncer.observe = nil, nil
 	ended = ended && !w.journalLeft(w.personal)
 	now := w.record()
-	if dim && !ended && now.Uncertain["q.md"] == nil && !strings.HasPrefix(now.Why["q.md"], whyMoved) {
+	if dim && !ended && now.Uncertain["q.md"] == nil && MovedTo(now.Why["q.md"]) == "" {
 		w.dim = true // it wrote no word of the file: as if it had not come by (936607)
 	}
 	w.say("look %s %d, to its end %v: held %v conflicts %v uncertain %v unplaced %v files %v status %v", how, n, ended, now.Held, inOrder(keys(now.Conflicts)), inOrder(keys(now.Uncertain)), inOrder(now.Unplaced), inOrder(keys(now.Files)), w.statusOf(w.personal).Unsynced)
@@ -1055,7 +1055,7 @@ func (w *walk29) moves(b string, any, shut bool) {
 		}
 		if at != b && rec.Uncertain[at] != nil {
 			marked = true
-		} else if at != b && (rec.Held[at] || rec.Conflicts[at] != nil && !w.bothChanged(at)) && why[at] != whyCase {
+		} else if at != b && (rec.Held[at] || rec.Conflicts[at] != nil && !w.bothChanged(at)) && RuleOf(why[at]) != whyCase {
 			known = true
 		}
 	}
@@ -1716,7 +1716,7 @@ func (w *walk29) item20(at []string) string {
 			return itemDark
 		case w.shut(p) && !w.speaksOf(p):
 			as = itemShut
-		case why[p] == whyCase:
+		case RuleOf(why[p]) == whyCase:
 			switch is := otherCase29(w.rev, p); {
 			case is.dir && w.case20.dir:
 				as = itemDir
@@ -1735,6 +1735,7 @@ func (w *walk29) item20(at []string) string {
 			case w.besideOwn(p):
 				as = besideOwn
 			}
+		// (Of a name whose own file of before may be elsewhere too, no decision speaks: that is not let off.)
 		case why[p] != "" && as == "" && why[p] != whyHeld && MovedTo(why[p]) == "" && rec.Uncertain[p] == nil:
 			as = itemOther + why[p]
 		}

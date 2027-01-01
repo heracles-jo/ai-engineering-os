@@ -52,7 +52,7 @@ func TestR21AnUnreadConflictHasTheOtherSideOfNow(t *testing.T) {
 			e.looks(2)
 			base := sha256Hex([]byte("A\n"))
 			l := e.ledger(e.personal)
-			if want := map[string]conflict{"a.md": {Base: base, Theirs: theirs}}; !reflect.DeepEqual(l.Conflicts, want) || l.Why["a.md"] != whyUnsafe {
+			if want := map[string]conflict{"a.md": {Base: base, Theirs: theirs}}; !reflect.DeepEqual(l.Conflicts, want) || l.Why["a.md"] != reason(whyUnsafe) {
 				t.Errorf("the record says %v, %v; want %v", l.Conflicts, l.Why, want)
 			}
 			if r := e.last(e.personal); len(r.Conflicts) != said || r.Unsynced != 1 || said == 1 && r.Conflicts[0].Theirs != theirs {

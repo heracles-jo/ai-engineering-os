@@ -517,7 +517,7 @@ func TestReport23MineBelowAMarkThatWasListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.looks(2)
-	if l = r.ledger(r.personal); l.Why["d"] != whyCase || !l.marks("d") || !l.marks("d/a.md") {
+	if l = r.ledger(r.personal); l.Why["d"] != reason(whyCase) || !l.marks("d") || !l.marks("d/a.md") {
 		t.Fatalf("not what this asks about: %v, %s", l.Why, r.statusLines())
 	}
 	did, err := ResolveIn(context.Background(), r.stateDir, "personal", "d/a.md", true)

@@ -145,7 +145,7 @@ func TestR14AFileRemovedElsewhereWhileItCannotBeReadIsHeld(t *testing.T) {
 		if n := len(e.plane.published); n != 0 {
 			t.Errorf("published %v", e.plane.sentFiles(t, 0))
 		}
-		if l := e.ledger(e.personal); !l.Held["a.md"] || l.Why["a.md"] != whyHeld {
+		if l := e.ledger(e.personal); !l.Held["a.md"] || l.Why["a.md"] != reason(whyHeld) {
 			t.Errorf("not held: %v, %v", l.Held, l.Why)
 		}
 		if got := fileHoldsOrNone(e.path("personal"), "a.md"); got != holds {
@@ -339,7 +339,7 @@ func TestR14ARenameByCaseHeldBackEndsWithEveryFileOnBothPCs(t *testing.T) {
 	all["dir/r.md"] = "R\n"
 	look()
 	has("while the names differ", all)
-	why := map[string]string{"Dir/k.md": "path.case_conflict", "Dir/v.md": "path.case_conflict", "dir/k.md": "path.case_conflict", "dir/v.md": "path.case_conflict", "dir/r.md": whyUnsafe}
+	why := map[string]reason{"Dir/k.md": "path.case_conflict", "Dir/v.md": "path.case_conflict", "dir/k.md": "path.case_conflict", "dir/v.md": "path.case_conflict", "dir/r.md": reason(whyUnsafe)}
 	if !caseBlind(t) {
 		delete(why, "dir/r.md") // written: dir is another directory than Dir
 	}
@@ -402,7 +402,7 @@ func TestR14WhatWaitsWithARenameByCaseHoldsWhatNeedsItsPlace(t *testing.T) {
 	}
 	holds := map[string]bool{"dir/r.md": true, "k/a.md": true, "Dir/k.md": true, "dir/sub": true, "new.md": true, "k/A.md": true}
 	got := fitting(holds, changes, nil, func(p string) bool { return changes[p] != absent })
-	want := map[string]string{"Dir/k.md": whyCase, "dir/sub/v.md": whyCase, "dir/sub": whyCase, "k/A.md": whyCase}
+	want := map[string]reason{"Dir/k.md": reason(whyCase), "dir/sub/v.md": reason(whyCase), "dir/sub": reason(whyCase), "k/A.md": reason(whyCase)}
 	if !maps.Equal(got, want) {
 		t.Errorf("left out %v, want %v", got, want)
 	}

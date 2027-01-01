@@ -234,15 +234,15 @@ func TestReport23AConflictOfTwoNewFilesHasTheOtherSideOfItsRevision(t *testing.T
 // record made of another shares none of it.
 func TestReport23AHoldAndTheReasonOfTheLook(t *testing.T) {
 	t.Parallel()
-	l := ledger{Held: map[string]bool{"h.md": true}, Why: map[string]string{"h.md": whyHeld, "n.md": whyUnsafe}}
+	l := ledger{Held: map[string]bool{"h.md": true}, Why: map[string]reason{"h.md": reason(whyHeld), "n.md": reason(whyUnsafe)}}
 	next := l.carry()
 	next.Held = maps.Clone(l.Held)
 	next.hold("h.md")
 	next.hold("n.md")
-	if want := map[string]string{"h.md": whyHeld}; !maps.Equal(next.Why, want) {
+	if want := map[string]reason{"h.md": reason(whyHeld)}; !maps.Equal(next.Why, want) {
 		t.Errorf("the reasons are %v, not %v", next.Why, want)
 	}
-	if want := map[string]string{"h.md": whyHeld, "n.md": whyUnsafe}; !maps.Equal(l.Why, want) {
+	if want := map[string]reason{"h.md": reason(whyHeld), "n.md": reason(whyUnsafe)}; !maps.Equal(l.Why, want) {
 		t.Errorf("the record it was made of says %v", l.Why)
 	}
 }

@@ -1693,7 +1693,7 @@ func (s *Syncer) settled(scopeID string, l ledger, lc local, current bool) map[s
 	}
 	moving := false
 	for _, why := range lc.unsynced {
-		if why == whyMoving {
+		if RuleOf(why) == whyMoving {
 			moving = true
 		}
 	}

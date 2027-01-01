@@ -260,7 +260,7 @@ func TestARevisionWhileADirectoryIsAtAHeldName(t *testing.T) {
 			e.looks(4)
 			e.nothingPublished()
 			l := e.ledger(e.personal)
-			if _, conflicting := l.Conflicts["w.md"]; conflicting != c.mine || l.Why["w.md"] != c.why {
+			if _, conflicting := l.Conflicts["w.md"]; conflicting != c.mine || l.Why["w.md"] != reason(c.why) {
 				t.Errorf("held %v, in conflict %v, the status says %v", l.Held, l.Conflicts, l.Why)
 			}
 		})

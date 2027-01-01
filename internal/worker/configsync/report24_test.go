@@ -717,7 +717,7 @@ func TestReport24ADirectoryWhereAFileWasInConflict(t *testing.T) {
 			if _, conflicting := l.Conflicts["c.md"]; !conflicting {
 				t.Errorf("the conflict is over: %s", r.statusLines())
 			}
-			if goes := sent["c.md/later.md"] != ""; goes == c.theirs || !goes && l.Why["c.md/later.md"] != whyCase {
+			if goes := sent["c.md/later.md"] != ""; goes == c.theirs || !goes && l.Why["c.md/later.md"] != reason(whyCase) {
 				t.Errorf("the later file goes %v: %v; %s", goes, sent, r.statusLines())
 			}
 			if goes := sent["c.md/first.md"] != ""; goes != (!c.firstHeld && !c.theirs) {

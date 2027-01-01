@@ -297,26 +297,26 @@ func writtenStamp(id string, size, modified int64) fileStamp {
 }
 
 // Why a file of the directory is not sent, where no rule of a revision
-// names it.
+// names it. Each is a rule as any other, not what is said of a file: reason.
 const (
 	// whyHeld: it was here before the Worker kept a record of the
 	// directory, and its owner has not added it.
-	whyHeld = "held"
+	whyHeld string = "held"
 	// whyUnsafe: a link, something that cannot be read, a file larger
 	// than one of a revision may be.
-	whyUnsafe = "file.unsafe"
+	whyUnsafe string = "file.unsafe"
 	// whyCase: its name, or one above it, is in the revision in another
 	// case, or as a file where this path has a directory. Of a held name: a
 	// directory is in the place of what waits.
-	whyCase = "path.case_conflict"
+	whyCase string = "path.case_conflict"
 	// whyMoving: it changed while it was read. The next look reads it
 	// again.
-	whyMoving = "file.changing"
+	whyMoving string = "file.changing"
 	// whyMoved, with a name after it, and the rule before it where one keeps back what is there
 	// now (because): the file left its path, whatever is there now, and may be
 	// what is at that name, which waits, or in it, a directory that nobody can list. Its
 	// removal waits by this word, also after a start (survey).
-	whyMoved = "file.moved:"
+	whyMoved string = "file.moved:"
 )
 
 // local is what the directory of the owner's own scope holds that the
@@ -331,7 +331,7 @@ type local struct {
 	content map[string][]byte
 	stamps  map[string]fileStamp
 	// unsynced are the files that are not sent, by path, with why.
-	unsynced map[string]string
+	unsynced map[string]reason
 	// drift is how many files of the revision differ in the directory.
 	drift int
 	// moving says a file changed while it was read: that file is not
@@ -350,7 +350,7 @@ type local struct {
 // stays, for the reason why.
 type need struct {
 	files []string
-	why   string
+	why   reason
 }
 
 // only returns lc with the changes at paths alone (none for none).
@@ -387,7 +387,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 	}
 	maps.Copy(unseen, t.unseen)
-	lc = local{changes: map[string]string{}, content: map[string][]byte{}, stamps: map[string]fileStamp{}, unsynced: map[string]string{}}
+	lc = local{changes: map[string]string{}, content: map[string][]byte{}, stamps: map[string]fileStamp{}, unsynced: map[string]reason{}}
 	// A path the walk did not come by is looked at by itself: "not
 	// listed" is not "gone". Under a directory that cannot be read, or
 	// that is a link now, a file is unsafe and not a file that was
@@ -648,7 +648,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		if _, conflicting := l.Conflicts[p]; found[p] == absent || !waits(p) || conflicting && !l.Held[p] && !l.waits(p) {
 			continue
 		}
-		if wait = append(wait, p); l.Why[p] != whyHeld && since[found[p]] == "" {
+		if wait = append(wait, p); RuleOf(l.Why[p]) != whyHeld && since[found[p]] == "" {
 			since[found[p]] = p
 		}
 	}
@@ -679,10 +679,10 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 		if _, conflicting := l.Conflicts[p]; conflicting {
 			if now == unsafe {
-				lc.unsynced[p] = whyUnsafe
+				lc.unsynced[p] = reason(whyUnsafe)
 			}
 			if dirs[p] && l.speaks(p) {
-				lc.unsynced[p] = whyCase // a directory, and this look listed it (words)
+				lc.unsynced[p] = reason(whyCase) // a directory, and this look listed it (words)
 			}
 			continue
 		}
@@ -711,10 +711,10 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 		switch {
 		case l.Held[p] && dirs[p]:
-			lc.unsynced[p] = whyCase
+			lc.unsynced[p] = reason(whyCase)
 			continue
 		case now == unsafe, untold[p]:
-			lc.unsynced[p] = whyUnsafe
+			lc.unsynced[p] = reason(whyUnsafe)
 			continue
 		case now == absent && l.Unplaced[p]:
 			// Never here, so not removed: it is written (missing).
@@ -735,7 +735,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				rule = "path.reserved"
 			}
 			if rule != "" {
-				lc.unsynced[p] = rule
+				lc.unsynced[p] = reason(rule)
 				continue
 			}
 		}
@@ -746,16 +746,16 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 		data, sum, stamp, err := t.readStamped(p)
 		if err != nil || sum != now || stamp.id != cleared[p] {
-			lc.unsynced[p] = whyMoving
+			lc.unsynced[p] = reason(whyMoving)
 			lc.moving = true
 			continue
 		}
 		if broken := configspec.CheckContent(data); len(broken) > 0 {
-			lc.unsynced[p] = broken[0].Rule
+			lc.unsynced[p] = reason(broken[0].Rule)
 			continue
 		}
 		if r, refused := l.RefusedFiles[p]; refused && r.SHA256 == now {
-			lc.unsynced[p] = r.Rule
+			lc.unsynced[p] = reason(r.Rule)
 			continue
 		}
 		size := int64(len(data)) + int64(len(p)) + 80
@@ -781,7 +781,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	for p, sum := range lc.changes {
 		if same := byCase[fold(p)]; sum == absent && len(same) > 0 {
-			lc.needs[p] = []need{{same, whyCase}}
+			lc.needs[p] = []need{{same, reason(whyCase)}}
 		}
 	}
 	for p, at := range moved {
@@ -799,7 +799,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				as = append(as, q)
 			}
 		}
-		lc.needs[p] = append([]need{{as, whyMoved + at}}, lc.needs[p]...)
+		lc.needs[p] = append([]need{{as, because("", at)}}, lc.needs[p]...)
 	}
 	left := fitting(holds, lc.changes, lc.needs, isNew)
 	for p, why := range left {
@@ -809,7 +809,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	}
 	for p := range l.Held { // each says why, also below a mark: the next look asks for it (came)
 		if lc.unsynced[p] == "" && !l.marks(p) {
-			lc.unsynced[p] = whyHeld
+			lc.unsynced[p] = reason(whyHeld)
 		}
 	}
 	for p, at := range moved {
@@ -1179,7 +1179,7 @@ func (t tree) madeBefore(p string, born map[string]string) bool {
 func (t tree) arrivals(l *ledger, found map[string]string, shut []string) arrivals {
 	came := arrivals{shut: shut, names: map[string][]string{}, before: map[string][]string{}, born: map[string]string{}, touched: map[string]bool{}}
 	for _, p := range slices.Sorted(maps.Keys(found)) {
-		unseen := l.Held[p] && l.Why[p] == whyUnsafe && found[p] != unsafe
+		unseen := l.Held[p] && RuleOf(l.Why[p]) == whyUnsafe && found[p] != unsafe
 		if found[p] != absent && (l.heldAnew(p) || l.emptyWhenMarked(p) || unseen) {
 			came.anew = append(came.anew, p)
 		}
@@ -1209,7 +1209,7 @@ func (t tree) cameTo(p string, came arrivals, wait []string) string {
 	for _, q := range wait {
 		may := last.look != 0 && t.ids[q].id != "" && !t.known(q, p, last.look, came)
 		if last.look == 0 {
-			may = slices.Contains(came.anew, q) || t.why[p] == whyUnsafe || t.touched(q, p, came.touched)
+			may = slices.Contains(came.anew, q) || RuleOf(t.why[p]) == whyUnsafe || t.touched(q, p, came.touched)
 		}
 		if q != p && may {
 			return q
@@ -1291,13 +1291,13 @@ func (t tree) made(p string, born map[string]string) string {
 //
 // It is the one rule for a revision of every change (survey) and for one of
 // a part of them (Syncer.settled).
-func fitting(holds map[string]bool, changes map[string]string, needs map[string][]need, isNew func(string) bool) map[string]string {
-	stay := map[string]string{}
+func fitting(holds map[string]bool, changes map[string]string, needs map[string][]need, isNew func(string) bool) map[string]reason {
+	stay := map[string]reason{}
 	for {
 		left := leftOut(holds, isNew)
 		spellings := map[string][]string{} // of the names files are left out for, by what they fold to
-		for p, why := range left {
-			if why != whyCase {
+		for p, rule := range left {
+			if rule != whyCase {
 				continue
 			}
 			for _, name := range append(levels(p), p) {
@@ -1318,13 +1318,15 @@ func fitting(holds map[string]bool, changes map[string]string, needs map[string]
 			}
 			for _, name := range append(levels(p), p) {
 				if slices.ContainsFunc(spellings[fold(name)], func(s string) bool { return s != name }) {
-					stay[p], holds[p], more = whyCase, true, true
+					stay[p], holds[p], more = reason(whyCase), true, true
 					break
 				}
 			}
 		}
 		if !more {
-			maps.Copy(stay, left)
+			for p, rule := range left {
+				stay[p] = reason(rule)
+			}
 			return stay
 		}
 	}
@@ -1429,7 +1431,7 @@ func collisions(names []string, isNew func(string) bool) []string {
 	return out
 }
 
-func sameText(a, b map[string]string) bool {
+func sameText[T ~string](a, b map[string]T) bool {
 	if len(a) != len(b) {
 		return false
 	}

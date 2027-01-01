@@ -107,7 +107,7 @@ func TestReport26WhatTheReasonSays(t *testing.T) {
 		{whyUnsafe, "a b/file.moved:x ", "file.unsafe file.moved:a b/file.moved:x "},
 		{"", "a file.moved:x", "file.moved:a file.moved:x"},
 	} {
-		if why := because(c.rule, c.at); why != c.why || RuleOf(why) != c.rule || MovedTo(why) != c.at {
+		if why := because(c.rule, c.at); string(why) != c.why || RuleOf(why) != c.rule || MovedTo(why) != c.at {
 			t.Errorf("%q and %q are %q, which says %q and %q", c.rule, c.at, why, RuleOf(why), MovedTo(why))
 		}
 	}

@@ -81,7 +81,7 @@ type tree struct {
 	// revision (wentTo), and what this one adds to it.
 	last map[string]sighting
 	// why is what the look before said of the files that are not sent (survey).
-	why map[string]string
+	why map[string]reason
 	// observe, when set, is asked before the tree looks at the name p of the
 	// scope (lstat) or once more at a file it holds open (stat), call saying
 	// which. Tests make a look fail with it: a failed look is no answer, and

@@ -1289,9 +1289,9 @@ func TestDecision44RenamedBeforeALookSawIt(t *testing.T) {
 							l.Held = map[string]bool{}
 						}
 						if l.Why == nil {
-							l.Why = map[string]string{}
+							l.Why = map[string]reason{}
 						}
-						l.Held["h.md"], l.Why["h.md"] = true, whyHeld
+						l.Held["h.md"], l.Why["h.md"] = true, reason(whyHeld)
 						must23(t, l.save(r.recordsOf(r.personal)))
 					}
 					if seen {

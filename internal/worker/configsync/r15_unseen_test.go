@@ -524,7 +524,7 @@ func TestR15WhatIsMadeWhereAnUnseenFileWasRemovedWaits(t *testing.T) {
 			}
 			e.write("personal/d/a.md", "new\n")
 			e.looks(4)
-			if l := e.ledger(e.personal); !l.Held["d/a.md"] || l.Why["d/a.md"] != whyHeld {
+			if l := e.ledger(e.personal); !l.Held["d/a.md"] || l.Why["d/a.md"] != reason(whyHeld) {
 				t.Errorf("held %v, the status %v", l.Held, l.Why)
 			}
 			for i := range e.plane.published {

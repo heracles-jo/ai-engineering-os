@@ -494,7 +494,7 @@ func (e *env) waitsForItsUser(p, at string) {
 	if c, marked := l.Uncertain[p]; !marked || c.Mine != absent || c.Theirs != l.Files[p] {
 		e.t.Errorf("%s is marked %v, as %+v; not sent %v", p, marked, c, l.Why)
 	}
-	if at != "" && l.Why[at] != Held {
+	if at != "" && l.Why[at] != reason(Held) {
 		e.t.Errorf("%s is not held: %v", at, l.Why)
 	}
 }
@@ -710,7 +710,7 @@ func TestR21WhatTheRecordSaysARemovalWaitsFor(t *testing.T) {
 			e.write("personal/h.md", "held\n")
 			e.looks(3)
 			l := e.ledger(e.personal)
-			l.Held["gone.md"], l.Why = true, map[string]string{"q.md": value, "h.md": Held}
+			l.Held["gone.md"], l.Why = true, map[string]reason{"q.md": reason(value), "h.md": reason(Held)}
 			if err := l.forged(e.recordsOf(e.personal)); err != nil {
 				t.Fatal(err)
 			}
