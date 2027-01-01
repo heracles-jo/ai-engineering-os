@@ -212,7 +212,7 @@
 
 ### 판정을 바꾼 것 (결정 45 ■ 4)
 
-봐주는 것 마흔 줄을 저마다 소유자 결정, ADR, 승인된 기준의 글에 대어 보았다. **글이 있는 것만 통과로 친다.** 글이 없는 것은 결함이거나, 제 이름을 지니고 `OPEN, accepted by nobody, and no pass`로 건너뛴다. 건너뛴 것은 통과가 아니고, 아래의 모든 수에서 통과와 따로 적는다.
+봐주는 것 마흔 줄을 저마다 소유자 결정, ADR, 승인된 기준의 글에 대어 보았다. **글이 있는 것만 통과로 친다.** 글이 없는 것은 결함이거나, 제 이름을 지니고 `OPEN, accepted by nobody, and no pass`로 건너뛴다. 건너뛴 것은 통과가 아니고, 아래의 모든 수에서 통과와 따로 적는다. (같은 날 더함) 그 뒤 [소유자 결정 46](../../audits/2027-01-01_OWNER_DECISION_46.md)이 표 2–8을 한시적으로 받아들였고 시험의 말이 바뀌었다: 위의 "리뷰 26차". 이 절의 실행은 그 앞의 이름으로 센 것이다.
 
 | 봐주는 것 | 글 |
 |---|---|
@@ -1449,7 +1449,7 @@ Go는 package 하나에 10분을 준다. macOS의 CI는 이 package를 job 둘�
 | 기다리는 파일을 rename으로 저장하는 것과 같은 사이의 지움 | 파일마다 하나 | 결정 42 ■ 1이 이름한 값이다(한계 29 (차)(카)) |
 | 이 PC가 scope를 처음 볼 때 그 look이 놓은 파일을, 그 look이 **성공하기 전에** 지웠고, 기다리는 파일이 있다 | 파일마다 하나 | **물은 것이 아니라 알린 것이고 결정 42의 글이 이름하지 않는다.** 알린 글과, 그 글보다 넓은 것 둘은 한계 29 (카)에 있다. `TestARemovalInTheFirstLook` |
 
-**■ 2 (라). `sent.bundle`을 쓰지 않는 것의 조건 일곱.** 절 M은 실제 build 셋(main `6393ad4`, 앞 head `bd1012d`, `0adf45a`)으로 돌린 것이다: 이력 스물여덟, 실행 252번, macOS와 Linux에서 한 번씩([xbuild](xbuild/README.md)). 두 system의 표는 글자까지 같다.
+**■ 2 (라). `sent.bundle`을 쓰지 않는 것의 조건 일곱.** 절 M은 실제 build 셋(main `6393ad4`, 앞 head `bd1012d`, `0adf45a`)으로 돌린 것이다: 이력 스물여덟, 실행 252번, macOS와 Linux에서 한 번씩([xbuild](xbuild/README.md)). 두 system의 표는 글자까지 같다. (2027-01-01 더함, 리뷰 26차 L26-4) **이것은 옛 build의 것이다.** 결정 44의 보호 뒤의 build로 다시 돌린 것과 달라진 기대는 위의 "리뷰 26차"의 "절 M을 지금의 build로"에 있다.
 
 | 조건 | 보이는 것 |
 |---|---|
@@ -1458,7 +1458,7 @@ Go는 package 하나에 10분을 준다. macOS의 CI는 이 package를 job 둘�
 | 게시하지 않은 변경의 보존 | 절 M: 보낸 뒤에 사용자가 고친 것(그 build가 본 것과 보지 못한 것)이 모두 이 PC에 있고, 게시되었거나 충돌로 보인다. `TestASaveGoesWhileNothingIsAnswered`. 보내는 동안 사용자가 저장한 것: `TestASaveWhileAPublicationIsOnItsWayIsKept` |
 | 있던 저장 상태와의 호환, 복구 절차 | 절 M: main이 쓴 것과 `sent.bundle`이 있는 `bd1012d`의 것을 그대로 이어받고, 남은 `sent.bundle`은 없어진다. 그다음 RECOVERY의 되돌리는 걸음을 **실제로 밟아** 앞 build로 가서 일하고 다시 온다. 옮겨 둔 것은 byte 그대로였다. `TestWhatIsLeftOfAKeptBundleStopsNothing` |
 | 두 번 게시하거나 틀리게 다시 보내지 않는다 | 절 M: 앞의 것과 같은 말을 하는 revision이 없다. 이 build가 게시한 뒤에 온 앞의 요청은 거절된다. 묻지 않은 지움이 없다. `TestNoNumberOfSavesForgetsWhatWasSent`, `TestWhatIsNotFoundGoesAsAnotherCommit`, `TestAWaitGoesOnWhileTheFileIsWritten`(기다릴 동안 다시 보내지 않는다), `TestAnotherSaveHasItsOwnTime` |
-| 회귀 시험과 독립 리뷰 | 시험은 앞 절의 표. **독립 리뷰는 아직이다**: 25차가 본다 |
+| 회귀 시험과 독립 리뷰 | 시험은 앞 절의 표. **독립 리뷰는 아직 통과하지 않았다**: 25차와 26차가 FAIL이다 |
 | ADR과 저장 형식의 글 | ADR-037 결정 B 6, 한계 43과 44, "승인을 기다리는 것" 8의 목록, RECOVERY |
 
 - **충돌로 끝난 이력 넷.** main의 state에서 네 번 보냈고 그 **첫째**가 게시된 이력(첫 look 앞, look 사이 × 두 system)에서 `c.md`가 충돌로 끝난다: main의 장부는 마지막 제안만 알아서 첫째를 제 것으로 알아보지 못한다. **main이 저 혼자 계속해도 넷 모두에서 같은 충돌이다.** 내용은 이 PC에 온전하다.
@@ -1587,7 +1587,7 @@ Linux, configsync 전체(`49aa2eb`의 시험). 앞의 제품: 11,204 통과, 295
 | 권한 비트: `TestAFileMadeAgainUnderTheSameNumberHasItsMode` | 3 |
 | 제품의 source를 읽는 둘: `TestR15AFunctionThatCannotFailAsksNothingThatCan`, `TestR21WhatIsLookedAtIsTold` | 1, 1. 새 함수의 이름이 목록에 있어서다. 동작이 아니다 |
 
-`TestNotAcceptedWhatNoChangeTimeTellsOf`(그때 닿지 않던 넷이다. 지금은 셋이다)는 앞의 제품에서도 푸르다: 그것은 고친 것이 아니다.
+`TestDecision46WhatNoChangeTimeTellsOf`(그때의 이름은 `TestNotAcceptedWhatNoChangeTimeTellsOf`이고, 그때 닿지 않던 넷이다)는 앞의 제품에서도 푸르다: 그것은 고친 것이 아니다.
 
 **여느 일의 값** (`TestDecision44TheQuestionsOfOrdinaryWork`: 건드린 꼴 넷 × 때 셋 × 일 열둘, 144칸. 물은 것마다 `--mine` 하나로 끝나고, 다시 시작해도 다시 묻지 않는다).
 
