@@ -31,12 +31,16 @@ env:
   # name fits neither.
   REVIEW_TESTS: ^TestR([0-9]|eport2[23])
   WALK_TESTS: ^Test(Report2[45]|Decision39|(What)?TheWalks)
-  # Each of those jobs runs its tests in two commands: Go gives each command
-  # its ten minutes for the package. What the first runs (-run) the second
-  # leaves out (-skip), so each test is in one of the six, whatever its name.
+  # Each of those jobs runs its tests in two commands, or four: Go gives each
+  # command its ten minutes for the package. What one runs (-run) those after
+  # it leave out (-skip), so each test is in one of the eight, whatever its
+  # name. The Linux jobs run all of them in two commands, in the same way
+  # (scripts/go-test.sh).
   REVIEW_FIRST: ^TestR(1|2[0-2])
   WALK_FIRST: ^TestReport2[45]
-  OTHER_FIRST: ^Test[A-M]
+  OTHER_FIRST: ^TestDecision44
+  OTHER_SECOND: ^Test[A-C]
+  OTHER_THIRD: ^Test[D-S]
 
 # Every job runs on a standard GitHub-hosted runner (ADR-032,
 # docs/runbooks/CI_RUNNERS.md): a new virtual machine for each job, thrown
@@ -293,7 +297,7 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
-      # `make go-check` but for one package, which the next two jobs test.
+      # `make go-check` but for one package, which the next three jobs test.
       - run: make fmt-check vet test-others build build-linux
 
   # The tests of internal/worker/configsync, on three runners of their own:
@@ -317,9 +321,14 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
+      # Each also after a red one; the job stays red.
       - run: go test -run "$OTHER_FIRST" -skip "$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
-      - run: go test -skip "$OTHER_FIRST|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
-        if: ${{ !cancelled() }} # also after a red first half; the job stays red
+      - run: go test -run "$OTHER_SECOND" -skip "$OTHER_FIRST|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+        if: ${{ !cancelled() }}
+      - run: go test -run "$OTHER_THIRD" -skip "$OTHER_FIRST|$OTHER_SECOND|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+        if: ${{ !cancelled() }}
+      - run: go test -skip "$OTHER_FIRST|$OTHER_SECOND|$OTHER_THIRD|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+        if: ${{ !cancelled() }}
 
   macos-configsync-reviews:
     name: macos arm64 (configsync, reviews)
