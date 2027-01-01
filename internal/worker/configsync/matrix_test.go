@@ -298,8 +298,8 @@ type matrixCell struct {
 	// decision 28: the path keeps it, marked).
 	stagingMade map[string]bool
 	into28      string
-	// open is what the outcome has that no decision covers and that is not
-	// judged a fault: counted and said by the test, and no pass.
+	// open is what the outcome has that owner decision 46 accepts for a time
+	// (8): counted and said by the test, and no pass.
 	open string
 }
 
@@ -1266,7 +1266,7 @@ func TestPlacementInterleavings(t *testing.T) {
 		// they are judged, and not counted as cells that show what they
 		// name.
 		ran, inertRan int
-		// open counts the cells whose outcome no decision covers, by what it is.
+		// open counts the cells whose outcome is a limit (matrixCell.open), by what it is.
 		open  = map[string]int{}
 		inert = map[string]int{}
 		// unrun counts the cells counted as inert and not run, by what
@@ -1527,9 +1527,11 @@ func TestPlacementInterleavings(t *testing.T) {
 	// A cell whose injected action did nothing shows nothing of what it
 	// names: it is not counted.
 	cells := ran + unrunCells
-	// The cells that no decision covers are no part of what passes here: a line of their own says so, and is skipped.
+	// The cells that have a limit are no part of what passes here: a line of their own says so, and is skipped.
 	for what, n := range open {
-		t.Run("open", func(t *testing.T) { t.Skipf("OPEN, accepted by nobody, and no pass: %d cells: %s", n, what) })
+		t.Run("open", func(t *testing.T) {
+			t.Skipf("A LIMIT, accepted for a time by owner decision 46, 8, and no pass: %d cells: %s", n, what)
+		})
 	}
 	t.Logf("%d cells counted (every action in them did something); %d more have an action that does nothing, and are not counted", ran-inertRan, inertRan+unrunCells)
 	t.Logf("%d cells: %d were run and judged, %d of them inert (%d of those as a check of the ones not run); %d were not run, their action finding nothing to act on in the run they continue; and the %d runs nobody disturbs were judged", cells, ran, inertRan, len(checks), unrunCells, len(bases))

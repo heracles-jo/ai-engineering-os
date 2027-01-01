@@ -453,22 +453,38 @@ const (
 	conflict38   = as38 + ", from one in conflict"                                                                                 // ADR-037, 20 (1): what is moved to an empty name goes out by it
 	marked38     = as38 + ", from a marked one"                                                                                    // ADR-037, "the boundary of a mark"
 	intoScope    = as38 + ", that of a file of the revision: an edit of it"                                                        // ADR-037, what TestWhatWaitsOnAWalk leaves out
-	linkDir      = "not asked: as above, and the directory has got another case since"                                             // 707327: accepted by nobody
+	linkDir      = "not asked: as above, and the directory has got another case since"                                             // 707327: owner decision 46, 7
 	asLink       = "not asked: a file that waited has only its second name, and another is at the first"                           // limit 41: accepted for a time by the amendment to decision 39
 	asBelow      = "not asked: a file that waited where nobody could look is in the directory made at the name by which it waited" // limit 41: accepted for a time by the amendment to decision 39
 	asTwo        = "not asked: a file that waited has a second name and a new one, and no look saw either"                         // limit 41: accepted for a time by the amendment to decision 39
 )
 
-// open29 are the let-offs that no decision of the owner covers. A walk that has one is no pass: it says so, and is
-// passed over (unaccepted). The judge sees the rest of it all the same.
+// open29 are the let-offs that no decision of the owner covered until decision 46 of 2027-01-01, each by the number it has in
+// the table of that decision. It accepts them for a time: in the isolated environment of decision 39 alone, in the words of the
+// table alone, until P2. They are limits still, and no walk that has one is counted as a pass: it says so, and is passed over
+// (limited). The judge sees the rest of it all the same.
 var open29 = append([]string{letBoth, letCase, letIn, letTwo, letFile, linkDir}, openItem20...)
+
+// by46 is the number in the table of owner decision 46.
+func by46(what string) int {
+	switch {
+	case slices.Contains(openItem20, what):
+		return 5
+	case what == linkDir:
+		return 7
+	}
+	return 6
+}
 
 // openItem20 are those why q.md may go alone. Each is one state, told by what makes it that; any other is a fault (item20).
 var openItem20 = []string{lateDir, earlyFile, earlyBoth, underFile, underLate, besideOwn}
 
-func (w *walk29) unaccepted(t *testing.T) {
+func (w *walk29) limited(t *testing.T) {
 	if open := slices.DeleteFunc(slices.Clone(open29), func(what string) bool { return w.counts[what] == 0 }); len(open) > 0 {
-		t.Skipf("OPEN, accepted by nobody, and no pass: %s", strings.Join(open, "; "))
+		for i, what := range open {
+			open[i] = fmt.Sprintf("%d, %s", by46(what), what)
+		}
+		t.Skipf("A LIMIT, accepted for a time by owner decision 46, and no pass: %s", strings.Join(open, "; "))
 	}
 }
 
@@ -2156,7 +2172,7 @@ func TestWalkOfNamesInEveryCase(t *testing.T) {
 				t.Logf("COUNT %s: %d", k, w.counts[k])
 			}
 			if len(w.found) == 0 {
-				w.unaccepted(t)
+				w.limited(t)
 				return
 			}
 			kinds := map[string]bool{}

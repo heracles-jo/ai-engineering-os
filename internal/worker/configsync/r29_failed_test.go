@@ -40,7 +40,7 @@ const (
 	alsoMain   = "a fault that main has too, corrected"
 	misjudged  = "the walks asked the wrong thing"
 	accepted   = "a limit in the words of an owner decision (38, 39 or 42), most of which name no walk"
-	newLimit   = "a limit that no owner decision covers: the walk has it, and is no pass (open29)"
+	newLimit   = "a limit that owner decision 46 accepted for a time: the walk has it, and is no pass (open29)"
 	closed     = "a limit then, and closed by a rule since"
 	candidate  = "a fault of a draft that was never pushed, corrected"
 	reviewed   = "a fault of the reviewed code, corrected; main was asked of the findings, not of the walk"
@@ -169,7 +169,7 @@ func TestTheWalksThatFailedPass(t *testing.T) {
 				if found := w.found; len(found) > 0 {
 					t.Errorf("%s (%s)\n%s", f.what, strings.Join(f.is, "; "), strings.Join(found, "\n"))
 				}
-				w.unaccepted(t)
+				w.limited(t)
 			})
 		}
 	}

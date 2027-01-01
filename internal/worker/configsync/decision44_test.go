@@ -324,9 +324,10 @@ func TestDecision44ARemovalThatNoRecordTellsOfWaits(t *testing.T) {
 }
 
 // What that protection does not reach (limit 28 (geo) of ADR-037): the removal goes out alone, though the look that saw
-// the move could not write its record. NOBODY HAS ACCEPTED these, and none is right: they say what happens. Of each:
+// the move could not write its record. Owner decision 46, 3 and 4, accepts these for a time, in the isolated environment
+// alone and until P2, and none is right: they say what happens. Of each:
 // what the user has is here, whole, and moved back it is what the others get.
-func TestNotAcceptedWhatNoChangeTimeTellsOf(t *testing.T) {
+func TestDecision46WhatNoChangeTimeTellsOf(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	for _, c := range []struct {

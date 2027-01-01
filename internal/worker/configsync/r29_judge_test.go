@@ -1012,8 +1012,8 @@ func (w *walk29) sends(files map[string]string) {
 	w.judge(true)
 }
 
-// Why q.md may go to the others without Q!, and that nothing else is let off: each reason of item 20 by its name, those that
-// nobody has accepted among them, and each state that is next to one and is none.
+// Why q.md may go to the others without Q!, and that nothing else is let off: each reason of item 20 by its name, those of
+// owner decision 46 among them, and each state that is next to one and is none.
 func TestTheWalksNameWhyAMoveGoesAlone(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
@@ -1069,7 +1069,7 @@ func TestTheWalksNameWhyAMoveGoesAlone(t *testing.T) {
 				t.Errorf("found %q, counted %v\n%s", w.found, w.counts, strings.Join(w.log, "\n"))
 			}
 			open := slices.Contains([]string{lateDir, earlyFile, earlyBoth, underFile, underLate, besideOwn}, c.as)
-			if t.Run("open", w.unaccepted); open != slices.Contains(open29, c.as) {
+			if t.Run("open", w.limited); open != slices.Contains(open29, c.as) {
 				t.Errorf("%s is open: %v", c.as, !open)
 			}
 			if c.free != "" {
@@ -1112,7 +1112,7 @@ func TestTheWalksNameWhyAMoveGoesAlone(t *testing.T) {
 	}
 }
 
-// A walk with a point that nobody has accepted (open29) is judged on, from its first step to its last: another fault in it,
+// A walk with a limit of owner decision 46 (open29) is judged on, from its first step to its last: another fault in it,
 // before that point or after it, is found, and then it has failed and is not passed over (TestWalkOfNamesInEveryCase).
 // The fault is a text that waits and is sent by another name. From what 'add --all' was told at the end nothing waits.
 func TestAWalkWithAnOpenPointFailsForAnyOtherFault(t *testing.T) {

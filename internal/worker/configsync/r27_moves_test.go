@@ -69,7 +69,7 @@ func (c movedCell) copyAt() (at string, base map[string]string, first func(l *le
 // path and what it held nowhere. A copy that went out with the removal is no answer, but for
 // one: where the Worker was started after the move, and the copy was made before the record
 // that it found, nothing tells it from the file (ADR-037, rule 3 after owner decision 44).
-// That is open: no decision covers it, and a run that has it is no pass.
+// That is a limit: owner decision 46, 4, accepts it for a time, and a run that has it is no pass.
 func TestAMoveToANameThatWaitsIsNoRemoval(t *testing.T) {
 	t.Parallel()
 	var cells []movedCell
@@ -210,7 +210,7 @@ func TestAMoveToANameThatWaitsIsNoRemoval(t *testing.T) {
 				}
 			}
 			if len(open) > 0 {
-				t.Skipf("OPEN, accepted by nobody, and no pass: the removal went with a copy that was made before the record the Worker found when it was started: cells %v", open)
+				t.Skipf("A LIMIT, accepted for a time by owner decision 46, 4, and no pass: the removal went with a copy that was made before the record the Worker found when it was started: cells %v", open)
 			}
 		})
 	}

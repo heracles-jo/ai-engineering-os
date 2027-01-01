@@ -496,10 +496,10 @@ func TestAFreeNameEndsTheHalfOfAMove(t *testing.T) {
 }
 
 // A move whose new name no revision can have beside what it has: the removal goes out alone, and the new name does not
-// (ADR-037, what awaits approval, 20). Which of these an owner decision accepts stands there; the rest NOBODY HAS
-// ACCEPTED, and none is right: this says what happens, and that what the user has is here, is told of, and goes out from
+// (ADR-037, what awaits approval, 20). Two of these were accepted for a time by owner decisions 36 and 42, and the other
+// seven by decision 46, 5: in the isolated environment alone, until P2. None is right: this says what happens, and that what the user has is here, is told of, and goes out from
 // a name that is free, with no command. main does the same.
-func TestNotAcceptedAMoveToANameOfAnotherCase(t *testing.T) {
+func TestDecision46AMoveToANameOfAnotherCase(t *testing.T) {
 	t.Parallel()
 	folds := insensitive(t)
 	for _, c := range []struct {
