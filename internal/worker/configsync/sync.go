@@ -838,7 +838,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if since.After(time.Now()) {
 			since = undated
 		}
-		last[everyName] = sighting{past: &past{since: textOf(since, -s.margin), written: textOf(written, 0)}}
+		last[everyName] = sighting{past: &past{since: textOf(since, -s.margin), written: textOf(written, 1)}} // (surveyed)
 	}
 	ahead, before := false, maps.Clone(s.last[sc.ID])
 	defer func() {

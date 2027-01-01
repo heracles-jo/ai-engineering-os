@@ -797,7 +797,11 @@ func (l ledger) surveyed(dir string, began start) error {
 		// By the clock on the wall: the other one stands still while the PC sleeps.
 		at := now.Add(began.at.Round(0).Sub(time.Now().Round(0)))
 		if at.Before(began.after) && !now.Before(began.after) {
-			return began.after.Add(-1) // (the clock may have gone no step since: before this file was made, writtenAt)
+			// The clock may have gone no step since: a date of before this file was made, writtenAt. (By the least
+			// there is, which past.written has more again. Of whole seconds that would be the second before.)
+			if at = began.after; at.Nanosecond() != 0 {
+				at = at.Add(-1)
+			}
 		}
 		return at
 	})

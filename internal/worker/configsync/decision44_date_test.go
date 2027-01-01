@@ -107,6 +107,39 @@ func TestDecision44TheClocksOfTheDate(t *testing.T) {
 	}
 }
 
+// What was put here in that step of the clock of the file system in which the record was written is from before the survey
+// that follows: after a start it may be renamed, and nothing is asked.
+func TestDecision44WhatWasPutHereInTheStepOfTheDate(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.peer("d/a.md", "A\n")
+	r.looks(3)
+	text := bornAt(t, r.path("personal/d/a.md"))
+	if text == "" {
+		t.Skip("the file system tells no time of making")
+	}
+	var sec, nsec int64
+	_, err := fmt.Sscanf(text, "%d.%d", &sec, &nsec)
+	must23(t, err)
+	dir, made, whole := r.recordsOf(r.personal), time.Unix(sec, nsec), time.Unix(sec, 0)
+	must23(t, r.ledger(r.personal).surveyed(dir, start{at: made.Add(-time.Minute), after: made}))
+	r.mkdir("shut") // (the file may be there, for what the Worker can see)
+	r.sh("shut", 0)
+	r.mv("d", "e")
+	r.restart()
+	r.looks(5)
+	if l, others := r.ledger(r.personal), r.filesOf(r.personal); len(l.Uncertain) > 0 || others["e/a.md"] != "A\n" || others["d/a.md"] != "" {
+		t.Errorf("it is asked about %v; the others have %v; %s", l.Uncertain, others, r.statusLines())
+	}
+	// Where times are whole seconds the least before is the second before, and the record would be of before the file.
+	must23(t, r.ledger(r.personal).surveyed(dir, start{at: whole.Add(-time.Minute), after: whole}))
+	if date, _, err := writtenAt(dir); err != nil || !date.Equal(whole) {
+		t.Errorf("the record is of %v, %v, not of %v", date, err, whole)
+	}
+}
+
 // By the times that a record has: this Worker's own is known on every file system, or each start would ask about what
 // waits. Another's is found out where the two times tell it, and where they do not it is believed.
 func TestDecision44WhoseDateItIs(t *testing.T) {
