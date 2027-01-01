@@ -24,7 +24,8 @@ import (
 // user ends without one.
 //
 // The ordinary run takes some of it, by a seed it prints. AEOS_PAIRS=all goes through all of
-// it, AEOS_PAIRS=<seed> repeats one.
+// it, AEOS_PAIRS=<seed> repeats one. Which cells share a scope, and in which order, is drawn
+// with all of it too: two such runs are not the same.
 
 // word is what the record says of a path, together.
 type word uint8
@@ -198,44 +199,52 @@ func TestWhatWaitsInTwoWays(t *testing.T) {
 }
 
 // A removal that goes alone is told, but where the file that was moved went with it, and where its user removed the revision's
-// file itself and what was moved was another name of what waits, which no look had seen there. Each history once as the
-// Worker goes through it, and once with the removal sent alone at once.
+// file itself and what was moved was another name of what waits, which no look had seen there. A start asks for it, but not
+// when a look had seen it gone before. Each history once as the Worker goes through it, and once with the removal sent alone
+// at once.
 func TestThePairsTellARemovalThatWentAlone(t *testing.T) {
 	t.Parallel()
 	const aside = ".aside"
 	removedThen := func(e *pairs, c pairCell) { must23(e.t, os.Remove(e.in(c.at())+aside)) }
+	seenThere := func(e *pairs, c pairCell) { removedThen(e, c); e.look("a look") }
+	ontoTheOther := func(e *pairs, c pairCell) { must23(e.t, os.Rename(e.in(c.at())+aside, e.in(c.by()))) }
 	for _, h := range []struct {
 		name  string
 		o     word
 		does  func(e *pairs, c pairCell)
-		start bool
-		tells bool // that the removal went alone
+		next  string // what comes then, before the looks: "", "starts", "a look, and starts"
+		tells bool   // that the removal went alone
 	}{
-		{"another name of what waits", saysHeld, removedThen, false, false},
-		{"another name of what is marked", saysLook, removedThen, false, false},
-		{"the revision's file is not removed but moved onto the name that waits", saysHeld, func(e *pairs, c pairCell) {
-			must23(e.t, os.Rename(e.in(c.at())+aside, e.in(c.by())))
-		}, false, true},
-		{"and a look had seen it there", saysHeld, func(e *pairs, c pairCell) { removedThen(e, c); e.look("a look") }, false, true},
-		{"and the Worker starts", saysHeld, removedThen, true, true},
-		{"a file of its own, saved by a rename", saysHeld, func(e *pairs, c pairCell) { removedThen(e, c); saveByRename(e.t, e.in(c.at()), c.has("p")) }, false, true},
-		{"the revision's own file", 0, func(e *pairs, c pairCell) { must23(e.t, os.Rename(e.in(c.at())+aside, e.in(c.at()))) }, false, true},
+		{"another name of what waits", saysHeld, removedThen, "", false},
+		{"another name of what is marked", saysLook, removedThen, "", false},
+		{"the revision's file is not removed but moved onto the name that waits", saysHeld, ontoTheOther, "", true},
+		{"and a look had seen it there", saysHeld, seenThere, "", true},
+		{"and the Worker starts", saysHeld, removedThen, "starts", true},
+		{"and a look sees it gone, and the Worker starts", saysHeld, removedThen, "a look, and starts", false},
+		{"the revision's file is moved onto the name that waits, a look, and the Worker starts", saysHeld, ontoTheOther, "a look, and starts", true},
+		{"a look had seen it there, another sees it gone, and the Worker starts", saysHeld, seenThere, "a look, and starts", true},
+		{"a file of its own, saved by a rename", saysHeld, func(e *pairs, c pairCell) { removedThen(e, c); saveByRename(e.t, e.in(c.at()), c.has("p")) }, "", true},
+		{"the revision's own file", 0, func(e *pairs, c pairCell) { must23(e.t, os.Rename(e.in(c.at())+aside, e.in(c.at()))) }, "", true},
 	} {
 		for _, planted := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s; sent alone: %v", h.name, planted), func(t *testing.T) {
 				t.Parallel()
 				c := pairCell{id: "001", o: h.o, agreed: true}
-				e := newPairsWhere(t, pairRun{next: "rename", start: h.start}, []pairCell{c}, func(at string) error { return os.Rename(at, at+aside) })
+				e := newPairsWhere(t, pairRun{next: "rename"}, []pairCell{c}, func(at string) error { return os.Rename(at, at+aside) })
 				h.does(e, c)
 				e.goesOn(c)
 				if planted {
 					files := e.filesOf(e.personal)
 					delete(files, c.at())
 					e.plane.published = append(e.plane.published, sent{commit: e.plane.publish(e.personal, files).GitCommit})
-				} else {
-					if h.start {
-						e.restart()
-					}
+				}
+				if strings.HasPrefix(h.next, "a look") {
+					e.look("a look")
+				}
+				if strings.HasSuffix(h.next, "starts") {
+					e.starts()
+				}
+				if !planted {
 					e.looks(6)
 				}
 				e.judge()
@@ -270,7 +279,8 @@ type pairState struct {
 	wrote      bool     // the user has written at the path since, or in the file by its other name
 	apart      bool     // then the path was no other name of the file
 	moved      string   // what the user moved away from the path
-	another    bool     // that was the file of the other name, put there since the last look
+	another    bool     // that was the file of the other name, put there since the last look; no start came before a look saw it gone
+	seen       bool     // a look saw it gone
 	published  *os.File // the revision's file that was at the path, held open, so that its number is no other file's
 	saved      bool     // the user saved the file while the command ran, or removed it
 	replaced   bool     // and before anything was moved: what was at the path is not the Worker's to keep
@@ -457,7 +467,19 @@ func (e *pairs) look(what string) {
 	e.t.Helper()
 	e.step(what, func() { _ = e.once() })
 	e.looked = true
+	for _, s := range e.was {
+		s.seen = s.seen || s.moved != ""
+	}
 	e.marked(e.ledger(e.personal))
+}
+
+// starts is a start of the Worker. What was moved and no look has seen gone it cannot tell from the revision's file then, and
+// it asks.
+func (e *pairs) starts() {
+	for _, s := range e.was {
+		s.another = s.another && s.seen
+	}
+	e.restart()
 }
 
 // command is what the user asks for c (or for all), with the fault of the run at its path;
@@ -682,7 +704,7 @@ func (e *pairs) goesThrough(r *rand.Rand) {
 		}
 	}
 	if e.run.start {
-		e.restart()
+		e.starts()
 	}
 	for i := range 6 {
 		e.look(fmt.Sprintf("look %d", i+1))
@@ -766,8 +788,9 @@ func (e *pairs) judge() {
 		// It went with what was moved from there. Or its user removed the revision's file itself, which has no name any more, and
 		// that is a removal: "지운 것은 삭제로 올라가 모든 PC에서 지워진다" (ADR-016, decision 1). That alone does not do: a file that
 		// its user saved there by a rename and moved leaves none either, and it is to go with its removal. So what was moved has
-		// to be the file of the other name, and no look saw it at the path, and no start was between, for then the Worker asks.
-		renamed, removed := s.moved != "" && slices.Contains(at[c.to()], s.moved), e.nowhere(c) && s.another && !e.run.start
+		// to be the file of the other name, and no look saw it at the path, and no start came before a look saw it gone, for then
+		// the Worker asks.
+		renamed, removed := s.moved != "" && slices.Contains(at[c.to()], s.moved), e.nowhere(c) && s.another
 		if c.agreed && !s.done && !renamed && !removed && e.run.does != "takes the path" && gone[c.id] {
 			e.fault("%+v: %s", c, wentAlone)
 		}
