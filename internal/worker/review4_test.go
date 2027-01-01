@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	workerv1 "github.com/heracles-jo/ai-engineering-os/api/gen/worker/v1"
 )
@@ -44,7 +45,7 @@ func TestAnAnswerSaidAgainIsNoSignOfLife(t *testing.T) {
 func TestAnAnswerToNothingSentIsNoProgress(t *testing.T) {
 	alternating(t, func(_ int, stream serverStream) error {
 		return stream.Send(ctlAck(99))
-	}, 4)
+	}, 4, time.Minute)
 }
 
 // B-L10 of the fourth review: an update kept already is no progress. The
@@ -52,7 +53,7 @@ func TestAnAnswerToNothingSentIsNoProgress(t *testing.T) {
 func TestAnUpdateSentAgainIsNoProgress(t *testing.T) {
 	alternating(t, func(_ int, stream serverStream) error {
 		return stream.Send(&workerv1.ControlEnvelope{Seq: 8, Payload: &workerv1.ControlEnvelope_Update{Update: &workerv1.ControlUpdate{Seq: 1}}})
-	}, 5)
+	}, 5, time.Minute)
 }
 
 // B-L10 of the fifth review: the gateway answers Hellos and heartbeats,
@@ -74,7 +75,7 @@ func TestAnAnswerToAnAcknowledgementIsNoProgress(t *testing.T) {
 				return stream.Send(ctlAck(msg.GetSeq()))
 			}
 		}
-	}, 5)
+	}, 5, time.Minute)
 }
 
 // Claude's L1 of the fourth review: an update the Worker keeps is progress
@@ -83,7 +84,7 @@ func TestAnAnswerToAnAcknowledgementIsNoProgress(t *testing.T) {
 func TestANewUpdateIsProgress(t *testing.T) {
 	alternating(t, func(attempt int, stream serverStream) error {
 		return stream.Send(&workerv1.ControlEnvelope{Seq: 8, Payload: &workerv1.ControlEnvelope_Update{Update: &workerv1.ControlUpdate{Seq: uint64(attempt)}}})
-	}, 0)
+	}, 0, time.Minute)
 }
 
 // B-M13 of the fourth review (ADR-015): the directory configuration is
