@@ -453,7 +453,7 @@ type ScopeStatus struct {
 	// Unsynced are the files that are not sent, by path, with the rule
 	// each breaks; "held" is a file that nobody asked to publish and was
 	// not added: one that was here before the Worker kept a record, or that
-	// another PC removed.
+	// another PC removed. What a reason says is read by RuleOf and MovedTo.
 	Unsynced map[string]string
 	// NotPut are the files of the scope that are not here for something that waits
 	// by their name in another case, or by that of a directory above; of each, that name.
@@ -502,13 +502,32 @@ type ScopeStatus struct {
 // decision 2, and what ADR-037 adds to it).
 const Held = whyHeld
 
-// MovedTo is the held name of what looks like the file whose removal waits for
-// that reason why (tree.wentTo), "" where why is another.
-func MovedTo(why string) string {
-	at, moved := strings.CutPrefix(why, whyMoved)
-	if !moved {
-		return ""
+// A reason (ScopeStatus.Unsynced) says one thing or two: the rule that keeps back what is
+// at the path now, and the held name where the file that was there before may be (whyMoved).
+// The one is for the user, who can put the file right; by the other its removal waits, also
+// after a start. So neither is written over the other. No rule has a colon in it (reasonText).
+
+// because is the reason that says both, each where there is one.
+func because(rule, at string) string {
+	switch {
+	case at == "":
+		return rule
+	case rule == "":
+		return whyMoved + at
 	}
+	return rule + " " + whyMoved + at
+}
+
+// RuleOf is the rule that the reason why names, "" where it names none.
+func RuleOf(why string) string {
+	rule, _, _ := strings.Cut(why, whyMoved)
+	return strings.TrimSuffix(rule, " ")
+}
+
+// MovedTo is the held name of what looks like the file whose removal waits for
+// that reason why (tree.wentTo), "" where why says nothing of that.
+func MovedTo(why string) string {
+	_, at, _ := strings.Cut(why, whyMoved)
 	return at
 }
 

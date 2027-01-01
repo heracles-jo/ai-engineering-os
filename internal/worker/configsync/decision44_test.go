@@ -899,6 +899,10 @@ func TestDecision44WhatIsSavedWhileTheWorkerIsOffGoesOut(t *testing.T) {
 							if sent, says := has[p] == is[p], MovedTo(r.statusOf(r.personal).Unsynced[p]) != ""; sent != (n > 0 && !work.never && then != offline) || says != (!sent && (touched || unread)) {
 								t.Errorf("after look %d %s is out: %v, and the status says that the file of before may be elsewhere: %v; %s", n+1, p, sent, says, r.statusLines())
 							}
+							// (Until round 26 this asked for the other word alone, and so for a status that does not name the rule: M26-1.)
+							if rule := RuleOf(r.statusOf(r.personal).Unsynced[p]); (rule == "content.not_text") != work.never || rule != "" && !work.never {
+								t.Errorf("after look %d the status names the rule %q of %s, which one keeps back: %v; %s", n+1, rule, p, work.never, r.statusLines())
+							}
 						}
 					}
 					asks := 0

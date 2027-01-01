@@ -372,7 +372,7 @@ func describeOwn(out io.Writer, paths ...string) {
 // whenPublished says when a change of this PC goes out: not before the file
 // has been still for a while, and only if nothing else holds it up, which
 // 'config status' says.
-const whenPublished = "when it can be read, has not been changed for some seconds, and passes the rules for configuration; until then 'config status' says why not"
+const whenPublished = "when it can be read, has not been changed for some seconds, passes the rules for configuration, and nothing else holds it up; until then 'config status' says why not"
 
 // saidOfHeld is what 'config status' says of a file the Worker holds, and
 // what a message that sends a person there quotes.
@@ -497,11 +497,15 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 				why = saidOfHeld
 			} else if at := configsync.MovedTo(why); at != "" {
 				// What is known, and no more: the user may have moved the file (ADR-037).
-				why = fmt.Sprintf("the file that was at this name may now be at or in %s, which waits or cannot be listed: it is removed on the other PCs only together with a new file that holds the same, or when you say so. ", at)
+				rule := configsync.RuleOf(why)
+				why = fmt.Sprintf("the file that was at this name may now be at or in %s, which waits or cannot be listed: it is removed on the other PCs only together with a new file that holds the same, or when you say so", at)
 				if _, waits := uncertain[p]; waits {
-					why += "What is put here now waits for that word too"
-				} else {
-					why += "If something is here now, it is sent as ever, where the rules take it"
+					why += ". What is put here now waits for that word too"
+				} else if rule == "" {
+					why += ". If something is here now, it is sent as ever, where the rules take it"
+				}
+				if rule != "" { // first: it is what the user can put right
+					why = fmt.Sprintf("%s: what is here now is not sent until that is put right. And %s", rule, why)
 				}
 			}
 			if by := sc.NotPut[p]; by != "" {

@@ -312,7 +312,8 @@ const (
 	// whyMoving: it changed while it was read. The next look reads it
 	// again.
 	whyMoving = "file.changing"
-	// whyMoved, with a name after it: the file left its path, whatever is there now, and may be
+	// whyMoved, with a name after it, and the rule before it where one keeps back what is there
+	// now (because): the file left its path, whatever is there now, and may be
 	// what is at that name, which waits, or in it, a directory that nobody can list. Its
 	// removal waits by this word, also after a start (survey).
 	whyMoved = "file.moved:"
@@ -687,8 +688,8 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		}
 		if l.waits(p) {
 			// Not published before the user resolves it (ADR-037 A 2).
-			if now == absent && MovedTo(l.Why[p]) != "" {
-				lc.unsynced[p] = l.Why[p] // why it is asked about
+			if at := MovedTo(l.Why[p]); now == absent && at != "" {
+				lc.unsynced[p] = because("", at) // why it is asked about
 			}
 			continue
 		}
@@ -814,8 +815,13 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 	for p, at := range moved {
 		// The record says it as long as the removal is not sent, also where it is to go
 		// with a new file: that one may be gone, or another, at the next look, which may be
-		// one after a start.
-		lc.unsynced[p] = whyMoved + at
+		// one after a start. What keeps back the file that is at the name now is said
+		// beside it: only by that rule does its user know what to put right (M26-1 in round 26).
+		rule := RuleOf(lc.unsynced[p])
+		if rule == whyHeld || found[p] == absent && left[p] != "" { // no rule, or nothing is here that it keeps back
+			rule = ""
+		}
+		lc.unsynced[p] = because(rule, at)
 		if MovedTo(left[p]) != "" && MovedTo(t.why[p]) != "" {
 			// Seen so in two looks running (a program that saves by moving the file
 			// aside is done by then), whatever became of it since: the path waits for
