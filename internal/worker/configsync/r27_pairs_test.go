@@ -324,6 +324,47 @@ func TestThePairsTellARemovalThatWentAlone(t *testing.T) {
 	}
 }
 
+// What waits and waits no more without a word is told, in every run that lets the judge come to it: with a revision, and
+// with a --theirs that failed, too. The record forgets it after the last look (planted).
+func TestThePairsTellAWaitThatEndedAlone(t *testing.T) {
+	t.Parallel()
+	for _, h := range []struct {
+		name    string
+		c       pairCell
+		run     pairRun
+		forgets func(l *ledger, c pairCell)
+		says    string
+	}{
+		{"the conflict of the other name", pairCell{p: saysHeld, o: saysConflict}, pairRun{}, func(l *ledger, c pairCell) { delete(l.Conflicts, c.by()) }, "of the other name, and says"},
+		{"the conflict of the path, after a revision", pairCell{p: saysConflict, agreed: true}, pairRun{does: "changes the path"}, func(l *ledger, c pairCell) { delete(l.Conflicts, c.at()) }, "in conflict no more without a word"},
+		{"the conflict of the path, after a --theirs that failed", pairCell{p: saysConflict, agreed: true}, pairRun{does: "theirs", at: "journal", how: "fails"}, func(l *ledger, c pairCell) { delete(l.Conflicts, c.at()) }, "in conflict no more without a word"},
+		{"that the path is held, after a revision", pairCell{p: saysHeld}, pairRun{does: "takes the path"}, func(l *ledger, c pairCell) { delete(l.Held, c.at()) }, "waits no more, and nobody said so"},
+	} {
+		for _, planted := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s; forgotten: %v", h.name, planted), func(t *testing.T) {
+				t.Parallel()
+				h.c.id = "001"
+				e := newPairs(t, h.run, []pairCell{h.c})
+				if strings.HasSuffix(h.run.does, " the path") {
+					e.revision(rand.New(rand.NewPCG(1, 0)))
+				} else if h.run.does != "" {
+					e.command(h.c, false)
+				}
+				e.looks(2)
+				if planted {
+					l := e.ledger(e.personal)
+					h.forgets(&l, h.c)
+					must23(t, l.forged(e.recordsOf(e.personal)))
+				}
+				e.judge()
+				if told := slices.ContainsFunc(e.found, func(fault string) bool { return strings.Contains(fault, h.says) }); told != planted {
+					t.Errorf("found %q, and it was forgotten: %v", e.found, planted)
+				}
+			})
+		}
+	}
+}
+
 // pairs is one scope with all its cells.
 type pairs struct {
 	*env
@@ -867,16 +908,18 @@ func (e *pairs) judge() {
 			e.fault("%+v: %s", c, wentAlone)
 		}
 		// A conflict that no word ended is at an end where this PC and the revision agree.
-		if was&saysConflict != 0 && !s.done && !s.all && !revisions && e.run.does != "theirs" && wordOf(l, c.at())&saysConflict == 0 {
-			if here := fileHoldsOrNone(e.path("personal"), c.at()); here == "" && l.Files[c.at()] != "" || here != "" && l.Files[c.at()] != sha256Hex([]byte(here)) {
+		here := fileHoldsOrNone(e.path("personal"), c.at())
+		if was&saysConflict != 0 && !s.done && !s.all && wordOf(l, c.at())&saysConflict == 0 {
+			if here == "" && l.Files[c.at()] != "" || here != "" && l.Files[c.at()] != sha256Hex([]byte(here)) {
 				e.fault("%+v: the path is in conflict no more without a word, and holds %q", c, here)
 			}
 		}
-		// What waits by the other name waits still, and so does what is at the path.
-		if now := wordOf(l, c.by()); linked && !s.all && by&^now&^saysConflict != 0 {
+		// What waits by the other name waits still, and so does what is at the path, but for the file of another PC that was put
+		// there when its user had moved or removed it.
+		if now := wordOf(l, c.by()); linked && !s.all && by&^now != 0 {
 			e.fault("%+v: the record said %04b of the other name, and says %04b", c, by, now)
 		}
-		if _, err := os.Lstat(e.in(c.at())); err == nil && was&saysHeld != 0 && !s.done && !revisions && wordOf(l, c.at()) == 0 {
+		if here != "" && was&saysHeld != 0 && !s.done && !strings.HasSuffix(here, "PEER\n") && wordOf(l, c.at()) == 0 {
 			e.fault("%+v: the path waits no more, and nobody said so", c)
 		}
 	}
