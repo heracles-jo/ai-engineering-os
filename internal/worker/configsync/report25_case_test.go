@@ -353,6 +353,11 @@ func TestAnotherCaseOfItsNameIsNoQuestion(t *testing.T) {
 					if r.asks(n[0]) || len(r.ledger(r.personal).Uncertain) > 0 || goes != (sent != nil) || goes && (sent[n[1]] != want || sent[n[0]] != "") {
 						t.Errorf("%s: sent %q; %s", beside, sent, r.statusLines())
 					}
+					// What keeps it back is said of the file that is there. That the two are one name is not said of the one that is
+					// gone beside where its file may be: nothing is there to put right.
+					if why := r.statusOf(r.personal).Unsynced; !goes && (RuleOf(why[n[1]]) == "" || MovedTo(why[n[0]]) != "" && RuleOf(why[n[0]]) == whyCase) {
+						t.Errorf("%s: the status says %q", beside, why)
+					}
 					if !goes { // it goes when it can be sent
 						must23(t, errors.Join(os.Chmod(at, 0o644), os.WriteFile(at, []byte("LAST\n"), 0o644)))
 						r.someLooks(4)
