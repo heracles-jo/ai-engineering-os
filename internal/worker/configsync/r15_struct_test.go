@@ -65,6 +65,7 @@ var mayFail = map[string]string{
 	"run.go glanceScope· tree{…}.list":            "a glance only says when to look",
 	"run.go glanceScope· e.Info":                  "a glance only says when to look",
 	"scan.go made t.entry":                        "no: the file is not known to be the one that was there, nor to be no copy, and the removal waits",
+	"ledger.go before strconv.ParseInt":           "no: a time that cannot be read is not before the date, and the removal waits",
 	"scan.go touched· t.lstat":                    "yes: what cannot be asked may have come since the record was written, and the removal waits",
 	"dirfd_unix.go removeLevel· unix.Fstatat":     "no: the directory is not removed",
 	"dirfd_unix.go probe· at":                     "no: what is not seen to be the question's own stays",
