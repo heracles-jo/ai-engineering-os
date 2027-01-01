@@ -59,6 +59,14 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 	// What these histories begin with is that a name waits by another case of it.
 	apart := []string{"another case of one", "marked name", "a word of its own", "held itself", "(1145)", "(1778)", "(5256)", "(60935)", "(108999)"}
 	nothing := func(*walk29) {}
+	// h.md waits, its file has the name d/l.md too, another PC publishes, and 'add --all' lets go of both before a look.
+	second938358 := func(peer int) []step29 {
+		steps := []step29{is("start", "", "", 0), is("ln", "S1!", "d/l.md", 0), is("look", "", "", 0)}
+		if peer != 0 {
+			steps = append(steps, is("peer", "q none", "without k", peer)) // an h.md of its own
+		}
+		return append(steps, is("add", "all", "", 0))
+	}
 	forgetsAll := func(w *walk29) { w.forgets(w.personal) } // and the walk is not told
 	second := []step29{is("start", "m", "", 0), is("chmod", "m", "", 0o755), is("look", "", "", 0), is("ln", "S3!", "m/l.md", 0), is("add", "all", "", 0)}
 	link := []step29{is("start", "m", "", 0), is("ln", "S3!", "", 0), is("mv", "Q!", "m/s.md", 0), is("look", "", "", 0), is("look", "", "", 0),
@@ -150,6 +158,16 @@ func TestWhatTheWalksLeaveOutHidesNoFaultNextToIt(t *testing.T) {
 			longHeld("k.md"), func(w *walk29) { looks(w, 1) }, "not told: k.md is held"},
 		{"a name of whose class another is to be decided since the command (1778)", []step29{is("start", "", "", 0), is("edit", "", "", 0), is("peer", "", "without k", 536879), is("look", "", "", 0), is("mkdir", "H.md", "new", 0), is("mine", "conflict", "", 25), is("look", "", "", 0), is("ln", "S1!", "D/h.md", 0), is("add", "class", "", 6)},
 			func(w *walk29) { w.told = append(w.told, "d/h.md") }, func(w *walk29) { looks(w, 1) }, "not told: d/h.md is held"},
+		{"a second name of a file that is in conflict since the command, where another PC changed another file only (938358)", second938358(0),
+			longHeld("d/l.md"), func(w *walk29) { looks(w, 1) }, "not told: d/l.md is held"},
+		{"the same, another PC has a file at the first name, and the second is a copy", second938358(741895),
+			func(w *walk29) {
+				must23(w.t, os.Remove(w.path("personal/d/l.md")))
+				w.write("personal/d/l.md", "S1!\n")
+				longHeld("d/l.md")(w)
+			}, func(w *walk29) { looks(w, 1) }, "not told: d/l.md is held"},
+		{"the same, and the first name waited still when the command had ended", second938358(741895),
+			func(w *walk29) { w.then["h.md"] = true }, func(w *walk29) { looks(w, 1) }, "not told: d/l.md is held"},
 		{"a file put beside another name of what waits in a directory that nobody listed (1145)", []step29{is("start", "m", "", 0), is("ln", "S3!", "d/l.md", 0), is("peer", "q other", "", 45571)},
 			func(w *walk29) {
 				w.syncer.observe = func(string, string) error {

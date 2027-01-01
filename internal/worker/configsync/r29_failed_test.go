@@ -121,11 +121,12 @@ var failed29 = []struct {
 	{"25", []uint64{934601}, "Linux, 78d5339f, and d2b959a0 and main: Q! is moved onto a name that waits, a look is killed before it writes, a command writes the record more than the margin later, and the next Worker takes the file for older than it", []string{alsoMain}},
 	{"25", []uint64{951850}, "macOS, d9e072af: q.md is moved over what waits, another file comes to its name, and the Worker is started anew: its removal goes alone", []string{reviewed}},
 	{"25", []uint64{930096}, "Linux, d9e072af and main: q.md is moved below a name that is a file of the revision in another case, and its removal goes alone", []string{misjudged, newLimit}},
+	{"25", []uint64{938358}, "Linux, d34278e9, and b2a42e91 does the same: 'add --all' lets go of both names of a file, and another PC has published one of them that no look has seen", []string{misjudged}},
 }
 
 // The steps of failed29, all of them. A walk is what its steps are: if what makes them
 // changes, a number is another walk, and the old way of making them has to stay (steps23).
-const stepsOfFailed29 = "1ea9e1ab44476ad85ec68f675ef6ccfb9b5c73a443b8167813efa52272562630"
+const stepsOfFailed29 = "91f5c8b7f1d5de501a0d9cc8173fc081dd62c4052f98df59cd002de805d0aed5"
 
 func TestTheWalksThatFailedPass(t *testing.T) {
 	t.Parallel()

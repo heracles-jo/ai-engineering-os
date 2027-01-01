@@ -626,6 +626,20 @@ func (w *walk29) below(d string) map[string]string {
 	return out
 }
 
+// conflictSince says that the very file at p has another name that did not wait when the last command had ended and is in
+// conflict now: another PC published something at that name, and no look had seen it. While a name of a file waits "nothing
+// of that file goes out. What waits is what is held, in conflict, uncertain" (ADR-037, rule A; owner decision 36, item 17:
+// "다른 이름이 기다리는 동안 그 파일의 어떤 것도 나가지 않는다"). By which file it is: a copy is another one (938358).
+func (w *walk29) conflictSince(p string, rec record29) (is bool) {
+	w.open(func() {
+		id := inode29(w.path("personal/" + p))
+		for q := range rec.Conflicts {
+			is = is || id != 0 && q != p && !w.then[q] && inode29(w.path("personal/"+q)) == id
+		}
+	})
+	return is
+}
+
 // inode29 says which file is at the path, 0 for none.
 func inode29(path string) uint64 {
 	info, err := os.Lstat(path)
@@ -800,6 +814,10 @@ func (w *walk29) judge(ended bool) {
 					return q != p && !w.then[q] && !rec.Held[q] && slices.ContainsFunc(upTo(p), func(at string) bool { return strings.EqualFold(at, q) })
 				}) {
 					w.counts["not asked: another name of its class is to be decided since the command"]++
+					continue
+				}
+				if w.conflictSince(p, rec) {
+					w.counts["not asked: another name of that very file is in conflict since the command"]++
 					continue
 				}
 				w.wrong("not told", "%s is held, and the command said that it goes out", p)
