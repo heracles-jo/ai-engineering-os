@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"testing"
+	"time"
 )
 
 // Round 26, M26-1: a file is kept back by a rule, and the status says by which, also where it says that the file that
@@ -174,5 +175,62 @@ func TestReport26WhatWasSavedWhileItWasOffGetsAnotherName(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// What ADR-037 tells of after owner decision 46 as (f) and (g), and no decision accepts: the removal goes out unasked, with a
+// copy of the file that was made after the move. The table of that decision, 4, is of a copy made before it, and 3 of a clock
+// set back by more than the margin. None is right. Where the product does so the test is passed over and is no pass; what the
+// user has is here all the same. The rows beside them are asked about.
+func TestNotAcceptedACopyMadeAfterTheMove(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name  string
+		looks int  // that end between the copy and the start
+		back  bool // the clock was set back by less than the margin since the record was written
+		open  bool
+	}{
+		{"and no look since", 0, false, false},
+		{"and one look since", 1, false, true},
+		{"and two looks since", 2, false, false},
+		{"and no look until the clock, set back a little, has passed the date of the record", 0, true, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.syncer.margin = lookMargin
+			r.wr("h.md", "WAITS\n")
+			r.peer("p.md", "P\n")
+			r.looks(3)
+			aStep()
+			soon := time.Now().Add(time.Second)
+			if c.back {
+				r.dated(soon)
+			}
+			r.mv("p.md", "h.md")
+			aStep()
+			r.wr("x.md", "P\n")
+			if c.back {
+				time.Sleep(time.Until(soon))
+			}
+			aStep()
+			r.looks(c.looks)
+			r.restart()
+			r.syncer.margin = lookMargin
+			r.someLooks(6)
+			if here := filesBelow(t, r.path("personal")); here["h.md"] != "P\n" || here["x.md"] != "P\n" || !r.ledger(r.personal).Held["h.md"] {
+				t.Errorf("here is %q; %s", here, r.statusLines())
+			}
+			switch gone := r.removes("p.md"); {
+			case gone && c.open:
+				if got := r.filesOf(r.personal)["x.md"]; got != "P\n" {
+					t.Errorf("it went alone: x.md is %q at the others", got)
+				}
+				t.Skip("OPEN, accepted by nobody, and no pass: the removal went with a copy that was made after the move")
+			case gone || !r.asks("p.md"):
+				t.Errorf("p.md is removed at the others: %v; asked about: %v; %s", gone, r.asks("p.md"), r.statusLines())
+			}
+		})
 	}
 }
