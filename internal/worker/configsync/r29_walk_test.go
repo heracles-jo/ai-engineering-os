@@ -349,7 +349,7 @@ type walk29 struct {
 	back              bool            // --theirs put q.md there, and no look has ended since
 	rest              bool            // it was moved to a name that is as any
 	others            map[string]bool // the names, in lower case, that another PC changed since a look ended
-	caseDir, caseFile bool            // the revision had the new name, or that of a directory above it, in another case when it was moved
+	case20            otherCase       // what the revision had then that differs from the new name by case
 	plain             bool            // and it could be listed again before one had: it has an ordinary new name
 	own               bool            // and what waits is at the name it got there: asked about also where the directory can be listed again
 	one               bool            // the volume takes names that differ in case for one
@@ -444,7 +444,10 @@ const (
 	itemFile     = "q.md goes alone: another PC's file came whose name differs from the new one by case" // 762280: owner decision 42, 4
 	lateDir      = "q.md goes alone: a directory of the new name got another case in the revision since" // 936607
 	earlyFile    = "q.md goes alone: the revision had the new name in another case already"
-	elseCase     = "q.md goes alone: the new name is below a file of the revision, or beside another file of this PC, that differs by case"
+	earlyBoth    = "q.md goes alone: the revision had the new name in another case already, and that file is changed here and there"
+	underFile    = "q.md goes alone: a directory of the new name was a file of the revision already, by any case"
+	underLate    = "q.md goes alone: a directory of the new name is a file of the revision since, by any case"
+	besideOwn    = "q.md goes alone: another new file or directory of this PC has the new name, or that of a directory above it, in another case"
 	letFile      = "a file at the name of a directory was moved out, as --mine says, and came back"                                // limit 42
 	as38         = "a file that waited has a wholly different name"                                                                // held: decision 38, 2 (1)
 	conflict38   = as38 + ", from one in conflict"                                                                                 // ADR-037, 20 (1): what is moved to an empty name goes out by it
@@ -458,7 +461,10 @@ const (
 
 // open29 are the let-offs that no decision of the owner covers. A walk that has one is no pass: it says so, and is
 // passed over (unaccepted). The judge sees the rest of it all the same.
-var open29 = []string{letBoth, letCase, letIn, letTwo, letFile, lateDir, earlyFile, elseCase, linkDir}
+var open29 = append([]string{letBoth, letCase, letIn, letTwo, letFile, linkDir}, openItem20...)
+
+// openItem20 are those why q.md may go alone. Each is one state, told by what makes it that; any other is a fault (item20).
+var openItem20 = []string{lateDir, earlyFile, earlyBoth, underFile, underLate, besideOwn}
 
 func (w *walk29) unaccepted(t *testing.T) {
 	if open := slices.DeleteFunc(slices.Clone(open29), func(what string) bool { return w.counts[what] == 0 }); len(open) > 0 {
@@ -751,7 +757,7 @@ func (w *walk29) judge(ended bool) {
 		at := w.at("Q!")
 		if alone := !still && !w.free["Q!"] && !w.gone["Q!"] && !slices.ContainsFunc(slices.Collect(maps.Values(files)), func(c string) bool { return strings.Contains(c, "Q!") }) && strings.Contains(w.rev["q.md"], "Q!"); alone && len(at) > 0 {
 			switch as := w.item20(at); {
-			case as == itemConflict || as == itemDark || as != "" && !w.moved && (!w.plain || as == itemDir || as == itemFile || as == lateDir || as == earlyFile || as == elseCase):
+			case as == itemConflict || as == itemDark || as != "" && !w.moved && (!w.plain || as == itemDir || as == itemFile || slices.Contains(openItem20, as)):
 				w.counts[as]++
 			case w.moved:
 				w.wrong("removed", "q.md went from the other PCs, and is at %v", at)
@@ -998,7 +1004,7 @@ func (w *walk29) starts() {
 // may be it, however it was saved. So can another Worker that looks for the first time (starts).
 func (w *walk29) moves(b string, any, shut bool) {
 	w.plain, w.rest = false, false
-	w.caseDir, w.caseFile = otherCase29(w.rev, b)
+	w.case20 = otherCase29(w.rev, b)
 	waits, _ := w.shown()
 	why, rec := w.statusOf(w.personal).Unsynced, w.record()
 	maps.DeleteFunc(waits, func(q string, _ bool) bool { // a command let go of it since the last look: an ordinary name
@@ -1677,18 +1683,23 @@ func (w *walk29) item20(at []string) string {
 		case w.shut(p) && !w.speaksOf(p):
 			as = itemShut
 		case why[p] == whyCase:
-			dir, file := otherCase29(w.rev, p)
-			switch {
-			case dir && w.caseDir:
+			switch is := otherCase29(w.rev, p); {
+			case is.dir && w.case20.dir:
 				as = itemDir
-			case dir:
+			case is.dir:
 				as = lateDir
-			case file && !w.caseFile:
+			case is.file != "" && w.bothChanged(is.file):
+				as = earlyBoth
+			case is.file != "" && w.case20.file == "":
 				as = itemFile
-			case file:
+			case is.file != "":
 				as = earlyFile
-			default:
-				as = elseCase
+			case is.under && w.case20.under:
+				as = underFile
+			case is.under:
+				as = underLate
+			case w.besideOwn(p):
+				as = besideOwn
 			}
 		case why[p] != "" && as == "" && why[p] != whyHeld && MovedTo(why[p]) == "" && rec.Uncertain[p] == nil:
 			as = itemOther + why[p]
@@ -1697,17 +1708,34 @@ func (w *walk29) item20(at []string) string {
 	return as
 }
 
-// otherCase29 says whether names has a directory that p would be in by another case of its name, or a file p itself.
-func otherCase29(names map[string]string, p string) (dir, file bool) {
+// otherCase is what the files of a revision have that differs from a name by case: a directory that it would be in, a file
+// beside it, and a file at the name of a directory that it is in (under, by any case).
+type otherCase struct {
+	dir, under bool
+	file       string
+}
+
+func otherCase29(names map[string]string, p string) (is otherCase) {
 	for q := range names {
-		file = file || q != p && strings.EqualFold(q, p) && filepath.Dir(q) == filepath.Dir(p)
+		if q != p && strings.EqualFold(q, p) && filepath.Dir(q) == filepath.Dir(p) {
+			is.file = q
+		}
 		for _, d := range upTo(p)[1:] {
+			is.under = is.under || strings.EqualFold(d, q)
 			for _, e := range upTo(q)[1:] {
-				dir = dir || d != e && strings.EqualFold(d, e)
+				is.dir = is.dir || d != e && strings.EqualFold(d, e)
 			}
 		}
 	}
-	return dir, file
+	return is
+}
+
+// besideOwn says that something of this PC that the revision does not have is there by another case of p, or of a
+// directory p is in.
+func (w *walk29) besideOwn(p string) bool {
+	return slices.ContainsFunc(append(slices.Collect(maps.Keys(w.disk())), w.dirsHere()...), func(q string) bool {
+		return w.rev[q] == "" && slices.ContainsFunc(upTo(p), func(d string) bool { return d != q && strings.EqualFold(d, q) })
+	})
 }
 
 // lostWay says that a directory a file of the record is in is not there: it cannot be given

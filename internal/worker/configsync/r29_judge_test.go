@@ -1025,7 +1025,11 @@ func TestTheWalksNameWhyAMoveGoesAlone(t *testing.T) {
 		{"a directory gets another case in the revision", false, does29{does("mkdir", "e", "", 0), moved("e/q.md"), peers("E/k.md", peer)}, lateDir, "n.md"},
 		{"a file is there in another case", true, does29{moved("d/K.md")}, earlyFile, "n.md"},
 		{"a file comes in another case", false, does29{moved("d/n.md"), peers("d/N.md", peer)}, itemFile, "n.md"},
-		{"its directory is a file of the revision in another case", true, does29{moved("K.md/q.md")}, elseCase, "n.md"},
+		{"a file is there in another case, changed here and there", true, does29{does("edit", "", "", 0), peers("k.md", peer), look, moved("K.md")}, earlyBoth, "n.md"},
+		{"its directory is a file of the revision in another case", true, does29{moved("K.md/q.md")}, underFile, "n.md"},
+		{"its directory becomes a file of the revision", false, does29{moved("n/q.md"), peers("n", peer)}, underLate, "n.md"},
+		{"a new file of this PC is there in another case", true, does29{does("put", "N.md", "new", 0), moved("n.md")}, besideOwn, "o.md"},
+		{"its directory is there in another case, a new one of this PC", true, does29{does("put", "E/a.md", "new", 0), moved("e/q.md")}, besideOwn, "o.md"},
 		{"it cannot be read there", false, does29{moved("n.md"), does("dark", "Q!", "", 0)}, itemDark, ""},
 	} {
 		t.Run(flat(c.name), func(t *testing.T) {
@@ -1046,7 +1050,7 @@ func TestTheWalksNameWhyAMoveGoesAlone(t *testing.T) {
 			if len(w.found) > 0 || w.counts[c.as] != 1 {
 				t.Errorf("found %q, counted %v\n%s", w.found, w.counts, strings.Join(w.log, "\n"))
 			}
-			open := slices.Contains([]string{lateDir, earlyFile, elseCase}, c.as)
+			open := slices.Contains([]string{lateDir, earlyFile, earlyBoth, underFile, underLate, besideOwn}, c.as)
 			if t.Run("open", w.unaccepted); open != slices.Contains(open29, c.as) {
 				t.Errorf("%s is open: %v", c.as, !open)
 			}
@@ -1087,6 +1091,52 @@ func TestTheWalksNameWhyAMoveGoesAlone(t *testing.T) {
 				t.Errorf("found %q, counted %v\n%s", w.found, w.counts, strings.Join(w.log, "\n"))
 			}
 		})
+	}
+}
+
+// A walk with a point that nobody has accepted (open29) is judged on, from its first step to its last: another fault in it,
+// before that point or after it, is found, and then it has failed and is not passed over (TestWalkOfNamesInEveryCase).
+// The fault is a text that waits and is sent by another name. From what 'add --all' was told at the end nothing waits.
+func TestAWalkWithAnOpenPointFailsForAnyOtherFault(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, walk := range []uint64{730172, 731922, 781291, 820165, 213582046985284, 936607, 707327, 930096, 950218, 950839, 951316, 951977} {
+		for _, when := range []string{"before", "after"} {
+			t.Run(fmt.Sprint(walk, " ", when), func(t *testing.T) {
+				t.Parallel()
+				steps := besides29(walk)
+				w, sent := start29(t, len(steps) > 0 && steps[0].a == "m"), ""
+				goesOut := func() {
+					for _, text := range texts29 {
+						if sent == "" && w.waits[text] && !w.free[text] && !w.gone[text] && len(w.at(text)) > 0 {
+							sent = text
+							files := maps.Clone(w.rev)
+							files["sent.md"] = text + "\n"
+							w.sends(files)
+						}
+					}
+				}
+				for i, s := range steps {
+					if i == 1 && when == "before" {
+						goesOut()
+					}
+					w.step(s)
+				}
+				if when == "after" {
+					goesOut()
+				}
+				w.ends()
+				open := slices.DeleteFunc(slices.Clone(open29), func(what string) bool { return w.counts[what] == 0 })
+				if t.Logf("WITH %q, open: %q", sent, open); len(open) == 0 || sent == "" {
+					t.Skip("the walk has no such point on this volume, or nothing waits in it then")
+				}
+				if want := "published: " + sent + " at sent.md"; !slices.ContainsFunc(w.found, func(line string) bool {
+					return strings.HasPrefix(line, "published") && strings.HasSuffix(line, sent+" at sent.md")
+				}) {
+					t.Errorf("%q is not found: %q\n%s", want, w.found, strings.Join(w.log, "\n"))
+				}
+			})
+		}
 	}
 }
 
