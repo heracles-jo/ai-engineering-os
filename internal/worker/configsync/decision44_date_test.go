@@ -39,22 +39,26 @@ func init() {
 		}
 		return asks(path, info)
 	}
+	made := madeAt
+	madeAt = func(f *os.File) (time.Time, error) {
+		at, err := made(f)
+		if by, ok := ahead.Load(filepath.Dir(f.Name())); ok {
+			at = at.Add(by.(time.Duration))
+		}
+		return at, err
+	}
 	really := setDate
-	setDate = func(f *os.File, date func(now time.Time) time.Time) error {
+	setDate = func(f *os.File, at time.Time) error {
 		dir := filepath.Dir(f.Name())
 		if fault, ok := dateFaults.Load(dir); ok {
 			if err := fault.(func() error)(); err != nil {
 				return err
 			}
 		}
-		if by, ok := ahead.Load(dir); ok {
-			return really(f, func(now time.Time) time.Time {
-				at := date(now.Add(by.(time.Duration)))
-				workers.Store(dir, at)
-				return at
-			})
+		if _, ok := ahead.Load(dir); ok {
+			workers.Store(dir, at)
 		}
-		return really(f, date)
+		return really(f, at)
 	}
 }
 
@@ -137,6 +141,38 @@ func TestDecision44WhatWasPutHereInTheStepOfTheDate(t *testing.T) {
 	must23(t, r.ledger(r.personal).surveyed(dir, start{at: whole.Add(-time.Minute), after: whole}))
 	if date, _, err := writtenAt(dir); err != nil || !date.Equal(whole) {
 		t.Errorf("the record is of %v, %v, not of %v", date, err, whole)
+	}
+}
+
+// The clock of the file system may go a step while a record is written: it is this Worker's still, and no later than it
+// was made. (Eight of 800 rows of the table below were so on Linux, and their Workers asked after the next start.)
+func TestDecision44TheClockGoesAStepWhileTheRecordIsWritten(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.peer("d/a.md", "A\n")
+	dir, steps := r.recordsOf(r.personal), 0
+	dateFaults.Store(dir, func() error {
+		made, err := filepath.Glob(filepath.Join(dir, "."+ledgerFile+".*"))
+		if err != nil || len(made) != 1 {
+			return fmt.Errorf("%v are being written, %v", made, err)
+		}
+		steps++
+		return os.Chtimes(made[0], time.Time{}, time.Now().Add(time.Second)) // (written a step later than made)
+	})
+	r.looks(3)
+	dateFaults.Delete(dir)
+	if date, _, err := writtenAt(dir); err != nil || steps == 0 || date.Equal(undated) || time.Since(date) > time.Minute {
+		t.Errorf("the record is of %v after %d steps, %v", date, steps, err)
+	}
+	r.mkdir("shut") // (the file may be there, for what the Worker can see)
+	r.sh("shut", 0)
+	r.mv("d", "e")
+	r.restart()
+	r.looks(5)
+	if l, others := r.ledger(r.personal), r.filesOf(r.personal); len(l.Uncertain) > 0 || others["e/a.md"] != "A\n" || others["d/a.md"] != "" {
+		t.Errorf("it is asked about %v; the others have %v; %s", l.Uncertain, others, r.statusLines())
 	}
 }
 

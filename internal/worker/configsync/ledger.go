@@ -807,8 +807,10 @@ func (l ledger) surveyed(dir string, began start) error {
 	})
 }
 
-// write puts the record in dir, with the date that date makes of now. It has that before it has its name, and is
-// flushed with it: whatever fails or ends in between leaves the record there was, and its date.
+// write puts the record in dir, with the date that date makes of now: when the file was made that gets its name, and not
+// when that was written. The clock of the file system may go a step in between, and a date of after the making is taken
+// for another program's (writtenAt). It has the date before it has its name, and is flushed with it: whatever fails or
+// ends in between leaves the record there was, and its date.
 func (l ledger) write(dir string, date func(now time.Time) time.Time) error {
 	raw, err := json.MarshalIndent(l, "", "  ")
 	if err != nil {
@@ -822,11 +824,15 @@ func (l ledger) write(dir string, date func(now time.Time) time.Time) error {
 		return fmt.Errorf("configsync: write the record: %w", err)
 	}
 	defer os.Remove(f.Name()) // a no-op once it is renamed
-	if err = f.Chmod(0o600); err == nil {
+	at, err := madeAt(f)
+	if at = date(at); err == nil {
+		err = f.Chmod(0o600)
+	}
+	if err == nil {
 		_, err = f.Write(append(raw, '\n'))
 	}
 	if err == nil {
-		err = setDate(f, date)
+		err = setDate(f, at)
 	}
 	if err == nil && synced(dir) {
 		err = f.Sync()
@@ -845,18 +851,22 @@ func (l ledger) write(dir string, date func(now time.Time) time.Time) error {
 }
 
 var (
-	setDate   = redate           // (tests have it fail, or the clock be another)
+	madeAt    = madeNow          // (tests have the clock be another)
+	setDate   = redate           // (tests have it fail)
 	sinceMade = writtenSinceMade // (tests have it believe the dates they set)
 )
 
-// redate gives the file the date that date makes of the time it was written at, by the clock of its file system.
-func redate(f *os.File, date func(now time.Time) time.Time) error {
+// madeNow is when the file was made, just now, by the clock of its file system.
+func madeNow(f *os.File) (time.Time, error) {
 	info, err := f.Stat()
 	if err != nil {
-		return err
+		return time.Time{}, err
 	}
-	return os.Chtimes(f.Name(), time.Time{}, date(info.ModTime()))
+	return info.ModTime(), nil
 }
+
+// redate gives the file the date at; none, and it is of when it was written.
+func redate(f *os.File, at time.Time) error { return os.Chtimes(f.Name(), time.Time{}, at) }
 
 // errOlderBuild: main's build (journal version 1) stopped in an application
 // that did not end. Its journal says what was planned and nothing of what
