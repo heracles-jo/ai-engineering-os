@@ -597,11 +597,16 @@ func TestDecision44TheMargin(t *testing.T) {
 	})
 }
 
-// The file that the last look put there may be made in the same step of the clock as the record: renamed while the Worker
-// is off it is not asked about, and neither is one that was made before. One that was made since is a copy.
+// A file that was made before the record, by a step of the clock of the files or by more, is not asked about when it is
+// renamed while the Worker is off. One that was made since is a copy, and so may be one of the same step: no look gives its
+// record such a date (TestReport26EveryFileThatIsPutHereIsOfBeforeTheDate).
+//
+// Until round 26 "in it" went unasked on Linux too, and "a while before" was told by a date of an hour from now, which is
+// unknown since (R26-M1).
 func TestDecision44WhatIsMadeInTheMomentOfTheRecord(t *testing.T) {
 	t.Parallel()
-	for name, by := range map[string]time.Duration{"in it": 0, "a while before": time.Hour, "since": -time.Millisecond} {
+	const while = 200 * time.Millisecond
+	for name, by := range map[string]time.Duration{"in it": 0, "a step before": clockStep, "a while before": while, "since": -time.Millisecond} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r := &row23{env: newEnv(t)}
@@ -622,12 +627,13 @@ func TestDecision44WhatIsMadeInTheMomentOfTheRecord(t *testing.T) {
 			must23(t, err)
 			ns, err := strconv.ParseInt(nsec, 10, 64)
 			must23(t, err)
+			time.Sleep(time.Until(time.Unix(s, ns).Add(while))) // (no date is of later than now)
 			r.dated(time.Unix(s, ns).Add(by))
 			r.mv("p.md", "n.md")
 			writeInPlace(t, r.path("personal/h.md"), "WAITS 2\n")
 			r.restart()
 			r.looks(5)
-			if asks := r.asks("p.md"); asks != (by < 0) || r.filesOf(r.personal)["n.md"] != "P\n" {
+			if asks := r.asks("p.md"); asks != (by < clockStep) || r.filesOf(r.personal)["n.md"] != "P\n" {
 				t.Errorf("asked about %v; the others have %v; %s", asks, r.filesOf(r.personal), r.statusLines())
 			}
 		})

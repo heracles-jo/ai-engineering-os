@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -720,9 +721,16 @@ func (l *ledger) forward() bool {
 	return true
 }
 
-// writtenAt is the date of the record in dir (save, surveyed), and when it was written last, by the clock of the file
-// system it is on; zero where there is none. A date of after the file was made is none that write gave it: a program
-// made it anew or wrote into it ('touch', a copy that leaves the times), and what the record says is older (undated).
+// The date of the record is the time of its file (ADR-037, decision 44), and there is one rule for it. It is when the last
+// survey began that was written down, and never later: surveyed makes it, and nothing else does (save). writtenAt reads it,
+// and where it cannot be that it is unknown (undated). before compares with it: what happened is over before the date when a
+// whole step of the clock of the files lies between, and else it may have been after. An error in any of them asks a user
+// once too often, and sends nothing.
+
+// writtenAt is the date of the record in dir, and when that was written last, by the clock of the file system it is on;
+// zero where there is none. A date of after the file was made is none that surveyed gave it: a program made it anew or
+// wrote into it ('touch', a copy that leaves the times), and what the record says is older. One that is still to come is of
+// before the clock was set back, and what happens until then has a time of before it.
 func writtenAt(dir string) (date, last time.Time, err error) {
 	path := filepath.Join(dir, ledgerFile)
 	info, err := os.Lstat(path)
@@ -735,17 +743,16 @@ func writtenAt(dir string) (date, last time.Time, err error) {
 	date, last = info.ModTime(), touched(info)
 	if since, err := sinceMade(path, info); err != nil {
 		return time.Time{}, time.Time{}, fmt.Errorf("configsync: read the date of the record: %w", err)
-	} else if since {
+	} else if since || date.After(time.Now()) {
 		date = undated
 	}
 	return date, last, nil
 }
 
-// undated is the date of a record that an older version of this Worker wrote: that one dates it when it writes it,
-// whatever it wrote (save). So any file may have been moved since. And so it may where a record is dated later than now:
-// the clock was set back, and what is moved after that has a time of before that date. It is a time, and not none, for it
-// is kept until a survey is written down, also where this Worker ends before; and it is as early as the margin can be
-// taken from.
+// undated is the date of a record of which it is not known: any file may have been moved since, and any may have been made
+// since (writtenAt). So it is with one that an older version of this Worker wrote: that one dates it when it writes it,
+// whatever it wrote (save). It is a time, and not none, for it is kept until a survey is written down, also where this
+// Worker ends before; and it is as early as the margin can be taken from.
 var undated = time.Unix(int64(lookMargin/time.Second), 0)
 
 // textOf is the time at, and by more, as a time of making is told (bornText), "" for none.
@@ -774,6 +781,23 @@ func sooner(a, b string) bool {
 	return len(sec) < len(than) || len(sec) == len(than) && sec < than
 }
 
+// before says that what happened at stamp, by the clock of the files, was over before date, both as bornText has them; no,
+// where one of them is not known. A file has the time of the last step of that clock (clockStep), or of the last second
+// where its file system keeps no more: whatever is not a whole step before the date may have been after it.
+func before(stamp, date string) bool {
+	if stamp == "" || date == "" || sooner(date, stamp) {
+		return false
+	}
+	sec, nsec, _ := strings.Cut(stamp, ".")
+	s, err := strconv.ParseInt(sec, 10, 64)
+	n, errNsec := strconv.ParseInt(nsec, 10, 64)
+	step := clockStep
+	if n == 0 {
+		step = time.Second
+	}
+	return err == nil && errNsec == nil && !sooner(date, textOf(time.Unix(s, n), step))
+}
+
 // save writes the record and leaves it the date it had. The date says since when the record may not tell where a file
 // is (tree.touched): only a survey finds that out (surveyed), and not a command, nor a revision that is put there.
 func (l ledger) save(dir string) error {
@@ -784,24 +808,34 @@ func (l ledger) save(dir string) error {
 	return l.write(dir, func(time.Time) time.Time { return at }) // (zero where there is none yet, and that is now)
 }
 
-// start is that of a survey: at, by the clock of this PC, and after, when the record was written last before it
-// (writtenAt).
+// start is that of a survey: at, by the clocks of this PC, and after, a time by the clock of the file system the record is
+// on that was past then, zero for none.
 type start struct{ at, after time.Time }
 
+// starts is the start of a survey, now, of which the record was written last at last. Where that was just now, by a
+// revision that was put here, the files it put are of the same step of the clock as anything that comes next. So two steps
+// are waited for, and the date can lie between (before).
+func starts(last time.Time) start {
+	if clockStep > 0 && time.Since(last).Abs() < 2*clockStep {
+		time.Sleep(2 * clockStep)
+		last = last.Add(clockStep)
+	}
+	return start{time.Now(), last}
+}
+
 // surveyed is save after a survey: the date of the record is when that began, by the clock of the file system the record
-// is on, or a moment before (that clock may go by steps, and to write takes a while), but not before after: what a
-// revision put here is from before that, and was there for the survey (tree.madeBefore). An after that is still to come
-// is of before the clock was set back.
+// is on, or a moment before. It is reckoned back from when the file of the record is made, by the clock that says more:
+// the one on the wall may have been set back since, and the other stands still while the PC sleeps. It is not before
+// after (one that is still to come is of before the clock was set back), and always before the file was made, which tells
+// it from a date that another program gave (writtenAt).
 func (l ledger) surveyed(dir string, began start) error {
-	return l.write(dir, func(now time.Time) time.Time {
-		// By the clock on the wall: the other one stands still while the PC sleeps.
-		at := now.Add(began.at.Round(0).Sub(time.Now().Round(0)))
-		if at.Before(began.after) && !now.Before(began.after) {
-			// The clock may have gone no step since: a date of before this file was made, writtenAt. (By the least
-			// there is, which past.written has more again. Of whole seconds that would be the second before.)
-			if at = began.after; at.Nanosecond() != 0 {
-				at = at.Add(-1)
-			}
+	return l.write(dir, func(made time.Time) time.Time {
+		at := made.Add(-max(time.Since(began.at), time.Now().Round(0).Sub(began.at.Round(0))))
+		if at.Before(began.after) && !made.Before(began.after) {
+			at = began.after
+		}
+		if !at.Before(made) {
+			at = made.Add(-1)
 		}
 		return at
 	})

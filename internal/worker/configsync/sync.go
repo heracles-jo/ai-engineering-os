@@ -834,11 +834,7 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	// with nothing remembered it would not know where a file went (M23-1). Before the first look
 	// that is written down, that is since when the record is as it is (touched).
 	if last := s.tree(sc.ID, root).last; last[everyName].past == nil {
-		since := written
-		if since.After(time.Now()) {
-			since = undated
-		}
-		last[everyName] = sighting{past: &past{since: textOf(since, -s.margin), written: textOf(written, 1)}} // (surveyed)
+		last[everyName] = sighting{past: &past{since: textOf(written, -s.margin), written: textOf(written, 0)}}
 	}
 	ahead, before := false, maps.Clone(s.last[sc.ID])
 	defer func() {
@@ -846,8 +842,10 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			s.last[sc.ID] = before
 		}
 	}()
-	// began is when the last survey of this look did: from then on the record is of what that found.
+	// began is when the last survey of this look did: from then on the record is of what that found. reads and last are
+	// what the record said of its time just before.
 	var began start
+	var reads, last time.Time
 	keep := func() (stop bool, err error) {
 		if stop, err := allowed(); stop {
 			return true, err
@@ -1113,11 +1111,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		// (aged): another may follow in the same look.
 		t.why = l.Why // of the look before, in this directory
 		survey := func() (local, bool, error) {
-			_, last, err := writtenAt(dir)
-			if err != nil {
+			var err error
+			if reads, last, err = writtenAt(dir); err != nil {
 				return local{}, false, err
 			}
-			at := start{time.Now(), last}
+			at := starts(last)
 			lc, changed, err := t.survey(&l)
 			ahead = ahead || changed
 			if err == nil {
@@ -1264,15 +1262,15 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 			s.settled(sc.ID, l, lc, current)
 			break
 		}
-		if past := t.last[everyName].past; changed {
+		if changed {
 			if stop, err := keep(); stop {
 				return err
 			}
-		} else if !began.after.Equal(past.surveyed) || past.waitsTouched(l, textOf(written, -s.margin), textOf(began.at, -s.margin)) {
+		} else if t.outdated(l, reads, last, began.at, s.margin) {
 			// Nothing is found. But the record was written last by something that left it its date, a revision that
-			// was put here or a command, or this is the first look since a start; or a file that waits was touched.
-			// It is written again as it is, for its date (tree.touched, madeBefore): once, and not by the next look.
-			// Where that fails the old date stays, and at worst its user is asked once too often after a start.
+			// was put here or a command, or this is the first look since a start; or a file was touched or made. It is
+			// written again as it is, for its date: once, and not by the next look. Where that fails the old date
+			// stays, and at worst its user is asked once too often after a start.
 			if stop, err := allowed(); stop {
 				return err
 			}
@@ -1451,11 +1449,14 @@ func (a pathAge) against(g glimpse, p string) verdict {
 	return contradicts
 }
 
-// surveyed writes l into dir after the survey that began so, and remembers when that was (past.surveyed).
+// surveyed writes l into dir after the survey that began so, and remembers what date that is (tree.outdated).
 func (s *Syncer) surveyed(l ledger, dir string, began start) error {
 	err := l.surveyed(dir, began)
 	if past := s.last[l.ScopeID][everyName].past; err == nil && past != nil {
-		_, past.surveyed, _ = writtenAt(dir) // (not known: it is written again at the next look)
+		past.reads, past.last, _ = writtenAt(dir) // (not known: it is written again at the next look)
+		if past.dated = past.reads; past.reads.Equal(undated) {
+			past.dated = began.at // (the clock of its file system is ahead of this PC's: no date is believed there)
+		}
 	}
 	return err
 }

@@ -37,10 +37,18 @@ func touched(info fs.FileInfo) time.Time {
 	return time.Unix(st.Ctimespec.Unix())
 }
 
-// writtenSinceMade says that the file that info is of was last written after it was made, by the times it has.
+// clockStep is by how much the time of a file may be behind the clock when it is given: not at all here. (APFS, 20,000
+// files: each had a time of between the clock before it was made and the clock after.)
+const clockStep time.Duration = 0
+
+// writtenSinceMade says that the file that info is of was last written after it was made, by the times it has. No, where
+// the file system says not when it was made.
 func writtenSinceMade(_ string, info fs.FileInfo) (bool, error) {
 	st, ok := info.Sys().(*syscall.Stat_t)
-	return ok && dateIsOfAnother(textOf(info.ModTime(), 0), textOf(time.Unix(st.Birthtimespec.Unix()), 0)), nil
+	if !ok || st.Birthtimespec == (syscall.Timespec{}) {
+		return false, nil
+	}
+	return dateIsOfAnother(textOf(info.ModTime(), 0), textOf(time.Unix(st.Birthtimespec.Unix()), 0)), nil
 }
 
 // dateIsOfAnother says that a file last written at the one time and made at the other was not dated by this Worker. Here a

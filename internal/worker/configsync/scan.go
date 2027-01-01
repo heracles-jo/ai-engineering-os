@@ -924,12 +924,11 @@ type past struct {
 	shut []string             // the directories it could not list
 	was  map[string][]until   // what the names had before, the oldest first
 	// written is the date of the record that this Worker found when it started: when the last survey began that was
-	// written down. since is that less the margin: what came later it may not tell of (touched, madeBefore). Where that
-	// date is still to come anything may have (undated).
+	// written down (writtenAt). since is that less the margin: what came later it may not tell of (touched, madeBefore).
 	written, since string
-	// surveyed is when the record was written last after a survey of this Worker, as the file system has it, zero for
-	// never: what wrote it since then left it its date (ledger.save).
-	surveyed time.Time
+	// dated is the date that a survey of this Worker gave the record last, zero for none. reads and last are what
+	// writtenAt said of the record then: where it says something else, another wrote it since, or the clock was set back.
+	dated, reads, last time.Time
 }
 
 // found is written and since, "" where nothing is remembered.
@@ -940,17 +939,30 @@ func (h *past) found() (written, since string) {
 	return h.written, h.since
 }
 
-// waitsTouched says that a file that waits was touched no earlier than since, which the record of l may not tell of,
-// and before until: written now, it tells that a look has seen the file, and a Worker that starts later asks of it
-// no more. So for a file that waits, is saved and then left alone, the record is written once.
-func (h *past) waitsTouched(l ledger, since, until string) bool {
-	if h == nil {
-		return false
+// outdated says that the record of l, which reads so now and holds all that this survey found, is to be written again for
+// its date: another wrote it since a survey dated it, or the survey, which began at began, found what a Worker that starts
+// later would ask about by that date, and would not by the new one. That is a file that waits and was touched since, and
+// a file of the revision that was made since (put back by a command, or saved as it was): touched, madeBefore. What waits
+// and is touched again and again is left until it rests for the margin. So nothing is written where nothing happens, and
+// once where something did.
+func (t tree) outdated(l ledger, reads, last, began time.Time, margin time.Duration) bool {
+	h := t.last[everyName].past
+	if !reads.Equal(h.reads) || !last.Equal(h.last) {
+		return true
 	}
-	waits := l.holding()
+	dated, since := textOf(h.dated, 0), textOf(h.dated, -margin)
+	now, rested := textOf(began, 0), textOf(began, -margin)
+	waits, born := l.holding(), map[string]string{}
+	t.ids = h.ids // (made asks of these)
 	for q, is := range h.ids {
-		if is.changed != "" && !sooner(is.changed, since) && sooner(is.changed, until) && waits(q) {
-			return true
+		if waits(q) {
+			if !before(is.changed, since) && before(is.changed, rested) {
+				return true
+			}
+		} else if l.Files[q] != "" && !before(is.changed, dated) { // (what was not touched since was not made since)
+			if made := t.made(q, born); !before(made, dated) && before(made, now) {
+				return true
+			}
 		}
 	}
 	return false
@@ -989,7 +1001,7 @@ func (h *past) at(q string, look int) fileStamp {
 func (h *past) next(ids map[string]fileStamp, shut []string, asked map[int]bool) *past {
 	out := &past{look: h.number() + 1, ids: ids, shut: shut}
 	if out.written, out.since = h.found(); h != nil {
-		out.surveyed = h.surveyed
+		out.dated, out.reads, out.last = h.dated, h.reads, h.last
 	}
 	looks := slices.Sorted(maps.Keys(asked))
 	looks = slices.DeleteFunc(looks, func(n int) bool { return n == 0 || n >= out.look })
@@ -1146,19 +1158,16 @@ func (t tree) touched(q, p string, asked map[string]bool) bool {
 		}
 		if _, known := asked[at]; !known {
 			info, err := t.lstat(at)
-			asked[at] = err != nil || touched(info).IsZero() || !sooner(stampOf(info).changed, since)
+			asked[at] = err != nil || !before(stampOf(info).changed, since)
 		}
 		return asked[at]
 	})
 }
 
-// madeBefore says that the file at p was made no later than the date of that record: one that was renamed since is.
-// (In the same moment too: the clock of a file system may go by steps of milliseconds, and a look surveys right after it
-// has put a file there and written that down: ledger.surveyed.)
+// madeBefore says that the file at p was made before the date of that record: one that was renamed since is.
 func (t tree) madeBefore(p string, born map[string]string) bool {
 	written, _ := t.last[everyName].past.found()
-	made := t.made(p, born)
-	return made != "" && !sooner(written, made)
+	return before(t.made(p, born), written)
 }
 
 func (t tree) arrivals(l *ledger, found map[string]string, shut []string) arrivals {
@@ -1238,7 +1247,7 @@ func (t tree) stays(was fileStamp, p string, born map[string]string) bool {
 		return true
 	}
 	made := t.made(p, born)
-	return made != "" && was.changed != "" && made <= was.changed
+	return made != "" && was.changed != "" && !sooner(was.changed, made)
 }
 
 // made is when the file was made that this survey found at p, "" where nothing says so.
