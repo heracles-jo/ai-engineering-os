@@ -24,8 +24,7 @@ import (
 // user ends without one.
 //
 // The ordinary run takes some of it, by a seed it prints. AEOS_PAIRS=all goes through all of
-// it, AEOS_PAIRS=<seed> repeats one. Which cells share a scope, and in which order, is drawn
-// with all of it too: two such runs are not the same.
+// it, in an order that is the same each time (scopesFor), AEOS_PAIRS=<seed> repeats one.
 
 // word is what the record says of a path, together.
 type word uint8
@@ -163,14 +162,78 @@ func pairRuns() (out []pairRun) {
 	return out
 }
 
+// scopesFor shares the cells among scopes for AEOS_PAIRS=all, by this rule:
+//
+// After a start the Worker asks about every file that is gone while a name waits that its record does not know: such a name
+// hides the other paths of its scope. So those of a directory that can be listed only then ("listed late") have scopes of
+// their own. And a command that is stopped leaves a journal, and the look that ends it sees what the user did at the paths
+// before; what the user does at the paths after it no look has seen when the Worker starts. So where the command of r is
+// stopped path by path, the paths at which it does nothing come first, and every cell is there in two orders: with those
+// paths again after the last one it is stopped at, and with that one as the last. (goesThrough fails where it is not so.)
+func scopesFor(r pairRun, cells []pairCell) (all [][]pairCell) {
+	deal := func(groups ...[]pairCell) {
+		n, first := len(groups[0]), 0
+		for _, cells := range groups[1:] {
+			n += len(cells)
+		}
+		scopes := make([][]pairCell, (n+23)/24)
+		if len(groups) > 1 {
+			scopes = scopes[:min(len(scopes), len(groups[1]))] // one it is stopped at in each
+		}
+		for _, cells := range groups {
+			for i, c := range cells {
+				scopes[(i+first)%len(scopes)] = append(scopes[(i+first)%len(scopes)], c)
+			}
+			first++
+		}
+		all = append(all, scopes...)
+	}
+	does := map[string]func(pairCell) bool{
+		"add":    func(c pairCell) bool { return c.p == saysHeld },
+		"mine":   func(c pairCell) bool { return c.p&^saysHeld != 0 },
+		"theirs": func(c pairCell) bool { return c.agreed || c.p&^saysHeld != 0 },
+	}[r.does]
+	for _, late := range []bool{false, true} {
+		var one, nothing, again []pairCell
+		var stopped [3][]pairCell // those first that may leave no journal
+		for i, c := range cells {
+			if (c.other == "listed late") != late {
+				continue
+			}
+			switch one = append(one, c); {
+			case does != nil && !does(c):
+				nothing = append(nothing, c)
+				c.id = fmt.Sprintf("%03d", 500+i)
+				again = append(again, c)
+			case c.other == "none":
+				stopped[0] = append(stopped[0], c)
+			case !c.agreed:
+				stopped[1] = append(stopped[1], c)
+			default:
+				stopped[2] = append(stopped[2], c)
+			}
+		}
+		if does == nil || !strings.Contains(r.how, "stops") {
+			deal(one)
+			continue
+		}
+		middle := slices.Concat(stopped[:]...)
+		deal(nothing, middle, again)
+		deal(nothing, middle)
+	}
+	return all
+}
+
 // sampleOf is what this run takes of runs: n of them, by the seed it prints, or all
-// (AEOS_PAIRS).
+// (AEOS_PAIRS), and then the seed is 1.
 func sampleOf[R any](t *testing.T, runs []R, n int) (some []R, seed uint64, all bool) {
 	seed, want := rand.Uint64(), os.Getenv("AEOS_PAIRS")
 	if given, err := strconv.ParseUint(want, 10, 64); err == nil {
 		seed = given
 	}
-	if all = want == "all"; !all {
+	if all = want == "all"; all {
+		seed = 1
+	} else {
 		rand.New(rand.NewPCG(seed, 0)).Shuffle(len(runs), func(i, j int) { runs[i], runs[j] = runs[j], runs[i] })
 		runs = runs[:n]
 	}
@@ -182,18 +245,22 @@ func TestWhatWaitsInTwoWays(t *testing.T) {
 	t.Parallel()
 	cells := pairCells(!insensitive(t))
 	runs, seed, all := sampleOf(t, pairRuns(), 12)
+	if all {
+		t.Logf("the cells are shared and ordered by the rule of scopesFor; the seed %d draws only the path at which a revision fails, among the first eight", seed)
+	}
 	for i, run := range runs {
 		some, order := slices.Clone(cells), rand.New(rand.NewPCG(seed, uint64(i)+1))
 		order.Shuffle(len(some), func(i, j int) { some[i], some[j] = some[j], some[i] })
-		for part := range slices.Chunk(some, 24) { // of one scope
+		scopes := [][]pairCell{some[:24]}
+		if all {
+			scopes = scopesFor(run, cells)
+		}
+		for _, part := range scopes {
 			chance := rand.New(rand.NewPCG(order.Uint64(), 0))
 			t.Run(run.String(), func(t *testing.T) {
 				t.Parallel()
 				newPairs(t, run, part).goesThrough(chance)
 			})
-			if !all {
-				break
-			}
 		}
 	}
 }
@@ -695,12 +762,17 @@ func (e *pairs) goesThrough(r *rand.Rand) {
 			e.goesOn(c)
 		}
 	default:
-		for _, c := range e.cells {
+		var left []int
+		for i, c := range e.cells {
 			e.command(c, false)
 			e.goesOn(c)
 			if e.journalLeft(e.personal) {
+				left = append(left, i)
 				e.look("the look after it")
 			}
+		}
+		if last := len(e.cells) - 1; os.Getenv("AEOS_PAIRS") == "all" && left != nil && (left[0] == 0 || slices.Contains(left, last) != (e.cells[last].id < "500")) {
+			e.t.Errorf("the journal was left at %d of %d paths: not the orders scopesFor is to give", left, last+1)
 		}
 	}
 	if e.run.start {
