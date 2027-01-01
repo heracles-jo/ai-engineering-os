@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -925,9 +926,10 @@ func TestD31AModeChangedRightBeforeTheExchange(t *testing.T) {
 
 // What a look put at a path is gone when the Worker starts again after a stop, and the user's new file there got its
 // number: it has the permission bits its user gave it (R25-L1: it was taken for the one that was put there, which is
-// closed to whom the file before it was closed). The other rows are what was put there, and that is closed.
+// closed to whom the file before it was closed). The other rows are what was put there, and that is closed, also where the
+// journal does not say when it was made, for the system did not say so then.
 func TestD31AFileOfItsUserWithTheNumberOfTheOneThatWasPutThere(t *testing.T) {
-	for _, what := range []string{"another file, with its number", "another file", "what was put there, and its bits opened"} {
+	for _, what := range []string{"another file, with its number", "another file", "what was put there, and its bits opened", "the same, and the journal does not say when it was made"} {
 		t.Run(what, func(t *testing.T) { // (not in parallel: others would take the number)
 			r := &row23{env: newEnv(t)}
 			r.plane.scopes = []*Scope{r.personal}
@@ -959,6 +961,16 @@ func TestD31AFileOfItsUserWithTheNumberOfTheOneThatWasPutThere(t *testing.T) {
 			case "another file":
 				r.wr("other", text)
 				r.mv("other", "p.md")
+			case "the same, and the journal does not say when it was made":
+				log := filepath.Join(r.recordsOf(r.personal), logFile)
+				raw, err := os.ReadFile(log)
+				must23(t, err)
+				without := regexp.MustCompile(`,"born":"[^"]*"`).ReplaceAll(raw, nil)
+				if len(without) == len(raw) {
+					t.Fatalf("the journal says it nowhere: %s", raw)
+				}
+				must23(t, os.WriteFile(log, without, 0o600))
+				fallthrough
 			default:
 				want, text = 0o600, "P 2\n"
 			}

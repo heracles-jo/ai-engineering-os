@@ -395,6 +395,40 @@ func TestNotAcceptedWhatNoChangeTimeTellsOf(t *testing.T) {
 	}
 }
 
+// Of a name that waits and where nothing was when that was said, the record alone tells that something came. So it is
+// asked about also where the change times tell nothing (the clock was set back, as in the test above).
+func TestDecision44WhatCameToANameWhereNothingWas(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("h.md", "WAITS\n")
+	r.peer("p.md", "P\n", "q.md", "Q\n")
+	r.looks(3)
+	r.mv("p.md", "h.md")
+	r.looks(2)
+	if l := r.ledger(r.personal); !l.emptyWhenMarked("p.md") {
+		t.Fatalf("p.md is not asked about with nothing there: %s", r.statusLines())
+	}
+	soon := time.Now().Add(300 * time.Millisecond)
+	r.dated(soon)
+	r.wr("q.md", "Q and what nobody else has\n") // (by its content it would be known)
+	r.mv("q.md", "p.md")
+	if time.Sleep(time.Until(soon) + 20*time.Millisecond); !time.Now().After(soon) {
+		t.Fatal("it is not past")
+	}
+	r.restart()
+	r.someLooks(6)
+	if has := r.filesOf(r.personal); !r.asks("q.md") || r.removes("q.md") || has["p.md"] != "P\n" || has["q.md"] != "Q\n" {
+		t.Fatalf("the others have %v; %s", has, r.statusLines())
+	}
+	r.cmd("mine", "q.md")
+	r.looks(4)
+	if has := r.filesOf(r.personal); has["p.md"] != "P\n" || has["q.md"] != "" || fileHolds(t, r.path("personal/p.md")) != "Q and what nobody else has\n" {
+		t.Errorf("after --mine the others have %v; %s", has, r.statusLines())
+	}
+}
+
 // What was touched in the margin before the date of the record counts as newer than it. And when a look comes by later
 // than that the record is written again, once, so that a file that is saved and waits costs no question later. Where
 // nothing is touched, nothing is written.
