@@ -806,8 +806,11 @@ func sha256Sum(s string) [32]byte {
 }
 
 // forged writes a record that a test made up as a look would that has just surveyed. (save leaves the record the date it
-// had: of a made-up one that would be from before what the test did to the files.)
+// had: of a made-up one that would be from before what the test did to the files.) That survey is one of after what the test
+// did: where a clock goes by steps two of them lie between, as at a real one (starts), and else what was made in the step
+// of the date would be asked about.
 func (l ledger) forged(dir string) error {
+	time.Sleep(2 * clockStep)
 	return l.write(dir, func(now time.Time) time.Time {
 		workers.Store(dir, now)
 		return now
