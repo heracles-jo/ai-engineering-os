@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -103,6 +104,32 @@ func TestDecision44TheClocksOfTheDate(t *testing.T) {
 				t.Errorf("it is of %v from now, not %v", time.Until(at).Round(time.Second), c.want)
 			}
 		})
+	}
+}
+
+// By the times that a record has: this Worker's own is known on every file system, or each start would ask about what
+// waits. Another's is found out where the two times tell it, and where they do not it is believed.
+func TestDecision44WhoseDateItIs(t *testing.T) {
+	t.Parallel()
+	at := func(sec, nsec int64) string { return textOf(time.Unix(sec, nsec), 0) }
+	mac := runtime.GOOS == "darwin"
+	for _, c := range []struct {
+		name          string
+		written, made string
+		another       bool
+	}{
+		{"its own: dated before it was made", at(99, 5), at(100, 5), false},
+		{"its own, by the least there is", at(100, 4), at(100, 5), false},
+		{"its own, where a date of before the making moves that back (APFS), or a copy made in one step there", at(100, 5), at(100, 5), !mac},
+		{"its own, or a copy, where times are whole seconds", at(100, 0), at(100, 0), false},
+		{"touched, or written into", at(100, 6), at(100, 5), true},
+		{"the same, where times are whole seconds", at(101, 0), at(100, 0), true},
+		{"a copy that took longer than a step", at(100, 4_000_005), at(100, 5), true},
+		{"a copy that keeps the date", at(50, 7), at(100, 5), false},
+	} {
+		if got := dateIsOfAnother(c.written, c.made); got != c.another {
+			t.Errorf("%s (written %s, made %s): another's %v", c.name, c.written, c.made, got)
+		}
 	}
 }
 

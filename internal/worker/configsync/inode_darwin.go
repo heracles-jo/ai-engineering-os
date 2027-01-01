@@ -37,9 +37,14 @@ func touched(info fs.FileInfo) time.Time {
 	return time.Unix(st.Ctimespec.Unix())
 }
 
-// writtenSinceMade says that the file that info is of was last written after it was made, by the times it has. (Here a
-// time of writing that a program sets to before that moves the time of making back with it: they are the same then.)
+// writtenSinceMade says that the file that info is of was last written after it was made, by the times it has.
 func writtenSinceMade(_ string, info fs.FileInfo) (bool, error) {
 	st, ok := info.Sys().(*syscall.Stat_t)
-	return ok && info.ModTime().After(time.Unix(st.Birthtimespec.Unix())), nil
+	return ok && dateIsOfAnother(textOf(info.ModTime(), 0), textOf(time.Unix(st.Birthtimespec.Unix()), 0)), nil
 }
+
+// dateIsOfAnother says that a file last written at the one time and made at the other was not dated by this Worker. Here a
+// time of writing that is set to before the making moves that back with it, so this Worker's own record has both the same
+// (ledger.surveyed). So has a copy made and written in one step of the clock of the file system, and that is believed:
+// nothing tells the two apart.
+func dateIsOfAnother(written, made string) bool { return sooner(made, written) }

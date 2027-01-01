@@ -3,6 +3,7 @@ package configsync
 import (
 	"fmt"
 	"io/fs"
+	"strings"
 	"syscall"
 	"time"
 
@@ -39,9 +40,16 @@ func touched(info fs.FileInfo) time.Time {
 	return time.Unix(st.Ctim.Unix())
 }
 
-// writtenSinceMade says that the file at path, which info is of, was last written when it was made or after, by the times
-// it has: the clock of the file system goes by steps, and both may be in one. No, where it says not when it was made.
+// writtenSinceMade says that the file at path, which info is of, was last written after it was made, by the times it has.
+// No, where the file system says not when it was made.
 func writtenSinceMade(path string, info fs.FileInfo) (bool, error) {
 	born, err := bornOf(unix.AT_FDCWD, path, nil)
-	return born != "" && !sooner(textOf(info.ModTime(), 0), born), err
+	return born != "" && dateIsOfAnother(textOf(info.ModTime(), 0), born), err
+}
+
+// dateIsOfAnother says that a file last written at the one time and made at the other was not dated by this Worker, which
+// sets a date of before the making (ledger.surveyed). Both in one step of the clock of the file system is the same: a copy
+// has that. But where the steps are whole seconds, this Worker's own record has it too, and is believed.
+func dateIsOfAnother(written, made string) bool {
+	return sooner(made, written) || made == written && !strings.HasSuffix(written, ".000000000")
 }
