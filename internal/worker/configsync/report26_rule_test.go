@@ -178,11 +178,12 @@ func TestReport26WhatWasSavedWhileItWasOffGetsAnotherName(t *testing.T) {
 	}
 }
 
-// What ADR-037 tells of as (f) and (g), which the table of owner decision 46 does not name: the removal goes out unasked, with
-// a copy of the file that was made after the move. 4 of that table is of a copy made before it, and 3 of a clock set back by
-// more than the margin. Owner decision 47 accepts the two for a time, until BL-296; the owner left the judgment to the
-// coordinating agent. None is right. Where the product does so the test is passed over and is no pass; what the user has is
-// here all the same. The rows beside them are asked about.
+// What ADR-037 tells of as (g), which the table of owner decision 46 does not name: the removal goes out unasked, with a copy
+// of the file that was made after the move. 4 of that table is of a copy made before it, and 3 of a clock set back by more than
+// the margin. Owner decision 47 accepts it for a time, until BL-296; the owner left the judgment to the coordinating agent. It
+// is not right. Where the product does so the test is passed over and is no pass; what the user has is here all the same. The
+// rows beside it are asked about: also (f), one look between the copy and the start, which the same decision had accepted and
+// which was put right in round 27 (L27-1; in every state beside it: TestReport27ACopyTakesNoWordBack).
 func TestDecision47ACopyMadeAfterTheMove(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -192,7 +193,7 @@ func TestDecision47ACopyMadeAfterTheMove(t *testing.T) {
 		open  bool
 	}{
 		{"and no look since", 0, false, false},
-		{"and one look since", 1, false, true},
+		{"and one look since", 1, false, false},
 		{"and two looks since", 2, false, false},
 		{"and no look until the clock, set back a little, has passed the date of the record", 0, true, true},
 	} {

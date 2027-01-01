@@ -834,7 +834,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 	// with nothing remembered it would not know where a file went (M23-1). Before the first look
 	// that is written down, that is since when the record is as it is (touched).
 	if last := s.tree(sc.ID, root).last; last[everyName].past == nil {
-		last[everyName] = sighting{past: &past{since: textOf(written, -s.margin), written: textOf(written, 0)}}
+		told := map[string]bool{}
+		for p, why := range l.Why {
+			told[p] = MovedTo(why) != ""
+		}
+		last[everyName] = sighting{past: &past{since: textOf(written, -s.margin), written: textOf(written, 0), told: told}}
 	}
 	ahead, before := false, maps.Clone(s.last[sc.ID])
 	defer func() {

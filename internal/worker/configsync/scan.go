@@ -792,7 +792,9 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		// only the content tells, for no look since the start has seen the file there, a new one
 		// that goes out with it may be the file, renamed, if it was made before the record that
 		// was found then: a copy made since is not, and the file is where it waits (28 (neo)).
-		seen := t.lastAt(p).id != ""
+		// The record that was found at the start may have said so already, and then no file takes it back: a look
+		// before the start had seen it, and what was made in between is before that record too (L27-1).
+		seen := t.lastAt(p).id != "" || t.toldAtStart(p)
 		var as []string
 		for q, sum := range lc.changes {
 			if !seen && sum == l.Files[p] && isNew(q) && t.madeBefore(q, came.born) {
@@ -932,6 +934,8 @@ type past struct {
 	// written is the date of the record that this Worker found when it started: when the last survey began that was
 	// written down (writtenAt). since is that less the margin: what came later it may not tell of (touched, madeBefore).
 	written, since string
+	// told are the names of which that record said where their file may be (whyMoved).
+	told map[string]bool
 	// dated is the date that a survey of this Worker gave the record last, zero for none. reads and last are what
 	// writtenAt said of the record then: where it says something else, another wrote it since, or the clock was set back.
 	dated, reads, last time.Time
@@ -1007,7 +1011,7 @@ func (h *past) at(q string, look int) fileStamp {
 func (h *past) next(ids map[string]fileStamp, shut []string, asked map[int]bool) *past {
 	out := &past{look: h.number() + 1, ids: ids, shut: shut}
 	if out.written, out.since = h.found(); h != nil {
-		out.dated, out.reads, out.last = h.dated, h.reads, h.last
+		out.dated, out.reads, out.last, out.told = h.dated, h.reads, h.last, h.told
 	}
 	looks := slices.Sorted(maps.Keys(asked))
 	looks = slices.DeleteFunc(looks, func(n int) bool { return n == 0 || n >= out.look })
@@ -1103,6 +1107,12 @@ func (t tree) lastAt(p string) sighting {
 		last.look, last.id = past.look, past.ids[p].id
 	}
 	return last
+}
+
+// toldAtStart says that the record which this Worker found when it started said where the file of p may be.
+func (t tree) toldAtStart(p string) bool {
+	past := t.last[everyName].past
+	return past != nil && past.told[p]
 }
 
 // wentTo is a name that waits (of wait: held or uncertain, and something is there)

@@ -160,6 +160,31 @@ func TestReport27TheRuleIsReadWhateverElseTheReasonSays(t *testing.T) {
 	}
 }
 
+// Whether the file at a name is the one that had a stamp goes by when it was made, and that time is compared as a number, also
+// before 1970 and where it gets a digit more (R26-L2): as text -1 is before -9, and 1000000000 before 999999999.
+func TestReport27TheTimeOfMakingIsANumber(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		made, seen time.Duration // when the file was made that is there now, and when the stamp was of
+		stays      bool
+	}{
+		{-9 * time.Second, -time.Second, true},
+		{-time.Second, -9 * time.Second, false},
+		{-time.Second, time.Second, true},
+		{time.Second, -time.Second, false},
+		{999999999 * time.Second, 1000000000 * time.Second, true},
+		{1000000000 * time.Second, 999999999 * time.Second, false},
+		{5 * time.Second, 5 * time.Second, true},
+		{5*time.Second + 1, 5 * time.Second, false},
+	} {
+		made, seen := textOf(time.Unix(0, int64(c.made)), 0), textOf(time.Unix(0, int64(c.seen)), 0)
+		now := tree{ids: map[string]fileStamp{"p.md": {id: "1", written: "now"}}}
+		if got := now.stays(fileStamp{id: "1", written: "then", changed: seen}, "p.md", map[string]string{"p.md": made}); got != c.stays {
+			t.Errorf("made at %s, and the stamp is of %s: it is the same file: %v, not %v", made, seen, got, c.stays)
+		}
+	}
+}
+
 // The judge of the walks had compared the whole reason too, and so took the fault for what is right: in a directory that
 // waits and that a look has listed nothing is known of what comes there, whatever else the reason says of its name.
 func TestReport27TheJudgeReadsTheRule(t *testing.T) {

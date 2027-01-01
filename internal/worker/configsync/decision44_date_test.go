@@ -326,7 +326,7 @@ func TestDecision44OnlyASurveyDatesTheRecord(t *testing.T) {
 				act = nil
 				// The times of files go by steps, and the survey began in this one: what is moved in it may have a time of
 				// before the date of that survey, which this test compares below. The product takes such a time for one of
-				// after (before); until round 26 that row failed by this 8 times of 300 on Linux, and once in CI.
+				// after (before); until round 26 that row failed by this 3 times of 300 on Linux, and once in CI.
 				aStep()
 				do()
 			}

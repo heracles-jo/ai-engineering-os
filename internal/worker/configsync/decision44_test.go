@@ -326,7 +326,8 @@ func TestDecision44ARemovalThatNoRecordTellsOfWaits(t *testing.T) {
 // What that protection does not reach (limit 28 (geo) of ADR-037): the removal goes out alone, though the look that saw
 // the move could not write its record. Owner decision 46, 3 and 4, accepts these for a time, in the isolated environment
 // alone and until P2, and none is right: they say what happens. Of each:
-// what the user has is here, whole, and moved back it is what the others get.
+// what the user has is here, whole, and moved back it is what the others get. One of them it reaches since round 27: a look
+// had seen the move before the start, and no copy takes its word back (TestReport27ACopyMadeBeforeTheMove). That one waits.
 func TestDecision46WhatNoChangeTimeTellsOf(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
@@ -334,6 +335,7 @@ func TestDecision46WhatNoChangeTimeTellsOf(t *testing.T) {
 		name string
 		do   func(r *row23)
 		copy string // the others get it at this name
+		asks bool   // and the removal waits
 	}{
 		{"the clock is set back past the last writing of the record, it is moved, and nothing looks until the clock has passed that", func(r *row23) {
 			soon := time.Now().Add(300 * time.Millisecond)
@@ -342,20 +344,20 @@ func TestDecision46WhatNoChangeTimeTellsOf(t *testing.T) {
 			if time.Sleep(time.Until(soon) + 20*time.Millisecond); !time.Now().After(soon) {
 				r.t.Fatal("it is not past")
 			}
-		}, ""},
+		}, "", false},
 		{"a copy that keeps the time of making is made too", func(r *row23) {
 			if runtime.GOOS != "darwin" {
 				r.t.Skip("no program here keeps it")
 			}
 			must23(r.t, exec.Command("cp", "-p", r.path("personal/p.md"), r.path("personal/x.md")).Run())
 			r.mv("p.md", "h.md")
-		}, "x.md"},
+		}, "x.md", false},
 		{"a copy of it, made before the record was written last, has not gone out yet", func(r *row23) { // (ADR-037, (ma))
 			r.wr("x.md", "P\n")
 			aStep()
 			r.looks(1)
 			r.mv("p.md", "h.md")
-		}, "x.md"},
+		}, "x.md", false},
 		{"the same, and a look has written down that it was moved", func(r *row23) {
 			r.wr("x.md", "P\n")
 			r.mv("p.md", "h.md")
@@ -364,7 +366,7 @@ func TestDecision46WhatNoChangeTimeTellsOf(t *testing.T) {
 			if why := r.statusOf(r.personal).Unsynced["p.md"]; MovedTo(why) != "h.md" {
 				r.t.Fatalf("the look says %q of p.md", why)
 			}
-		}, "x.md"},
+		}, "x.md", true},
 	} {
 		for _, fails := range []bool{false, true} { // whether anything has to fail for it
 			t.Run(fmt.Sprintf("%s; a look that cannot write its record: %v", c.name, fails), func(t *testing.T) {
@@ -381,14 +383,14 @@ func TestDecision46WhatNoChangeTimeTellsOf(t *testing.T) {
 				r.restart()
 				r.someLooks(6)
 				has := r.filesOf(r.personal)
-				if !r.removes("p.md") || r.asks("p.md") || has["h.md"] != "" || c.copy != "" && has[c.copy] != "P\n" {
+				if r.removes("p.md") == c.asks || r.asks("p.md") != c.asks || has["h.md"] != "" || c.copy != "" && has[c.copy] != "P\n" {
 					t.Fatalf("it is not as ADR-037 says: the others have %v; %s", has, r.statusLines())
 				}
 				if here := filesBelow(t, r.path("personal"))["h.md"]; here != "P\n" || !r.ledger(r.personal).Held["h.md"] {
 					t.Errorf("h.md holds %q; %s", here, r.statusLines())
 				}
 				r.mv("h.md", "p.md")
-				if r.someLooks(5); r.filesOf(r.personal)["p.md"] != "P\n" {
+				if r.someLooks(5); r.filesOf(r.personal)["p.md"] != "P\n" || r.asks("p.md") {
 					t.Errorf("p.md does not come back: %v; %s", r.filesOf(r.personal), r.statusLines())
 				}
 			})
