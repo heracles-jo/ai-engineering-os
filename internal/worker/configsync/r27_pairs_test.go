@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -196,6 +197,57 @@ func TestWhatWaitsInTwoWays(t *testing.T) {
 	}
 }
 
+// A removal that goes alone is told, but where the file that was moved went with it, and where its user removed the revision's
+// file itself and what was moved was another name of what waits, which no look had seen there. Each history once as the
+// Worker goes through it, and once with the removal sent alone at once.
+func TestThePairsTellARemovalThatWentAlone(t *testing.T) {
+	t.Parallel()
+	const aside = ".aside"
+	removedThen := func(e *pairs, c pairCell) { must23(e.t, os.Remove(e.in(c.at())+aside)) }
+	for _, h := range []struct {
+		name  string
+		o     word
+		does  func(e *pairs, c pairCell)
+		start bool
+		tells bool // that the removal went alone
+	}{
+		{"another name of what waits", saysHeld, removedThen, false, false},
+		{"another name of what is marked", saysLook, removedThen, false, false},
+		{"the revision's file is not removed but moved onto the name that waits", saysHeld, func(e *pairs, c pairCell) {
+			must23(e.t, os.Rename(e.in(c.at())+aside, e.in(c.by())))
+		}, false, true},
+		{"and a look had seen it there", saysHeld, func(e *pairs, c pairCell) { removedThen(e, c); e.look("a look") }, false, true},
+		{"and the Worker starts", saysHeld, removedThen, true, true},
+		{"a file of its own, saved by a rename", saysHeld, func(e *pairs, c pairCell) { removedThen(e, c); saveByRename(e.t, e.in(c.at()), c.has("p")) }, false, true},
+		{"the revision's own file", 0, func(e *pairs, c pairCell) { must23(e.t, os.Rename(e.in(c.at())+aside, e.in(c.at()))) }, false, true},
+	} {
+		for _, planted := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s; sent alone: %v", h.name, planted), func(t *testing.T) {
+				t.Parallel()
+				c := pairCell{id: "001", o: h.o, agreed: true}
+				e := newPairsWhere(t, pairRun{next: "rename", start: h.start}, []pairCell{c}, func(at string) error { return os.Rename(at, at+aside) })
+				h.does(e, c)
+				e.goesOn(c)
+				if planted {
+					files := e.filesOf(e.personal)
+					delete(files, c.at())
+					e.plane.published = append(e.plane.published, sent{commit: e.plane.publish(e.personal, files).GitCommit})
+				} else {
+					if h.start {
+						e.restart()
+					}
+					e.looks(6)
+				}
+				e.judge()
+				told := slices.ContainsFunc(e.found, func(fault string) bool { return strings.HasSuffix(fault, wentAlone) })
+				if want := planted && h.tells; told != want {
+					t.Errorf("found %q, and the removal went alone: %v", e.found, want)
+				}
+			})
+		}
+	}
+}
+
 // pairs is one scope with all its cells.
 type pairs struct {
 	*env
@@ -203,24 +255,35 @@ type pairs struct {
 	cells  []pairCell
 	before ledger
 	was    map[string]*pairState
+	looked bool     // a look came by since the cells are as they are to be
+	found  []string // what judge has against it
 }
 
 // pairState is what happened to a cell.
 type pairState struct {
-	done, all  bool // the user's word on the path, on its other name, was taken
-	alone      bool // and on the file of one name
-	then       word // what the record said of the path when the user went on
-	needs      bool // there was a mark at the path that needs a word
-	look       bool // and it was a look's own question
-	taken      bool // --theirs: what was at the path is not to stay
-	wrote      bool // the user has written at the path since, or in the file by its other name
-	apart      bool // then the path was no other name of the file
-	saved      bool // the user saved the file while the command ran, or removed it
-	replaced   bool // and before anything was moved: what was at the path is not the Worker's to keep
+	done, all  bool     // the user's word on the path, on its other name, was taken
+	alone      bool     // and on the file of one name
+	then       word     // what the record said of the path when the user went on
+	needs      bool     // there was a mark at the path that needs a word
+	look       bool     // and it was a look's own question
+	taken      bool     // --theirs: what was at the path is not to stay
+	wrote      bool     // the user has written at the path since, or in the file by its other name
+	apart      bool     // then the path was no other name of the file
+	moved      string   // what the user moved away from the path
+	another    bool     // that was the file of the other name, put there since the last look
+	published  *os.File // the revision's file that was at the path, held open, so that its number is no other file's
+	saved      bool     // the user saved the file while the command ran, or removed it
+	replaced   bool     // and before anything was moved: what was at the path is not the Worker's to keep
 	identities [2]os.FileInfo
 }
 
 func newPairs(t *testing.T, run pairRun, cells []pairCell) *pairs {
+	t.Helper()
+	return newPairsWhere(t, run, cells, os.Remove)
+}
+
+// newPairsWhere has gone take away what is at a path that is to be another name.
+func newPairsWhere(t *testing.T, run pairRun, cells []pairCell, gone func(at string) error) *pairs {
 	t.Helper()
 	e := &pairs{env: newEnv(t), run: run, cells: cells, was: map[string]*pairState{}}
 	e.plane.scopes = []*Scope{e.personal}
@@ -249,8 +312,16 @@ func newPairs(t *testing.T, run pairRun, cells []pairCell) *pairs {
 	}
 	e.plane.publish(e.personal, base)
 	e.looks(2)
+	for _, c := range cells {
+		if c.agreed {
+			f, err := os.Open(e.in(c.at()))
+			must23(t, err)
+			t.Cleanup(func() { _ = f.Close() })
+			e.was[c.id].published = f
+		}
+	}
 	put := func(c pairCell) { // the path is another name of the file, or the only one
-		_ = os.Remove(e.in(c.at()))
+		_ = gone(e.in(c.at()))
 		if c.other == "none" {
 			e.write("personal/"+c.at(), c.has("0"))
 		} else {
@@ -316,6 +387,7 @@ func newPairs(t *testing.T, run pairRun, cells []pairCell) *pairs {
 	}
 	e.before = e.ledger(e.personal)
 	e.marked(e.before)
+	e.looked = false
 	return e
 }
 
@@ -384,6 +456,7 @@ func (e *pairs) marked(l ledger) {
 func (e *pairs) look(what string) {
 	e.t.Helper()
 	e.step(what, func() { _ = e.once() })
+	e.looked = true
 	e.marked(e.ledger(e.personal))
 }
 
@@ -568,6 +641,8 @@ func (e *pairs) goesOn(c pairCell) {
 	e.was[c.id].wrote = e.run.next == "save" || e.run.next == "put back" || e.run.next == "edit" && err == nil || e.run.next == "edit the other name" && c.other != "none"
 	switch {
 	case e.run.next == "rename" && err == nil:
+		s := e.was[c.id]
+		s.moved, s.another = fileHolds(e.t, at), c.p == 0 && c.other != "none" && !s.apart && !e.looked
 		e.does(renamed(c.at(), c.to()))
 	case e.run.next == "edit" && err == nil:
 		e.write("personal/"+c.at(), c.has("p"))
@@ -616,18 +691,39 @@ func (e *pairs) goesThrough(r *rand.Rand) {
 		e.t.Error("the journal is left")
 	}
 	e.judge()
+	for _, fault := range e.found {
+		e.t.Error(fault)
+	}
+}
+
+const wentAlone = "the file is gone for the other PCs without a word"
+
+// nowhere says that the revision's file that was at c's path has no name any more on this PC.
+func (e *pairs) nowhere(c pairCell) bool {
+	if e.was[c.id].published == nil {
+		return false
+	}
+	info, err := e.was[c.id].published.Stat()
+	must23(e.t, err)
+	return info.Sys().(*syscall.Stat_t).Nlink == 0
+}
+
+func (e *pairs) fault(format string, args ...any) {
+	e.found = append(e.found, fmt.Sprintf(format, args...))
 }
 
 // judge holds what went out against what the user asked for.
 func (e *pairs) judge() {
 	sent, gone := map[string][]string{}, map[string]bool{} // where each first line went; which paths a revision has no more
+	at := map[string][]string{}                            // what each path had
 	had, l := map[string]string{}, e.ledger(e.personal)
 	for i := range e.plane.published {
 		files := e.plane.sentFiles(e.t, i)
 		for p, text := range files {
 			line, _, _ := strings.Cut(text, "\n")
+			at[p] = append(at[p], text)
 			if sent[line] = append(sent[line], p); strings.HasPrefix(line, "S") && text != had[p] && e.before.Held[p] && l.Held[p] {
-				e.t.Errorf("%s was held before and is held now, and %q went out at it", p, line) // whatever was said of another name
+				e.fault("%s was held before and is held now, and %q went out at it", p, line) // whatever was said of another name
 			}
 		}
 		had = files
@@ -657,32 +753,36 @@ func (e *pairs) judge() {
 			"s": s.done || e.run.next == "rename" || s.replaced && was == 0,
 		} {
 			if got := sent["S"+c.id+"."+what]; len(got) > 0 && !goes {
-				e.t.Errorf("%+v: S%s.%s went out unasked at %v; the record said %04b of the path and %04b of the other name, then %04b, and it was done %v; now held %v, marked %v",
+				e.fault("%+v: S%s.%s went out unasked at %v; the record said %04b of the path and %04b of the other name, then %04b, and it was done %v; now held %v, marked %v",
 					c, c.id, what, got, was, by, s.then, s.done, l.Held[c.at()], l.marks(c.at()))
 			}
 		}
 		if got := sent["E"+c.id]; len(got) > 0 != s.alone {
-			e.t.Errorf("%+v: %s went out at %v, and was added %v", c, c.alone(), got, s.alone)
+			e.fault("%+v: %s went out at %v, and was added %v", c, c.alone(), got, s.alone)
 		}
 		if e.run.next == "" && !revisions && !s.saved && (asked || free && e.run.does != "theirs" && e.run.how == "") && len(sent["S"+c.id+".0"]) == 0 {
-			e.t.Errorf("%+v: S%s.0 did not go out, and nothing is to keep it: %q, held %v, marked %v", c, c.id, l.Why[c.at()], l.Held[c.at()], l.marks(c.at()))
+			e.fault("%+v: S%s.0 did not go out, and nothing is to keep it: %q, held %v, marked %v", c, c.id, l.Why[c.at()], l.Held[c.at()], l.marks(c.at()))
 		}
-		renamed := free && e.run.next == "rename" && len(sent["S"+c.id+".0"]) > 0
-		if c.agreed && !s.done && !renamed && e.run.does != "takes the path" && gone[c.id] {
-			e.t.Errorf("%+v: the file is gone for the other PCs without a word", c)
+		// It went with what was moved from there. Or its user removed the revision's file itself, which has no name any more, and
+		// that is a removal: "지운 것은 삭제로 올라가 모든 PC에서 지워진다" (ADR-016, decision 1). That alone does not do: a file that
+		// its user saved there by a rename and moved leaves none either, and it is to go with its removal. So what was moved has
+		// to be the file of the other name, and no look saw it at the path, and no start was between, for then the Worker asks.
+		renamed, removed := s.moved != "" && slices.Contains(at[c.to()], s.moved), e.nowhere(c) && s.another && !e.run.start
+		if c.agreed && !s.done && !renamed && !removed && e.run.does != "takes the path" && gone[c.id] {
+			e.fault("%+v: %s", c, wentAlone)
 		}
 		// A conflict that no word ended is at an end where this PC and the revision agree.
 		if was&saysConflict != 0 && !s.done && !s.all && !revisions && e.run.does != "theirs" && wordOf(l, c.at())&saysConflict == 0 {
 			if here := fileHoldsOrNone(e.path("personal"), c.at()); here == "" && l.Files[c.at()] != "" || here != "" && l.Files[c.at()] != sha256Hex([]byte(here)) {
-				e.t.Errorf("%+v: the path is in conflict no more without a word, and holds %q", c, here)
+				e.fault("%+v: the path is in conflict no more without a word, and holds %q", c, here)
 			}
 		}
 		// What waits by the other name waits still, and so does what is at the path.
 		if now := wordOf(l, c.by()); linked && !s.all && by&^now&^saysConflict != 0 {
-			e.t.Errorf("%+v: the record said %04b of the other name, and says %04b", c, by, now)
+			e.fault("%+v: the record said %04b of the other name, and says %04b", c, by, now)
 		}
 		if _, err := os.Lstat(e.in(c.at())); err == nil && was&saysHeld != 0 && !s.done && !revisions && wordOf(l, c.at()) == 0 {
-			e.t.Errorf("%+v: the path waits no more, and nobody said so", c)
+			e.fault("%+v: the path waits no more, and nobody said so", c)
 		}
 	}
 }

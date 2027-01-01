@@ -206,6 +206,24 @@ func TestDecision44WhoseDateItIs(t *testing.T) {
 	}
 }
 
+// Where the file system does not say when a file was made, the date of the record is believed: what does not say it of one
+// file says it of none, and each start would ask. Of the file systems that every Linux has, /proc is one.
+func TestDecision44AFileSystemThatDoesNotSayWhenAFileWasMade(t *testing.T) {
+	t.Parallel()
+	const path = "/proc/self/status"
+	if runtime.GOOS != "linux" {
+		t.Skip("no file system that is always there is one")
+	}
+	if said, err := bornOf(-100, path, nil); said != "" || err != nil { // AT_FDCWD
+		t.Fatalf("it says %q, %v: this test needs one that does not", said, err)
+	}
+	info, err := os.Lstat(path)
+	must23(t, err)
+	if another, err := writtenSinceMade(path, info); another || err != nil {
+		t.Errorf("another's: %v, %v", another, err)
+	}
+}
+
 // Times as the record of them has them, also of before 1970, which a clock that was never set has, and an archive.
 func TestDecision44WhichTimeIsSooner(t *testing.T) {
 	t.Parallel()
