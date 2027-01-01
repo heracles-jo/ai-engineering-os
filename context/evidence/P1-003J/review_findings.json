@@ -1,5 +1,5 @@
 {
- "note": "PR #50(P1-003J, branch agent/P1-003J-1, 구현: Claude Code)의 독립 리뷰 1–25차의 장부다(ADR-036 적용 세부 5의 끝). 회차, reviewer, 번호, 심각도, 필수인지의 분류(\"required\"는 보고서의 말 그대로)는 두 reviewer의 보고서에서 옮겼고 심각도와 판정을 고치지 않았다. \"about\"은 작성자 쪽의 짧은 말이다. 이 장부는 24차 뒤에 subagent가 보고서에서 옮겨 만든 것이다. 회차마다 그때 적은 것이 아니다. 첫 reviewer는 18차까지 Codex CLI이고 19차부터는 소유자 결정 36과 38이 그 자리에 둔 Antigravity CLI다: 19차 뒤에 Codex의 번호를 닫은 것은 Antigravity다. Codex CLI의 version과 model은 17차와 18차의 실행 기록에서, Antigravity의 model은 실행 명령에서 읽었다. Claude reviewer의 model은 조정 agent의 기록에서 받았다. 1–7차의 Claude 보고서는 조정 agent가 2026-12-30에 찾았고, 그 줄은 그 보고서에서 옮겼다. 보고서는 저장소에 없다: 여기서 대어 볼 수 있는 것은 이 장부, PR의 댓글과 commit이다. 번호는 reviewer마다 따로다: 같은 번호라도 reviewer가 다르면 다른 지적이다. 1–3차의 Codex는 같은 번호를 이어 썼으므로 한 줄로 적고 \"open_in\"에 열려 있던 회차를 적었다. \"low-a\"처럼 적은 것은 reviewer가 번호를 매기지 않은 low다. 목록으로만 적힌 low는 observations에 있다. 작성자가 스스로 찾은 것도 거기 있고 reviewer의 칸에 그렇게 적었다. \"closed_by_reviewer\"는 낸 reviewer(19차부터는 대신한 reviewer)가 그 회차에 닫은 것이다. \"through\"가 있으면 reviewer가 그 지적을 다른 번호로 이었고 닫는 말은 그 번호에 대한 것이다. \"fixed\"는 작성자가 고쳤거나 답했고 reviewer가 아직 보지 않은 것이다: 열려 있다. \"open\"은 고치거나 재지 않은 것, \"backlog\"는 낸 reviewer나 증거 README가 backlog로 둔 low, \"unknown\"은 닫은 말이 보고서에 없는 것이다. reviewer가 \"Moot\", \"Superseded\", \"Corrected\"처럼 적은 것은 그 낱말대로 옮기고 닫은 것으로 두었다. \"state\"는 ADR-035 보완의 일곱 상태 가운데 하나이고 심각도를 바꾸지 않는다. \"fixed_where\"의 commit은 ADR-037, 증거 README와 commit의 말에서 옮겼다. R3의 N5와 R4-M8은 R9-M4와, \"기록의 정정\"은 R17-M2와 같은 것이다: 열린 medium의 수를 셀 때 한 번만 센다.",
+ "note": "PR #50(P1-003J, branch agent/P1-003J-1, 구현: Claude Code)의 독립 리뷰 1–26차의 장부다(ADR-036 적용 세부 5의 끝). 회차, reviewer, 번호, 심각도, 필수인지의 분류(\"required\"는 보고서의 말 그대로)는 두 reviewer의 보고서에서 옮겼고 심각도와 판정을 고치지 않았다. \"about\"은 작성자 쪽의 짧은 말이다. 이 장부는 24차 뒤에 subagent가 보고서에서 옮겨 만든 것이다. 회차마다 그때 적은 것이 아니다. 첫 reviewer는 18차까지 Codex CLI이고 19차부터는 소유자 결정 36과 38이 그 자리에 둔 Antigravity CLI다: 19차 뒤에 Codex의 번호를 닫은 것은 Antigravity다. Codex CLI의 version과 model은 17차와 18차의 실행 기록에서, Antigravity의 model은 실행 명령에서 읽었다. Claude reviewer의 model은 조정 agent의 기록에서 받았다. 1–7차의 Claude 보고서는 조정 agent가 2026-12-30에 찾았고, 그 줄은 그 보고서에서 옮겼다. 보고서는 저장소에 없다: 여기서 대어 볼 수 있는 것은 이 장부, PR의 댓글과 commit이다. 번호는 reviewer마다 따로다: 같은 번호라도 reviewer가 다르면 다른 지적이다. 1–3차의 Codex는 같은 번호를 이어 썼으므로 한 줄로 적고 \"open_in\"에 열려 있던 회차를 적었다. \"low-a\"처럼 적은 것은 reviewer가 번호를 매기지 않은 low다. 목록으로만 적힌 low는 observations에 있다. 작성자가 스스로 찾은 것도 거기 있고 reviewer의 칸에 그렇게 적었다. \"closed_by_reviewer\"는 낸 reviewer(19차부터는 대신한 reviewer)가 그 회차에 닫은 것이다. \"through\"가 있으면 reviewer가 그 지적을 다른 번호로 이었고 닫는 말은 그 번호에 대한 것이다. \"fixed\"는 작성자가 고쳤거나 답했고 reviewer가 아직 보지 않은 것이다: 열려 있다. \"open\"은 고치거나 재지 않은 것, \"backlog\"는 낸 reviewer나 증거 README가 backlog로 둔 low, \"unknown\"은 닫은 말이 보고서에 없는 것이다. reviewer가 \"Moot\", \"Superseded\", \"Corrected\"처럼 적은 것은 그 낱말대로 옮기고 닫은 것으로 두었다. \"state\"는 ADR-035 보완의 일곱 상태 가운데 하나이고 심각도를 바꾸지 않는다. \"fixed_where\"의 commit은 ADR-037, 증거 README와 commit의 말에서 옮겼다. R3의 N5와 R4-M8은 R9-M4와, \"기록의 정정\"은 R17-M2와 같은 것이다: 열린 medium의 수를 셀 때 한 번만 센다.",
  "rounds": [
   {
    "round": 1,
@@ -250,6 +250,16 @@
     "Claude reviewer (새 문맥)": "FAIL"
    },
    "reviewer": "Antigravity CLI(model은 그 보고서에 없고 조정 agent의 기록에서 아직 받지 않았다. 근거는 소유자 결정 38 ■ 4)와 새 문맥의 Claude reviewer"
+  },
+  {
+   "round": 26,
+   "head": "02ab16aa",
+   "range": "d9e072af..02ab16aa",
+   "verdicts": {
+    "Antigravity CLI": "FAIL",
+    "Claude reviewer (새 문맥)": "FAIL"
+   },
+   "reviewer": "Antigravity CLI(25차와 같다: 소유자 결정 38 ■ 4)와 새 문맥의 Claude reviewer(25차의 그 agent가 아니다: 소유자 결정 46이 PR #50에 한해 25차의 지적을 대신 닫아도 된다고 했다)"
   }
  ],
  "findings": [
@@ -3073,12 +3083,13 @@
     22,
     23,
     24,
-    25
+    25,
+    26
    ],
    "disposition": {
     "kind": "open",
     "where": "두 Mac의 실측이 없다. 30초 안임을 최종 후보에서 재야 닫힌다. ADR-037의 회차마다의 표가 \"하지 않았다\"로 적었다",
-    "last_seen_round": 25
+    "last_seen_round": 26
    },
    "state": "OPEN_MEDIUM"
   },
@@ -3753,11 +3764,12 @@
     25
    ],
    "disposition": {
-    "kind": "fixed",
-    "where": "회차마다의 것: 940e6213, 0471cdc7, fe05ecf1, 19088f19, ef41b928, 6a8ac002, 0618da2b, bdec17b2, c7e3b4dd, 592b05c3, 7cc0350e, 2596c36a, c947c439, 92e9df7a. 24차 뒤의 고침은 b0c4ed92 뒤의 RECOVERY.md와 도움말에 있다. 25차 뒤의 고침(RECOVERY.md)은 42eb6d8b",
-    "after_round": 25
+    "kind": "closed_by_reviewer",
+    "round": 26,
+    "fixed_where": "회차마다의 것: 940e6213, 0471cdc7, fe05ecf1, 19088f19, ef41b928, 6a8ac002, 0618da2b, bdec17b2, c7e3b4dd, 592b05c3, 7cc0350e, 2596c36a, c947c439, 92e9df7a. 24차 뒤의 고침은 b0c4ed92 뒤의 RECOVERY.md와 도움말에 있다. 25차 뒤의 고침(RECOVERY.md)은 42eb6d8b",
+    "reviewer_said": "26차 보고서: CLOSED"
    },
-   "state": "OPEN_MEDIUM"
+   "state": "RESOLVED"
   },
   {
    "round": 12,
@@ -4673,12 +4685,13 @@
     22,
     23,
     24,
-    25
+    25,
+    26
    ],
    "disposition": {
     "kind": "fixed",
-    "where": "회차마다의 것: 33ffc803, c947c439, c40a34bd, 3adbff43, 3a0dbbfb, 72c3912e, 92e9df7a, b28d4a83. 25차 뒤의 고침(ADR-037의 닿지 않는 때와 \"그 밖에 정해지지 않은 것\")은 42eb6d8b",
-    "after_round": 25
+    "where": "회차마다의 것: 33ffc803, c947c439, c40a34bd, 3adbff43, 3a0dbbfb, 72c3912e, 92e9df7a, b28d4a83. 25차 뒤의 고침(ADR-037의 닿지 않는 때와 \"그 밖에 정해지지 않은 것\")은 42eb6d8b. 26차는 ACTIVE_TASKS, pr50_self_check, PROJECT_STATUS, ADR-037의 578행과 606행을 들었다: 26차 뒤의 기록 commit(4653f48c, 4605daa3과 그 뒤)",
+    "after_round": 26
    },
    "state": "OPEN_MEDIUM"
   },
@@ -5527,11 +5540,12 @@
    "about": "다시 시작한 뒤의 첫 look에 옛 이름에 다른 파일이 서 있으면 결정 44의 보호가 서지 않고 지움이 묻지 않고 나간다. Claude M25-1과 같은 것이다",
    "required": "Required for PR #50",
    "disposition": {
-    "kind": "fixed",
-    "where": "ee82a654: internal/worker/configsync/scan.go",
-    "after_round": 25
+    "kind": "closed_by_reviewer",
+    "round": 26,
+    "fixed_where": "ee82a654: internal/worker/configsync/scan.go",
+    "reviewer_said": "26차 보고서: CLOSED"
    },
-   "state": "OPEN_MEDIUM"
+   "state": "RESOLVED"
   },
   {
    "round": 25,
@@ -5541,11 +5555,12 @@
    "about": "다른 PC의 파일을 놓은 뒤의 훑기가 달라진 것이 없다고 보면 장부의 날짜를 새로 쓰지 않는다. 다시 시작한 뒤 여느 이름 바꾸기가 파일마다 묻는다(이 PR의 회귀)",
    "required": "Required for PR #50",
    "disposition": {
-    "kind": "fixed",
-    "where": "ee82a654: internal/worker/configsync/sync.go",
-    "after_round": 25
+    "kind": "closed_by_reviewer",
+    "round": 26,
+    "fixed_where": "ee82a654: internal/worker/configsync/sync.go",
+    "reviewer_said": "26차 보고서: CLOSED. 고친 것에 든 새 결함은 R26-M2로 적었다"
    },
-   "state": "OPEN_MEDIUM"
+   "state": "RESOLVED"
   },
   {
    "round": 25,
@@ -5555,11 +5570,12 @@
    "about": "멈춘 뒤 사용자의 새 파일이 놓은 파일의 번호를 받으면 권한 bit가 좁아진다",
    "required": "Backlog",
    "disposition": {
-    "kind": "fixed",
-    "where": "ee82a654: internal/worker/configsync/placement.go",
-    "after_round": 25
+    "kind": "closed_by_reviewer",
+    "round": 26,
+    "fixed_where": "ee82a654: internal/worker/configsync/placement.go",
+    "reviewer_said": "26차 보고서: CLOSED"
    },
-   "state": "NON_BLOCKING_LOW"
+   "state": "RESOLVED"
   },
   {
    "round": 25,
@@ -5569,11 +5585,12 @@
    "about": "1970년 앞의 시각의 앞뒤를 잘못 견준다",
    "required": "Backlog",
    "disposition": {
-    "kind": "fixed",
-    "where": "ee82a654: internal/worker/configsync/ledger.go",
-    "after_round": 25
+    "kind": "closed_by_reviewer",
+    "round": 26,
+    "fixed_where": "ee82a654: internal/worker/configsync/ledger.go",
+    "reviewer_said": "26차 보고서: CLOSED"
    },
-   "state": "NON_BLOCKING_LOW"
+   "state": "RESOLVED"
   },
   {
    "round": 25,
@@ -5583,11 +5600,12 @@
    "about": "ADR-032와 ci.yml의 주석에 macOS job의 옛 수가 남았다",
    "required": "Backlog",
    "disposition": {
-    "kind": "fixed",
-    "where": "3d9d50a3, b81d1703: .github/workflows/ci.yml, docs/adr/ADR-032.md",
-    "after_round": 25
+    "kind": "closed_by_reviewer",
+    "round": 26,
+    "fixed_where": "3d9d50a3, b81d1703: .github/workflows/ci.yml, docs/adr/ADR-032.md",
+    "reviewer_said": "26차 보고서: CLOSED"
    },
-   "state": "NON_BLOCKING_LOW"
+   "state": "RESOLVED"
   },
   {
    "round": 25,
@@ -5599,7 +5617,8 @@
    "disposition": {
     "kind": "fixed",
     "where": "ee82a654: internal/worker/configsync/scan.go",
-    "after_round": 25
+    "after_round": 25,
+    "reviewer_said": "26차의 Claude reviewer: \"the code resolves it\". 닫는다는 말은 쓰지 않았다: 27차에 묻는다"
    },
    "state": "OPEN_MEDIUM"
   },
@@ -5612,10 +5631,154 @@
    "required": "required",
    "disposition": {
     "kind": "fixed",
-    "where": "3d9d50a3, ff10a85d. 실제 run이 보이기 전에는 확인된 것이 아니다",
-    "after_round": 25
+    "where": "3d9d50a3, ff10a85d가 그때의 두 까닭을 고쳤고 26차가 그렇게 보았다. cf5bb516의 run 53104484803은 초록이었다. 26차에는 그 head의 run 53113154882가 다른 까닭(M26-2)으로 빨개서 열려 있다. 그것은 0b7957e0과 7a766f7d. push 뒤의 run이 보이기 전에는 확인된 것이 아니다",
+    "after_round": 26
+   },
+   "state": "OPEN_MEDIUM",
+   "open_in": [
+    25,
+    26
+   ]
+  },
+  {
+   "round": 26,
+   "reviewer": "Antigravity CLI",
+   "id": "R26-M1",
+   "severity": "medium",
+   "about": "시계를 되돌려 장부의 날짜가 앞날이면 옮긴 뒤에 만든 사본도 장부보다 먼저 만든 것으로 읽어, 지움이 묻지 않고 사본과 함께 나간다. Claude L26-2와 같은 것이다",
+   "required": "Required for PR #50",
+   "disposition": {
+    "kind": "fixed",
+    "where": "7a766f7d: internal/worker/configsync/ledger.go (writtenAt, before)",
+    "after_round": 26
    },
    "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 26,
+   "reviewer": "Antigravity CLI",
+   "id": "R26-M2",
+   "severity": "medium",
+   "about": "여느 이름 바꾸기를 쓸데없이 묻는 때 둘: (a) 훑는 동안 시계가 뒤로 가면 제 장부를 남의 것으로 읽고 다시 쓰지 않는다, (b) 같은 시계 걸음에 장부가 다시 쓰이면 날짜를 새로 하지 않는다",
+   "required": "Required for PR #50",
+   "disposition": {
+    "kind": "fixed",
+    "where": "7a766f7d: internal/worker/configsync/ledger.go (surveyed), scan.go (outdated). 시각을 만지지 않는 재현(충돌 없이 지운 파일을 --theirs로 되살린다)도 같은 commit",
+    "after_round": 26
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 26,
+   "reviewer": "Antigravity CLI",
+   "id": "R26-L1",
+   "severity": "low",
+   "about": "config add와 --mine의 글이 세 조건만 들고 다른 것이 붙들 수 있음을 말하지 않는다(걸음 938358)",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "fixed",
+    "where": "a36da0be: cmd/worker/config.go (whenPublished)",
+    "after_round": 26
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 26,
+   "reviewer": "Antigravity CLI",
+   "id": "R26-L2",
+   "severity": "low",
+   "about": "파일의 번호가 다시 쓰였는지 보는 자리 하나가 시각을 글자로 견준다. R25-L2와 같은 부류다",
+   "required": "Backlog",
+   "disposition": {
+    "kind": "fixed",
+    "where": "7a766f7d: internal/worker/configsync/scan.go (stays)",
+    "after_round": 26
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 26,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M26-1",
+   "severity": "medium",
+   "about": "켤 때 config status가 파일을 막은 규칙을 file.moved로 덮는다",
+   "required": "required for this PR",
+   "disposition": {
+    "kind": "fixed",
+    "where": "a36da0be: internal/worker/configsync/scan.go, status.go, cmd/worker/config.go. why에 새 값 \"<규칙> file.moved:<이름>\"이 든다: 소유자에게 물을 것(ADR-037 \"승인을 기다리는 것\" 12의 (마))",
+    "after_round": 26
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 26,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "M26-2",
+   "severity": "medium",
+   "about": "시험 둘이 Linux에서 가끔 실패해 이 head의 CI(run 53113154882)가 빨갛다",
+   "required": "required: CI must be green on the candidate",
+   "disposition": {
+    "kind": "fixed",
+    "where": "0b7957e0(시험의 준비 셋), 7a766f7d(성긴 시각: 그 줄의 지움은 제품의 것이기도 했다). push 뒤의 run이 보이기 전에는 확인된 것이 아니다",
+    "after_round": 26
+   },
+   "state": "OPEN_MEDIUM"
+  },
+  {
+   "round": 26,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L26-1",
+   "severity": "low",
+   "about": "물음의 값 둘을 기록이 말하지 않는다: 꺼진 동안 저장하고 켠 뒤 이름을 바꾼 파일, main이 보냈고 답을 받지 못한 지움",
+   "required": "required in the records",
+   "disposition": {
+    "kind": "fixed",
+    "where": "ADR-037 규칙 7과 한계 29 (파), RECOVERY.md. 시험은 54f60923",
+    "after_round": 26
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 26,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L26-2",
+   "severity": "low",
+   "about": "날짜가 앞날인 장부와 옮긴 뒤에 만든 사본. Antigravity R26-M1과 같은 것이다",
+   "required": "required: fix it, or name it and ask the owner",
+   "disposition": {
+    "kind": "fixed",
+    "where": "7a766f7d: internal/worker/configsync/ledger.go",
+    "after_round": 26
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 26,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L26-3",
+   "severity": "low",
+   "about": "시험이 Windows와 FreeBSD의 go vet을 지나지 못하는데 PR의 글은 vet을 했다고 적는다",
+   "required": "required in the records; the fix is small",
+   "disposition": {
+    "kind": "fixed",
+    "where": "0b7957e0: answered_test.go, inflight_test.go의 build 조건",
+    "after_round": 26
+   },
+   "state": "NON_BLOCKING_LOW"
+  },
+  {
+   "round": 26,
+   "reviewer": "Claude reviewer (새 문맥)",
+   "id": "L26-4",
+   "severity": "low",
+   "about": "결정 42의 교차 실행 증거가 옛 build(0adf45a)의 것이고 head에서는 검사 열둘이 다르게 나온다",
+   "required": "required in the records",
+   "disposition": {
+    "kind": "fixed",
+    "where": "a36da0be로 다시 돌렸다. 달라진 기대와 까닭은 54f60923(analyse_m.py)과 증거 README \"리뷰 26차\"",
+    "after_round": 26
+   },
+   "state": "NON_BLOCKING_LOW"
   }
  ],
  "observations": [
@@ -6103,6 +6266,15 @@
    "about": "ee82a654가 더한 날짜의 대어 보기가 여느 일에 물음을 하나 더 내던 때 셋: 시각이 초 단위일 때, 놓은 것과 장부가 시계의 같은 걸음에 쓰일 때, 장부의 파일을 만들고 쓰는 사이에 시계가 한 걸음 갈 때. 잃거나 나간 것은 없다. push한 적이 없다",
    "disposition": {
     "what": "d26b0ace, 8538d0f4, 16e007e8. 심각도는 매기지 않았다"
+   }
+  },
+  {
+   "round": 26,
+   "reviewer": "작성자의 자체 검증 (reviewer의 지적이 아니다)",
+   "id": "옮긴 뒤에 만든 사본과 look 하나, 그리고 시작 (ADR-037 \"소유자 결정 44 뒤의 규칙\"의 (f))",
+   "about": "기다리는 이름 위로 파일을 옮기고, 그 뒤에 같은 내용의 새 파일을 만들고, look이 꼭 하나 지나간 뒤 다시 시작하면 지움이 묻지 않고 사본과 함께 나간다. 시계가 발라도, 여유 30초에서도 그렇다. 02ab16aa와 그 앞도 같다. 결정 46의 표 4는 옮기기 전에 만든 사본만 말한다",
+   "disposition": {
+    "what": "고치지 않았다: 26차 수정의 중단 규칙(같은 부류가 또 나오면 멈추고 보고한다). 소유자에게 물을 것이다. TestNotAcceptedACopyMadeAfterTheMove가 이름을 말하고 건너뛴다(통과가 아니다). 심각도는 매기지 않았다"
    }
   }
  ]
