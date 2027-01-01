@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -720,21 +721,31 @@ func (l *ledger) forward() bool {
 }
 
 // writtenAt is the date of the record in dir (save, surveyed), and when it was written last, by the clock of the file
-// system it is on; zero where there is none.
+// system it is on; zero where there is none. A date of after the file was made is none that write gave it: a program
+// made it anew or wrote into it ('touch', a copy that leaves the times), and what the record says is older (undated).
 func writtenAt(dir string) (date, last time.Time, err error) {
-	info, err := os.Lstat(filepath.Join(dir, ledgerFile))
+	path := filepath.Join(dir, ledgerFile)
+	info, err := os.Lstat(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return time.Time{}, time.Time{}, nil
 	}
 	if err != nil {
 		return time.Time{}, time.Time{}, err
 	}
-	return info.ModTime(), touched(info), nil
+	date, last = info.ModTime(), touched(info)
+	if since, err := sinceMade(path, info); err != nil {
+		return time.Time{}, time.Time{}, fmt.Errorf("configsync: read the date of the record: %w", err)
+	} else if since {
+		date = undated
+	}
+	return date, last, nil
 }
 
 // undated is the date of a record that an older version of this Worker wrote: that one dates it when it writes it,
-// whatever it wrote (save). So any file may have been moved since. It is a time, and not none, for it is kept until a
-// survey is written down, also where this Worker ends before; and it is as early as the margin can be taken from.
+// whatever it wrote (save). So any file may have been moved since. And so it may where a record is dated later than now:
+// the clock was set back, and what is moved after that has a time of before that date. It is a time, and not none, for it
+// is kept until a survey is written down, also where this Worker ends before; and it is as early as the margin can be
+// taken from.
 var undated = time.Unix(int64(lookMargin/time.Second), 0)
 
 // textOf is the time at, and by more, as a time of making is told (bornText), "" for none.
@@ -747,8 +758,21 @@ func textOf(at time.Time, by time.Duration) string {
 }
 
 // sooner says that a is before b, both as bornText has them ("" is before all). They are of the
-// clock of this PC, which may have begun at 1970: fewer digits are an earlier time.
-func sooner(a, b string) bool { return len(a) < len(b) || len(a) == len(b) && a < b }
+// clock of this PC, which may have begun at 1970 or before.
+func sooner(a, b string) bool {
+	sec, nsec, _ := strings.Cut(a, ".")
+	than, rest, _ := strings.Cut(b, ".")
+	minus := strings.HasPrefix(a, "-")
+	switch {
+	case a == "" || b == "" || sec == than:
+		return sec < than || sec == than && nsec < rest
+	case minus != strings.HasPrefix(b, "-"):
+		return minus
+	case minus:
+		sec, than = than, sec
+	}
+	return len(sec) < len(than) || len(sec) == len(than) && sec < than
+}
 
 // save writes the record and leaves it the date it had. The date says since when the record may not tell where a file
 // is (tree.touched): only a survey finds that out (surveyed), and not a command, nor a revision that is put there.
@@ -773,7 +797,7 @@ func (l ledger) surveyed(dir string, began start) error {
 		// By the clock on the wall: the other one stands still while the PC sleeps.
 		at := now.Add(began.at.Round(0).Sub(time.Now().Round(0)))
 		if at.Before(began.after) && !now.Before(began.after) {
-			return began.after
+			return began.after.Add(-1) // (the clock may have gone no step since: before this file was made, writtenAt)
 		}
 		return at
 	})
@@ -816,7 +840,10 @@ func (l ledger) write(dir string, date func(now time.Time) time.Time) error {
 	return syncDir(dir)
 }
 
-var setDate = redate // (tests have it fail, or the clock be another)
+var (
+	setDate   = redate           // (tests have it fail, or the clock be another)
+	sinceMade = writtenSinceMade // (tests have it believe the dates they set)
+)
 
 // redate gives the file the date that date makes of the time it was written at, by the clock of its file system.
 func redate(f *os.File, date func(now time.Time) time.Time) error {

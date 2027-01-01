@@ -464,24 +464,28 @@ func TestTheWalksCallNothingNewThatNoLookCouldSee(t *testing.T) {
 	}
 }
 
-// Moved over what waited, and another Worker looks first. Where another file is at the old name it cannot tell (limit 28 of
-// ADR-037): the walks let that off, and count it by its name. Where a command wrote the record in between it can, and they
-// do not: with a record that is of the time of the command they say what went (934601).
-func TestTheWalksLetOffAMoveThatNoLookCanTell(t *testing.T) {
+// Moved over what waited, and another Worker looks first: where a command wrote the record in between, and where another
+// file is at the old name then and is taken away later, it asks, and the walks say so where it does not. With a record
+// that is of the time of the start they say what went (934601; the nine walks of the closing runs on b2a42e91 that were
+// let off until round 25). They let nothing off here.
+func TestTheWalksFollowAMoveThatAnotherWorkerSeesFirst(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	moved, saved, look := step29{"mv", "Q!", "h.md", 0}, step29{"save", "Q!", "by rename", 0}, step29{"look", "", "", 0}
 	file, gone, again := step29{"put", "q.md", "new", 0}, step29{"rm", "q.md", "", 0}, step29{"restart", "", "", 0}
 	add := step29{"add", "", "", 0} // d/h.md, which waits as well
+	now := func(w *walk29) { w.dated(time.Now()) }
 	for name, c := range map[string]struct {
-		steps       []step29
-		plant       func(w *walk29) // before the Worker starts anew
-		goes, finds bool
-		lets        int
+		steps []step29
+		plant func(w *walk29) // before the Worker starts anew
+		goes  bool            // alone, and the walks say so
 	}{
-		"a command wrote the record":                         {[]step29{moved, saved, add, again}, nil, false, false, 0},
-		"a command wrote the record, and its own time on it": {[]step29{moved, saved, add, again}, func(w *walk29) { w.dated(time.Now()) }, true, true, 0},
-		"another file is":                                    {[]step29{moved, saved, file, again, look, gone}, nil, true, false, 1},
+		"a command wrote the record":                             {[]step29{moved, saved, add, again}, nil, false},
+		"a command wrote the record, and its own time on it":     {[]step29{moved, saved, add, again}, now, true},
+		"another file is there":                                  {[]step29{moved, saved, file, again, look, gone}, nil, false},
+		"another file is there, and the record is of the start":  {[]step29{moved, saved, file, again, look, gone}, now, true},
+		"another file is there, and goes before the first look":  {[]step29{moved, saved, file, again, gone}, nil, false},
+		"another file is there, and the Worker is another again": {[]step29{moved, saved, file, again, look, again, gone}, nil, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -497,7 +501,7 @@ func TestTheWalksLetOffAMoveThatNoLookCanTell(t *testing.T) {
 				w.look("", 0)
 			}
 			found := strings.Contains(strings.Join(w.found, "\n"), "removed: q.md went from the other PCs")
-			if sent := w.sentOf(); (sent != nil && sent["q.md"] == "") != c.goes || found != c.finds || !found && len(w.found) > 0 || w.counts[asOther] != c.lets {
+			if sent := w.sentOf(); (sent != nil && sent["q.md"] == "") != c.goes || found != c.goes || !found && len(w.found) > 0 {
 				t.Errorf("sent %v, found %q, counts %v\n%s", sent, w.found, w.counts, strings.Join(w.log, "\n"))
 			}
 		})

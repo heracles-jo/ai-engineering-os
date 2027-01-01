@@ -922,3 +922,51 @@ func TestD31AModeChangedRightBeforeTheExchange(t *testing.T) {
 		t.Error("the path is marked")
 	}
 }
+
+// What a look put at a path is gone when the Worker starts again after a stop, and the user's new file there got its
+// number: it has the permission bits its user gave it (R25-L1: it was taken for the one that was put there, which is
+// closed to whom the file before it was closed). The other rows are what was put there, and that is closed.
+func TestD31AFileOfItsUserWithTheNumberOfTheOneThatWasPutThere(t *testing.T) {
+	for _, what := range []string{"another file, with its number", "another file", "what was put there, and its bits opened"} {
+		t.Run(what, func(t *testing.T) { // (not in parallel: others would take the number)
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.peer("p.md", "P\n")
+			r.looks(2)
+			p := r.path("personal/p.md")
+			must23(t, os.Chmod(p, 0o600))
+			r.peer("p.md", "P 2\n")
+			hit := false
+			r.syncer.fault = func(step, at string) error {
+				if at == "p.md" && fileHolds(t, p) == "P 2\n" { // the first step after the exchange
+					hit = true
+					panic(crash{})
+				}
+				return nil
+			}
+			if r.stoppable(func() { _ = r.once() }); !hit || fileHolds(t, p) != "P 2\n" {
+				t.Fatalf("it was not put there: %q", fileHolds(t, p))
+			}
+			info, err := os.Lstat(p)
+			must23(t, err)
+			bits, want, text := fs.FileMode(0o755), fs.FileMode(0o755), "its user's\n"
+			switch what {
+			case "another file, with its number":
+				r.rm("p.md")
+				if !r.withNumber("p.md", fileID(info), text) {
+					t.Skip("this file system does not give a number again")
+				}
+			case "another file":
+				r.wr("other", text)
+				r.mv("other", "p.md")
+			default:
+				want, text = 0o600, "P 2\n"
+			}
+			must23(t, os.Chmod(p, bits))
+			r.looks(1)
+			if info, err = os.Lstat(p); err != nil || info.Mode().Perm() != want || fileHolds(t, p) != text {
+				t.Errorf("it holds %q with %v, not %q with %v; %v; %s", fileHolds(t, p), info.Mode(), text, want, err, r.statusLines())
+			}
+		})
+	}
+}

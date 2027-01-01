@@ -17,7 +17,10 @@ import (
 // forged writes a record that a test made up as a look would that has just surveyed. (save leaves the record the date it
 // had: of a made-up one that would be from before what the test did to the files.)
 func (l ledger) forged(dir string) error {
-	return l.write(dir, func(now time.Time) time.Time { return now })
+	return l.write(dir, func(now time.Time) time.Time {
+		workers.Store(dir, now)
+		return now
+	})
 }
 
 // N32: every failure of an application is held by exactly one of the two

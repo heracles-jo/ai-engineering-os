@@ -18,3 +18,6 @@ func fileID(fs.FileInfo) string { return "" }
 
 // touched is not known there.
 func touched(fs.FileInfo) time.Time { return time.Time{} }
+
+// writtenSinceMade is not known there.
+func writtenSinceMade(string, fs.FileInfo) (bool, error) { return false, nil }

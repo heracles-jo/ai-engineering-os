@@ -36,3 +36,10 @@ func touched(info fs.FileInfo) time.Time {
 	}
 	return time.Unix(st.Ctimespec.Unix())
 }
+
+// writtenSinceMade says that the file that info is of was last written after it was made, by the times it has. (Here a
+// time of writing that a program sets to before that moves the time of making back with it: they are the same then.)
+func writtenSinceMade(_ string, info fs.FileInfo) (bool, error) {
+	st, ok := info.Sys().(*syscall.Stat_t)
+	return ok && info.ModTime().After(time.Unix(st.Birthtimespec.Unix())), nil
+}

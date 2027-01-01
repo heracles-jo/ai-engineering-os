@@ -1951,8 +1951,9 @@ func (p *placer) judged(at string, st *step, live bool) (there, x *pin, err erro
 	// What was moved to the path, whatever was written into it since, is closed to
 	// whom what came out was closed at the last instant. That is done before
 	// anything is judged, whichever way it is judged then, and before the record
-	// says that it was: a stop in between comes here again.
-	if from.ID != "" && there.o.ID == m.ID && kind != moveTake && kind != moveDraw {
+	// says that it was: a stop in between comes here again. (One that was made later is another
+	// file, which got the number of that one after it was gone: it is its user's.)
+	if from.ID != "" && there.o.ID == m.ID && kind != moveTake && kind != moveDraw && (m.Born == "" || !sooner(m.Born, there.o.Born)) {
 		if err := there.within(x.o); err != nil {
 			there.close()
 			x.close()

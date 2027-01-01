@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -24,7 +26,18 @@ import (
 // clock of the file system of a directory be so much ahead of the Worker's.
 var dateFaults, ahead sync.Map
 
+// workers are the dates of records, by the directory of each, that count as given by a Worker when it wrote the record,
+// though the record was made before: no test can have the clock of a file system go wrong.
+var workers sync.Map
+
 func init() {
+	asks := sinceMade
+	sinceMade = func(path string, info fs.FileInfo) (bool, error) {
+		if at, ok := workers.Load(filepath.Dir(path)); ok && at.(time.Time).Sub(info.ModTime()).Abs() < 2*time.Microsecond {
+			return false, nil
+		}
+		return asks(path, info)
+	}
 	really := setDate
 	setDate = func(f *os.File, date func(now time.Time) time.Time) error {
 		dir := filepath.Dir(f.Name())
@@ -34,7 +47,11 @@ func init() {
 			}
 		}
 		if by, ok := ahead.Load(dir); ok {
-			return really(f, func(now time.Time) time.Time { return date(now.Add(by.(time.Duration))) })
+			return really(f, func(now time.Time) time.Time {
+				at := date(now.Add(by.(time.Duration)))
+				workers.Store(dir, at)
+				return at
+			})
 		}
 		return really(f, date)
 	}
@@ -86,6 +103,22 @@ func TestDecision44TheClocksOfTheDate(t *testing.T) {
 				t.Errorf("it is of %v from now, not %v", time.Until(at).Round(time.Second), c.want)
 			}
 		})
+	}
+}
+
+// Times as the record of them has them, also of before 1970, which a clock that was never set has, and an archive.
+func TestDecision44WhichTimeIsSooner(t *testing.T) {
+	t.Parallel()
+	at := []string{""}
+	for _, by := range []time.Duration{-400 * 24 * time.Hour, -10 * time.Second, -9*time.Second - 500, -9 * time.Second, -time.Second, -1, 0, 1, 9 * time.Second, 10 * time.Second, 1e9 * time.Second, 1e9*time.Second + 1} {
+		at = append(at, textOf(time.Unix(0, int64(by)), 0))
+	}
+	for i, a := range at {
+		for j, b := range at {
+			if sooner(a, b) != (i < j) {
+				t.Errorf("%q is sooner than %q: %v", a, b, sooner(a, b))
+			}
+		}
 	}
 }
 
@@ -727,29 +760,115 @@ func TestDecision44TheDateIsNotOfBeforeWhatWasPutHere(t *testing.T) {
 	}
 }
 
+// Nothing waits here. Whatever put a file here, the next look that is through dates the record, though it finds nothing to
+// write: once, no look after it writes. Until round 25 (R25-M2) the date stayed of before the file, which passed for a
+// copy then, and its plain rename was asked about after a start, beside a directory that nobody can list.
+func TestDecision44WhatWasPutHereIsNoCopyAfterTheNextLook(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	files := []string{"p.md", "P\n", "d/a.md", "A\n", "d/b.md", "B\n"}
+	for _, by := range []struct {
+		name string
+		puts func(r *row23)
+	}{
+		{"a revision", func(r *row23) { r.peer(files...) }},
+		{"a revision, and that look ended before it surveyed again", func(r *row23) {
+			r.peer(files...)
+			r.killedOnce(func(now recordIs) bool { return strings.Contains(now.text, r.personal.Head.ID) })
+		}},
+		{"a revision, and another Worker started before the next look", func(r *row23) {
+			r.peer(files...)
+			r.killedOnce(func(now recordIs) bool { return strings.Contains(now.text, r.personal.Head.ID) })
+			r.restart()
+		}},
+		{"'config resolve --theirs'", func(r *row23) {
+			r.peer(files...)
+			r.looks(2)
+			for _, p := range []string{"p.md", "d/a.md", "d/b.md"} {
+				r.wr(p, "mine\n")
+			}
+			r.peer("p.md", "P 0\n", "d/a.md", "A 0\n", "d/b.md", "B 0\n")
+			r.looks(2)
+			r.peer(files...)
+			r.looks(2)
+			for _, p := range []string{"p.md", "d/a.md", "d/b.md"} {
+				r.cmd("theirs", p)
+			}
+		}},
+		{"its user: it is another directory with the same files", func(r *row23) {
+			r.peer(files...)
+			r.looks(3)
+			aStep()
+			r.rm(markFile)
+			for p, text := range map[string]string{"z.md": "z\n", "p.md": "P\n", "d/a.md": "A\n", "d/b.md": "B\n"} {
+				r.rm(p)
+				r.wr(p, text)
+			}
+		}},
+	} {
+		for _, what := range []string{"a file is renamed", "a directory is renamed", "a file is saved by a rename", "nothing is done"} {
+			t.Run("put here by "+by.name+"; then "+what, func(t *testing.T) {
+				t.Parallel()
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				r.peer()
+				r.looks(3)
+				aStep()
+				by.puts(r)
+				r.looks(2)
+				was := r.recordIs()
+				if r.looks(5); r.recordIs() != was {
+					t.Errorf("a look that found nothing wrote the record: %v, and before %v", r.recordIs(), was)
+				}
+				aStep()
+				r.mkdir("shut")
+				r.sh("shut", 0)
+				want := r.filesOf(r.personal)
+				switch what {
+				case "a file is renamed":
+					r.mv("p.md", "o.md")
+					delete(want, "p.md")
+					want["o.md"] = "P\n"
+				case "a directory is renamed":
+					r.mv("d", "e")
+					for _, p := range []string{"a.md", "b.md"} {
+						want["e/"+p] = want["d/"+p]
+						delete(want, "d/"+p)
+					}
+				case "a file is saved by a rename":
+					saveByRename(t, r.path("personal/p.md"), "P 2\n")
+					want["p.md"] = "P 2\n"
+				}
+				r.restart()
+				r.looks(5)
+				if l := r.ledger(r.personal); len(l.Uncertain)+len(l.Conflicts) > 0 || !maps.Equal(r.filesOf(r.personal), want) || len(r.errs) > 0 {
+					t.Errorf("it is asked about %v, %v; the others have %v, not %v; %q; %s", l.Uncertain, l.Conflicts, r.filesOf(r.personal), want, r.errs, r.statusLines())
+				}
+			})
+		}
+	}
+}
+
 // writtenBy leaves the record as a build writes it now whose records are of that version: with the date of the writing.
 func (r *row23) writtenBy(version int) {
 	r.t.Helper()
 	text := strings.Replace(r.recordIs().text, `"version": 3`, fmt.Sprintf(`"version": %d`, version), 1)
 	must23(r.t, os.WriteFile(filepath.Join(r.recordsOf(r.personal), ledgerFile), []byte(text), 0o600))
-	r.dated(time.Now())
 }
 
-// A record that another build wrote last has the date of that writing, whatever wrote it. Of main's (form 2) the date
-// counts as unknown: what was moved before the upgrade is asked about. Of one that a build of this pull request before
-// decision 44 wrote (form 3, never released) nothing tells it apart, once: the removal goes as it went there, and what
-// was moved is whole where it waits. From the first survey that this Worker writes down it is asked about. A record that
-// no survey ever wrote is of a directory in which nothing is taken for removed.
+// A record that another build wrote last has the date of that writing, whatever wrote it, and that date counts as
+// unknown: what was moved before the upgrade is asked about. Of main's (form 2) the form says so, and of one that a build
+// of this pull request before decision 44 wrote (form 3, never released) the date, which is no earlier than the file. A
+// record that no survey ever wrote is of a directory in which nothing is taken for removed.
 func TestDecision44ARecordThatAnotherBuildWrote(t *testing.T) {
 	t.Parallel()
 	mayListAll(t)
 	for _, c := range []struct {
 		name string
 		do   func(r *row23, older func())
-		asks bool
 	}{
-		{"moved, and then that build stops", func(r *row23, older func()) { older(); aStep(); r.mv("p.md", "h.md") }, true},
-		{"moved, and then a command of that build", func(r *row23, older func()) { r.mv("p.md", "h.md"); aStep(); older() }, false},
+		{"moved, and then that build stops", func(r *row23, older func()) { older(); aStep(); r.mv("p.md", "h.md") }},
+		{"moved, and then a command of that build", func(r *row23, older func()) { r.mv("p.md", "h.md"); aStep(); older() }},
 		{"the same, and it was moved after this Worker wrote what a look found", func(r *row23, older func()) {
 			older()
 			r.restart()
@@ -760,7 +879,7 @@ func TestDecision44ARecordThatAnotherBuildWrote(t *testing.T) {
 			r.mv("p.md", "h.md")
 			aStep()
 			r.cmd("add", "w.md")
-		}, true},
+		}},
 	} {
 		for _, version := range []int{2, 3} {
 			t.Run(fmt.Sprintf("%s; form %d", c.name, version), func(t *testing.T) {
@@ -774,17 +893,7 @@ func TestDecision44ARecordThatAnotherBuildWrote(t *testing.T) {
 				c.do(r, func() { r.writtenBy(version) })
 				r.restart()
 				r.someLooks(6)
-				if c.asks || version == 2 {
-					r.waits44("p.md", "h.md", "P\n", "--theirs")
-					return
-				}
-				if !r.removes("p.md") || r.asks("p.md") || filesBelow(t, r.path("personal"))["h.md"] != "P\n" || !r.ledger(r.personal).Held["h.md"] {
-					t.Fatalf("it is not as ADR-037 says: %v; %s", r.filesOf(r.personal), r.statusLines())
-				}
-				r.mv("h.md", "p.md")
-				if r.someLooks(5); r.filesOf(r.personal)["p.md"] != "P\n" {
-					t.Errorf("p.md does not come back: %v; %s", r.filesOf(r.personal), r.statusLines())
-				}
+				r.waits44("p.md", "h.md", "P\n", "--theirs")
 			})
 		}
 	}
@@ -806,8 +915,6 @@ func TestDecision44ARecordThatAnotherBuildWrote(t *testing.T) {
 		must23(t, os.WriteFile(filepath.Join(r.recordsOf(r.personal), ledgerFile), raw, 0o600))
 		aStep()
 		r.mv("p.md", "h.md")
-		aStep()
-		r.dated(time.Now())
 		r.restart()
 		r.someLooks(6)
 		here := filesBelow(t, r.path("personal"))
@@ -815,6 +922,81 @@ func TestDecision44ARecordThatAnotherBuildWrote(t *testing.T) {
 			t.Errorf("here %v, the others %v; %s", here, r.filesOf(r.personal), r.statusLines())
 		}
 	})
+}
+
+// Another program gave the record its date: it was touched, written into, or copied without its times. That date counts as
+// unknown too, also when a command of this Worker wrote the record after that, until a survey is written down; a copy
+// that keeps the times has the right one. (Until round 25 such a date was believed, and the removal went out alone.)
+func TestDecision44ADateThatAnotherProgramGave(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	copied := func(t *testing.T, path string, keeps bool) {
+		raw, err := os.ReadFile(path)
+		must23(t, err)
+		info, err := os.Lstat(path)
+		must23(t, err)
+		must23(t, os.WriteFile(path+".copy", raw, 0o600))
+		if keeps {
+			must23(t, os.Chtimes(path+".copy", info.ModTime(), info.ModTime()))
+		}
+		must23(t, os.Rename(path+".copy", path))
+	}
+	for _, by := range []struct {
+		name  string
+		do    func(t *testing.T, path string)
+		keeps bool
+	}{
+		{"by none", func(*testing.T, string) {}, true}, // (a Worker wrote it last: a start asks nothing)
+		{"touched", func(t *testing.T, path string) { now := time.Now(); must23(t, os.Chtimes(path, now, now)) }, false},
+		{"written into, the same", func(t *testing.T, path string) { writeInPlace(t, path, fileHolds(t, path)) }, false},
+		{"copied", func(t *testing.T, path string) { copied(t, path, false) }, false},
+		{"copied with its times", func(t *testing.T, path string) { copied(t, path, true) }, true},
+	} {
+		for _, command := range []bool{false, true} {
+			for _, work := range []string{"moved over what waits", "renamed", "removed"} {
+				t.Run(fmt.Sprintf("%s; a command after it: %v; %s", by.name, command, work), func(t *testing.T) {
+					t.Parallel()
+					r := &row23{env: newEnv(t)}
+					r.plane.scopes = []*Scope{r.personal}
+					r.wr("h.md", "WAITS\n")
+					r.wr("w.md", "WAITS\n")
+					r.peer("p.md", "P\n", "z.md", "Z\n")
+					r.looks(3)
+					aStep()
+					switch work {
+					case "moved over what waits":
+						r.mv("p.md", "h.md")
+					case "renamed":
+						r.mv("p.md", "n.md")
+					default:
+						r.rm("p.md")
+					}
+					aStep()
+					by.do(t, filepath.Join(r.recordsOf(r.personal), ledgerFile))
+					if command {
+						r.cmd("add", "w.md")
+					}
+					r.restart()
+					r.looks(5)
+					if work == "moved over what waits" {
+						r.waits44("p.md", "h.md", "P\n", "--theirs")
+						return
+					}
+					if asks := r.asks("p.md"); asks == by.keeps || asks == r.removes("p.md") {
+						t.Fatalf("asked about %v; %s", asks, r.statusLines())
+					}
+					if !by.keeps {
+						r.cmd("mine", "p.md")
+						r.looks(3)
+					}
+					at := r.recordIs()
+					if r.looks(4); r.recordIs() != at || !r.removes("p.md") || r.asks("p.md") || work == "renamed" && r.filesOf(r.personal)["n.md"] != "P\n" {
+						t.Errorf("written again: %v; the others have %v; %s", r.recordIs() != at, r.filesOf(r.personal), r.statusLines())
+					}
+				})
+			}
+		}
+	}
 }
 
 // The upgrade from main (a record of form 2, whose date counts as unknown), beside the move above: it asks about each

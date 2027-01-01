@@ -5,6 +5,8 @@ import (
 	"io/fs"
 	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 // inode says of a file what a write cannot leave as it was, and a read
@@ -35,4 +37,11 @@ func touched(info fs.FileInfo) time.Time {
 		return time.Time{}
 	}
 	return time.Unix(st.Ctim.Unix())
+}
+
+// writtenSinceMade says that the file at path, which info is of, was last written when it was made or after, by the times
+// it has: the clock of the file system goes by steps, and both may be in one. No, where it says not when it was made.
+func writtenSinceMade(path string, info fs.FileInfo) (bool, error) {
+	born, err := bornOf(unix.AT_FDCWD, path, nil)
+	return born != "" && !sooner(textOf(info.ModTime(), 0), born), err
 }

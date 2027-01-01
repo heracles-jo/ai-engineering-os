@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 )
@@ -923,8 +924,12 @@ type past struct {
 	shut []string             // the directories it could not list
 	was  map[string][]until   // what the names had before, the oldest first
 	// written is the date of the record that this Worker found when it started: when the last survey began that was
-	// written down. since is that less the margin: what came later it may not tell of (touched, madeBefore).
+	// written down. since is that less the margin: what came later it may not tell of (touched, madeBefore). Where that
+	// date is still to come anything may have (undated).
 	written, since string
+	// surveyed is when the record was written last after a survey of this Worker, as the file system has it, zero for
+	// never: what wrote it since then left it its date (ledger.save).
+	surveyed time.Time
 }
 
 // found is written and since, "" where nothing is remembered.
@@ -983,7 +988,9 @@ func (h *past) at(q string, look int) fileStamp {
 // that fails goes back to it.
 func (h *past) next(ids map[string]fileStamp, shut []string, asked map[int]bool) *past {
 	out := &past{look: h.number() + 1, ids: ids, shut: shut}
-	out.written, out.since = h.found()
+	if out.written, out.since = h.found(); h != nil {
+		out.surveyed = h.surveyed
+	}
 	looks := slices.Sorted(maps.Keys(asked))
 	looks = slices.DeleteFunc(looks, func(n int) bool { return n == 0 || n >= out.look })
 	if h == nil || len(looks) == 0 {
@@ -1174,8 +1181,8 @@ func (t tree) arrivals(l *ledger, found map[string]string, shut []string) arriva
 // that the look which last saw p did not see at any other name: one that was saved by a rename since is
 // such a file, and one in a directory that nobody could look into. (With no such word the removal would
 // go out alone, or with what came as a new file.) Of a file that no look since the start has seen only the record
-// tells what came, and, where nothing is at p any more, the change times; nothing tells, where the look before
-// could not see p.
+// tells what came, and the change times; nothing tells, where the look before could not see p. So it is also where
+// something is at p: whether that is the file nobody can tell then, and it may be gone before it went out.
 func (t tree) cameTo(p string, came arrivals, wait []string) string {
 	last := t.lastAt(p)
 	then := func(q string) fileStamp { return t.then(last, q) }
@@ -1187,7 +1194,7 @@ func (t tree) cameTo(p string, came arrivals, wait []string) string {
 	for _, q := range wait {
 		may := last.look != 0 && t.ids[q].id != "" && !t.known(q, p, last.look, came)
 		if last.look == 0 {
-			may = slices.Contains(came.anew, q) || t.ids[p].id == "" && (t.why[p] == whyUnsafe || t.touched(q, p, came.touched))
+			may = slices.Contains(came.anew, q) || t.why[p] == whyUnsafe || t.touched(q, p, came.touched)
 		}
 		if q != p && may {
 			return q

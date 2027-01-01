@@ -3,7 +3,9 @@
 package configsync
 
 import (
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -30,10 +32,14 @@ func (r *row23) cannotWrite(n int) {
 	must23(r.t, os.Chmod(dir, 0o700))
 }
 
-// dated sets the date of the record, which is when the last survey began that was written down.
+// dated sets the date of the record, which is when the last survey began that was written down, as if that were so.
 func (e *env) dated(at time.Time) {
 	e.t.Helper()
-	must23(e.t, os.Chtimes(filepath.Join(e.recordsOf(e.personal), ledgerFile), at, at))
+	path := filepath.Join(e.recordsOf(e.personal), ledgerFile)
+	must23(e.t, os.Chtimes(path, at, at))
+	info, err := os.Lstat(path) // (as the file system keeps it)
+	must23(e.t, err)
+	workers.Store(filepath.Dir(path), info.ModTime())
 }
 
 // The ways out of a question, each at the end of a third of the rows.
@@ -215,6 +221,72 @@ func TestDecision44ARemovalThatNoRecordTellsOfWaits(t *testing.T) {
 			return "a/p.md", "h.md", "P\n"
 		})
 	}
+	// Another file is at the old name when another Worker looks first, and is taken away before it went out (review of round
+	// 25). The record of before a start says nothing of which file is where, so that one cannot be told from a saved p.md.
+	others := map[string]func(r *row23, p string){
+		"text":     func(r *row23, p string) { r.wr(p, "other\n") },
+		"not text": func(r *row23, p string) { r.wr(p, "\x00bin\n") },
+		"an older file moved there": func(r *row23, p string) {
+			r.wr("older", "other\n")
+			r.mv("older", p)
+		},
+	}
+	for _, other := range slices.Sorted(maps.Keys(others)) {
+		for _, then := range []string{"the Worker off", "a look that cannot write, a start", "three looks that cannot write, a start"} {
+			for _, saved := range []string{"as it was", "edited before and never sent", "saved by a rename before and never sent"} {
+				for _, starts := range []int{1, 2} {
+					run(fmt.Sprintf("moved over what waits, %s, %s, and another file put at its old name, %s, and taken away after %d starts", saved, then, other, starts), func(r *row23) (string, string, string) {
+						r.wr("h.md", "WAITS\n")
+						r.peer("p.md", "P\n")
+						r.looks(3)
+						text := "P\n"
+						switch saved {
+						case "edited before and never sent":
+							text = "P and what nobody else has\n"
+							writeInPlace(r.t, r.path("personal/p.md"), text)
+						case "saved by a rename before and never sent":
+							text = "P and what nobody else has\n"
+							saveByRename(r.t, r.path("personal/p.md"), text)
+						}
+						r.mv("p.md", "h.md")
+						switch then {
+						case "a look that cannot write, a start":
+							r.cannotWrite(1)
+						case "three looks that cannot write, a start":
+							r.cannotWrite(3)
+						}
+						others[other](r, "p.md")
+						for range starts {
+							r.restart()
+							r.looks(1)
+						}
+						r.rm("p.md")
+						return "p.md", "h.md", text
+					})
+				}
+			}
+		}
+		run("moved out of a directory that nobody could list, the record written since, and another file put at its old name, "+other+", and taken away after the next start", func(r *row23) (string, string, string) {
+			r.wr("h.md", "WAITS\n")
+			r.peer("a/p.md", "P\n")
+			r.looks(3)
+			r.sh("a", 0o000)
+			r.looks(2)
+			r.sh("a", 0o755)
+			r.mv("a/p.md", "h.md")
+			r.sh("a", 0o000)
+			r.restart()
+			r.looks(1)
+			r.wr("new.md", "NEW\n")
+			r.looks(2)
+			r.restart()
+			r.sh("a", 0o755)
+			others[other](r, "a/p.md")
+			r.looks(1)
+			r.rm("a/p.md")
+			return "a/p.md", "h.md", "P\n"
+		})
+	}
 	run("moved with the Worker off, a copy too, and nothing says when that was made", func(r *row23) (string, string, string) {
 		r.wr("h.md", "WAITS\n")
 		r.peer("p.md", "P\n")
@@ -225,6 +297,20 @@ func TestDecision44ARemovalThatNoRecordTellsOfWaits(t *testing.T) {
 		r.untold("personal", r.path("personal/x.md"))
 		return "p.md", "h.md", "P\n"
 	})
+	for _, fails := range []bool{false, true} {
+		run(fmt.Sprintf("the clock is set back past the last writing of the record, it is moved, and a look comes by before the clock has passed that; a look that cannot write before %v", fails), func(r *row23) (string, string, string) {
+			r.wr("h.md", "WAITS\n")
+			r.peer("p.md", "P\n")
+			r.looks(3)
+			r.dated(time.Now().Add(time.Hour))
+			r.mv("p.md", "h.md")
+			if fails {
+				r.cannotWrite(1)
+			}
+			r.restart()
+			return "p.md", "h.md", "P\n"
+		})
+	}
 	run("moved, and the record is dated from before the clock of this PC was set", func(r *row23) (string, string, string) {
 		r.wr("h.md", "WAITS\n")
 		r.peer("p.md", "P\n")
@@ -248,9 +334,13 @@ func TestNotAcceptedWhatNoChangeTimeTellsOf(t *testing.T) {
 		do   func(r *row23)
 		copy string // the others get it at this name
 	}{
-		{"the clock is set back past the last writing of the record, and then it is moved", func(r *row23) {
-			r.dated(time.Now().Add(time.Hour))
+		{"the clock is set back past the last writing of the record, it is moved, and nothing looks until the clock has passed that", func(r *row23) {
+			soon := time.Now().Add(300 * time.Millisecond)
+			r.dated(soon)
 			r.mv("p.md", "h.md")
+			if time.Sleep(time.Until(soon) + 20*time.Millisecond); !time.Now().After(soon) {
+				r.t.Fatal("it is not past")
+			}
 		}, ""},
 		{"a copy that keeps the time of making is made too", func(r *row23) {
 			if runtime.GOOS != "darwin" {
@@ -413,8 +503,11 @@ func TestDecision44TheMargin(t *testing.T) {
 		r.looks(1) // what h.md needs is done
 		anew(r)
 		time.Sleep(margin)
-		r.dated(time.Now())
 		at := date()
+		if r.looks(1); date().Equal(at) {
+			t.Error("the first look since the start did not write the record")
+		}
+		at = date()
 		now := time.Now()
 		must23(t, os.Chtimes(r.path("personal/p.md"), now, now))
 		time.Sleep(margin)
@@ -676,6 +769,100 @@ func TestDecision44TheQuestionsOfOrdinaryWork(t *testing.T) {
 					}
 					if len(r.errs) > 0 || r.sentWith("WAITS") != nil {
 						t.Errorf("%q; what waits is out: %v", r.errs, r.sentWith("WAITS"))
+					}
+				})
+			}
+		}
+	}
+}
+
+// A file of the revision holds something else when another Worker looks first, beside a file that waits. It goes out as it
+// would with nothing beside it, in the same look, and nothing is asked; until it is out the status says where the file of
+// before may be (round 25). Removed after that it goes as any removal. Only what is taken away before it went out is asked
+// about, each file once, where what waits was touched since the record, or where the record says of its name that nobody
+// could see it: whether it is the save of its user or something else that was put there nobody can tell.
+func TestDecision44WhatIsSavedWhileTheWorkerIsOffGoesOut(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	anew := func(r *row23, p, text string) { saveByRename(r.t, r.path("personal/"+p), text) }
+	each := []string{"d/0.md", "d/1.md", "d/2.md"}
+	const kept, out, soon, offline = "kept", "removed once it is out", "removed after one look", "removed after five looks that could not send it"
+	for _, work := range []struct {
+		name  string
+		put   []string // what holds something else then
+		gone  int      // what is gone from its name as well, by the same work
+		never bool     // it cannot go out
+		do    func(r *row23)
+	}{
+		{"saved in place", []string{"n.md"}, 0, false, func(r *row23) { r.wr("n.md", "N 2\n") }},
+		{"saved by a rename", []string{"n.md"}, 0, false, func(r *row23) { anew(r, "n.md", "N 2\n") }},
+		{"all of a directory saved by a rename", each, 0, false, func(r *row23) {
+			for _, p := range each {
+				anew(r, p, "2\n")
+			}
+		}},
+		{"another file moved over it", []string{"d/0.md"}, 1, false, func(r *row23) { r.mv("n.md", "d/0.md") }},
+		{"saved by a rename, and it is no text", []string{"n.md"}, 0, true, func(r *row23) { anew(r, "n.md", "\x00bin\n") }},
+	} {
+		for _, beside := range []string{"untouched", "saved since the record", "untouched, and nobody could read the file when the record was written"} {
+			for _, then := range []string{kept, out, soon, offline} {
+				t.Run(work.name+"; what waits: "+beside+"; "+then, func(t *testing.T) {
+					t.Parallel()
+					r := &row23{env: newEnv(t)}
+					r.plane.scopes = []*Scope{r.personal}
+					r.wr("h.md", "WAITS\n")
+					files := []string{"n.md", "N\n"}
+					for _, p := range each {
+						files = append(files, p, p+"\n")
+					}
+					r.peer(files...)
+					r.looks(3)
+					aStep()
+					unread, touched := strings.Contains(beside, "nobody"), beside == "saved since the record"
+					if unread {
+						for _, p := range work.put {
+							r.sh(p, 0)
+						}
+						r.looks(2)
+						for _, p := range work.put {
+							r.sh(p, 0o644)
+						}
+					}
+					if touched {
+						anew(r, "h.md", "WAITS 2\n")
+					}
+					work.do(r)
+					is := filesBelow(t, r.path("personal"))
+					r.restart()
+					if then == offline {
+						r.plane.publishErr = errors.New("nobody is there")
+					}
+					for n := range map[string]int{kept: 6, out: 6, soon: 1, offline: 5}[then] {
+						_ = r.once()
+						has := r.filesOf(r.personal)
+						for _, p := range work.put {
+							if sent, says := has[p] == is[p], MovedTo(r.statusOf(r.personal).Unsynced[p]) != ""; sent != (n > 0 && !work.never && then != offline) || says != (!sent && (touched || unread)) {
+								t.Errorf("after look %d %s is out: %v, and the status says that the file of before may be elsewhere: %v; %s", n+1, p, sent, says, r.statusLines())
+							}
+						}
+					}
+					asks := 0
+					if touched {
+						asks = work.gone
+					}
+					if then != kept {
+						for _, p := range work.put {
+							r.rm(p)
+						}
+						if (then != out || work.never) && (touched || unread) {
+							asks += len(work.put)
+						}
+					}
+					r.plane.publishErr = nil
+					r.someLooks(6)
+					l := r.ledger(r.personal)
+					if len(l.Uncertain) != asks || len(l.Conflicts) > 0 || len(r.errs) > 0 || r.sentWith("WAITS") != nil {
+						t.Errorf("%d are asked about, not %d; %q; what waits is out: %v; %s", len(l.Uncertain), asks, r.errs, r.sentWith("WAITS"), r.statusLines())
 					}
 				})
 			}

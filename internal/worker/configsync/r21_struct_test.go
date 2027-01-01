@@ -38,7 +38,7 @@ var looksThatTell = func() map[string]string {
 	for why, at := range map[string][]string{
 		"it tells (sighted)":           {"apply.go lstat", "apply.go stat", "apply.go open", "dirfd_unix.go object", "dirfd_unix.go openFile"},
 		"it tells, or is what is told": {"sync.go tree tree", "sync.go saw saw", "sync.go holds tree"},
-		"what was looked at is given to it": {"inode_darwin.go fileID", "inode_darwin.go inode", "inode_darwin.go touched",
+		"what was looked at is given to it": {"inode_darwin.go fileID", "inode_darwin.go inode", "inode_darwin.go touched", "inode_darwin.go writtenSinceMade",
 			"inode_linux.go fileID", "inode_linux.go inode", "inode_linux.go touched", "dirfd_unix.go namesOf"},
 		"it is asked of what was just looked at, and object tells what is gone by then; else of a handle, or of the staging directory": {"birth_linux.go bornOf"},
 		"the glance: all of it is held against the ages (observed, unwatched)":                                                         {"run.go glanceScope", "run.go glanceScope tree"},

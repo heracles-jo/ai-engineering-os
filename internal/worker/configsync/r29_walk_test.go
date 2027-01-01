@@ -908,10 +908,6 @@ func (w *walk29) look(how string, n int) {
 	if stopped {
 		w.starts()
 	} else if ended {
-		if _, other := after["q.md"]; w.fresh && other && !inQ && w.moved && !w.said {
-			w.moved = false
-			w.counts[asOther]++
-		}
 		w.fresh = false
 		w.seen, w.anew = inQ && strings.Contains(after["q.md"], "Q!") && w.inPlace("q.md"), false
 		w.listed, w.closed, w.had = map[string]bool{}, map[string]bool{}, map[string]bool{}
@@ -940,8 +936,6 @@ func (w *walk29) look(how string, n int) {
 const (
 	cameDir29 = "--mine, and a directory has come to the name: it lets go of nothing in there"
 )
-
-const asOther = "not asked: another file is at the old name of Q! when another Worker looks first" // limit 28
 
 // starts: it is another Worker now, which remembers nothing. It has the record, whose date is that of the last survey that
 // was written down, and the inode change times tell what was moved since. So it asks as the other one would have, whatever
