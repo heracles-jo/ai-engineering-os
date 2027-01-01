@@ -29,6 +29,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/audit"
 	"github.com/heracles-jo/ai-engineering-os/internal/backup"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
 )
 
@@ -223,15 +224,11 @@ func TestBackupRestore(t *testing.T) {
 	}
 	for name, env := range map[string]string{"pg_dump": "-e PGHOST=127.0.0.1 -e PGUSER -e PGPASSWORD -e PGDATABASE", "pg_restore": ""} {
 		script := "#!/bin/sh\nexec docker exec -i " + env + " \"$AEOS_DRILL_CONTAINER\" " + name + " \"$@\"\n"
-		if err := os.WriteFile(filepath.Join(shims, name), []byte(script), 0700); err != nil {
-			t.Fatal(err)
-		}
+		testprogram.Write(t, filepath.Join(shims, name), script)
 		if name == "pg_dump" {
 			script = "#!/bin/sh\nif [ \"$1\" = --version ]; then exec " + filepath.Join(shims, name) + " \"$@\"; fi\necho \"pg_dump: the fixture repeats the password: $PGPASSWORD$(cut -d: -f5 \"$PGPASSFILE\" 2>/dev/null)\" >&2\nexit 1\n"
 		}
-		if err := os.WriteFile(filepath.Join(leaky, name), []byte(script), 0700); err != nil {
-			t.Fatal(err)
-		}
+		testprogram.Write(t, filepath.Join(leaky, name), script)
 	}
 
 	source := startCluster(t, image, "")

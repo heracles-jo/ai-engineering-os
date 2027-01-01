@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 	"github.com/heracles-jo/ai-engineering-os/internal/worker/configsync"
 )
 
@@ -113,9 +114,7 @@ func TestTheRunbooksWayOutOfManyRemovals(t *testing.T) {
 
 	bin, dir := t.TempDir(), t.TempDir()
 	worker := "#!" + sh + "\nif [ \"$2\" = status ]; then cat \"$TOLD\"; else printf '%s|' \"$@\" >> \"$GIVEN\"; echo >> \"$GIVEN\"; cat > /dev/null; fi\n"
-	if err := os.WriteFile(filepath.Join(bin, "aeos-worker"), []byte(worker), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, filepath.Join(bin, "aeos-worker"), worker)
 	told, given := filepath.Join(bin, "told"), filepath.Join(bin, "given")
 	if err := os.WriteFile(told, status.Bytes(), 0o600); err != nil {
 		t.Fatal(err)

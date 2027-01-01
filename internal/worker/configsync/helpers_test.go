@@ -15,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -569,6 +568,15 @@ func (e *env) mustOnce() {
 	}
 }
 
+// applied demands that the newest look put the head of sc here. One that could not (git gave no answer in time) ends
+// without an error and says so in its report: what a test does next would fail for another reason, or pass for none.
+func (e *env) applied(sc *Scope) {
+	e.t.Helper()
+	if got := e.last(sc); got.Failed || got.AppliedRevisionID != sc.Head.ID {
+		e.t.Fatalf("the test cannot begin: the look did not apply the revision %s: %+v", sc.Head.ID, got)
+	}
+}
+
 // reason looks once and returns the rule the newest report of sc names: a
 // refused revision is no error of the look, it is what the look found.
 func (e *env) reason(sc *Scope) string {
@@ -797,16 +805,15 @@ func sha256Sum(s string) [32]byte {
 	return out
 }
 
-// writeProgram writes a script that is run right after. No other test starts a program while
-// the file is open for writing: one that was started then has it open too until it is what it
-// was started for, and Linux runs no file that is open for writing (ETXTBSY, "text file
-// busy"). The Worker then says what is true, that git could not be asked, and the test that
-// asked for git's answer fails, or passes without having asked.
-func writeProgram(t testing.TB, path, script string) {
-	t.Helper()
-	syscall.ForkLock.RLock()
-	defer syscall.ForkLock.RUnlock()
-	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+// forged writes a record that a test made up as a look would that has just surveyed. (save leaves the record the date it
+// had: of a made-up one that would be from before what the test did to the files.)
+func (l ledger) forged(dir string) error {
+	return l.write(dir, func(now time.Time) time.Time {
+		workers.Store(dir, now)
+		return now
+	})
 }
+
+// workers are the dates of records, by the directory of each, that count as given by a Worker when it wrote the record,
+// though the record was made before: no test can have the clock of a file system go wrong.
+var workers sync.Map

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // asGit puts a script in the place of the git of s. $git is the real one.
@@ -29,9 +30,7 @@ func asGit(t *testing.T, s *Store, script string) {
 func standIn(t *testing.T, s *Store, script string) string {
 	t.Helper()
 	stub := filepath.Join(t.TempDir(), "git")
-	if err := os.WriteFile(stub, []byte("#!/bin/sh\ngit='"+s.git.exec.Path+"'\n"+script+"\nexec \"$git\" \"$@\"\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, stub, "#!/bin/sh\ngit='"+s.git.exec.Path+"'\n"+script+"\nexec \"$git\" \"$@\"\n")
 	if err := exec.Command(stub, "version").Run(); err != nil {
 		t.Skip("this system runs no script")
 	}

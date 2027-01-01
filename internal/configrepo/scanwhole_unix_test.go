@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"context"
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 	"runtime"
 	"strings"
 	"sync"
@@ -39,9 +40,7 @@ func TestAGitleaksWithTooFewDescriptorsHidesNothing(t *testing.T) {
 	for try := 0; try < 2 || left == 0 && try < 60; try++ {
 		descriptors := []int{16, 24, 13, 10}[try%4]
 		few := filepath.Join(t.TempDir(), "gitleaks")
-		if err := os.WriteFile(few, fmt.Appendf(nil, "#!/bin/sh\nulimit -n %d\nexec '%s' \"$@\"\n", descriptors, real), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		testprogram.Write(t, few, fmt.Sprintf("#!/bin/sh\nulimit -n %d\nexec '%s' \"$@\"\n", descriptors, real))
 		g.path = few
 		// Another commit each time: one that was scanned whole may wait.
 		files["d0/f0.txt"] = fmt.Sprintf("try %d\n", try)
@@ -119,9 +118,7 @@ func TestAFileGitleaksMayNotReadIsNotAccepted(t *testing.T) {
 			s := newRealStore(t)
 			g := s.scanner.(*gitleaks)
 			blind := filepath.Join(t.TempDir(), "gitleaks")
-			if err := os.WriteFile(blind, fmt.Appendf(nil, "#!/bin/sh\nPATH=/usr/bin:/bin\nfor dir; do :; done\nfind \"$dir\" -type f -name '%s' -exec chmod 000 {} +\nexec '%s' \"$@\"\n", tt.copies, g.path), 0o755); err != nil {
-				t.Fatal(err)
-			}
+			testprogram.Write(t, blind, fmt.Sprintf("#!/bin/sh\nPATH=/usr/bin:/bin\nfor dir; do :; done\nfind \"$dir\" -type f -name '%s' -exec chmod 000 {} +\nexec '%s' \"$@\"\n", tt.copies, g.path))
 			g.path = blind
 			if _, err := receive(t, s, map[string]string{tt.path: tt.content}); err == nil {
 				t.Error("accepted, with the secret in it")
@@ -156,9 +153,7 @@ func TestAFailedQuestionFailsTheScan(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			g.path = filepath.Join(t.TempDir(), "gitleaks")
-			if err := os.WriteFile(g.path, fmt.Appendf(nil, "#!/bin/sh\nPATH=/usr/bin:/bin\ncase \"$*\" in *\" trace \"*) %s; exit;; esac\nexec '%s' \"$@\"\n", c.instead, real), 0o755); err != nil {
-				t.Fatal(err)
-			}
+			testprogram.Write(t, g.path, fmt.Sprintf("#!/bin/sh\nPATH=/usr/bin:/bin\ncase \"$*\" in *\" trace \"*) %s; exit;; esac\nexec '%s' \"$@\"\n", c.instead, real))
 			_, err := receive(t, s, map[string]string{"a.svg": "<svg/>\n"})
 			if c.says == "" {
 				if err != nil {
@@ -264,9 +259,7 @@ func TestManyFilesWithFewDescriptors(t *testing.T) {
 	s := newRealStore(t)
 	g := s.scanner.(*gitleaks)
 	few := filepath.Join(t.TempDir(), "gitleaks")
-	if err := os.WriteFile(few, fmt.Appendf(nil, "#!/bin/sh\nulimit -n 24\nexec '%s' \"$@\"\n", g.path), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, few, fmt.Sprintf("#!/bin/sh\nulimit -n 24\nexec '%s' \"$@\"\n", g.path))
 	g.path = few
 	files := map[string]string{}
 	for i := range 1999 { // and the manifest

@@ -21,6 +21,7 @@ import (
 
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // What these tests are for was found by reading the store as an attacker
@@ -484,9 +485,7 @@ func TestOpenRefusesAGitThatIsTooOld(t *testing.T) {
 	}
 	openWith := func(t *testing.T, script string) (*Store, string, error) {
 		bin, root := t.TempDir(), t.TempDir()
-		if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		testprogram.Write(t, filepath.Join(bin, "git"), "#!/bin/sh\n"+script+"\n")
 		t.Setenv("PATH", bin+string(os.PathListSeparator)+filepath.Dir(leaks))
 		store, err := Open(context.Background(), root)
 		return store, root, err
@@ -646,9 +645,7 @@ func TestARefusedOpenLeavesTheStoreAsItWas(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			bin := t.TempDir()
-			if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
-				t.Fatal(err)
-			}
+			testprogram.Write(t, filepath.Join(bin, "git"), "#!/bin/sh\n"+script+"\n")
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+filepath.Dir(leaks))
 			if _, err := Open(context.Background(), root); !errors.Is(err, gitexec.ErrVersion) {
 				t.Fatalf("got %v, want a refusal of the git", err)
@@ -681,9 +678,7 @@ func TestTheStoreRunsTheGitItChecked(t *testing.T) {
 	bin := t.TempDir()
 	record := filepath.Join(bin, "ran")
 	other := "#!/bin/sh\necho \"$0 $*\" >> '" + record + "'\necho 'git version 2.34.1'\n"
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(other), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, filepath.Join(bin, "git"), other)
 	// The recorder records: a look in PATH finds it and runs it.
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	if err := CheckGit(context.Background()); !errors.Is(err, gitexec.ErrVersion) {

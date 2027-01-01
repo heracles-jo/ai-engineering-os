@@ -26,6 +26,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/dirlock"
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // waitingScope is a store with three revisions of a scope and one commit
@@ -1333,9 +1334,7 @@ func TestAGitThatIsKilledRefusesNothing(t *testing.T) {
 				dir := t.TempDir()
 				path, count := filepath.Join(dir, "git"), filepath.Join(dir, "count")
 				script := fmt.Sprintf("#!/bin/sh\necho >> '%s'\n[ $(wc -l < '%s') -eq %d ] && kill -9 $$\nexec '%s' \"$@\"\n", count, count, runs+1, git)
-				if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
-					t.Fatal(err)
-				}
+				testprogram.Write(t, path, script)
 				s.git.exec.Path = path
 				if err := exec.Command(path, "version").Run(); err == nil && runs == 0 {
 					t.Skip("this system runs no script")

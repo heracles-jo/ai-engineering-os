@@ -28,10 +28,6 @@ import (
 // a directory was made fail.
 var dateFaults, ahead, askFaults sync.Map
 
-// workers are the dates of records, by the directory of each, that count as given by a Worker when it wrote the record,
-// though the record was made before: no test can have the clock of a file system go wrong.
-var workers sync.Map
-
 func init() {
 	asks := sinceMade
 	sinceMade = func(path string, info fs.FileInfo) (bool, error) {
@@ -328,6 +324,10 @@ func TestDecision44OnlyASurveyDatesTheRecord(t *testing.T) {
 			if act != nil && looked {
 				do := act
 				act = nil
+				// The times of files go by steps, and the survey began in this one: what is moved in it may have a time of
+				// before the date of that survey, which this test compares below. The product takes such a time for one of
+				// after (before); until round 26 that row failed by this 8 times of 300 on Linux, and once in CI.
+				aStep()
 				do()
 			}
 			return now()

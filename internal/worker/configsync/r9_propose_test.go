@@ -14,6 +14,7 @@ import (
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // Codex R9 (found under load, cause J): the publication of many new files
@@ -78,7 +79,7 @@ early) head -n 2 "$marks" > "$marks.part" && mv "$marks.part" "$marks" ;;
 esac
 `
 	path := filepath.Join(dir, "git")
-	writeProgram(t, path, script)
+	testprogram.Write(t, path, script)
 	s.git = gitexec.Git{Path: path, Timeout: deadline}
 	return how, calls
 }

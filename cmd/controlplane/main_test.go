@@ -20,6 +20,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/audit"
 	"github.com/heracles-jo/ai-engineering-os/internal/enrollment"
 	"github.com/heracles-jo/ai-engineering-os/internal/gateway"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // run executes the command line and returns what it printed.
@@ -336,9 +337,7 @@ func standInScript(t *testing.T, script string) (record string) {
 	bin := t.TempDir()
 	record = filepath.Join(t.TempDir(), "ran")
 	body := "#!/bin/sh\necho \"git $*\" >> '" + record + "'\n" + script + "\n"
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(body), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, filepath.Join(bin, "git"), body)
 	t.Setenv("PATH", bin)
 	return record
 }

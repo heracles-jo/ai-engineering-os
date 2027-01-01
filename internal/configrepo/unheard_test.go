@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // A git that ended well and whose output could not be heard to its end within gitexec's
@@ -39,9 +41,7 @@ if [ "$(wc -l < %[1]q | tr -d ' ')" = %[2]d ]; then
 fi
 exec %[3]q "$@"
 `, log, n, git)
-		if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
-			t.Fatal(err)
-		}
+		testprogram.Write(t, wrapper, script)
 		s.git.exec.Path = wrapper
 		_, first = s.Receive(context.Background(), testKey, "", bytes.NewReader(bundle))
 		ran, err := os.ReadFile(log)

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // The reproductions of the fourth review of P1-003J (of d02c806) on the
@@ -44,7 +45,7 @@ fi
 exec %q "$@"
 `, flag, " "+args+" ", git.Path, git.Path)
 	wrapper := filepath.Join(dir, "git")
-	writeProgram(e.t, wrapper, script)
+	testprogram.Write(e.t, wrapper, script)
 	if err := os.WriteFile(flag, nil, 0o600); err != nil {
 		e.t.Fatal(err)
 	}

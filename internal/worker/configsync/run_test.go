@@ -2398,6 +2398,9 @@ func d2(t *testing.T) (*env, *clock) {
 	e := newEnv(t)
 	e.plane.publish(e.personal, map[string]string{"a.md": "a0\n", "b.md": "b0\n"})
 	e.looks(2)
+	e.applied(e.personal)
+	e.holds("personal/a.md", "a0\n")
+	e.holds("personal/b.md", "b0\n")
 	return e, e.clocked(2 * time.Second)
 }
 
@@ -3472,10 +3475,17 @@ func TestTheTimeToGoAloneIsKept(t *testing.T) {
 // changes while it is read does too.
 func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 	t.Parallel()
+	aged := func(e *env, when string) { // else there is nothing that a glance could end, or keep
+		e.t.Helper()
+		if _, ok := e.syncer.ages[e.personal.ID]["a.md"]; !ok {
+			e.t.Fatalf("the test cannot go on: %s no look had begun the age of a.md; %+v; conflicts %v", when, e.last(e.personal), e.ledger(e.personal).Conflicts)
+		}
+	}
 	t.Run("another size, then the first part again", func(t *testing.T) {
 		e, _ := d2(t)
 		e.write("personal/a.md", "the first part")
 		e.mustOnce()
+		aged(e, "after the first save")
 		e.write("personal/a.md", "the first part and more")
 		seen := e.syncer.glance()
 		e.write("personal/a.md", "the first part")
@@ -3498,25 +3508,33 @@ func TestWhatAGlanceSawIsNotReadAgain(t *testing.T) {
 		e, _ := d2(t)
 		e.write("personal/a.md", "the first part")
 		e.mustOnce()
+		aged(e, "after the first save")
 		if err := os.Chmod(e.path("personal/a.md"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		seen := e.syncer.glance()
-		at := time.Now()
+		at, reads := time.Now(), 0
 		e.syncer.fault = func(step, path string) error {
 			if step == "hold" {
+				reads++
 				at = at.Add(time.Hour)
-				return os.Chtimes(e.path("personal/a.md"), at, at)
+				if err := os.Chtimes(e.path("personal/a.md"), at, at); err != nil {
+					t.Errorf("the file could not be changed while it is read: %v", err)
+				}
 			}
 			return nil
 		}
 		e.syncer.sawChange(seen, "a.md")
+		if reads == 0 {
+			t.Error("the file was not read")
+		}
 		if _, ok := e.syncer.ages[e.personal.ID]["a.md"]; ok {
 			t.Fatal("the age was kept though the file changed while it was read")
 		}
 		// Without the change while it is read, the mode alone: kept.
 		e.syncer.fault = nil
 		e.mustOnce()
+		aged(e, "after it was changed while it was read")
 		if err := os.Chmod(e.path("personal/a.md"), 0o644); err != nil {
 			t.Fatal(err)
 		}

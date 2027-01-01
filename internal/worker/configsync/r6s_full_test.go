@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // fullDiskGit makes git index-pack end as git ends on a fault of this PC
@@ -44,7 +45,7 @@ fi
 exec %q "$@"
 `, flag, inCheck, first, git.Path)
 	wrapper := filepath.Join(dir, "git")
-	writeProgram(e.t, wrapper, script)
+	testprogram.Write(e.t, wrapper, script)
 	if err := os.WriteFile(flag, nil, 0o600); err != nil {
 		e.t.Fatal(err)
 	}

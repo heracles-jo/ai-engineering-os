@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // These tests run the real gitleaks (pinned in mise.toml), as the server
@@ -118,9 +119,7 @@ func TestOpenRefusesAGitleaksThatDoesNotWork(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			bin := t.TempDir()
-			if err := os.WriteFile(filepath.Join(bin, "gitleaks"), []byte(script), 0o755); err != nil {
-				t.Fatal(err)
-			}
+			testprogram.Write(t, filepath.Join(bin, "gitleaks"), script)
 			// git stays reachable; gitleaks is the stand-in.
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+filepath.Dir(real.exec.Path)+string(os.PathListSeparator)+"/usr/bin:/bin")
 			if _, err := Open(context.Background(), t.TempDir()); err == nil {
@@ -167,9 +166,7 @@ func TestGitleaksThatMisbehaves(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			bin := filepath.Join(t.TempDir(), "gitleaks")
-			if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+tt.script+"\n"), 0o755); err != nil {
-				t.Fatal(err)
-			}
+			testprogram.Write(t, bin, "#!/bin/sh\n"+tt.script+"\n")
 			g, rules := &gitleaks{path: bin, ignoreDir: dir}, filepath.Join(dir, "none.toml")
 			found, err := g.scan(context.Background(), dir, rules)
 			switch {
@@ -214,9 +211,7 @@ func TestGitleaksReportWithoutEnd(t *testing.T) {
 	}
 	script := `printf '['; while :; do printf '{"RuleID":"r","File":"` + inside + `","StartLine":2},'; done`
 	bin := filepath.Join(t.TempDir(), "gitleaks")
-	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, bin, "#!/bin/sh\n"+script+"\n")
 	g, rules := &gitleaks{path: bin, ignoreDir: dir}, filepath.Join(dir, "none.toml")
 	done := make(chan struct{})
 	var found []finding
@@ -327,9 +322,7 @@ func TestAScanThatFailsHasACauseForTheLog(t *testing.T) {
 	prepare := func(script string) (bin, started string) {
 		t.Helper()
 		bin = filepath.Join(t.TempDir(), "gitleaks")
-		if err := os.WriteFile(bin, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		testprogram.Write(t, bin, "#!/bin/sh\n"+script+"\n")
 		if err := os.Symlink(sleep, filepath.Join(filepath.Dir(bin), "sleep")); err != nil {
 			t.Fatal(err)
 		}

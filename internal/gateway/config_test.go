@@ -26,6 +26,7 @@ import (
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 var (
@@ -984,9 +985,7 @@ func TestAnUnknownSentenceOfGitIsLoggedByItsClass(t *testing.T) {
 		t.Fatal(err)
 	}
 	script := "#!/bin/sh\nfor a in \"$@\"; do [ \"$a\" = index-pack ] && { cat >/dev/null; echo '" + said + "' >&2; exit 128; }; done\nexec '" + git + "' \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, filepath.Join(dir, "git"), script)
 	if err := exec.Command(filepath.Join(dir, "git"), "version").Run(); err != nil {
 		t.Skip("this system runs no script")
 	}

@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // history publishes three revisions and returns their commits: the basic
@@ -522,9 +524,7 @@ func olderGit(t *testing.T, s *Store) (undo func()) {
 	script := "#!/bin/sh\nfor a do\n  shift\n  case $a in\n    --strict*) ;;\n    *) set -- \"$@\" \"$a\" ;;\n  esac\ndone\n" +
 		"exec " + quoted + " \"$@\"\n"
 	path := filepath.Join(t.TempDir(), "git")
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, path, script)
 	still(s).git.exec.Path = path
 	return func() { still(s).git.exec.Path = real }
 }

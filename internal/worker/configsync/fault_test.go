@@ -20,6 +20,7 @@ import (
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // eightSeconds is the interval of the tests of long faults. The pace is reckoned
@@ -996,9 +997,7 @@ func counted(t *testing.T, git string) (path string, times func() int) {
 	t.Helper()
 	dir := t.TempDir()
 	path, count := filepath.Join(dir, "git"), filepath.Join(dir, "count")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\necho >> '"+count+"'\nexec '"+git+"' \"$@\"\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, path, "#!/bin/sh\necho >> '"+count+"'\nexec '"+git+"' \"$@\"\n")
 	if err := exec.Command(path, "version").Run(); err != nil {
 		t.Skip("this system runs no script")
 	}
