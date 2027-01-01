@@ -1527,8 +1527,9 @@ func TestPlacementInterleavings(t *testing.T) {
 	// A cell whose injected action did nothing shows nothing of what it
 	// names: it is not counted.
 	cells := ran + unrunCells
+	// The cells that no decision covers are no part of what passes here: a line of their own says so, and is skipped.
 	for what, n := range open {
-		t.Logf("OPEN, accepted by nobody, and no pass: %d cells: %s", n, what)
+		t.Run("open", func(t *testing.T) { t.Skipf("OPEN, accepted by nobody, and no pass: %d cells: %s", n, what) })
 	}
 	t.Logf("%d cells counted (every action in them did something); %d more have an action that does nothing, and are not counted", ran-inertRan, inertRan+unrunCells)
 	t.Logf("%d cells: %d were run and judged, %d of them inert (%d of those as a check of the ones not run); %d were not run, their action finding nothing to act on in the run they continue; and the %d runs nobody disturbs were judged", cells, ran, inertRan, len(checks), unrunCells, len(bases))
