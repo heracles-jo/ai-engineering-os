@@ -349,12 +349,13 @@ macOS에서 산 둘은 그 system에서 닿지 않는 길이다.
 
 | 어디 | 무엇 | 결과 | 시간 |
 |---|---|---|---|
-| 첫째 Mac, 26.5.2 | configsync 전체 | **끝나지 않았다.** 이 기록을 쓸 때 시험 1,008개 가운데 728개가 끝났고 1개가 실패했다(**빨갛다**: 아래). 통과로 치지 않는다 | - |
-| 첫째 Mac, 26.5.2 | internal/worker | 돌리지 않았다 | - |
-| 첫째 Mac, 26.5.2 | cmd/worker | 돌리지 않았다 | - |
+| 첫째 Mac, 26.5.2, load 약 40 | configsync 전체 | **빨갛다.** 속도의 시험의 한 줄이 실패했고(아래), 제 한도 90분에 끊겼다: 시험 1,008개 가운데 795개가 끝났다(758 통과, 36 건너뜀, 1 실패). data race 0. 통과로 치지 않는다 | 90분에 끊김 |
+| 둘 다 | internal/worker, cmd/worker | 돌리지 않았다 | - |
 | 둘째 Mac, 27.0.1 | `TestTheProductsPaceAcrossTwoPCs` 혼자 | 7 통과, 0 건너뜀, 0 실패, data race 0 | 0분 38초 |
-| 둘째 Mac, 27.0.1 | configsync 전체 | **끝나지 않았다.** 이 기록을 쓸 때 시험 1,008개 가운데 751개가 끝났고 3개가 실패했다(**빨갛다**: 아래). 통과로 치지 않는다 | - |
+| 둘째 Mac, 27.0.1 | configsync 전체 | **빨갛다.** 시험 1,008개가 모두 끝났고(964 통과, 41 건너뜀, 3 실패. 안의 줄까지 10,436, 647, 3), 실패한 셋은 PATH의 것이다(아래). data race 0. 통과로 치지 않는다 | 54분 23초 |
 | 둘째 Mac, 27.0.1 | PATH 때문에 빨갰던 셋 혼자 | 3 통과, 0 건너뜀, 0 실패, data race 0 | 2초 |
+
+`-race` 전체의 두 실행을 나란히 놓으면: 첫째 Mac에서 끝나지 않은 213개는 둘째 Mac에서 모두 끝났고 통과했다. 둘째 Mac에서 `gitleaks`가 PATH에 없어 건너뛴 다섯(`TestAFailingWorkerTakesOnePlace`, `TestThePlacesOfALongFault`, `TestTheStoreTakesWhatAWorkerSends`, `TestWhatGoesOfAnotherWorkerIsSentAgain`, `TestWhatLostItsPlaceIsSentAnew`)과 빨간 셋은 첫째 Mac에서 통과했다. 두 곳 모두에서 건너뛴 36개는 `-race`로 본 적이 없다. 이것은 race detector가 어느 시험을 보았는지를 말할 뿐이고, 한 실행이 다른 실행을 초록으로 만들지 않는다. 첫째가 끊겼을 때 돌고 있던 여덟 줄은 시작한 지 14–51초였고 시험은 끝까지 이어서 끝나고 있었다: 멈춰 선 것은 보이지 않았다.
 
 **세는 법.** 조합과 범위는 들여 쓴 줄만 센다(`^ +--- PASS`): 시험 자신의 줄은 세지 않는다. 그래서 output의 `--- PASS`를 모두 세면 명령의 수만큼 많다. 전체 시험은 시험 자신의 줄까지 센다(`^ *--- PASS`).
 
