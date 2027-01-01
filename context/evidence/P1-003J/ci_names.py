@@ -1,8 +1,8 @@
 """Which command of CI runs which test of internal/worker/configsync, by the names, on macOS and on Linux.
 
 usage: go test -list . ./internal/worker/configsync | python3 ci_names.py [ci.yml [go-test.sh]]
-Reads the patterns and the `go test` steps of the macOS jobs from the workflow, and the two commands
-of the Linux jobs (go, web, docs and integration) from scripts/go-test.sh, holds every name from
+Reads the patterns and the `go test` steps of the macOS jobs from the workflow, and the commands of
+the Linux jobs (go, web, docs and integration) from scripts/go-test.sh, holds every name from
 standard input against them, and fails if a name is in no command of a place or in more than one.
 The names below that no test has are held against them too: a new test may have any name. It tells
 for each place how many tests it runs, and a checksum of their names.
@@ -10,7 +10,7 @@ for each place how many tests it runs, and a checksum of their names.
 import hashlib, re, sys
 from collections import Counter
 
-MADE_UP = ["TestReport22New", "TestReport23New", "TestReport24New", "TestReport25New", "TestReport26New", "TestReport",
+MADE_UP = ["TestReport22New", "TestReport23New", "TestReport24New", "TestReport25New", "TestReport26New", "TestReport27New", "TestReport",
            "TestR0", "TestR1", "TestR19New", "TestR22New", "TestR23New", "TestR3New", "TestR99New", "TestRNew",
            "TestDecision39New", "TestDecision99New", "TestTheWalksNew", "TestWhatTheWalksNew", "TestANew", "TestMNew",
            "TestNNew", "TestZNew", "Test1", "Test_new", "Testé"]
@@ -20,16 +20,19 @@ script = sys.argv[2] if len(sys.argv) > 2 else "scripts/go-test.sh"
 text = open(workflow, encoding="utf-8").read()
 env = dict(re.findall(r"^  ([A-Z_]+): (\^Test.*)$", text, re.M))
 steps = re.findall(r"^      - run: (go test .*\./internal/worker/configsync)$", text, re.M)
-# The script's commands for that package: `run <flags of the caller> -run "$FIRST" "./$APART"`.
+# The script's commands for that package: `run <flags of the caller> -run "$FIRST" "./$APART"`, in the order
+# of the script, and every one that names it: a command that is not understood is no command less.
 lines = open(script, encoding="utf-8").read()
-first = re.search(r"^FIRST='([^']*)'$", lines, re.M)
-halves = re.findall(r'^  run \S+ (-(?:run|skip) "\$FIRST") "\./\$APART"$', lines, re.M)
+own = dict(re.findall(r"^([A-Z]+)='(\^Test[^']*)'$", lines, re.M))
+parts = re.findall(r'^  run \S+ ((?:-(?:run|skip) "[^"]*" ?)+) ?"\./\$APART"$', lines, re.M)
+if len(parts) != len(re.findall(r'^ *(?:\[.*\] *\|\| *)?run .*\$APART', lines, re.M)):
+    sys.exit("a command of the script is not understood")
 names = [l.strip() for l in sys.stdin if l.startswith("Test")]
-if not steps or not names or not first or not halves:
+if not steps or not names or not own or not parts:
     sys.exit("no step, no command or no name")
 places = {
     "macOS, the three jobs": [re.sub(r"\$([A-Z_]+)", lambda m: env[m.group(1)], s) for s in steps],
-    "Linux, each of the two jobs": ['go test %s' % h.replace("$FIRST", first.group(1)) for h in halves],
+    "Linux, each of the two jobs": ["go test %s" % re.sub(r"\$([A-Z]+)", lambda m: own[m.group(1)], p.strip()) for p in parts],
 }
 red = False
 for place, commands in places.items():

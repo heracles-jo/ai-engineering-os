@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # usage: scripts/go-test.sh [flags of go test, each in one word] <packages>
 #
-# `go test` on the packages, with the tests of internal/worker/configsync in two
-# commands of their own after the others (ADR-032, owner decision 45). Go gives
-# the tests of a package ten minutes by the clock in each command. Beside the
-# other packages, on a slow runner, those came to them: CI run 53060511062. What
-# the first of the two runs (-run) the second leaves out (-skip), so each test is
-# in one of them, whatever its name.
+# `go test` on the packages, with the tests of internal/worker/configsync in
+# three commands of their own after the others (ADR-032, owner decision 45). Go
+# gives the tests of a package ten minutes by the clock in each command. Beside
+# the other packages, on a slow runner, those came to them: CI run 53060511062;
+# the second of two commands came to 521 s: run 53200966114. What one runs (-run)
+# those after it leave out (-skip), so each test is in one of them, whatever its
+# name.
 #
 # As with one command, every test runs also after another failed, and the script
 # fails when one did. Only after an interrupt nothing more is begun.
@@ -15,6 +16,7 @@ set -uo pipefail
 GO="${GO:-go}"
 APART=internal/worker/configsync
 FIRST='^TestR'
+SECOND='^Test[A-D]'
 
 flags=() packages=() tags=()
 for arg in "$@"; do
@@ -54,7 +56,8 @@ else
   # shellcheck disable=SC2086 # the paths of packages hold no space
   [ -z "$others" ] || run ${flags[@]+"${flags[@]}"} $others
   run ${flags[@]+"${flags[@]}"} -run "$FIRST" "./$APART"
-  run ${flags[@]+"${flags[@]}"} -skip "$FIRST" "./$APART"
+  run ${flags[@]+"${flags[@]}"} -run "$SECOND" -skip "$FIRST" "./$APART"
+  run ${flags[@]+"${flags[@]}"} -skip "$FIRST|$SECOND" "./$APART"
 fi
 [ -z "$interrupted" ] || exit 130
 exit "$red"

@@ -34,7 +34,7 @@ env:
   # Each of those jobs runs its tests in two commands, or four: Go gives each
   # command its ten minutes for the package. What one runs (-run) those after
   # it leave out (-skip), so each test is in one of the eight, whatever its
-  # name. The Linux jobs run all of them in two commands, in the same way
+  # name. The Linux jobs run all of them in three commands, in the same way
   # (scripts/go-test.sh).
   REVIEW_FIRST: ^TestR(1|2[0-2])
   WALK_FIRST: ^TestReport2[45]

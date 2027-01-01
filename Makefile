@@ -32,7 +32,7 @@ fmt-check:
 vet:
 	$(GO) vet $(GO_PKGS)
 
-# The tests of internal/worker/configsync run in two commands of their own, after
+# The tests of internal/worker/configsync run in three commands of their own, after
 # the others (ADR-032, owner decision 45).
 test:
 	@GO="$(GO)" scripts/go-test.sh $(GO_PKGS)
