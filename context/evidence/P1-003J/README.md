@@ -156,9 +156,76 @@
 
 **소유자에게 묻는 것 (답이 오기 전에는 어느 쪽으로도 구현하지 않고, 어느 쪽도 정해진 것으로 적지 않는다).** 분석의 결함 모델 표에서 정해지지 않은 행을 총괄 agent가 한 번의 결정으로 묻는다: 한 번의 바로잡기 안에서 엔진이 따라가는 것보다 많은 저장(행 5: 지금은 64번까지 따라간다), Worker의 두 directory 안에 다른 프로그램이 쓰는 것(행 12: 앞의 Q-A와 Q-B가 이것의 두 얼굴이다. R4-H1, R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, R5-H2를 어떻게 닫는가, 이름으로 지우는 나머지 곳), 맞바꾸기가 없는 file system에서 한계 (2)가 미치는 넓이(행 14: R5-H5, R5-H6), 옛 binary로의 downgrade(행 16: R5-H9), 시각만 바뀐 파일(행 21: R4-M5·M6), N26·N27 밖의 시간(행 22: R4-M8), 그리고 ADR-015 한계 10이 결정 27 뒤에도 서는지의 확인(행 13: R5-H3B, R5-H7A). 이 회차의 지금 단계에서 **고치지 않고 열어 두는 것**: R5-H5, R5-H6과 이름으로 지우는 두 곳(그 길을 하나씩 고치지도, 지우지도 않는다), R4-H1과 R4-M3의 첫째 관찰, R4-H8의 마지막 걸음, 여러 번의 바로잡기(64번의 loop). 예외 하나: 장부의 version을 올리는 것(행 16)은 두 reviewer의 글과 명세가 소유자의 답과 무관하게 요구하므로 다른 구현자가 R5-H9의 **제안된** 답으로 넣되, 승인된 것이 아니라 소유자의 승인을 기다리는 저장 형식의 변경으로 적는다(ADR-018 결정 5).
 
+## 리뷰 27차 (`8f52e6f`, 2027-01-02)
+
+`8f52e6f`에 두 reviewer 모두 **FAIL**이다: Antigravity(R27-M1, R27-M2, R17-M2, R9-M4, low 둘), 새 문맥의 Claude(L27-1은 low이지만 이 PR에 필수, L27-2, R9-M4). 26차의 지적 열과 M25-1, M25-2는 모두 닫혔다. 그 head의 CI(run 53200966114)는 여덟 job 모두 통과했다. 지적마다의 까닭, 고친 것과 시험은 [ADR-037](../../../docs/adr/ADR-037.md)의 "27차 리뷰의 지적", 장부는 [review_findings.json](review_findings.json)이다. 아래는 구현한 agent의 실행이고 독립 검증이 아니다. **이 수정을 본 reviewer는 아직 없다.**
+
+| commit | 무엇 |
+|---|---|
+| `7e35cd8` | 장부의 까닭은 제 type이고 규칙은 `RuleOf`로, 옮긴 곳은 `MovedTo`로 묻는다 (R27-M1, R27-M2, 걸음의 판정) |
+| `9faf67a` | 다시 시작할 때 찾은 장부가 `file.moved`를 적었으면 어떤 사본도 그 말을 풀지 않는다 (L27-1, ADR-037의 (f)). **제품의 마지막 commit이다** |
+| `0c18f2c` | Linux의 configsync 명령을 둘에서 셋으로 (L27-2) |
+
+### 고치기 전과 뒤
+
+| 무엇 | 앞 | 뒤 |
+|---|---|---|
+| 옮겨 간 파일의 옛 이름에 쓰이고 있는 파일(R27-M1), 네 줄 | 2줄 실패(macOS, Linux). 나머지 둘은 옮긴 것이 없는 대조하는 줄이다 | 모두 통과 |
+| 본 directory 안의 새 파일(R27-M2), 네 줄, Linux | 4줄 실패 | 모두 통과 |
+| 같은 비교의 형제(`arrivals`, `lastFound`, 기다리는 이름을 모으는 자리) | 3줄 실패 | 모두 통과 |
+| 걸음의 판정이 규칙을 읽는가 | 2줄 실패 | 모두 통과 |
+| `config status`의 글(`file.changing`과 옮긴 말이 함께) | 1줄 실패 | 통과 |
+| 옮긴 뒤에 만든 사본, 서른여섯 줄(옛 이름에 무엇이 있는가 × look의 수 × 사본의 때) | **12줄이 묻지 않고 나간다**(macOS, Linux. reviewer의 수와 같다) | 서른여섯 모두 묻고 `config resolve` 하나로 끝난다 |
+| 옮기기 **전에** 만든 사본((e)), look 0, 1, 2 | 0과 1에서 묻지 않는다 | 0에서만 묻지 않는다(결정 46의 표 4. 건너뛴다) |
+| `stays`에 걸음이 다른 시각(R27-L2) | 시험이 없었다. 글자로 견주게 되돌리면 4줄이 실패한다 | 통과 |
+
+### 여느 일의 물음 수: L27-1을 고친 값
+
+`TestDecision42OrdinaryWorkAsksNothing`과 `TestDecision44TheQuestionsOfOrdinaryWork`는 기대를 바꾸지 않고 통과한다. **그 둘이 보지 않는 때에 묻는 일이 는다.** 그래서 따로 재었다: 꺼진 동안 한 일 아홉(저장, 사본, 이름 바꾸기, 다른 directory로 옮기기, directory의 이름 바꾸기, 이름을 바꾸고 저장, 다른 파일 위로 옮기기, 지움, 여섯을 지움) × 기다리는 파일(그대로, mode만, rename으로 저장) × 둘의 차례 × 보내지 못한 채 다시 꺼지기까지의 look 0, 1, 3, 모두 162칸(macOS. 재는 시험은 저장소에 두지 않았다).
+
+| | 앞(`7e35cd8`) | 뒤(`9faf67a`) |
+|---|---|---|
+| 162칸의 물음을 모두 더한 것 | 108 | **172** |
+| 꺼진 동안 기다리는 파일을 건드리고 다른 파일의 이름을 바꿨고, 켠 뒤 그것이 나가기 전에 다시 꺼졌다 | 0 | **1** |
+| 같은 때, 파일 여섯이 든 directory의 이름 바꾸기 | 0 | **6** |
+| 기다리는 파일을 건드리지 않았다 | 0 | 0 |
+| 다시 꺼지기 전에 이름 바꾸기가 나갔다(162칸의 밖, 아래의 고정 시험) | 0 | 0 |
+
+달라진 줄은 이름 바꾸기, 다른 directory로 옮기기, directory의 이름 바꾸기 셋뿐이다. 묻는 파일마다 `config resolve --mine` 하나다. `TestReport27WhatItCostsThatTheWordStands`가 고정한다.
+
+### 돌린 것
+
+제품과 시험은 `0c18f2c`의 것이다. 건너뛴 것은 통과가 아니다.
+
+**빨갰던 것.** 마지막 실행에는 없다. 걸음에도 새 빨강이 없다. 고치는 동안 빨갰던 것은 셋이다.
+
+| 빨간 것 | 까닭 |
+|---|---|
+| `TestDecision46WhatNoChangeTimeTellsOf`의 한 줄("the same, and a look has written down that it was moved") | 그 줄은 (e)의 한계를 지금의 동작대로 고정하고 있었다: 묻지 않는다고 기대했다. 규칙 10 뒤로는 묻는다. 기대를 묻는 쪽으로 바꾸었다: 봐주던 것을 거둔 것이다 |
+| `TestReport27ANewFileInADirectoryThatWasListed`의 첫 글 | 시험의 준비가 reviewer의 상태에 이르지 못했다. 준비를 고친 뒤 앞의 제품에서 네 줄이 모두 빨갛다 |
+| `go list`를 부르는 시험 셋, Linux container | 그 container에 `go`가 없었다. 아래의 실행은 `go`가 있는 container다 |
+
+| 무엇 | 통과 | 실패 | 건너뜀 | |
+|---|---|---|---|---|
+| Linux container(processor 여섯), configsync와 internal/worker, cmd/worker | 12,455 | 0 | 221 | `scripts/go-test.sh`, 명령 셋. configsync만 12,163과 221 |
+| 같은 실행, configrepo, gitexec, gateway, backup, cmd/controlplane | 3,187 | 0 | 13 | |
+| macOS(둘째 Mac, processor 여덟), configsync 전체를 명령 하나로 | 10,593 | 0 | 641 | 1,596초 |
+| macOS, 나머지 일곱 package | 3,480 | 0 | 10 | |
+| macOS `-race`, 가까운 시험(`^Test(Decision4[2467]\|Report2[67])`) | 908 | 0 | 18 | race 0. **`-race` 전체는 이 제품으로 돌리지 않았다** |
+| 걸음, Linux 930001–942000 | 11,773 | 0 | 227 | 3,000개씩 넷. 판정을 고친 뒤의 것이다. 건너뛴 것은 모두 결정 46의 이름으로다 |
+| 걸음, macOS 950001–952000 | 1,975 | 0 | 25 | |
+| L27-1의 reviewer가 쓴 시험 그대로, 서른여섯 줄, macOS | 36 | 0 | 0 | 저장소에 두지 않았다. `TestReport27ACopyTakesNoWordBack`이 같은 표다 |
+| `go vet` darwin, linux, windows, freebsd | | | | 넷 모두 깨끗하다 |
+
+**Go의 10분에 대어**: CI에서 Linux의 둘째 명령은 342초(`cf5bb51`), 410초(`995a2ca`), 521초(`8f52e6f`)였다. 셋으로 나눈 뒤 이 Mac의 container에서: 첫째 229초, 둘째 167초, 셋째 255초. CI에서 얼마인지는 다음 run이 말한다. 그 job 전체는 25분 가운데 19분 18초였고 나누어도 줄지 않는다: 한도의 절반을 넘는다(ADR-032 결정 5). 한도는 바꾸지 않았다.
+
+**이름마다 한 번**(`0c18f2c`): macOS의 여덟 명령에 31, 200, 157, 110, 206, 257, 56, 15, Linux의 셋에 562, 285, 185, 모두 1,032개이고 저마다 정확히 한 명령에 든다. 이름을 이은 것의 sha256은 `ac435da99f7d3fae`로 시작한다.
+
+**하지 않은 것**: 두 Mac의 측정(R9-M4), `-race` 전체, 모든 조합(`AEOS_PAIRS=all`), 이 수정의 CI(push하지 않았다), Windows에서의 실행.
+
 ## 리뷰 26차 (`02ab16a`, 2027-01-01)
 
-`02ab16a`에 두 reviewer 모두 **FAIL**이다: Antigravity(R26-M1, R26-M2, R17-M2, R9-M4, low 둘), 새 문맥의 Claude(M26-1, M26-2, M25-2, R9-M4, low 넷). 지적마다의 까닭, 고친 것과 시험은 [ADR-037](../../../docs/adr/ADR-037.md)의 "26차 리뷰의 지적", 장부는 [review_findings.json](review_findings.json)이다. 아래는 구현한 agent의 실행이고 독립 검증이 아니다. **이 수정을 본 reviewer는 아직 없다.**
+`02ab16a`에 두 reviewer 모두 **FAIL**이다: Antigravity(R26-M1, R26-M2, R17-M2, R9-M4, low 둘), 새 문맥의 Claude(M26-1, M26-2, M25-2, R9-M4, low 넷). 지적마다의 까닭, 고친 것과 시험은 [ADR-037](../../../docs/adr/ADR-037.md)의 "26차 리뷰의 지적", 장부는 [review_findings.json](review_findings.json)이다. 아래는 구현한 agent의 실행이고 독립 검증이 아니다. **이 수정을 본 reviewer는 아직 없다.** (2027-01-02 고침) 27차가 보았고 R17-M2와 R9-M4만 빼고 모두 닫았다. 아래의 "마지막 commit"은 그때의 것이다.
 
 | commit | 무엇 |
 |---|---|
@@ -215,7 +282,7 @@
 | 앞날 | - | `TestReport26EveryWayTheDateIsRead` | `TestReport26WhatIsBeforeTheDate` |
 | 읽지 못한다, 말하지 않는다 | `TestDecision44TheDateOfTheRecordCannotBeSet` | `TestReport26EveryWayTheDateIsRead`, `TestDecision44ALookThatCannotAskWhenTheRecordWasMade` | `TestReport26WhatIsBeforeTheDate`: 모르면 먼저가 아니다 |
 
-**찾았고 고치지 않은 것.** 결정 46의 글을 시험의 줄에 대다가 ADR-037의 (f)를 찾았다: 기다리는 이름 위로 옮긴 **뒤에** 같은 내용의 새 파일을 만들고, look이 꼭 하나 지나간 뒤 다시 시작하면 지움이 사본과 함께 묻지 않고 나간다. `02ab16a`도 같다. look이 없었거나 둘이면 묻는다. 시계를 30초 안으로 되돌린 (g)도 그렇다. 둘 다 표에 없고 아무도 받아들이지 않았다. 26차 수정의 중단 규칙(같은 부류가 또 나오면 멈추고 보고한다)에 따라 고치지 않았다. `TestNotAcceptedACopyMadeAfterTheMove`가 `OPEN`이라고 말하고 건너뛴다. (2027-01-02 더함) [소유자 결정 47](../../audits/2027-01-02_OWNER_DECISION_47.md)이 둘을 결정 46과 같은 조건에서 한시적으로 받아들였다: 소유자가 판단을 조정 agent에게 맡겼고 조정 agent가 판단했다. 시험은 이름만 바꾸었다: `TestDecision47ACopyMadeAfterTheMove`가 `A LIMIT, accepted for a time by owner decision 47`이라고 말하고 여전히 건너뛴다. 통과로 세지 않는다.
+**찾았고 고치지 않은 것.** 결정 46의 글을 시험의 줄에 대다가 ADR-037의 (f)를 찾았다: 기다리는 이름 위로 옮긴 **뒤에** 같은 내용의 새 파일을 만들고, look이 꼭 하나 지나간 뒤 다시 시작하면 지움이 사본과 함께 묻지 않고 나간다. `02ab16a`도 같다. look이 없었거나 둘이면 묻는다. 시계를 30초 안으로 되돌린 (g)도 그렇다. 둘 다 표에 없고 아무도 받아들이지 않았다. 26차 수정의 중단 규칙(같은 부류가 또 나오면 멈추고 보고한다)에 따라 고치지 않았다. `TestNotAcceptedACopyMadeAfterTheMove`가 `OPEN`이라고 말하고 건너뛴다. (2027-01-02 더함) [소유자 결정 47](../../audits/2027-01-02_OWNER_DECISION_47.md)이 둘을 결정 46과 같은 조건에서 한시적으로 받아들였다: 소유자가 판단을 조정 agent에게 맡겼고 조정 agent가 판단했다. 시험은 이름만 바꾸었다: `TestDecision47ACopyMadeAfterTheMove`가 `A LIMIT, accepted for a time by owner decision 47`이라고 말하고 여전히 건너뛴다. 통과로 세지 않는다. (2027-01-02 더함, 리뷰 27차) 위의 "둘이면 묻는다"는 틀렸다: 옛 이름에 규칙이 막은 파일이 서 있으면 둘과 넷에서도 묻지 않았다(L27-1). (f)는 고쳤고 그 줄은 이제 건너뛰지 않는다. 남은 것은 (g)다.
 
 ### 여느 일의 물음 수
 
