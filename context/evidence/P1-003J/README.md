@@ -219,7 +219,7 @@
 
 ### 여느 일의 물음 수
 
-`TestDecision42OrdinaryWorkAsksNothing`(80칸, 물음 0)과 `TestDecision44TheQuestionsOfOrdinaryWork`(일마다 정확한 수)의 기대를 **한 글자도 바꾸지 않았고**, 두 commit에서 같은 줄이 통과한다: macOS에서 저마다 298 통과, 0 실패, 0 건너뜀(`02ab16a`와 `4329f4d`. 그 뒤의 제품 `2d3bca1`에서는 아래의 전체 실행에 들어 있고 모두 통과했다). 새로 적은 값은 L26-1의 둘이다(한계 29 (파), 규칙 7). 첫째는 25차의 고침이 만들었다(`d9e072a`는 묻지 않는다): `TestReport26WhatWasSavedWhileItWasOffGetsAnotherName`이 이름 하나 1, 셋이 든 directory 3, 지움 1, 기다리는 파일을 건드리지 않았으면 0이라고 고정한다.
+`TestDecision42OrdinaryWorkAsksNothing`(80칸, 물음 0)과 `TestDecision44TheQuestionsOfOrdinaryWork`(일마다 정확한 수)의 기대를 **한 글자도 바꾸지 않았고**, 두 commit에서 같은 줄이 통과한다: macOS에서 저마다 298 통과, 0 실패, 0 건너뜀(제품 `02ab16a`와 `a36da0b`. 그 뒤의 제품 `2d3bca1`에서는 아래의 전체 실행에 들어 있고 모두 통과했다). 새로 적은 값은 L26-1의 둘이다(한계 29 (파), 규칙 7). 첫째는 25차의 고침이 만들었다(`d9e072a`는 묻지 않는다): `TestReport26WhatWasSavedWhileItWasOffGetsAnotherName`이 이름 하나 1, 셋이 든 directory 3, 지움 1, 기다리는 파일을 건드리지 않았으면 0이라고 고정한다.
 
 ### 절 M을 지금의 build로 (L26-4)
 
