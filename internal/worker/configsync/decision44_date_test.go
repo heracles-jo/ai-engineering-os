@@ -24,8 +24,9 @@ import (
 // one that waits went from the other PCs alone where something else wrote the record before a look did (934601).
 
 // dateFaults has setting the date of a record in a directory do this first, and fail with what it returns; ahead has the
-// clock of the file system of a directory be so much ahead of the Worker's.
-var dateFaults, ahead sync.Map
+// clock of the file system of a directory be so much ahead of the Worker's. askFaults has the question when a record in
+// a directory was made fail.
+var dateFaults, ahead, askFaults sync.Map
 
 // workers are the dates of records, by the directory of each, that count as given by a Worker when it wrote the record,
 // though the record was made before: no test can have the clock of a file system go wrong.
@@ -34,6 +35,9 @@ var workers sync.Map
 func init() {
 	asks := sinceMade
 	sinceMade = func(path string, info fs.FileInfo) (bool, error) {
+		if err, ok := askFaults.Load(filepath.Dir(path)); ok {
+			return false, err.(error)
+		}
 		if at, ok := workers.Load(filepath.Dir(path)); ok && at.(time.Time).Sub(info.ModTime()).Abs() < 2*time.Microsecond {
 			return false, nil
 		}
@@ -1093,6 +1097,33 @@ func TestDecision44ADateThatAnotherProgramGave(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Where the file system does not say when the record was made, though it can, the look fails: its date is not taken for
+// one of this Worker. The next look asks anew.
+func TestDecision44ALookThatCannotAskWhenTheRecordWasMade(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("h.md", "WAITS\n")
+	r.peer("p.md", "P\n", "z.md", "Z\n")
+	r.looks(3)
+	aStep()
+	r.mv("p.md", "h.md")
+	aStep()
+	dir, now, broken := r.recordsOf(r.personal), time.Now(), errors.New("the disk said no")
+	must23(t, os.Chtimes(filepath.Join(dir, ledgerFile), now, now))
+	r.restart()
+	askFaults.Store(dir, broken)
+	at := r.recordIs()
+	for range 4 {
+		if err := r.once(); !errors.Is(err, broken) || r.removes("p.md") || r.recordIs() != at {
+			t.Errorf("the look ended with %v; written: %v; the others have %v", err, r.recordIs() != at, r.filesOf(r.personal))
+		}
+	}
+	askFaults.Delete(dir)
+	r.looks(5)
+	r.waits44("p.md", "h.md", "P\n", "--theirs")
 }
 
 // The upgrade from main (a record of form 2, whose date counts as unknown), beside the move above: it asks about each
