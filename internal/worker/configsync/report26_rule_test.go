@@ -178,11 +178,12 @@ func TestReport26WhatWasSavedWhileItWasOffGetsAnotherName(t *testing.T) {
 	}
 }
 
-// What ADR-037 tells of after owner decision 46 as (f) and (g), and no decision accepts: the removal goes out unasked, with a
-// copy of the file that was made after the move. The table of that decision, 4, is of a copy made before it, and 3 of a clock
-// set back by more than the margin. None is right. Where the product does so the test is passed over and is no pass; what the
-// user has is here all the same. The rows beside them are asked about.
-func TestNotAcceptedACopyMadeAfterTheMove(t *testing.T) {
+// What ADR-037 tells of as (f) and (g), which the table of owner decision 46 does not name: the removal goes out unasked, with
+// a copy of the file that was made after the move. 4 of that table is of a copy made before it, and 3 of a clock set back by
+// more than the margin. Owner decision 47 accepts the two for a time, until BL-296; the owner left the judgment to the
+// coordinating agent. None is right. Where the product does so the test is passed over and is no pass; what the user has is
+// here all the same. The rows beside them are asked about.
+func TestDecision47ACopyMadeAfterTheMove(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name  string
@@ -227,7 +228,7 @@ func TestNotAcceptedACopyMadeAfterTheMove(t *testing.T) {
 				if got := r.filesOf(r.personal)["x.md"]; got != "P\n" {
 					t.Errorf("it went alone: x.md is %q at the others", got)
 				}
-				t.Skip("OPEN, accepted by nobody, and no pass: the removal went with a copy that was made after the move")
+				t.Skip("A LIMIT, accepted for a time by owner decision 47, and no pass: the removal went with a copy that was made after the move")
 			case gone || !r.asks("p.md"):
 				t.Errorf("p.md is removed at the others: %v; asked about: %v; %s", gone, r.asks("p.md"), r.statusLines())
 			}

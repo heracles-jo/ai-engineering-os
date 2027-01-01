@@ -215,7 +215,7 @@
 | 앞날 | - | `TestReport26EveryWayTheDateIsRead` | `TestReport26WhatIsBeforeTheDate` |
 | 읽지 못한다, 말하지 않는다 | `TestDecision44TheDateOfTheRecordCannotBeSet` | `TestReport26EveryWayTheDateIsRead`, `TestDecision44ALookThatCannotAskWhenTheRecordWasMade` | `TestReport26WhatIsBeforeTheDate`: 모르면 먼저가 아니다 |
 
-**찾았고 고치지 않은 것.** 결정 46의 글을 시험의 줄에 대다가 ADR-037의 (f)를 찾았다: 기다리는 이름 위로 옮긴 **뒤에** 같은 내용의 새 파일을 만들고, look이 꼭 하나 지나간 뒤 다시 시작하면 지움이 사본과 함께 묻지 않고 나간다. `02ab16a`도 같다. look이 없었거나 둘이면 묻는다. 시계를 30초 안으로 되돌린 (g)도 그렇다. 둘 다 표에 없고 아무도 받아들이지 않았다. 26차 수정의 중단 규칙(같은 부류가 또 나오면 멈추고 보고한다)에 따라 고치지 않았다. `TestNotAcceptedACopyMadeAfterTheMove`가 `OPEN`이라고 말하고 건너뛴다.
+**찾았고 고치지 않은 것.** 결정 46의 글을 시험의 줄에 대다가 ADR-037의 (f)를 찾았다: 기다리는 이름 위로 옮긴 **뒤에** 같은 내용의 새 파일을 만들고, look이 꼭 하나 지나간 뒤 다시 시작하면 지움이 사본과 함께 묻지 않고 나간다. `02ab16a`도 같다. look이 없었거나 둘이면 묻는다. 시계를 30초 안으로 되돌린 (g)도 그렇다. 둘 다 표에 없고 아무도 받아들이지 않았다. 26차 수정의 중단 규칙(같은 부류가 또 나오면 멈추고 보고한다)에 따라 고치지 않았다. `TestNotAcceptedACopyMadeAfterTheMove`가 `OPEN`이라고 말하고 건너뛴다. (2027-01-02 더함) [소유자 결정 47](../../audits/2027-01-02_OWNER_DECISION_47.md)이 둘을 결정 46과 같은 조건에서 한시적으로 받아들였다: 소유자가 판단을 조정 agent에게 맡겼고 조정 agent가 판단했다. 시험은 이름만 바꾸었다: `TestDecision47ACopyMadeAfterTheMove`가 `A LIMIT, accepted for a time by owner decision 47`이라고 말하고 여전히 건너뛴다. 통과로 세지 않는다.
 
 ### 여느 일의 물음 수
 
@@ -282,9 +282,9 @@ Linux의 시험 셋(CI의 한 줄, 위의 둘)이 차례로 빨갰던 까닭은 
 
 **Go의 10분에 대어**: 앞의 전체 실행(load 24에서 12로)에서 Linux의 긴 명령 둘은 226초와 324초, 마지막 실행(load 25–35)에서 431초와 435초, 첫 실행(load 40–90)에서 339초와 584초였다. 이 Mac의 다른 일이 시간을 정한다. CI에서 얼마인지는 다음 run이 말한다. 시험에 더한 기다림은 Linux에서만 있고, 손으로 만든 장부 하나에 0.02초다.
 
-**이름마다 한 번**(`b6f9768`): macOS의 여덟 명령에 31, 200, 148, 110, 206, 257, 56, 15, Linux의 둘에 553과 470, 모두 1,023개이고 저마다 정확히 한 명령에 든다. 이름을 이은 것의 sha256은 `840a57cd6151fe0b`로 시작한다.
+**이름마다 한 번**(`b6f9768`): macOS의 여덟 명령에 31, 200, 148, 110, 206, 257, 56, 15, Linux의 둘에 553과 470, 모두 1,023개이고 저마다 정확히 한 명령에 든다. 이름을 이은 것의 sha256은 `840a57cd6151fe0b`로 시작한다. (2027-01-02 더함) 결정 47로 시험 하나의 이름을 바꾼 뒤 다시 세었다: 명령마다의 수는 모두 같고 1,023개이며 sha256은 `d214aa0e64d57153`로 시작한다.
 
-**하지 않은 것**: 두 Mac의 측정(R9-M4), `-race` 전체, 모든 조합(`AEOS_PAIRS=all`), 이 수정의 CI(push하지 않았다).
+**하지 않은 것**: 두 Mac의 측정(R9-M4), `-race` 전체, 모든 조합(`AEOS_PAIRS=all`), 이 수정의 CI(push하지 않았다). (2027-01-02 더함) 그 뒤 `995a2ca`를 push했고 CI run 53148255020이 첫 시도에 여덟 job 모두 통과했다. 나머지 셋은 그대로다.
 
 ## 리뷰 25차 (`d9e072a`, 2027-01-01)
 
