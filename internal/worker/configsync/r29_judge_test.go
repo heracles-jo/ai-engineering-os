@@ -498,7 +498,10 @@ func TestTheWalksFollowAMoveThatAnotherWorkerSeesFirst(t *testing.T) {
 	moved, saved, look := step29{"mv", "Q!", "h.md", 0}, step29{"save", "Q!", "by rename", 0}, step29{"look", "", "", 0}
 	file, gone, again := step29{"put", "q.md", "new", 0}, step29{"rm", "q.md", "", 0}, step29{"restart", "", "", 0}
 	add := step29{"add", "", "", 0} // d/h.md, which waits as well
-	now := func(w *walk29) { w.dated(time.Now()) }
+	now := func(w *walk29) {        // (a step after the move: what is of the same one may be of after the date, and it asks)
+		aStep()
+		w.dated(time.Now())
+	}
 	for name, c := range map[string]struct {
 		steps []step29
 		plant func(w *walk29) // before the Worker starts anew
