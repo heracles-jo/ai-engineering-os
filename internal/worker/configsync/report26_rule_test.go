@@ -3,7 +3,11 @@
 package configsync
 
 import (
+	"errors"
+	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -104,6 +108,71 @@ func TestReport26WhatTheReasonSays(t *testing.T) {
 	} {
 		if why := because(c.rule, c.at); why != c.why || RuleOf(why) != c.rule || MovedTo(why) != c.at {
 			t.Errorf("%q and %q are %q, which says %q and %q", c.rule, c.at, why, RuleOf(why), MovedTo(why))
+		}
+	}
+}
+
+// Round 26, L26-1: what the protection of owner decision 44 costs where files were saved while the Worker was off, beside one
+// that waits and was saved then too, and get another name before they went out: one question each, which one --mine ends.
+// Nobody is asked where what waits was left alone. (A price, and told in limit 29 of ADR-037.)
+func TestReport26WhatWasSavedWhileItWasOffGetsAnotherName(t *testing.T) {
+	t.Parallel()
+	each := []string{"d/0.md", "d/1.md", "d/2.md"}
+	for _, touched := range []bool{false, true} {
+		for _, c := range []struct {
+			name string
+			do   func(r *row23)
+			asks int
+		}{
+			{"one is renamed", func(r *row23) { r.mv("d/0.md", "d/n.md") }, 1},
+			{"its directory is renamed", func(r *row23) { r.mv("d", "e") }, len(each)},
+			{"one is removed", func(r *row23) { r.rm("d/0.md") }, 1},
+			{"nothing", func(r *row23) {}, 0},
+		} {
+			t.Run(fmt.Sprintf("%s; what waits was saved too: %v", c.name, touched), func(t *testing.T) {
+				t.Parallel()
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				r.wr("h.md", "WAITS\n")
+				var files []string
+				for _, p := range each {
+					files = append(files, p, p+"\n")
+				}
+				r.peer(files...)
+				r.looks(3)
+				aStep()
+				if touched {
+					r.wr("h.md", "WAITS 2\n")
+				}
+				for _, p := range each {
+					r.wr(p, p+" 2\n")
+				}
+				r.restart()
+				r.plane.publishErr = errors.New("nobody is there")
+				for range 2 {
+					_ = r.once()
+				}
+				r.plane.publishErr = nil
+				c.do(r)
+				r.someLooks(6)
+				want := 0
+				if touched {
+					want = c.asks
+				}
+				asked := slices.Sorted(maps.Keys(r.ledger(r.personal).Uncertain))
+				if len(asked) != want {
+					t.Errorf("asked about %q, not %d; %s", asked, want, r.statusLines())
+				}
+				for _, p := range asked {
+					r.cmd("mine", p)
+				}
+				r.looks(4)
+				if here := filesBelow(t, r.path("personal")); len(r.ledger(r.personal).Uncertain) > 0 || len(r.errs) > 0 || r.sentWith("WAITS") != nil {
+					t.Errorf("here is %q; %q; %s", here, r.errs, r.statusLines())
+				} else if maps.DeleteFunc(here, func(p, _ string) bool { return p == "h.md" || p == markFile }); !maps.Equal(here, r.filesOf(r.personal)) {
+					t.Errorf("here is %q, and the others have %q", here, r.filesOf(r.personal))
+				}
+			})
 		}
 	}
 }

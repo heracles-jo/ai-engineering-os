@@ -7,7 +7,7 @@ import re
 import sys
 
 R = sys.argv[1]  # the directory of the runs (run.sh: $XB_HOME/xbrun)
-bad = runs = 0
+bad = runs = asked = 0
 
 
 def expect(name, what, ok, more=""):
@@ -58,7 +58,17 @@ for o in ("main", "prev"):
             for p, text in LAST.items():
                 expect(n, f"what the user has last at {p} is here", took["Files"].get(f"personal/{p}") == text)
                 expect(n, f"the head has it, or it is in conflict", h.get(p) == blob(text) or p in against, str(h))
-            expect(n, "the removal is in the head", "b.md" not in h, str(h))
+            # Until round 26 this asked for the removal in the head of all of them, as 0adf45a had it. Since owner decision 44 a
+            # removal of which no record says what became of the file waits where a file is held (mine.md here): so it is where no
+            # revision came that has it: the date of main's record counts as unknown, and in that of the other build mine.md was
+            # saved within the margin (ADR-037, rules 7 and 4). Then it is asked about, nothing goes out unasked, and the one command of its path ends it.
+            l = took["Records"]["user"]
+            if w == "never" or w.endswith("-after"):
+                expect(n, "the removal is asked about, and is not in the head", "b.md" in h and list(l.get("uncertain") or {}) == ["b.md"] and (l.get("why") or {}).get("b.md") == "file.moved:mine.md", str((h, l.get("uncertain"), l.get("why"))))
+                expect(n, "--mine ends it, and it is in the head", settled["Commands"].get("0 resolve --personal --mine b.md") == "ok" and "b.md" not in head(settled), str((settled["Commands"], head(settled))))
+                asked += 1
+            else:
+                expect(n, "the removal is in the head, and nothing is asked", "b.md" not in h and not l.get("uncertain"), str((h, l.get("uncertain"))))
             expect(n, "the record is of version 3", took["Records"]["user"]["version"] == 3)
             expect(n, "no sent.bundle is left", "sent.bundle" not in took["StateFiles"]["user"], str(took["StateFiles"]))
             trees = [x.split()[1] for x in took["Commands"]["history"].split("\n")]
@@ -79,5 +89,6 @@ for o in ("main", "prev"):
                 expect(n, f"the user's work {r['Arg']} is one revision", len(r["Published"] or []) == 1, str(len(r["Published"] or [])))
                 expect(n, f"the edit {r['Arg']} is in the head", head(r).get("c.md") == blob(f"USER edit, {r['Arg']}\n"), str(head(r)))
             expect(n, "what was moved aside is as it was", read(f"{R}/{n}/aside-before.txt") == read(f"{R}/{n}/aside-after.txt") and os.path.getsize(f"{R}/{n}/aside-before.txt") > 0)
+print(f"asked about, and ended by one command: {asked} of 28 histories")
 print(f"runs {runs}:", "FAILED" if bad else "all as expected", bad)
 sys.exit(bad != 0)
