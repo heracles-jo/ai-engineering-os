@@ -434,7 +434,31 @@ OPEN인 걸음을 상태마다 센 것이다. 걸음 하나는 한 줄에만 있
 
 **이름마다 한 번** (`cf5bb51`). `go test -list`의 이름을 CI의 명령에 대었다(`ci_names.py`): macOS의 1,008개와 지어낸 25개가 두 system에서 저마다 정확히 한 명령에 든다. macOS의 여덟 명령은 31, 200, 133, 110, 206, 257, 56, 15다. 이름을 이은 것의 sha256은 `e0ee1f1fb2b5deae`로 시작한다. 위의 실행에서 **실제로 돈 이름**도 그렇다: macOS 1,008개, Linux 1,009개(540과 469. 하나는 Linux에만 있는 `TestR13AnErrorOfStatxIsNoAnswer`), 두 번 돈 것과 빠진 것이 없다. 나누기 앞의 commit `d9e072a`의 시험은 하나를 빼고 모두 있다: `TestTheWalksLetOffAMoveThatNoLookCanTell`, 위에서 없앤 것이다.
 
-**CI run 53104484803 (`cf5bb51`)**: 나눈 뒤의 첫 run이다. **이 기록을 쓸 때 끝나지 않았다**: job 여덟 가운데 다섯이 초록이고(e2e 2분 36초, compose 1분 12초, `macos arm64 (go)` 8분 24초, `(configsync, reviews)` 8분 36초, `(configsync, walks)` 6분 42초), 나눈 셋(Linux의 둘, `macos arm64 (configsync)`)은 돌고 있었다. 통과로 치지 않는다. 앞의 두 run과 견주는 것(job의 시간, Go의 10분)은 끝난 뒤에 `ci_times.py`로 적는다. CI의 log에는 명령과 시간만 있고 시험의 이름은 없다.
+**CI run 53104484803 (`cf5bb51`, 첫 시도)**: 나눈 뒤의 첫 run이고 여덟 job이 모두 통과했다. 시간은 `ci_times.py`가 읽은 것이다.
+
+| job | `d2b959a` 52993966359, 초록 | `d9e072a` 53060511062, 빨강 | `cf5bb51` 53104484803, 초록 | 제한 |
+|---|---|---|---|---|
+| linux (go, web, docs) | 7분 35초 | 11분 15초, 끊김 | 15분 31초 | 25분 |
+| linux (integration) | 23분 40초 | 30분 41초 | 24분 14초 | 55분 |
+| macos (configsync) | 12분 40초 | 15분 27초 | 17분 02초 | 30분 |
+| macos (configsync, reviews) | 8분 03초 | 7분 27초 | 8분 36초 | 20분 |
+| macos (configsync, walks) | 7분 36초 | 9분 36초 | 6분 42초 | 20분 |
+| macos (go) | 8분 16초 | 8분 18초 | 8분 24초 | 20분 |
+| linux (e2e), linux (compose) | 2분 13초, 1분 14초 | 2분 27초, 1분 13초 | 2분 36초, 1분 12초 | 10분, 15분 |
+
+configsync의 명령 가운데 가장 긴 것(Go의 제한은 명령마다 10분):
+
+| job | `d2b959a` | `d9e072a` | `cf5bb51` |
+|---|---|---|---|
+| linux (go, web, docs) | 5분 52초 (명령 하나) | 10분 00초에 끊김 (하나) | 5분 42초 (둘: 2분 54초, 5분 42초) |
+| linux (integration) | 4분 31초 (하나) | 8분 12초 (하나) | 3분 28초 (둘: 1분 35초, 3분 28초) |
+| macos (configsync) | 5분 58초 (둘) | 8분 58초 (둘) | 4분 50초 (넷) |
+| macos (configsync, reviews) | 3분 41초 (둘) | 3분 14초 (둘) | 3분 54초 (둘) |
+| macos (configsync, walks) | 3분 36초 (둘) | 4분 46초 (둘) | 3분 19초 (둘) |
+
+Go의 10분에 가장 가까운 package는 이제 나누지 않은 `internal/configrepo`다(macOS 6분 40초, 66%). job의 제한의 절반을 넘긴 것은 둘이다: linux (go, web, docs) 62%, macos (configsync) 56%. 세 commit은 시험의 수도 다르다: 시간의 차이가 나눈 것만의 효과는 아니다. 나누기만으로 시험이 빨라지지는 않는다.
+
+시험의 범위: CI의 log에는 명령과 시간만 있고 시험의 이름은 없다. log에 찍힌 명령은 `ci.yml`과 `scripts/go-test.sh`의 것이고, 이름을 대어 본 것(위의 "이름마다 한 번")이 바로 이 명령들이다. CI에서 어느 이름이 돌았는지를 log로 직접 본 것은 아니다.
 
 ## 리뷰 24차 (`b0c4ed9`, 2026-12-30)
 
