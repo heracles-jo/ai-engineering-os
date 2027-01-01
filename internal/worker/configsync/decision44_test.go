@@ -349,6 +349,21 @@ func TestNotAcceptedWhatNoChangeTimeTellsOf(t *testing.T) {
 			must23(r.t, exec.Command("cp", "-p", r.path("personal/p.md"), r.path("personal/x.md")).Run())
 			r.mv("p.md", "h.md")
 		}, "x.md"},
+		{"a copy of it, made before the record was written last, has not gone out yet", func(r *row23) { // (ADR-037, (ma))
+			r.wr("x.md", "P\n")
+			aStep()
+			r.looks(1)
+			r.mv("p.md", "h.md")
+		}, "x.md"},
+		{"the same, and a look has written down that it was moved", func(r *row23) {
+			r.wr("x.md", "P\n")
+			r.mv("p.md", "h.md")
+			aStep()
+			r.looks(1)
+			if why := r.statusOf(r.personal).Unsynced["p.md"]; MovedTo(why) != "h.md" {
+				r.t.Fatalf("the look says %q of p.md", why)
+			}
+		}, "x.md"},
 	} {
 		for _, fails := range []bool{false, true} { // whether anything has to fail for it
 			t.Run(fmt.Sprintf("%s; a look that cannot write its record: %v", c.name, fails), func(t *testing.T) {

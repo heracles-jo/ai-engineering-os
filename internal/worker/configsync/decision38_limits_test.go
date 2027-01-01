@@ -495,6 +495,90 @@ func TestAFreeNameEndsTheHalfOfAMove(t *testing.T) {
 	}
 }
 
+// A move whose new name no revision can have beside what it has: the removal goes out alone, and the new name does not
+// (ADR-037, what awaits approval, 20). Which of these an owner decision accepts stands there; the rest NOBODY HAS
+// ACCEPTED, and none is right: this says what happens, and that what the user has is here, is told of, and goes out from
+// a name that is free, with no command. main does the same.
+func TestNotAcceptedAMoveToANameOfAnotherCase(t *testing.T) {
+	t.Parallel()
+	folds := insensitive(t)
+	for _, c := range []struct {
+		name string
+		two  bool // it takes a volume that tells case
+		do   func(r *row23)
+		at   string
+	}{
+		{"a file of the revision", true, func(r *row23) { r.peer("q.md", "Q\n", "d/k.md", "K\n"); r.looks(3); r.mv("q.md", "d/K.md") }, "d/K.md"},
+		{"a file of the revision, changed here and there", true, func(r *row23) {
+			r.peer("q.md", "Q\n", "d/k.md", "K\n")
+			r.looks(3)
+			r.wr("d/k.md", "MINE\n")
+			r.peer("q.md", "Q\n", "d/k.md", "THEIRS\n")
+			r.looks(2)
+			r.mv("q.md", "d/K.md")
+		}, "d/K.md"},
+		{"a file of the revision, come since", false, func(r *row23) { // 762280, owner decision 42, 4
+			r.peer("q.md", "Q\n", "d/k.md", "K\n")
+			r.looks(3)
+			r.peer("q.md", "Q\n", "d/k.md", "K\n", "d/H.md", "PEER\n")
+			r.mv("q.md", "d/h.md")
+		}, "d/h.md"},
+		{"a directory of the revision", true, func(r *row23) { // owner decision 36, 2-2: 20 (2)
+			r.peer("q.md", "Q\n", "d/k.md", "K\n")
+			r.looks(3)
+			r.mkdir("D")
+			r.mv("q.md", "D/q.md")
+		}, "D/q.md"},
+		{"a directory of the revision, come since", false, func(r *row23) { // 936607
+			r.peer("q.md", "Q\n")
+			r.looks(3)
+			r.mkdir("d")
+			r.mv("q.md", "d/q.md")
+			r.peer("q.md", "Q\n", "D/k.md", "K\n")
+		}, "d/q.md"},
+		{"its directory is a file of the revision", true, func(r *row23) {
+			r.peer("q.md", "Q\n", "k.md", "K\n")
+			r.looks(3)
+			r.mkdir("K.md")
+			r.mv("q.md", "K.md/q.md")
+		}, "K.md/q.md"},
+		{"its directory is a file of the revision, come since, in the same case", false, func(r *row23) {
+			r.peer("q.md", "Q\n")
+			r.looks(3)
+			r.mkdir("k.md")
+			r.mv("q.md", "k.md/q.md")
+			r.peer("q.md", "Q\n", "k.md", "K\n")
+		}, "k.md/q.md"},
+		{"a new file of this PC", true, func(r *row23) { r.peer("q.md", "Q\n"); r.looks(3); r.wr("N.md", "NEW\n"); r.mv("q.md", "n.md") }, "n.md"},
+		{"a new directory of this PC", true, func(r *row23) {
+			r.peer("q.md", "Q\n")
+			r.looks(3)
+			r.wr("M/x.md", "NEW\n")
+			r.mkdir("m")
+			r.mv("q.md", "m/q.md")
+		}, "m/q.md"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			if folds && c.two {
+				t.Skip("the two names are one here")
+			}
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			c.do(r)
+			r.looks(6)
+			if sent, here, why := r.sentOf(), filesBelow(t, r.path("personal")), r.statusOf(r.personal).Unsynced[c.at]; sent["q.md"] != "" || sent[c.at] != "" || here[c.at] != "Q\n" || why != whyCase {
+				t.Fatalf("it is not as ADR-037 says: the others have %v, here is %v; %s", sent, here, r.statusLines())
+			}
+			r.mv(c.at, "free.md")
+			r.looks(6)
+			if sent := r.sentOf(); sent["free.md"] != "Q\n" || len(r.ledger(r.personal).Uncertain) > 0 {
+				t.Errorf("from a name that is free: the others have %v; %s", sent, r.statusLines())
+			}
+		})
+	}
+}
+
 // Whatever waits beside it, a file that is saved goes out at the very look it goes out at with
 // nothing beside it: after the twelve seconds, and a removal after the two (owner decision 38,
 // 1, the conditions on ordinary saves and on time). But for one, since what waits and was saved by a
