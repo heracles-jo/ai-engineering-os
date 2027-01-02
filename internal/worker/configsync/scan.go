@@ -693,14 +693,15 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 			}
 			continue
 		}
-		if was != "" && !l.Unplaced[p] && !hiddenBy(unseen, p) {
+		if was != "" && !l.Unplaced[p] {
 			// The other PCs would lose a file its user only moved to where it waits, or to where
 			// nobody sees it. So the look in which it leaves its name says where it may be,
 			// whatever is at the name now, and that stands (Why) until the user says what
-			// became of it, or a file of this name went out.
+			// became of it, or a file of this name went out. A look that cannot see the name has
+			// nothing of its own to say of that, and takes nothing back (R28-M1).
 			at := MovedTo(l.Why[p])
 			// (A file at another case of it is at this name.)
-			if at == "" && (now == absent && respelled[p] == "" || t.isAnother(p, came.born)) {
+			if at == "" && !hiddenBy(unseen, p) && (now == absent && respelled[p] == "" || t.isAnother(p, came.born)) {
 				if at = t.wentTo(p, wait, since[was]); at == "" {
 					at = t.cameTo(p, came, wait)
 				}
@@ -792,12 +793,13 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		// only the content tells, for no look since the start has seen the file there, a new one
 		// that goes out with it may be the file, renamed, if it was made before the record that
 		// was found then: a copy made since is not, and the file is where it waits (28 (neo)).
-		// The record that was found at the start may have said so already, and then no file takes it back: a look
-		// before the start had seen it, and what was made in between is before that record too (L27-1).
-		seen := t.lastAt(p).id != "" || t.toldAtStart(p)
+		// That holds of a record which says that the file was at p. Of any other the file may have been gone before: said
+		// to be elsewhere (L27-1), or nobody could see the name (R28-M1). What was made in between is before that
+		// record too, and no file takes the removal along.
+		renamed := t.lastAt(p).id == "" && t.thereAtStart(p)
 		var as []string
 		for q, sum := range lc.changes {
-			if !seen && sum == l.Files[p] && isNew(q) && t.madeBefore(q, came.born) {
+			if renamed && sum == l.Files[p] && isNew(q) && t.madeBefore(q, came.born) {
 				as = append(as, q)
 			}
 		}
@@ -934,8 +936,8 @@ type past struct {
 	// written is the date of the record that this Worker found when it started: when the last survey began that was
 	// written down (writtenAt). since is that less the margin: what came later it may not tell of (touched, madeBefore).
 	written, since string
-	// told are the names of which that record said where their file may be (whyMoved).
-	told map[string]bool
+	// there are the names at which that record had the file of the revision in its place (ledger.seenThere).
+	there map[string]bool
 	// dated is the date that a survey of this Worker gave the record last, zero for none. reads and last are what
 	// writtenAt said of the record then: where it says something else, another wrote it since, or the clock was set back.
 	dated, reads, last time.Time
@@ -1011,7 +1013,7 @@ func (h *past) at(q string, look int) fileStamp {
 func (h *past) next(ids map[string]fileStamp, shut []string, asked map[int]bool) *past {
 	out := &past{look: h.number() + 1, ids: ids, shut: shut}
 	if out.written, out.since = h.found(); h != nil {
-		out.dated, out.reads, out.last, out.told = h.dated, h.reads, h.last, h.told
+		out.dated, out.reads, out.last, out.there = h.dated, h.reads, h.last, h.there
 	}
 	looks := slices.Sorted(maps.Keys(asked))
 	looks = slices.DeleteFunc(looks, func(n int) bool { return n == 0 || n >= out.look })
@@ -1109,10 +1111,23 @@ func (t tree) lastAt(p string) sighting {
 	return last
 }
 
-// toldAtStart says that the record which this Worker found when it started said where the file of p may be.
-func (t tree) toldAtStart(p string) bool {
+// thereAtStart says that the record which this Worker found when it started had the file of p in its place.
+func (t tree) thereAtStart(p string) bool {
 	past := t.last[everyName].past
-	return past != nil && past.told[p]
+	return past != nil && past.there[p]
+}
+
+// seenThere are the files of the revision of which the record has nothing else than that they are at their names: no
+// reason, whatever it is, for with each the last survey found something else there, or nothing, or could not tell. They
+// are counted so, and not by the reasons that speak against it, for that one more reason is on the safe side. (Of a change
+// that is on its way, a removal too, the record gives no reason. Had the file been where it waits then, it would.)
+func (l ledger) seenThere() map[string]bool {
+	in := map[string]bool{}
+	for p := range l.Files {
+		_, conflicting := l.Conflicts[p]
+		in[p] = l.Why[p] == "" && !l.Unplaced[p] && !conflicting
+	}
+	return in
 }
 
 // wentTo is a name that waits (of wait: held or uncertain, and something is there)

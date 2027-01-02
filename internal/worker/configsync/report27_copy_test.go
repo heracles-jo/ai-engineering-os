@@ -75,7 +75,8 @@ func TestReport27ACopyTakesNoWordBack(t *testing.T) {
 // What that costs (limit 29 of ADR-037): files that got another name while the Worker was off, beside one that waits and was
 // touched then too, are asked about where the Worker is stopped again before it could send them. The record of its first look
 // says of each where it may be, as it does of one that was moved there, and nothing in it tells the two apart. Each is one
-// question, which one --mine ends. Nobody is asked where what waits was left alone, or once they went out before the stop.
+// question, which one --mine ends. Once they went out before the stop nobody is asked. Here nobody is either where what
+// waits was left alone; where somebody is, and where nothing waits at all, is in TestReport28WhatItCosts (L28-1).
 func TestReport27WhatItCostsThatTheWordStands(t *testing.T) {
 	t.Parallel()
 	each := []string{"d/0.md", "d/1.md", "d/2.md"}
