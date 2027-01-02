@@ -459,13 +459,16 @@ func TestReport25WhereNothingIsAsked(t *testing.T) {
 		do   func(r *row23)
 		here string // what q.md holds here in the end, as Q.md too
 		sent string // and for the others
+		// Started again it is asked about once, where the two names are two: the record has a reason for the old one (it
+		// could not go without the new one), so no record says that it was in its place (rule 10 of ADR-037).
+		asks bool
 	}{
-		{"edited while the Worker is off", func(r *row23) { closed(r, "q.md", "Q\n"); r.restart(); r.wr("q.md", "MINE\n") }, "MINE\n", "MINE\n"},
+		{"edited while the Worker is off", func(r *row23) { closed(r, "q.md", "Q\n"); r.restart(); r.wr("q.md", "MINE\n") }, "MINE\n", "MINE\n", false},
 		{"saved by a rename while something is saved in the directory", func(r *row23) {
 			closed(r, "q.md", "Q\n")
 			r.wr("m/t.md", "T\n")
 			saveByRename(r.t, r.path("personal/q.md"), "MINE\n")
-		}, "MINE\n", "MINE\n"},
+		}, "MINE\n", "MINE\n", false},
 		{"files of another branch, and back", func(r *row23) {
 			r.wr("h.md", "HELD\n")
 			r.peer("q.md", "Q\n")
@@ -475,7 +478,7 @@ func TestReport25WhereNothingIsAsked(t *testing.T) {
 			r.looks(1)
 			r.rm("q.md")
 			r.wr("q.md", "Q\n")
-		}, "Q\n", ""},
+		}, "Q\n", "", false},
 		{"put back", func(r *row23) {
 			closed(r, "q.md", "Q\n")
 			r.mv("q.md", "m/q.md")
@@ -483,8 +486,8 @@ func TestReport25WhereNothingIsAsked(t *testing.T) {
 			r.looks(2)
 			r.rm("q.md")
 			r.mv("m/q.md", "q.md")
-		}, "Q\n", ""},
-		{"asked, and --theirs", func(r *row23) { closed(r, "q.md", "Q\n"); r.mv("q.md", "m/q.md"); r.looks(3); r.cmd("theirs", "q.md") }, "Q\n", ""},
+		}, "Q\n", "", false},
+		{"asked, and --theirs", func(r *row23) { closed(r, "q.md", "Q\n"); r.mv("q.md", "m/q.md"); r.looks(3); r.cmd("theirs", "q.md") }, "Q\n", "", false},
 		{"it has another case by now, and nobody can read it", func(r *row23) {
 			closed(r, "q.md", "Q\n")
 			must23(r.t, os.Chmod(r.path("personal/q.md"), 0))
@@ -492,7 +495,7 @@ func TestReport25WhereNothingIsAsked(t *testing.T) {
 			r.wr("m/t.md", "T\n")
 			r.looks(3)
 			must23(r.t, os.Chmod(r.path("personal/Q.md"), 0o644))
-		}, "Q\n", "Q\n"},
+		}, "Q\n", "Q\n", true},
 	} {
 		for _, anew := range []bool{false, true} {
 			t.Run(c.name+map[bool]string{false: "", true: ", and a start"}[anew], func(t *testing.T) {
@@ -505,6 +508,14 @@ func TestReport25WhereNothingIsAsked(t *testing.T) {
 					r.restart()
 				}
 				r.someLooks(6)
+				if anew && c.asks && !caseBlind(t) {
+					if !r.asks("q.md") || r.removes("q.md") {
+						t.Errorf("asked about: %v, removed at the others: %v; %s", r.asks("q.md"), r.removes("q.md"), r.statusLines())
+					}
+					r.cmd("mine", "q.md")
+					r.cmd("add", "Q.md") // what is at another case of a name that is asked about is held
+					r.someLooks(6)
+				}
 				l := r.ledger(r.personal)
 				if len(l.Uncertain) > 0 || len(r.errs) > 0 || r.statusOf(r.personal).Unsynced["q.md"] != "" {
 					t.Errorf("%q; %s", r.errs, r.statusLines())
