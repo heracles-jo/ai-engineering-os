@@ -391,30 +391,31 @@ type walk29 struct {
 	rev      map[string]string // what the other PCs have
 	safe     map[string]bool   // contents that were in a revision, or that the user gave away
 	// Q! : seen in place by the look before, moved from there, and a look has written that
-	seen, moved, said bool
-	anew              bool            // Q! was seen in place, and is another file since: saved by a rename
-	fresh             bool            // the Worker was started anew, and no look has ended since
-	dim               bool            // it was moved into a directory that nobody could list, and no look that wrote its record has come by since
-	ended, freed      int             // looks that ended, and how many had when a command was about q.md
-	every             bool            // the command that runs is for all that waits
-	was               *record29       // the record before the look that runs
-	back              bool            // --theirs put q.md there, and no look has ended since
-	rest              bool            // it was moved to a name that is as any
-	others            map[string]bool // the names, in lower case, that another PC changed since a look ended
-	case20            otherCase       // what the revision had then that differs from the new name by case
-	plain             bool            // and it could be listed again before one had: it has an ordinary new name
-	own               bool            // and what waits is at the name it got there: asked about also where the directory can be listed again
-	one               bool            // the volume takes names that differ in case for one
-	asked             map[string]bool // ordinary files that wait for a command
-	counts            map[string]int
-	listed, closed    map[string]bool   // the directories that the last look could list, and those that it could not
-	had               map[string]bool   // the names there were then
-	before            record29          // the record as the last 'add' found it
-	dark              map[uint64]string // what the files hold that cannot be read
-	owed              map[string]uint64 // the files with more than one name, and a command was stopped
-	copies            map[string]copy29 // those of Q!
-	hid               bool              // something that nobody can see into is at q.md
-	moved29, started  int               // how often Q! was moved, and the Worker was started
+	seen, moved, said  bool
+	anew               bool            // Q! was seen in place, and is another file since: saved by a rename
+	fresh              bool            // the Worker was started anew, and no look has ended since
+	dim                bool            // it was moved into a directory that nobody could list, and no look that wrote its record has come by since
+	ended, freed       int             // looks that ended, and how many had when a command was about q.md
+	every              bool            // the command that runs is for all that waits
+	was                *record29       // the record before the look that runs
+	back               bool            // --theirs put q.md there, and no look has ended since
+	rest               bool            // it was moved to a name that is as any
+	others             map[string]bool // the names, in lower case, that another PC changed since a look ended
+	case20             otherCase       // what the revision had then that differs from the new name by case
+	plain              bool            // and it could be listed again before one had: it has an ordinary new name
+	own                bool            // and what waits is at the name it got there: asked about also where the directory can be listed again
+	one                bool            // the volume takes names that differ in case for one
+	asked              map[string]bool // ordinary files that wait for a command
+	counts             map[string]int
+	listed, closed     map[string]bool   // the directories that the last look could list, and those that it could not
+	had                map[string]bool   // the names there were then
+	before             record29          // the record as the last 'add' found it
+	dark               map[uint64]string // what the files hold that cannot be read
+	owed               map[string]uint64 // the files with more than one name, and a command was stopped
+	copies             map[string]copy29 // those of Q!
+	hid                bool              // something that nobody can see into is at q.md
+	moved29, started   int               // how often Q! was moved, and the Worker was started
+	movedAt, startedAt int               // how many looks had ended when that was last
 	// what each survey found, all of it, by its number (remembers)
 	whole29 map[int]map[string]fileStamp
 	// how long a look may take before the pipes are opened, a step three times that: longer than any takes
@@ -867,7 +868,7 @@ func (w *walk29) judge(ended bool) {
 			switch as := w.item20(at); {
 			case as == itemConflict || as == itemDark || as != "" && !w.moved && (!w.plain || as == itemDir || as == itemFile || slices.Contains(openItem20, as)):
 				w.counts[as]++
-			case w.moved && before:
+			case w.moved && before && w.movedAt >= w.startedAt: // (a look between the move and the start tells of it: rule 10 of ADR-037. report28_walk_test.go is stricter)
 				w.counts[copyBefore]++
 			case w.moved:
 				w.wrong("removed", "q.md went from the other PCs, and is at %v", at)
@@ -1392,6 +1393,7 @@ func (w *walk29) does(s step29) {
 			w.say("mv %s %s", from, s.b)
 			if s.a == "Q!" {
 				w.moved29++
+				w.movedAt = w.ended
 			}
 			w.that = from
 			before := w.renamed[s.a]
@@ -1660,6 +1662,7 @@ func (w *walk29) does(s step29) {
 		w.say("the Control Plane is %s", s.do)
 	case "restart":
 		w.started++
+		w.startedAt = w.ended
 		w.restart()
 		w.say("restart")
 		w.starts()

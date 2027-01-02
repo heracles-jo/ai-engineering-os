@@ -18,8 +18,10 @@ import (
 // reach nobody, and starts. What it holds the Worker to is not said in the Worker's words: the file is followed by its
 // number on the disk, and the others may lose its name only with the file itself under the name it has now, or where the
 // user put the file nowhere at all. What owner decision 46 accepts in its item 4 is let off by its own words: a copy
-// that was made before the file was moved to where it is, and that was not sent when the Worker was started again; and that
-// is left only where no look came by between the move and the start (rule 10 of ADR-037), which is asked as well.
+// that was made before the file was moved to where it is, and that was not sent when the Worker was started again. The Worker
+// does better than that, and is held to it as well (rule 10 of ADR-037): no look since the start may have seen the file at
+// its name, and none since it was there last may have been unable to tell what is there; nor may one before the start have
+// found the file where it waits.
 type copyWalk struct {
 	*row23
 	p      string // the file's name in the revision
@@ -32,8 +34,10 @@ type copyWalk struct {
 	log    []string
 	off    func() error
 	let    int
-	looked int  // the looks between the move and the start after it
-	anew   bool // that start was
+	saw    bool // a look since the last start saw the file at its name, and nothing hid it
+	hid    bool // the last look could not tell what is at its name
+	told   bool // a look since then found it where it waits
+	must   bool // the Worker has to ask, whatever copies there are
 }
 
 func (w *copyWalk) say(f string, a ...any) { w.log = append(w.log, fmt.Sprintf(f, a...)) }
@@ -63,9 +67,7 @@ func (w *copyWalk) at() (at string) {
 func (w *copyWalk) look() (over bool) {
 	sent := len(w.plane.published)
 	err := w.once()
-	if !w.anew {
-		w.looked++
-	}
+	w.sees()
 	l := w.ledger(w.personal)
 	w.say("look: %v; why %q, uncertain %v", err != nil, l.Why, inOrder(keys(l.Uncertain)))
 	for i := sent; i < len(w.plane.published); i++ {
@@ -81,7 +83,7 @@ func (w *copyWalk) look() (over bool) {
 		}
 		if at := w.at(); at != "" && files[at] == "" {
 			for c, moves := range w.copies {
-				if files[c] != "" && moves < w.moves && w.made[c] < w.starts && w.anew && w.looked == 0 {
+				if files[c] != "" && moves < w.moves && w.made[c] < w.starts && !w.saw && !w.must {
 					w.let++
 					return true
 				}
@@ -93,6 +95,24 @@ func (w *copyWalk) look() (over bool) {
 	return false
 }
 
+// sees is what the look that has just been could know of the file.
+func (w *copyWalk) sees() {
+	waits := func(at string) bool { // or is where nobody can list
+		info, err := os.Stat(w.path("personal/s"))
+		must23(w.t, err)
+		return strings.HasSuffix(at, "h.md") || at == "s/f.md" && info.Mode().Perm()&0o400 == 0
+	}
+	w.hid = w.off != nil
+	switch at := w.at(); {
+	case w.hid:
+		w.must = true
+	case at == w.p:
+		w.saw, w.must, w.told = true, false, false
+	case waits(at):
+		w.told, w.must = true, w.must || w.saw
+	}
+}
+
 func (w *copyWalk) move(to string) {
 	from := w.at()
 	if info, err := os.Lstat(w.path("personal/" + filepath.Dir(to))); from == "" || from == to || err != nil || !info.IsDir() {
@@ -101,7 +121,6 @@ func (w *copyWalk) move(to string) {
 	err := os.Rename(w.path("personal/"+from), w.path("personal/"+to)) // (not where nobody can enter)
 	if w.say("mv %s %s: %v", from, to, err != nil); err == nil {
 		w.moves++
-		w.looked, w.anew = 0, false
 	}
 }
 
@@ -153,7 +172,7 @@ func (w *copyWalk) step(r *rand.Rand, ways []shutAway) (over bool) {
 		w.say("the Control Plane is there")
 	case k < 25:
 		w.starts++
-		w.anew = true
+		w.saw, w.must = false, w.told || w.hid
 		w.restart()
 		w.real()
 		w.say("start")
@@ -188,7 +207,7 @@ func TestReport28WalkOfAFileAndItsCopies(t *testing.T) {
 		t.Run(strconv.FormatUint(walk, 10), func(t *testing.T) {
 			t.Parallel()
 			r := rand.New(rand.NewPCG(walk, 28))
-			w := &copyWalk{row23: &row23{env: newEnv(t)}, p: []string{"q.md", "d/q.md"}[r.IntN(2)], copies: map[string]int{}, made: map[string]int{}}
+			w := &copyWalk{saw: true, row23: &row23{env: newEnv(t)}, p: []string{"q.md", "d/q.md"}[r.IntN(2)], copies: map[string]int{}, made: map[string]int{}}
 			w.plane.scopes = []*Scope{w.personal}
 			w.real()
 			w.wr("h.md", "WAITS\n")

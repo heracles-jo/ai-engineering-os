@@ -288,3 +288,224 @@ func TestReport28WhatItCosts(t *testing.T) {
 		}
 	}
 }
+
+// The record that was found at the start says that q.md was not put here yet. The Worker puts it there then, and it is
+// moved over a file that waits before a look has seen it. A file of the same content made before the start is no new name
+// of it: the record did not have the file at its name, so it does not say what has become of it.
+func TestReport28TheRecordSaysThatTheFileWasNeverHere(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("h.md", "WAITS\n")
+	r.peer("q.md", "Q\n")
+	r.looks(3)
+	aStep()
+	r.plane.publishErr = errors.New("nobody is there")
+	r.wr("x.md", "Q\n")
+	_ = r.once()
+	must23(t, os.Remove(r.path("personal/q.md")))
+	l := r.ledger(r.personal)
+	l.Unplaced = map[string]bool{"q.md": true}
+	must23(t, l.forged(r.recordsOf(r.personal)))
+	r.restart()
+	moved := ""
+	r.syncer.fault = func(step, _ string) error {
+		if moved == "" && !r.ledger(r.personal).Unplaced["q.md"] && fileHoldsOrNone(r.path("personal"), "q.md") == "Q\n" {
+			moved = step
+			r.mv("q.md", "h.md")
+		}
+		return nil
+	}
+	_ = r.once()
+	if r.syncer.fault = nil; moved == "" {
+		t.Fatalf("q.md was not put there; %s", r.statusLines())
+	}
+	r.plane.publishErr = nil
+	r.someLooks(8)
+	if r.removes("q.md") || !r.asks("q.md") {
+		t.Errorf("q.md is removed at the others: %v; asked about: %v (moved at %q); %s", r.removes("q.md"), r.asks("q.md"), moved, r.statusLines())
+	}
+}
+
+// movedAsItIsPut has one look, and moves d/q.md over h.md as soon as it holds text and the record has it so.
+func movedAsItIsPut(r *row23, text string) {
+	r.t.Helper()
+	moved := false
+	r.syncer.fault = func(string, string) error {
+		if !moved && r.ledger(r.personal).Files["d/q.md"] == hashOf(text) && fileHoldsOrNone(r.path("personal"), "d/q.md") == text {
+			moved = true
+			r.mv("d/q.md", "h.md")
+		}
+		return nil
+	}
+	_ = r.once()
+	if r.syncer.fault = nil; !moved {
+		r.t.Fatalf("d/q.md was not put there; %s", r.statusLines())
+	}
+}
+
+// What the record found at the start says of a name holds as long as no look since then failed to see it, and as long as
+// the file is the one of then; where the first look failed, of none. Each row makes x.md before the start, and moves the file of the name over one that waits
+// after it, at a time when no look has seen that file there.
+func TestReport28TheRecordOfTheStartIsNoLongerWhatIsThere(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, c := range []struct {
+		name  string
+		moves func(r *row23)
+	}{
+		{"its directory could not be entered since the start", func(r *row23) {
+			must23(r.t, os.Chmod(r.path("personal/d"), 0))
+			_ = r.once()
+			must23(r.t, os.Chmod(r.path("personal/d"), 0o755))
+			r.mv("d/q.md", "h.md")
+		}},
+		{"its directory could not be listed since the start", func(r *row23) {
+			must23(r.t, os.Chmod(r.path("personal/d"), 0o300))
+			_, _ = r.once(), r.once()
+			must23(r.t, os.Chmod(r.path("personal/d"), 0o755))
+			r.mv("d/q.md", "h.md")
+		}},
+		{"no look since the start could write down what it found", func(r *row23) {
+			r.wr("new.md", "NEW\n")
+			r.cannotWrite(2)
+			r.mv("d/q.md", "h.md")
+		}},
+		{"no look since the start came to its end", func(r *row23) {
+			r.syncer.fault = func(step, _ string) error {
+				if step == "read" {
+					return errors.New("cannot be read")
+				}
+				return nil
+			}
+			r.wr("new.md", "NEW\n")
+			for range 2 {
+				_ = r.once()
+			}
+			r.syncer.fault = nil
+			r.mv("d/q.md", "h.md")
+		}},
+		{"another PC removed it and put it there again", func(r *row23) {
+			_ = r.once()
+			r.peer()
+			r.looks(2)
+			r.peer("d/q.md", "Q\n")
+			movedAsItIsPut(r, "Q\n")
+		}},
+		{"another PC changed it, and the change was put there before anything else", func(r *row23) {
+			r.wr("x.md", "Q 2\n")
+			_ = r.once()
+			r.restart()
+			r.peer("d/q.md", "Q 2\n")
+			movedAsItIsPut(r, "Q 2\n")
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.wr("h.md", "WAITS\n")
+			r.peer("d/q.md", "Q\n")
+			r.looks(3)
+			t.Cleanup(func() { _ = os.Chmod(r.path("personal/d"), 0o755) })
+			aStep()
+			r.plane.publishErr = errors.New("nobody is there")
+			r.wr("x.md", "Q\n")
+			_ = r.once()
+			r.restart()
+			c.moves(r)
+			r.plane.publishErr = nil
+			r.someLooks(8)
+			if r.removes("d/q.md") || !r.asks("d/q.md") {
+				t.Errorf("d/q.md is removed at the others: %v; asked about: %v; %s", r.removes("d/q.md"), r.asks("d/q.md"), r.statusLines())
+			}
+		})
+	}
+}
+
+// A look that cannot see the name says nothing new of where its file is, whatever became of what waits: here the file is
+// where it was. So the status does not say that it was moved, and its user is asked nothing.
+func TestReport28NobodySeesAndNothingWasMoved(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, h := range shutAways(t) {
+		if !h.hides || h.p != "d/q.md" {
+			continue
+		}
+		for _, again := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s; another start: %v", h.name, again), func(t *testing.T) {
+				t.Parallel()
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				r.wr("h.md", "WAITS\n")
+				r.peer(h.p, "Q\n")
+				r.looks(3)
+				aStep()
+				must23(t, h.put(r))
+				saveByRename(t, r.path("personal/h.md"), "WAITS 2\n")
+				if again {
+					r.restart()
+				}
+				for range 4 {
+					_ = r.once()
+					if why := r.ledger(r.personal).Why[h.p]; MovedTo(why) != "" {
+						t.Fatalf("the status says of %s: %s", h.p, why)
+					}
+				}
+				must23(t, h.away(r))
+				r.someLooks(4)
+				if got := r.filesOf(r.personal)[h.p]; r.asks(h.p) || r.removes(h.p) || got != "Q\n" {
+					t.Errorf("asked about %s: %v; the others have %q; %s", h.p, r.asks(h.p), got, r.statusLines())
+				}
+			})
+		}
+	}
+}
+
+// What it costs that the record of the start says nothing of a name any more that the first look after it could not see, and
+// of none where that look failed: a file that was renamed while the Worker was off is asked about, once.
+func TestReport28WhatItCostsAfterTheStart(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	shut := func(r *row23, m os.FileMode) { must23(r.t, os.Chmod(r.path("personal/d"), m)) }
+	for _, c := range []struct {
+		name  string
+		asks  bool
+		first func(r *row23)
+	}{
+		{"the first look sees and ends", false, func(r *row23) { _ = r.once() }},
+		{"the first look cannot list the directory", true, func(r *row23) {
+			shut(r, 0o300)
+			_ = r.once()
+			shut(r, 0o755)
+		}},
+		{"the first look fails, and what waits was saved", true, func(r *row23) { r.cannotWrite(1) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r := &row23{env: newEnv(t)}
+			r.plane.scopes = []*Scope{r.personal}
+			r.wr("h.md", "WAITS\n")
+			r.peer("d/q.md", "Q\n")
+			r.looks(3)
+			t.Cleanup(func() { _ = os.Chmod(r.path("personal/d"), 0o755) })
+			aStep()
+			saveByRename(t, r.path("personal/h.md"), "WAITS 2\n")
+			r.mv("d/q.md", "n.md")
+			aStep()
+			r.restart()
+			c.first(r)
+			r.someLooks(8)
+			if got := r.asks("d/q.md"); got != c.asks || got == r.removes("d/q.md") {
+				t.Fatalf("asked about: %v, not %v; removed at the others: %v; %s", got, c.asks, r.removes("d/q.md"), r.statusLines())
+			}
+			if c.asks {
+				r.cmd("mine", "d/q.md")
+				r.looks(4)
+			}
+			if got := r.filesOf(r.personal); got["d/q.md"] != "" || got["n.md"] != "Q\n" || r.asks("d/q.md") {
+				t.Errorf("the others have %q; %s", got, r.statusLines())
+			}
+		})
+	}
+}

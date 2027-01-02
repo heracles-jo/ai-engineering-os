@@ -841,6 +841,11 @@ func (s *Syncer) follow(ctx context.Context, sc Scope, name string, keys map[str
 		if ahead {
 			s.last[sc.ID] = before
 		}
+		// A first look that did not come to its end leaves the files unseen, and the record of the start says
+		// nothing of what becomes of them after it (thereAtStart).
+		if past := s.last[sc.ID][everyName].past; past != nil && past.look == 0 {
+			past.there = nil
+		}
 	}()
 	// began is when the last survey of this look did: from then on the record is of what that found. reads and last are
 	// what the record said of its time just before.

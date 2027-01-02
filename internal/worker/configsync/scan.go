@@ -796,7 +796,7 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 		// That holds of a record which says that the file was at p. Of any other the file may have been gone before: said
 		// to be elsewhere (L27-1), or nobody could see the name (R28-M1). What was made in between is before that
 		// record too, and no file takes the removal along.
-		renamed := t.lastAt(p).id == "" && t.thereAtStart(p)
+		renamed := t.lastAt(p).id == "" && t.thereAtStart(p, l.Files[p])
 		var as []string
 		for q, sum := range lc.changes {
 			if renamed && sum == l.Files[p] && isNew(q) && t.madeBefore(q, came.born) {
@@ -884,7 +884,13 @@ func (t tree) survey(l *ledger) (lc local, changed bool, err error) {
 				asked[s.agreed.look] = true
 			}
 		}
-		t.last[everyName] = sighting{past: before.next(t.ids, shut, asked)}
+		now := before.next(t.ids, shut, asked)
+		now.there = maps.Clone(now.there) // (before stays as it is)
+		maps.DeleteFunc(now.there, func(p, sum string) bool {
+			_, conflicting := l.Conflicts[p]
+			return l.Files[p] != sum || found[p] == unsafe || untold[p] || l.Unplaced[p] || conflicting
+		})
+		t.last[everyName] = sighting{past: now}
 	}
 
 	if l.Drift != lc.drift || l.Pending != len(lc.changes) || l.Unsynced != len(lc.unsynced) || !sameText(l.Why, lc.unsynced) {
@@ -936,8 +942,9 @@ type past struct {
 	// written is the date of the record that this Worker found when it started: when the last survey began that was
 	// written down (writtenAt). since is that less the margin: what came later it may not tell of (touched, madeBefore).
 	written, since string
-	// there are the names at which that record had the file of the revision in its place (ledger.seenThere).
-	there map[string]bool
+	// there are the files of the revision that this record had in their places (ledger.seenThere), less each that became
+	// another in the revision since, or of which a survey could not tell: no Worker that starts later would say it of those.
+	there map[string]string
 	// dated is the date that a survey of this Worker gave the record last, zero for none. reads and last are what
 	// writtenAt said of the record then: where it says something else, another wrote it since, or the clock was set back.
 	dated, reads, last time.Time
@@ -1111,21 +1118,23 @@ func (t tree) lastAt(p string) sighting {
 	return last
 }
 
-// thereAtStart says that the record which this Worker found when it started had the file of p in its place.
-func (t tree) thereAtStart(p string) bool {
+// thereAtStart says that the record which this Worker found when it started had the file of p in its place, and that it
+// is the file of now, which has sum.
+func (t tree) thereAtStart(p, sum string) bool {
 	past := t.last[everyName].past
-	return past != nil && past.there[p]
+	return past != nil && sum != absent && past.there[p] == sum
 }
 
 // seenThere are the files of the revision of which the record has nothing else than that they are at their names: no
 // reason, whatever it is, for with each the last survey found something else there, or nothing, or could not tell. They
 // are counted so, and not by the reasons that speak against it, for that one more reason is on the safe side. (Of a change
 // that is on its way, a removal too, the record gives no reason. Had the file been where it waits then, it would.)
-func (l ledger) seenThere() map[string]bool {
-	in := map[string]bool{}
-	for p := range l.Files {
-		_, conflicting := l.Conflicts[p]
-		in[p] = l.Why[p] == "" && !l.Unplaced[p] && !conflicting
+func (l ledger) seenThere() map[string]string {
+	in := map[string]string{}
+	for p, sum := range l.Files {
+		if _, conflicting := l.Conflicts[p]; l.Why[p] == "" && !l.Unplaced[p] && !conflicting {
+			in[p] = sum
+		}
 	}
 	return in
 }
