@@ -313,6 +313,58 @@ func besides29(walk uint64) []step29 {
 	return steps
 }
 
+// copies29 are the steps of a walk of TestWalkOfNamesInEveryCase: those of besides29, and in every third walk a scene besides.
+// Q! is moved to where it waits, and while looks come by that may reach nobody, something at its old name keeps them from
+// seeing it; a copy is made of it, before or after; and the Worker is started again (R28-M1 in round 28: no walk came to
+// that, and the judge took a removal that went with a copy for one that went with the file). The scene comes of numbers
+// of its own too: what besides29 gives for a walk, which others name, is what it was.
+func copies29(walk uint64) []step29 {
+	steps, r := besides29(walk), rand.New(rand.NewPCG(walk, 27))
+	if r.IntN(3) > 0 {
+		return steps
+	}
+	var out []step29
+	is := func(do, a, b string, n int) {
+		if r.IntN(12) > 0 { // any of them may be left out
+			out = append(out, step29{do, a, b, n})
+		}
+	}
+	looks := func(n int) {
+		for range n {
+			is("look", "", "", 0)
+		}
+	}
+	first := r.IntN(3) == 0
+	if looks(1); first {
+		is("copy", "", "", 0)
+	}
+	is("mv", "Q!", []string{"h.md", "H.md", "d/h.md", "k.md", "m/s.md"}[r.IntN(5)], 0)
+	if r.IntN(3) > 0 {
+		is("hides", "", "", []int{0, 0o300}[r.IntN(2)])
+	} else {
+		is("put", "q.md", "bin", 0)
+	}
+	if !first {
+		is("copy", "", "", 0)
+	}
+	if r.IntN(3) > 0 {
+		is("away", "", "", 0)
+	}
+	looks(1 + r.IntN(3))
+	if r.IntN(2) == 0 {
+		is("shows", "", "", 0)
+	}
+	is("restart", "", "", 0)
+	if r.IntN(2) == 0 {
+		looks(1)
+	}
+	is("shows", "", "", 0)
+	is("rm", "q.md", "", 0)
+	is("back", "", "", 0)
+	looks(2)
+	return slices.Insert(steps, 1+r.IntN(len(steps)), out...)
+}
+
 type walk29 struct {
 	*env
 	log     []string
@@ -360,6 +412,9 @@ type walk29 struct {
 	before            record29          // the record as the last 'add' found it
 	dark              map[uint64]string // what the files hold that cannot be read
 	owed              map[string]uint64 // the files with more than one name, and a command was stopped
+	copies            map[string]copy29 // those of Q!
+	hid               bool              // something that nobody can see into is at q.md
+	moved29, started  int               // how often Q! was moved, and the Worker was started
 	// what each survey found, all of it, by its number (remembers)
 	whole29 map[int]map[string]fileStamp
 	// how long a look may take before the pipes are opened, a step three times that: longer than any takes
@@ -448,6 +503,7 @@ const (
 	underFile    = "q.md goes alone: a directory of the new name was a file of the revision already, by any case"
 	underLate    = "q.md goes alone: a directory of the new name is a file of the revision since, by any case"
 	besideOwn    = "q.md goes alone: another new file or directory of this PC has the new name, or that of a directory above it, in another case"
+	copyBefore   = "q.md goes with a copy of it that was made before it was moved, and was not sent when the Worker was started"   // ADR-037, (e): owner decision 46, 4
 	letFile      = "a file at the name of a directory was moved out, as --mine says, and came back"                                // limit 42
 	as38         = "a file that waited has a wholly different name"                                                                // held: decision 38, 2 (1)
 	conflict38   = as38 + ", from one in conflict"                                                                                 // ADR-037, 20 (1): what is moved to an empty name goes out by it
@@ -463,7 +519,7 @@ const (
 // the table of that decision. It accepts them for a time: in the isolated environment of decision 39 alone, in the words of the
 // table alone, until P2. They are limits still, and no walk that has one is counted as a pass: it says so, and is passed over
 // (limited). The judge sees the rest of it all the same.
-var open29 = append([]string{letBoth, letCase, letIn, letTwo, letFile, linkDir}, openItem20...)
+var open29 = append([]string{letBoth, letCase, letIn, letTwo, letFile, linkDir, copyBefore}, openItem20...)
 
 // by46 is the number in the table of owner decision 46.
 func by46(what string) int {
@@ -472,6 +528,8 @@ func by46(what string) int {
 		return 5
 	case what == linkDir:
 		return 7
+	case what == copyBefore:
+		return 4
 	}
 	return 6
 }
@@ -714,8 +772,18 @@ func (w *walk29) as(p string, names map[string]string) string {
 
 func own29(p string) bool { return strings.HasPrefix(p, ".aeos") }
 
+// copy29 is a copy of Q!: after how many of its moves and of the starts it was made, and whether the other PCs have it.
+type copy29 struct {
+	moves, starts int
+	sent          bool
+}
+
+// at is where the text is; a copy of it is not it.
 func (w *walk29) at(text string) (out []string) {
 	for p, holds := range w.disk() {
+		if _, copied := w.copies[p]; copied && text == "Q!" {
+			continue
+		}
 		if strings.Contains(holds, text) && !own29(p) {
 			out = append(out, p)
 		}
@@ -785,10 +853,22 @@ func (w *walk29) judge(ended bool) {
 		}
 		_, still := files["q.md"] // another file that its user put there: an ordinary save, and no removal
 		at := w.at("Q!")
-		if alone := !still && !w.free["Q!"] && !w.gone["Q!"] && !slices.ContainsFunc(slices.Collect(maps.Values(files)), func(c string) bool { return strings.Contains(c, "Q!") }) && strings.Contains(w.rev["q.md"], "Q!"); alone && len(at) > 0 {
+		goes, before := false, false // it went with the removal; a copy did that was there before it was moved, and not sent at a start since
+		for p, c := range files {
+			if is, copied := w.copies[p]; copied {
+				before = before || !is.sent && is.moves < w.moved29 && is.starts < w.started
+				is.sent = true
+				w.copies[p] = is
+			} else {
+				goes = goes || strings.Contains(c, "Q!")
+			}
+		}
+		if alone := !still && !w.free["Q!"] && !w.gone["Q!"] && !goes && strings.Contains(w.rev["q.md"], "Q!"); alone && len(at) > 0 {
 			switch as := w.item20(at); {
 			case as == itemConflict || as == itemDark || as != "" && !w.moved && (!w.plain || as == itemDir || as == itemFile || slices.Contains(openItem20, as)):
 				w.counts[as]++
+			case w.moved && before:
+				w.counts[copyBefore]++
 			case w.moved:
 				w.wrong("removed", "q.md went from the other PCs, and is at %v", at)
 			case w.back:
@@ -1310,6 +1390,9 @@ func (w *walk29) does(s step29) {
 				s.b = to[0]
 			}
 			w.say("mv %s %s", from, s.b)
+			if s.a == "Q!" {
+				w.moved29++
+			}
 			w.that = from
 			before := w.renamed[s.a]
 			if delete(w.renamed, s.a); s.a != "Q!" {
@@ -1550,7 +1633,33 @@ func (w *walk29) does(s step29) {
 		w.say("revision %q", files)
 	case "look":
 		w.look(s.a, s.n)
+	case "copy": // of the file that the revision has
+		if c := w.rev["q.md"]; strings.Contains(c, "Q!") {
+			w.n++
+			p := fmt.Sprintf("copy%d.md", w.n)
+			aStep() // (the record gives it a time, and so does what comes after)
+			if w.copies == nil {
+				w.copies = map[string]copy29{}
+			}
+			w.copies[p] = copy29{moves: w.moved29, starts: w.started}
+			w.write("personal/"+p, c)
+			aStep()
+			w.say("write %q to %s", c, p)
+		}
+	case "hides": // what nobody can see into is at the old name
+		if os.Mkdir(in("q.md"), fs.FileMode(s.n)) == nil {
+			w.hid = true
+			w.say("mkdir -m %o q.md", s.n)
+		}
+	case "shows":
+		w.shows()
+	case "away", "back": // the Control Plane
+		if w.plane.publishErr = nil; s.do == "away" {
+			w.plane.publishErr = errors.New("nobody is there")
+		}
+		w.say("the Control Plane is %s", s.do)
 	case "restart":
+		w.started++
 		w.restart()
 		w.say("restart")
 		w.starts()
@@ -1839,8 +1948,18 @@ func (w *walk29) clears(d string) {
 
 // ends opens everything, lets the Worker look, and takes away what kept a text from going
 // out; then its user answers whatever the status asks.
+// shows takes away the directory that hides put at q.md.
+func (w *walk29) shows() {
+	if info, err := os.Lstat(w.path("personal/q.md")); err == nil && info.IsDir() && w.hid && os.Chmod(w.path("personal/q.md"), 0o755) == nil {
+		w.hid = false
+		w.say("rmdir q.md: %v", os.Remove(w.path("personal/q.md")))
+	}
+}
+
 func (w *walk29) ends() {
 	w.t.Helper()
+	w.shows()
+	w.plane.publishErr = nil
 	for _, d := range dirs29 {
 		w.clears(d)
 		_ = os.Chmod(w.path("personal/"+d), 0o755)
@@ -2127,7 +2246,7 @@ func start29(t *testing.T, m bool) (w *walk29) {
 	w = &walk29{env: newEnv(t), waits: map[string]bool{"S1!": true, "S2!": true}, free: map[string]bool{}, gone: map[string]bool{}, near: map[string]string{}, links: map[string]string{}, linkDir: map[string]bool{}, renamed: map[string]name29{}, safe: map[string]bool{"Q!\n": true, "k\n": true, "dk\n": true, "z\n": true}, whole: map[string]bool{}, asked: map[string]bool{}, answered: map[string]bool{}, counts: map[string]int{}, dark: map[uint64]string{}, one: insensitive(t), patience: time.Minute}
 	w.plane.scopes = []*Scope{w.personal}
 	t.Cleanup(func() {
-		for _, d := range dirs29 {
+		for _, d := range append([]string{"q.md"}, dirs29...) {
 			_ = os.Chmod(w.path("personal/"+d), 0o755)
 		}
 	})
@@ -2167,7 +2286,7 @@ func TestWalkOfNamesInEveryCase(t *testing.T) {
 	for walk := from; walk < from+uint64(count); walk++ {
 		t.Run(strconv.FormatUint(walk, 10), func(t *testing.T) {
 			t.Parallel()
-			steps := besides29(walk)
+			steps := copies29(walk)
 			w := run29(t, steps)
 			for _, k := range slices.Sorted(maps.Keys(w.counts)) {
 				t.Logf("COUNT %s: %d", k, w.counts[k])
