@@ -21,22 +21,23 @@ import (
 // that was made before the file was moved to where it is, and that was not sent when the Worker was started again. The Worker
 // does better than that, and is held to it as well (rule 10 of ADR-037): no look since the start may have seen the file at
 // its name, and none since it was there last may have been unable to tell what is there; nor may one before the start have
-// found the file where it waits.
+// found it gone. And the copy was there before the file left its name for the last time.
 type copyWalk struct {
 	*row23
 	p      string // the file's name in the revision
 	file   uint64 // its number
 	n      int
-	moves  int            // how often it was moved
-	copies map[string]int // the copies, and how many moves had been made by then
-	starts int            // how many starts there were
-	made   map[string]int
+	moves  int             // how often it was moved
+	copies map[string]int  // the copies, and how many moves had been made by then
+	starts int             // how many starts there were
+	made   map[string]int  // the starts there had been by then
+	home   map[string]bool // whether the file has left its name since
 	log    []string
 	off    func() error
 	let    int
 	saw    bool // a look since the last start saw the file at its name, and nothing hid it
 	hid    bool // the last look could not tell what is at its name
-	told   bool // a look since then found it where it waits
+	told   bool // a look since then found it gone from there
 	must   bool // the Worker has to ask, whatever copies there are
 }
 
@@ -83,7 +84,7 @@ func (w *copyWalk) look() (over bool) {
 		}
 		if at := w.at(); at != "" && files[at] == "" {
 			for c, moves := range w.copies {
-				if files[c] != "" && moves < w.moves && w.made[c] < w.starts && !w.saw && !w.must {
+				if files[c] != "" && moves < w.moves && w.home[c] && w.made[c] < w.starts && !w.saw && !w.must {
 					w.let++
 					return true
 				}
@@ -108,8 +109,8 @@ func (w *copyWalk) sees() {
 		w.must = true
 	case at == w.p:
 		w.saw, w.must, w.told = true, false, false
-	case waits(at):
-		w.told, w.must = true, w.must || w.saw
+	default:
+		w.told, w.must = true, w.must || w.saw && waits(at)
 	}
 }
 
@@ -121,6 +122,11 @@ func (w *copyWalk) move(to string) {
 	err := os.Rename(w.path("personal/"+from), w.path("personal/"+to)) // (not where nobody can enter)
 	if w.say("mv %s %s: %v", from, to, err != nil); err == nil {
 		w.moves++
+		if from == w.p {
+			for c := range w.copies {
+				w.home[c] = true
+			}
+		}
 	}
 }
 
@@ -141,7 +147,7 @@ func (w *copyWalk) step(r *rand.Rand, ways []shutAway) (over bool) {
 		aStep()
 		w.wr(name, "Q\n")
 		aStep()
-		w.copies[name], w.made[name] = w.moves, w.starts
+		w.copies[name], w.made[name], w.home[name] = w.moves, w.starts, false
 		w.say("cp %s", name)
 	case k < 14:
 		if h := ways[r.IntN(len(ways))]; w.off == nil {
@@ -207,7 +213,7 @@ func TestReport28WalkOfAFileAndItsCopies(t *testing.T) {
 		t.Run(strconv.FormatUint(walk, 10), func(t *testing.T) {
 			t.Parallel()
 			r := rand.New(rand.NewPCG(walk, 28))
-			w := &copyWalk{saw: true, row23: &row23{env: newEnv(t)}, p: []string{"q.md", "d/q.md"}[r.IntN(2)], copies: map[string]int{}, made: map[string]int{}}
+			w := &copyWalk{saw: true, row23: &row23{env: newEnv(t)}, p: []string{"q.md", "d/q.md"}[r.IntN(2)], copies: map[string]int{}, made: map[string]int{}, home: map[string]bool{}}
 			w.plane.scopes = []*Scope{w.personal}
 			w.real()
 			w.wr("h.md", "WAITS\n")
