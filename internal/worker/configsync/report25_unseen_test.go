@@ -381,8 +381,10 @@ func TestEveryWayANameComesToBeOfTheRevisionUnseen(t *testing.T) {
 					// to go by. It is a price as well, and as short as the rest of that look: limit 29 of ADR-037.
 					want = unseenAsks
 				}
-				if way.name == shutSince && what.to == "" {
-					// The file was in it at the last look that could tell, before the start: what waits may be it.
+				if way.name == shutSince && what.to != "h.md" {
+					// The file was in it at the last look that could tell, before the start: what waits may be it. (One at a
+					// new name that is as old may be a copy made before. It went as the rename that it is until the record of
+					// the start was no longer believed of what no look since could see: rule 10 and limit 29 of ADR-037.)
 					want = unseenAsks
 				}
 				if strings.HasPrefix(way.name, theFirstLook) && what.to == "k.md" {
