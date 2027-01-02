@@ -498,10 +498,11 @@ func describeChanges(out io.Writer, scopes []configsync.ScopeStatus) {
 			} else if at := configsync.MovedTo(why); at != "" {
 				// What is known, and no more: the user may have moved the file (ADR-037).
 				rule := configsync.RuleOf(why)
-				why = fmt.Sprintf("the file that was at this name may now be at or in %s, which waits or cannot be listed: it is removed on the other PCs only together with a new file that holds the same, or when you say so", at)
+				// (What the record said before the Worker was started, and what is asked about, no new name takes along.)
+				why = fmt.Sprintf("the file that was at this name may now be at or in %s, which waits or cannot be listed: it is removed on the other PCs only when you say so", at)
 				if _, waits := uncertain[p]; waits {
 					why += ". What is put here now waits for that word too"
-				} else if rule == "" {
+				} else if why += ", or together with its new name if it was renamed while the Worker was off"; rule == "" {
 					why += ". If something is here now, it is sent as ever, where the rules take it"
 				}
 				switch rule { // first: it is what the user can put right
