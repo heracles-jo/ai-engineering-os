@@ -1125,16 +1125,23 @@ func (t tree) thereAtStart(p, sum string) bool {
 	return past != nil && sum != absent && past.there[p] == sum
 }
 
-// seenThere are the files of the revision of which the record has nothing else than that they are at their names: no
-// reason, whatever it is, for with each the last survey found something else there, or nothing, or could not tell. They
-// are counted so, and not by the reasons that speak against it, for that one more reason is on the safe side. (Of a change
-// that is on its way, a removal too, the record gives no reason. Had the file been where it waits then, it would.)
+// seenThere are the files of the revision of which the record says that they were in their places: it has no reason for
+// them, whatever it is, for with each the last survey found something else there, or nothing, or could not tell. They are
+// counted so, and not by the reasons that speak against it, for that one more reason is on the safe side. Of a change that
+// is on its way, a removal too, the record gives no reason. But it has the number of the files that differed (Drift), of
+// the same survey: where that is more than those with a reason, one of the others was not in its place either, nobody can
+// say which, and none is said to have been.
 func (l ledger) seenThere() map[string]string {
-	in := map[string]string{}
+	in, differed := map[string]string{}, l.Drift
 	for p, sum := range l.Files {
-		if _, conflicting := l.Conflicts[p]; l.Why[p] == "" && !l.Unplaced[p] && !conflicting {
+		if l.Why[p] != "" {
+			differed--
+		} else if _, conflicting := l.Conflicts[p]; !l.Unplaced[p] && !conflicting {
 			in[p] = sum
 		}
+	}
+	if differed > 0 {
+		return nil
 	}
 	return in
 }

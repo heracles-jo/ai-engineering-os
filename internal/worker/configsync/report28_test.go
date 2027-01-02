@@ -210,7 +210,7 @@ func TestReport28WhatItCosts(t *testing.T) {
 			must23(r.t, os.Mkdir(r.path("personal/s"), 0))
 			r.looks(2)
 		}},
-		{name: "a file waits for a decision, and holds the same", cut: 1, was: func(r *row23) {
+		{name: "a file waits for a decision, and holds the same", asks: 1, cut: 1, was: func(r *row23) {
 			r.wr("u.md", "Q\n")
 			mark(r, r.ledger(r.personal).Files["q.md"])
 			r.looks(2)
@@ -219,6 +219,20 @@ func TestReport28WhatItCosts(t *testing.T) {
 			r.wr("u.md", "U 2\n")
 			mark(r, r.ledger(r.personal).Files["z.md"])
 			r.looks(2)
+		}},
+		{name: "a file waits and was saved while it was off, and another save is not sent yet", asks: 1, cut: 1, waits: true, was: func(r *row23) {
+			r.wr("u.md", "U 2\n")
+			_, _ = r.once(), r.once()
+			saveByRename(r.t, r.path("personal/h.md"), "WAITS 2\n")
+		}},
+		{name: "the same, and the other file is in question instead", asks: 1, cut: 1, waits: true, was: func(r *row23) {
+			r.wr("u.md", "U 2\n")
+			mark(r, r.ledger(r.personal).Files["z.md"])
+			r.looks(2)
+			saveByRename(r.t, r.path("personal/h.md"), "WAITS 2\n")
+		}},
+		{name: "the same, and no other file differs", cut: 1, waits: true, was: func(r *row23) {
+			saveByRename(r.t, r.path("personal/h.md"), "WAITS 2\n")
 		}},
 		{name: "a file waits, and no look has come by since a command had it wait", cut: 1, waits: true, was: func(r *row23) {
 			forged(r, func(l *ledger) { delete(l.Why, "h.md") })
@@ -507,5 +521,80 @@ func TestReport28WhatItCostsAfterTheStart(t *testing.T) {
 				t.Errorf("the others have %q; %s", got, r.statusLines())
 			}
 		})
+	}
+}
+
+// A rename is on its way when the Worker is stopped, and a copy of the file was made after it. The record gives no reason
+// for the old name then, as if the file were there. Before the first look the new name becomes one that waits: the
+// directory it is in can no longer be listed, or the file is moved over one that waits.
+func TestReport28TheRecordIsOfARenameOnItsWay(t *testing.T) {
+	t.Parallel()
+	mayListAll(t)
+	for _, c := range []struct {
+		name, to string
+		then     func(r *row23)
+	}{
+		{"nobody can list the directory any more", "s/f.md", func(r *row23) { must23(r.t, os.Chmod(r.path("personal/s"), 0o300)) }},
+		{"it is moved on over what waits", "n.md", func(r *row23) { r.mv("n.md", "h.md") }},
+	} {
+		for _, looks := range []int{1, 3} {
+			t.Run(fmt.Sprintf("%s; %d looks", c.name, looks), func(t *testing.T) {
+				t.Parallel()
+				r := &row23{env: newEnv(t)}
+				r.plane.scopes = []*Scope{r.personal}
+				r.wr("h.md", "WAITS\n")
+				r.mkdir("s")
+				r.peer("q.md", "Q\n")
+				r.looks(3)
+				t.Cleanup(func() { _ = os.Chmod(r.path("personal/s"), 0o755) })
+				aStep()
+				r.plane.publishErr = errors.New("nobody is there")
+				r.mv("q.md", c.to)
+				aStep()
+				r.wr("x.md", "Q\n")
+				aStep()
+				for range looks {
+					_ = r.once()
+				}
+				c.then(r)
+				r.restart()
+				r.plane.publishErr = nil
+				r.someLooks(8)
+				if r.removes("q.md") || !r.asks("q.md") {
+					t.Errorf("q.md is removed at the others: %v; asked about: %v; %s", r.removes("q.md"), r.asks("q.md"), r.statusLines())
+				}
+			})
+		}
+	}
+}
+
+// The same, and a revision comes to be written down before the Worker is stopped, and no look after it: it has a file at
+// the name of one that is held. The record has a reason for that one, which the last look did not count as it found it.
+func TestReport28ARevisionComesWhileARenameIsOnItsWay(t *testing.T) {
+	t.Parallel()
+	r := &row23{env: newEnv(t)}
+	r.plane.scopes = []*Scope{r.personal}
+	r.wr("h.md", "WAITS\n")
+	r.wr("k.md", "WAITS TOO\n")
+	r.peer("q.md", "Q\n")
+	r.looks(3)
+	aStep()
+	r.plane.publishErr = errors.New("nobody is there")
+	r.mv("q.md", "n.md")
+	aStep()
+	r.wr("x.md", "Q\n")
+	aStep()
+	_, _ = r.once(), r.once()
+	r.peer("q.md", "Q\n", "k.md", "K\n")
+	r.failsAfterItPut()
+	if l := r.ledger(r.personal); l.Files["k.md"] == "" || l.Why["k.md"] == "" {
+		t.Fatalf("no revision with k.md was written down before a look: %v, %v", l.Files, l.Why)
+	}
+	r.mv("n.md", "h.md")
+	r.restart()
+	r.plane.publishErr = nil
+	r.someLooks(8)
+	if r.removes("q.md") || !r.asks("q.md") {
+		t.Errorf("q.md is removed at the others: %v; asked about: %v; %s", r.removes("q.md"), r.asks("q.md"), r.statusLines())
 	}
 }

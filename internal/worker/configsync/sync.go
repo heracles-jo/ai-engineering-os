@@ -2400,6 +2400,9 @@ func (s *Syncer) apply(ctx context.Context, dir string, t tree, r repo, l *ledge
 	for path, f := range files {
 		next.Files[path] = f.sha256
 		blobOf[f.sha256] = f.blob
+		if _, was := l.Files[path]; !was && next.Why[path] != "" {
+			next.Drift++ // the record has a reason for it, and did not count it as a file of the revision (seenThere)
+		}
 	}
 	own := l.Kind == "user"
 	took, err := s.accepted(ctx, r, *l, head)
