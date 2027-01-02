@@ -219,7 +219,7 @@ func TestReplacedWhileTheWorkerReads(t *testing.T) {
 // connect again at once without end. After a few streams in a row that
 // ended so before a heartbeat was answered, it waits, and says why.
 func TestAnnouncementsThatComeAndGo(t *testing.T) {
-	alternating(t, nil, 4)
+	alternating(t, nil, 4, time.Minute)
 }
 
 // alternating has a gateway announce a next certificate on every other
@@ -229,11 +229,21 @@ func TestAnnouncementsThatComeAndGo(t *testing.T) {
 // seen is the event itself, not a count in a window of time (the fourth
 // review's B timing table). With quick == 0 it must open streams without
 // waiting, eight of them, and say no wait.
-func alternating(t *testing.T, extra func(attempt int, stream serverStream) error, quick int) {
+//
+// A Worker ends a stream on which nothing was answered for two beats, from
+// before it dials, and waits then: that minute. Nothing here is about that,
+// so beat is a minute where no stream needs a heartbeat, and else long enough
+// for a busy host. (With the 100 ms of the other tests one stream of more than
+// 200 ms was a Worker that waits, and the test red: run 53060511062.) The
+// third stream is answered as late as on such a host.
+func alternating(t *testing.T, extra func(attempt int, stream serverStream) error, quick int, beat time.Duration) {
 	t.Helper()
 	p, script := startUpdateScript(t, nil)
 	other := "sha256:" + strings.Repeat("d", 64)
 	script.serve = func(attempt int, stream serverStream, _ *workerv1.Hello) error {
+		if attempt == 3 {
+			time.Sleep(3 * testInterval)
+		}
 		if err := stream.Send(ctlAck(helloSeq)); err != nil {
 			return err
 		}
@@ -252,10 +262,12 @@ func alternating(t *testing.T, extra func(attempt int, stream serverStream) erro
 		return script.answer(stream, nil)
 	}
 	dir := p.enroll()
-	r := start(t, dir, func(o *RunOptions) { o.MinBackoff, o.MaxBackoff = time.Minute, time.Minute })
+	r := start(t, dir, func(o *RunOptions) {
+		o.HeartbeatInterval, o.MinBackoff, o.MaxBackoff = beat, time.Minute, time.Minute
+	})
 	const said = "keeps changing before the gateway answers a heartbeat"
 	if quick == 0 {
-		waitFor(t, "eight streams", func() bool { hellos, _, _ := script.snapshot(); return len(hellos) >= 8 })
+		waitLong(t, r, 30*time.Second, "eight streams", func() bool { hellos, _, _ := script.snapshot(); return len(hellos) >= 8 })
 		r.stillRunning()
 		r.stop()
 		if strings.Contains(r.logs.String(), said) {
@@ -263,7 +275,7 @@ func alternating(t *testing.T, extra func(attempt int, stream serverStream) erro
 		}
 		return
 	}
-	waitFor(t, "the wait to be said", func() bool { return strings.Contains(r.logs.String(), said) })
+	waitLong(t, r, 30*time.Second, "the wait to be said", func() bool { return strings.Contains(r.logs.String(), said) })
 	r.stillRunning()
 	r.stop()
 	if hellos, _, _ := script.snapshot(); len(hellos) != quick {
@@ -284,7 +296,7 @@ func TestAnnouncementsAfterProgress(t *testing.T) {
 			return err
 		}
 		return stream.Send(ctlAck(msg.GetSeq()))
-	}, 0)
+	}, 0, time.Second)
 }
 
 // B-M8 of the third review: a key store that cannot decode what it holds

@@ -102,7 +102,7 @@ func newRootCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				describeConfig(cmd.OutOrStdout(), scopes)
+				describeConfig(cmd.OutOrStdout(), askFileSystems(cmd, stateDir, scopes))
 				return nil
 			},
 		},
@@ -165,6 +165,29 @@ func transportFlag(cmd *cobra.Command, value *string) {
 	cmd.Flags().StringVar(value, "transport", "auto", "gateway transport: auto (gRPC first, WSS fallback), grpc or wss")
 }
 
+// askFileSystems adds to scopes which of them the Worker refuses for the
+// file system of their directory. Where that could not be asked the status
+// says why (notAsked) and goes on with what it read.
+func askFileSystems(cmd *cobra.Command, stateDir string, scopes []configsync.ScopeStatus) []configsync.ScopeStatus {
+	asked, err := configsync.AskFileSystems(cmd.Context(), stateDir, scopes)
+	if err != nil {
+		fmt.Fprint(cmd.OutOrStdout(), notAsked(err))
+		return scopes
+	}
+	return asked
+}
+
+// notAsked says that the file systems were not asked, for err: a Worker held
+// the lock of the state directory all the while, or what the Worker stored
+// there could not be read.
+func notAsked(err error) string {
+	why := "the Worker is at work"
+	if !errors.Is(err, configsync.ErrBusy) {
+		why = "what the Worker stored could not be read: " + err.Error()
+	}
+	return "Configuration: whether the file system of the sync directory can be synced was not asked this time (" + why + "); run the command again\n"
+}
+
 func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {
 	if len(scopes) == 0 {
 		fmt.Fprintln(out, "Configuration: nothing applied yet (run with --sync-dir to follow it)")
@@ -191,6 +214,9 @@ func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {
 		if n := len(sc.Unsynced); n > 0 {
 			line += fmt.Sprintf(", %d not sent", n)
 		}
+		if n := len(sc.Kept); n > 0 {
+			line += fmt.Sprintf(", %d kept aside ('config status' says where)", n)
+		}
 		if sc.ProposalRefused != "" {
 			line += fmt.Sprintf("; the changes were refused (%s)", sc.ProposalRefused)
 		}
@@ -198,6 +224,35 @@ func describeConfig(out io.Writer, scopes []configsync.ScopeStatus) {
 			line += fmt.Sprintf("; the newest revision was refused (%s)", sc.RefusedReason)
 		}
 		fmt.Fprintln(out, line)
+		if sc.Unsupported != nil {
+			// The Worker does nothing in this scope: what the line above
+			// says is of before it found that out.
+			fmt.Fprintf(out, "Configuration, %s scope: NOT SYNCED. %s\n", sc.Name, sc.Unsupported.Error())
+		}
+		if sc.NoDirectory != "" {
+			// As above: what the first line says is of before.
+			fmt.Fprintf(out, "Configuration, %s scope: NOT SYNCED. %s\n", sc.Name, sc.NoDirectory)
+		}
+		if sc.MarkUnread != "" {
+			fmt.Fprintf(out, "Configuration, %s scope: WAITS. %s\n", sc.Name, strings.TrimPrefix(sc.MarkUnread, "configsync: "))
+		}
+		if sc.Waiting != "" {
+			// The Worker does nothing in this scope until a person ends
+			// what waits: why, and where the way out is written.
+			fmt.Fprintf(out, "Configuration, %s scope: RECOVERY WAITS. %s\n", sc.Name, strings.TrimPrefix(sc.Waiting, "configsync: "))
+		}
+		if sc.Unasked {
+			// No answer is no permission: the Worker and the commands do
+			// nothing in this scope until the file system answers.
+			why := ""
+			if sc.UnaskedTime {
+				why = " What failed is asking when a file was made (its birth time); that is not a file system that has none."
+			}
+			if sc.NoWorkspace != "" {
+				why = " " + strings.ToUpper(sc.NoWorkspace[:1]) + sc.NoWorkspace[1:] + "."
+			}
+			fmt.Fprintf(out, "Configuration, %s scope: the file system of its directory could not be asked whether it can be synced.%s Until it answers, the Worker and the commands do nothing there: nothing is applied, published or removed. Run the command again; if it stays so, see the Worker's log (the directory may not be writable, or the disk fails).\n", sc.Name, why)
+		}
 	}
 }
 

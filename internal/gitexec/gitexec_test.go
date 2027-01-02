@@ -3,13 +3,13 @@ package gitexec
 import (
 	"context"
 	"errors"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // A git command that fails repeats what git wrote, and git repeats what it
@@ -40,9 +40,7 @@ func TestAFailureHasACauseForTheLog(t *testing.T) {
 func fails(t *testing.T, script string) (*Error, bool, error) {
 	t.Helper()
 	g := Git{Path: filepath.Join(t.TempDir(), "git")}
-	if err := os.WriteFile(g.Path, []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, g.Path, "#!/bin/sh\n"+script+"\n")
 	if err := exec.Command(g.Path).Run(); err != nil && !errors.As(err, new(*exec.ExitError)) {
 		t.Skip("this system runs no script")
 	}

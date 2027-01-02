@@ -50,10 +50,13 @@ func (s *streams) Publish(ctx context.Context, scopeID, parentID string, bundle 
 // another can be there.
 func (s *streams) connect(lives time.Duration) {
 	s.e.t.Helper()
-	syncer, err := New(Options{StateDir: s.e.stateDir, SyncDir: s.e.syncDir, TenantID: s.tenant, Source: s, Unpublished: s.remember})
+	syncer, err := New(Options{StateDir: s.e.stateDir, SyncDir: s.e.syncDir, TenantID: s.tenant, Source: s, Interval: eightSeconds, Unpublished: s.remember})
 	if err != nil {
 		s.e.t.Fatal(err)
 	}
+	// A file that is put is waited for as a removal is: how long that takes is no
+	// matter of the waits here.
+	syncer.timing.unsure = syncer.timing.quiet
 	n := len(s.looks)
 	s.looks = append(s.looks, nil)
 	syncer.begun = func(at time.Time) { s.looks[n] = append(s.looks[n], at.Sub(s.began)) }
@@ -77,7 +80,7 @@ func TestTheWaitGoesOnOverTheNextConnection(t *testing.T) {
 	t.Parallel()
 	const (
 		s     = time.Second
-		wait  = DefaultInterval * 4 / 5
+		wait  = eightSeconds * 4 / 5
 		first = 2 * s // the look that finds the change, and the one that sends it
 	)
 	forGood := time.Hour
@@ -161,7 +164,7 @@ func TestThreeLostConnectionsKeepAChangeForThreeWaits(t *testing.T) {
 		for range 4 {
 			p.connect(30 * time.Second)
 		}
-		const wait = DefaultInterval * 4 / 5
+		const wait = eightSeconds * 4 / 5
 		if want := []time.Duration{2 * time.Second, 2*time.Second + wait, 2*time.Second + 2*wait, 2*time.Second + 3*wait}; !slices.Equal(p.tries, want) {
 			t.Errorf("tried at %v, not at %v", p.tries, want)
 		}
@@ -180,10 +183,10 @@ func TestTheLongestWaitGoesOnOverTheNextConnection(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		const (
-			least = DefaultInterval * 4 / 5
+			least = eightSeconds * 4 / 5
 			fault = 62 // tries on the first connection
 		)
-		most := spread(DefaultInterval, math.Nextafter(1, 0))
+		most := spread(eightSeconds, math.Nextafter(1, 0))
 		p := overStreams(t)
 		// How long after the last try of a connection it is lost.
 		lost := []time.Duration{0, time.Minute, slowestRetry - 5*time.Second, slowestRetry - 2*time.Second}
@@ -258,11 +261,11 @@ func TestAWaitThatEndsForNothingCallsForNoLook(t *testing.T) {
 		p.away = time.Since(p.began) + 4*time.Second
 		p.connect(5 * time.Minute)
 		looks := p.looks[1]
-		if len(looks) < 30 || looks[2] != p.tries[0]+DefaultInterval*4/5 {
+		if len(looks) < 30 || looks[2] != p.tries[0]+eightSeconds*4/5 {
 			t.Fatalf("tried at %v, looked at %v", p.tries, looks)
 		}
 		for i := 3; i < len(looks); i++ {
-			if gap := looks[i] - looks[i-1]; gap < DefaultInterval*4/5 {
+			if gap := looks[i] - looks[i-1]; gap < eightSeconds*4/5 {
 				t.Errorf("look %d comes %s after the one before", i+1, gap)
 			}
 		}

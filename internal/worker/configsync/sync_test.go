@@ -23,6 +23,7 @@ import (
 )
 
 func TestAppliesTheHeadOfEachScope(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	// Nothing published: nothing applied, and the Worker says so once.
 	e.mustOnce()
@@ -97,6 +98,7 @@ func TestAppliesTheHeadOfEachScope(t *testing.T) {
 // all there is to it: it is only received (ADR-015). What the owner's own
 // scope does with a change is in own_test.go.
 func TestLeavesWhatWasChangedHere(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.write("shared/local-only.md", "not the platform's\n")
 	e.write("shared/taken.md", "was here before\n")
@@ -159,6 +161,7 @@ func TestLeavesWhatWasChangedHere(t *testing.T) {
 
 // A revision is applied only as the Control Plane signed it.
 func TestRefusesWhatIsNotSigned(t *testing.T) {
+	t.Parallel()
 	other := spectest.NewAuthor(t)
 	for name, tt := range map[string]struct {
 		change func(e *env, head *Revision)
@@ -251,6 +254,7 @@ func TestRefusesWhatIsNotSigned(t *testing.T) {
 // database) does not put the shared files into the owner's directory, from
 // where it would publish them, and the other way round.
 func TestAScopeShownAsAnotherKind(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct {
 		name string
 		real func(e *env) *Scope
@@ -289,6 +293,7 @@ func TestAScopeShownAsAnotherKind(t *testing.T) {
 // The line of a scope only grows: an older revision shown again, or
 // another under the applied number, is refused though it is signed.
 func TestRefusesToGoBack(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	first := *e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	second := e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
@@ -324,6 +329,7 @@ func TestRefusesToGoBack(t *testing.T) {
 // the directory stays as it is, and when the head is as it was the Worker
 // says so again.
 func TestTheAppliedRevisionShownWithAnotherCommit(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	first := *e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	second := *e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
@@ -357,6 +363,7 @@ func TestTheAppliedRevisionShownWithAnotherCommit(t *testing.T) {
 // A refusal is remembered for what the head said. A head that says
 // something else is judged anew, and after a while so is the same one.
 func TestARefusalIsOfWhatTheHeadSaid(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 	e.syncer.now = func() time.Time { return now }
@@ -414,6 +421,7 @@ func TestARefusalIsOfWhatTheHeadSaid(t *testing.T) {
 }
 
 func TestStatement(t *testing.T) {
+	t.Parallel()
 	base := Revision{ID: "a", Seq: 1, ParentID: "b", GitCommit: "c", ManifestHash: "d", PolicyVersion: "e", KeyID: "f", Signature: []byte("g")}
 	key := ed25519.PublicKey("k")
 	statement := func(r Revision) string { return statement(r, key) }
@@ -457,6 +465,7 @@ func statementWith(r Revision, key ed25519.PublicKey) string { return statement(
 // A head refused because its key was not shown is judged again as soon as
 // the key is: the Worker does not wait out the refusal.
 func TestARefusalForAKeyThatWasNotShown(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.scopes = []*Scope{e.personal}
 	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
@@ -479,6 +488,7 @@ func TestARefusalForAKeyThatWasNotShown(t *testing.T) {
 // an older revision reads well enough while the older pack is there; it is
 // refused, because that pack goes when the revision is applied.
 func TestAPackMustHoldTheRevisionWhole(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	now := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
 	e.syncer.now = func() time.Time { return now }
@@ -530,6 +540,7 @@ func TestAPackMustHoldTheRevisionWhole(t *testing.T) {
 // commit git calls broken is refused, though its tree and its manifest are
 // in order and it is signed.
 func TestRefusesObjectsGitCallsBroken(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sound, hash := e.plane.author.Commit("", map[string]string{"notes.md": "v1\n"})
 	head := e.plane.head(e.personal, e.plane.author.CommitWithoutAuthor(sound), hash)
@@ -544,6 +555,7 @@ func TestRefusesObjectsGitCallsBroken(t *testing.T) {
 // is not the revision's fault: nothing is said against the revision, and
 // it is applied when the repository can be written again.
 func TestARepositoryThatCannotBeWrittenIsNotTheRevisionsFault(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root writes where it is not allowed to")
 	}
@@ -572,6 +584,7 @@ func TestARepositoryThatCannotBeWrittenIsNotTheRevisionsFault(t *testing.T) {
 
 // One process follows with a state directory at a time.
 func TestOneProcessAtATime(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	unlock, err := lockDir(filepath.Join(e.stateDir, ledgerDir))
@@ -598,6 +611,7 @@ func TestOneProcessAtATime(t *testing.T) {
 // A Worker checks what a revision holds itself: it does not count on the
 // Control Plane having done so.
 func TestRefusesContentThatBreaksTheRules(t *testing.T) {
+	t.Parallel()
 	manifestOf := func(files map[string]string) spectest.Entry {
 		contents := map[string][]byte{}
 		for p, c := range files {
@@ -666,6 +680,7 @@ func TestRefusesContentThatBreaksTheRules(t *testing.T) {
 // A revision checked under rules this build does not know is not applied,
 // though it is signed: the Worker cannot check it itself.
 func TestRefusesAPolicyVersionItDoesNotKnow(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	head.PolicyVersion = "2"
@@ -677,6 +692,7 @@ func TestRefusesAPolicyVersionItDoesNotKnow(t *testing.T) {
 }
 
 func TestRefusesAManifestThatIsNotTheSignedOne(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	commit, _ := e.plane.author.Commit("", map[string]string{"notes.md": "v1\n"})
 	head := e.plane.head(e.personal, commit, sha256Sum("another manifest"))
@@ -688,6 +704,7 @@ func TestRefusesAManifestThatIsNotTheSignedOne(t *testing.T) {
 // What arrives as the pack is read before git reads it, and must hold the
 // commit that was asked for.
 func TestRefusesAPackThatIsNotTheRevision(t *testing.T) {
+	t.Parallel()
 	for name, tt := range map[string]struct {
 		pack func(e *env, good []byte) []byte
 		rule string
@@ -728,6 +745,7 @@ func TestRefusesAPackThatIsNotTheRevision(t *testing.T) {
 // A revision that cannot be fetched now is not refused for good: the
 // Worker asks again.
 func TestAFetchThatFailsIsTriedAgain(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	var logs bytes.Buffer
@@ -780,6 +798,7 @@ func TestAFetchThatFailsIsTriedAgain(t *testing.T) {
 // the failure is still logged once and not at every look. A failure that
 // was over and is there again is another, and is logged again.
 func TestAFailureIsLoggedOnceWhateverBecomesOfItsReport(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	first := *e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	second := *e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
@@ -866,6 +885,7 @@ func TestAFailureIsLoggedOnceWhateverBecomesOfItsReport(t *testing.T) {
 // for every stream it opens (the fourth review's L-14): after connecting
 // again a failure that still lasts is logged once more, and once only.
 func TestAFailureIsForgottenWhenItIsOverAndByANewSyncer(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	first := *e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	second := *e.plane.publish(e.personal, map[string]string{"notes.md": "v2\n"})
@@ -913,6 +933,7 @@ func TestAFailureIsForgottenWhenItIsOverAndByANewSyncer(t *testing.T) {
 }
 
 func TestAReportThatFailsIsSentAgain(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	e.plane.reportErr = errors.New("the network is down")
@@ -927,6 +948,7 @@ func TestAReportThatFailsIsSentAgain(t *testing.T) {
 }
 
 func TestWithoutAConfigurationStore(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.listErr = ErrUnavailable
 	if err := e.once(); !errors.Is(err, ErrUnavailable) {
@@ -938,7 +960,15 @@ func TestWithoutAConfigurationStore(t *testing.T) {
 // A scope the Worker cannot place is not followed, and its id never
 // becomes a path.
 func TestScopesThatAreNotFollowed(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
+	// Without the repositories the tests give a scope: here the Worker makes
+	// what there is of a scope, and makes it for the one it follows.
+	for _, records := range e.recordDirs()[1:] {
+		if err := os.RemoveAll(records); err != nil {
+			t.Fatal(err)
+		}
+	}
 	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	unknown := &Scope{ID: spectest.ID('s', 3), Kind: "project"}
 	e.plane.publish(unknown, map[string]string{"x.md": "x\n"})
@@ -972,6 +1002,7 @@ func TestScopesThatAreNotFollowed(t *testing.T) {
 }
 
 func TestNewRequiresItsDirectories(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	for name, o := range map[string]Options{
 		"no source":              {StateDir: e.stateDir, SyncDir: e.syncDir, TenantID: e.plane.tenant},
@@ -1008,6 +1039,7 @@ func TestNewRequiresItsDirectories(t *testing.T) {
 }
 
 func TestReadStatus(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	if got, err := ReadStatus(t.TempDir()); err != nil || got != nil {
 		t.Fatalf("a Worker that never followed anything: %v, %v", got, err)
@@ -1034,6 +1066,7 @@ func TestReadStatus(t *testing.T) {
 }
 
 func TestRunStopsWithItsContext(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
 	ctx, cancel := context.WithCancel(context.Background())

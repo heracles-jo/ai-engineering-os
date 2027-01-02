@@ -1,0 +1,158 @@
+conservation check of context/BACKLOG.yaml (284 items) against 388 audit candidates and the states 8fcc080, 0788a4f, a7925df, 4bad3f6, d8727b5, 880a61b, e6614b6, 2f77ec3
+A  candidates of open items and their own acceptance text: 379 rows
+       207  carried in source_acceptance
+        93  closed: the item rests on its verification_evidence
+        79  word for word in acceptance_criteria
+      clauses recorded as moved inside a carried text: 65 (to another item 42, done on main 14, replaced 9)
+      - BL-123 audit_trace:p1-004b-history-outside-remote: "076edb9(와 그 조상 0e1121b·cef4515·003687c·2702c8a)가 원격의 ref에서 닿고, 증거 README가 그 ref의 이름을 적으며" -> BL-267
+      - BL-058 audit_trace:adr-024-stale-after-adr-031: "ADR-031·ADR-024의 상태 줄이 승인과 merge를 적는다" -> BL-088
+      - BL-109 audit_trace:p1-004b-unverified: "버릴 수 있는 DB에서 runbook의 goose 절차를 글자 그대로 친 기록이 있다" -> BL-275
+      - BL-056 audit_trace:p1-004b-open-lows-worker: "describe가 오류의 종류로 pin 불일치를 가르고(글이 아니라)" -> BL-057
+      - BL-091 audit_trace:p1-004b-open-lows-docs: "증거 README의 출처" -> BL-268
+      - BL-091 backup:p1-004c-open-lows-docs: "members의 열린 문장이 지금의 사실과 맞고" -> BL-268
+      - BL-037 backup:p1-004c-stale-status-records: "ADR-026의 상태 문장이 2026-12-22의 승인과 merge를 말한다" -> done on main
+      - BL-142 backup:test-integration-password-as-docker-arg: "비밀번호가 `-e POSTGRES_PASSWORD`(값 없이 환경에서)나 env 파일로 넘어가고 process 목록에 없다." -> BL-208
+      - BL-091 compose:p1-006-records-not-covered-by-pr37: "ADR-025 머리줄에 승인 일자와 근거(지시 9의 3절, PR #34)가 있고" -> done on main
+      - BL-130 compose:p1-006-evidence-and-measuring-tool-lows: "재는 script가 모두 지금의 code에서 돌아 출력이 증거에 있고" -> BL-232
+      - BL-069 config:adr016-l19-placement-window-exchange-rename: "그대로 두기로 하면 그 결정이 ADR에 있다." -> replaced
+      - BL-037 config:p1-002c-state-docs-stale: "ACTIVE_TASKS의 P1-002C가 DONE이고" -> done on main
+      - BL-037 config:p1-002c-state-docs-stale: "ADR-030의 상태 줄이 승인과 그 근거를 말한다" -> done on main
+      - BL-091 config:p1-002b-open-lows-docs: "아래 열린 항목이 고쳐져 있다." -> replaced
+      - BL-199 ops:ops007-open-lows-gate-files: "PR #37의 마지막 범위를 두 reviewer가 보고 이 low들을 닫는다." -> done on main
+      - BL-199 ops:ops007-open-lows-docs: "두 reviewer가 4bc268f(또는 그 뒤 commit)에서 이 low들을 닫았다고 PR에 적힌다." -> done on main
+      - BL-199 ops:ops007-docs-stale-selfhosted: "runbook·위협 모델·ADR-004·ADR-022의 상태 줄이 hosted runner의 구성을 적고 ADR-032를 가리킨다." -> done on main
+      - BL-200 ops:adr032-agent-decided-five: "ADR-032가 main에 있고" -> done on main
+      - BL-154 ops:adr032-limits-accepted: "ADR-032가 main에 있다." -> done on main
+      - BL-156 ops:ops-task-records-stale-on-main: "OPS-004·006·008이 DONE이고 `delivery`의 merged·main_verified가 merge commit과 main의 CI run을 적는다." -> done on main
+      - BL-156 ops:instr7-8-parallel-dev-state-and-speed-measurement: "HANDOFF에 미병합·승인 대기 PR의 지금 상태가 있다" -> BL-270
+      - BL-192 ops:transition-docs-deferred-items: "runbook의 상태가 P4-000에서 바뀐다" -> BL-193
+      - BL-010 p0:cases-records-stale: "AT-001은 PASSED로 올릴지 판정 근거와 함께 정한다." -> BL-211
+      - BL-012 p0:at019-remaining: "요청자와 승인자의 분리 test" -> BL-190
+      - BL-012 p0:at019-remaining: "검색 경로의 tenant 필터 test가 있고 AT-019가 PASSED가 된다" -> BL-191
+      - BL-024 p0:adr007-limits-open: "새로 내는 event type마다 data schema와 그 검사가 있다" -> BL-220
+      - BL-025 p0:openapi-examples-missing: "규칙을 다시 켤지 정한다." -> BL-205
+      - BL-035 p0:platform-conformance: "Windows와 Intel, 실제 Linux 기기에서 Worker의 등록·접속·설정 적용 smoke가 기록된다." -> replaced
+      - BL-036 p0:threat-model-planned-controls: "각 위협의 상태가 '구현'이 되고 그 줄에 통과한 test가 적힌다." -> BL-221
+      - BL-102 sync_gate:p1-gate-prd-targets-not-measured: "동시 사용자 5·Worker 3 조건(또는 소유자가 정한 줄인 조건)의 p95 둘과 CPU가 증거에 있거나" -> BL-210
+      - BL-102 sync_gate:p1-gate-known-limits-pending-acceptance: "gate 승인 기록이 한계마다 '받아들임' 또는 'backlog 항목'을 적는다." -> replaced
+      - BL-047 sync_gate:p1-gate-linux-real-device-smoke: "소유자의 결정이 gate 기록에 있다." -> BL-211
+      - BL-102 sync_gate:p1-gate-prd27-combined-idle-memory: "Compose stack(Control Plane, PostgreSQL, 화면)의 합산 idle 메모리가 장비 사양과 함께 증거에 있고 4GB와 비교되어 있다." -> BL-210
+      - BL-102 sync_gate:p1-gate-control-plane-rss-second-mac: "두 Mac에서 같은 binary·같은 단계로 시간에 따른 RSS를 재어 차이의 원인(Go runtime, 긴 실행, 장비)을 적는다." -> BL-211
+      - BL-102 sync_gate:p1-gate-at004-nat-path: "AT-004의 상태에 대한 결정이 gate 기록에 있다. PASS로 올리려면 NAT 뒤 장비에서 gRPC와 WSS fallback으로 붙고 다시 붙는 증거가 있어야 한다." -> BL-211
+      - BL-102 sync_gate:gate-row-ops-004-006-done-reading: "소유자의 확인이 기록되고, 도구를 고치면 NOT_VERIFIED를 닫는 근거가 출력에 남는다." -> BL-211
+      - BL-176 sync_gate:doc-p2-prompt-previous-gate-phrase: "바꾸지 않는다. gate 보고서의 '어긋나는 것'에서 이 항목을 뺀다." -> replaced
+      - BL-048 ui_events:sse-over-https-http2-unverified: "TLS로 뜬 Control Plane에 대해 재생 e2e(끊김 뒤 Last-Event-ID 재생, 36초 넘게 열려 있음)가 통과한 출력이 있다" -> BL-275
+      - BL-116 ui_events:ui-remaining-routes: "각 Phase의 계획 문서에 그 Phase의 route가 task로 있고 실제 API로 동작한다." -> BL-224
+      - BL-118 ui_events:revision-files-read-has-no-rate-limit: "tenant·사람별 몫을 둔다" -> BL-231
+      - BL-118 ui_events:revision-files-read-has-no-rate-limit: "열린 위험 58이 닫힌다" -> BL-231
+      - BL-037 worker_abc:p1-001c-status-docs-stale: "ADR-033 상태 줄이 승인(날짜·PR #42·b9f7638)을 적고" -> done on main
+      - BL-037 worker_abc:p1-001c-status-docs-stale: "ACTIVE_TASKS P1-001C가 DONE과 delivery(merged·main_verified의 근거)를 갖고" -> done on main
+      - BL-037 worker_abc:p1-001ab-delivery-record: "P1-001A·B의 delivery에 merged(443825d, 682f4b5, a9a578e)와 main_verified가 확인한 명령과 함께 있다." -> done on main
+      - BL-035 worker_abc:windows-worker: "Windows의 key·state 보호 방식(ACL)이 ADR로 정해지고" -> BL-236
+      - BL-048 worker_abc:nat-lan-direct-path-unverified: "터널 없이 두 번째 PC가 LAN 주소의 gateway에 pin으로 등록·접속하고, 회선을 끊었다 이은 뒤 다시 붙는 것을 기록한다." -> BL-184
+      - BL-056 worker_abc:timing-dependent-tests: "남은 시간 단언이 사건을 기다리는 꼴(또는 주입한 시계)로 바뀌고" -> BL-057
+      - BL-056 worker_abc:timing-dependent-tests: "남은 시간 단언이 사건을 기다리는 꼴(또는 주입한 시계)로 바뀌고" -> BL-271
+      - BL-056 worker_abc:timing-dependent-tests: "부하 아래 반복 실행(-race -count=N)의 출력이 증거로 남는다" -> BL-057
+      - BL-056 worker_abc:timing-dependent-tests: "부하 아래 반복 실행(-race -count=N)의 출력이 증거로 남는다" -> BL-271
+      - BL-056 worker_abc:p1-001ab-test-gaps: "종료 순서" -> BL-277
+      - BL-226 worker_abc:heartbeat-min-interval-basis: "gateway가 Hello의 답을 보낸 때를 기준으로 재거나 ADR-013의 문장이 실제 기준을 말하고" -> replaced
+      - BL-226 worker_abc:heartbeat-min-interval-basis: "여는 일이 느린 stream의 첫 heartbeat가 끊기지 않는 것을 test가 보인다" -> replaced
+      - BL-056 worker_abc:p1-001c-open-lows-tests: "아래 항목마다 test가 있거나, 두지 않는 까닭이 기록에 있다" -> BL-277
+      - BL-062 worker_d:p1001d-renewal-chain-lifetime-cap: "해당 없음(소유자가 상한 없음을 골랐다)" -> replaced
+      - BL-058 worker_d:p1001d-approved-adr-sentences-not-applied: "ADR-031의 상태 줄이 승인(날짜, PR #38, main 8c99c90)이고" -> done on main
+      - BL-058 worker_d:p1001d-open-lows-docs: "아래 줄들이 지금의 설계(분류하지 않고 폐기·재등록)와 기록에 맞게 고쳐지고" -> BL-269
+      - BL-056 worker_d:p1001d-flaky-configsync-under-load: "원인(test인지 제품인지)을 적고 고치며" -> BL-057
+      - BL-056 worker_d:p1001d-time-dependent-tests-false-pass: "기다리는 쪽이 lock을 기다리기 시작했다는 사건(hook)으로 동기화하고 고정 창을 없앤다" -> BL-277
+      - BL-056 worker_d:p1001d-time-dependent-tests-false-pass: "lock을 지우는 변형이 부하에서도 검출된다" -> BL-277
+      - BL-056 worker_d:p1001d-missing-tests: "나머지 member는 돌릴 수 있는 환경(실제 keychain, Windows)이 생긴 때 그 결과를 증거에 적는다" -> BL-045
+      - BL-056 worker_d:p1001d-missing-tests: "`ca rotate`가 철자 표에 들어가고" -> BL-277
+      - BL-056 worker_d:p1001d-missing-tests: "나머지 member는 돌릴 수 있는 환경(실제 keychain, Windows)이 생긴 때 그 결과를 증거에 적는다" -> BL-271
+      - BL-047 worker_d:p1001d-linux-execution-limit-stale: "한계 12가 "Linux는 CI에서 단위·통합 test가 돈다, Windows는 vet만"으로 고쳐지고" -> BL-091
+      - BL-226 worker_d:p1001d-heartbeat-floor-basis: "기준 시점을 Hello를 받은 때로 맞추거나, ADR-013·CONTRACTS의 문장을 gateway가 하는 대로 고친다" -> replaced
+B  member lines of the candidates, matched by their source: 978 rows
+       274  bare id in the item of the candidate
+         8  bare id, the only candidate with a member of that id
+         3  hand table
+       693  qualified
+      - compose:p1-006-evidence-and-measuring-tool-lows "옮긴 뒤 "돌리지 않은 것"" -> BL-130 / p1-006-evidence-and-measuring-tool-lows / 옮긴 뒤 "돌리지 않은 것" (mutation_browser_tls.py, probe_compose_errors.py); BL-232 / p1-006-evidence-and-measuring-tool-lows / 옮긴 뒤 "돌리지 않은 것" (rendering_before_after.py)
+      - p0:at019-remaining "task·검색 경로의 교차 tenant" -> BL-190 / task 경로의 교차 tenant; BL-191 / 검색 경로의 교차 tenant
+      - ui_events:ui-spec-overview-workers-gaps "/workers update/drain" -> BL-116 / ui-spec-overview-workers-gaps / /workers update/drain (drain의 몫); BL-138 / ui-spec-overview-workers-gaps / /workers update/drain (update의 몫)
+E  candidates of open items whose member lines are in another item as well: 40 pairs
+      - audit_trace:adr-024-limit-6-trace-to-execution (BL-126) / BL-225: hand statement
+      - audit_trace:p1-004b-context-records-stale (BL-037) / BL-088: hand statement
+      - audit_trace:p1-004b-open-lows-docs (BL-091) / BL-268: a clause of the carried text is recorded as moved to BL-268
+      - audit_trace:p1-004b-open-lows-worker (BL-056) / BL-057: a clause of the carried text is recorded as moved to BL-057
+      - backup:p1-004c-open-lows-docs (BL-091) / BL-268: a clause of the carried text is recorded as moved to BL-268
+      - compose:p1-006-evidence-and-measuring-tool-lows (BL-130) / BL-232: a clause of the carried text is recorded as moved to BL-232
+      - compose:p1-006b-suite-start-and-remaining-mutations (BL-130) / BL-230: hand statement
+      - config:unverified-config-misc (BL-086) / BL-035: hand statement
+      - config:unverified-config-misc (BL-086) / BL-045: hand statement
+      - ops:adr020-not-now-deferred-features (BL-168) / BL-192: hand statement
+      - ops:adr020-not-now-deferred-features (BL-168) / BL-193: hand statement
+      - ops:transition-docs-deferred-items (BL-192) / BL-168: hand statement
+      - ops:transition-docs-deferred-items (BL-192) / BL-193: a clause of the carried text is recorded as moved to BL-193
+      - p0:adr004-adr009-accepted (BL-003) / BL-186: hand statement
+      - p0:adr004-section-c-later-deps (BL-017) / BL-217: hand statement
+      - p0:adr004-section-c-later-deps (BL-017) / BL-218: hand statement
+      - p0:adr004-section-c-later-deps (BL-017) / BL-219: hand statement
+      - p0:adr007-limits-open (BL-024) / BL-220: a clause of the carried text is recorded as moved to BL-220
+      - p0:at019-remaining (BL-012) / BL-190: a clause of the carried text is recorded as moved to BL-190
+      - p0:at019-remaining (BL-012) / BL-191: a clause of the carried text is recorded as moved to BL-191
+      - p0:p0-doc-mismatches (BL-027) / BL-088: hand statement
+      - p0:phase-entry-reverification (BL-017) / BL-217: hand statement
+      - p0:phase-entry-reverification (BL-017) / BL-219: hand statement
+      - p0:threat-model-planned-controls (BL-036) / BL-221: a clause of the carried text is recorded as moved to BL-221
+      - sync_gate:p1-003d-accepted-limits (BL-098) / BL-035: hand statement
+      - sync_gate:p1-gate-two-mac-paths-not-exercised (BL-048) / BL-045: hand statement
+      - ui_events:ui-remaining-routes (BL-116) / BL-224: a clause of the carried text is recorded as moved to BL-224
+      - ui_events:ui-spec-overview-workers-gaps (BL-224) / BL-116: hand statement
+      - ui_events:ui-spec-overview-workers-gaps (BL-224) / BL-138: hand statement
+      - worker_abc:p1-001ab-test-gaps (BL-056) / BL-277: a clause of the carried text is recorded as moved to BL-277
+      - worker_abc:p1-001c-open-lows-tests (BL-056) / BL-277: a clause of the carried text is recorded as moved to BL-277
+      - worker_abc:p1-001c-status-docs-stale (BL-037) / BL-058: hand statement
+      - worker_abc:timing-dependent-tests (BL-056) / BL-057: a clause of the carried text is recorded as moved to BL-057
+      - worker_abc:timing-dependent-tests (BL-056) / BL-271: a clause of the carried text is recorded as moved to BL-271
+      - worker_d:p1001d-missing-tests (BL-056) / BL-035: hand statement
+      - worker_d:p1001d-missing-tests (BL-056) / BL-045: a clause of the carried text is recorded as moved to BL-045
+      - worker_d:p1001d-missing-tests (BL-056) / BL-271: a clause of the carried text is recorded as moved to BL-271
+      - worker_d:p1001d-missing-tests (BL-056) / BL-277: a clause of the carried text is recorded as moved to BL-277
+      - worker_d:p1001d-open-lows-docs (BL-058) / BL-269: a clause of the carried text is recorded as moved to BL-269
+      - worker_d:p1001d-time-dependent-tests-false-pass (BL-056) / BL-277: a clause of the carried text is recorded as moved to BL-277
+C  clauses of earlier acceptance texts (8fcc080 the first audit, 0788a4f read by the first pair of reviews, a7925df read by the second pair of reviews, 4bad3f6 read by the third pair of reviews, d8727b5 read by the fourth pair of reviews, 880a61b read by the fifth pair of reviews, e6614b6 read by the sixth pair of reviews, 2f77ec3 read by the seventh pair of reviews): 503 distinct clauses of 194 items
+        31  hand table
+       446  same item
+        23  the item is closed now
+         3  word for word in another open item
+      - BL-037 "main의 ACTIVE_TASKS·HANDOFF·PROJECT_STATUS가 merge된 task를 merge된 것으로 적고(merged, main_verified와 확인한 명령), ADR-029 결정 7이 요구하는 P1 필수 task의 delivery가 채워지며, 승인 기록이 있는 ADR의 상태 줄이 승인으로 적힌다" -> BL-037: "묶음의 줄마다 main에서 확인한 명령과 결과가 gate의 증거에 있다(PR #49가 고친 것 포함)" / done on main
+      - BL-037 "gate branch가 다루지 않는 것(OPS-008의 기록, P1-001A·B의 delivery, P1-001B의 pull_request #13)이 빠지지 않는다" -> BL-037: "P1-001B의 pull_request가 #13도 적는다" / done on main
+      - BL-048 "못 한 것은 까닭과 함께 AT-004·AT-008의 PARTIAL 사유로 남는다" -> BL-048: "못 한 다른 것도 까닭과 함께 AT-004·AT-008의 PARTIAL 사유로 남는다" / replaced
+      - BL-057 "heartbeat 최소 간격의 기준이 ADR-013과 code에서 같다(어느 쪽을 고쳤는지 ADR에 적는다)" -> BL-226: "소유자가 기준 시점을 정한다" / replaced
+      - BL-058 "ADR-031의 상태 줄이 승인(날짜, PR #38)이고 ADR-013·ADR-011·ADR-024에 "승인받는 것" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다" -> BL-058: "ADR-013·ADR-011·ADR-024에 ADR-031 "승인받는 것" 3·4·12·13의 더할 문장이 승인된 글 그대로 들어간다" / done on main
+      - BL-091 "묶음의 문장마다 고쳐졌거나, 승인된 ADR의 본문이라 고치지 않고 소유자 확인으로 넘긴 까닭이 적혀 있다" -> BL-091: "묶음의 문장마다 고쳐져 있다" / replaced
+      - BL-123 "출처 commit(076edb9, 0e1121b, cef4515, 003687c, 2702c8a)이 새 이름의 branch로 원격에 있다(같은 이름은 갈라져 있어 force push가 된다: 하지 않는다)" -> BL-267: "새 이름의 branch로 올린다(같은 이름은 갈라져 있어 force push가 된다: 하지 않는다)" / replaced
+      - BL-154 "ADR-032가 main에 있고 그 한계마다 받아들인 한계인지 후속이 필요한지가 이 registry에 갈라져 있다" -> BL-154: "소유자가 받아들인다고 답하면 그 답을 verification_evidence에 적어 ACCEPTED_LIMITATION으로 닫는다" / replaced
+      - BL-156 "OPS-008의 기록이 merge된 사실과 맞는다(OPS-004·OPS-006은 gate 작업 branch가 고친다)" -> done on main
+      - BL-156 "task별 PR 생성부터 merge까지의 시간과 리뷰 회차를 기존 기록으로 한 번 잰 표가 있고, HANDOFF에 미병합·승인 대기 PR의 지금 상태가 있다" -> BL-270: "HANDOFF에 미병합·승인 대기 PR의 지금 상태가 있다" / replaced
+      - BL-177 "길이 다시 열린 때부터 재접속과 수렴까지의 시간을 여러 번 재서 분포를 적고, 줄일지(backoff의 상한, 재시도의 계기)와 목표값을 ADR에 정한다" -> BL-228: "재접속 대기의 상한(60초)이나 재시도의 계기를 바꿔 offline 뒤의 재접속을 줄일지와 그 목표값" / replaced
+      - BL-177 "줄이기로 하면 그 test가 있다" -> BL-228: "그것을 고정하는 test가 있다"
+      - BL-178 "큰 directory와 부하가 있는 장비에서 가벼운 확인의 CPU 비용을 잰 값이 있고, 간격을 늘리기로 하면 그 규칙과 그때의 30초 산수가 ADR-034에 있으며 test가 그것을 고정한다" -> BL-228: "부하가 큰 장비에서 가벼운 확인의 간격을 늘릴지와 그 규칙" / replaced
+      - BL-178 "늘리지 않기로 하면 그 까닭이 적혀 있다" -> BL-228: "바꾸지 않기로 한 것은 그 까닭이 잰 값과 함께 적힌다"
+      - BL-048 "직접 LAN 단계(tunnel 없이 둘째 PC가 LAN 주소의 gateway에 pin으로 등록·접속하고 회선을 끊었다 이은 뒤 다시 붙는다)는 소유자의 사전 허락이나 승인된 격리 환경이 있을 때만 하고, 없으면 하지 않은 것으로 까닭과 함께 AT-004의 PARTIAL 사유에 남긴다" -> BL-184: "task P1-001G가 그 조건 안에서 직접 LAN 단계를 돌리고" / replaced
+      - BL-189 "요지: 쓰는 중인 파일(2초 넘게 쉬었다 이어 쓰는 저장, 보이는 이름의 임시 파일)의 쓰다 만 내용이 게시되지 않거나, 막을 수 없는 경우와 그 까닭이 ADR-034에 다시 적힌다" -> BL-189: "쓰다 만 내용이 게시되지 않는다" / replaced
+      - BL-191 "검색 경로의 tenant 필터 test가 있고, P2·P3의 몫(BL-012, BL-190)이 끝나 있으면 AT-019가 PASSED가 된다" -> BL-191: "검색 경로의 tenant 필터 test가 있다" / replaced
+      - BL-199 "PR #37의 마지막 범위를 두 reviewer가 보고 이 low들을 닫았다고 PR에 적힌다" -> BL-199: "e2e job이 `make web-install`을 한 번만 부르거나" / done on main
+      - BL-019 "검증의 결과로 ADR-005의 결정이나 인증 정책을 바꿔야 하면 그 일이 필요하다고 나오면 이 항목에서 하지 않고 `decision` 항목으로 registry에 올린 기록이 있다" -> BL-019: "검증의 결과로 ADR-005의 결정이나 인증 정책을 바꿔야 한다고 나오면 그 일은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다" / replaced
+      - BL-051 "옛 Worker와 호환되지 않는 변경(breaking change)이 필요하면 그 일이 필요하다고 나오면 이 항목에서 하지 않고 `decision` 항목으로 registry에 올린 기록이 있다" -> BL-051: "옛 Worker와 호환되지 않는 변경(breaking change)이 필요하다고 나오면 그 일은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다" / replaced
+      - BL-114 "새 의존성을 넣어야 하는 test는 이 항목에서 하지 않는다: 그 일이 필요하다고 나오면 이 항목에서 하지 않고 `decision` 항목으로 registry에 올린 기록이 있다" -> BL-114: "새 의존성을 넣어야 하는 test는 이 항목에서 하지 않는다: 그런 test가 필요하다고 나오면 `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다" / replaced
+      - BL-131 "mount 비교를 느슨하게 하는 쪽(접두어를 받아 주는 것)으로는 바꾸지 않는다: 그 일이 필요하다고 나오면 이 항목에서 하지 않고 `decision` 항목으로 registry에 올린 기록이 있다" -> BL-131: "mount 비교를 느슨하게 하는 쪽(접두어를 받아 주는 것)으로는 바꾸지 않는다: 그렇게 바꿔야 한다고 나오면 `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다" / replaced
+      - BL-136 "backup용 DB role을 만들거나 DB에 닿는 길을 여는 설계가 필요하면 그 일이 필요하다고 나오면 이 항목에서 하지 않고 `decision` 항목으로 registry에 올린 기록이 있다" -> BL-136: "backup용 DB role을 만들거나 DB에 닿는 길을 여는 설계가 필요하다고 나오면 그 일은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다" / replaced
+      - BL-137 "산출물을 GitHub artifact로 남기기로 하면(ADR-025의 결정과 CI 구성을 바꾸는 일이다) 그 일이 필요하다고 나오면 이 항목에서 하지 않고 `decision` 항목으로 registry에 올린 기록이 있다" -> BL-137: "산출물을 GitHub artifact로 남기는 것이 필요하다고 나오면(ADR-025의 결정과 CI 구성을 바꾸는 일이다) 그 일은 이 항목에서 하지 않는다: `decision` 항목으로 registry에 올리고, 그 경우 이 항목을 닫기 전에 그 기록이 있다" / replaced
+      - BL-200 "다섯 항목(job 나누기와 check 이름, cache 저장 규칙, 더한 검사, fork run 승인 설정의 상향, 제한 시간의 값)마다 소유자가 확인했다는(또는 되돌렸다는) 기록이 있고, 그 답이 main에 들어가는 ADR-032에 적힌다" -> BL-200: "그 답이 main의 ADR-032 "승인"에 적혀 있다" / replaced
+      - BL-200 "되돌린 것은 그 PR에서 되돌려져 있다" -> BL-200: "되돌린 것은 따로 된 변경으로 되돌려져 있다" / replaced
+      - BL-057 "heartbeat 최소 간격의 기준이 승인된 ADR-013이 적은 대로다(앞의 heartbeat 또는 Hello): gateway의 code를 그 기준에 맞추고, 여는 일이 느린 stream의 첫 heartbeat가 끊기지 않는 것을 test가 보인다" -> BL-226: "제때 온 첫 heartbeat가 끊기지 않는 것을 test가 보인다" / replaced
+      - BL-057 "ADR-013·CONTRACTS의 문장을 code에 맞춰 고치는 것은 이 항목의 일이 아니다(승인된 결정의 변경이다: 그쪽이 필요하다고 나오면 `decision` 항목으로 registry에 올린 기록이 있다)" -> BL-226: "답이 ADR-013에 적히고(승인된 ADR의 글이다)" / replaced
+      - BL-226 "그리고 여는 일이 느린 stream에서 제때 온 첫 heartbeat가 끊기지 않는 것을 test가 보인다" -> replaced
+      - BL-227 "실제 CLI의 version·auth·cancel·approval smoke는 소유자가 실행했거나, 소유자가 agent의 실행을 허락한 범위가 적혀 있다" -> replaced
+      - BL-230 "BL-123이 그 보고서를 되찾으면: 변형 넷(Y14·Y21·Y24·Y25)과 조건 셋(N29·N24·N24b)의 정의가 보고서에서 context/evidence/P1-006/에 옮겨 적히고, 변형마다 정리한 결과(결과가 같다는 것을 보인 까닭이나 그것을 가르는 test)와 F2의 조건 넷마다 그것을 뺀 변형이 mutation_compose_checker.py에서 KILLED라는 출력이 증거에 있다" -> replaced
+D  items whose title changed since the first audit: 59 (old and new titles are in the table)
+flagged: 0

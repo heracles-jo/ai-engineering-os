@@ -6,6 +6,7 @@ import (
 )
 
 func TestSurveyExcludesSecretNameBeforePublication(t *testing.T) {
+	t.Parallel()
 	root, err := os.OpenRoot(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

@@ -216,6 +216,10 @@ func Run(ctx context.Context, o RunOptions) error {
 	// does not make this Worker connect without end (the third review's
 	// B-M12).
 	quick := 0
+	// What the looks found of the owner's directory, and since when,
+	// outlives a stream: a Worker that connects again does not begin the
+	// quiet time of every change again (N4).
+	memory := configsync.NewMemory()
 	var unpublished configsync.Unpublished
 	var of [3]string // whose it is
 	for {
@@ -241,7 +245,8 @@ func Run(ctx context.Context, o RunOptions) error {
 			stateDir: dir,
 			ctx:      ctx,
 			syncDir:  o.SyncDir,
-			syncWait: o.SyncInterval, unpublished: unpublished,
+			syncWait: o.SyncInterval,
+			memory:   memory, unpublished: unpublished,
 			version: o.Version,
 		}
 		if !o.Now().Before(cert.NotAfter) {
@@ -395,6 +400,8 @@ type session struct {
 	stateDir string
 	syncDir  string
 	syncWait time.Duration
+	// memory is what the configuration's looks found, kept across streams.
+	memory *configsync.Memory
 	// unpublished outlives the stream: one at a time uses it.
 	unpublished configsync.Unpublished
 	// peerPin is the pin of the certificate the gateway presented on the
@@ -652,7 +659,7 @@ func (s *session) run(ctx context.Context) (connected bool, err error) {
 						following = make(chan struct{})
 						go func() {
 							defer close(following)
-							followConfig(ctx, conn, scope, s.stateDir, s.syncDir, s.syncWait, s.unpublished, s.log)
+							followConfig(ctx, conn, scope, s.stateDir, s.syncDir, s.syncWait, s.memory, s.unpublished, s.log)
 						}()
 					}
 				}

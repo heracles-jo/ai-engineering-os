@@ -218,11 +218,11 @@ func (c configSource) Publish(ctx context.Context, scopeID, expectedParentID str
 // followConfig applies the owner's configuration to syncDir for as long as
 // ctx lasts, which is as long as the stream does: a Worker whose stream
 // the Control Plane ended follows nothing. The next stream gets unpublished too.
-func followConfig(ctx context.Context, conn grpc.ClientConnInterface, scope *workerv1.Scope, stateDir, syncDir string, interval time.Duration, unpublished configsync.Unpublished, log *slog.Logger) {
+func followConfig(ctx context.Context, conn grpc.ClientConnInterface, scope *workerv1.Scope, stateDir, syncDir string, interval time.Duration, memory *configsync.Memory, unpublished configsync.Unpublished, log *slog.Logger) {
 	syncer, err := configsync.New(configsync.Options{
 		StateDir: stateDir, SyncDir: syncDir, TenantID: scope.GetTenantId(),
 		Source: configSource{client: workerv1.NewWorkerConfigClient(conn), scope: scope},
-		Logger: log, Interval: interval, Unpublished: unpublished,
+		Logger: log, Interval: interval, Memory: memory, Unpublished: unpublished,
 	})
 	if errors.Is(err, gitexec.ErrNotInstalled) {
 		log.Error("configuration is not followed: git is not installed or not in PATH")

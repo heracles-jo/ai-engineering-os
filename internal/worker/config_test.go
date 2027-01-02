@@ -583,6 +583,10 @@ func TestRunFollowsAgainAfterReconnecting(t *testing.T) {
 	r.stop()
 }
 
+// untilSent is how long a test waits for a file written in its place to be sent:
+// twelve seconds until it counts as whole (ADR-037 C 1), and more on a slow machine.
+const untilSent = 45 * time.Second
+
 // Changes that could not be published are the same commit on the next stream.
 func TestRunSendsTheSameCommitAfterReconnecting(t *testing.T) {
 	store := newConfigStore(t)
@@ -609,16 +613,16 @@ func TestRunSendsTheSameCommitAfterReconnecting(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "personal", "notes.md"), []byte("v2\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	waitForLogged(t, r, "a publication that fails", func() bool { return len(received()) > 0 })
+	waitLong(t, r, untilSent, "a publication that fails", func() bool { return len(received()) > 0 })
 	first := time.Now()
 	p.stop()
 	waitForLogged(t, r, "the Worker to notice", func() bool { return strings.Count(r.logs.String(), "connecting again") >= 1 })
 	n := len(received())
 	time.Sleep(time.Until(first.Add(1100 * time.Millisecond))) // a commit made now has another date
 	p.serveSame()
-	waitForLogged(t, r, "another try", func() bool { return len(received()) > n })
+	waitLong(t, r, untilSent, "another try", func() bool { return len(received()) > n })
 	fails(nil)
-	waitForLogged(t, r, "its publication", func() bool {
+	waitLong(t, r, untilSent, "its publication", func() bool {
 		store.mu.Lock()
 		defer store.mu.Unlock()
 		return len(store.publications) > 0
@@ -681,12 +685,12 @@ func TestRunSendsTheSameCommitWhenItIsCutOff(t *testing.T) {
 				want = 1 // and it is at the head
 			}
 			for n := range want {
-				waitForLogged(t, r, fmt.Sprintf("publication %d", n+1), func() bool { return len(cuts()) > n })
+				waitLong(t, r, untilSent, fmt.Sprintf("publication %d", n+1), func() bool { return len(cuts()) > n })
 				waitForLogged(t, r, "the Worker to notice", func() bool { return strings.Count(r.logs.String(), "connecting again") > n })
 				time.Sleep(time.Until(cuts()[n].Add(1100 * time.Millisecond))) // a commit made now has another date
 				p.serveSame()
 			}
-			waitForLogged(t, r, "its publication", func() bool { return len(published()) == 1 })
+			waitLong(t, r, untilSent, "its publication", func() bool { return len(published()) == 1 })
 			first := published()[0]
 			if at == "published" {
 				waitForLogged(t, r, "its own revision reported", func() bool {
@@ -707,14 +711,15 @@ func TestRunSendsTheSameCommitWhenItIsCutOff(t *testing.T) {
 				t.Errorf("it was made %s after the first try: %v", late, err)
 			}
 			change("v3\n")
-			waitForLogged(t, r, "the next publication", func() bool { return len(published()) == 2 })
+			waitLong(t, r, untilSent, "the next publication", func() bool { return len(published()) == 2 })
 			r.stop()
 		})
 	}
 }
 
 // The gateway goes in two publications, one after the other, and is back at once.
-// Everything else is as in the product, but for the heartbeats. The next try comes
+// Everything else is as in the product, but for the heartbeats, and for the interval:
+// it is eight seconds, and the numbers here are of that. The next try comes
 // when the wait after the last one is over, 6.4 seconds after it. An interval that
 // began with a look on the new stream would end 9.2 seconds after it at the soonest,
 // and without a wait it would come after three. A PC that is slow makes one gap
@@ -726,7 +731,7 @@ func TestRunTriesAgainWhenTheWaitIsOver(t *testing.T) {
 	store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
 	dir := filepath.Join(t.TempDir(), "sync")
 	r := start(t, p.enroll(), func(o *RunOptions) {
-		followWithoutHeartbeats(dir, 0)(o)
+		followWithoutHeartbeats(dir, 8*time.Second)(o)
 		o.MinBackoff, o.MaxBackoff = 0, 0
 	})
 	waitForLogged(t, r, "the first revision", holds(dir, "personal/notes.md", "v1\n"))
@@ -900,37 +905,49 @@ func TestRunSendsAnewWhatLostItsPlace(t *testing.T) {
 	}
 }
 
-// What failed at one Control Plane is nothing that another one was sent: a Worker
-// that is enrolled there while it runs sends its changes at once, as a commit of
-// now. So it is when that happens while a publication is under way.
+// While what a Worker sent was not answered, it is enrolled at another Control Plane.
+// One that holds the same scopes (here both stand on one store; it can be a copy) is
+// offered the changes at once, not after the wait that the first one's failures made,
+// and as the commit that the first one was sent: it is a commit on the head it has.
+// One that holds other scopes is offered nothing of what the first one was sent.
 func TestRunStartsAnewAtAnotherControlPlane(t *testing.T) {
-	t.Run("it failed", func(t *testing.T) { startsAnew(t, false) })
-	t.Run("it was cut off", func(t *testing.T) { startsAnew(t, true) })
+	t.Run("it failed", func(t *testing.T) { startsAnew(t, false, false) })
+	t.Run("it was cut off", func(t *testing.T) { startsAnew(t, true, false) })
+	t.Run("it failed, and the other has other scopes", func(t *testing.T) { startsAnew(t, false, true) })
 }
 
-func startsAnew(t *testing.T, cut bool) {
+func startsAnew(t *testing.T, cut, otherScopes bool) {
 	t.Parallel()
+	const interval = 24 * time.Second // the wait after a failure is 19 seconds
 	store := newConfigStore(t)
-	p, other := startConfigPlaneWithLease(t, store, 2*time.Minute), startConfigPlaneWithLease(t, store, 2*time.Minute)
+	there := store
+	if otherScopes {
+		there = newConfigStore(t)
+		there.scopes = []configrepo.Scope{{ID: tenant.ID{0xa1, 15: 7}, Kind: configrepo.KindUser}}
+		there.publish(configrepo.KindUser, map[string]string{"notes.md": "v0\n"})
+	}
+	p, other := startConfigPlaneWithLease(t, store, 2*time.Minute), startConfigPlaneWithLease(t, there, 2*time.Minute)
 	base := store.publish(configrepo.KindUser, map[string]string{"notes.md": "v1\n"})
 	dir, state := filepath.Join(t.TempDir(), "sync"), p.enroll()
-	r := start(t, state, followWithoutHeartbeats(dir, 400*time.Millisecond))
+	r := start(t, state, followWithoutHeartbeats(dir, interval))
 	waitForLogged(t, r, "the first revision reported", func() bool {
 		return store.said(func(st configrepo.WorkerState) bool {
 			return st.AppliedRevisionID == base.ID && st.Status == configrepo.StateApplied
 		})
 	})
-	received := func() []string {
+	receivedBy := func(store *configStore) []string {
 		store.mu.Lock()
 		defer store.mu.Unlock()
 		return slices.Clone(store.received)
 	}
+	var moved time.Time
 	moves := func() {
 		first := time.Now()
 		if _, err := Enroll(ctx, EnrollOptions{StateDir: state, Server: other.addr, ServerPin: other.pin, Code: testCode, KeyStorage: StorageFile, Replace: true}); err != nil {
 			t.Error(err)
 		}
 		time.Sleep(time.Until(first.Add(1100 * time.Millisecond))) // a commit made now has another date
+		moved = time.Now()
 	}
 	store.mu.Lock()
 	store.refuse = errors.New("the store cannot be read")
@@ -946,15 +963,34 @@ func startsAnew(t *testing.T, cut bool) {
 	if err := os.WriteFile(filepath.Join(dir, "personal", "notes.md"), []byte("v2\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	waitForLogged(t, r, "a publication that fails", func() bool { return len(received()) > 0 })
+	waitLong(t, r, 2*untilSent, "a publication that fails", func() bool { return len(receivedBy(store)) > 0 })
+	first := receivedBy(store)[0]
 	n := 1
 	if !cut {
 		moves()
-		n = len(received())
+		n = len(receivedBy(store))
 		p.stop()
 	}
-	waitForLogged(t, r, "another try", func() bool { return len(received()) > n })
-	if sent := slices.Compact(received()); len(sent) != 2 {
+	if otherScopes {
+		// The two hold other contents of notes.md: which one is meant the user says.
+		waitLong(t, r, 2*untilSent, "the other's revision", func() bool {
+			return there.said(func(st configrepo.WorkerState) bool { return st.ConflictCount == 1 })
+		})
+		if sent := receivedBy(there); slices.Contains(sent, first) || len(receivedBy(store)) != n {
+			t.Errorf("sent there %v, first %s", sent, first)
+		}
+		if !holds(dir, "personal/notes.md", "v2\n")() {
+			t.Error("the PC's own file is not as it was")
+		}
+		r.stop()
+		return
+	}
+	waitLong(t, r, untilSent, "another try", func() bool { return len(receivedBy(store)) > n })
+	after := time.Since(moved)
+	if t.Logf("another try %s after the move", after); after > interval/2 {
+		t.Errorf("another try came %s after the move", after)
+	}
+	if sent := slices.Compact(receivedBy(store)); len(sent) != 1 {
 		t.Errorf("sent %v", sent)
 	}
 	r.stop()

@@ -33,7 +33,7 @@ func TestEveryFailureOfAnApplicationIsHeldByOneMemory(t *testing.T) {
 		{name: "an error of the disk", setup: func(t *testing.T, e *env) func() int {
 			n := 0
 			e.syncer.fault = func(step, path string) error {
-				if step == "readback" && path == "a.md" {
+				if step == "held" && path == "a.md" {
 					n++
 					return os.ErrPermission
 				}
@@ -70,7 +70,7 @@ func TestEveryFailureOfAnApplicationIsHeldByOneMemory(t *testing.T) {
 			dir := filepath.Join(e.stateDir, ledgerDir, e.shared.ID)
 			l := e.ledger(e.shared)
 			l.Files["a.md"] = sha256Hex([]byte("not of the first revision\n"))
-			if err := l.save(dir); err != nil {
+			if err := l.forged(dir); err != nil {
 				t.Fatal(err)
 			}
 			e.write("shared/a.md", "not of the first revision\n")
@@ -116,7 +116,7 @@ func TestEveryFailureOfAnApplicationIsHeldByOneMemory(t *testing.T) {
 				t.Fatalf("the report: %+v", got)
 			}
 			// Looks for other reasons, a second apart, before the time.
-			for range 6 {
+			for c.at.Add(time.Second).Before(began.Add(e.syncer.retryAfter)) {
 				c.pass(time.Second)
 				e.write("personal/elsewhere.md", "x\n")
 				_ = e.once()
@@ -167,7 +167,7 @@ func TestTheFirstFailureOfALookIsTheReport(t *testing.T) {
 				e.remove("personal/x.md")
 				l := e.ledger(e.personal)
 				l.Unplaced = map[string]bool{"x.md": true}
-				if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+				if err := l.forged(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 					t.Fatal(err)
 				}
 			} else {
@@ -237,7 +237,7 @@ func TestAReportSaysTheStateOfItsLook(t *testing.T) {
 				e.remove("personal/x.md")
 				l := e.ledger(e.personal)
 				l.Unplaced = map[string]bool{"x.md": true}
-				if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+				if err := l.forged(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 					t.Fatal(err)
 				}
 			} else {
@@ -316,7 +316,7 @@ func TestAFileWrittenMeanwhileWhereOneIsPutIsLeft(t *testing.T) {
 					// Never put here (ledger.Unplaced): placed.
 					l := e.ledger(e.personal)
 					l.Unplaced = map[string]bool{"a.md": true, "b.md": true}
-					if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+					if err := l.forged(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -377,7 +377,7 @@ func TestARememberedFailureIsReportedUntilItArrives(t *testing.T) {
 	kinds := []kind{
 		{"an application undone", shared, func(t *testing.T, e *env) {
 			e.syncer.fault = func(step, path string) error {
-				if step == "readback" && path == "a.md" {
+				if step == "held" && path == "a.md" {
 					return os.ErrPermission
 				}
 				return nil
@@ -397,12 +397,16 @@ func TestARememberedFailureIsReportedUntilItArrives(t *testing.T) {
 			dir := filepath.Join(e.stateDir, ledgerDir, e.shared.ID)
 			l := e.ledger(e.shared)
 			l.Files["a.md"] = sha256Hex([]byte("not of the first revision\n"))
-			if err := l.save(dir); err != nil {
+			if err := l.forged(dir); err != nil {
 				t.Fatal(err)
 			}
 			e.write("shared/a.md", "not of the first revision\n")
 			e.syncer.fault = func(step, path string) error {
 				if step == "record" {
+					// What was taken out of a.md's place is gone too.
+					if err := os.RemoveAll(e.path("shared/" + tmpDir)); err != nil {
+						t.Fatal(err)
+					}
 					return errors.New("the disk said no")
 				}
 				return nil
@@ -412,7 +416,7 @@ func TestARememberedFailureIsReportedUntilItArrives(t *testing.T) {
 			e.remove("personal/a.md")
 			l := e.ledger(e.personal)
 			l.Unplaced = map[string]bool{"a.md": true}
-			if err := l.save(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
+			if err := l.forged(filepath.Join(e.stateDir, ledgerDir, e.personal.ID)); err != nil {
 				t.Fatal(err)
 			}
 			unwritable(e, "a.md")

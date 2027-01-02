@@ -21,6 +21,7 @@ import (
 // accepts, and that what the store refuses comes back as the Worker
 // expects it.
 func TestTheStoreTakesWhatAWorkerSends(t *testing.T) {
+	t.Parallel()
 	if _, err := exec.LookPath("gitleaks"); err != nil {
 		t.Skip("gitleaks is not installed")
 	}

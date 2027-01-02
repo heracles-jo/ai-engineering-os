@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
@@ -25,6 +26,10 @@ type Author struct {
 	t   testing.TB
 	git gitexec.Git
 	dir string
+	// filling guards made and owed: what the repository still lacks.
+	filling sync.Mutex
+	made    bool
+	owed    [][]byte
 	// Key signs revisions. KeyID names its public half.
 	Key   ed25519.PrivateKey
 	KeyID string
@@ -39,18 +44,15 @@ type Entry struct {
 	Content string
 }
 
-// NewAuthor returns an Author with an empty repository and a fresh key.
+// NewAuthor returns an Author with an empty repository and a fresh key. The
+// repository is made when it is first used (run).
 func NewAuthor(t testing.TB) *Author {
 	t.Helper()
 	git, err := gitexec.Find()
 	if err != nil {
 		t.Skip("git is not installed")
 	}
-	dir := filepath.Join(t.TempDir(), "author.git")
-	a := &Author{t: t, git: git, dir: dir}
-	if _, err := git.Run(context.Background(), gitexec.View{}, nil, "init", "--bare", "--quiet", dir); err != nil {
-		t.Fatal(err)
-	}
+	a := &Author{t: t, git: git, dir: filepath.Join(t.TempDir(), "author.git")}
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +62,50 @@ func NewAuthor(t testing.TB) *Author {
 }
 
 // Dir is the Author's repository.
-func (a *Author) Dir() string { return a.dir }
+func (a *Author) Dir() string {
+	a.t.Helper()
+	if err := a.fill(); err != nil {
+		a.t.Fatal(err)
+	}
+	return a.dir
+}
+
+// Owe has the Author's repository hold what is in pack from its next use on.
+// Until then no git is started for it: most of what a test publishes is made
+// of revisions another test made before (Pack), and is asked of nobody again.
+func (a *Author) Owe(pack []byte) {
+	a.filling.Lock()
+	defer a.filling.Unlock()
+	a.owed = append(a.owed, pack)
+}
+
+// fill makes the repository, and puts into it what it is owed.
+func (a *Author) fill() error {
+	a.filling.Lock()
+	defer a.filling.Unlock()
+	ctx := context.Background()
+	if !a.made {
+		if _, err := a.git.Run(ctx, gitexec.View{}, nil, "init", "--bare", "--quiet", a.dir); err != nil {
+			return err
+		}
+		a.made = true
+	}
+	for len(a.owed) > 0 {
+		if _, err := a.git.Run(ctx, gitexec.View{GitDir: a.dir}, bytes.NewReader(a.owed[0]), "index-pack", "--stdin"); err != nil {
+			return err
+		}
+		a.owed = a.owed[1:]
+	}
+	return nil
+}
+
+// run runs a git command in the Author's repository.
+func (a *Author) run(stdin []byte, args ...string) ([]byte, error) {
+	if err := a.fill(); err != nil {
+		return nil, err
+	}
+	return a.git.Run(context.Background(), gitexec.View{GitDir: a.dir}, bytes.NewReader(stdin), args...)
+}
 
 // Public is the public half of the signing key.
 func (a *Author) Public() ed25519.PublicKey { return a.Key.Public().(ed25519.PublicKey) }
@@ -69,7 +114,7 @@ func (a *Author) Public() ed25519.PublicKey { return a.Key.Public().(ed25519.Pub
 // printed.
 func (a *Author) Git(stdin []byte, args ...string) string {
 	a.t.Helper()
-	out, err := a.git.Run(context.Background(), gitexec.View{GitDir: a.dir}, bytes.NewReader(stdin), args...)
+	out, err := a.run(stdin, args...)
 	if err != nil {
 		a.t.Fatalf("git %s: %v", strings.Join(args, " "), err)
 	}
@@ -142,11 +187,11 @@ func (a *Author) tree(entries []Entry) string {
 // makes it for a Worker: the commit, its trees and its files.
 func (a *Author) Pack(commit string) []byte {
 	a.t.Helper()
-	objects, err := a.git.Run(context.Background(), gitexec.View{GitDir: a.dir}, nil, "rev-list", "--objects", "--no-walk", commit)
+	objects, err := a.run(nil, "rev-list", "--objects", "--no-walk", commit)
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	pack, err := a.git.Run(context.Background(), gitexec.View{GitDir: a.dir}, bytes.NewReader(objects), "pack-objects", "--stdout", "-q")
+	pack, err := a.run(objects, "pack-objects", "--stdout", "-q")
 	if err != nil {
 		a.t.Fatal(err)
 	}
@@ -166,7 +211,7 @@ func (a *Author) CommitWithoutAuthor(commit string) string {
 // as a pack made for a client that is taken to have it already.
 func (a *Author) PackWithout(commit, path string) []byte {
 	a.t.Helper()
-	objects, err := a.git.Run(context.Background(), gitexec.View{GitDir: a.dir}, nil, "rev-list", "--objects", "--no-walk", commit)
+	objects, err := a.run(nil, "rev-list", "--objects", "--no-walk", commit)
 	if err != nil {
 		a.t.Fatal(err)
 	}
@@ -182,7 +227,7 @@ func (a *Author) PackWithout(commit, path string) []byte {
 	if !left {
 		a.t.Fatalf("the commit has no %s to leave out", path)
 	}
-	pack, err := a.git.Run(context.Background(), gitexec.View{GitDir: a.dir}, bytes.NewReader(kept), "pack-objects", "--stdout", "-q")
+	pack, err := a.run(kept, "pack-objects", "--stdout", "-q")
 	if err != nil {
 		a.t.Fatal(err)
 	}
@@ -194,11 +239,11 @@ func (a *Author) PackWithout(commit, path string) []byte {
 func (a *Author) PackWithTag(commit string) []byte {
 	a.t.Helper()
 	tag := a.Git([]byte("object "+commit+"\ntype commit\ntag v1\ntagger author <author@example.invalid> 0 +0000\n\ntagged\n"), "hash-object", "-t", "tag", "-w", "--stdin")
-	objects, err := a.git.Run(context.Background(), gitexec.View{GitDir: a.dir}, nil, "rev-list", "--objects", "--no-walk", commit)
+	objects, err := a.run(nil, "rev-list", "--objects", "--no-walk", commit)
 	if err != nil {
 		a.t.Fatal(err)
 	}
-	pack, err := a.git.Run(context.Background(), gitexec.View{GitDir: a.dir}, bytes.NewReader(append(objects, []byte(tag+"\n")...)), "pack-objects", "--stdout", "-q")
+	pack, err := a.run(append(objects, []byte(tag+"\n")...), "pack-objects", "--stdout", "-q")
 	if err != nil {
 		a.t.Fatal(err)
 	}

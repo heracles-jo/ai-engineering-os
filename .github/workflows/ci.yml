@@ -24,9 +24,25 @@ env:
   # run saved: with -count=1 Go neither reads a test result from it nor puts
   # one there.
   GOFLAGS: -count=1
-  # The tests of internal/worker/configsync that came of a review. One job runs
-  # these (-run) and one runs the others (-skip), so each test is in one job.
-  REVIEW_TESTS: ^TestR[0-9]
+  # The tests of internal/worker/configsync that came of a review, and its
+  # random walks with the tables of the last round and of the owner's decision
+  # on it. Two jobs run these (-run) and one runs all others (-skip). A name
+  # that fits both is a review's, so each test is in one job, also one whose
+  # name fits neither.
+  REVIEW_TESTS: ^TestR([0-9]|eport2[23])
+  WALK_TESTS: ^Test(Report2[45]|Decision39|(What)?TheWalks)
+  # Each of those jobs runs its tests in two commands, or six: Go gives each
+  # command its ten minutes for the package. What one runs (-run) those after
+  # it leave out (-skip), so each test is in one of the ten, whatever its
+  # name. The Linux jobs run all of them in three commands, in the same way
+  # (scripts/go-test.sh).
+  REVIEW_FIRST: ^TestR(1|2[0-2])
+  WALK_FIRST: ^TestReport2[45]
+  OTHER_FIRST: ^TestDecision44
+  OTHER_SECOND: ^Test[A-C]
+  OTHER_THIRD: ^Test[D-Q]
+  OTHER_FOURTH: ^Test[RS]
+  OTHER_FIFTH: ^TestThe
 
 # Every job runs on a standard GitHub-hosted runner (ADR-032,
 # docs/runbooks/CI_RUNNERS.md): a new virtual machine for each job, thrown
@@ -55,8 +71,10 @@ jobs:
   linux:
     name: linux amd64 (go, web, docs)
     runs-on: ubuntu-24.04
-    # Took 1m54s with nothing restored but the tools (ADR-032 decision 5).
-    timeout-minutes: 10
+    # Took 1m54s when it was set to 10 (2026-12-22), and 7m03s with the tests of
+    # 2026-12-30 (run 52684717578); 10m18s to 11m07s is expected of those that
+    # came since. More than twice that, in steps of five (ADR-032 decision 5).
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -122,9 +140,10 @@ jobs:
     # Took 6m09s when this job was split out (2026-12-22); with the tests
     # main has gained since, 12m40s to 14m45s (2026-12-24, six runs: five of
     # this branch and main, one of another branch), the longest package
-    # 4m02s, under Go's own 10 minutes for one package.
-    # More than twice the longest run, in steps of five (ADR-032 decision 5).
-    timeout-minutes: 30
+    # 4m02s, under Go's own 10 minutes for one package. 19m47s on 2026-12-30
+    # (run 52684717578); 25m47s to 26m28s is expected of the tests that came
+    # since. More than twice that, in steps of five (ADR-032 decision 5).
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -280,18 +299,21 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
-      # `make go-check` but for one package, which the next two jobs test.
+      # `make go-check` but for one package, which the next three jobs test.
       - run: make fmt-check vet test-others build build-linux
 
-  # The tests of internal/worker/configsync, on two runners of their own:
+  # The tests of internal/worker/configsync, on three runners of their own:
   # beside the other packages they came to 578 s of the ten minutes Go gives
-  # a package, and alone, with some more tests, they did not end in it (pull
-  # request #50, 2026-12-28). REVIEW_TESTS says which test is in which job.
+  # a package, alone, with some more tests, they did not end in it, and on two
+  # runners the tests of review 24 would not (pull request #50, 2026-12-28 and
+  # 2026-12-30). REVIEW_TESTS and WALK_TESTS say which test is in which job.
   macos-configsync:
     name: macos arm64 (configsync)
     runs-on: macos-15
     if: github.event_name == 'pull_request'
-    timeout-minutes: 20
+    # Took 26m55s, and its last command did not end (run 53217226424). More than
+    # twice that, in steps of five (ADR-032 decision 5, 2027-01-02).
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -301,7 +323,18 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
-      - run: go test -skip "$REVIEW_TESTS" ./internal/worker/configsync
+      # Each also after a red one; the job stays red.
+      - run: go test -run "$OTHER_FIRST" -skip "$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+      - run: go test -run "$OTHER_SECOND" -skip "$OTHER_FIRST|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+        if: ${{ !cancelled() }}
+      - run: go test -run "$OTHER_THIRD" -skip "$OTHER_FIRST|$OTHER_SECOND|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+        if: ${{ !cancelled() }}
+      - run: go test -run "$OTHER_FOURTH" -skip "$OTHER_FIRST|$OTHER_SECOND|$OTHER_THIRD|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+        if: ${{ !cancelled() }}
+      - run: go test -run "$OTHER_FIFTH" -skip "$OTHER_FIRST|$OTHER_SECOND|$OTHER_THIRD|$OTHER_FOURTH|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+        if: ${{ !cancelled() }}
+      - run: go test -skip "$OTHER_FIRST|$OTHER_SECOND|$OTHER_THIRD|$OTHER_FOURTH|$OTHER_FIFTH|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+        if: ${{ !cancelled() }}
 
   macos-configsync-reviews:
     name: macos arm64 (configsync, reviews)
@@ -317,4 +350,24 @@ jobs:
         with:
           version: 2026.12.12
           cache: false # no run of this job could save one
-      - run: go test -run "$REVIEW_TESTS" ./internal/worker/configsync
+      - run: go test -run "$REVIEW_FIRST" ./internal/worker/configsync
+      - run: go test -run "$REVIEW_TESTS" -skip "$REVIEW_FIRST" ./internal/worker/configsync
+        if: ${{ !cancelled() }} # also after a red first half; the job stays red
+
+  macos-configsync-walks:
+    name: macos arm64 (configsync, walks)
+    runs-on: macos-15
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci-preflight.sh
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.12
+          cache: false # no run of this job could save one
+      - run: go test -run "$WALK_FIRST" -skip "$REVIEW_TESTS" ./internal/worker/configsync
+      - run: go test -run "$WALK_TESTS" -skip "$REVIEW_TESTS|$WALK_FIRST" ./internal/worker/configsync
+        if: ${{ !cancelled() }} # also after a red first half; the job stays red

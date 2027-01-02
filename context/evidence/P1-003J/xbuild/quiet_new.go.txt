@@ -1,0 +1,62 @@
+package configsync
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"log/slog"
+	"path/filepath"
+	"testing"
+)
+
+// The same PC as this build leaves it, and with what only this build
+// records: a path that waits for the user in each scope, and a proposal
+// that was sent and not answered.
+func xbWriteQuiet(t *testing.T, dir string, r *xbResult, logger *slog.Logger) {
+	e := xbQuiet(t, dir, logger)
+	e.uncertainAt(e.personal, "w.md", "USER waits in personal\n")
+	e.uncertainAt(e.shared, "t.md", "USER waits in shared\n")
+	if os := len(e.plane.published); os != 1 {
+		t.Fatalf("published %d", os)
+	}
+	xbUnseen(e)
+	e.plane.delay = func([]byte) bool { return true }
+	for look := 0; look < 6 && len(e.plane.delayed) == 0; look++ {
+		_ = e.once()
+	}
+	if len(e.plane.delayed) == 0 {
+		t.Fatal("nothing was sent")
+	}
+	xbDump(t, e, filepath.Join(dir, "plane"))
+	xbFinish(t, e, r, &bytes.Buffer{}, nil)
+}
+
+// xbSettle is what RECOVERY asks for before the Worker goes back to the build of
+// main: this build looks, and all that waits is answered (this PC's side stays, what
+// is held back is added), until nothing waits, no journal is left and nothing is to
+// be published.
+func xbSettle(e *env, r *xbResult, said func(error) string) {
+	ctx, quiet := context.Background(), 0
+	for look := 0; look < 40 && quiet < 6; look++ {
+		r.Looks = append(r.Looks, said(e.once()))
+		quiet++
+		for _, sc := range []*Scope{e.personal, e.shared} {
+			l := e.ledger(sc)
+			for p := range l.Uncertain {
+				_, err := ResolveIn(ctx, e.stateDir, kindDirs[sc.Kind], p, true)
+				r.Commands[fmt.Sprintf("%d resolve --%s --mine %s", look, kindDirs[sc.Kind], p)] = said(err)
+				quiet = 0
+			}
+			for p := range l.Conflicts {
+				_, err := ResolveIn(ctx, e.stateDir, kindDirs[sc.Kind], p, true)
+				r.Commands[fmt.Sprintf("%d resolve --%s --mine %s", look, kindDirs[sc.Kind], p)] = said(err)
+				quiet = 0
+			}
+			if sc.Kind == "user" && len(l.Held) > 0 {
+				added, err := Add(ctx, e.stateDir, nil, true)
+				r.Commands[fmt.Sprintf("%d add --all", look)] = fmt.Sprintf("%v: %s", added.Paths, said(err))
+				quiet = 0
+			}
+		}
+	}
+}

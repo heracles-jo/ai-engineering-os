@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // killedWhenAsked puts a git in the way that is killed when it is asked
@@ -18,9 +19,7 @@ func killedWhenAsked(t *testing.T, git string) (path string, times func() int) {
 	dir := t.TempDir()
 	path, count := filepath.Join(dir, "git"), filepath.Join(dir, "count")
 	script := "#!/bin/sh\ncase \"$*\" in *'cat-file -e'*) echo >> '" + count + "'; kill -9 $$;; esac\nexec '" + git + "' \"$@\"\n"
-	if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, path, script)
 	if err := exec.Command(path, "version").Run(); err != nil {
 		t.Skip("this system runs no script")
 	}

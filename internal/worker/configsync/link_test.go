@@ -1,8 +1,10 @@
 package configsync
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -48,6 +50,7 @@ func wantOutside(t *testing.T, dir string, want map[string]string) {
 // Nothing is written, replaced or removed through a link, wherever it
 // points: what is behind a link is not the platform's.
 func TestNothingIsDoneThroughALink(t *testing.T) {
+	t.Parallel()
 	t.Run("a link where a file goes", func(t *testing.T) {
 		e := newEnv(t)
 		dir, file := outside(t)
@@ -107,8 +110,11 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 		head := e.plane.publish(e.personal, map[string]string{"claude/settings.json": "v2\n"})
 		e.mustOnce()
 		wantOutside(t, dir, map[string]string{"settings.json": "v1\n", "gone.md": "v1\n"})
-		// Neither read as changed nor as removed: nothing is published.
-		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 1, Unsynced: 2})
+		// Neither read as changed nor as removed: nothing is published. Not
+		// sent, and said so: the link, the file of the revision behind it, and
+		// the one the revision removed, which may come back from behind the
+		// link and is held (X18-2; until then it was not counted: 2).
+		e.wantReport(e.personal, Report{AppliedRevisionID: head.ID, Drift: 1, Unsynced: 3})
 		if len(e.plane.published) != 0 {
 			t.Fatal("what is behind a link was published")
 		}
@@ -131,6 +137,19 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 		dir, _ := outside(t)
 		link(t, dir, e.path("personal/"+tmpDir))
 		head := e.plane.publish(e.personal, map[string]string{"notes.md": "v1\n"})
+		at := e.path("personal/" + tmpDir)
+		// The link is not followed, and not moved: the Worker works there and
+		// nowhere else, so it does nothing, and the error says what is in its way.
+		for range 2 {
+			if err := e.once(); !noRoom(err, at) {
+				t.Fatalf("the look says %v", err)
+			}
+		}
+		wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
+		e.wantFiles(map[string]string{"personal/" + tmpDir: "-> " + dir})
+		if err := os.Remove(at); err != nil {
+			t.Fatal(err)
+		}
 		e.mustOnce()
 		wantOutside(t, dir, map[string]string{"target.md": "outside\n"})
 		e.wantFiles(map[string]string{"personal/notes.md": "v1\n"})
@@ -155,10 +174,17 @@ func TestNothingIsDoneThroughALink(t *testing.T) {
 }
 
 // What is in the way of a file and is no file is left as it is.
+// noRoom says that err is that the Worker cannot have its staging directory at at.
+func noRoom(err error, at string) bool {
+	var no *noWorkspace
+	return errors.As(err, &no) && no.at == at && strings.Contains(err.Error(), at)
+}
+
 // Undoing after a stop writes through the staging directory too. A link
 // put in its place, to a directory of the scope, is not followed: what
 // that directory holds is the user's.
 func TestUndoingDoesNotGoThroughALinkedStagingDirectory(t *testing.T) {
+	t.Parallel()
 	e, first, _ := atFirst(t)
 	if !e.crashAt("record", "") {
 		t.Fatal("the application did not stop where the test stops it")
@@ -171,17 +197,27 @@ func TestUndoingDoesNotGoThroughALinkedStagingDirectory(t *testing.T) {
 	link(t, "mine", e.path("shared/"+tmpDir))
 	e.syncer = e.newSyncer()
 	e.shared.Head = first
+	// Nothing is done while it is there; the undoing goes on once it is gone, and
+	// makes again what went with the staging directory.
+	if err := e.once(); !noRoom(err, e.path("shared/"+tmpDir)) || !e.journalLeft(e.shared) {
+		t.Fatalf("the look says %v", err)
+	}
+	e.holds("shared/mine/undo", "the user's own file\n")
+	if err := os.Remove(e.path("shared/" + tmpDir)); err != nil {
+		t.Fatal(err)
+	}
 	e.mustOnce()
 	want := map[string]string{"shared/mine/undo": "the user's own file\n", "shared/mine/0": "another\n"}
 	for path, content := range withFirst {
 		want[path] = content
 	}
-	e.wantFiles(want)
+	e.wantFilesButKept(want)
 }
 
 // A file the Worker may not read is somebody's own: it is left, counted,
 // and the rest of the revision is applied.
 func TestAFileThatCannotBeReadIsLeft(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root reads what it is not allowed to")
 	}
@@ -212,6 +248,7 @@ func TestAFileThatCannotBeReadIsLeft(t *testing.T) {
 }
 
 func TestADirectoryWhereAFileGoes(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.write("personal/notes.md/inner.md", "mine\n")
 	e.write("personal/dir", "a file where a directory goes\n")

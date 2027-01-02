@@ -32,8 +32,10 @@ fmt-check:
 vet:
 	$(GO) vet $(GO_PKGS)
 
+# The tests of internal/worker/configsync run in three commands of their own, after
+# the others (ADR-032, owner decision 45).
 test:
-	$(GO) test $(GO_PKGS)
+	@GO="$(GO)" scripts/go-test.sh $(GO_PKGS)
 
 # `test` without internal/worker/configsync, whose tests CI runs on macOS in jobs
 # of their own (ADR-032, .github/workflows/ci.yml): Go gives the tests of a package

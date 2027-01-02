@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 var oldest = Version{Major: 2, Minor: 38}
@@ -137,9 +139,7 @@ func standIn(t *testing.T, script string) Git {
 
 func standInAt(t *testing.T, path, script string) Git {
 	t.Helper()
-	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, path, "#!/bin/sh\n"+script+"\n")
 	return Git{Path: path}
 }
 

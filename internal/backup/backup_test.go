@@ -26,6 +26,7 @@ import (
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configspec"
 	"github.com/heracles-jo/ai-engineering-os/internal/gitexec"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 	"github.com/heracles-jo/ai-engineering-os/internal/version"
 )
 
@@ -212,10 +213,10 @@ func TestOfflineBackup(t *testing.T) {
 	}
 	// The same of a git that fails when asked.
 	broken := filepath.Join(f.dir, "broken")
-	f.write(filepath.Join(broken, "git"), "#!/bin/sh\necho 'fixture: git is broken' >&2\nexit 1\n")
-	if err = os.Chmod(filepath.Join(broken, "git"), 0700); err != nil {
+	if err = os.MkdirAll(broken, 0700); err != nil {
 		t.Fatal(err)
 	}
+	testprogram.Write(t, filepath.Join(broken, "git"), "#!/bin/sh\necho 'fixture: git is broken' >&2\nexit 1\n")
 	path := os.Getenv("PATH")
 	t.Setenv("PATH", broken+string(os.PathListSeparator)+path)
 	_, err = Create(ctx, filepath.Join(f.dir, "unversioned"), f.config, "", f.capture, tools)

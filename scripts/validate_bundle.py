@@ -67,7 +67,7 @@ assert len({v['operationId'] for path in spec['paths'].values() for v in path.va
 # failure is swallowed, a step that was taken out, a key that is spelled with
 # an escape, or whether the commit id is the release the comment names.
 RUNNERS={'linux amd64 (':'ubuntu-24.04','macos arm64 (':'macos-15'}
-NAMED=('linux amd64 (go, web, docs)','macos arm64 (go)','macos arm64 (configsync)','macos arm64 (configsync, reviews)')
+NAMED=('linux amd64 (go, web, docs)','macos arm64 (go)','macos arm64 (configsync)','macos arm64 (configsync, reviews)','macos arm64 (configsync, walks)')
 TOP=('name','on','permissions','concurrency','defaults','env','jobs')
 PIN=r' [A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*@[0-9a-f]{40} # v[0-9]+\.[0-9]+\.[0-9]+'
 REFUSED=(('continue-on-error','lets a failed check pass'),

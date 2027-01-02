@@ -49,4 +49,8 @@ echo "postgres: $(docker exec "$CID" postgres --version) on 127.0.0.1:$PORT"
 export AEOS_TEST_POSTGRES_IMAGE="$IMAGE"
 export AEOS_TEST_DATABASE_URL="postgres://postgres:${PASSWORD}@127.0.0.1:${PORT}/postgres?sslmode=disable"
 # -p 1: packages share the cluster-wide aeos_app role, so they must not race to create it.
-${GO:-go} test -tags integration -count=1 -p 1 "$@" ./cmd/... ./internal/... ./db/...
+if [ $# -gt 0 ]; then # the caller's flags may pick tests: one command
+  ${GO:-go} test -tags integration -count=1 -p 1 "$@" ./cmd/... ./internal/... ./db/...
+else
+  "$(dirname "$0")/go-test.sh" -tags=integration -count=1 -p=1 ./cmd/... ./internal/... ./db/...
+fi

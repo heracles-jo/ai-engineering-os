@@ -1,0 +1,47 @@
+{
+  "version": 2,
+  "scopeId": "73000000-0000-7000-8000-000000000001",
+  "kind": "user",
+  "revisionId": "72000000-0000-7000-8000-000000000004",
+  "seq": 3,
+  "gitCommit": "20561283cb3c5469398fb3507cec931057302f08",
+  "pack": "9d814c91909cf78b7f35f4d4a9bf9783098cc31a",
+  "files": {
+    "a.md": "e8911a060c689c0462832079d59c5b4d9758a3e87de2c3c8525af516db2b4355",
+    "b.md": "f73142bdf6a916819079f148abf45f28c45f2a9dfb777803d0ce618c0d7ec965",
+    "c.md": "2493ec15ec53171c773e99f054703cf79094a95d290ae998b4a702c4e03532fb",
+    "n.md": "62ab864a9fc48d3b0af4135e3ad329d7aeb91666685b2129381f6d02b48b8fda",
+    "w.md": "a1c702710f763aec6dcc8188d474da3675a45a4160d5f07bb9b47c29b532a256"
+  },
+  "drift": 2,
+  "dir": "756f3574f177dbf002319b35042f95e6",
+  "surveyed": true,
+  "held": {
+    "mine.md": true
+  },
+  "conflicts": {
+    "a.md": {
+      "base": "4fc93a7e3b47e4212e938e7565c56b87fea6951468f59b1fd19cc4c1d8343f22",
+      "mine": "9706f0d25e2332e93aeb554d820a832f9b571e2fa0e6a32b7ce287f67c1895af",
+      "theirs": "e8911a060c689c0462832079d59c5b4d9758a3e87de2c3c8525af516db2b4355"
+    }
+  },
+  "refusedFiles": {
+    "x.md": {
+      "sha256": "9ee769486eaa9b8e08bba3ae517e43ab82c441a6da80d0087dfa51ce12184900",
+      "rule": "content.secret"
+    }
+  },
+  "proposed": {
+    "commit": "6cfe0265a8141bf9985782078b18a52a5a764c43",
+    "changes": {
+      "w.md": "5886d0d3d4cbaa37bfaebbb7ea04752c432846c6655ba6580bab58c66a82ebc2"
+    }
+  },
+  "pending": 1,
+  "unsynced": 2,
+  "why": {
+    "mine.md": "held",
+    "x.md": "content.secret"
+  }
+}

@@ -20,7 +20,13 @@ import (
 
 	"github.com/heracles-jo/ai-engineering-os/internal/configrepo"
 	"github.com/heracles-jo/ai-engineering-os/internal/tenant"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
+
+// eightSeconds is the interval of the tests of long faults. The pace is reckoned
+// in waits and not in looks: at DefaultInterval, half of it, there are twice the
+// looks and nothing else (TestThePaceAtTheInterval).
+const eightSeconds = 8 * time.Second
 
 var errServerFault = errors.New("rpc error: code = Unavailable")
 
@@ -104,7 +110,7 @@ func (e *env) nextSyncer(remembers Unpublished) {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	s.now, s.confirmAge, s.groupWait, s.retryAfter = was.now, was.confirmAge, was.groupWait, was.retryAfter
+	s.now, s.confirmAge, s.unsureAge, s.groupWait, s.retryAfter, s.margin = was.now, was.confirmAge, was.unsureAge, was.groupWait, was.retryAfter, was.margin
 	e.syncer = s
 }
 
@@ -120,18 +126,18 @@ func TestAFaultOfTheServerIsNoRefusal(t *testing.T) {
 	const steady, rare = 5 * time.Minute, 5 * time.Minute
 	e, other := changed(t)
 	head := e.personal.Head
-	p, pass := e.tried(DefaultInterval)
+	p, pass := e.tried(eightSeconds)
 	p.judge = always(errServerFault)
 	pass(refusalRetry + 10*time.Minute)
 	var gaps []time.Duration
 	for i := 1; i < len(p.at); i++ {
 		gap, after := p.at[i].Sub(p.at[i-1]), p.at[i-1].Sub(p.at[0])
-		if after < steady && gap != DefaultInterval || gap > rare || i > 1 && gap < gaps[i-2] {
+		if after < steady && gap != eightSeconds || gap > rare || i > 1 && gap < gaps[i-2] {
 			t.Errorf("%s after the first try it waited %s; before that, %v", after, gap, gaps)
 		}
 		gaps = append(gaps, gap)
 	}
-	if len(gaps) == 0 || gaps[len(gaps)-1] <= rare-DefaultInterval*6/5 {
+	if len(gaps) == 0 || gaps[len(gaps)-1] <= rare-eightSeconds*6/5 {
 		t.Errorf("at the end it does not wait five minutes: %v", gaps)
 	}
 	t.Logf("sent %d times in %s, after waits of %v", len(p.at), p.c.at.Sub(p.at[0]), gaps)
@@ -169,20 +175,20 @@ func TestAfterAFault(t *testing.T) {
 		then   func(*env, *tries)
 		within time.Duration
 	}{
-		"of a minute":          {time.Minute, false, server, nil, DefaultInterval},
+		"of a minute":          {time.Minute, false, server, nil, eightSeconds},
 		"of twenty minutes":    {20 * time.Minute, true, server, nil, 5 * time.Minute},
-		"a file is saved":      {20 * time.Minute, true, server, func(e *env, _ *tries) { e.write("personal/notes.md", "v3\n") }, 2 * DefaultInterval},
-		"another file is made": {20 * time.Minute, true, server, func(e *env, _ *tries) { e.write("personal/more.md", "m\n") }, 2 * DefaultInterval},
+		"a file is saved":      {20 * time.Minute, true, server, func(e *env, _ *tries) { e.write("personal/notes.md", "v3\n") }, 2 * eightSeconds},
+		"another file is made": {20 * time.Minute, true, server, func(e *env, _ *tries) { e.write("personal/more.md", "m\n") }, 2 * eightSeconds},
 		"the Worker starts": {20 * time.Minute, true, server, func(e *env, _ *tries) {
 			e.nextSyncer(Unpublished{})
-		}, 2 * DefaultInterval},
+		}, 2 * eightSeconds},
 		"its connection is a new one": {20 * time.Minute, true, server, func(e *env, _ *tries) {
 			e.nextSyncer(e.syncer.failed)
 		}, 5 * time.Minute},
-		"ten minutes without a network": {10 * time.Minute, false, func(_ *env, p *tries) { p.listErr = errServerFault }, nil, DefaultInterval},
+		"ten minutes without a network": {10 * time.Minute, false, func(_ *env, p *tries) { p.listErr = errServerFault }, nil, eightSeconds},
 		"the network goes while it is sent": {10 * time.Minute, false, func(_ *env, p *tries) {
 			p.judge = func([]byte) error { p.listErr = errServerFault; return p.listErr }
-		}, nil, DefaultInterval},
+		}, nil, eightSeconds},
 		"the network goes while it is sent, and is not steady when it is back": {10 * time.Minute, false, func(_ *env, p *tries) {
 			p.judge = func([]byte) error { p.listErr = errServerFault; return p.listErr }
 		}, func(_ *env, p *tries) {
@@ -190,19 +196,19 @@ func TestAfterAFault(t *testing.T) {
 				p.judge = func([]byte) error { p.judge = nil; return errServerFault }
 				return errServerFault
 			}
-		}, 3 * DefaultInterval},
+		}, 3 * eightSeconds},
 		"the connection breaks each time it is sent": {20 * time.Minute, true, func(_ *env, p *tries) {
 			p.judge = func([]byte) error { p.cut(); return errServerFault }
 		}, nil, 5 * time.Minute},
 		"twenty minutes of a git that is killed on the PC": {20 * time.Minute, false, func(e *env, _ *tries) {
 			e.syncer.git.Path, _ = killedWhenAsked(e.t, e.syncer.git.Path)
-		}, nil, DefaultInterval},
+		}, nil, eightSeconds},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			e, _ := changed(t)
 			seq, git := e.personal.Head.Seq, e.syncer.git.Path
-			p, pass := e.tried(DefaultInterval)
+			p, pass := e.tried(eightSeconds)
 			c.fault(e, p)
 			if c.long {
 				e.goesOn(p, c.lasts)
@@ -221,11 +227,11 @@ func TestAfterAFault(t *testing.T) {
 				t.Errorf("%s after the end: the head is revision %d, and %+v; it was sent %d times", c.within, e.personal.Head.Seq, got, len(p.at))
 			}
 			// The next fault begins at the interval again.
-			pass(5*time.Minute + 2*DefaultInterval)
+			pass(5*time.Minute + 2*eightSeconds)
 			e.write("personal/notes.md", "v9\n")
 			p.judge = always(errServerFault)
 			n := len(p.at)
-			pass(6 * DefaultInterval)
+			pass(6 * eightSeconds)
 			if got := len(p.at) - n; got != 5 {
 				t.Errorf("the next fault: sent %d times in six intervals, the first of which finds the change", got)
 			}
@@ -239,14 +245,14 @@ func TestABrokenConnectionWaitsForTheInterval(t *testing.T) {
 	t.Parallel()
 	e, _ := changed(t)
 	p, pass := e.tried(time.Second)
-	e.syncer.retryAfter = DefaultInterval * 4 / 5
+	e.syncer.retryAfter = eightSeconds * 4 / 5
 	p.judge = func([]byte) error { p.cut(); return errServerFault }
 	pass(5 * time.Minute)
 	if len(p.at) < 30 {
 		t.Fatalf("sent %d times", len(p.at))
 	}
 	for i := 1; i < len(p.at); i++ {
-		if gap := p.at[i].Sub(p.at[i-1]); gap < DefaultInterval*4/5 || p.commits[i] != p.commits[0] {
+		if gap := p.at[i].Sub(p.at[i-1]); gap < eightSeconds*4/5 || p.commits[i] != p.commits[0] {
 			t.Errorf("try %d came %s after the one before, with %s", i+1, gap, p.commits[i])
 		}
 	}
@@ -259,17 +265,17 @@ func TestABrokenConnectionWaitsForTheInterval(t *testing.T) {
 func TestWhatWasPublishedAsTheConnectionBrokeHoldsNothingBack(t *testing.T) {
 	t.Parallel()
 	for _, faulty := range []time.Duration{0, 20 * time.Minute} {
-		for _, later := range []time.Duration{0, DefaultInterval, 10 * time.Minute} {
+		for _, later := range []time.Duration{0, eightSeconds, 10 * time.Minute} {
 			t.Run(fmt.Sprintf("after a fault of %s, the next change %s later", faulty, later), func(t *testing.T) {
 				t.Parallel()
 				e, _ := changed(t)
 				seq := e.personal.Head.Seq
-				p, pass := e.tried(DefaultInterval)
+				p, pass := e.tried(eightSeconds)
 				p.judge = always(errServerFault)
 				e.goesOn(p, faulty)
 				p.judge, p.loseAnswer = func([]byte) error { p.cut(); return nil }, true
 				for range 40 {
-					if pass(DefaultInterval); e.personal.Head.Seq != seq {
+					if pass(eightSeconds); e.personal.Head.Seq != seq {
 						break
 					}
 				}
@@ -280,11 +286,11 @@ func TestWhatWasPublishedAsTheConnectionBrokeHoldsNothingBack(t *testing.T) {
 				}
 				pass(later)
 				e.write("personal/notes.md", "next\n")
-				pass(2 * DefaultInterval)
+				pass(2 * eightSeconds)
 				if len(p.commits) != n+1 || e.personal.Head.Seq != seq+2 {
 					t.Errorf("sent %d times more, the head is %+v", len(p.commits)-n, e.personal.Head)
 				}
-				if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || len(e.syncer.failed) != 0 {
+				if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || e.syncer.failed[e.personal.ID].said != "" {
 					t.Errorf("the record: %+v, and %v is remembered", l, e.syncer.failed)
 				}
 				e.wantFiles(map[string]string{"personal/notes.md": "next\n"})
@@ -299,7 +305,7 @@ func TestWhatWasPublishedAsTheConnectionBrokeHoldsNothingBack(t *testing.T) {
 func TestAFaultAfterARefusal(t *testing.T) {
 	t.Parallel()
 	e, _ := changed(t)
-	p, pass := e.tried(DefaultInterval)
+	p, pass := e.tried(eightSeconds)
 	p.judge = always(errServerFault)
 	e.goesOn(p, 20*time.Minute)
 	p.judge, p.answer = nil, &Published{Violations: []Violation{{Rule: "tree.too_large"}}}
@@ -311,7 +317,7 @@ func TestAFaultAfterARefusal(t *testing.T) {
 		t.Fatalf("sent %d times after the hour of the refusal", len(p.at)-n)
 	}
 	for i, at := range p.at[n+1:] {
-		if wait := at.Sub(p.at[n+i]); wait != DefaultInterval {
+		if wait := at.Sub(p.at[n+i]); wait != eightSeconds {
 			t.Errorf("wait %d is %s", i+1, wait)
 		}
 	}
@@ -866,7 +872,7 @@ func TestTheCommitBeforeIsPublishedAfterAll(t *testing.T) {
 	if n := len(p.commits); n != two+1 || e.personal.Head.Seq != seq+2 || e.personal.Head.GitCommit != p.commits[n-1] {
 		t.Errorf("sent %v, the head is %+v", p.commits[two-1:], e.personal.Head)
 	}
-	if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || len(e.syncer.failed) != 0 {
+	if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || e.syncer.failed[e.personal.ID].said != "" {
 		t.Errorf("the record: %+v, and %v is remembered", l, e.syncer.failed)
 	}
 	want := map[string]string{"personal/notes.md": "v3\n"}
@@ -881,22 +887,79 @@ func TestTheCommitBeforeIsPublishedAfterAll(t *testing.T) {
 func TestAnotherRevisionBeginsAtTheInterval(t *testing.T) {
 	t.Parallel()
 	e, other := changed(t)
-	p, pass := e.tried(DefaultInterval)
+	p, pass := e.tried(eightSeconds)
 	p.judge = always(errServerFault)
 	pass(20 * time.Minute)
 	other.write("personal/theirs.md", "theirs\n")
 	other.looks(2)
 	n := len(p.at)
-	pass(6 * DefaultInterval)
+	pass(6 * eightSeconds)
 	if got := len(p.at) - n; got != 6 || p.commits[n] == p.commits[n-1] {
 		t.Fatalf("sent %d times in six intervals: %v", got, p.commits[n-1:])
 	}
 	p.judge = nil
-	pass(DefaultInterval)
+	pass(eightSeconds)
 	other.mustOnce()
 	want := map[string]string{"personal/notes.md": "v2\n", "personal/theirs.md": "theirs\n"}
 	e.wantFiles(want)
 	other.wantFiles(want)
+}
+
+// The file that waits to be sent is written as a look reads it, and is the same as
+// before by the next. For that look there is nothing to send, and the wait goes on:
+// a program that writes the same file again and again has no more tries than none.
+func TestAWaitGoesOnWhileTheFileIsWritten(t *testing.T) {
+	t.Parallel()
+	e, _ := twoPCs(t, map[string]string{"notes.md": "v1\n"})
+	e.write("personal/notes.md", "v2\n")
+	p, pass := e.tried(eightSeconds)
+	p.judge = always(errServerFault)
+	e.goesOn(p, 20*time.Minute)
+	for n := len(p.at); len(p.at) == n; {
+		pass(eightSeconds)
+	}
+	n, until, written := len(p.at), e.syncer.failed[e.personal.ID].until, 0
+	for !p.c.at.Add(3 * eightSeconds).After(until) {
+		e.syncer.fault = func(step, path string) error {
+			if step == "read" && path == "notes.md" {
+				written++
+				e.write("personal/notes.md", "being written\n")
+			}
+			return nil
+		}
+		pass(eightSeconds)
+		e.syncer.fault = nil
+		e.write("personal/notes.md", "v2\n")
+		pass(2 * eightSeconds)
+	}
+	if written < 5 || len(p.at) != n {
+		t.Fatalf("written %d times as it was read, and sent %d times before %s", written, len(p.at)-n, until)
+	}
+}
+
+// Another save during a long fault is a commit of its own time, not of the time of
+// the one before it: it goes again as that one for as long as any other.
+func TestAnotherSaveHasItsOwnTime(t *testing.T) {
+	t.Parallel()
+	e, _ := twoPCs(t, map[string]string{"notes.md": "v1\n"})
+	e.write("personal/notes.md", "v2\n")
+	p, pass := e.tried(time.Minute)
+	p.judge = always(errServerFault)
+	pass(40 * time.Minute)
+	e.write("personal/notes.md", "v3\n")
+	n := len(p.at)
+	pass(40 * time.Minute)
+	if len(p.at) == n {
+		t.Fatal("the save was not sent")
+	}
+	if at, first := e.ledger(e.personal).Proposed.At, p.at[n].Unix(); at != first {
+		t.Errorf("the save has the time %s, and was first sent at %s", time.Unix(at, 0), time.Unix(first, 0))
+	}
+	for i, commit := range p.commits[n:] {
+		if commit != p.commits[n] || slices.Contains(p.commits[:n], commit) {
+			t.Fatalf("the save is sent as another commit after %s", p.at[n+i].Sub(p.at[n]))
+		}
+	}
 }
 
 // Between two tries nothing is made to be sent, and git is not run at all: a
@@ -905,19 +968,19 @@ func TestAnotherRevisionBeginsAtTheInterval(t *testing.T) {
 func TestBetweenTheTriesNoGitRuns(t *testing.T) {
 	t.Parallel()
 	e, _ := changed(t)
-	p, pass := e.tried(DefaultInterval)
+	p, pass := e.tried(eightSeconds)
 	p.judge = always(errServerFault)
 	e.goesOn(p, 20*time.Minute)
 	path, times := counted(t, e.syncer.git.Path)
 	e.syncer.git.Path = path
-	n, looks := len(p.at), int(30*time.Minute/DefaultInterval)
+	n, looks := len(p.at), int(30*time.Minute/eightSeconds)
 	for i := range looks {
 		if i%50 == 49 {
 			e.nextSyncer(e.syncer.failed)
 			e.syncer.git.Path = path
 		}
 		ran, tries := times(), len(p.at)
-		pass(DefaultInterval)
+		pass(eightSeconds)
 		if ran = times() - ran; len(p.at) == tries && ran != 0 || len(p.at) != tries && ran == 0 {
 			t.Fatalf("git ran %d times in a look that sent %d", ran, len(p.at)-tries)
 		}
@@ -934,9 +997,7 @@ func counted(t *testing.T, git string) (path string, times func() int) {
 	t.Helper()
 	dir := t.TempDir()
 	path, count := filepath.Join(dir, "git"), filepath.Join(dir, "count")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\necho >> '"+count+"'\nexec '"+git+"' \"$@\"\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	testprogram.Write(t, path, "#!/bin/sh\necho >> '"+count+"'\nexec '"+git+"' \"$@\"\n")
 	if err := exec.Command(path, "version").Run(); err != nil {
 		t.Skip("this system runs no script")
 	}
@@ -1077,7 +1138,7 @@ func TestWhatLostItsPlaceIsSentAnew(t *testing.T) {
 			if h := e.personal.Head; len(p.commits) != lost+1 || h == nil || h.Seq != 1 || h.GitCommit != p.commits[lost] || h.GitCommit == p.commits[0] {
 				t.Errorf("sent %v, the head is %+v", p.commits[lost-1:], h)
 			}
-			if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || len(e.syncer.failed) != 0 {
+			if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || e.syncer.failed[e.personal.ID].said != "" {
 				t.Errorf("the record: %+v, and %v is remembered", l, e.syncer.failed)
 			}
 			e.wantFiles(map[string]string{"personal/notes.md": "mine\n"})
@@ -1164,7 +1225,7 @@ func TestWhatIsNotFoundIsAskedOnceMore(t *testing.T) {
 					t.Errorf("after %s it was sent as %s, after %s as %s", p.at[i-1].Sub(p.at[0]), p.commits[i-1], p.at[i].Sub(p.at[0]), p.commits[i])
 				}
 			}
-			if l := e.ledger(e.personal); l.RefusedProposal == nil || l.RefusedProposal.Rule != c.answer.Violations[0].Rule || len(e.syncer.failed) != 0 {
+			if l := e.ledger(e.personal); l.RefusedProposal == nil || l.RefusedProposal.Rule != c.answer.Violations[0].Rule || e.syncer.failed[e.personal.ID].said != "" {
 				t.Errorf("the record: %+v, and %v is remembered", l.RefusedProposal, e.syncer.failed)
 			}
 			// It is judged again when the hour is over, as any refusal: once.
@@ -1185,7 +1246,7 @@ func TestWhatIsNotFoundIsAskedOnceMore(t *testing.T) {
 func TestThePaceGoesOnWhenItIsNotFound(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ from, every, lasts time.Duration }{
-		{0, DefaultInterval, 80 * time.Minute},
+		{0, eightSeconds, 80 * time.Minute},
 		{20 * time.Minute, time.Minute, 100 * time.Minute},
 	} {
 		t.Run(fmt.Sprintf("from %s on", c.from), func(t *testing.T) {
@@ -1247,7 +1308,7 @@ func TestWhatIsNotFoundWasPublished(t *testing.T) {
 			t.Parallel()
 			e, other := changed(t)
 			seq, want := e.personal.Head.Seq, 2
-			p, pass := e.tried(DefaultInterval)
+			p, pass := e.tried(eightSeconds)
 			publishes := func(bundle []byte) {
 				if late, err := p.plane.Publish(context.Background(), e.personal.ID, e.personal.Head.ID, bundle); err != nil || late.Revision == nil {
 					t.Errorf("the earlier call: %+v, %v", late, err)
@@ -1275,7 +1336,7 @@ func TestWhatIsNotFoundWasPublished(t *testing.T) {
 			if len(p.commits) != want || p.commits[1] != p.commits[0] || e.personal.Head.Seq != seq+1 || e.personal.Head.GitCommit != p.commits[0] {
 				t.Errorf("sent %v, the head is %+v", p.commits, e.personal.Head)
 			}
-			if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || len(e.syncer.failed) != 0 {
+			if l := e.ledger(e.personal); len(l.Conflicts) != 0 || l.Proposed != nil || l.RefusedProposal != nil || e.syncer.failed[e.personal.ID].said != "" {
 				t.Errorf("the record: %+v, and %v is remembered", l, e.syncer.failed)
 			}
 			files := map[string]string{"personal/notes.md": "v2\n"}
@@ -1306,11 +1367,11 @@ func TestWhatWasPublishedWithoutAnAnswerIsNotSentAgain(t *testing.T) {
 	t.Parallel()
 	e, other := changed(t)
 	seq := e.personal.Head.Seq
-	p, pass := e.tried(DefaultInterval)
+	p, pass := e.tried(eightSeconds)
 	p.judge = always(errServerFault)
-	pass(3 * DefaultInterval)
+	pass(3 * eightSeconds)
 	p.judge, p.loseAnswer = nil, true
-	pass(DefaultInterval)
+	pass(eightSeconds)
 	p.loseAnswer = false
 	pass(10 * time.Minute)
 	if n := len(p.commits); n != 4 || p.commits[3] != p.commits[0] || e.personal.Head.Seq != seq+1 || e.personal.Head.GitCommit != p.commits[0] {

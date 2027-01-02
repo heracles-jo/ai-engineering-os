@@ -1,0 +1,107 @@
+package configsync
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// xbLate is a Control Plane whose answer to a publication never comes: what was sent is kept, and may land
+// later, under another build (section M of run.sh).
+type xbLate struct {
+	*plane
+	kept []sent
+}
+
+func (p *xbLate) Publish(_ context.Context, scopeID, parentID string, bundle []byte) (Published, error) {
+	p.kept = append(p.kept, sent{scopeID: scopeID, parentID: parentID, bundle: bundle})
+	return Published{}, errors.New("the connection broke before the answer")
+}
+
+type xbSent struct {
+	Scope, Parent string
+	Bundle        []byte
+}
+
+// xbWriteUnanswered is the PC at rest (xbQuiet) whose Worker sent the edit and the removal it had not seen, and heard
+// nothing of it. Its user saved on since: with arg looked the Worker saw that too, and sent what it sends then.
+func xbWriteUnanswered(t *testing.T, dir, arg string, r *xbResult, logger *slog.Logger) {
+	e := xbQuiet(t, dir, logger)
+	xbUnseen(e)
+	late := &xbLate{plane: e.plane}
+	e.syncer.o.Source = late
+	for look := 0; look < 6 && len(late.kept) == 0; look++ {
+		_ = e.once()
+	}
+	if len(late.kept) == 0 {
+		t.Fatal("nothing was sent")
+	}
+	e.write("personal/c.md", "USER edit after the sending\n")
+	e.write("personal/late.md", "USER new after the sending\n")
+	if arg == "looked" {
+		for range 4 {
+			_ = e.once()
+		}
+	}
+	var out []xbSent
+	for _, s := range late.kept {
+		out = append(out, xbSent{s.scopeID, s.parentID, s.bundle})
+	}
+	raw, _ := json.Marshal(out)
+	xbDump(t, e, filepath.Join(dir, "plane"))
+	if err := os.WriteFile(filepath.Join(dir, "plane", "late.json"), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.Commands["sent and not answered"] = fmt.Sprint(len(out))
+	xbHistory(e, r)
+	xbFinish(t, e, r, &bytes.Buffer{}, nil)
+}
+
+// xbTakeOver are a build's first looks on that state. arg says which of the sent ones lands, and when: never, or the
+// first or the last, before the first look, between that and the next, or after two looks (first-before, …).
+func xbTakeOver(t *testing.T, e *env, dir, arg string, r *xbResult, said func(error) string) {
+	var late []xbSent
+	raw, err := os.ReadFile(filepath.Join(dir, "plane", "late.json"))
+	if err == nil {
+		err = json.Unmarshal(raw, &late)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	land := func() {
+		s := late[0]
+		if strings.HasPrefix(arg, "last") {
+			s = late[len(late)-1]
+		}
+		p, err := e.plane.Publish(context.Background(), s.Scope, s.Parent, s.Bundle)
+		if err != nil || p.Revision == nil && strings.HasSuffix(arg, "before") { // (later the build may have sent it itself, or another: it is refused then)
+			t.Fatalf("it did not land: %+v, %v", p, err)
+		}
+		r.Commands["landed"] = fmt.Sprint(p.Revision != nil)
+		e.plane.published = e.plane.published[:len(e.plane.published)-1] // not sent by this Worker
+	}
+	if strings.HasSuffix(arg, "before") {
+		land()
+	}
+	for i := range 8 {
+		if i == 1 && strings.HasSuffix(arg, "between") || i == 2 && strings.HasSuffix(arg, "after") {
+			land()
+		}
+		r.Looks = append(r.Looks, said(e.once()))
+	}
+}
+
+// xbHistory is each revision of the owner's own scope up to its head, with the tree of it: a revision that says
+// what the one before it says was published twice.
+func xbHistory(e *env, r *xbResult) {
+	if e.personal.Head != nil {
+		r.Commands["history"] = e.plane.author.Git(nil, "log", "--format=%H %T", e.personal.Head.GitCommit)
+	}
+}

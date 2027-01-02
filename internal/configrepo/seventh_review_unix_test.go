@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/heracles-jo/ai-engineering-os/internal/telemetry"
+	"github.com/heracles-jo/ai-engineering-os/internal/testprogram"
 )
 
 // The seventh review's B-M10 (A-L6). An entry of a pack directory that is
@@ -181,9 +182,7 @@ func TestAnAnswerGitDoesNotGiveIsNotAMissingCommit(t *testing.T) {
 		real := s.git.exec.Path
 		fake := filepath.Join(t.TempDir(), "git")
 		script := "#!/bin/sh\ncase \"$*\" in\n*cat-file*) cat >/dev/null; printf '%s' '" + answer + "';;\n*) exec '" + real + "' \"$@\";;\nesac\n"
-		if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
-			t.Fatal(err)
-		}
+		testprogram.Write(t, fake, script)
 		s.git.exec.Path = fake
 		ok, err := s.isCommit(ctx, view{gitDir: s.repoDir(testKey)}, id)
 		s.git.exec.Path = real
