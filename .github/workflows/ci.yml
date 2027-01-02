@@ -31,16 +31,18 @@ env:
   # name fits neither.
   REVIEW_TESTS: ^TestR([0-9]|eport2[23])
   WALK_TESTS: ^Test(Report2[45]|Decision39|(What)?TheWalks)
-  # Each of those jobs runs its tests in two commands, or four: Go gives each
+  # Each of those jobs runs its tests in two commands, or six: Go gives each
   # command its ten minutes for the package. What one runs (-run) those after
-  # it leave out (-skip), so each test is in one of the eight, whatever its
+  # it leave out (-skip), so each test is in one of the ten, whatever its
   # name. The Linux jobs run all of them in three commands, in the same way
   # (scripts/go-test.sh).
   REVIEW_FIRST: ^TestR(1|2[0-2])
   WALK_FIRST: ^TestReport2[45]
   OTHER_FIRST: ^TestDecision44
   OTHER_SECOND: ^Test[A-C]
-  OTHER_THIRD: ^Test[D-S]
+  OTHER_THIRD: ^Test[D-Q]
+  OTHER_FOURTH: ^Test[RS]
+  OTHER_FIFTH: ^TestThe
 
 # Every job runs on a standard GitHub-hosted runner (ADR-032,
 # docs/runbooks/CI_RUNNERS.md): a new virtual machine for each job, thrown
@@ -309,9 +311,9 @@ jobs:
     name: macos arm64 (configsync)
     runs-on: macos-15
     if: github.event_name == 'pull_request'
-    # Took 12m40s with the two commands (run 52993966359). More than twice that,
-    # in steps of five (ADR-032 decision 5).
-    timeout-minutes: 30
+    # Took 26m55s, and its last command did not end (run 53217226424). More than
+    # twice that, in steps of five (ADR-032 decision 5, 2027-01-02).
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -327,7 +329,11 @@ jobs:
         if: ${{ !cancelled() }}
       - run: go test -run "$OTHER_THIRD" -skip "$OTHER_FIRST|$OTHER_SECOND|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
         if: ${{ !cancelled() }}
-      - run: go test -skip "$OTHER_FIRST|$OTHER_SECOND|$OTHER_THIRD|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+      - run: go test -run "$OTHER_FOURTH" -skip "$OTHER_FIRST|$OTHER_SECOND|$OTHER_THIRD|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+        if: ${{ !cancelled() }}
+      - run: go test -run "$OTHER_FIFTH" -skip "$OTHER_FIRST|$OTHER_SECOND|$OTHER_THIRD|$OTHER_FOURTH|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
+        if: ${{ !cancelled() }}
+      - run: go test -skip "$OTHER_FIRST|$OTHER_SECOND|$OTHER_THIRD|$OTHER_FOURTH|$OTHER_FIFTH|$REVIEW_TESTS|$WALK_TESTS" ./internal/worker/configsync
         if: ${{ !cancelled() }}
 
   macos-configsync-reviews:
